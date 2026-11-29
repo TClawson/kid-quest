@@ -27,7 +27,8 @@ function layout(vw, vh) {
  *   onCatch(fish): fishing only, the kid landed a fish (see Fishing);
  *   onFind(find), onRun(run), dry, season: the sled's treasure hill only (see Sledding);
  *   season, onTrick(card), book: trick jumps only, see Bike;
- *   onDigFind(find), onRound(round), bones, treasures, maps, dry: the dino dig only (see Dig) }
+ *   onDigFind(find), onRound(round), bones, treasures, maps, dry: the dino dig only (see Dig);
+ *   chase: the sled and ski games' map chaser, true always / false never (tests; see chasers.js) }
  * Returns a function that closes the screen.
  */
 export function openPlay(opts) {
@@ -52,7 +53,7 @@ export function openPlay(opts) {
 
   const Game = opts.kind === 'hockey' ? Hockey : opts.kind === 'fishing' ? Fishing : opts.kind === 'football' ? Football : opts.kind === 'sledding' ? Sledding : opts.kind === 'race' ? SkiRace : opts.kind === 'train' ? PhotoTrain : opts.kind === 'tricks' ? Bike : opts.kind === 'dig' ? Dig : Play;
   // fishing: the lake for the kid's map, and today's bait odds
-  const game = new Game({ W, H, kind: opts.kind, kid: opts.kid, visitor: opts.visitor, best: opts.best, map: opts.map, day: opts.day, seed: Date.now() % 100000, onCatch: opts.onCatch, onFind: opts.kind === 'dig' ? opts.onDigFind : opts.onFind, onRun: opts.onRun, onBook: opts.onBook, snow: opts.snow, dry: opts.dry, season: opts.season, weather: opts.weather, clues: opts.clues, found: opts.found, requests: opts.requests, night: opts.night, onPhoto: opts.onPhoto, onClue: opts.onClue, onTrick: opts.onTrick, book: opts.book, newBike: opts.newBike, onRound: opts.onRound, bones: opts.bones, treasures: opts.treasures, maps: opts.maps, fanDry: opts.fanDry, onFan: opts.onFan, onFanSeen: opts.onFanSeen });
+  const game = new Game({ W, H, kind: opts.kind, kid: opts.kid, visitor: opts.visitor, best: opts.best, map: opts.map, day: opts.day, seed: Date.now() % 100000, onCatch: opts.onCatch, onFind: opts.kind === 'dig' ? opts.onDigFind : opts.onFind, onRun: opts.onRun, onBook: opts.onBook, snow: opts.snow, dry: opts.dry, season: opts.season, weather: opts.weather, clues: opts.clues, found: opts.found, requests: opts.requests, night: opts.night, onPhoto: opts.onPhoto, onClue: opts.onClue, onTrick: opts.onTrick, book: opts.book, newBike: opts.newBike, onRound: opts.onRound, bones: opts.bones, treasures: opts.treasures, maps: opts.maps, fanDry: opts.fanDry, onFan: opts.onFan, onFanSeen: opts.onFanSeen, chase: opts.chase });
   root.game = game; // for tests
   root.dataset.phase = game.phase; // set before the first frame too, so a test can read it right away
   // keepy-uppy, hockey and football play on the map's own ground: the edges match it

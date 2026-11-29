@@ -28,6 +28,8 @@ import {
 } from './finds.js';
 import { findCells } from './findart.js';
 import { seasonOf } from './seasons.js';
+import { chaserFor, rollChase, Chase, SPEED_UP, SLED_SCORE, DASH } from './chasers.js';
+import { chaserPic } from './chaserart.js';
 
 const HAPPY = { ...CALM, valence: 0.7, arousal: 0.6 };
 const INK = '#1b1430';
@@ -58,6 +60,12 @@ const SPEED_CAP = [0.8, 1.3]; // the hill's speed x the snow kind stays in here
 const LEDGE_LIFT = 30; // the high line, above the ground
 const TOP_LIFT = 62; // the top line (super sled's double jump)
 const STREAK_FINE = 3;
+// the map chaser (chasers.js): where on the run it can turn up, and how far behind it runs
+export const CHASE_FROM = 1600;
+export const CHASE_TO = 3200;
+const CHASE_BEHIND = 46;
+const CHASE_CLEAR = 12; // a lunge misses a rider this high off the ground (a jump, or up on a ledge)
+const CHASE_MAX_SPEED = 420;
 
 const tierOf = (gear) => clamp(gear?.sled || 1, 1, 3);
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -134,7 +142,7 @@ export class Sledding {
     this.superRare = false;
     this.layout();
     this.rider = this.newRider(30);
-    this.trail = [];
+    this.trail = []; this.visLag = 0.42;
     this.visPos = { x: 0, y: this.groundAt(0), air: false, tumble: 0 };
     this.camX = 0; this.camY = this.groundAt(30) - this.fieldH * 0.58;
     this.showFind = null; this.big = null; this.meter = null;
@@ -142,6 +150,9 @@ export class Sledding {
     this.looked = new Set();
     this.loose = null;
     this.done = false;
+    // a map chaser now and then (opts.chase: true always, false never)
+    this.chaseAt = rollChase(`${this.seed0}:${this.runs}:${this.day}`, CHASE_FROM, CHASE_TO, this.opts.chase);
+    this.chase = null; this.ch = null; this.chaseF = 0; this.chasePts = 0;
   }
 
   newRider(x) {
@@ -308,6 +319,7 @@ export class Sledding {
     this.stepThings(dt);
     this.grab(R);
     this.stepVisitor(dt);
+    this.stepChase(dt);
     this.follow(dt);
     if (R.x >= RUN_LEN && !this.done) this.finish();
   }
@@ -317,6 +329,7 @@ export class Sledding {
     let v = BASE_SPEED * this.speed * (1 + BUILD_GAIN * clamp(build / BUILD_LEN, 0, 1));
     if (this.twist === 'glide') v *= 1 + 0.3 * clamp(x / RUN_LEN, 0, 1);
     if (x > ACT3) v *= 1.1;
+    if (this.chase?.fast) v *= SPEED_UP;
     return v;
   }
 
@@ -328,7 +341,9 @@ export class Sledding {
     let a = (this.targetSpeed(R.x, R.build) - R.v) * 0.9 * grip;
     if (R.on === 'g') a += SLOPE_PULL * this.speed * (this.base.slope(R.x) - AVG_DROP);
     if (R.on && this.puddles.some((p) => R.x > p.x0 && R.x < p.x1)) a -= 2.5 * R.v;
-    R.v = clamp(R.v + a * dt, MIN_SPEED, MAX_SPEED);
+    // chased: twice as fast, and quick to get there (the fright)
+    if (this.chase?.fast) a = Math.max(a, (this.targetSpeed(R.x, R.build) - R.v) * 3);
+    R.v = clamp(R.v + a * dt, MIN_SPEED, this.chase?.fast ? CHASE_MAX_SPEED : Math.max(MAX_SPEED, R.v - 300 * dt));
   }
 
   stepRider(R, dt) {
@@ -584,12 +599,114 @@ export class Sledding {
     this.meter = null;
   }
 
+  // ---------- the map chaser ----------
+  /** The chaser: turns up behind, lunges along the ground every couple of seconds (jump it!). */
+  stepChase(dt) {
+    const R = this.rider;
+    if (!this.chase) {
+      if (this.chaseAt == null || R.x < this.chaseAt || this.done || R.swing || this.big) return;
+      const c = chaserFor(this.hill.id, this.season);
+      this.chase = new Chase(c);
+      this.ch = { x: R.x - this.fieldW * 0.5, face: 1 };
+      this.pop(`A ${c.name.toLowerCase()}! RUN!`, R.x, R.y - 40, '#ff8787', true);
+      this.pop(`${this.visP.name}: Run!!`, R.x - 30, R.y - 20, '#ffffff');
+      this.kidP.brain.impulse('surprise', 1, 0.9);
+      this.kidP.brain.set({ valence: 0.15, arousal: 1 });
+      if (R.on === 'g' && !this.onRamp(R.x) && R.tumble <= 0) { R.on = null; R.vy = -70; R.jumps = 1; R.airT = 0; } // a jump of fright
+      this.sound = 'drop'; this.buzz = 40;
+      return;
+    }
+    const C = this.chase; const ch = this.ch;
+    const canAttack = R.tumble <= 0 && !R.swing && !this.big && R.x < BIG_AT - 150;
+    const said = C.step(dt, canAttack);
+    const home = R.x - CHASE_BEHIND;
+    if (C.phase === 'appear') ch.x = lerp(ch.x, home, 1 - Math.exp(-dt * 5));
+    else if (C.phase === 'chase') {
+      if (said === 'tell') { this.sound = 'kick'; if (this.r() < 0.5) this.pop(`${this.visP.name}: Jump!`, R.x - 30, R.y - 24, '#ffffff'); }
+      if (said === 'dash') { ch.from = ch.x; this.pop(C.c.lunge, ch.x, this.groundAt(ch.x) - 34, '#ffc9c9'); }
+      if (C.attack === 'dash') {
+        const k = Math.min(1, C.attackT / DASH);
+        ch.x = Math.max(ch.from, R.x - CHASE_BEHIND) + (CHASE_BEHIND + 20) * (1 - (1 - k) ** 2);
+        // the lunge reaches the rider: up in the air (or on a ledge) is a dodge, down low is a bonk
+        if (!C.checked && ch.x >= R.x - 2) {
+          const up = this.groundAt(R.x) - R.y;
+          if (up < CHASE_CLEAR && R.tumble <= 0 && !R.swing) this.chaseHit(R);
+          else { C.dodged(); this.points.kid += SLED_SCORE.dodge; this.pop(`Dodged! +${SLED_SCORE.dodge}`, R.x, R.y - 30, '#b2f2bb', true); this.sound = 'catch'; }
+        }
+        ch.backFrom = ch.x;
+      } else if (C.attack === 'back') ch.x = lerp(ch.backFrom, home, Math.min(1, C.attackT / 0.6));
+      else ch.x = lerp(ch.x, home - (C.attack === 'tell' ? 6 : 0), 1 - Math.exp(-dt * 8));
+      // points for every second still ahead
+      if (C.phase === 'chase') {
+        this.chaseF += SLED_SCORE.rate * dt;
+        const whole = Math.floor(this.chaseF); this.chaseF -= whole;
+        this.points.kid += whole; this.chasePts += whole;
+      }
+    } else if (C.phase === 'cheer') {
+      if (C.t > 0.9 && Math.floor(C.t / 0.9) !== Math.floor((C.t - dt) / 0.9)) this.pop(C.c.laugh, ch.x, this.groundAt(ch.x) - 40, '#ffe066');
+    } else if (C.phase === 'tired') {
+      if (said === 'tired') this.escaped();
+      ch.x += R.v * 0.45 * dt;
+    } else if (C.phase === 'leave') { ch.face = -1; ch.x -= 90 * dt; }
+  }
+
+  /** The chaser got the rider: points lost, a bonk, back to normal speed, and it laughs. */
+  chaseHit(R) {
+    const C = this.chase;
+    C.hit();
+    const lost = Math.min(SLED_SCORE.hit, Math.max(0, this.points.kid));
+    this.points.kid -= lost;
+    this.pop(`Bonk! -${SLED_SCORE.hit}`, R.x, R.y - 30, '#ff8787', true);
+    R.tumble = TUMBLE; R.spin = 0; R.v *= 0.4; R.build = 0;
+    if (this.streak >= 2) this.pop('Streak over', R.x, R.y - 46, '#ffc9c9');
+    this.streak = 0;
+    this.kidP.brain.impulse('dizzy', 1, 1.4); this.kidP.brain.set({ ...HAPPY, valence: 0.3 });
+    this.sound = 'drop'; this.buzz = 90;
+    this.ch.x = R.x - 26; // it bounces off and stands there laughing
+    this.pop(C.c.laugh, this.ch.x, this.groundAt(this.ch.x) - 40, '#ffe066', true);
+  }
+
+  /** The chaser gave up (or the run ended with it still behind): an escape bonus. */
+  escaped() {
+    const C = this.chase; const R = this.rider;
+    if (!C || C.escaped) return;
+    C.escaped = true;
+    this.points.kid += SLED_SCORE.escape; this.chasePts += SLED_SCORE.escape;
+    this.pop(`You got away! +${SLED_SCORE.escape}`, R.x, R.y - 42, '#b2f2bb', true);
+    if (!this.done) this.pop(C.c.tired, this.ch.x, this.groundAt(this.ch.x) - 36, '#e9ecef');
+    this.kidP.brain.set({ ...HAPPY, valence: 1, arousal: 0.85 }); this.kidP.brain.impulse('cheer');
+    this.sound = 'goal';
+  }
+
+  /** The chaser's picture for now, and where it stands. */
+  drawChaser(ctx, cx, cy, P) {
+    const C = this.chase; const ch = this.ch;
+    if (!C || C.phase === 'gone') return;
+    const run = Math.floor(this.t * (C.phase === 'tired' ? 4 : 9)) % 2 ? 'run1' : 'run0';
+    const frame = C.phase === 'cheer' ? (Math.floor(this.t * 5) % 2 ? 'cheer1' : 'cheer0')
+      : C.attack === 'tell' ? 'tell' : C.attack === 'dash' ? 'dash' : run;
+    const pic = chaserPic(C.c.id, frame);
+    const x = Math.round(ch.x - cx); const y = Math.round(this.groundAt(ch.x) - cy);
+    if (x < -80 || x > this.fieldW + 80) return;
+    ctx.save();
+    if (ch.face < 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(pic, -pic.mid, y - pic.feet); } else ctx.drawImage(pic, x - pic.mid, y - pic.feet);
+    ctx.restore();
+    // the tell: a "!" over its head
+    if (C.attack === 'tell' && Math.floor(this.t * 10) % 2 === 0) {
+      const top = y - pic.feet - 6;
+      P(INK, x - 2, top - 9, 4, 10); P('#ff6b6b', x - 1, top - 8, 2, 5); P('#ff6b6b', x - 1, top - 2, 2, 2);
+    }
+  }
+
   // ---------- the visitor ----------
   /** The visitor rides a little behind on the same line, grabbing what the kid misses now and then. */
   stepVisitor(dt) {
     const R = this.rider;
     this.trail.push({ t: this.t, x: R.x, y: R.y, air: !R.on, tumble: R.tumble > 0 });
-    while (this.trail.length > 2 && (this.trail[1].t < this.t - 0.42 || this.trail[1].x < R.x - 40)) this.trail.shift();
+    // with a chaser behind, the visitor hangs back out of its way (and catches up after)
+    const chased = this.chase && ['appear', 'chase', 'cheer'].includes(this.chase.phase);
+    this.visLag = lerp(this.visLag ?? 0.42, chased ? 1.2 : 0.42, 1 - Math.exp(-dt * 1.2));
+    while (this.trail.length > 2 && (this.trail[1].t < this.t - this.visLag || this.trail[1].x < R.x - 40 * this.visLag / 0.42)) this.trail.shift();
     const p = this.trail[0];
     const V = this.visPos;
     V.x = p.x - 4; V.y = this.trail.length && p.air ? p.y : (this.surfOrGround(p.x, p.y)); V.air = p.air; V.tumble = p.tumble;
@@ -614,7 +731,9 @@ export class Sledding {
   follow(dt, snap = false) {
     const R = this.rider;
     // the faster you go, the more of the hill ahead you see
-    this.lead = lerp(this.lead ?? 0.3, 0.3 - 0.1 * clamp((R.v - 100) / 120, 0, 1), snap ? 1 : 1 - Math.exp(-dt * 1.5));
+    // (with a chaser behind: the rider moves over, so it can be seen coming)
+    const chased = this.chase && ['appear', 'chase', 'cheer'].includes(this.chase.phase);
+    this.lead = lerp(this.lead ?? 0.3, chased ? 0.42 : 0.3 - 0.1 * clamp((R.v - 100) / 120, 0, 1), snap ? 1 : 1 - Math.exp(-dt * 1.5));
     const tx = R.x - this.fieldW * this.lead;
     // the ground about 60% down the screen, but the rider never too near the top (the Big Jump)
     const ty = Math.min(this.groundAt(R.x) - this.fieldH * 0.6, R.y - this.fieldH * 0.3);
@@ -625,6 +744,7 @@ export class Sledding {
   }
 
   finish() {
+    if (this.chase?.over()) this.escaped();
     this.done = true;
     this.phase = 'over'; this.overAt = this.t;
     this.newBest = this.points.kid > this.best;
@@ -757,6 +877,7 @@ export class Sledding {
     if (this.phase === 'play' || this.phase === 'over') this.drawRider(ctx, this.visP, V.x - cx, V.y - cy, this.visTier, V.tumble ? this.t * 2 : 0, P);
     else this.drawRider(ctx, this.visP, this.rider.x - 22 - cx, this.groundAt(this.rider.x - 22) - cy, this.visTier, 0, P);
     const R = this.rider;
+    this.drawChaser(ctx, cx, cy, P);
     this.drawRider(ctx, this.kidP, R.x - cx, R.y - cy, this.tier, R.tumble > 0 ? R.spin : 0, P, R.swing);
     if (R.swing) { const v = this.vines.find((n) => n.gap.x1 + 12 === R.swing.x1); if (v) { const top = Math.round(this.groundAt(v.x) - 60 - cy); drawLine(P, v.x - cx, top, R.x - cx, R.y - 20 - cy, '#2b8a3e'); } }
     // the finish line
@@ -909,6 +1030,14 @@ export class Sledding {
     ctx.fillStyle = '#ffd43b'; ctx.fillRect(bx + bw * (BIG_AT / RUN_LEN) - S * 0.5, by - S, S, bh + 2 * S);
     ctx.strokeStyle = INK; ctx.lineWidth = S * 0.5; ctx.strokeRect(bx, by, bw, bh);
     text(this.hill.name, W / 2, by + bh + u * 0.9, u * 1.05, '#ffffff');
+    const C = this.chase;
+    if (C && this.phase === 'play' && (C.phase === 'appear' || C.phase === 'chase')) {
+      const pulse = Math.floor(this.t * 4) % 2;
+      text(`${C.c.name} chase! 2x speed  +${this.chasePts}`, W / 2, by + bh + u * 3.4, u * 1.3, pulse ? '#ff8787' : '#ffc9c9');
+      if (C.attack === 'tell') text('JUMP!', W / 2, H * 0.8, u * 3, pulse ? '#ffffff' : '#ffe066');
+      // still off the left edge: an arrow so it can be seen coming
+      if (X(this.ch.x) < u) text('◀ !', u * 2.2, Y(this.groundAt(this.camX)) - u * 2, u * 1.8, '#ff8787');
+    }
     if (this.streak >= 2 && this.phase === 'play') text(`Streak x${this.streak}${this.streak >= STREAK_FINE ? ' ★★' : ''}`, W / 2, by + bh + u * 2.2, u * 1.1, '#d0bfff');
     // a good sled's glint: a rare find is coming up off the edge of the screen
     if (this.tier >= 2 && this.phase === 'play') {
@@ -966,11 +1095,12 @@ export class Sledding {
     // the end of the run: everything found
     if (this.phase === 'over' && this.t - this.overAt > 0.3) {
       const mine = this.haul.filter((h) => !h.dropped);
-      const cw = Math.min(W * 0.9, u * 44); const ch = u * (mine.length ? 15 : 10); const cx = W / 2 - cw / 2; const cy = H * 0.45 - ch / 2;
+      const cw = Math.min(W * 0.9, u * 44); const ch = u * ((mine.length ? 15 : 10) + (this.chase ? 1.8 : 0)); const cx = W / 2 - cw / 2; const cy = H * 0.45 - ch / 2;
       ctx.fillStyle = 'rgba(27,20,48,0.96)'; ctx.fillRect(cx, cy, cw, ch);
       ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = S; ctx.strokeRect(cx, cy, cw, ch);
       text(`Bottom of the hill! ${this.points.kid} points`, W / 2, cy + u * 1.8, u * 2.1, '#ffd43b');
       text(`${mine.length} finds${this.records ? ` · ${this.records} new in your finds book` : ''} · ${this.visP.name} got ${this.points.vis}`, W / 2, cy + u * 3.8, u * 1.25, '#e9ecef');
+      if (this.chase) text(this.chase.hits ? `The ${this.chase.c.name.toLowerCase()} got you! -${SLED_SCORE.hit}, but +${this.chasePts} while you ran` : `You outran the ${this.chase.c.name.toLowerCase()}! +${this.chasePts}`, W / 2, cy + ch - u * 5.2, u * 1.15, this.chase.hits ? '#ffc9c9' : '#b2f2bb');
       // the finds in a row, best first
       // one of each kind, best first, with how many
       const kinds = new Map();

@@ -26,6 +26,8 @@ import { HILLS, hillFor, hillSpeed, snowOfDay, snowWords, SNOW_KINDS, SURFACES, 
 import { courseFor, skiGear, RARITY } from './skicourses.js';
 import { recordRace, foundIds, hillBest, hillCount, BADGE_NAMES } from './skibook.js';
 import { seasonOf } from './seasons.js';
+import { chaserFor, rollChase, Chase, SPEED_UP, SKI_HIT_SECS, SKI_ESCAPE_SECS, DASH } from './chasers.js';
+import { chaserPic } from './chaserart.js';
 
 export const BASE_SPEED = 100; // pixels a second on a normal hill
 export const BAND = 124; // how tall the hill is (pixels across)
@@ -44,6 +46,12 @@ export const AI_SKILL = 0.95; // the visitor's speed next to a kid tucking all t
 export const SPEEDS = { tunnel: 1.3, jump: 1.35, ice: 1.5, bridge: 1.32, ride: 1.6 };
 
 const lerp = (a, b, k) => a + (b - a) * k;
+// the map chaser (chasers.js): where in the race it can turn up, how far behind it runs, how
+// close across the hill its charge has to pass to get you
+export const CHASE_FROM = 1200;
+export const CHASE_TO = 2000;
+const CHASE_BEHIND = 40;
+const CHASE_HIT = 7;
 
 /** A copy of a picture with a 1 px dark outline (all sides) or a dark bottom/right edge ('br'). */
 function outlined(src, mode) {
@@ -272,6 +280,9 @@ export class SkiRace {
     this.camX = 0; this.pops = [];
     this.rare = this.c.sections.some((s) => s.sc.rarity === 'legendary');
     this.fx = [];
+    // a map chaser now and then (opts.chase: true always, false never)
+    this.chaseAt = rollChase(`${this.day}|${this.seed}`, CHASE_FROM, CHASE_TO, this.opts.chase);
+    this.chase = null; this.ch = null; this.penalty = 0;
   }
 
   // ---------- input ----------
@@ -342,6 +353,7 @@ export class SkiRace {
     } else if (this.phase === 'play' || this.phase === 'finish') {
       this.raceT = this.t - this.startT;
       for (const p of [this.kid, this.vis]) this.ride(p, dt, p === this.kid ? this.kidControl() : this.think(p));
+      this.stepChase(dt);
       if (this.phase === 'play' && this.kid.done) { this.phase = 'finish'; this.finishAt = this.t; }
       if (this.phase === 'finish' && (this.vis.done || this.t - this.finishAt > 2.5)) this.end();
     }
@@ -414,6 +426,8 @@ export class SkiRace {
     if (p.boostT > 0) vt *= 1.35;
     if (p.burst > 0) vt *= 1.3;
     if (p.whoosh > 0) vt *= 1.06;
+    const chased = p === this.kid && this.chase?.fast && p.spin <= 0;
+    if (chased) vt *= SPEED_UP;
     // off the trail: deep snow, then trees
     const off = lane ? 0 : Math.max(0, Math.abs(p.y - ch) - hh);
     if (off > 0 && p.air <= 0) vt *= c.snow === 'slushy' ? 0.7 : 0.8;
@@ -429,7 +443,7 @@ export class SkiRace {
         p.laneT += dt; if (inLane) p.laneIn += dt;
       } else vt *= SPEEDS[lane.kind];
     }
-    const k = 1 - Math.exp(-dt * 1.1 * (0.5 + 0.5 * c.grip));
+    const k = 1 - Math.exp(-dt * (chased ? 3 : 1.1 * (0.5 + 0.5 * c.grip)));
     p.v = lerp(p.v, vt, p.air > 0 ? 0 : k);
     // moving
     const px = p.x;
@@ -469,9 +483,108 @@ export class SkiRace {
       }
     }
     if (p.x >= c.len && !p.done) {
-      p.done = this.raceT;
+      if (p === this.kid && this.chase?.over()) this.chaseEscaped();
+      p.done = p === this.kid ? Math.max(0.1, this.raceT + this.penalty) : this.raceT;
       if (p === this.kid) this.sound = this.vis.done ? 'over' : 'catch';
     }
+  }
+
+  // ---------- the map chaser ----------
+  /** The chaser: turns up behind, lines up with the buddy and charges along that line (steer out of it!). */
+  stepChase(dt) {
+    const K = this.kid;
+    if (!this.chase) {
+      if (this.chaseAt == null || K.x < this.chaseAt || K.done) return;
+      const c = chaserFor(this.c.hill.id, this.season);
+      this.chase = new Chase(c);
+      this.ch = { x: K.x - this.fieldW * 0.4, y: K.y, face: 1 };
+      this.pop(`A ${c.name.toLowerCase()}! RUN!`, K, '#ff8787', true);
+      this.pop(`${this.visName}: Run!!`, this.vis, '#ffffff');
+      K.brain.impulse('surprise', 1, 0.9); K.brain.set({ valence: 0.15, arousal: 1 });
+      this.sound = 'drop'; this.buzz = 40;
+      return;
+    }
+    const C = this.chase; const ch = this.ch;
+    const said = C.step(dt, K.spin <= 0 && !K.lane && !K.done);
+    const homeX = K.x - CHASE_BEHIND;
+    if (C.phase === 'appear') { ch.x = lerp(ch.x, homeX, 1 - Math.exp(-dt * 5)); ch.y = lerp(ch.y, K.y, 1 - Math.exp(-dt * 4)); }
+    else if (C.phase === 'chase') {
+      if (said === 'tell') { ch.lock = clamp(K.y, 3, BAND - 3); this.sound = 'kick'; }
+      if (said === 'dash') { ch.from = ch.x; this.pop(C.c.lunge, ch, '#ffc9c9'); }
+      if (C.attack === 'tell') { ch.x = lerp(ch.x, homeX - 6, 1 - Math.exp(-dt * 8)); ch.y = lerp(ch.y, ch.lock, 1 - Math.exp(-dt * 12)); }
+      else if (C.attack === 'dash') {
+        const k = Math.min(1, C.attackT / DASH);
+        ch.x = Math.max(ch.from, homeX) + (CHASE_BEHIND + 30) * (1 - (1 - k) ** 2); ch.y = ch.lock;
+        if (!C.checked && ch.x >= K.x - 2) {
+          if (Math.abs(K.y - ch.lock) < CHASE_HIT && K.air <= 0 && K.spin <= 0 && !K.lane) this.chaseHit();
+          else { C.dodged(); K.whoosh = 0.6; this.pop('Dodged!', K, '#b2f2bb', true); this.sound = 'catch'; }
+        }
+        ch.backFrom = ch.x;
+      } else if (C.attack === 'back') { ch.x = lerp(ch.backFrom, homeX, Math.min(1, C.attackT / 0.6)); }
+      else { ch.x = lerp(ch.x, homeX, 1 - Math.exp(-dt * 6)); ch.y = lerp(ch.y, K.y, 1 - Math.exp(-dt * 2.5)); }
+    } else if (C.phase === 'cheer') {
+      if (C.t > 0.9 && Math.floor(C.t / 0.9) !== Math.floor((C.t - dt) / 0.9)) this.pop(C.c.laugh, ch, '#ffe066');
+    } else if (C.phase === 'tired') {
+      if (said === 'tired') this.chaseEscaped();
+      ch.x += K.v * 0.45 * dt;
+    } else if (C.phase === 'leave') { ch.face = -1; ch.x -= 90 * dt; }
+  }
+
+  /** The chaser got the buddy: time added, a spin, back to normal speed, and it laughs. */
+  chaseHit() {
+    const K = this.kid; const C = this.chase;
+    C.hit();
+    this.penalty += SKI_HIT_SECS;
+    this.tumble(K, 'Bonk!');
+    this.pop(`+${SKI_HIT_SECS} s`, { x: K.x, y: K.y - 12 }, '#ff8787', true);
+    K.brain.impulse('dizzy', 1, 1.4); K.brain.set({ valence: 0.3, arousal: 0.6 });
+    this.ch.x = K.x - 22;
+    this.pop(C.c.laugh, this.ch, '#ffe066', true);
+    this.buzz = 90;
+  }
+
+  /** The chaser gave up (or the buddy crossed the finish with it behind): time off. */
+  chaseEscaped() {
+    const C = this.chase; const K = this.kid;
+    if (!C || C.escaped) return;
+    C.escaped = true;
+    this.penalty -= SKI_ESCAPE_SECS;
+    this.pop(`You got away! -${SKI_ESCAPE_SECS} s`, K, '#b2f2bb', true);
+    if (!K.done) this.pop(C.c.tired, this.ch, '#e9ecef');
+    K.brain.set({ valence: 1, arousal: 0.85 }); K.brain.impulse('cheer');
+    this.sound = 'goal';
+  }
+
+  /** The race clock for the kid: the time so far plus what the chaser added (or took off). */
+  kidTime() { return this.kid.done || Math.max(0, this.raceT + this.penalty); }
+
+  drawChaser(ctx, cx, cy) {
+    const C = this.chase; const ch = this.ch;
+    if (!C || C.phase === 'gone') return;
+    const x = Math.round(ch.x - cx); const y = Math.round(ch.y - cy);
+    if (x < -80 || x > this.fieldW + 80) return;
+    const run = Math.floor(this.t * (C.phase === 'tired' ? 4 : 9)) % 2 ? 'run1' : 'run0';
+    const frame = C.phase === 'cheer' ? (Math.floor(this.t * 5) % 2 ? 'cheer1' : 'cheer0') : C.attack === 'tell' ? 'tell' : C.attack === 'dash' ? 'dash' : run;
+    const pic = chaserPic(C.c.id, frame);
+    ctx.fillStyle = 'rgba(20,40,60,0.28)'; ctx.fillRect(x - 12, y, 24, 3);
+    ctx.save();
+    if (ch.face < 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(pic, -pic.mid, y + 1 - pic.feet); } else ctx.drawImage(pic, x - pic.mid, y + 1 - pic.feet);
+    ctx.restore();
+    if (C.attack === 'tell' && Math.floor(this.t * 10) % 2 === 0) {
+      ctx.fillStyle = '#1b1430'; ctx.fillRect(x - 2, y - pic.feet - 12, 4, 10);
+      ctx.fillStyle = '#ff6b6b'; ctx.fillRect(x - 1, y - pic.feet - 11, 2, 5); ctx.fillRect(x - 1, y - pic.feet - 5, 2, 2);
+    }
+  }
+
+  /** The line the chaser is about to charge along: red dashes across the snow ahead of it. */
+  drawChaseLine(ctx, cx, cy) {
+    const C = this.chase; const ch = this.ch;
+    if (!C || C.attack !== 'tell') return;
+    const y = Math.round(ch.lock - cy);
+    const x0 = Math.round(ch.x - cx) + 10; const x1 = Math.round(this.kid.x - cx) + 70;
+    const on = Math.floor(this.t * 12);
+    for (let x = x0; x < x1; x += 1) if ((x + on) % 6 < 3) { ctx.fillStyle = 'rgba(224,49,49,0.75)'; ctx.fillRect(x, y - CHASE_HIT + 1, 1, 1); ctx.fillRect(x, y + CHASE_HIT - 1, 1, 1); }
+    ctx.fillStyle = 'rgba(255,107,107,0.18)'; ctx.fillRect(x0, y - CHASE_HIT + 2, x1 - x0, CHASE_HIT * 2 - 3);
   }
 
   /** How much the visitor speeds up when behind and eases off when ahead. */
@@ -641,7 +754,7 @@ export class SkiRace {
 
   end() {
     this.phase = 'over'; this.overAt = this.t;
-    const kt = this.kid.done || this.raceT;
+    const kt = this.kidTime();
     const won = !!this.kid.done && (!this.vis.done || this.kid.done <= this.vis.done);
     this.time = Math.round(kt * 10) / 10;
     this.won = won;
@@ -718,6 +831,7 @@ export class SkiRace {
     for (const [x, kind] of [[24, 'start'], [c.len, 'finish']]) if (x > cx - 10 && x < cx + VW + 10) this.drawLine(ctx, x - cx, cy, kind);
     // ski marks
     for (const p of [this.vis, this.kid]) this.drawMarks(ctx, p, cx, cy);
+    this.drawChaseLine(ctx, cx, cy);
     // everything with height, back to front
     const things = [];
     const thin = this.kid.lane ? this.kid.lane.i : -1;
@@ -733,6 +847,7 @@ export class SkiRace {
     for (const p of [this.kid, this.vis]) {
       things.push({ y: p.y, f: () => this.drawRider(ctx, p, cx, cy) });
     }
+    if (this.chase) things.push({ y: this.ch.y, f: () => this.drawChaser(ctx, cx, cy) });
     things.sort((a, b) => a.y - b.y);
     for (const t of things) t.f();
     // tunnel roofs over the riders
@@ -1220,7 +1335,15 @@ export class SkiRace {
     const words = snowWords(this.snow, c.surface);
     if (this.phase === 'play' || this.phase === 'finish') {
       pill(u * 0.6, sy + u * 1.1, u * 6.6, u * 2.2);
-      text(`${this.raceT.toFixed(1)} s`, u * 1.3, sy + u * 2.2, u * 2, '#ffffff', 'left');
+      text(`${this.kidTime().toFixed(1)} s`, u * 1.3, sy + u * 2.2, u * 2, this.penalty > 0 ? '#ffc9c9' : '#ffffff', 'left');
+      const C = this.chase;
+      if (C && this.phase === 'play' && (C.phase === 'appear' || C.phase === 'chase')) {
+        const pulse = Math.floor(this.t * 4) % 2;
+        text(`${C.c.name} chase! 2x speed`, W / 2, sy + u * 2.6, u * 1.4, pulse ? '#ff8787' : '#ffc9c9');
+        if (C.attack === 'tell') text('STEER AWAY!', W / 2, H - u * 3.2, u * 2.6, pulse ? '#ffffff' : '#ffe066');
+        const [vx] = this.toView(this.ch.x, this.ch.y);
+        if (vx < 4) text('◀ !', u * 2, clamp(this.toView(0, this.ch.y)[1], TOP + 10, this.H - 10) * S, u * 1.8, '#ff8787');
+      }
       text(`${words.emoji} ${words.name}`, W - u, sy + u * 2.2, u * 1.4, '#e9ecef', 'right');
       // boosts
       if (this.kid.boosts > 0 || this.gear.boosts) {
