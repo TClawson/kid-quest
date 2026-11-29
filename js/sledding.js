@@ -64,7 +64,9 @@ const STREAK_FINE = 3;
 export const CHASE_FROM = 1600;
 export const CHASE_TO = 3200;
 const CHASE_BEHIND = 40;
-const CHASE_CLEAR = 12; // a lunge misses a rider this high off the ground (a jump, or up on a ledge)
+const CHASE_CLEAR = 6; // a lunge misses a rider this high off the ground (a jump, or up on a ledge)
+const CHASE_JUMP = 1.25; // a fright makes for bigger jumps while chased
+const CHASE_REACH = 12; // the lunge is this long: from its front reaching the rider to its back passing
 const CHASE_MAX_SPEED = 420;
 
 const tierOf = (gear) => clamp(gear?.sled || 1, 1, 3);
@@ -286,7 +288,7 @@ export class Sledding {
       this.phase = 'play';
     }
     const R = this.rider;
-    R.held = true; R.holdT = 0;
+    R.held = true; R.holdT = 0; this.lastPress = this.t;
     if (this.meter && !this.meter.zone) { this.meter.zone = zoneAt(needle(this.t - this.meter.at, 0.55), 0.12, 0.3); this.meter.m = needle(this.t - this.meter.at, 0.55); return; }
     this.jump(R);
   }
@@ -299,8 +301,10 @@ export class Sledding {
     if (R.tumble > 0 || R.swing) return;
     // on a ramp: the press is saved for the lip (hold it over the lip for big air)
     if (R.on === 'g' && this.onRamp(R.x)) return;
-    if (R.on) { R.on = null; R.vy = -JUMP_V; R.jumps = 1; R.airT = 0; R.highFived = false; this.sound = 'board'; return; }
-    if (this.tier >= 3 && R.jumps < 2) { R.vy = -JUMP_V * 0.95; R.jumps = 2; R.holdT = 0; this.sound = 'board'; this.pop('Double jump!', R.x, R.y - 30, '#a5d8ff'); }
+    if (R.on) { R.on = null; R.vy = -JUMP_V * (this.chase?.phase === 'chase' ? CHASE_JUMP : 1); R.jumps = 1; R.airT = 0; R.highFived = false; this.sound = 'board'; return; }
+    if (this.tier >= 3 && R.jumps < 2) { R.vy = -JUMP_V * 0.95; R.jumps = 2; R.holdT = 0; this.sound = 'board'; this.pop('Double jump!', R.x, R.y - 30, '#a5d8ff'); return; }
+    // chased: a tap just before landing jumps the moment the sled touches down
+    R.buffer = this.t;
   }
 
   /** The ramp under x, if any. */
@@ -429,6 +433,9 @@ export class Sledding {
       else if (slope < -0.05) R.v *= 0.75;
     }
     if (this.big && !this.big.landed) this.landBig(R);
+    if (this.chase?.phase === 'chase' && this.t - (R.buffer ?? -9) < 0.35 && R.tumble <= 0 && !this.big) {
+      R.buffer = -9; R.on = null; R.vy = -JUMP_V * CHASE_JUMP; R.jumps = 1; R.airT = 0; R.highFived = false; this.sound = 'board';
+    }
   }
 
   puffing(v) { return ((this.t + v.ph) % 2.4) < 0.8; }
@@ -627,16 +634,21 @@ export class Sledding {
     const home = R.x - CHASE_BEHIND;
     if (C.phase === 'appear') ch.x = lerp(ch.x, home, 1 - Math.exp(-dt * 5));
     else if (C.phase === 'chase') {
-      if (said === 'tell') this.sound = 'kick';
+      if (said === 'tell') { this.sound = 'kick'; ch.tellAt = this.t; }
       if (said === 'dash') ch.from = ch.x;
       if (C.attack === 'dash') {
         const k = Math.min(1, C.attackT / DASH);
-        ch.x = Math.max(ch.from, R.x - CHASE_BEHIND) + (CHASE_BEHIND + 20) * (1 - (1 - k) ** 2);
-        // the lunge reaches the rider: up in the air (or on a ledge) is a dodge, down low is a bonk
-        if (!C.checked && ch.x >= R.x - 2) {
+        ch.x = Math.max(ch.from, R.x - CHASE_BEHIND) + (CHASE_BEHIND + 30) * (1 - (1 - k) ** 2);
+        // the lunge sweeps under the rider: down low at any moment while it passes is a bonk
+        // (a little bump in the hill isn't enough: the rider has to be properly up, from a jump
+        // or a ledge, the whole time it goes by)
+        if (!C.checked && ch.x >= R.x - CHASE_REACH) {
           const up = this.groundAt(R.x) - R.y;
-          if (up < CHASE_CLEAR && R.tumble <= 0 && !R.swing) this.chaseHit(R);
-          else { C.dodged(); this.points.kid += SLED_SCORE.dodge; this.pop(`Dodged! +${SLED_SCORE.dodge}`, R.x, R.y - 30, '#b2f2bb', true); this.sound = 'catch'; }
+          // only a jump the kid made for this lunge dodges it: flying off a ramp or a bump
+          // on your own doesn't count (Taylor: it dodged on autopilot)
+          const jumped = (this.lastPress ?? -1) >= ch.tellAt;
+          if ((up < CHASE_CLEAR || !jumped) && R.tumble <= 0 && !R.swing) this.chaseHit(R);
+          else if (ch.x >= R.x + CHASE_REACH || k >= 1) { C.dodged(); this.points.kid += SLED_SCORE.dodge; this.pop(`Dodged! +${SLED_SCORE.dodge}`, R.x, R.y - 30, '#b2f2bb', true); this.sound = 'catch'; }
         }
         ch.backFrom = ch.x;
       } else if (C.attack === 'back') ch.x = lerp(ch.backFrom, home, Math.min(1, C.attackT / 0.6));

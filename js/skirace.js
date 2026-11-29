@@ -52,6 +52,7 @@ export const CHASE_FROM = 1200;
 export const CHASE_TO = 2000;
 const CHASE_BEHIND = 40;
 const CHASE_HIT = 10;
+const SKI_TELL = 1.0; // a longer wind-up than the sled's: steering takes longer than a tap
 
 /** A copy of a picture with a 1 px dark outline (all sides) or a dark bottom/right edge ('br'). */
 function outlined(src, mode) {
@@ -496,7 +497,7 @@ export class SkiRace {
     if (!this.chase) {
       if (this.chaseAt == null || K.x < this.chaseAt || K.done) return;
       const c = chaserFor(this.c.hill.id, this.season);
-      this.chase = new Chase(c);
+      this.chase = new Chase(c, { tell: SKI_TELL });
       this.ch = { x: K.x - this.fieldW * 0.4, y: K.y, face: 1 };
       this.pop(`A ${c.name.toLowerCase()}! RUN!`, K, '#ff8787', true);
       this.pop(`${this.visName}: Run!!`, this.vis, '#ffffff');
@@ -512,7 +513,9 @@ export class SkiRace {
       if (said === 'tell') this.sound = 'kick';
       if (said === 'dash') ch.from = ch.x;
       // it follows the buddy for the start of the wind-up, then picks its line
-      if (C.attack === 'tell' && C.attackT < 0.3) ch.lock = clamp(K.y, 3, BAND - 3);
+      // it picks its line as it winds up: where the buddy is heading (the line stays put, so
+      // steering away as soon as the red band shows works)
+      if (said === 'tell') { const hw = this.c.halfWidth(K.x); const c0 = this.c.center(K.x); ch.lock = clamp(K.y + Math.sin(K.head) * K.v * 0.35, Math.max(3, c0 - hw), Math.min(BAND - 3, c0 + hw)); }
       if (C.attack === 'tell') { ch.x = lerp(ch.x, homeX - 6, 1 - Math.exp(-dt * 8)); ch.y = lerp(ch.y, ch.lock, 1 - Math.exp(-dt * 12)); }
       else if (C.attack === 'dash') {
         const k = Math.min(1, C.attackT / DASH);

@@ -108,8 +108,9 @@ export function gapAt(t) {
  * hit() or dodged() when a lunge lands or misses, and over() when the run ends.
  */
 export class Chase {
-  constructor(chaser) {
+  constructor(chaser, opts = {}) {
     this.c = chaser;
+    this.tell = opts.tell || TELL;
     this.phase = 'appear'; this.t = 0; this.chaseT = 0;
     this.attack = null; this.attackT = 0;
     this.nextAttack = FIRST_ATTACK;
@@ -133,7 +134,7 @@ export class Chase {
       let said = null;
       if (this.attack) {
         this.attackT += dt;
-        if (this.attack === 'tell' && this.attackT >= TELL) { this.attack = 'dash'; this.attackT = 0; this.checked = false; said = 'dash'; }
+        if (this.attack === 'tell' && this.attackT >= this.tell) { this.attack = 'dash'; this.attackT = 0; this.checked = false; said = 'dash'; }
         else if (this.attack === 'dash' && this.attackT >= DASH) { this.attack = 'back'; this.attackT = 0; }
         else if (this.attack === 'back' && this.attackT >= 0.6) { this.attack = null; }
       } else if (this.chaseT >= this.nextAttack && canAttack) {
