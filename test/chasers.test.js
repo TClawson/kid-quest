@@ -110,6 +110,20 @@ test('sled: flying off a bump or a ramp on its own is no dodge: the kid has to j
   assert.equal(g.chase.dodges, 0);
 });
 
+test('sled: after a dodge, landing on the chaser as it scrambles back is a bonk too', () => {
+  const g = sled();
+  g.hazards.length = 0; g.gaps.length = 0; g.ramps = g.ramps.filter((p) => p.big); g.ledges.length = 0; g.craters.length = 0;
+  g.tap(); g.release();
+  while (!g.chase || g.chase.attack !== 'tell' || g.chase.attackT < 0.4) g.step(1 / 30);
+  g.tap(); for (let i = 0; i < 6; i += 1) g.step(1 / 30); g.release();
+  while (g.chase.attack !== 'back') g.step(1 / 30);
+  assert.equal(g.chase.dodges, 1);
+  // drop straight back onto the snow while it's still under the sled
+  const R = g.rider; R.on = 'g'; R.y = g.groundAt(R.x); R.vy = 0;
+  while (g.chase.attack === 'back' && g.chase.phase === 'chase') g.step(1 / 30);
+  assert.equal(g.chase.hits, 1, 'bumped into it');
+});
+
 test('sled: jump the lunge for points; stay down and it bonks you, laughs and leaves', () => {
   const g = sled();
   g.hazards.length = 0; g.gaps.length = 0; g.ramps = g.ramps.filter((p) => p.big); g.ledges.length = 0; g.craters.length = 0;

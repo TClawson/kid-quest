@@ -66,7 +66,8 @@ export const CHASE_TO = 3200;
 const CHASE_BEHIND = 40;
 const CHASE_CLEAR = 6; // a lunge misses a rider this high off the ground (a jump, or up on a ledge)
 const CHASE_JUMP = 1.25; // a fright makes for bigger jumps while chased
-const CHASE_REACH = 12; // the lunge is this long: from its front reaching the rider to its back passing
+const CHASE_REACH = 12;
+const CHASE_BODY = 22; // how tall it is, for bumping into it // the lunge is this long: from its front reaching the rider to its back passing
 const CHASE_MAX_SPEED = 420;
 
 const tierOf = (gear) => clamp(gear?.sled || 1, 1, 3);
@@ -638,7 +639,7 @@ export class Sledding {
       if (said === 'dash') ch.from = ch.x;
       if (C.attack === 'dash') {
         const k = Math.min(1, C.attackT / DASH);
-        ch.x = Math.max(ch.from, R.x - CHASE_BEHIND) + (CHASE_BEHIND + 30) * (1 - (1 - k) ** 2);
+        ch.x = Math.max(ch.from, R.x - CHASE_BEHIND) + (CHASE_BEHIND + CHASE_REACH + 4) * (1 - (1 - k) ** 2);
         // the lunge sweeps under the rider: down low at any moment while it passes is a bonk
         // (a little bump in the hill isn't enough: the rider has to be properly up, from a jump
         // or a ledge, the whole time it goes by)
@@ -651,8 +652,18 @@ export class Sledding {
           else if (ch.x >= R.x + CHASE_REACH || k >= 1) { C.dodged(); this.points.kid += SLED_SCORE.dodge; this.pop(`Dodged! +${SLED_SCORE.dodge}`, R.x, R.y - 30, '#b2f2bb', true); this.sound = 'catch'; }
         }
         ch.backFrom = ch.x;
-      } else if (C.attack === 'back') ch.x = lerp(ch.backFrom, home, Math.min(1, C.attackT / 0.6));
+      } else if (C.attack === 'back') {
+        // it skids to a stop just past the rider and scrambles back underneath to get behind
+        // again; land on it (or run into it) on the way and that's a bonk too (Taylor: bumping
+        // into it should count)
+        const k = Math.min(1, C.attackT / 0.35);
+        ch.x = lerp(ch.backFrom, home, k * k);
+        ch.lift = 0;
+        const up = this.groundAt(R.x) - R.y;
+        if (Math.abs(ch.x - R.x) < CHASE_REACH - 2 && up >= ch.lift - 4 && up < ch.lift + CHASE_BODY && R.tumble <= 0 && !R.swing) this.chaseHit(R);
+      }
       else ch.x = lerp(ch.x, home - (C.attack === 'tell' ? 6 : 0), 1 - Math.exp(-dt * 8));
+      if (C.attack !== 'back') ch.lift = 0;
       // points for every second still ahead
       if (C.phase === 'chase' && R.tumble <= 0) {
         this.chaseF += SLED_SCORE.rate * dt;
@@ -670,6 +681,7 @@ export class Sledding {
   /** The chaser got the rider: points lost, a bonk, back to normal speed, and it laughs. */
   chaseHit(R) {
     const C = this.chase;
+    this.ch.lift = 0;
     C.hit();
     const lost = Math.min(SLED_SCORE.hit, Math.max(0, this.points.kid));
     this.points.kid -= lost;
@@ -702,7 +714,7 @@ export class Sledding {
     const frame = C.phase === 'cheer' ? (Math.floor(this.t * 5) % 2 ? 'cheer1' : 'cheer0')
       : C.attack === 'tell' ? 'tell' : C.attack === 'dash' ? 'dash' : run;
     const pic = chaserPic(C.c.id, frame);
-    const x = Math.round(ch.x - cx); const y = Math.round(this.groundAt(ch.x) - cy);
+    const x = Math.round(ch.x - cx); const y = Math.round(this.groundAt(ch.x) - cy - (ch.lift || 0));
     if (x < -80 || x > this.fieldW + 80) return;
     ctx.save();
     if (ch.face < 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(pic, -pic.mid, y - pic.feet); } else ctx.drawImage(pic, x - pic.mid, y - pic.feet);

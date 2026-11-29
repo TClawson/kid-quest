@@ -525,7 +525,15 @@ export class SkiRace {
           else { C.dodged(); K.whoosh = 0.6; this.pop('Dodged!', K, '#b2f2bb', true); this.sound = 'catch'; }
         }
         ch.backFrom = ch.x;
-      } else if (C.attack === 'back') { ch.x = lerp(ch.backFrom, homeX, Math.min(1, C.attackT / 0.6)); }
+      } else if (C.attack === 'back') {
+        // it drifts back along its line to get behind again: steer back onto the line too soon
+        // and you bump into it (a bonk, like being caught)
+        ch.x = lerp(ch.backFrom, homeX, Math.min(1, C.attackT / 0.6));
+        // (it swings out wide past the buddy rather than straight through)
+        const side = ch.lock >= K.y ? 1 : -1;
+        ch.y = lerp(ch.y, clamp(K.y + side * (CHASE_HIT + 10), 3, BAND - 3), 1 - Math.exp(-dt * 6));
+        if (Math.abs(ch.x - K.x) < 8 && Math.abs(K.y - ch.y) < CHASE_HIT && K.air <= 0 && K.spin <= 0 && !K.lane) this.chaseHit();
+      }
       else { ch.x = lerp(ch.x, homeX, 1 - Math.exp(-dt * 6)); ch.y = lerp(ch.y, K.y, 1 - Math.exp(-dt * 2.5)); }
     } else if (C.phase === 'cheer') {
       if (C.t > 0.5 && Math.floor((C.t + 0.4) / 0.9) !== Math.floor((C.t + 0.4 - dt) / 0.9)) this.pop(C.c.laugh, ch, '#ffe066');
