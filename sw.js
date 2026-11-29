@@ -183,6 +183,8 @@ const SHELL = [
   'js/fans.js',
   'js/fansbook-ui.js',
   'js/skirace.js',
+  'js/chasers.js',
+  'js/chaserart.js',
   'js/skicourses.js',
   'js/skibook.js',
   'js/skibook-ui.js',

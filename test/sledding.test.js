@@ -121,7 +121,7 @@ test('the sled is sports gear, and a visitor with one goes sledding', () => {
 
 const run = (map, opts = {}) => {
   const told = [];
-  const g = new Sledding({ W: 213, H: 133, map, seed: opts.seed || 3, day: opts.day || '2026-12-08', season: opts.season || 'winter', dry: opts.dry || 0,
+  const g = new Sledding({ W: 213, H: 133, map, seed: opts.seed || 3, day: opts.day || '2026-12-08', season: opts.season || 'winter', dry: opts.dry || 0, chase: opts.chase ?? false,
     kid: { name: 'A', buddy: { species: 'fox', outfit: {} }, gear: { sled: opts.tier || 1 } }, visitor: { name: 'B', buddy: { species: 'bear', outfit: {} }, gear: {} },
     onFind: (f) => { told.push(f); return null; }, onRun: (r) => { g.ran = r; } });
   g.tap(); g.release();
@@ -133,6 +133,8 @@ const run = (map, opts = {}) => {
     if (R.on && (ahead || gap)) { g.tap(); holdUntil = g.t + (gap ? 0.3 : 0.12); }
     if (R.on === 'g' && g.onRamp(R.x) && !R.held) { g.tap(); holdUntil = g.t + 0.6; }
     if (g.meter && !g.meter.zone) g.tap();
+    if (opts.dodge && g.chase?.attack === 'tell' && g.chase.attackT > 0.45 && R.on) { g.tap(); holdUntil = g.t + 0.3; }
+    if (opts.dodgeUntil != null && g.chase?.attack === 'tell' && g.chase.attackT > 0.45 && R.on && g.chase.chaseT < opts.dodgeUntil) { g.tap(); holdUntil = g.t + 0.3; }
     if (R.held && g.t > holdUntil) g.release();
     g.step(1 / 30);
     if (!g.gapAt(R.x) && !R.swing && R.y > g.groundAt(R.x) + 1) below += 1;

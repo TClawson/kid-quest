@@ -28,7 +28,7 @@ try {
       const out = [];
       for (const map of HILL_IDS) {
         for (const [W, H, tier] of [[213, 133, 1], [130, 150, 3]]) {
-          const g = new SkiRace({ W, H, map, season: 'winter', day: '2026-12-01', seed: 7, kid: { name: 'A', buddy: { species: 'fox', outfit: {} }, gear: { skis: tier } }, visitor: { name: 'B', buddy: { species: 'bear', outfit: {} }, gear: {} } });
+          const g = new SkiRace({ W, H, map, season: 'winter', day: '2026-12-01', seed: 7, chase: false, kid: { name: 'A', buddy: { species: 'fox', outfit: {} }, gear: { skis: tier } }, visitor: { name: 'B', buddy: { species: 'bear', outfit: {} }, gear: {} } });
           g.tap(1, 1);
           let off = 0;
           for (let i = 0; i < 60 * 120 && g.phase !== 'over'; i += 1) {
