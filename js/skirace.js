@@ -51,7 +51,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 export const CHASE_FROM = 1200;
 export const CHASE_TO = 2000;
 const CHASE_BEHIND = 40;
-const CHASE_HIT = 7;
+const CHASE_HIT = 10;
 
 /** A copy of a picture with a 1 px dark outline (all sides) or a dark bottom/right edge ('br'). */
 function outlined(src, mode) {
@@ -509,8 +509,10 @@ export class SkiRace {
     const homeX = K.x - CHASE_BEHIND;
     if (C.phase === 'appear') { ch.x = lerp(ch.x, homeX, 1 - Math.exp(-dt * 5)); ch.y = lerp(ch.y, K.y, 1 - Math.exp(-dt * 4)); }
     else if (C.phase === 'chase') {
-      if (said === 'tell') { ch.lock = clamp(K.y, 3, BAND - 3); this.sound = 'kick'; }
-      if (said === 'dash') { ch.from = ch.x; this.pop(C.c.lunge, ch, '#ffc9c9'); }
+      if (said === 'tell') this.sound = 'kick';
+      if (said === 'dash') ch.from = ch.x;
+      // it follows the buddy for the start of the wind-up, then picks its line
+      if (C.attack === 'tell' && C.attackT < 0.3) ch.lock = clamp(K.y, 3, BAND - 3);
       if (C.attack === 'tell') { ch.x = lerp(ch.x, homeX - 6, 1 - Math.exp(-dt * 8)); ch.y = lerp(ch.y, ch.lock, 1 - Math.exp(-dt * 12)); }
       else if (C.attack === 'dash') {
         const k = Math.min(1, C.attackT / DASH);
@@ -523,7 +525,7 @@ export class SkiRace {
       } else if (C.attack === 'back') { ch.x = lerp(ch.backFrom, homeX, Math.min(1, C.attackT / 0.6)); }
       else { ch.x = lerp(ch.x, homeX, 1 - Math.exp(-dt * 6)); ch.y = lerp(ch.y, K.y, 1 - Math.exp(-dt * 2.5)); }
     } else if (C.phase === 'cheer') {
-      if (C.t > 0.9 && Math.floor(C.t / 0.9) !== Math.floor((C.t - dt) / 0.9)) this.pop(C.c.laugh, ch, '#ffe066');
+      if (C.t > 0.5 && Math.floor((C.t + 0.4) / 0.9) !== Math.floor((C.t + 0.4 - dt) / 0.9)) this.pop(C.c.laugh, ch, '#ffe066');
     } else if (C.phase === 'tired') {
       if (said === 'tired') this.chaseEscaped();
       ch.x += K.v * 0.45 * dt;
@@ -535,11 +537,9 @@ export class SkiRace {
     const K = this.kid; const C = this.chase;
     C.hit();
     this.penalty += SKI_HIT_SECS;
-    this.tumble(K, 'Bonk!');
-    this.pop(`+${SKI_HIT_SECS} s`, { x: K.x, y: K.y - 12 }, '#ff8787', true);
+    this.tumble(K, `Bonk! +${SKI_HIT_SECS} s`);
     K.brain.impulse('dizzy', 1, 1.4); K.brain.set({ valence: 0.3, arousal: 0.6 });
     this.ch.x = K.x - 22;
-    this.pop(C.c.laugh, this.ch, '#ffe066', true);
     this.buzz = 90;
   }
 
@@ -570,9 +570,12 @@ export class SkiRace {
     ctx.save();
     if (ch.face < 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(pic, -pic.mid, y + 1 - pic.feet); } else ctx.drawImage(pic, x - pic.mid, y + 1 - pic.feet);
     ctx.restore();
-    if (C.attack === 'tell' && Math.floor(this.t * 10) % 2 === 0) {
-      ctx.fillStyle = '#1b1430'; ctx.fillRect(x - 2, y - pic.feet - 12, 4, 10);
-      ctx.fillStyle = '#ff6b6b'; ctx.fillRect(x - 1, y - pic.feet - 11, 2, 5); ctx.fillRect(x - 1, y - pic.feet - 5, 2, 2);
+    // the tell: a big flashing "!" in front of it (clear of the race strip at the top)
+    if (C.attack === 'tell' && Math.floor(this.t * 10) % 3) {
+      const ex = x + (pic.nose - pic.mid) + 6; const top = y - Math.round(pic.feet * 0.75);
+      ctx.fillStyle = '#1b1430'; ctx.fillRect(ex - 3, top - 1, 7, 13); ctx.fillRect(ex - 3, top + 13, 7, 6);
+      ctx.fillStyle = '#ff6b6b'; ctx.fillRect(ex - 2, top, 5, 11); ctx.fillRect(ex - 2, top + 14, 5, 4);
+      ctx.fillStyle = '#ffc9c9'; ctx.fillRect(ex - 2, top, 2, 11);
     }
   }
 
@@ -583,8 +586,11 @@ export class SkiRace {
     const y = Math.round(ch.lock - cy);
     const x0 = Math.round(ch.x - cx) + 10; const x1 = Math.round(this.kid.x - cx) + 70;
     const on = Math.floor(this.t * 12);
-    for (let x = x0; x < x1; x += 1) if ((x + on) % 6 < 3) { ctx.fillStyle = 'rgba(224,49,49,0.75)'; ctx.fillRect(x, y - CHASE_HIT + 1, 1, 1); ctx.fillRect(x, y + CHASE_HIT - 1, 1, 1); }
-    ctx.fillStyle = 'rgba(255,107,107,0.18)'; ctx.fillRect(x0, y - CHASE_HIT + 2, x1 - x0, CHASE_HIT * 2 - 3);
+    ctx.fillStyle = 'rgba(255,80,80,0.4)'; ctx.fillRect(x0, y - CHASE_HIT + 1, x1 - x0, CHASE_HIT * 2 - 1);
+    for (let x = x0; x < x1; x += 1) if ((x + on) % 6 < 4) { ctx.fillStyle = '#c92a2a'; ctx.fillRect(x, y - CHASE_HIT, 1, 2); ctx.fillRect(x, y + CHASE_HIT - 1, 1, 2); }
+    // chevrons pointing the way it will charge
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let cxv = x0 + 12 + ((on * 2) % 16); cxv < x1 - 4; cxv += 16) for (let k = 0; k < 4; k += 1) { ctx.fillRect(cxv + k, y - 3 + k, 1, 1); ctx.fillRect(cxv + k, y + 3 - k, 1, 1); }
   }
 
   /** How much the visitor speeds up when behind and eases off when ahead. */
@@ -1410,6 +1416,7 @@ export class SkiRace {
       for (const nw of r.news.slice(0, 3)) {
         lines.push([nw.first ? `New shortcut! ${nw.name} ${medal[nw.badge]}` : nw.up ? `${nw.name}: ${BADGE_NAMES[nw.badge]} ${medal[nw.badge]}` : `${nw.name}: ${SNOW_KINDS[nw.stamp]?.emoji || ''} stamp`, 1.4, nw.first ? '#ffd43b' : '#d0ebff']);
       }
+      if (this.chase) lines.push([this.chase.hits ? `${this.chase.c.name} bonk: +${SKI_HIT_SECS} s${this.chase.escaped ? `, got away -${SKI_ESCAPE_SECS} s` : ''}` : `Outran the ${this.chase.c.name.toLowerCase()}! -${SKI_ESCAPE_SECS} s`, 1.3, this.chase.hits ? '#ffc9c9' : '#b2f2bb']);
       if (!r.news.length && !this.kid.runs.length) lines.push(['Look for clues at the edge of the trail!', 1.3, '#e9ecef']);
       card(lines);
       if (this.t - this.overAt > 1.2) text('Tap to race again', W / 2, H - u * 1.6, u * 1.6);

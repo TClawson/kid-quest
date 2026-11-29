@@ -63,7 +63,7 @@ const STREAK_FINE = 3;
 // the map chaser (chasers.js): where on the run it can turn up, and how far behind it runs
 export const CHASE_FROM = 1600;
 export const CHASE_TO = 3200;
-const CHASE_BEHIND = 46;
+const CHASE_BEHIND = 40;
 const CHASE_CLEAR = 12; // a lunge misses a rider this high off the ground (a jump, or up on a ledge)
 const CHASE_MAX_SPEED = 420;
 
@@ -614,6 +614,11 @@ export class Sledding {
       this.kidP.brain.set({ valence: 0.15, arousal: 1 });
       if (R.on === 'g' && !this.onRamp(R.x) && R.tumble <= 0) { R.on = null; R.vy = -70; R.jumps = 1; R.airT = 0; } // a jump of fright
       this.sound = 'drop'; this.buzz = 40;
+      // at twice the speed there's no time to see rocks coming: everything in the way ahead
+      // (off the screen still) scatters, and the moats and cracks fill in. Only the chaser to dodge.
+      const edge = this.camX + this.fieldW;
+      this.hazards = this.hazards.filter((z) => z.bounce || z.x < edge);
+      this.gaps = this.gaps.filter((g) => g.kind === 'gully' || g.x0 < edge);
       return;
     }
     const C = this.chase; const ch = this.ch;
@@ -622,8 +627,8 @@ export class Sledding {
     const home = R.x - CHASE_BEHIND;
     if (C.phase === 'appear') ch.x = lerp(ch.x, home, 1 - Math.exp(-dt * 5));
     else if (C.phase === 'chase') {
-      if (said === 'tell') { this.sound = 'kick'; if (this.r() < 0.5) this.pop(`${this.visP.name}: Jump!`, R.x - 30, R.y - 24, '#ffffff'); }
-      if (said === 'dash') { ch.from = ch.x; this.pop(C.c.lunge, ch.x, this.groundAt(ch.x) - 34, '#ffc9c9'); }
+      if (said === 'tell') this.sound = 'kick';
+      if (said === 'dash') ch.from = ch.x;
       if (C.attack === 'dash') {
         const k = Math.min(1, C.attackT / DASH);
         ch.x = Math.max(ch.from, R.x - CHASE_BEHIND) + (CHASE_BEHIND + 20) * (1 - (1 - k) ** 2);
@@ -637,13 +642,13 @@ export class Sledding {
       } else if (C.attack === 'back') ch.x = lerp(ch.backFrom, home, Math.min(1, C.attackT / 0.6));
       else ch.x = lerp(ch.x, home - (C.attack === 'tell' ? 6 : 0), 1 - Math.exp(-dt * 8));
       // points for every second still ahead
-      if (C.phase === 'chase') {
+      if (C.phase === 'chase' && R.tumble <= 0) {
         this.chaseF += SLED_SCORE.rate * dt;
         const whole = Math.floor(this.chaseF); this.chaseF -= whole;
         this.points.kid += whole; this.chasePts += whole;
       }
     } else if (C.phase === 'cheer') {
-      if (C.t > 0.9 && Math.floor(C.t / 0.9) !== Math.floor((C.t - dt) / 0.9)) this.pop(C.c.laugh, ch.x, this.groundAt(ch.x) - 40, '#ffe066');
+      if (C.t > 0.5 && Math.floor((C.t + 0.4) / 0.9) !== Math.floor((C.t + 0.4 - dt) / 0.9)) this.pop(C.c.laugh, ch.x, this.groundAt(ch.x) - 40, '#ffe066');
     } else if (C.phase === 'tired') {
       if (said === 'tired') this.escaped();
       ch.x += R.v * 0.45 * dt;
@@ -662,8 +667,7 @@ export class Sledding {
     this.streak = 0;
     this.kidP.brain.impulse('dizzy', 1, 1.4); this.kidP.brain.set({ ...HAPPY, valence: 0.3 });
     this.sound = 'drop'; this.buzz = 90;
-    this.ch.x = R.x - 26; // it bounces off and stands there laughing
-    this.pop(C.c.laugh, this.ch.x, this.groundAt(this.ch.x) - 40, '#ffe066', true);
+    this.ch.x = R.x - 36; // it bounces off and stands there laughing
   }
 
   /** The chaser gave up (or the run ended with it still behind): an escape bonus. */
@@ -692,9 +696,11 @@ export class Sledding {
     if (ch.face < 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(pic, -pic.mid, y - pic.feet); } else ctx.drawImage(pic, x - pic.mid, y - pic.feet);
     ctx.restore();
     // the tell: a "!" over its head
-    if (C.attack === 'tell' && Math.floor(this.t * 10) % 2 === 0) {
-      const top = y - pic.feet - 6;
-      P(INK, x - 2, top - 9, 4, 10); P('#ff6b6b', x - 1, top - 8, 2, 5); P('#ff6b6b', x - 1, top - 2, 2, 2);
+    // the tell: a big flashing "!" over its head
+    if (C.attack === 'tell' && Math.floor(this.t * 10) % 3) {
+      const top = Math.max(4, y - pic.feet - 22); const ex = x + (pic.nose - pic.mid) - 6;
+      P(INK, ex - 3, top - 1, 7, 13); P(INK, ex - 3, top + 13, 7, 6);
+      P('#ff6b6b', ex - 2, top, 5, 11); P('#ff6b6b', ex - 2, top + 14, 5, 4); P('#ffc9c9', ex - 2, top, 2, 11);
     }
   }
 
@@ -733,7 +739,7 @@ export class Sledding {
     // the faster you go, the more of the hill ahead you see
     // (with a chaser behind: the rider moves over, so it can be seen coming)
     const chased = this.chase && ['appear', 'chase', 'cheer'].includes(this.chase.phase);
-    this.lead = lerp(this.lead ?? 0.3, chased ? 0.42 : 0.3 - 0.1 * clamp((R.v - 100) / 120, 0, 1), snap ? 1 : 1 - Math.exp(-dt * 1.5));
+    this.lead = lerp(this.lead ?? 0.3, chased ? 0.4 : 0.3 - 0.1 * clamp((R.v - 100) / 120, 0, 1), snap ? 1 : 1 - Math.exp(-dt * (chased ? 4 : 1.5)));
     const tx = R.x - this.fieldW * this.lead;
     // the ground about 60% down the screen, but the rider never too near the top (the Big Jump)
     const ty = Math.min(this.groundAt(R.x) - this.fieldH * 0.6, R.y - this.fieldH * 0.3);

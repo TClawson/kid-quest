@@ -9,7 +9,7 @@
 // Stay ahead long enough and it gets tired and gives up.
 //
 // Tuning (Taylor's rule): bonked soon after it shows up is worse than no chaser at all;
-// staying ahead for about 6 seconds breaks even, and longer is a big win (see the tests).
+// staying ahead for about 5 seconds breaks even, and longer is a big win (see the tests).
 //
 // Pure logic and data, no DOM: the games own where things are and what counts as a hit; this
 // file owns which chaser comes, when, the clock of its attacks and the scoring numbers.
@@ -24,10 +24,10 @@ export const APPEAR_T = 0.9;
 /** The first lunge comes this long after the fright. */
 export const FIRST_ATTACK = 1.5;
 /** Time from one lunge's start to the next: starts slow, gets quicker over SPEEDUP_T seconds. */
-export const GAP = [2.5, 1.7];
+export const GAP = [2.5, 2.0];
 export const SPEEDUP_T = 10;
 /** The wind-up before a lunge (crouch, "!") and the lunge itself. */
-export const TELL = 0.7;
+export const TELL = 0.75;
 export const DASH = 0.42;
 /** A chaser gives up after this long. */
 export const MAX_T = 15;
@@ -35,7 +35,7 @@ export const MAX_T = 15;
 export const CHEER_T = 2.2;
 
 /** Scoring on the sled (points): per second ahead, per dodge, for a hit, and for escaping. */
-export const SLED_SCORE = { rate: 15, dodge: 25, hit: 150, escape: 100 };
+export const SLED_SCORE = { rate: 20, dodge: 40, hit: 150, escape: 150 };
 /** On skis (seconds): a hit adds this much to the race time (and the spin loses the 2x). */
 export const SKI_HIT_SECS = 5;
 /** On skis: getting away (it gives up, or the finish line) takes this much off the race time. */
@@ -46,15 +46,16 @@ export const SKI_ESCAPE_SECS = 2;
  * word for its attack. laugh: what it says when it gets you. tired: what it says when it gives up.
  */
 export const CHASERS = {
-  yeti: { id: 'yeti', name: 'Yeti', body: 'biped', lunge: 'Belly slide!', laugh: 'Ho ho HO!', tired: 'Huff... puff...', pal: { fur: '#f1f3f9', dark: '#aab4cf', face: '#7f95dd', mouth: '#4c2a6b' } },
+  yeti: { id: 'yeti', name: 'Yeti', body: 'biped', lunge: 'Belly slide!', laugh: 'Ho ho HO!', tired: 'Huff... puff...', pal: { fur: '#eef1fa', dark: '#8f9cc4', face: '#7f95dd', mouth: '#4c2a6b', horn: '#e9d8b4' } },
   bigfoot: { id: 'bigfoot', name: 'Bigfoot', body: 'biped', lunge: 'Belly slide!', laugh: 'Hoo hoo HOO!', tired: 'Huff... puff...', pal: { fur: '#8a5a33', dark: '#5e3a1f', face: '#c9956a', mouth: '#4a1f14' } },
   gorilla: { id: 'gorilla', name: 'Big gorilla', body: 'biped', lunge: 'Charge!', laugh: 'Ooh ooh AAH!', tired: 'Huff... puff...', pal: { fur: '#3d3a42', dark: '#26232b', face: '#6b5f6e', mouth: '#2a1420', silver: '#a9a5b3' } },
-  gummy: { id: 'gummy', name: 'Giant gummy bear', body: 'biped', lunge: 'Wobble slide!', laugh: 'Hee hee HEE!', tired: 'So... wobbly...', pal: { fur: '#ff6b8b', dark: '#d6336c', face: '#ff9fb4', mouth: '#a61e4d', gummy: true } },
+  gummy: { id: 'gummy', name: 'Giant gummy bear', body: 'biped', lunge: 'Wobble slide!', laugh: 'Hee hee HEE!', tired: 'So... wobbly...', pal: { fur: '#40c057', dark: '#2b8a3e', face: '#8ce99a', mouth: '#1f5f2a', gummy: true } },
   dragon: { id: 'dragon', name: 'Dragon', body: 'dragon', lunge: 'Swoop!', laugh: 'Ha ha HAAA!', tired: 'Puff... puff...', pal: { scale: '#3fa34d', belly: '#ffd97a', wing: '#c2410c', horn: '#fff3bf', fire: '#ff922b' } },
-  icedragon: { id: 'icedragon', name: 'Ice dragon', body: 'dragon', lunge: 'Swoop!', laugh: 'Ha ha HAAA!', tired: 'Puff... puff...', pal: { scale: '#74c0fc', belly: '#e7f5ff', wing: '#4263eb', horn: '#ffffff', fire: '#d0ebff' } },
+  icedragon: { id: 'icedragon', name: 'Ice dragon', body: 'dragon', lunge: 'Swoop!', laugh: 'Ha ha HAAA!', tired: 'Puff... puff...', pal: { scale: '#74c0fc', belly: '#e7f5ff', wing: '#4263eb', horn: '#ffffff', fire: '#66d9e8' } },
   wave: { id: 'wave', name: 'Big wave', body: 'flow', lunge: 'Splash!', laugh: 'Sploosh ha ha!', tired: 'All... washed out...', pal: { main: '#1c7ed6', dark: '#1864ab', light: '#74c0fc', top: '#ffffff', eye: '#ffffff' } },
   lava: { id: 'lava', name: 'Lava flow', body: 'flow', lunge: 'Sizzle!', laugh: 'Blub blub HA!', tired: 'Cooling... down...', pal: { main: '#f76707', dark: '#c92a2a', light: '#ffd43b', top: '#495057', eye: '#fff3bf' } },
   comet: { id: 'comet', name: 'Comet', body: 'flow', lunge: 'Whoosh!', laugh: 'Zing ha ha!', tired: 'Out of... sparkle...', pal: { main: '#9775fa', dark: '#6741d9', light: '#ffe066', top: '#fff9db', eye: '#ffffff' } },
+  snowball: { id: 'snowball', name: 'Avalanche', body: 'flow', lunge: 'Rumble!', laugh: 'Ho ho ROLL!', tired: 'All... melted...', pal: { main: '#f8fbff', dark: '#a5bfdc', light: '#ffffff', top: '#ffffff', eye: '#ffffff' } },
   shark: { id: 'shark', name: 'Shark', body: 'shark', lunge: 'Chomp!', laugh: 'Ha ha HA!', tired: 'So... sleepy...', pal: { main: '#748ba3', dark: '#4a6178', belly: '#f1f3f5', fin: '#5c7389' } },
   ufo: { id: 'ufo', name: 'Flying saucer', body: 'ufo', lunge: 'Beam!', laugh: 'Bleep bloop HA!', tired: 'Low... battery...', pal: { hull: '#adb5bd', rim: '#868e96', dome: '#a5d8ff', alien: '#69db7c', beam: '#ffe066' } },
 };
@@ -68,7 +69,7 @@ export const MAP_CHASERS = {
   'bg-ocean': { all: 'shark' },
   'bg-volcano': { all: 'lava' },
   'bg-rainforest': { all: 'gorilla' },
-  'bg-fjord': { all: 'yeti' },
+  'bg-fjord': { all: 'snowball' },
   'bg-space': { all: 'ufo' },
   'bg-rainbow': { all: 'gummy' },
   'bg-galaxy': { all: 'comet' },

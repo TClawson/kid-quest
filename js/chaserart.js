@@ -52,18 +52,24 @@ const tri = (b, pts, tag) => {
   }
 };
 
-/** Eyes: open (o), cross (angry brows, chasing), shut (^ ^ laughing). */
-function eyes(b, x, y, mode, gap = 4, white = '#ffffff') {
-  for (const dx of [0, gap]) {
-    if (mode === 'shut') { dot(b, x + dx - 1, y, INK); dot(b, x + dx, y - 1, INK); dot(b, x + dx + 1, y, INK); continue; }
-    dot(b, x + dx, y, white); dot(b, x + dx + 1, y, white); dot(b, x + dx, y + 1, white); dot(b, x + dx + 1, y + 1, INK); dot(b, x + dx, y + 1, INK);
-    if (mode === 'cross') { dot(b, x + dx - 1, y - 2 + (dx ? 1 : 0), INK); dot(b, x + dx, y - 1 - (dx ? 0 : 0), INK); dot(b, x + dx + 1, y - 1 - (dx ? 1 : 0), INK); dot(b, x + dx + (dx ? 1 : -1), y - 2 + (dx ? -1 : 1), INK); }
+/** Eyes: 'cross' (chasing: a slanted brow over each), 'open', 'shut' (^ ^ laughing), 'glow' (lava). big: 3 px eyes. */
+function eyes(b, x, y, mode, gap = 4, white = '#ffffff', big = false) {
+  const n = big ? 3 : 2;
+  for (const [i, dx] of [[0, 0], [1, gap]]) {
+    if (mode === 'shut') { dot(b, x + dx - 1, y + 1, INK); dot(b, x + dx, y, INK); dot(b, x + dx + 1, y, INK); dot(b, x + dx + n, y + 1, INK); continue; }
+    if (mode === 'glow') { for (let a = -1; a <= n; a += 1) for (let c = -1; c <= n; c += 1) dot(b, x + dx + a, y + c, '#3b0a0a'); }
+    for (let a = 0; a < n; a += 1) for (let c = 0; c < n; c += 1) dot(b, x + dx + a, y + c, mode === 'glow' ? '#fff3bf' : white);
+    dot(b, x + dx + n - 1, y + n - 1, mode === 'glow' ? '#ff922b' : INK); if (big) dot(b, x + dx + n - 2, y + n - 1, mode === 'glow' ? '#ffd43b' : INK);
+    if (mode === 'cross' || mode === 'glow') {
+      // one clean slanted line, low on the inside (toward the other eye)
+      for (let k = 0; k <= n; k += 1) dot(b, x + dx - 1 + k + (i ? 1 : 0), y - 1 - (i ? k : n - k) * 0.5 - 0.5, INK);
+    }
   }
 }
-/** A mouth: grin (closed smile), roar (open, teeth), laugh (wide open, tongue). */
-function mouth(b, x, y, mode, w = 5, inside = '#4c2a6b') {
+/** A mouth: grin (closed smile), roar (open, teeth), laugh (wide open, tongue). w x h. */
+function mouth(b, x, y, mode, w = 5, inside = '#4c2a6b', h = null) {
   if (mode === 'grin') { for (let i = 0; i < w; i += 1) dot(b, x + i, y + (i === 0 || i === w - 1 ? 0 : 1), INK); return; }
-  const h = mode === 'laugh' ? 4 : 3;
+  h = h || (mode === 'laugh' ? 4 : 3);
   for (let i = 0; i < w; i += 1) for (let j = 0; j < h; j += 1) {
     const edge = j === 0 || j === h - 1 || i === 0 || i === w - 1;
     if ((i === 0 || i === w - 1) && (j === 0 || j === h - 1)) continue;
@@ -76,168 +82,235 @@ function mouth(b, x, y, mode, w = 5, inside = '#4c2a6b') {
 // ---------- the bodies ----------
 const BODIES = {};
 
-/** Yeti, Bigfoot, gorilla, gummy bear: big, round, long arms, flat feet. */
+/**
+ * Yeti, Bigfoot, gorilla, gummy bear: big (a third bigger than the buddies), round, long arms,
+ * flat feet. Each its own: the yeti has horns and a tuft, Bigfoot a cone head and the longest
+ * arms, the gorilla runs on its knuckles and beats its chest, the gummy bear is see-through
+ * shiny with little round ears.
+ */
 BODIES.biped = function biped(b, pal, frame, ch) {
-  const gum = pal.gummy; const ape = ch.id === 'gorilla';
+  const gum = pal.gummy; const ape = ch.id === 'gorilla'; const yeti = ch.id === 'yeti'; const foot = ch.id === 'bigfoot';
+  const k = 1.35; const K = (v) => v * k;
+  const head = (hx, hy, mode, mouthMode) => {
+    if (foot) { ell(b, hx, hy - K(1), K(7), K(7.5), 'fur'); ell(b, hx - K(1), hy - K(6.5), K(4), K(3), 'fur'); } else ell(b, hx, hy, K(7), K(6.5), 'fur');
+    if (gum) { ell(b, hx - K(5), hy - K(5.5), K(2), K(2), 'fur'); ell(b, hx + K(4), hy - K(6), K(2), K(2), 'fur'); }
+    if (yeti) { thick(b, hx - K(4), hy - K(5), hx - K(7), hy - K(9), 2, 'horn'); dot(b, hx - K(7) - 1, hy - K(9), 'horn', 'horn'); thick(b, hx + K(3), hy - K(6), hx + K(5), hy - K(10), 2, 'horn'); dot(b, hx + K(6), hy - K(10) - 1, 'horn', 'horn'); for (const dx of [-1, 0, 1]) b.set(hx + dx, hy - K(7) - 1 - Math.abs(dx === 0 ? 1 : 0), 'fur', 'fur'); }
+    if (ape) ell(b, hx - K(6), hy, K(1.5), K(2), 'face');
+    if (!gum && !ape) for (const [dx, dy] of [[-7, 2], [-7, 4], [7, 3]]) b.set(Math.round(hx + K(dx)), Math.round(hy + K(dy)), 'fur', 'fur');
+    // the face: gummy has none of its own (no snout), just eyes and a smile on the head
+    if (!gum) ell(b, hx + K(2), hy + K(1.2), K(ape ? 5 : 4.6), K(ape ? 4.6 : 4.2), 'face');
+    if (ape) for (let x = -2; x <= 6; x += 1) b.set(Math.round(hx + K(x)), Math.round(hy - K(2.6)), 'dark', 'dark');
+    eyes(b, Math.round(hx - K(1.5)), Math.round(hy - K(1)), mode, 5, '#ffffff', true);
+    if (!gum) { dot(b, hx + K(2.2), hy + K(2.2), pal.dark); dot(b, hx + K(2.2) + 1, hy + K(2.2), pal.dark); }
+    const big = mouthMode !== 'grin';
+    mouth(b, Math.round(hx - K(0.5)), Math.round(hy + K(3)), mouthMode, big ? 7 : 6, pal.mouth, big ? 5 : null);
+    if (gum) { dot(b, hx - K(4), hy - K(2), '#ffffff'); dot(b, hx - K(3), hy - K(3), '#ffffff'); }
+  };
   if (frame === 'dash') {
+    if (ape) {
+      // the gorilla's charge: a rolling ball of gorilla
+      const cx = 24; const cy = G - K(8);
+      ell(b, cx, cy, K(9), K(8), 'fur'); ell(b, cx - K(2), cy - K(3), K(6), K(4), 'silver');
+      thick(b, cx + K(5), cy + K(4), cx + K(12), cy + K(6), 4, 'fur'); ell(b, cx + K(12), cy + K(6), 2.5, 2, 'face');
+      ell(b, cx + K(6), cy - K(2), K(4.5), K(4), 'face');
+      eyes(b, Math.round(cx + K(3)), Math.round(cy - K(4)), 'cross', 4, '#ffffff', false); mouth(b, Math.round(cx + K(4)), Math.round(cy), 'roar', 6, pal.mouth);
+      for (const a of [0.5, 2, 3.6, 5]) dot(b, cx - Math.cos(a) * K(12), cy + Math.sin(a) * K(3), '#ffffff', 'fx'); // dust
+      return { feet: G, mid: cx };
+    }
     // the belly slide: flat out, arms out front, feet kicking behind
-    const y = G - 6;
-    thick(b, 8, y + 1, 1, y - 1, 4, 'dark'); thick(b, 10, y + 2, 2, y + 3, 4, 'fur');
-    ell(b, 20, y, 13, 6, 'fur');
-    if (ape) ell(b, 18, y - 3, 9, 3, 'silver');
-    thick(b, 30, y - 2, 43, y - 4, 3, 'fur'); ell(b, 44, y - 4, 2.5, 2, 'face');
-    ell(b, 34, y - 6, 7, 6, 'fur'); ell(b, 37, y - 5, 4.5, 3.8, 'face');
-    eyes(b, 35, y - 8, 'cross', 4); mouth(b, 36, y - 4, 'roar', 5, pal.mouth);
-    if (!gum) for (let x = 9; x < 31; x += 3) dot(b, x, y + 6, pal.dark, 'dark');
-    if (gum) { dot(b, 14, y - 3, '#ffffff'); dot(b, 15, y - 4, '#ffffff'); }
-    return { feet: G, mid: 22 };
+    const y = G - K(6);
+    thick(b, K(8), y + 1, K(1), y - 1, 5, 'dark'); thick(b, K(10), y + 3, K(2), y + 4, 5, 'fur');
+    ell(b, K(20), y, K(13), K(6), 'fur');
+    thick(b, K(30), y - 2, K(44), y - K(4), 4, 'fur'); ell(b, K(45), y - K(4), K(2.5), K(2), 'face');
+    if (yeti) { thick(b, K(31), y - K(11), K(28), y - K(15), 2, 'horn'); thick(b, K(36), y - K(12), K(37), y - K(16), 2, 'horn'); }
+    ell(b, K(35), y - K(6), K(7), K(6), 'fur'); if (!gum) ell(b, K(38), y - K(5), K(4.5), K(3.8), 'face');
+    eyes(b, Math.round(K(34)), Math.round(y - K(9)), 'cross', 5, '#ffffff', true); mouth(b, Math.round(K(36)), Math.round(y - K(5)), 'roar', 6, pal.mouth);
+    for (let x = 0; x < 5; x += 1) dot(b, K(46) + x * 2, y + 2 + (x % 2), '#ffffff', 'fx'); // spray
+    if (gum) { dot(b, K(14), y - K(3), '#ffffff'); dot(b, K(15), y - K(4), '#ffffff'); }
+    return { feet: G, mid: K(22) };
   }
   const cheer = frame.startsWith('cheer'); const tell = frame === 'tell';
-  const up = frame === 'run1' || frame === 'cheer1' ? 1 : 0;
-  const bx = tell ? 19 : 20; const by = (tell ? 26 : 22) - up;
-  const hx = bx + (tell ? 7 : cheer ? 1 : 5); const hy = by - (tell ? 9 : 12);
+  const up = frame === 'run1' || frame === 'cheer1' ? 2 : 0;
+  // the gorilla knuckle-runs, leaning far forward
+  const lean = ape && !cheer && !tell ? K(3) : 0;
+  const bx = 20 + lean * 0.3; const by = G - K(tell ? 13 : 17) - up + (ape && !cheer && !tell ? K(3) : 0);
+  const hx = bx + (tell ? K(-1) : cheer ? K(1) : K(5)) + lean; const hy = by - K(tell ? 12 : 12) + (ape && !cheer && !tell ? K(4) : 0);
   // legs and big feet
   const step = frame === 'run0' ? 1 : frame === 'run1' ? -1 : 0;
-  const legs = tell ? [[-5, -8], [5, 3]] : cheer ? [[-4, -5], [4, 5]] : [[-3, -3 - 6 * step], [3, 3 + 6 * step]];
-  for (const [i, [hip, foot]] of legs.entries()) {
-    const fy = cheer && up ? G - 2 : G - 1;
-    thick(b, bx + hip, by + 6, bx + foot, fy - 1, 4, i === 0 ? 'dark' : 'fur');
-    ell(b, bx + foot + 1, fy, 3.5, 1.6, 'sole');
+  const legs = tell ? [[-5, -9], [5, 5]] : cheer ? [[-4, -5], [4, 5]] : [[-3, -3 - 6 * step], [3, 3 + 6 * step]];
+  for (const [i, [hip, ft]] of legs.entries()) {
+    const fy = G - 1 - (cheer && up ? 2 : 0);
+    thick(b, bx + K(hip), by + K(6), bx + K(ft), fy - 1, 5, i === 0 ? 'dark' : 'fur');
+    ell(b, bx + K(ft) + 1, fy, K(3.5), K(1.6), 'sole');
   }
+  const reach = foot ? 1.3 : 1;
   // the far arm (behind the body)
-  if (cheer) thick(b, bx - 4, by - 5, bx - 9, by - 16 - up * 2, 3, 'dark');
-  else if (tell) thick(b, bx - 2, by - 5, bx + 8, by - 9, 3, 'dark');
-  else thick(b, bx - 1, by - 5, bx + (step > 0 ? -9 : 9), by + 2, 3, 'dark');
+  if (cheer) thick(b, bx - K(4), by - K(5), bx - K(10), by - K(17) - up, 4, 'dark');
+  else if (tell) thick(b, bx - K(3), by - K(6), bx - K(11), by - K(16), 4, 'dark');
+  else if (ape) thick(b, bx + K(2), by - K(3), bx + K(9) - step * K(4), G - 2, 4, 'dark');
+  else thick(b, bx - K(1), by - K(5), bx + K(step > 0 ? -9 : 9) * reach, by + K(3) * reach, 4, 'dark');
   // the body, shaggy edges
-  ell(b, bx, by, 9, 10, 'fur');
-  if (ape) ell(b, bx - 2, by - 4, 7, 5, 'silver');
-  if (gum) { ell(b, bx + 1, by + 2, 5, 5, 'face'); }
-  else if (!ape) for (let a = 0.3; a < Math.PI - 0.3; a += 0.35) { const x = Math.round(bx + Math.cos(a) * 9); const y = Math.round(by + Math.sin(a) * 10); b.set(x, y + 1, 'fur', 'fur'); if (Math.round(a * 10) % 2) b.set(x, y + 2, 'fur', 'fur'); }
-  else ell(b, bx + 3, by + 2, 4, 5, 'face');
-  // the head
-  ell(b, hx, hy, 7, 6.5, 'fur');
-  if (gum) { ell(b, hx - 5, hy - 6, 2.5, 2.5, 'fur'); ell(b, hx + 5, hy - 6, 2.5, 2.5, 'fur'); }
-  else if (ape) { ell(b, hx - 6, hy, 1.5, 2, 'face'); }
-  else for (const [dx, dy] of [[-7, 2], [-7, 4], [7, 3], [-2, -7], [1, -7], [4, -6]]) b.set(hx + dx, hy + dy, 'fur', 'fur');
-  ell(b, hx + 2, hy + 1, ape ? 5 : 4.5, ape ? 4.5 : 4, 'face');
-  if (ape) for (let x = -2; x <= 6; x += 1) b.set(hx + x, hy - 3, 'dark', 'dark'); // brow
-  eyes(b, hx - 1, hy - 1, cheer ? 'shut' : 'cross', 4);
-  dot(b, hx + 2, hy + 2, pal.dark); dot(b, hx + 3, hy + 2, pal.dark); // nose
-  mouth(b, hx, hy + 3, cheer ? 'laugh' : tell ? 'roar' : 'grin', 5, pal.mouth);
-  if (gum) { dot(b, hx - 4, hy - 2, '#ffffff'); dot(b, hx - 3, hy - 3, '#ffffff'); dot(b, bx - 5, by - 3, '#ffffff'); dot(b, bx - 4, by - 4, '#ffffff'); dot(b, bx - 5, by - 2, '#ffe3ea'); }
+  ell(b, bx, by, K(9), K(10), 'fur');
+  if (ape) ell(b, bx - K(2), by - K(4), K(7), K(5), 'silver');
+  if (gum) ell(b, bx + K(1), by + K(2), K(5), K(5), 'tummy');
+  else if (!ape) for (let a = 0.3; a < Math.PI - 0.3; a += 0.3) { const x = Math.round(bx + Math.cos(a) * K(9)); const y = Math.round(by + Math.sin(a) * K(10)); b.set(x, y + 1, 'fur', 'fur'); if (Math.round(a * 10) % 2) b.set(x, y + 2, 'fur', 'fur'); }
+  else ell(b, bx + K(3), by + K(2), K(4), K(5), 'face');
+  head(hx, hy, cheer ? 'shut' : 'cross', cheer ? 'laugh' : tell ? 'roar' : 'grin');
   // the near arm, with a big mitt
   let hand;
-  if (cheer) hand = [bx + 8, by - 17 - up * 2];
-  else if (tell) hand = [bx + 12, by - 6];
-  else hand = [bx + (step > 0 ? 10 : -8), by + 3];
-  thick(b, bx + 3, by - 5, hand[0], hand[1], 3, 'fur');
-  ell(b, hand[0] + 0.5, hand[1] + 0.5, 2.2, 2, 'face');
-  if (cheer && ape) { /* beating its chest: the hand goes on the chest on the off frame */ }
+  if (cheer && ape && up) hand = [bx + K(4), by - K(1)]; // beating its chest
+  else if (cheer) hand = [bx + K(8), by - K(17) - up];
+  else if (tell) hand = [bx + K(7), by - K(17)];
+  else if (ape) hand = [bx + K(9) + step * K(4), G - 2];
+  else hand = [bx + K(step > 0 ? 10 : -8) * reach, by + K(3) * reach];
+  thick(b, bx + K(3), by - K(5), hand[0], hand[1], 4, 'fur');
+  ell(b, hand[0] + 0.5, hand[1] + 0.5, K(2.2), K(2), 'face');
+  if (cheer && ape && up) for (const [dx, dy] of [[-3, -3], [3, -4]]) dot(b, bx + K(dx) + K(9), by + K(dy), '#ffe066', 'fx'); // thump!
+  if (gum) { dot(b, bx - K(5), by - K(3), '#ffffff'); dot(b, bx - K(4), by - K(4), '#ffffff'); dot(b, bx - K(5), by - K(2), '#ffffff'); }
   return { feet: G, mid: bx };
 };
 
-/** The dragons: runs on its back legs, wings flapping, a long tail; it swoops and breathes puffs. */
+/** The dragons: runs on its back legs, wings flapping, a long tail; it swoops and breathes puffs. A third bigger than the buddies. */
 BODIES.dragon = function dragon(b, pal, frame) {
+  const k = 1.3; const K = (v) => v * k;
   const up = frame === 'run1' || frame === 'cheer1' ? 1 : 0;
   const cheer = frame.startsWith('cheer'); const tell = frame === 'tell'; const dash = frame === 'dash';
-  const bx = 20; const by = dash ? G - 8 : cheer ? 22 - up : tell ? 26 : 25 - up;
-  // the far wing
-  const wingUp = frame === 'run0' || cheer || dash;
-  if (dash) tri(b, [[bx - 2, by - 3], [bx - 18, by - 12], [bx - 10, by + 1]], 'wingb');
-  else tri(b, [[bx - 1, by - 5], [bx - 10, by - (wingUp ? 22 : 12)], [bx - 15, by - (wingUp ? 8 : 2)]], 'wingb');
+  const bx = K(20); const by = dash ? G - K(8) : cheer ? G - K(18) - up : tell ? G - K(14) : G - K(15) - up;
+  const wingUp = frame === 'run0' || cheer || dash || tell;
+  // a wing with a scalloped trailing edge
+  const wing = (x, y, tipx, tipy, backx, backy, tag) => {
+    tri(b, [[x, y], [tipx, tipy], [backx, backy]], tag);
+    for (let i = 1; i < 3; i += 1) { const sx = backx + (tipx - backx) * i / 3; const sy = backy + (tipy - backy) * i / 3; ell(b, sx + (x - sx) * 0.15, sy + (y - sy) * 0.15, 1.5, 1.5, tag); }
+    thick(b, x, y, tipx, tipy, 1, 'bone');
+  };
+  // the far wing, offset back and smaller
+  if (dash) wing(bx - K(4), by - K(3), bx - K(20), by - K(11), bx - K(12), by + K(1), 'wingb');
+  else wing(bx - K(4), by - K(4), bx - K(13), by - (wingUp ? K(20) : K(9)), bx - K(17), by - (wingUp ? K(6) : 0), 'wingb');
   // tail
-  const tail = dash ? [[bx - 8, by + 1], [bx - 18, by + 1], [bx - 26, by - 1]] : cheer ? [[bx - 6, by + 6], [bx - 14, by + 12], [bx - 20, by + 8]] : [[bx - 7, by + 3], [bx - 14, by + 8 - up], [bx - 22, by + 6 + up]];
-  thick(b, tail[0][0], tail[0][1], tail[1][0], tail[1][1], 4, 'scale');
-  thick(b, tail[1][0], tail[1][1], tail[2][0], tail[2][1], 2, 'scale');
-  tri(b, [[tail[2][0] - 3, tail[2][1] - 3], [tail[2][0] + 1, tail[2][1]], [tail[2][0] - 3, tail[2][1] + 3]], 'wing');
+  const tail = dash ? [[bx - K(8), by + 1], [bx - K(18), by + 1], [bx - K(26), by - 1]] : cheer ? [[bx - K(6), by + K(6)], [bx - K(14), by + K(12)], [bx - K(20), by + K(8)]] : [[bx - K(7), by + K(3)], [bx - K(14), by + K(8) - up], [bx - K(22), by + K(6) + up]];
+  thick(b, tail[0][0], tail[0][1], tail[1][0], tail[1][1], 5, 'scale');
+  thick(b, tail[1][0], tail[1][1], tail[2][0], tail[2][1], 3, 'scale');
+  tri(b, [[tail[2][0] - 4, tail[2][1] - 4], [tail[2][0] + 1, tail[2][1]], [tail[2][0] - 4, tail[2][1] + 4]], 'wing');
   // legs
   if (!dash) {
-    const step = frame === 'run0' ? 1 : frame === 'run1' ? -1 : 0;
+    const step = frame === 'run0' ? 1 : frame === 'run1' ? -1 : tell ? 0.6 : 0;
     for (const [i, s] of [[0, -1], [1, 1]]) {
-      const fx = bx + s * 3 + (i ? 5 : -5) * step;
-      thick(b, bx + s * 3, by + 4, fx, G - 2, 3, i ? 'scale' : 'scaleb');
-      ell(b, fx + 1, G - 1, 2.5, 1.2, 'scaleb');
-      dot(b, fx + 3, G - 1, '#ffffff'); // claw
+      const fx = bx + K(s * 3 + (i ? 5 : -5) * step);
+      thick(b, bx + K(s * 3), by + K(4), fx, G - 2, 4, i ? 'scale' : 'scaleb');
+      ell(b, fx + 1, G - 1, K(2.5), K(1.2), 'scaleb');
+      dot(b, fx + 4, G - 1, '#ffffff'); dot(b, fx + 3, G - 1, '#ffffff'); // claws
     }
-  } else { thick(b, bx - 2, by + 4, bx - 9, by + 6, 3, 'scaleb'); thick(b, bx + 4, by + 4, bx - 3, by + 7, 3, 'scale'); }
+  } else { thick(b, bx - K(2), by + K(4), bx - K(9), by + K(6), 4, 'scaleb'); thick(b, bx + K(4), by + K(4), bx - K(3), by + K(7), 4, 'scale'); }
   // body and belly
-  if (dash) { ell(b, bx, by, 12, 5, 'scale'); ell(b, bx + 1, by + 2, 9, 2.5, 'belly'); } else { ell(b, bx, by, 8, 8, 'scale'); ell(b, bx + 3, by + 2, 4.5, 6, 'belly'); }
+  if (dash) { ell(b, bx, by, K(12), K(5), 'scale'); ell(b, bx + 1, by + K(2), K(9), K(2.5), 'belly'); } else { ell(b, bx, by, K(8), K(8), 'scale'); ell(b, bx + K(3), by + K(2), K(4.5), K(6), 'belly'); for (let j = -3; j < 7; j += 2) b.set(Math.round(bx + K(3)), Math.round(by + K(j)), 'bellyb', 'bellyb'); }
   // spikes down the back
-  for (let k = 0; k < 4; k += 1) { const sx = bx - 8 + k * 3; const sy = dash ? by - 5 : by - 7 + Math.abs(k - 1); dot(b, sx, sy - 1, pal.horn, 'horn'); dot(b, sx, sy - 2, pal.horn, 'horn'); }
-  // neck and head
-  const hx = dash ? bx + 15 : cheer ? bx + 6 : tell ? bx + 5 : bx + 9;
-  const hy = dash ? by - 3 : cheer ? by - 15 : tell ? by - 12 : by - 13;
-  thick(b, bx + 4, by - 4, hx - 1, hy + 2, 4, 'scale');
-  ell(b, hx, hy, 5, 4, 'scale');
-  ell(b, hx + 5, hy + 1.5, 3.5, 2.3, 'scale'); // snout
-  thick(b, hx - 3, hy - 3, hx - 7, hy - 7, 2, 'horn'); thick(b, hx - 1, hy - 4, hx - 3, hy - 8, 2, 'horn');
-  eyes(b, hx - 1, hy - 1, cheer ? 'shut' : 'cross', 3);
-  dot(b, hx + 7, hy, INK); // nostril
-  if (tell || cheer) mouth(b, hx + 2, hy + 2, cheer ? 'laugh' : 'roar', 6, '#7a1f1f');
-  else for (let i = 0; i < 6; i += 1) dot(b, hx + 2 + i, hy + 3, INK);
-  // smoke puffs (cheer) and a flame flicker (tell, dash)
-  if (cheer) { ell(b, hx + 10, hy - 3 - up, 1.6, 1.4, 'smoke'); ell(b, hx + 12, hy - 6 - up, 2.2, 2, 'smoke'); }
-  if (tell) { dot(b, hx + 9, hy + 3, pal.fire, 'fire'); dot(b, hx + 10, hy + 2, pal.fire, 'fire'); }
-  if (dash) { ell(b, hx + 12, hy + 2, 3.5, 2, 'fire'); ell(b, hx + 16, hy + 2, 2.5, 1.5, 'fire'); dot(b, hx + 11, hy + 2, '#fff3bf', 'fx'); }
+  for (let i = 0; i < 4; i += 1) { const sx = bx - K(8) + K(i * 3); const sy = dash ? by - K(5) : by - K(7) + Math.abs(i - 1); dot(b, sx, sy - 1, 'horn', 'horn'); dot(b, sx, sy - 2, 'horn', 'horn'); dot(b, sx - 1, sy - 1, 'horn', 'horn'); }
+  // neck and head (the tell: reared back, mouth wide)
+  const hx = dash ? bx + K(15) : cheer ? bx + K(6) : tell ? bx + K(3) : bx + K(9);
+  const hy = dash ? by - K(3) : cheer ? by - K(15) : tell ? by - K(15) : by - K(13);
+  thick(b, bx + K(4), by - K(4), hx - 1, hy + 2, 5, 'scale');
+  ell(b, hx, hy, K(5), K(4), 'scale');
+  ell(b, hx + K(5), hy + K(1.5), K(3.5), K(2.3), 'scale'); // snout
+  // horns: thin, swept back, a pixel at the tip
+  line(Math.round(hx - K(2)), Math.round(hy - K(3)), Math.round(hx - K(7)), Math.round(hy - K(5)), (x, y, t) => b.rect(x, y, t < 0.6 ? 2 : 1, 1, 'horn', 'horn'));
+  line(Math.round(hx), Math.round(hy - K(4)), Math.round(hx - K(4)), Math.round(hy - K(7)), (x, y, t) => b.rect(x, y, t < 0.6 ? 2 : 1, 1, 'horn', 'horn'));
+  eyes(b, Math.round(hx - 1), Math.round(hy - 1), cheer ? 'shut' : 'cross', 4, '#ffffff', true);
+  dot(b, hx + K(7), hy, INK); // nostril
+  if (tell || cheer) mouth(b, Math.round(hx + K(2)), Math.round(hy + K(2)), cheer ? 'laugh' : 'roar', 8, '#7a1f1f', 5);
+  else for (let i = 0; i < 7; i += 1) dot(b, hx + K(2) + i, hy + K(3), INK);
+  // smoke puffs (cheer), a flame flicker (tell), a puff of breath ahead (dash)
+  const fireDot = (x, y) => { dot(b, x, y, 'fire', 'fire'); };
+  if (cheer) { ell(b, hx + K(10), hy - K(3) - up, 2, 1.8, 'smoke'); ell(b, hx + K(12), hy - K(6) - up, 2.6, 2.4, 'smoke'); }
+  if (tell) { fireDot(hx + K(10), hy + K(4)); fireDot(hx + K(11), hy + K(3)); fireDot(hx + K(12), hy + K(4)); }
+  if (dash) { ell(b, hx + K(12), hy + K(2), 4, 2.5, 'fire'); ell(b, hx + K(17), hy + K(2), 3, 2, 'fire'); for (const [dx, dy] of [[13, -1], [16, 4], [19, 0]]) dot(b, hx + K(dx), hy + K(dy), '#ffffff', 'fx'); }
   // the near wing
-  if (dash) tri(b, [[bx + 2, by - 3], [bx - 14, by - 15], [bx - 4, by + 1]], 'wing');
-  else tri(b, [[bx + 1, by - 5], [bx - 6, by - (wingUp ? 24 : 13)], [bx - 11, by - (wingUp ? 9 : 1)]], 'wing');
+  if (dash) wing(bx + 2, by - K(3), bx - K(14), by - K(15), bx - K(4), by + K(1), 'wing');
+  else wing(bx + 1, by - K(5), bx - K(5), by - (wingUp ? K(24) : K(12)), bx - K(11), by - (wingUp ? K(9) : -1), 'wing');
   return { feet: G, mid: bx };
 };
 
-/** The wave, the lava flow and the comet: a big rolling mound (a ball with a tail for the comet) with a face. */
+/** The wave, the lava flow, the comet and the avalanche snowball: big, rolling, with a face. */
 BODIES.flow = function flow(b, pal, frame, ch) {
   const cheer = frame.startsWith('cheer'); const tell = frame === 'tell'; const dash = frame === 'dash';
   const ph = frame === 'run1' || frame === 'cheer1' ? 1 : 0;
-  if (ch.id === 'comet') {
-    const r = dash ? 8 : 10; const cx = dash ? 40 : 30; const cy = dash ? G - 9 : tell ? G - 18 : G - 15 - ph;
-    // the tail: streaks streaming back
-    for (let i = 0; i < 7; i += 1) {
-      const y = cy - r + 3 + i * ((2 * r - 6) / 6); const len = (dash ? 34 : 24) + ((i * 7 + ph * 5) % 9);
+  if (ch.id === 'comet' || ch.id === 'snowball') {
+    const snow = ch.id === 'snowball';
+    const r = dash ? 10 : snow ? 13 : 11; const cx = dash ? 44 : 32; const cy = G - r - (dash ? 0 : snow ? 0 : 5) - (tell ? 4 : 0) - (snow ? 0 : ph);
+    // the trail: streaks (comet) or tumbling snow chunks (snowball)
+    if (snow) {
+      for (let i = 0; i < 9; i += 1) { const x = cx - r - 3 - ((i * 7 + ph * 4) % 22); const y = G - 2 - ((i * 5) % 9) - (dash ? 0 : 2); const w = 2 + (i % 2); b.rect(x, y, w, w, 'puff', 'fx'); if (i % 3 === 0) dot(b, x + w + 1, y - 1, '#ffffff'); }
+    } else for (let i = 0; i < 7; i += 1) {
+      const y = cy - r + 3 + i * ((2 * r - 6) / 6); const len = (dash ? 36 : 24) + ((i * 7 + ph * 5) % 9) + (tell ? -6 : 0);
       thick(b, cx - 3, y, cx - len, y + (i - 3) * 0.6, i % 2 ? 2 : 3, i % 3 === 0 ? 'top' : i % 3 === 1 ? 'light' : 'main');
     }
     ell(b, cx, cy, r, r, 'main');
-    ell(b, cx - 2, cy - 2, r * 0.55, r * 0.5, 'light');
-    if (tell) for (const [dx, dy] of [[r + 3, -r], [r + 4, 0], [-2, -r - 3]]) dot(b, cx + dx, cy + dy, '#fff3bf', 'fx');
-    eyes(b, cx, cy - 3, cheer ? 'shut' : 'cross', 4);
-    mouth(b, cx + 1, cy + 2, cheer ? 'laugh' : tell ? 'roar' : 'grin', 5, '#3b1d6e');
-    if (cheer) for (const [dx, dy] of [[-6, -14], [4, -15], [12, -10], [-10, -9]]) { dot(b, cx + dx, cy + dy - ph * 2, '#ffe066', 'fx'); dot(b, cx + dx + 1, cy + dy - ph * 2 + 1, '#ffffff', 'fx'); }
+    if (snow) {
+      // a rolling snowball: chunks of rock and stick turning with it
+      for (let i = 0; i < 5; i += 1) { const a = i * 1.26 + ph * 0.6 + (dash ? 1 : 0); const x = cx + Math.cos(a) * r * 0.7; const y = cy + Math.sin(a) * r * 0.7; if (Math.sin(a) > -0.3 && Math.cos(a) < 0.3) { dot(b, x, y, '#868e96', 'fx'); dot(b, x + 1, y, '#495057', 'fx'); } }
+
+    } else for (const [dx, dy] of [[-r + 3, -3], [-r + 5, 3], [-2, -r + 3], [3, r - 3]]) { dot(b, cx + dx, cy + dy, '#fff3bf', 'fx'); } // sparkles in the comet
+    if (tell) for (const [dx, dy] of [[r + 3, -r], [r + 4, 0], [-2, -r - 3]]) dot(b, cx + dx, cy + dy, snow ? '#ffffff' : '#fff3bf', 'fx');
+    eyes(b, cx - 1, cy - 4, cheer ? 'shut' : 'cross', 5, '#ffffff', true);
+    mouth(b, cx, cy + 2, cheer ? 'laugh' : tell ? 'roar' : 'grin', tell || cheer ? 7 : 6, snow ? '#4c6ef5' : '#3b1d6e', tell ? 5 : null);
+    if (cheer) for (const [dx, dy] of [[-6, -16], [4, -17], [12, -12], [-12, -10]]) { dot(b, cx + dx, cy + dy - ph * 2, snow ? '#d0ebff' : '#ffe066', 'fx'); dot(b, cx + dx + 1, cy + dy - ph * 2 + 1, '#ffffff', 'fx'); }
     return { feet: G, mid: cx };
   }
   const lava = ch.id === 'lava';
-  // the profile: low at the back, a tall front, curling over at the top (the wave)
-  const len = dash ? 58 : 44; const peak = dash ? 13 : tell ? 34 : cheer ? 30 : 28;
-  const crest = dash ? len - 6 : len - 12;
+  if (lava) {
+    // a lumpy mound of lava: crust plates on top, glowing cracks, drips at the front
+    const len = dash ? 58 : 46; const tall = dash ? 14 : tell ? 32 : 28;
+    const bumps = [[0.25, 0.65], [0.55, 0.85], [0.78, 1]];
+    const hAt = (x) => {
+      const u = x / len; let h = 0;
+      for (const [c, hh] of bumps) h = Math.max(h, tall * hh * Math.max(0, 1 - ((u - c) / 0.24) ** 2) ** 0.7);
+      return Math.max(h, u < 0.95 ? 5 : 0) + Math.sin(x / 2.7 + ph * 2) * 0.8;
+    };
+    for (let x = 0; x <= len; x += 1) { const h = Math.round(hAt(x)); for (let y = 0; y < h; y += 1) b.set(x, G - 1 - y, 'main', 'main'); }
+    // drips off the front edge
+    for (const [dx, dl] of [[-3, 3 + ph], [-7, 2]]) { const x = len + dx; const top = G - Math.round(hAt(x)); for (let y = 0; y < dl; y += 1) b.set(x + 1, top + 2 + y, 'main', 'main'); }
+    // crust plates on top
+    for (let x = 1; x < len; x += 1) { const h = Math.round(hAt(x)); if (h < 4) continue; const top = G - h; if (Math.floor((x + ph) / 5) % 3 !== 2) { b.set(x, top, 'crust', 'crust'); if (x % 5) b.set(x, top + 1, 'crust', 'crust'); } }
+    // glowing cracks through the body
+    for (let i = 0; i < 5; i += 1) { const x0 = 5 + i * 9; const top = G - Math.round(hAt(x0)); line(x0, top + 4, x0 + 3 - (i % 2) * 5, G - 3, (x, y) => { if (b.get(x, y)) b.set(x, y, 'light', 'light'); }); }
+    for (let i = 0; i < 4; i += 1) { const x = 8 + i * 10 + ph * 2; const y = G - Math.round(hAt(x)) - 2 - ((i + ph) % 2) * 2; dot(b, x, y, '#ffd43b', 'fx'); } // pops of lava
+    const fx = dash ? len - 18 : Math.round(len * 0.66); const fy = G - Math.round(hAt(fx)) + (dash ? 3 : 7);
+    eyes(b, fx - 3, fy, cheer ? 'shut' : 'glow', 6, '#fff3bf', true);
+    mouth(b, fx - 2, fy + 5, cheer ? 'laugh' : tell ? 'roar' : 'grin', tell || cheer ? 9 : 8, '#3b0a0a', tell ? 5 : null);
+    if (cheer) for (const [dx, dy] of [[-10, -6], [0, -9], [8, -5]]) { dot(b, fx + dx, fy - 14 + dy - ph * 2, '#ffd43b', 'fx'); dot(b, fx + dx, fy - 13 + dy - ph * 2, '#ff922b', 'fx'); }
+    return { feet: G, mid: Math.round(len * 0.55) };
+  }
+  // the wave: low at the back, a tall face, a lip curling over the front, thick foam on top
+  const len = dash ? 58 : 46; const peak = dash ? 14 : tell ? 38 : cheer ? 34 : 32;
+  const crest = dash ? len - 6 : len - 14;
   const hAt = (x) => {
-    const k = x / crest;
-    let h = k <= 1 ? 8 + (peak - 8) * Math.sin(k * Math.PI / 2) ** 1.3 : peak * Math.cos(((x - crest) / (len - crest)) * Math.PI / 2) ** 0.6;
-    h += Math.sin(x / 3.5 + ph * 2) * 1.2;
+    const u = x / crest;
+    let h = u <= 1 ? 7 + (peak - 7) * Math.sin(u * Math.PI / 2) ** 1.4 : peak * (1 - (x - crest) / (len - crest)) ** 0.5;
+    h += Math.sin(x / 3.5 + ph * 2) * 1;
     return Math.max(0, h);
   };
-  for (let x = 0; x <= len; x += 1) {
-    const h = Math.round(hAt(x));
-    for (let y = 0; y < h; y += 1) b.set(x, G - 1 - y, 'main', 'main');
+  for (let x = 0; x <= len; x += 1) { const h = Math.round(hAt(x)); for (let y = 0; y < h; y += 1) b.set(x, G - 1 - y, 'main', 'main'); }
+  if (!dash) {
+    // the lip curls forward over a hollow (the concave face)
+    const lx = crest + 3; const ly = G - peak + 3;
+    ell(b, lx + 5, ly - 1, 8, 4.5, 'main');
+    ell(b, lx + 11, ly + 2, 3, 3, 'main');
+    ell(b, lx + 4, ly + 6, 5, 4.5, 'fxhole');
+    ell(b, lx + 10, ly + 6, 2.5, 3, 'fxhole');
   }
-  // the curl over the front (wave) or a drippy front (lava)
-  if (!lava && !dash) { ell(b, crest + 6, G - peak + 1, 6, 4, 'main'); ell(b, crest + 8, G - peak + 4, 3, 2, 'fxhole'); }
-  // light band, crest and specks
-  for (let x = 1; x < len; x += 1) {
-    const h = Math.round(hAt(x)); if (h < 3) continue;
-    const top = G - h;
-    b.set(x, top, 'top', 'top'); if ((x + ph) % 3) b.set(x, top + 1, 'top', 'top');
-    if (h > 6) b.set(x, top + 3 + ((x + ph) % 2), 'light', 'light');
-    if (lava && (x * 7 + ph * 3) % 11 === 0 && h > 8) { b.set(x, top + 6, 'light', 'light'); b.set(x + 1, top + 7, 'light', 'light'); b.set(x, top + 8, 'light', 'light'); }
-    if (!lava && (x * 5) % 13 === 0 && h > 10) b.set(x, top + 7, 'light', 'light');
+  // thick foam along the top, a light band and specks
+  for (let x = 1; x < len + 14; x += 1) {
+    let top = null; for (let y = 0; y < 52; y += 1) if (b.get(x, y)) { top = y; break; }
+    if (top == null || top > G - 3) continue;
+    for (let j = 0; j < 3; j += 1) if (j < 2 || (x + ph) % 3) b.set(x, top + j, 'top', 'top');
+    if ((x + ph) % 4 === 0) b.set(x, top - 1, 'top', 'top');
+    if (b.get(x, top + 5) === 'main') b.set(x, top + 5 + ((x + ph) % 2), 'light', 'light');
+    if ((x * 5) % 13 === 0 && b.get(x, top + 10) === 'main') b.set(x, top + 10, 'light', 'light');
   }
-  if (!lava && !dash) for (let i = 0; i < 6; i += 1) dot(b, crest + 4 + i * 2, G - peak - 1 - ((i + ph) % 3), '#ffffff', 'fx'); // spray
-  if (lava) for (let i = 0; i < 4; i += 1) { const x = 8 + i * 9 + ph * 2; const y = G - Math.round(hAt(x)) - 2 - ((i + ph) % 2) * 2; dot(b, x, y, '#ffd43b', 'fx'); } // pops of lava
-  // the face, on the front of the mound
-  const fx = dash ? len - 16 : crest - 4; const fy = G - Math.round(hAt(fx)) + (dash ? 3 : 7);
-  if (lava || !dash) {
-    eyes(b, fx - 2, fy, cheer ? 'shut' : 'cross', 5, pal.eye);
-    mouth(b, fx - 1, fy + 4, cheer ? 'laugh' : tell ? 'roar' : 'grin', 6, lava ? '#5c0f0f' : '#0b3d6e');
-  } else { eyes(b, fx, fy, 'cross', 5, pal.eye); mouth(b, fx + 1, fy + 3, 'roar', 5, '#0b3d6e'); }
-  if (cheer) for (const [dx, dy] of [[-10, -6], [0, -9], [8, -5]]) { dot(b, fx + dx, fy - 14 + dy - ph * 2, lava ? '#ffd43b' : '#a5d8ff', 'fx'); dot(b, fx + dx, fy - 13 + dy - ph * 2, lava ? '#ff922b' : '#ffffff', 'fx'); }
+  if (!dash) for (let i = 0; i < 7; i += 1) dot(b, crest + 6 + i * 2, G - peak - 3 - ((i + ph) % 3), '#ffffff', 'fx'); // spray
+  const fx = dash ? len - 18 : crest - 10; const fy = G - Math.round(hAt(fx)) + (dash ? 3 : 9);
+  eyes(b, fx - 3, fy, cheer ? 'shut' : 'cross', 6, '#ffffff', true);
+  mouth(b, fx - 2, fy + 5, cheer ? 'laugh' : tell ? 'roar' : 'grin', tell || cheer ? 9 : 8, '#0b3d6e', tell ? 5 : null);
+  if (cheer) for (const [dx, dy] of [[-10, -6], [0, -9], [8, -5]]) { dot(b, fx + dx, fy - 16 + dy - ph * 2, '#a5d8ff', 'fx'); dot(b, fx + dx, fy - 15 + dy - ph * 2, '#ffffff', 'fx'); }
   return { feet: G, mid: Math.round(len * 0.55) };
 };
 
@@ -246,71 +319,71 @@ BODIES.shark = function shark(b, pal, frame) {
   const cheer = frame.startsWith('cheer'); const tell = frame === 'tell'; const dash = frame === 'dash';
   const ph = frame === 'run1' || frame === 'cheer1' ? 1 : 0;
   if (cheer) {
-    // up on its tail, fins out, laughing
     const cx = 20; const cy = 22 - ph;
     tri(b, [[cx - 2, G - 1], [cx - 9, G - 2 + ph], [cx - 3, G - 8]], 'fin'); tri(b, [[cx + 2, G - 1], [cx + 9, G - 2 - ph], [cx + 3, G - 8]], 'fin');
     ell(b, cx, cy, 7, 14, 'main');
     ell(b, cx + 2, cy + 3, 4, 10, 'belly');
     tri(b, [[cx - 6, cy - 2], [cx - 14, cy - 8 - ph * 2], [cx - 6, cy + 3]], 'fin'); tri(b, [[cx + 6, cy - 2], [cx + 14, cy - 9 + ph * 2], [cx + 6, cy + 3]], 'fin');
-    eyes(b, cx - 3, cy - 8, 'shut', 5); mouth(b, cx - 3, cy - 4, 'laugh', 7, '#7a1f2f');
+    eyes(b, cx - 4, cy - 9, 'shut', 6); mouth(b, cx - 3, cy - 4, 'laugh', 7, '#7a1f2f');
     return { feet: G, mid: cx };
   }
-  const cx = dash ? 24 : 21; const cy = dash ? G - 9 : G - 13; const rx = dash ? 18 : 15; const ry = tell ? 7 : 6;
-  // tail
-  const t0 = cx - rx + 2; const sw = ph ? 2 : -2;
+  const cx = dash ? 24 : 21; const cy = dash ? G - 9 : tell ? G - 14 : G - 13; const rx = dash ? 18 : 15; const ry = 6;
+  // the tell: nose up, tail down, jaws wide (it rears back to lunge)
+  const tilt = tell ? -0.18 : 0;
+  const t0 = cx - rx + 2; const sw = tell ? 4 : ph ? 2 : -2;
   tri(b, [[t0 + 2, cy - 1], [t0 - 8, cy - 8 + sw], [t0 - 4, cy]], 'fin'); tri(b, [[t0 + 2, cy + 1], [t0 - 7, cy + 7 + sw], [t0 - 4, cy]], 'fin');
-  // body, nose, belly
-  ell(b, cx, cy, rx, ry, 'main');
-  tri(b, [[cx + rx - 3, cy - ry + 2], [cx + rx + 5, cy + 1], [cx + rx - 3, cy + ry - 1]], 'main');
-  for (let x = cx - rx + 4; x < cx + rx + 3; x += 1) for (let y = cy + 1; y < cy + ry + 1; y += 1) if (b.get(x, y)) b.set(x, y, 'belly', 'belly');
-  // fins
+  b.fill(cx - rx - 1, cy - ry - 8, rx * 2 + 3, ry * 2 + 16, (x, y) => (inEll(x, y + (x - cx) * tilt, cx, cy, rx, ry) ? 'main' : null), 'main');
+  const ny = cy + (rx) * tilt;
+  tri(b, [[cx + rx - 3, ny - ry + 2], [cx + rx + 5, ny + 1], [cx + rx - 3, ny + ry - 1]], 'main');
+  for (let x = cx - rx + 4; x < cx + rx + 3; x += 1) for (let y = cy + 1 - Math.round((x - cx) * -tilt); y < cy + ry + 6; y += 1) if (b.get(x, y) === 'main') b.set(x, y, 'belly', 'belly');
   tri(b, [[cx - 4, cy - ry + 1], [cx + 1, cy - ry - 9], [cx + 5, cy - ry + 1]], 'fin');
-  tri(b, [[cx + 1, cy + 2], [cx - 5, cy + ry + 5 + (ph ? 1 : 0)], [cx + 5, cy + 3]], 'fin');
-  // gills, eye, toothy grin
-  for (let k = 0; k < 3; k += 1) { dot(b, cx + 6 - k * 2, cy - 1, pal.dark); dot(b, cx + 6 - k * 2, cy, pal.dark); }
-  eyes(b, cx + rx - 4, cy - 3, 'cross', 3);
-  if (tell || dash) mouth(b, cx + rx - 5, cy + 1, 'roar', 8, '#7a1f2f');
+  tri(b, [[cx + 1, cy + 2], [cx - 5, cy + ry + 5 + ph], [cx + 5, cy + 3]], 'fin');
+  for (let i = 0; i < 3; i += 1) { dot(b, cx + 6 - i * 2, cy - 1 + (tell ? -1 : 0), pal.dark); dot(b, cx + 6 - i * 2, cy + (tell ? -1 : 0), pal.dark); }
+  eyes(b, cx + rx - 5, Math.round(ny) - 4, 'cross', 3, '#ffffff', false);
+  if (tell) mouth(b, cx + rx - 6, Math.round(ny), 'roar', 10, '#7a1f2f', 6);
+  else if (dash) mouth(b, cx + rx - 5, Math.round(ny) + 1, 'roar', 8, '#7a1f2f', 4);
   else { for (let i = 0; i < 8; i += 1) dot(b, cx + rx - 6 + i, cy + 2 - (i > 5 ? i - 5 : 0), INK); for (let i = 0; i < 7; i += 2) dot(b, cx + rx - 5 + i, cy + 3, '#ffffff'); }
-  // bubbles
   dot(b, cx + rx + 6, cy - 6 - ph * 2, '#d0ebff', 'fx'); dot(b, cx + rx + 8, cy - 10 + ph, '#ffffff', 'fx');
   return { feet: G, mid: cx };
 };
 
-/** The flying saucer: a little alien at the wheel, lights round the rim, a beam that sweeps the ground. */
+/** The flying saucer: a little alien at the wheel, lights round the rim; it skims in low and rakes its beam forward. */
 BODIES.ufo = function ufo(b, pal, frame) {
   const cheer = frame.startsWith('cheer'); const tell = frame === 'tell'; const dash = frame === 'dash';
   const ph = frame === 'run1' || frame === 'cheer1' ? 1 : 0;
-  const cx = dash ? 26 : 22; const cy = dash ? G - 12 : G - 16 - ph;
-  // the beam
-  if (dash || tell) {
-    const h = G - cy - 3;
-    for (let y = 0; y < (dash ? h : 4); y += 1) { const w = 4 + Math.round(y * 0.5); for (let x = -w; x <= w; x += 1) if ((x + y) % 2 === 0 || dash) b.set(cx + x, cy + 3 + y, (x + y) % 3 ? 'beam' : 'beamb', 'beam'); }
-  }
+  const cx = 26; const cy = dash ? G - 9 : tell ? G - 22 : G - 20 - ph;
+  const tilt = dash ? 0.12 : tell ? -0.1 : 0;
+  // the beam: rakes forward along the ground (dash), warming up (tell)
+  if (dash) for (let y = 0; y < G - cy - 4; y += 1) for (let x = -2 - y * 0.3; x <= 3 + y * 1.4; x += 1) b.set(Math.round(cx + 6 + x + y * 0.6), cy + 4 + y, (Math.round(x) + y) % 3 ? 'beam' : 'beamb', 'beam');
+  if (tell) for (let y = 0; y < 5; y += 1) for (let x = -3 - y; x <= 3 + y; x += 1) if ((x + y + ph) % 2 === 0) b.set(cx + x + 6, cy + 5 + y, 'beam', 'beam');
   // the alien in the dome
-  const ay = cy - 5; const wave = cheer ? (ph ? -3 : -2) : 0;
-  ell(b, cx, cy - 4, 7, 6.5, 'dome');
-  ell(b, cx, ay, 3, 2.8, 'alien');
-  thick(b, cx - 1, ay - 3, cx - 2, ay - 5, 1, 'alien'); thick(b, cx + 1, ay - 3, cx + 2, ay - 5, 1, 'alien');
-  dot(b, cx - 2, ay - 6, '#ffe066', 'fx'); dot(b, cx + 2, ay - 6, '#ffe066', 'fx');
-  if (cheer) { thick(b, cx - 3, ay + 2, cx - 6, ay - 1 + wave, 1, 'alien'); thick(b, cx + 3, ay + 2, cx + 6, ay - 1 - wave, 1, 'alien'); }
-  eyes(b, cx - 2, ay - 1, cheer ? 'shut' : 'cross', 3, '#ffffff');
-  if (cheer) mouth(b, cx - 1, ay + 1, 'laugh', 4, '#2b4a1f'); else for (let i = -1; i <= 1; i += 1) dot(b, cx + i, ay + 2, INK);
-  dot(b, cx - 4, cy - 8, '#ffffff', 'fx'); dot(b, cx - 3, cy - 9, '#ffffff', 'fx'); // shine on the glass
+  const ay = cy - 7 + Math.round(tilt * 10);
+  ell(b, cx, cy - 6, 10, 9, 'dome');
+  ell(b, cx + 1, ay, 5, 4.5, 'alien');
+  thick(b, cx - 2, ay - 4, cx - 4, ay - 8, 1, 'alien'); thick(b, cx + 3, ay - 4, cx + 5, ay - 8, 1, 'alien');
+  ell(b, cx - 4, ay - 9, 1.2, 1.2, 'antenna'); ell(b, cx + 5, ay - 9, 1.2, 1.2, 'antenna');
+  if (cheer) { thick(b, cx - 4, ay + 4, cx - 8, ay - 1 - ph * 2, 2, 'alien'); thick(b, cx + 5, ay + 4, cx + 9, ay - 1 - (1 - ph) * 2, 2, 'alien'); }
+  // big black alien eyes
+  if (cheer) eyes(b, cx - 2, ay - 1, 'shut', 5);
+  else for (const dx of [-2, 3]) { b.rect(cx + dx, ay - 1, 2, 3, INK, 'fx'); dot(b, cx + dx, ay - 1, '#ffffff'); if (!tell) dot(b, cx + dx - 1 + (dx > 0 ? 3 : 0), ay - 2, '#2b8a3e'); }
+  if (cheer || tell) mouth(b, cx - 1, ay + 2, cheer ? 'laugh' : 'roar', 5, '#2b4a1f', 4); else for (let i = -1; i <= 2; i += 1) dot(b, cx + i, ay + 3 - (i === -1 || i === 2 ? 1 : 0), INK);
+  dot(b, cx - 6, cy - 11, '#ffffff', 'fx'); dot(b, cx - 5, cy - 12, '#ffffff', 'fx'); dot(b, cx - 7, cy - 9, '#ffffff', 'fx'); // shine on the glass
   // the saucer
-  ell(b, cx, cy + 1, 15, 3.6, 'hull');
-  for (let x = cx - 13; x <= cx + 13; x += 1) b.set(x, cy + 3, 'rim', 'rim');
-  for (let i = 0; i < 6; i += 1) { const lx = cx - 11 + i * 4.4; const on = cheer || (i + ph) % 2 === 0 || tell; dot(b, lx, cy + 2, on ? (i % 2 ? '#ff6b6b' : '#ffe066') : '#495057'); }
+  b.fill(cx - 22, cy - 8, 45, 16, (x, y) => (inEll(x, y - (x - cx) * tilt, cx, cy + 1, 20, 4.5) ? 'hull' : null), 'hull');
+  for (let x = cx - 18; x <= cx + 18; x += 1) b.set(x, Math.round(cy + 4 + (x - cx) * tilt), 'rim', 'rim');
+  for (let i = 0; i < 8; i += 1) { const lx = cx - 16 + i * 4.6; const on = cheer || (i + ph) % 2 === 0 || tell; const ly = Math.round(cy + 2 + (lx - cx) * tilt); dot(b, lx, ly, on ? (i % 2 ? '#ff6b6b' : '#ffe066') : '#495057'); dot(b, lx + 1, ly, on ? (i % 2 ? '#ff6b6b' : '#ffe066') : '#495057'); }
   return { feet: G, mid: cx };
 };
 
 // ---------- shading ----------
-const SHADED = ['fur', 'dark', 'face', 'sole', 'silver', 'scale', 'scaleb', 'belly', 'wing', 'wingb', 'horn', 'main', 'fin', 'hull', 'rim', 'dome', 'alien', 'smoke'];
+const SHADED = ['tummy', 'bellyb', 'crust', 'stick', 'bone', 'antenna', 'fur', 'dark', 'face', 'sole', 'silver', 'scale', 'scaleb', 'belly', 'wing', 'wingb', 'horn', 'main', 'fin', 'hull', 'rim', 'dome', 'alien', 'smoke'];
 function finish(b, pal) {
   const base = {
     fur: pal.fur, dark: pal.dark, face: pal.face, sole: pal.face && mix(pal.face, '#1b1430', 0.25), silver: pal.silver,
+    tummy: pal.face, bellyb: pal.belly && mix(pal.belly, '#1b1430', 0.18), crust: pal.top, stick: '#6e4520', bone: pal.wing && mix(pal.wing, '#1b1430', 0.45), antenna: '#ffe066',
     scale: pal.scale, scaleb: pal.scale && mix(pal.scale, '#1b1430', 0.3), belly: pal.belly, wing: pal.wing, wingb: pal.wing && mix(pal.wing, '#1b1430', 0.35), horn: pal.horn,
-    main: pal.main, light: pal.light, top: pal.top, fin: pal.fin, hull: pal.hull, rim: pal.rim, dome: pal.dome, alien: pal.alien,
-    smoke: '#e9ecef', fire: pal.fire, beam: pal.beam && `${pal.beam}99`, beamb: pal.beam && `${pal.beam}55`,
+    main: pal.main, light: pal.light, top: pal.top, fire: pal.fire, fin: pal.fin, hull: pal.hull, rim: pal.rim, dome: pal.dome, alien: pal.alien,
+    smoke: '#e9ecef', beam: pal.beam && `${pal.beam}99`, beamb: pal.beam && `${pal.beam}55`,
   };
   const ramps = {};
   const top = (x, y) => !b.get(x, y - 1);
@@ -318,6 +391,7 @@ function finish(b, pal) {
   b.map((c, t, x, y) => {
     if (t === 'fxhole') return null;
     if (t === 'beam') return c === 'beamb' ? base.beamb : base.beam;
+    if (c === 'puff') return pal.dark;
     if (!(c in base) || !base[c]) return c;
     if (!SHADED.includes(c)) return base[c];
     const r = ramps[c] || (ramps[c] = ramp(base[c], 3, 2));

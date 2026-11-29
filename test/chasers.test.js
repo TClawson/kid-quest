@@ -66,7 +66,7 @@ test('the chase clock: a fright, then a tell before every lunge, quicker as it g
   assert.ok(t >= CHEER_T, 'it laughs a while, then runs off');
 });
 
-test("Taylor's rule on the sled: bonked soon is a loss, about 6 s ahead breaks even, longer is a big win", () => {
+test("Taylor's rule on the sled: bonked soon is a loss, about 5 s ahead breaks even, longer is a big win", () => {
   // what a chase pays by the time it gets you, t seconds in (dodging every lunge until then)
   const at = (t, hit = true) => {
     const C = new Chase(CHASERS.yeti); let secs = 0;
@@ -75,8 +75,9 @@ test("Taylor's rule on the sled: bonked soon is a loss, about 6 s ahead breaks e
   };
   assert.ok(at(2) < -80, `bonked at 2 s: ${at(2)}`);
   assert.ok(at(4) < 0, `bonked at 4 s: ${at(4)}`);
-  assert.ok(Math.abs(at(6.5)) <= 40, `about even near 6 s: ${at(6.5)}`);
-  assert.ok(at(9) > 0, `bonked at 9 s: ${at(9)}`);
+  assert.ok(Math.abs(at(5)) <= 50, `about even near 5 s: ${at(5)}`);
+  assert.ok(at(6.5) > 0, `bonked at 6.5 s: ${at(6.5)}`);
+  assert.ok(at(9) > 100, `bonked at 9 s: ${at(9)}`);
   assert.ok(at(MAX_T, false) > 350, `outran it: ${at(MAX_T, false)}`);
 });
 
@@ -130,11 +131,11 @@ test('skis: the lava flow charges along a line; steer out of it, or it bonks you
   g.c.hazards.length = 0; g.c.lava.length = 0; g.c.gaps.length = 0;
   g.tap(10, 50); g.step(3); g.tap(10, 50);
   // hold the finger still: the buddy tucks down the middle
-  skiTo(g, () => g.chase?.attack === 'tell');
+  skiTo(g, () => g.chase?.attack === 'tell' && g.chase.attackT > 0.32);
   assert.equal(g.chase.c.id, 'lava');
   assert.ok(g.kid.v > g.c.speed * 1.5, `fast: ${g.kid.v.toFixed(0)}`);
   // swerve: move the line well away from where it's aiming
-  g.kid.aim = g.ch.lock + (g.ch.lock > 62 ? -20 : 20); g.touch.aim0 = g.kid.aim; g.touch.y0 = g.touch.yNow;
+  g.kid.aim = g.ch.lock + (g.ch.lock > 62 ? -26 : 26); g.touch.aim0 = g.kid.aim; g.touch.y0 = g.touch.yNow;
   skiTo(g, () => g.chase.attack === 'back');
   assert.equal(g.chase.dodges, 1, 'dodged');
   // the next one: stay on the line
