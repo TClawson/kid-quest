@@ -716,7 +716,7 @@ export class PhotoTrain {
     this.liftAt = Math.max(this.liftAt, this.t - GRACE * 0.4); // a photo keeps the camera up a moment
     const f = this.frameNow();
     if (this.film <= 0) { addPop(this, 'Out of film!', f.x, f.y - 10, '#ff8787'); return; }
-    this.snap({ x: f.x, y: f.y, w: f.w, h: f.h, focus: this.eye.focus, speed: this.eye.speed, lock: null });
+    this.snap({ x: f.x, y: f.y, w: f.w, h: f.h, focus: this.eye.focus, speed: this.eye.speed, rel: this.eye.rel, followed: this.eye.sub, lock: null });
   }
 
   release() { /* the shutter snaps when pressed; the finger lifting changes nothing */ }
@@ -739,12 +739,35 @@ export class PhotoTrain {
     e.x += dx * step; e.y += dy * step;
     this.clampAim(e, z);
     e.speed = (Math.hypot(e.x - ox, e.y - oy) * z) / Math.max(dt, 1e-3);
-    // focus: closes in while the camera is up and steady (or panning slowly); a zoom lens takes longer
+    // follow focus (Taylor, 2026-11-30): keeping pace with a moving animal in the frame counts as
+    // holding still, so a flier or a runner can be followed and caught sharp (a panning shot)
+    e.rel = e.speed;
+    const sub = this.vf >= 0.9 ? this.followed() : null;
+    if (sub) {
+      const [sx, sy] = this.where(sub);
+      if (e.sub === sub && e.subAt) e.rel = (Math.hypot((e.x - ox) - (sx - e.subAt[0]), (e.y - oy) - (sy - e.subAt[1])) * z) / Math.max(dt, 1e-3);
+      e.subAt = [sx, sy];
+    } else e.subAt = null;
+    e.sub = sub;
+    const still = Math.min(e.speed, e.rel);
+    // focus: closes in while the camera is up and steady (or panning slowly, or keeping pace with
+    // the animal it is on); a zoom lens takes longer
     if (this.vf < 0.9) e.focus = 0;
-    else if (e.speed < 30) e.focus = Math.min(1, e.focus + dt / (this.cam.focus * (1 + 0.35 * (this.lensZoom - 1))));
+    else if (still < 30) e.focus = Math.min(1, e.focus + dt / (this.cam.focus * (1 + 0.35 * (this.lensZoom - 1))));
     else e.focus = Math.max(0, e.focus - dt * 1.5);
     if (e.focus >= 1 && !e.beeped) { e.beeped = true; this.sound = 'lock'; }
     if (e.focus < 1) e.beeped = false;
+  }
+
+  /** The moving animal the frame is on now (for follow focus), or null. */
+  followed() {
+    const f = this.frameNow(); let best = null; let bd = Infinity;
+    for (const k of this.critters) {
+      if (k.gone || k.asleep || k.far || !(k.mover || ['leave', 'enter', 'fly', 'run'].includes(k.state)) || k.state === 'sign' || k.state === 'pose') continue;
+      const [x, y] = this.where(k); const d = Math.hypot(x - f.x, (y - 6) - f.y);
+      if (Math.abs(x - f.x) < f.w * 0.6 && Math.abs(y - 6 - f.y) < f.h * 0.6 && d < bd) { best = k; bd = d; }
+    }
+    return best;
   }
 
   // ---------- the side track ----------
@@ -897,14 +920,16 @@ export class PhotoTrain {
     const o = best.o;
     const moving = Boolean(o.k && (o.k.mover || o.k.state === 'leave' || o.k.state === 'enter'));
     const locked = v.lock && (v.lock === o.k || v.lock === o.clue);
-    let sharp = v.focus >= 1 && (locked || !moving || (v.speed > 8 && v.speed < 80)) && (!o.k || o.k.state !== 'sign');
-    const posed = Boolean(o.k && o.k.state === 'pose');
+    // a panning shot: the camera kept pace with this moving animal (follow focus)
+    const panned = moving && v.followed === o.k && (v.rel ?? 99) < 30;
+    let sharp = v.focus >= 1 && (locked || !moving || panned || (v.speed > 8 && v.speed < 80)) && (!o.k || o.k.state !== 'sign');
+    const posed = Boolean(o.k && (o.k.state === 'pose' || panned));
     const centred = best.off < 0.45 && best.inF >= 0.8;
     // the Volcano: a puff of steam in front spoils the photo
     let steamy = false;
     if (sharp && o.k && this.steamOver(o.box)) { sharp = false; steamy = true; this.film += 1; } // the steam's fault: the film comes back
     const fill = (o.box.w * (o.far ? 2.2 : 1)) / w;
-    Object.assign(shot, { sharp, posed, centred, moving: moving && sharp, fill });
+    Object.assign(shot, { sharp, posed, centred, moving: moving && sharp, fill, ...(panned && sharp ? { panned: true } : {}) });
     shot.quality = qualityOf(shot);
     if (o.clue) {
       if (sharp) {
@@ -940,7 +965,7 @@ export class PhotoTrain {
     shot.points = pts;
     this.lastShot = shot; this.roll.push(shot);
     const q = QUALITY[shot.quality];
-    if (shot.pair || shot.special) addPop(this, [shot.special ? `${SPECIALS[shot.special]} x1.5` : '', shot.pair ? 'Pair shot! x1.5' : ''].filter(Boolean).join(' '), v.x, v.y - h / 2 - 12, '#ffd8a8', true);
+    if (shot.pair || shot.special || shot.panned) addPop(this, [shot.panned ? 'Panning shot!' : '', shot.special ? `${SPECIALS[shot.special]} x1.5` : '', shot.pair ? 'Pair shot! x1.5' : ''].filter(Boolean).join(' '), v.x, v.y - h / 2 - 12, '#ffd8a8', true);
     addPop(this, shot.quality === 'blurry' ? (steamy ? 'Steam in the way!' : 'Blurry...') : `${q.short}! +${pts}`, v.x, v.y - h / 2 - 3, q.color, shot.quality === 'perfect');
     // Rainbow land: one photo of each color fills the rainbow, and the unicorn comes
     if (this.theme.rainbowHunt && c.color && shot.quality !== 'blurry' && !this.colors.has(c.color)) {
