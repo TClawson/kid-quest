@@ -107,6 +107,21 @@ try {
         route[found] = { lever: Boolean(lv), route: R.route, snow: Boolean(R.theme.snow) };
       }
       early.route = route;
+      // follow focus: keeping pace with a flier keeps the focus, and the panning shot is perfect
+      {
+        const pg = new PhotoTrain({ W: 213, H: 133, map: 'bg-meadow', day: '2026-11-30', season: 'fall', seed: 5, onPhoto: () => 'new', kid: { name: 'S', buddy: { species: 'fox', outfit: {} }, gear: { camera: 2 } }, visitor: { name: 'B', buddy: { species: 'bear', outfit: {} } } });
+        pg.tap(100, 60); pg.nextAt = 1e9;
+        for (let i = 0; i < 30; i += 1) pg.step(1 / 30);
+        const bird = critterById('meadow-robin');
+        const fk = pg.spawn(bird, 'fly'); fk.state = 'fly'; fk.x = pg.ox + pg.VW * 0.65; fk.y = pg.oy + pg.VH * 0.4; fk.point = null;
+        const on = () => { const [x, y] = pg.where(fk); return pg.toView(x, y - 6); };
+        pg.tap(...on());
+        for (let i = 0; i < 60; i += 1) { pg.drag(...on()); pg.step(1 / 30); }
+        const moving = pg.eye.speed > 30;
+        pg.press();
+        const ps = pg.roll[pg.roll.length - 1];
+        early.pan = { moving, quality: ps?.quality, panned: ps?.panned };
+      }
       // a kept animal picture the tablet wiped (its canvas lost) is drawn again, not shown blank
       const { critterPic } = await import('./js/critterart.js');
       const look = critterById('meadow-deer').look; const kept = critterPic(look, 'pose');
@@ -123,6 +138,7 @@ try {
     assert.deepEqual(early.down, { vf: 0, back: true }, 'then the camera goes down, back to the train view');
     assert.deepEqual(early.edge, { viewAtEdge: true, frameLeft: 0, frameBottom: 120 }, 'the frame reaches the screen\'s corner once the view is at the scene\'s edge');
     assert.deepEqual(early.redrawn, { fresh: true, same: true, kept: true }, 'a wiped animal picture is drawn again');
+    assert.deepEqual(early.pan, { moving: true, quality: 'perfect', panned: true }, 'following a flier keeps the focus: a perfect panning shot');
     assert.deepEqual(early.lenses, [1, 1.6, 2.5, 1]);
     assert.equal(early.noZoom, null, 'the Regular camera has no zoom');
     assert.deepEqual(early.route, { 6: { lever: true, route: true, snow: true }, 2: { lever: false, route: false, snow: false } }, 'the side track opens at 6 animals, and its lever takes it');
