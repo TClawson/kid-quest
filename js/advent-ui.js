@@ -24,7 +24,7 @@ import { openedArt, letterArt } from './santaart.js';
 import { critterById } from './critters.js';
 import { critterPic } from './critterart.js';
 import {
-  state, ui, $modal, today, esc, kidById, save, render, openModal, kidTheme, toast, cloud, cloudCfg,
+  state, ui, $modal, today, esc, kidById, save, render, openModal, kidTheme,
 } from './ctx.js';
 import { itemArt } from './avatar.js';
 
@@ -40,13 +40,9 @@ const animalUrl = (id) => picUrl(`animal:${id}`, () => { const c = critterById(i
 const letterUrl = () => picUrl('letter', () => letterArt());
 const openedUrl = (kind, f = 0) => picUrl(`opened:${kind}:${f}`, () => openedArt(kind, f));
 
-/**
- * A parent's phone looking at a kid's village (app.js parentDevice: signed in to the family as a
- * parent): Santa doesn't fly there and nothing is opened there; the presents and doors are the
- * kid's, on the kid's own device.
- */
-const parentSide = () => cloudCfg?.role === 'parent' && !cloud?.signedOut;
-
+// Santa, his presents and the doors work on every device, a parent's phone too (the kids play on
+// their parents' phones when they travel); his flight and the doors are kept in the kid's synced
+// state, so each still happens once.
 // an outfit piece's own picture (avatar.js, its 24 x 24 grid), as a sprite buffer for the wall
 // (adventart.js blitArt) and as an image for the prize card
 function itemBuf(id) {
@@ -70,12 +66,12 @@ export const xmasHandlers = {
     const kid = kidById(kidId);
     if (!kid) return null;
     const t = today();
-    return { fly: santaDue(kid, t) && !parentSide(), waiting: presentsWaiting(kid, t).length, letters: playsLittle(kid) ? 0 : lettersKept(kid).length };
+    return { fly: santaDue(kid, t), waiting: presentsWaiting(kid, t).length, letters: playsLittle(kid) ? 0 : lettersKept(kid).length };
   },
   /** Santa sets off: the present is the kid's now, on every device. */
   onFly: (kidId) => {
     const kid = kidById(kidId);
-    if (!kid || !santaDue(kid, today()) || parentSide()) return;
+    if (!kid || !santaDue(kid, today())) return;
     santaFlies(kid, today(), playsLittle(kid));
     save();
   },
@@ -96,7 +92,6 @@ export function openPresent(kidId) {
   const days = presentsWaiting(kid, t);
   const day = days[0];
   if (!day) return 0;
-  if (parentSide()) { toast(`🎁 This present is for ${kid.name} to open.`); return days.length; }
   const rec = santaRecord(kid, day);
   const extra = {};
   if (rec.prize === 'sticker') {
@@ -261,7 +256,6 @@ export function tapDoor(kidId, n, o = {}) {
   const little = playsLittle(kid);
   const s = doorState(kid, t, n, storeOpen(state, kid, t));
   const again = (msg) => openAdvent(kidId, { ...o, keep: true }, msg);
-  if (parentSide() && s.why !== 'opened') { sounds.tap(); again({ text: `${kid.name} opens the doors on ${kid.name}'s own device.`, why: 'parent' }); return; }
   if (!s.ok) {
     if (s.why === 'opened') {
       sounds.tap();

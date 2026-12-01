@@ -230,20 +230,18 @@ try {
   await shot(page, '9-little-wall');
   await ctx.close();
 
-  // ---------- a parent's phone looking at Ava's village: no flight, no prize, no doors ----------
-  ({ page, ctx } = await open(DAY, '12:00', { state: s, house, parent: true }));
+  // ---------- a parent's phone (the kids play on it when travelling): Santa flies, doors open ----------
+  ({ page, ctx } = await open(DAY, '12:00', { state: family(DAY).s, house, parent: true }));
   await page.waitForSelector('[data-action="open-kid"][data-id="kid_ava"]');
   await openKid(page, 'kid_ava');
   await goOutside(page);
-  await page.clock.runFor(3000);
-  assert.notEqual(await page.locator('.village').getAttribute('data-santa'), 'flying', 'Santa doesn\'t fly on a parent\'s phone');
-  await page.clock.runFor(10000);
-  assert.ok(!(await kidState(page, 'kid_ava')).xmas?.santa, 'no prize rolled on a parent\'s phone');
-  await page.locator('.village .v-advent').evaluate((el) => el.click());
-  await page.waitForSelector('#modal .xm-advent');
-  await tapDoor(page, 11);
-  assert.match(await page.textContent('#modal .xm-line'), /Ava opens the doors on Ava's own device/);
-  assert.ok(!(await kidState(page, 'kid_ava')).xmas?.doors);
+  await page.waitForSelector('.village[data-santa="flying"]');
+  await page.clock.runFor(12000);
+  assert.ok((await kidState(page, 'kid_ava')).xmas?.santa?.[DAY], 'Santa flies on a parent\'s phone too');
+  await page.locator('.village .v-present').evaluate((el) => el.click());
+  await page.waitForSelector('#modal .xm-pop[data-present]');
+  await page.clock.runFor(500);
+  assert.equal((await kidState(page, 'kid_ava')).xmas.santa[DAY].opened, DAY, 'the present opens on a parent\'s phone');
   await ctx.close();
 
   // ---------- Christmas Day: door 25 needs no chores, and the kid picks a star ----------

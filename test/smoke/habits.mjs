@@ -151,10 +151,13 @@ try {
     assert.match(await page.textContent('#modal .streak-line'), /Streak \d+ days?.*Best \d+ days?/);
     // the week boxes keep their size and sit above the month line (a stray .dot rule once squashed them)
     const dotBox = await page.locator('#modal .week .dot span').first().boundingBox();
-    const monthBox = await page.locator('#modal .month-line').boundingBox();
     assert.ok(dotBox.width > 30, `week box is ${dotBox.width}px wide`);
-    assert.ok(dotBox.y + dotBox.height <= monthBox.y, 'week boxes overlap the month line');
-    assert.match(await page.textContent('#modal .month-line'), /This month: \d+ of \d+ days done/);
+    // (the month line shows from the 3rd day of a month: app.js monthLine)
+    if (Number(today.slice(8, 10)) >= 3) {
+      const monthBox = await page.locator('#modal .month-line').boundingBox();
+      assert.ok(dotBox.y + dotBox.height <= monthBox.y, 'week boxes overlap the month line');
+      assert.match(await page.textContent('#modal .month-line'), /This month: \d+ of \d+ days done/);
+    } else assert.equal(await page.locator('#modal .month-line').count(), 0, 'no month line on the 1st and 2nd');
     await shot(page, `streak-line-${tag}.png`);
     await status(page, 'habits');
     const habits = await page.textContent('#modal .habits');
