@@ -20,7 +20,10 @@ import {
   XMAS_MAPS, RARITY, TINSEL_PRICE, GIFT_PAPERS, ornamentById, starsWon, missingOrnaments, tinselSwap, isXmas,
   nextRoll, playDrop, photoOrnament, chestOrnament,
 } from './xmas.js';
-import { canWrap, giftCatalogue, wrapGift, receiveGift, unwrapGift, giftList, WRAP_LAST } from './xmasgifts.js';
+import {
+  canWrap, giftCatalogue, wrapGift, takeBackGift, wrappedFor, refundOf, receiveGift, unwrapGift, giftList, giftShape, AISLES, aisleOf, WRAP_LAST,
+} from './xmasgifts.js';
+import { furnitureThumb } from './houseart.js';
 
 const mapName = (id) => XMAS_MAPS.find((m) => m.id === id)?.name || '';
 const species = (b) => b?.buddy?.species || 'buddy';
@@ -60,7 +63,7 @@ function ornPic(id, cls = 'ob-pic') {
 export function familyKids() {
   const all = new Map((family.buddies || []).map((b) => [b.id, b]));
   for (const k of state.kids) {
-    all.set(k.id, { id: k.id, name: k.name, color: k.color, buddy: k.buddy, owned: k.owned || [], buddyOwned: k.buddyOwned || {}, xmasFound: k.xmas?.found || [], little: playsLittle(k) });
+    all.set(k.id, { id: k.id, name: k.name, color: k.color, buddy: k.buddy, owned: k.owned || [], buddyOwned: k.buddyOwned || {}, xmasFound: k.xmas?.found || [], xmasGifts: k.xmasGifts || {}, little: playsLittle(k) });
   }
   return [...all.values()].filter((b) => b.buddy);
 }
@@ -78,9 +81,9 @@ function giftsHtml(kid) {
   return `
       <div class="ob-gifts">
         <b>🎁 Presents for your family</b>
-        <span class="muted small">${left ? `Wrap one for each buddy by ${WRAP_LAST} December. They open on Christmas morning.` : 'All wrapped! They open on Christmas morning.'}</span>
+        <span class="muted small">${left ? `Wrap one for each buddy by ${WRAP_LAST} December. They open on Christmas morning.` : 'All wrapped! They open on Christmas morning.'} Changed your mind? Tap a wrapped one to swap it until ${WRAP_LAST} December.</span>
         <div class="ob-giftrow">${list.map((b) => (b.sent
-    ? `<span class="ob-sent">✓ ${esc(b.name)}</span>`
+    ? `<button class="ob-sent" data-action="xgift-for" data-from="${esc(kid.id)}" data-to="${esc(b.id)}">✓ ${esc(b.name)} <small>Change</small></button>`
     : `<button class="btn small" data-action="xgift-for" data-from="${esc(kid.id)}" data-to="${esc(b.id)}">🎁 ${esc(b.name)}</button>`)).join('')}</div>
       </div>`;
 }
@@ -200,68 +203,150 @@ export function photoXmas(kidId, critter, quality) {
 
 // ---------- wrapping a present ----------
 
-const catalogueFor = (giver, to) => giftCatalogue(giver, to, rng(`${today().slice(0, 4)}|${giver.id}|${to.id}|gift`));
+/** A catalogue choice's key (its kind and item), so a pick survives the shop changing. */
+const keyOf = (c) => (c ? `${c.kind === 'color' ? 'item' : c.kind}:${c.item}` : '');
 
-/** What a catalogue choice looks like: the buddy wearing it, the ornament, or the seed packet. */
+/** Furniture pictures, drawn once each (houseart.js). */
+const homeThumbs = new Map();
+function homeThumb(id) {
+  if (!homeThumbs.has(id)) homeThumbs.set(id, furnitureThumb(document, id)?.toDataURL() || '');
+  return homeThumbs.get(id);
+}
+
+/** What a choice looks like: the buddy wearing it or in its place, the furniture, the ornament, or the seed packet. */
 function choiceArt(c, to) {
-  if (c.kind === 'color') {
+  if (c.kind === 'item' || c.kind === 'color') {
     const item = itemById(c.item);
+    if (!item) return '';
+    if (item.slot === 'home') return `<img class="xg-home" src="${homeThumb(item.id)}" alt="">`;
+    if (item.slot === 'background') return buddySvg({ ...to.buddy, outfit: { background: item.id } }, 'happy', { background: true });
     return buddySvg({ ...to.buddy, outfit: { background: 'none', [item.slot]: item.id } }, 'happy', { background: false });
   }
   if (c.kind === 'ornament') return ornPic(c.item);
   return `<span class="xg-seed">${esc(c.icon)}</span>`;
 }
 
+/** The present a choice was, for an old present not in today's shop any more (the sibling has it now, say). */
+function oldChoice(g) {
+  if (!g) return null;
+  if (g.kind === 'ornament') { const o = ornamentById(g.item); return { kind: 'ornament', item: g.item, cost: g.cost, name: o?.name || 'Ornament' }; }
+  if (g.kind === 'seed') { const sd = seedById(g.item); return { kind: 'seed', item: g.item, cost: g.cost, icon: sd?.icon || '🌱', name: g.n > 1 ? `${sd?.name || 'Seeds'}: ${g.n} seed packets` : `${sd?.name || 'Tree'} seed` }; }
+  return { kind: 'item', item: g.item, cost: g.cost, name: itemById(g.item)?.name || 'Present' };
+}
+
+const GROUPS = [
+  ['wear', '🎀 Something to wear'], ['house', '🛋️ For their buddy house'], ['place', '🏞️ A place for their buddy'],
+  ['ornament', '🎄 A copy of your ornament'], ['seed', '🌱 Seeds for the garden'],
+];
+
 function giftShopHtml() {
   const o = ui.xgift;
   const giver = kidById(o.from);
   const to = familyKids().find((b) => b.id === o.to);
   if (!giver || !to) return '';
-  const cat = catalogueFor(giver, to);
+  const cat = giftCatalogue(giver, to);
+  const old = o.old;
+  const back = old && !o.byParent ? refundOf(old) : 0;
   const coins = progressFor(giver).coins;
-  const pick = cat[o.pick] || null;
-  const shape = pick ? { color: 'small', ornament: 'round', seed: 'tall' }[pick.kind] : 'small';
-  const can = pick && (o.byParent || coins >= pick.cost);
-  const kinds = [['color', '🎀 Something to wear'], ['ornament', '🎄 A copy of your ornament'], ['seed', '🌱 Seeds for the garden']];
-  const cards = kinds.map(([k, title]) => {
-    const list = cat.map((c, i) => [c, i]).filter(([c]) => c.kind === k);
+  const spend = coins + back; // what the giver can spend on this present
+  const pick = cat.find((c) => keyOf(c) === o.pick) || null;
+  const same = pick && old && keyOf(pick) === keyOf(oldChoice(old));
+  const shape = pick ? giftShape(pick.kind, pick.cost) : old ? giftShape(old.kind, old.cost) : 'small';
+  const can = pick && (o.byParent || spend >= pick.cost) && !(same && o.paper === old.paper);
+  const aisle = o.aisle || (pick ? pick.aisle : 'stuffer');
+  const tabs = AISLES.map((a) => {
+    const n = cat.filter((c) => c.aisle === a.id).length;
+    return `<button class="xg-tab ${aisle === a.id ? 'on' : ''}" data-action="xgift-aisle" data-aisle="${a.id}">${a.icon} ${esc(a.name)}<small>${a.id === 'stuffer' ? 'up to 🪙 60' : a.id === 'nice' ? '🪙 61-150' : '🪙 151-400'} · ${n}</small></button>`;
+  }).join('');
+  const cards = GROUPS.map(([g, title]) => {
+    const list = cat.filter((c) => c.aisle === aisle && c.group === g);
     if (!list.length) return '';
-    return `<h3>${title}</h3><div class="xg-items">${list.map(([c, i]) => `
-        <button class="xg-item ${o.pick === i ? 'on' : ''} ${!o.byParent && coins < c.cost ? 'dear' : ''}" data-action="xgift-pick" data-i="${i}" data-kind="${c.kind}" data-item="${esc(c.item)}" data-cost="${c.cost}">
+    return `<h3>${title}</h3><div class="xg-items">${list.map((c) => `
+        <button class="xg-item ${keyOf(c) === o.pick ? 'on' : ''} ${!o.byParent && spend < c.cost ? 'dear' : ''}" data-action="xgift-pick" data-key="${esc(keyOf(c))}" data-kind="${c.kind}" data-item="${esc(c.item)}" data-cost="${c.cost}">
           <span class="xg-art">${choiceArt(c, to)}</span>
           <b>${esc(c.name)}</b>
-          ${o.byParent ? '' : `<span class="price ${coins >= c.cost ? 'can' : ''}">🪙 ${c.cost}</span>`}
+          ${c.theirs ? '<small class="muted">They have one</small>' : ''}
+          ${o.byParent ? '' : `<span class="price ${spend >= c.cost ? 'can' : ''}">🪙 ${c.cost}</span>`}
         </button>`).join('')}</div>`;
-  }).join('');
+  }).join('') || '<p class="muted">Nothing here they don\'t have already! Try another aisle.</p>';
   const papers = GIFT_PAPERS.map((p) => `<button class="xg-paper ${o.paper === p.id ? 'on' : ''}" data-action="xgift-paper" data-paper="${p.id}" aria-label="${esc(p.name)}"><img src="${giftImg(shape, p.id)}" alt=""><small>${esc(p.name)}</small></button>`).join('');
+  const was = old && oldChoice(old);
+  const swapLine = old ? `
+      <div class="xg-was">
+        <span class="xg-art">${choiceArt(was, to)}</span>
+        <span><b>Under their tree now: ${esc(was.name)}</b><br><small class="muted">${o.byParent ? 'Pick something else to swap it.' : `Pick something else to swap it. You get its 🪙 ${back} back, so you can spend up to 🪙 ${spend}.`}</small></span>
+        <button class="btn ghost small-btn" data-action="xgift-takeback">Take it back</button>
+      </div>` : '';
+  let label = 'Pick a present';
+  if (pick) {
+    const diff = pick.cost - back;
+    if (!old) label = `Wrap it!${o.byParent ? '' : ` 🪙 ${pick.cost}`}`;
+    else if (same) label = o.paper === old.paper ? 'Pick something new' : 'Rewrap it!';
+    else label = `Swap it!${o.byParent ? '' : diff > 0 ? ` 🪙 ${diff} more` : diff < 0 ? ` (🪙 ${-diff} back)` : ''}`;
+  }
   return `
     <div class="xgift">
-      <h2>🎁 A present for ${esc(to.name)}'s ${esc(species(to))}</h2>
-      <p class="muted small">${o.byParent ? `From ${esc(giver.name)}, wrapped by a grown-up. It's free.` : `You have 🪙 <b>${coins}</b> coins. One present for each buddy.`}</p>
+      <h2>🎁 ${old ? 'Change the present' : 'A present'} for ${esc(to.name)}'s ${esc(species(to))}</h2>
+      <p class="muted small">${o.byParent ? `From ${esc(giver.name)}, wrapped by a grown-up. It's free.` : `You have 🪙 <b>${coins}</b> coins. One present for each buddy. Change it any time until ${WRAP_LAST} December.`}</p>
+      ${swapLine}
+      <div class="xg-tabs">${tabs}</div>
       ${cards}
       <h3>Wrapping paper</h3>
       <div class="xg-papers">${papers}</div>
       <div class="row end">
         <button class="btn ghost" data-action="xgift-back">Back</button>
-        <button class="btn" data-action="xgift-wrap" ${can ? '' : 'disabled'}>${pick ? `Wrap it!${o.byParent ? '' : ` 🪙 ${pick.cost}`}` : 'Pick a present'}</button>
+        <button class="btn" data-action="xgift-wrap" ${can ? '' : 'disabled'}>${label}</button>
       </div>
     </div>`;
 }
 
-/** The present catalogue for one sibling. byParent: a parent wraps it in a little one's name. */
+/** The gift shop for one sibling. byParent: a parent wraps it in a little one's name. A present already wrapped opens to change it. */
 export function openGiftShop(fromId, toId, byParent = false) {
   if (!canWrap(today())) { toast(`Presents are wrapped from 1 to ${WRAP_LAST} December.`); return; }
-  if (!ui.xgift || ui.xgift.from !== fromId || ui.xgift.to !== toId) ui.xgift = { from: fromId, to: toId, byParent, pick: null, paper: 'candy' };
+  const giver = kidById(fromId);
+  const to = familyKids().find((b) => b.id === toId);
+  if (!giver || !to) return;
+  let old = null;
+  if (giftList(giver, [to], today())[0]?.sent) {
+    old = wrappedFor(giver, to, today());
+    if (!old) { toast(`Your present for ${to.name} is still on its way to their tree. Try again in a minute.`); return; }
+  }
+  if (!ui.xgift || ui.xgift.from !== fromId || ui.xgift.to !== toId || ui.xgift.old?.at !== old?.at) {
+    ui.xgift = { from: fromId, to: toId, byParent, pick: old ? keyOf(oldChoice(old)) : null, paper: old?.paper || 'candy', aisle: old ? aisleOf(old.cost) : 'stuffer', old };
+  }
   ui.xgift.byParent = byParent;
   const html = giftShopHtml();
   if (html) openModal(html);
 }
 
-/** Redraw the catalogue in place (a pick or a paper), so the pop-up doesn't open again. */
-function redrawShop() {
+/** Redraw the shop in place (a pick, an aisle or a paper), so the pop-up doesn't open again. */
+function redrawShop({ top = false } = {}) {
   const card = $modal.querySelector('.modal-card');
   const html = giftShopHtml();
-  if (card && html) card.innerHTML = html;
+  if (!card || !html) return;
+  const y = card.scrollTop;
+  card.innerHTML = html;
+  card.scrollTop = top ? 0 : y;
+}
+
+/** Put a present (or a taken-back marker) under the sibling's tree: this device, or their cloud document. */
+function deliver(toId, gift) {
+  const local = kidById(toId);
+  if (local) receiveGift(local, gift);
+  else if (cloudCfg) loadCloud().then((mod) => mod.sendGift(cloudCfg.familyId, toId, gift)).catch((err) => console.error('Kid Quest gift', err));
+}
+
+function afterGift(o, art, title, text) {
+  save();
+  ui.xgift = null;
+  const back = o.byParent ? '<button class="btn" data-action="modal-close">Done</button>' : '<button class="btn" data-action="xmas-book">Back to the tree</button>';
+  openModal(`
+    <div class="celebrate xgift-done">
+      <div class="prize-art">${art}</div>
+      <h1>${esc(title)}</h1>
+      <p>${esc(text)}</p>
+      ${back}
+    </div>`, () => render());
 }
 
 function wrapNow() {
@@ -269,24 +354,28 @@ function wrapNow() {
   const giver = kidById(o?.from);
   const to = familyKids().find((b) => b.id === o?.to);
   if (!giver || !to) return;
-  const choice = catalogueFor(giver, to)[o.pick];
-  const res = wrapGift(giver, to, choice, o.paper, today(), { coins: progressFor(giver).coins, byParent: o.byParent });
+  const choice = giftCatalogue(giver, to).find((c) => keyOf(c) === o.pick) || (o.old && keyOf(oldChoice(o.old)) === o.pick ? oldChoice(o.old) : null);
+  const res = wrapGift(giver, to, choice, o.paper, today(), { coins: progressFor(giver).coins, byParent: o.byParent, old: o.old });
   if (res.error) { toast(res.error); return; }
-  const local = kidById(to.id);
-  if (local) receiveGift(local, res.gift);
-  else if (cloudCfg) loadCloud().then((mod) => mod.sendGift(cloudCfg.familyId, to.id, res.gift)).catch((err) => console.error('Kid Quest gift', err));
-  save();
-  ui.xgift = null;
+  deliver(to.id, res.gift);
   sounds.day();
   confetti(70, 1400);
-  const back = o.byParent ? '<button class="btn" data-action="modal-close">Done</button>' : '<button class="btn" data-action="xmas-book">Back to the tree</button>';
-  openModal(`
-    <div class="celebrate xgift-done">
-      <div class="prize-art"><img class="xg-big" src="${giftImg(res.gift.shape, res.gift.paper)}" alt=""></div>
-      <h1>Wrapped!</h1>
-      <p>It's under ${esc(to.name)}'s tree now. It opens on Christmas morning.</p>
-      ${back}
-    </div>`, () => render());
+  const money = o.byParent || !o.old ? '' : res.spend < 0 ? ` You got 🪙 ${-res.spend} back.` : res.spend > 0 ? ` It cost 🪙 ${res.spend} more.` : '';
+  afterGift(o, `<img class="xg-big" src="${giftImg(res.gift.shape, res.gift.paper)}" alt="">`, o.old ? 'Swapped!' : 'Wrapped!',
+    `${o.old ? 'The new present' : 'It'}'s under ${to.name}'s tree now. It opens on Christmas morning.${money}`);
+}
+
+function takeBackNow() {
+  const o = ui.xgift;
+  const giver = kidById(o?.from);
+  const to = familyKids().find((b) => b.id === o?.to);
+  if (!giver || !to || !o.old) return;
+  const res = takeBackGift(giver, to, o.old, today());
+  if (res.error) { toast(res.error); return; }
+  deliver(to.id, res.gift);
+  sounds.tap();
+  afterGift(o, '<div class="prize-emoji">🪙</div>', 'Taken back',
+    `${res.refund ? `You got your 🪙 ${res.refund} back. ` : ''}Wrap ${to.name} something else by ${WRAP_LAST} December.`);
 }
 
 /** Parent screens: wrap a present in a little one's name, from 1 to 23 Dec (a card on her page). */
@@ -298,9 +387,9 @@ export function xmasParentCard(kid) {
     <div class="card xmas-parent">
       <div class="block">🎁 Christmas presents from ${esc(kid.name)}
         <div class="row wrap">${list.map((b) => (b.sent
-    ? `<span class="ob-sent">✓ ${esc(b.name)}</span>`
+    ? `<button class="ob-sent" data-action="xgift-for" data-from="${esc(kid.id)}" data-to="${esc(b.id)}" data-parent="1">✓ ${esc(b.name)} <small>Change</small></button>`
     : `<button class="btn ghost small-btn" data-action="xgift-for" data-from="${esc(kid.id)}" data-to="${esc(b.id)}" data-parent="1">🎁 For ${esc(b.name)}</button>`)).join('')}</div>
-        <small class="muted">Wrap one in ${esc(kid.name)}'s name for each of the others, free, by ${WRAP_LAST} December. It waits under their tree until Christmas morning.</small>
+        <small class="muted">Wrap one in ${esc(kid.name)}'s name for each of the others, free, by ${WRAP_LAST} December (and change it until then). It waits under their tree until Christmas morning.</small>
       </div>
     </div>`;
 }
@@ -318,12 +407,13 @@ export function openPresent(kidId, giftId) {
   let art = '';
   let title = '';
   let text = '';
-  if (got.kind === 'color') {
+  if (got.kind === 'item') {
     const item = itemById(got.item);
-    art = buddySvg({ ...kid.buddy, outfit: { background: 'none', [item.slot]: item.id } }, 'happy', { background: false });
+    art = choiceArt({ kind: 'item', item: item.id }, kid);
     title = `A ${item.name.toLowerCase()}!`;
     const tab = item.holiday && isXmas(today()) ? 'Holiday' : SLOTS.find((s) => s.id === item.slot)?.name || 'Extras';
-    text = `Wear it from the shop's ${tab} tab.`;
+    text = item.slot === 'home' ? 'Put it in your buddy\'s house from the shop\'s Home tab.'
+      : item.slot === 'background' ? `Take your buddy there from the shop's ${tab} tab.` : `Wear it from the shop's ${tab} tab.`;
   } else if (got.kind === 'ornament' || got.kind === 'tinsel') {
     const o = ornamentById(got.item);
     art = ornPic(o.id, 'op-chest');
@@ -369,7 +459,9 @@ export const xmasActions = {
     render();
   },
   'xgift-for': (el) => { ui.xmasScroll = $modal.hidden ? 0 : bookScroll(); openGiftShop(el.dataset.from, el.dataset.to, el.dataset.parent === '1'); },
-  'xgift-pick': (el) => { if (!ui.xgift) return; ui.xgift.pick = Number(el.dataset.i); sounds.tap(); redrawShop(); },
+  'xgift-pick': (el) => { if (!ui.xgift) return; ui.xgift.pick = el.dataset.key; sounds.tap(); redrawShop(); },
+  'xgift-aisle': (el) => { if (!ui.xgift) return; ui.xgift.aisle = el.dataset.aisle; sounds.tap(); redrawShop(); },
+  'xgift-takeback': () => takeBackNow(),
   'xgift-paper': (el) => { if (!ui.xgift) return; ui.xgift.paper = el.dataset.paper; sounds.tap(); redrawShop(); },
   'xgift-wrap': () => wrapNow(),
   'xgift-back': () => {

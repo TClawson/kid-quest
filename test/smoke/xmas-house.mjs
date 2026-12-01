@@ -1,7 +1,8 @@
 // December in the buddy's house, on the real app (one family tablet, no cloud):
 //  - the daily chest holds an ornament on top of its prize (a seeded day where it does)
 //  - the ornament book from the tree: an ornament's page, tinsel's Pick one (a locked map's)
-//  - wrapping a present for a sibling (coins spent, one each, it lands under their tree)
+//  - wrapping a present for a sibling (coins spent, one each, it lands under their tree), then
+//    changing her mind: the gift shop's aisles, and Take it back (coins back, gone from the tree)
 //  - a parent wraps one in the 3-year-old's name; her tree has big picture baubles
 //  - Christmas morning: the present shakes, opens (4-frame unwrap) and gives the ornament
 //  - 2 January: the tree is packed away, the ornaments stay, an unopened present still opens
@@ -161,7 +162,27 @@ const shot = async (page, name) => { if (out) await page.screenshot({ path: `${o
   assert.equal(kidIn(s, 'kid_ava').xmasSent['2026'].kid_ben, gift.id);
   await page.click('#modal [data-action="xmas-book"]');
   assert.match(await page.locator('#modal .ob-gifts').innerText(), /✓ Ben/);
-  assert.equal(await page.locator('#modal [data-action="xgift-for"]').count(), 2);
+  assert.equal(await page.locator('#modal [data-action="xgift-for"]:not(.ob-sent)').count(), 2);
+
+  // change her mind: Ben's opens to change it, on the present's own aisle, with Take it back
+  await page.click('#modal .ob-sent[data-to="kid_ben"]');
+  await page.waitForSelector('#modal .xg-was');
+  assert.match(await page.locator('#modal .xg-was').innerText(), /Under their tree now/);
+  assert.equal(await page.locator('#modal .xg-tab').count(), 3, 'three aisles');
+  await page.click('#modal [data-action="xgift-aisle"][data-aisle="big"]');
+  assert.ok(await page.locator('#modal [data-action="xgift-pick"][data-item="home-couch"]').count(), 'furniture in the big aisle');
+  await page.clock.runFor(600);
+  await shot(page, 'gift-shop-big');
+  await page.click('#modal [data-action="xgift-aisle"][data-aisle="nice"]');
+  await page.clock.runFor(600);
+  await shot(page, 'gift-shop-nice');
+  await page.click('#modal [data-action="xgift-takeback"]');
+  await page.waitForSelector('#modal .xgift-done');
+  s = await saved(page);
+  assert.equal(kidIn(s, 'kid_ava').spent, spent0, 'all the coins back');
+  assert.equal(kidIn(s, 'kid_ben').xmasGifts['2026-kid_ava-kid_ben'].gone, true, 'gone from under his tree');
+  await page.click('#modal [data-action="xmas-book"]');
+  assert.equal(await page.locator('#modal [data-action="xgift-for"]:not(.ob-sent)').count(), 3, 'Ben can be given another');
   await ctx.close();
 }
 

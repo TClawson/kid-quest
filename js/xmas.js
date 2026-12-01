@@ -153,8 +153,9 @@ export function treeLevel(found = []) {
 
 // ---------- gifts (section 5) ----------
 
-/** Present shapes: a small box, a tall box, and a squashy round one gathered at the top. */
-export const GIFT_SHAPES = ['small', 'tall', 'round'];
+/** Present shapes: a small box, a tall box, a squashy round one gathered at the top, and the
+ * bigger boxes a nicer present comes in (big for 61-150 coins, huge for more, xmasgifts.js giftShape). */
+export const GIFT_SHAPES = ['small', 'tall', 'round', 'big', 'huge'];
 /** Wrapping papers, each with its ribbon. */
 export const GIFT_PAPERS = [
   { id: 'candy', name: 'Candy stripes', ribbon: 'green' },
@@ -162,6 +163,8 @@ export const GIFT_PAPERS = [
   { id: 'stars', name: 'Starry night', ribbon: 'red' },
   { id: 'plaid', name: 'Cozy plaid', ribbon: 'cream' },
   { id: 'kraft', name: 'Brown paper and string', ribbon: 'twine' },
+  { id: 'gold', name: 'Gold foil', ribbon: 'red' },
+  { id: 'flakes', name: 'Snowflakes', ribbon: 'gold' },
 ];
 
 // ---------- drops (design-v2 section 2) ----------
@@ -306,7 +309,7 @@ export function xmasHouse(state, kid, day, opts = {}) {
   if (!isXmas(day) && !jan) return null;
   const year = jan ? String(Number(day.slice(0, 4)) - 1) : day.slice(0, 4);
   const gifts = Object.values(kid.xmasGifts || {})
-    .filter((g) => g && String(g.year) === year && !g.opened)
+    .filter((g) => g && String(g.year) === year && !g.opened && !g.gone)
     .sort((a, b) => String(a.id).localeCompare(String(b.id)))
     .map((g) => ({
       id: g.id,
