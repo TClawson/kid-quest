@@ -8,6 +8,7 @@ import {
 } from '../js/xmas.js';
 import {
   canWrap, canUnwrap, giftCatalogue, wrapGift, receiveGift, unwrapGift, giftList, giftSent, GIFT_MIN, GIFT_MAX,
+  takeBackGift, wrappedFor, giftShape, aisleOf, gotAlready,
 } from '../js/xmasgifts.js';
 import { rng } from '../js/treasure.js';
 import { itemById, ownedFor } from '../js/items.js';
@@ -99,11 +100,11 @@ const fam = () => {
   return { a, b, bBuddy: { id: 'b', name: 'B', buddy: b.buddy, owned: b.owned, buddyOwned: b.buddyOwned, xmasFound: b.xmas.found } };
 };
 
-test('presents are wrapped 1-23 Dec and open from 25 Dec through January', () => {
+test('presents are wrapped (and changed) 1-24 Dec and open from 25 Dec through January', () => {
   assert.equal(canWrap('2026-11-30'), false);
   assert.equal(canWrap('2026-12-01'), true);
-  assert.equal(canWrap('2026-12-23'), true);
-  assert.equal(canWrap('2026-12-24'), false);
+  assert.equal(canWrap('2026-12-24'), true, 'Christmas Eve too');
+  assert.equal(canWrap('2026-12-25'), false);
   const g = { year: '2026' };
   assert.equal(canUnwrap(g, '2026-12-24'), false);
   assert.equal(canUnwrap(g, '2026-12-25'), true);
@@ -112,25 +113,91 @@ test('presents are wrapped 1-23 Dec and open from 25 Dec through January', () =>
   assert.equal(canUnwrap({ ...g, opened: '2026-12-25' }, '2026-12-26'), false);
 });
 
-test('the catalogue: 20-60 coins, accessories the sibling lacks, the giver\'s ornaments, seed packets', () => {
+test('the gift shop: three aisles up to 400 coins, everything the sibling lacks, the giver\'s ornaments, every seed', () => {
   const { a, bBuddy } = fam();
-  const cat = giftCatalogue(a, bBuddy, rng('cat'));
+  const cat = giftCatalogue(a, bBuddy);
   assert.ok(cat.every((c) => c.cost >= GIFT_MIN && c.cost <= GIFT_MAX), JSON.stringify(cat.map((c) => c.cost)));
-  const colors = cat.filter((c) => c.kind === 'color');
-  assert.equal(colors.length, 3);
-  for (const c of colors) { const i = itemById(c.item); assert.ok(i.base && i.color); assert.notEqual(c.item, 'hat-cap-blue', 'one the bear has'); }
+  assert.equal(GIFT_MAX, 400);
+  for (const c of cat) assert.equal(c.aisle, aisleOf(c.cost));
+  assert.deepEqual([...new Set(cat.map((c) => c.aisle))].sort(), ['big', 'nice', 'stuffer']);
+  const items = cat.filter((c) => c.kind === 'item').map((c) => c.item);
+  assert.ok(!items.includes('hat-cap-blue'), 'one the bear has');
+  assert.ok(items.includes('hat-santa'), 'December outfits');
+  assert.ok(items.includes('home-couch'), 'furniture for their house');
+  assert.ok(items.includes('bg-volcano'), 'a place');
+  assert.ok(!items.some((id) => itemById(id).species), 'no buddy specials');
+  assert.ok(!items.some((id) => itemById(id).price > 400), 'nothing over 400');
+  assert.ok(!cat.some((c) => itemById(c.item)?.gems), 'no gem gear');
+  assert.equal(cat.find((c) => c.item === 'home-couch').group, 'house');
+  assert.equal(cat.find((c) => c.item === 'hat-santa').group, 'wear');
   const orns = cat.filter((c) => c.kind === 'ornament').map((c) => c.item);
   assert.equal(orns.length, 3);
-  assert.equal(orns[2], 'orn-acorn', 'one the sibling has comes last');
-  assert.deepEqual(cat.filter((c) => c.kind === 'seed').map((c) => c.cost), [20, 25, 40]);
-  // the same every time it opens
-  assert.deepEqual(giftCatalogue(a, bBuddy, rng('cat')), cat);
+  assert.ok(cat.find((c) => c.item === 'orn-acorn').theirs, 'one the sibling has is marked');
+  assert.equal(cat.filter((c) => c.kind === 'seed').length, 16, 'a packet of every plant');
+  // cheapest first, and the same every time it opens
+  assert.deepEqual(cat.map((c) => c.cost), [...cat.map((c) => c.cost)].sort((x, y) => x - y));
+  assert.deepEqual(giftCatalogue(a, bBuddy), cat);
+  // bigger presents come in bigger boxes
+  assert.equal(giftShape('ornament', 20), 'round');
+  assert.equal(giftShape('item', 85), 'big');
+  assert.equal(giftShape('item', 300), 'huge');
+});
+
+test('changing a present until Christmas Eve pays or refunds only the difference; taking it back refunds it all', () => {
+  const { a, b, bBuddy } = fam();
+  const seed = { kind: 'seed', item: 'seed-rose' };
+  const { gift } = wrapGift(a, bBuddy, seed, 'candy', '2026-12-01', { coins: 100 });
+  assert.equal(a.spent, 20);
+  receiveGift(b, gift);
+  const sib = { ...bBuddy, xmasGifts: b.xmasGifts };
+  const old = wrappedFor(a, sib, '2026-12-05');
+  assert.equal(old.item, 'seed-rose');
+  // a nicer one: only the difference is paid, and a giver with too few coins is told
+  const hat = { kind: 'item', item: 'hat-santa' };
+  assert.match(wrapGift(a, sib, hat, 'gold', '2026-12-05', { coins: 70, old }).error, /coins/);
+  const up = wrapGift(a, sib, hat, 'gold', '2026-12-05', { coins: 80, old });
+  assert.equal(up.gift.id, gift.id, 'the same present, changed');
+  assert.equal(up.gift.cost, 100);
+  assert.equal(up.gift.shape, 'big');
+  assert.equal(up.spend, 80);
+  assert.equal(a.spent, 100);
+  assert.equal(receiveGift(b, up.gift), true, 'replaces the one under the tree');
+  assert.equal(Object.keys(b.xmasGifts).length, 1);
+  assert.equal(b.xmasGifts[gift.id].item, 'hat-santa');
+  // a cheaper one gives coins back
+  const down = wrapGift(a, sib, { kind: 'item', item: 'hat-earmuffs' }, 'gold', '2026-12-06', { coins: 0, old: b.xmasGifts[gift.id] });
+  assert.equal(down.spend, -40);
+  assert.equal(a.spent, 60);
+  receiveGift(b, down.gift);
+  // not after Christmas Eve, and not without the old present
+  assert.match(wrapGift(a, sib, hat, 'gold', '2026-12-25', { coins: 999, old: down.gift }).error, /24 December/);
+  assert.match(wrapGift(a, sib, hat, 'gold', '2026-12-07', { coins: 999 }).error, /already/);
+  // take it back: all the coins, and a new one can be wrapped
+  const tb = takeBackGift(a, sib, b.xmasGifts[gift.id], '2026-12-24');
+  assert.equal(tb.refund, 60);
+  assert.equal(a.spent, 0);
+  assert.equal(giftSent(a, 'b', '2026-12-24'), false);
+  receiveGift(b, tb.gift);
+  assert.equal(xmasHouse({ kids: [] }, b, '2026-12-24').gifts.length, 0, 'gone from under the tree');
+  assert.equal(unwrapGift(b, gift.id, '2026-12-25'), null);
+  assert.equal(wrappedFor(a, { ...sib, xmasGifts: b.xmasGifts }, '2026-12-24'), null);
+  const again = wrapGift(a, sib, seed, 'flakes', '2026-12-24', { coins: 20 });
+  assert.equal(again.gift.id, gift.id);
+  assert.equal(receiveGift(b, again.gift), true);
+  assert.equal(xmasHouse({ kids: [] }, b, '2026-12-24').gifts.length, 1);
+  // a parent's present in the little one's name: changing it costs and refunds nothing
+  const little = kid('l');
+  const p = wrapGift(little, bBuddy, seed, 'plaid', '2026-12-12', { byParent: true });
+  const p2 = wrapGift(little, bBuddy, { kind: 'item', item: 'home-couch' }, 'plaid', '2026-12-13', { byParent: true, old: p.gift });
+  assert.equal(p2.gift.by, 'parent');
+  assert.equal(little.spent || 0, 0);
+  assert.equal(takeBackGift(little, bBuddy, p2.gift, '2026-12-14').refund, 0);
 });
 
 test('one present for each sibling a year: coins checked and spent, a parent gives one free', () => {
   const { a, b, bBuddy } = fam();
-  const choice = giftCatalogue(a, bBuddy, rng('c')).find((c) => c.kind === 'ornament');
-  assert.match(wrapGift(a, bBuddy, choice, 'stars', '2026-12-24', { coins: 100 }).error, /23 December/);
+  const choice = giftCatalogue(a, bBuddy).find((c) => c.kind === 'ornament');
+  assert.match(wrapGift(a, bBuddy, choice, 'stars', '2026-12-25', { coins: 100 }).error, /24 December/);
   assert.match(wrapGift(a, bBuddy, choice, 'stars', '2026-12-10', { coins: 1 }).error, /coins/);
   assert.match(wrapGift(a, { id: 'a' }, choice, 'stars', '2026-12-10', { coins: 100 }).error, /Who/);
   const { gift } = wrapGift(a, bBuddy, choice, 'stars', '2026-12-10', { coins: 100 });
@@ -146,7 +213,7 @@ test('one present for each sibling a year: coins checked and spent, a parent giv
   assert.deepEqual(list.map((x) => [x.id, x.sent]), [['b', true], ['c', false]]);
   // a parent wraps one in the little one's name: free
   const little = kid('l');
-  const seed = giftCatalogue(little, bBuddy, rng('l')).find((c) => c.kind === 'seed');
+  const seed = giftCatalogue(little, bBuddy).find((c) => c.kind === 'seed');
   const p = wrapGift(little, bBuddy, seed, 'plaid', '2026-12-12', { coins: 0, byParent: true });
   assert.equal(p.gift.by, 'parent');
   assert.equal(little.spent, 0);
@@ -156,7 +223,7 @@ test('one present for each sibling a year: coins checked and spent, a parent giv
 
 test('unwrapping from Christmas morning gives what is inside', () => {
   const { a, b, bBuddy } = fam();
-  const cat = giftCatalogue(a, bBuddy, rng('u'));
+  const cat = giftCatalogue(a, bBuddy);
   const orn = cat.find((c) => c.kind === 'ornament' && c.item === 'orn-owl') || { kind: 'ornament', item: 'orn-owl', n: 1, cost: 60 };
   const { gift } = wrapGift(a, bBuddy, orn, 'candy', '2026-12-02', { coins: 999 });
   receiveGift(b, gift);
@@ -170,19 +237,34 @@ test('unwrapping from Christmas morning gives what is inside', () => {
   assert.equal(unwrapGift(b, gift.id, '2026-12-26'), null, 'once');
   assert.equal(xmasHouse({ kids: [] }, b, '2026-12-26').gifts.length, 0);
 
-  // a color accessory goes to the buddy; seeds into the garden; one owned meanwhile turns into coins
+  // an accessory goes to the buddy (an old 'color' present too); seeds into the garden; one owned meanwhile turns into coins
   const c = kid('c', { buddy: { species: 'bear', outfit: {} } });
-  const color = cat.find((x) => x.kind === 'color');
+  const color = cat.find((x) => x.kind === 'item' && itemById(x.item).color && itemById(x.item).slot === 'hat');
   const seed = cat.find((x) => x.kind === 'seed');
   receiveGift(c, { id: 'g1', year: '2026', kind: 'color', item: color.item, n: 1, cost: color.cost });
   receiveGift(c, { id: 'g2', year: '2026', kind: 'seed', item: seed.item, n: seed.n, cost: seed.cost });
   receiveGift(c, { id: 'g3', year: '2026', kind: 'color', item: color.item, n: 1, cost: 30 });
-  assert.equal(unwrapGift(c, 'g1', '2027-01-03').got.kind, 'color');
+  assert.equal(unwrapGift(c, 'g1', '2027-01-03').got.kind, 'item');
   assert.ok(ownedFor(c).includes(color.item));
   assert.equal(unwrapGift(c, 'g2', '2027-01-03').got.n, seed.n);
   assert.equal(c.garden.seeds[seed.item], seed.n);
   assert.deepEqual(unwrapGift(c, 'g3', '2027-01-03').got, { kind: 'coins', item: color.item, coins: 30 });
   assert.equal(c.spent, -30);
+});
+
+test('the giver is told when the sibling got the present\'s thing some other way', () => {
+  const { a, b, bBuddy } = fam();
+  const { gift } = wrapGift(a, bBuddy, { kind: 'item', item: 'hat-santa' }, 'candy', '2026-12-03', { coins: 999 });
+  receiveGift(b, gift);
+  assert.equal(gotAlready(gift, { ...bBuddy, xmasGifts: b.xmasGifts }), false);
+  // Ben buys the Santa hat in the shop for his bear
+  const after = { ...bBuddy, buddyOwned: { bear: ['hat-cap-blue', 'hat-santa'] }, xmasGifts: b.xmasGifts };
+  assert.equal(gotAlready(wrappedFor(a, after, '2026-12-04'), after), true);
+  // a different buddy of his own doesn't count, a house thing does, an ornament copy or seeds never do
+  assert.equal(gotAlready(gift, { ...after, buddy: { species: 'cat' } }), false);
+  assert.equal(gotAlready({ kind: 'item', item: 'home-couch' }, { ...bBuddy, owned: ['home-couch'] }), true);
+  assert.equal(gotAlready({ kind: 'ornament', item: 'orn-acorn' }, bBuddy), false);
+  assert.equal(gotAlready({ kind: 'seed', item: 'seed-rose' }, bBuddy), false);
 });
 
 test('the house: presents under the tree in December, still there in January with the tree packed away', () => {

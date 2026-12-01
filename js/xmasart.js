@@ -1308,6 +1308,17 @@ function paperAt(id, x, y, k) {
       if (bx === 4 || by === 4) return at(CREAM, -1);
       return at(RED);
     }
+    case 'gold': {
+      // shiny gold foil: bright glints running across it on the slant
+      const g = (x - y + 64) % 9;
+      return g === 0 ? at(GOLD, 2) : g === 1 ? at(GOLD, 1) : at(GOLD, -1);
+    }
+    case 'flakes': {
+      // deep green with little white snowflakes (a plus and its corners), every other row offset
+      const fx = (x + (Math.floor(y / 6) % 2) * 3 + 64) % 6; const fy = (y + 64) % 6;
+      if ((fx === 2 && fy >= 1 && fy <= 3) || (fy === 2 && fx >= 1 && fx <= 3)) return fx === 2 && fy === 2 ? '#ffffff' : at(SNOW, 1);
+      return at(PLAID_G, -1);
+    }
     default: return h2(x, y, 3) < 0.1 ? at(KRAFT, -1) : at(KRAFT); // brown paper
   }
 }
@@ -1315,6 +1326,11 @@ function paperAt(id, x, y, k) {
 /** A bow: two loops and two tails, its knot at (cx, y). */
 function bow(b, cx, y, R) {
   stamp(b, cx - 3, y - 2, ['.ll.ll.', 'lLlklLl', '.l.k.l.', '..l.l..'], { l: R[3], L: R[5], k: R[1] });
+}
+
+/** The big present's bow: wider loops with a shine, and longer tails. */
+function bigBow(b, cx, y, R) {
+  stamp(b, cx - 5, y - 3, ['.lll...lll.', 'lLLll.llLLl', 'lLl.lklll.l', '.lllkkkllll', '...l.k.l...', '..l..k..l..'], { l: R[3], L: R[5], k: R[1] });
 }
 
 /**
@@ -1327,7 +1343,7 @@ export function giftArt(shape = 'small', paper = 'candy', o = {}) {
   const [w, h] = GIFT_SIZE[shape] || GIFT_SIZE.small;
   return sprite(w, h, (b) => drawGift(b, shape, paper, R, o), { pad: 5, inkUp: 0 });
 }
-export const GIFT_SIZE = { small: [13, 13], tall: [10, 18], round: [13, 14] };
+export const GIFT_SIZE = { small: [13, 13], tall: [10, 18], round: [13, 14], big: [17, 15], huge: [21, 19] };
 /**
  * Where the presents sit under the tree (the middle of each one's foot, in the tree's box, see
  * TREE): one each side of the pot, then one in front, then the gaps between.
@@ -1358,7 +1374,7 @@ function drawGift(b, shape, paper, R, o = {}) {
     stamp(b, 4, 6, ['r', 'r'], { r: R[2] }); stamp(b, 8, 6, ['r', '.r'], { r: R[2] });
   } else {
     // a box seen from above and in front: its lid on top, its front below, a ribbon both ways
-    const top = shape === 'tall' ? 3 : 4; const y0 = 3;
+    const top = shape === 'tall' ? 3 : shape === 'huge' ? 6 : shape === 'big' ? 5 : 4; const y0 = 3;
     const cxL = Math.floor(w / 2) - 1;
     for (let y = y0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
       const lid = y < y0 + top;
@@ -1367,14 +1383,14 @@ function drawGift(b, shape, paper, R, o = {}) {
       if (!lid && y === h - 1) k = 2;
       let c = paperAt(paper, x, y, k);
       const ribV = x === cxL || x === cxL + 1;
-      const ribH = lid && y === y0 + 1 + (shape === 'tall' ? 0 : 1);
+      const ribH = lid && y === y0 + 1 + (shape === 'tall' ? 0 : shape === 'huge' ? 2 : 1);
       if (ribV || ribH) c = R[lid ? (x === cxL ? 5 : 4) : (x === cxL ? 4 : 3)];
       if (!lid && y === y0 + top && ribV) c = R[2];
       b.set(x, y, c);
     }
     // the lid sticks out a little over the box
     for (let y = y0; y < y0 + top; y += 1) { b.set(-1, y, paperAt(paper, -1, y, 4)); b.set(w, y, paperAt(paper, w, y, 2)); }
-    bow(b, cxL + 1, y0, R);
+    if (shape === 'huge') bigBow(b, cxL + 1, y0, R); else bow(b, cxL + 1, y0, R);
   }
   if (o.tag) {
     // a little cream tag on a string from the bow, with a red holly berry
