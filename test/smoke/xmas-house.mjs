@@ -186,6 +186,33 @@ const shot = async (page, name) => { if (out) await page.screenshot({ path: `${o
   await ctx.close();
 }
 
+// ---- 1b. Ben bought the Santa hat Ava wrapped for him: her book says so, and she can swap it ----
+{
+  const day = '2026-12-08';
+  const hat = { id: '2026-kid_ava-kid_ben', from: 'kid_ava', fromName: 'Ava', fromBuddy: 'fox', year: '2026', kind: 'item', item: 'hat-santa', n: 1, cost: 100, shape: 'big', paper: 'gold', at: '2026-12-03' };
+  const st = family(day, {
+    ava: { xmas: { found: ['orn-acorn'] }, xmasSent: { 2026: { kid_ben: hat.id } }, spent: 100 },
+    ben: { buddyOwned: { bear: ['hat-santa'] }, xmasGifts: { [hat.id]: hat } },
+  });
+  const { ctx, page } = await open(st, day);
+  await act(page, 'xmas-book');
+  await page.waitForSelector('#modal .ornbook');
+  assert.equal(await page.locator('#modal .ob-had[data-to="kid_ben"]').count(), 1, 'Ben got it already');
+  assert.match(await page.locator('#modal .ob-gifts').innerText(), /got it already/);
+  await shot(page, 'gift-had-book');
+  await page.click('#modal .ob-had[data-to="kid_ben"]');
+  await page.waitForSelector('#modal .xg-had');
+  await page.click('#modal [data-action="xgift-pick"][data-item="hat-elf"]');
+  await page.click('#modal [data-action="xgift-wrap"]');
+  await page.waitForSelector('#modal .xgift-done');
+  const s = await saved(page);
+  assert.equal(kidIn(s, 'kid_ben').xmasGifts[hat.id].item, 'hat-elf', 'swapped');
+  assert.equal(kidIn(s, 'kid_ava').spent, 85, '15 coins back');
+  await page.click('#modal [data-action="xmas-book"]');
+  assert.equal(await page.locator('#modal .ob-had').count(), 0, 'all good now');
+  await ctx.close();
+}
+
 // ---- 2. a parent wraps one in the 3-year-old's name; her tree has big picture baubles ----
 {
   const day = '2026-12-12';

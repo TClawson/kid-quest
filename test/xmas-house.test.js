@@ -8,7 +8,7 @@ import {
 } from '../js/xmas.js';
 import {
   canWrap, canUnwrap, giftCatalogue, wrapGift, receiveGift, unwrapGift, giftList, giftSent, GIFT_MIN, GIFT_MAX,
-  takeBackGift, wrappedFor, giftShape, aisleOf,
+  takeBackGift, wrappedFor, giftShape, aisleOf, gotAlready,
 } from '../js/xmasgifts.js';
 import { rng } from '../js/treasure.js';
 import { itemById, ownedFor } from '../js/items.js';
@@ -250,6 +250,21 @@ test('unwrapping from Christmas morning gives what is inside', () => {
   assert.equal(c.garden.seeds[seed.item], seed.n);
   assert.deepEqual(unwrapGift(c, 'g3', '2027-01-03').got, { kind: 'coins', item: color.item, coins: 30 });
   assert.equal(c.spent, -30);
+});
+
+test('the giver is told when the sibling got the present\'s thing some other way', () => {
+  const { a, b, bBuddy } = fam();
+  const { gift } = wrapGift(a, bBuddy, { kind: 'item', item: 'hat-santa' }, 'candy', '2026-12-03', { coins: 999 });
+  receiveGift(b, gift);
+  assert.equal(gotAlready(gift, { ...bBuddy, xmasGifts: b.xmasGifts }), false);
+  // Ben buys the Santa hat in the shop for his bear
+  const after = { ...bBuddy, buddyOwned: { bear: ['hat-cap-blue', 'hat-santa'] }, xmasGifts: b.xmasGifts };
+  assert.equal(gotAlready(wrappedFor(a, after, '2026-12-04'), after), true);
+  // a different buddy of his own doesn't count, a house thing does, an ornament copy or seeds never do
+  assert.equal(gotAlready(gift, { ...after, buddy: { species: 'cat' } }), false);
+  assert.equal(gotAlready({ kind: 'item', item: 'home-couch' }, { ...bBuddy, owned: ['home-couch'] }), true);
+  assert.equal(gotAlready({ kind: 'ornament', item: 'orn-acorn' }, bBuddy), false);
+  assert.equal(gotAlready({ kind: 'seed', item: 'seed-rose' }, bBuddy), false);
 });
 
 test('the house: presents under the tree in December, still there in January with the tree packed away', () => {

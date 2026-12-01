@@ -86,6 +86,16 @@ export function wrappedFor(giver, to, day) {
   return g && !g.gone && !g.opened ? g : null;
 }
 
+/**
+ * Did the sibling get the thing inside a wrapped present some other way since (bought it in the
+ * shop, say)? Only for things to wear, house things and places: an ornament copy they have turns
+ * into tinsel (it may be meant to), and seed packets just add up. to: the sibling as a family buddy.
+ */
+export function gotAlready(gift, to) {
+  if (!gift || gift.gone || gift.opened || (gift.kind !== 'item' && gift.kind !== 'color')) return false;
+  return ownedFor({ owned: to?.owned || [], buddyOwned: to?.buddyOwned || {} }, to?.buddy?.species).includes(gift.item);
+}
+
 /** A shop item a sibling's buddy could get as a present: on sale for coins, up to GIFT_MAX, no specials. */
 function giftable(i, species, has) {
   return Boolean(i && GIFT_SLOTS.includes(i.slot) && i.price && !i.gems && i.price <= GIFT_MAX

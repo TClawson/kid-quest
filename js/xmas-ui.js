@@ -21,7 +21,7 @@ import {
   nextRoll, playDrop, photoOrnament, chestOrnament,
 } from './xmas.js';
 import {
-  canWrap, giftCatalogue, wrapGift, takeBackGift, wrappedFor, refundOf, receiveGift, unwrapGift, giftList, giftShape, AISLES, aisleOf, WRAP_LAST,
+  canWrap, giftCatalogue, wrapGift, takeBackGift, wrappedFor, gotAlready, refundOf, receiveGift, unwrapGift, giftList, giftShape, AISLES, aisleOf, WRAP_LAST,
 } from './xmasgifts.js';
 import { furnitureThumb } from './houseart.js';
 
@@ -70,7 +70,7 @@ export function familyKids() {
 
 // ---------- the ornament book ----------
 
-/** The presents part of the book: a Wrap button for each sibling, from 1 to 23 Dec. */
+/** The presents part of the book: a Wrap button for each sibling (Change once wrapped), from 1 to 24 Dec. */
 function giftsHtml(kid) {
   const day = today();
   // the 3-year-old's presents are wrapped by a parent (xmasParentCard)
@@ -78,14 +78,23 @@ function giftsHtml(kid) {
   const list = giftList(kid, familyKids(), day);
   if (!list.length) return '';
   const left = list.filter((b) => !b.sent).length;
+  const had = (b) => b.sent && gotAlready(wrappedFor(kid, b, day), b);
+  const anyHad = list.some(had);
   return `
       <div class="ob-gifts">
         <b>🎁 Presents for your family</b>
         <span class="muted small">${left ? `Wrap one for each buddy by ${WRAP_LAST} December. They open on Christmas morning.` : 'All wrapped! They open on Christmas morning.'} Changed your mind? Tap a wrapped one to swap it until ${WRAP_LAST} December.</span>
-        <div class="ob-giftrow">${list.map((b) => (b.sent
-    ? `<button class="ob-sent" data-action="xgift-for" data-from="${esc(kid.id)}" data-to="${esc(b.id)}">✓ ${esc(b.name)} <small>Change</small></button>`
-    : `<button class="btn small" data-action="xgift-for" data-from="${esc(kid.id)}" data-to="${esc(b.id)}">🎁 ${esc(b.name)}</button>`)).join('')}</div>
+        ${anyHad ? '<span class="ob-had-note">Uh oh! Someone got the thing you wrapped for them already. Tap them to swap it for something else.</span>' : ''}
+        <div class="ob-giftrow">${list.map((b) => sentButton(kid, b, had(b))).join('')}</div>
       </div>`;
+}
+
+/** A sibling's button in the presents row: wrap one, change it, or (they got it already) swap it. */
+function sentButton(kid, b, had, parent = false) {
+  const data = `data-action="xgift-for" data-from="${esc(kid.id)}" data-to="${esc(b.id)}"${parent ? ' data-parent="1"' : ''}`;
+  if (!b.sent) return parent ? `<button class="btn ghost small-btn" ${data}>🎁 For ${esc(b.name)}</button>` : `<button class="btn small" ${data}>🎁 ${esc(b.name)}</button>`;
+  if (had) return `<button class="ob-sent ob-had" ${data}>⚠️ ${esc(b.name)} got it already <small>Swap</small></button>`;
+  return `<button class="ob-sent" ${data}>✓ ${esc(b.name)} <small>Change</small></button>`;
 }
 
 /** The ornament book (opened from the tree), scrolled back to where it was when given. */
@@ -274,7 +283,7 @@ function giftShopHtml() {
   const swapLine = old ? `
       <div class="xg-was">
         <span class="xg-art">${choiceArt(was, to)}</span>
-        <span><b>Under their tree now: ${esc(was.name)}</b><br><small class="muted">${o.byParent ? 'Pick something else to swap it.' : `Pick something else to swap it. You get its 🪙 ${back} back, so you can spend up to 🪙 ${spend}.`}</small></span>
+        <span><b>Under their tree now: ${esc(was.name)}</b><br>${gotAlready(old, to) ? `<b class="xg-had">⚠️ ${esc(to.name)} got this already! Swap it for something new.</b><br>` : ''}<small class="muted">${o.byParent ? 'Pick something else to swap it.' : `Pick something else to swap it. You get its 🪙 ${back} back, so you can spend up to 🪙 ${spend}.`}</small></span>
         <button class="btn ghost small-btn" data-action="xgift-takeback">Take it back</button>
       </div>` : '';
   let label = 'Pick a present';
@@ -386,9 +395,7 @@ export function xmasParentCard(kid) {
   return `
     <div class="card xmas-parent">
       <div class="block">🎁 Christmas presents from ${esc(kid.name)}
-        <div class="row wrap">${list.map((b) => (b.sent
-    ? `<button class="ob-sent" data-action="xgift-for" data-from="${esc(kid.id)}" data-to="${esc(b.id)}" data-parent="1">✓ ${esc(b.name)} <small>Change</small></button>`
-    : `<button class="btn ghost small-btn" data-action="xgift-for" data-from="${esc(kid.id)}" data-to="${esc(b.id)}" data-parent="1">🎁 For ${esc(b.name)}</button>`)).join('')}</div>
+        <div class="row wrap">${list.map((b) => sentButton(kid, b, b.sent && gotAlready(wrappedFor(kid, b, today()), b), true)).join('')}</div>
         <small class="muted">Wrap one in ${esc(kid.name)}'s name for each of the others, free, by ${WRAP_LAST} December (and change it until then). It waits under their tree until Christmas morning.</small>
       </div>
     </div>`;
