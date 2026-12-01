@@ -194,7 +194,9 @@ try {
     const week = page.locator('.status-pop .p-body');
     assert.match(await week.innerText(), /Streak \d+ days?/);
     assert.match(await week.innerText(), /Best \d+ days?/);
-    assert.match(await week.innerText(), /This month/);
+    // (the month line shows from the 3rd day of a month: app.js monthLine)
+    if (Number(DAY.slice(8, 10)) >= 3) assert.match(await week.innerText(), /This month/);
+    else assert.doesNotMatch(await week.innerText(), /This month/);
     assert.match(await week.innerText(), /Bonus exercise/);
     assert.match(await week.innerText(), /streak freeze/);
     assert.ok(await week.locator('.ex-week').count(), 'the exercise week');
@@ -321,7 +323,8 @@ try {
     await page.click('.k-shop');
     await page.waitForSelector('[data-action="wardrobe-back"]');
     // the shop's tabs: one row of kinds, a second for the kind with more than one
-    assert.equal(await page.locator('.shop-tabs .kinds button').count(), 5);
+    // (in December a sixth kind, Holiday: app.js SHOP_KINDS)
+    assert.equal(await page.locator('.shop-tabs .kinds button').count(), DAY.slice(5, 7) === '12' ? 6 : 5);
     assert.equal(await page.locator('.shop-tabs .sub button').count(), 4, 'hats, glasses, extras, magic');
     const rows = await page.$$eval('.shop-tabs .kinds button', (els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
     assert.equal(rows, 1, 'the kinds fit one row on the tablet');
