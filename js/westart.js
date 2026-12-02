@@ -77,6 +77,12 @@ function groundF(px, L, seed) {
     else if (t > 0.66) c = b < (t - 0.66) * 6 ? S[5] : S[4];
     if (vnoise(x, y, 23, seed + 5) > 0.74 && b < 0.5) c = S[5]; // pale caliche flats
     if (f < 0.035) c = S[3]; else if (f > 0.975) c = S[6];
+    for (const z of L.zones || []) {
+      const k = 1 - (((x + 0.5 - z.x) / z.rx) ** 2 + ((y + 0.5 - z.y) / z.ry) ** 2) + (vnoise(x, y, 9, seed + 7) - 0.5) * 0.5;
+      if (k < 0 || (k < 0.18 && b > k * 5.5)) continue;
+      if (z.kind === 'salt') c = k < 0.35 ? (b < 0.5 ? '#e4c8a0' : S[5]) : f < 0.06 ? '#d8c4a8' : m < 0.45 ? '#eadcc4' : '#f2e6d0';
+      else c = m < 0.35 ? R[4] : m < 0.7 ? R[5] : R[6];
+    }
     // little pebbles
     if (h2(x >> 1, y >> 1, seed + 3) > 0.992) c = f < 0.5 ? R[3] : CR[2];
     px(x, y, c);
@@ -146,19 +152,23 @@ function farF(px, L, seed) {
   const { W } = L;
   // two rows of ranges: the far blue one with snow, a nearer purple-red ridge
   for (let x = 0; x < W; x += 1) {
-    const far = 4 + 14 * vnoise(x, 0, 34, seed) + 9 * vnoise(x, 3, 11, seed + 1);
-    const near = 22 + 10 * vnoise(x, 7, 26, seed + 2) + 3 * vnoise(x, 9, 6, seed + 3);
-    for (let y = 0; y < 52; y += 1) {
+    const far = 2 + 18 * vnoise(x, 0, 30, seed) + 10 * vnoise(x, 3, 11, seed + 1);
+    // the near range: mesa-topped ridges, flat tops with steep ends
+    const mt = vnoise(x, 7, 40, seed + 2);
+    const near = 30 + (mt > 0.55 ? -8 : mt > 0.45 ? (0.55 - mt) * 80 - 8 : 0) + 6 * vnoise(x, 7, 18, seed + 8) + 2 * vnoise(x, 9, 5, seed + 3);
+    for (let y = 0; y < 62; y += 1) {
       const b = bayer(x, y);
       if (y >= near) {
         // the near ridge fades into the ground at its foot
         const k = (y - near) / 12;
-        if (y > near + 14 && b < (y - near - 14) / 8) continue;
+        if (y > 50 && b < (y - 50) / 10) continue;
+        if (y > near && y - near > 3 && y - near < 5 && x % 3) { px(x, y, R[5]); continue; }
         const lit = vnoise(x, y, 9, seed + 4) > 0.5 + (x % 37 < 18 ? 0.1 : -0.05);
         px(x, y, k > 0.9 ? (b < 0.5 ? R[4] : S[3]) : lit ? R[4] : R[3]);
         if (y === Math.floor(near)) px(x, y, R[5]);
       } else if (y >= far) {
-        const snow = y < far + 5 + 3 * vnoise(x, 1, 7, seed + 5);
+        const snow = y < far + 6 + 4 * vnoise(x, 1, 7, seed + 5);
+        if (y > near - 5 && b < 0.5) { px(x, y, F[4]); continue; } // haze at the foot of the far range
         const side = vnoise(x, y, 8, seed + 6) > 0.5;
         px(x, y, snow ? (side ? F[6] : F[5]) : side ? F[3] : F[2]);
       } else {
@@ -190,8 +200,9 @@ function mesaF(px, m, seed) {
       const l = cx0(y); const r = cx1(y);
       const t = yT(x); const rr = yR(x); const bb = yB(x);
       const b = bayer(x, y);
-      // scree fanning out at the foot
+      // scree fanning out at the foot, and the mesa's shadow cast east along the ground
       if (y > bb - 1) {
+        if (x > r && x < r + 10 && y < bb + 8) px(x, y, 'rgba(60,24,40,0.18)');
         const fan = (y - bb) / 10;
         if (x > l - 5 * fan && x < r + 5 * fan && fan < 1 && b < (1 - fan) * 0.9 && h2(x, y, seed + 9) < 0.7) px(x, y, h2(x >> 1, y, seed) < 0.5 ? R[3] : CR[1]);
         continue;
@@ -271,12 +282,12 @@ function gorgeF(px, L, seed) {
       // the floor: rubble banks and the green river
       const fl = yS - fb; const v = (y - fb) / Math.max(1, fl);
       const mid = 0.5 + 0.12 * Math.sin(x / 21 + 2);
-      const rw = 0.3 + 0.12 * vnoise(x, 1, 15, seed + 2);
+      const rw = 0.22 + 0.08 * vnoise(x, 1, 15, seed + 2);
       const inRiver = Math.abs(v - mid) < rw;
       let c;
       if (inRiver) {
         const e = rw - Math.abs(v - mid);
-        c = e < 0.06 ? WA[5] : e < 0.12 ? WA[3] : WA[2];
+        c = e < 0.05 ? WA[4] : e < 0.1 ? WA[2] : WA[1];
         if (h2(Math.floor(x / 4), y, seed + 3) > 0.86 && (x + y) % 2) c = WA[5];
         if (vnoise(x, y, 7, seed + 4) > 0.8 && b < 0.4) c = WA[6]; // riffles
       } else {
@@ -453,8 +464,9 @@ function geyserConeF(px, x, y) {
       const w = 4 + yy * 0.75 + (yy > 9 ? (yy - 9) * 1.4 : 0); // a low mound, wider at the foot
       if (Math.abs(xx - 15.5) > w) continue;
       const tier = Math.floor(yy / 3.5);
-      let c = xx < 15.5 - w * 0.3 ? WW.sinter[3] : xx > 15.5 + w * 0.45 ? WW.sinter[1] : WW.sinter[2];
-      if (yy % 4 === 3) c = WW.sinter[1]; // terrace lips
+      let c = xx < 15.5 - w * 0.3 ? WW.sinter[2] : xx > 15.5 + w * 0.45 ? '#8a8278' : WW.sinter[1];
+      if (yy % 4 === 3) c = '#7a7268'; // terrace lips, in shade
+      if (yy % 4 === 0) c = xx > 18 ? WW.sinter[2] : WW.sinter[3];
       if (yy % 4 === 0 && xx < 16) c = WW.sinter[4];
       if (tier >= 2 && Math.abs(xx - 15.5) > w - 2) c = yy % 2 ? WW.mat[3] : WW.mat[4];
       b.set(xx, yy, c, 'white');
@@ -688,6 +700,15 @@ function barnF(px, X, Y) {
 
 /** A timber-framed hole in a cliff: the train's tunnel (big, stone arch) or the mine (timbers). */
 function portalF(px, X, Y, w, h, kind) {
+  if (kind === 'north') {
+    // the tunnel's north mouth: a dark cut into the plateau top, timbered, the rails running in
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+      const edge = x < 3 || x >= w - 3;
+      px(X + x, Y + y, edge ? (x === 0 || x === w - 1 ? WD[1] : WD[4]) : y < 3 ? WD[3] : y < 6 ? '#24161e' : '#120a10');
+    }
+    for (let x = -2; x < w + 2; x += 1) { px(X + x, Y - 1, WD[5]); px(X + x, Y, WD[3]); px(X + x, Y + 1, INK); }
+    return;
+  }
   spr(px, X, Y, w, h, (b) => {
     for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
       const inside = kind === 'tunnel' ? inRound(x, y, 4, 4, w - 8, h + 6, (w - 8) / 2) : x >= 4 && x < w - 4 && y >= 5;
@@ -707,11 +728,15 @@ function portalF(px, X, Y, w, h, kind) {
     }
     if (kind === 'mine') {
       // a sign over the hole, a lantern on a nail
-      b.rect(w / 2 - 8, -6, 16, 6, WD[4], 'wood'); b.rect(w / 2 - 8, -6, 16, 1, WD[6], 'wood');
-      for (let i = 0; i < 5; i += 1) b.set(w / 2 - 6 + i * 3, -4 + (i % 2), '#3a2026', 'dark');
-      b.rect(w - 2, 8, 3, 4, '#f6c84a', 'gold'); b.set(w - 1, 7, ST[2], 'steel');
+      // a crooked MINE sign
+      const sx = w / 2 - 10;
+      for (let yy = -9; yy < -1; yy += 1) for (let xx = 0; xx < 21; xx += 1) b.set(sx + xx, yy + Math.round(xx * 0.08), yy === -9 ? WD[6] : WD[4], 'wood');
+      const L5 = { M: ['1.1', '111', '1.1', '1.1', '1.1'], I: ['1', '1', '1', '1', '1'], N: ['1.1', '111', '111', '1.1', '1.1'], E: ['111', '1..', '11.', '1..', '111'] };
+      let lx = sx + 2;
+      for (const ch of 'MINE') { const g = L5[ch]; g.forEach((row, ry) => [...row].forEach((c, rx) => { if (c === '1') b.set(lx + rx, -8 + ry + Math.round((lx + rx - sx) * 0.08), '#3a2026', 'dark'); })); lx += g[0].length + 1; }
+      b.rect(w - 2, 10, 4, 5, '#f6c84a', 'gold'); b.rect(w - 1, 11, 2, 3, '#fff4b0', 'gold'); b.set(w - 1, 9, ST[2], 'steel');
     }
-  });
+  }, { pad: kind === 'mine' ? 12 : 4 });
 }
 
 /** Mine cart rails from the mine's mouth, with a cart (it rolls out in the life layer). */
@@ -1034,9 +1059,9 @@ function pitchF(px, Z, seed) {
     const inside = inRound(x, y, Z.x - 4, Z.y - 3, Z.w + 8, Z.h + 6, 6);
     if (!inside) continue;
     const st = Math.floor((x - Z.x) / 10) % 2;
-    let c = st ? '#a8a85a' : '#9a9c52';
-    if (h2(x, y, seed) > 0.93) c = '#c8c070';
-    if (!inRound(x, y, Z.x - 2, Z.y - 1, Z.w + 4, Z.h + 2, 5)) c = bayer(x, y) < 0.5 ? S[5] : '#9a9c52';
+    let c = st ? '#d6ac6a' : '#cc9e5e';
+    if (h2(x, y, seed) > 0.9) c = '#bca060';
+    if (!inRound(x, y, Z.x - 2, Z.y - 1, Z.w + 4, Z.h + 2, 5)) c = bayer(x, y) < 0.5 ? S[5] : '#cc9e5e';
     const lx = x - Z.x; const ly = y - Z.y;
     if ((lx === 0 || lx === Z.w - 1 || ly === 0 || ly === Z.h - 1) && lx >= 0 && ly >= 0 && lx < Z.w && ly < Z.h) c = '#f4ecdc';
     if (lx === Math.floor(Z.w / 2) && ly >= 0 && ly < Z.h) c = '#f4ecdc';

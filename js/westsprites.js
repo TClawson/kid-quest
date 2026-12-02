@@ -94,6 +94,52 @@ export function cabooseSide() {
     wheel(b, 4, 17, 2); wheel(b, 15, 17, 2);
   }));
 }
+/**
+ * The cars on the north-south runs, in the village's 3/4 view: the roof foreshortened, and the
+ * south face of each car (the loco's boiler front going south, its cab's back going north).
+ */
+export function carEnd(kind, dir = 's') {
+  const L = { loco: 22, tender: 10, gondola: 14, coach: 18, caboose: 14 }[kind];
+  const F = 12; // the south face's height
+  return sheet(24, L + F + 14, (px) => spr(px, 4, 8, 16, L + F, (b) => {
+    const top = (x, y, c) => b.set(x, y, c, 'dark');
+    for (let y = 0; y < L; y += 1) for (let x = 0; x < 16; x += 1) {
+      let c;
+      if (kind === 'loco') {
+        const cabFirst = dir === 'n'; const cab = cabFirst ? y >= L - 8 : y < 8;
+        if (cab) c = x < 1 || x > 14 ? CAB[1] : y % 3 === 0 ? CAB[4] : CAB[3];
+        else { if (x < 2 || x > 13) continue; const d = Math.abs(x - 7.5); c = d < 1.5 ? BOILER[4] : d < 3.5 ? BOILER[3] : d < 5 ? BOILER[2] : BOILER[1]; if ((y + 2) % 6 === 0) c = BRASS[2]; }
+      } else if (kind === 'tender') c = x < 1 || x > 14 ? BOILER[2] : h2(x, y, 5) < 0.5 ? '#2a2a34' : '#14121a';
+      else if (kind === 'gondola') c = x < 1 || x > 14 || y < 1 ? WD[5] : y < 3 ? WD[1] : WD[3];
+      else if (kind === 'coach') c = x < 1 || x > 14 ? CAB[1] : x === 7 || x === 8 ? CAB[3] : CAB[2];
+      else c = x < 1 || x > 14 ? CAB[1] : CAB[2];
+      top(x, y, c);
+    }
+    if (kind === 'loco') {
+      // the stack and the dome stick up out of the boiler
+      const sy = dir === 'n' ? 2 : L - 6;
+      for (let y = -3; y < 3; y += 1) for (let x = 5; x < 11; x += 1) if (inEll(x, y + sy, 8, sy + 0.5, 3.2, 2.6)) top(x, y + sy, y < 0 ? '#0e0c14' : BOILER[3]);
+      b.rect(6, dir === 'n' ? 9 : L - 12, 4, 3, BRASS[3], 'gold');
+    }
+    if (kind === 'caboose') { b.rect(4, 2, 8, 6, CAB[4], 'red'); b.rect(5, 3, 6, 4, '#f8d880', 'gold'); }
+    // the south face
+    for (let y = L; y < L + F; y += 1) for (let x = 0; x < 16; x += 1) {
+      let c;
+      if (kind === 'loco' && dir === 's') {
+        const d = Math.hypot(x - 7.5, y - (L + 5)); if (d > 6.6 && y < L + 9) continue;
+        c = d < 1.6 ? '#fff8c0' : d < 2.6 ? BRASS[3] : d < 5.4 ? BOILER[2] : d < 6.6 ? BRASS[2] : null;
+        if (y >= L + 9) { if (Math.abs(x - 7.5) > (y - L - 8) * 2.5 + 1) continue; c = (x + y) % 2 ? CAB[3] : CAB[1]; }
+        if (!c) continue;
+      } else if (kind === 'loco') c = (x > 4 && x < 11 && y > L + 2 && y < L + 7) ? '#f8d880' : y > L + 9 ? BOILER[0] : CAB[2];
+      else if (kind === 'tender') c = y > L + 9 ? BOILER[0] : BOILER[2];
+      else if (kind === 'gondola') c = y > L + 9 ? BOILER[0] : x % 5 === 0 ? WD[2] : WD[4];
+      else if (kind === 'coach') c = y > L + 9 ? BOILER[0] : (x > 5 && x < 10 && y > L + 1) ? '#7a4a30' : '#e0b048';
+      else c = y > L + 9 ? BOILER[0] : (x > 5 && x < 10 && y > L + 2 && y < L + 7) ? '#f8d880' : CAB[3];
+      top(x, y, c);
+    }
+  }));
+}
+
 /** Top views for the north-south runs: a car seen from above, its front to the south. */
 export function carTop(kind) {
   const L = { loco: 30, tender: 14, gondola: 22, coach: 26, caboose: 20 }[kind];
@@ -126,7 +172,7 @@ export function carTop(kind) {
  * 'fly' (legs splayed, eyes wide), 'run' (frame 0 or 1).
  */
 export function bisonSprite(mood = 'graze', frame = 0) {
-  return sheet(36, 30, (px) => spr(px, 4, 6, 28, 20, (b) => {
+  return sheet(38, 34, (px) => spr(px, 5, 9, 28, 20, (b) => {
     const s = (x, y, c, t = 'horse') => b.set(x, y, c, t);
     const fur = ['#2a1a1a', '#3e2822', '#5a3a2a', '#7a5236', '#a4744a'];
     const puff = mood === 'shock' || mood === 'fly';
@@ -134,7 +180,7 @@ export function bisonSprite(mood = 'graze', frame = 0) {
     for (let y = 4; y < 13; y += 1) for (let x = 2; x < 19; x += 1) if (inEll(x, y, 10, 8.5, 8.5 + (puff ? 0.8 : 0), 4.8 + (puff ? 0.6 : 0))) s(x, y, y < 6 ? fur[3] : y > 11 ? fur[1] : fur[2]);
     // the hump and shaggy front
     for (let y = 0; y < 13; y += 1) for (let x = 12; x < 24; x += 1) if (inEll(x, y, 17.5, 7, 5.5, 6.5)) s(x, y, y < 3 ? fur[4] : y < 6 ? fur[3] : fur[1]);
-    if (puff) for (let x = 3; x < 22; x += 2) s(x, 2 + (x % 4 === 1 ? -1 : 0) + (x < 12 ? 2 : 0), fur[4]); // fur standing on end
+    if (puff) for (let x = 2; x < 23; x += 2) { const top = x < 12 ? 4 : 1; for (let k = 1; k <= 3; k += 1) s(x + (k === 3 ? (x < 12 ? -1 : 1) : 0), top - k, k === 1 ? fur[3] : fur[4]); } // fur standing on end
     // head: low when grazing, up when shocked
     const hy = mood === 'graze' ? 12 : 7; const hx = 23;
     for (let y = -3; y <= 3; y += 1) for (let x = -3; x <= 3; x += 1) if (inEll(hx + x, hy + y, hx + 0.5, hy + 0.5, 3.4, 3.6)) s(hx + x, hy + y, y < -1 ? fur[2] : fur[1]);
@@ -142,7 +188,7 @@ export function bisonSprite(mood = 'graze', frame = 0) {
     // horns
     s(hx - 1, hy - 4, '#f0e6d4', 'bone'); s(hx, hy - 4, '#f0e6d4', 'bone'); s(hx - 2, hy - 3, '#e0d4c0', 'bone');
     // the eye: a calm dot, or a big round shocked eye
-    if (puff) { for (let y = -1; y <= 1; y += 1) for (let x = -1; x <= 1; x += 1) s(hx + 1 + x, hy - 1 + y, '#ffffff', 'white'); s(hx + 2, hy - 1, '#1a1010', 'dark'); }
+    if (puff) { for (let y = -2; y <= 1; y += 1) for (let x = -1; x <= 2; x += 1) s(hx + 1 + x, hy - 1 + y, '#ffffff', 'white'); s(hx + 2, hy - 1, '#1a1010', 'dark'); s(hx + 2, hy - 2, '#1a1010', 'dark'); s(hx + 3, hy - 2, '#ffffff', 'white'); }
     else s(hx + 1, hy - 1, '#f0e0c0', 'bone');
     // beard
     for (let y = 0; y < 3; y += 1) s(hx, hy + 3 + y, fur[1]);
@@ -150,11 +196,22 @@ export function bisonSprite(mood = 'graze', frame = 0) {
     const legs = (pos) => pos.forEach(([x, dx]) => { for (let y = 12; y < 18; y += 1) s(x + Math.round(((y - 12) / 6) * dx), y, y > 16 ? '#1a1010' : fur[1]); });
     if (mood === 'fly') legs([[5, -3], [8, -1], [15, 2], [18, 4]]);
     else if (mood === 'run') legs(frame ? [[5, 2], [8, -2], [15, 2], [18, -2]] : [[5, -2], [8, 2], [15, -2], [18, 2]]);
+    else if (mood === 'shock') legs([[4, -2], [8, 0], [15, 0], [19, 2]]);
     else legs([[5, 0], [8, 0], [15, 0], [18, 0]]);
     // the tail: up like a flag when shocked or running
     if (mood === 'graze') { s(1, 6, fur[1]); s(1, 7, fur[1]); s(0, 8, fur[0]); }
     else { s(1, 4, fur[1]); s(0, 3, fur[1]); s(0, 2, fur[0]); s(-1, 1, fur[0]); }
   }));
+}
+
+/** The bison tumbling through the air: the fly pose turned a quarter at a time (crisp pixels). */
+export function bisonTumble(q) {
+  const src = bisonSprite('fly');
+  const c = document.createElement('canvas'); c.width = src.height; c.height = src.width;
+  if (q % 2 === 0) { c.width = src.width; c.height = src.height; }
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.translate(c.width / 2, c.height / 2); g.rotate((q * Math.PI) / 2); g.drawImage(src, -src.width / 2, -src.height / 2);
+  return c;
 }
 
 // ---------- the mine ----------
@@ -189,22 +246,33 @@ export function mineCart(frame = 0) {
   }));
 }
 export function bat(frame = 0) {
-  return sheet(14, 10, (px) => spr(px, 2, 2, 10, 6, (b) => {
-    b.rect(4, 2, 3, 3, '#3a2a44', 'dark'); b.set(4, 1, '#3a2a44', 'dark'); b.set(6, 1, '#3a2a44', 'dark'); b.set(5, 3, '#ff6a6a', 'red');
-    const wy = frame ? [0, 1, 2] : [4, 3, 2];
-    for (let k = 0; k < 3; k += 1) { b.set(3 - k, wy[k], '#4a3a5a', 'dark'); b.set(7 + k, wy[k], '#4a3a5a', 'dark'); b.set(3 - k, wy[k] + 1, '#2a1e34', 'dark'); b.set(7 + k, wy[k] + 1, '#2a1e34', 'dark'); }
-  }, { outline: () => null }));
+  return sheet(22, 14, (px) => spr(px, 2, 2, 18, 10, (b) => {
+    const body = '#2e1e3a'; const wing = '#4a2e5e'; const wing2 = '#3a2450';
+    b.rect(7, 3, 4, 5, body, 'dark'); b.set(7, 2, body, 'dark'); b.set(10, 2, body, 'dark');
+    b.set(8, 4, '#ffe04a', 'gold'); b.set(9, 4, '#ffe04a', 'gold');
+    const up = frame === 1;
+    for (let k = 0; k < 7; k += 1) {
+      const y = up ? 4 - Math.round(k * 0.6) : 4 + Math.round(k * 0.3);
+      for (const [x, d] of [[6 - k, -1], [11 + k, 1]]) { b.set(x, y, wing, 'dark'); b.set(x, y + 1, k % 2 ? wing2 : wing, 'dark'); if (k > 1 && k % 2 === 0) b.set(x, y + 2, wing2, 'dark'); }
+    }
+  }, { outline: (t, side) => (side === 'top' || side === 'left' ? '#b89ad0' : '#120a18') }));
 }
-
 // ---------- the sky and the plain ----------
 
 /** A vulture gliding, seen from below: long dark wings with pale fingers, a red head. */
 export function vultureFly(frame = 0) {
-  return sheet(24, 10, (px) => spr(px, 1, 1, 22, 8, (b) => {
-    const lift = frame ? 1 : 0;
-    for (let x = 0; x < 22; x += 1) { const d = Math.abs(x - 10.5); const y = 3 + Math.round(d * 0.12 * (frame ? -1 : 1)) + (d > 8 ? lift : 0); b.set(x, y, '#2a2430', 'dark'); b.set(x, y + 1, d > 6 ? '#b8b0c0' : '#3a3440', 'dark'); }
-    b.rect(9, 2, 4, 4, '#2a2430', 'dark'); b.rect(10, 0, 2, 2, '#c84a4a', 'red'); b.set(10, 6, '#2a2430', 'dark'); b.set(11, 6, '#2a2430', 'dark');
-  }, { outline: () => null }));
+  return sheet(36, 16, (px) => spr(px, 2, 2, 32, 12, (b) => {
+    const bank = frame ? 1 : 0;
+    for (let x = 0; x < 32; x += 1) {
+      const d = Math.abs(x - 15.5); const lift = Math.round(d * 0.15) * (x < 16 ? 1 : -1) * bank;
+      const y = 5 + (d > 3 ? Math.round((d - 3) * 0.12) : 0) + lift;
+      const th = d < 4 ? 4 : d < 11 ? 3 : 2;
+      for (let k = 0; k < th; k += 1) b.set(x, y + k, k === th - 1 && d > 6 ? '#c0b8c8' : d > 12 ? '#3e3848' : '#2a2430', 'dark');
+      if (d > 12 && x % 2 === 0) b.set(x, y + th, '#2a2430', 'dark'); // fingered tips
+    }
+    b.rect(14, 3, 4, 7, '#2a2430', 'dark'); b.rect(15, 1, 2, 2, '#d85050', 'red'); b.set(15, 0, '#d85050', 'red');
+    b.rect(14, 10, 4, 2, '#2a2430', 'dark');
+  }, { outline: (t, side) => (side === 'bottom' || side === 'right' ? '#120e18' : '#5a5066') }));
 }
 export function tumbleweed(frame = 0) {
   return sheet(16, 15, (px) => spr(px, 1, 1, 14, 13, (b) => {
@@ -213,5 +281,15 @@ export function tumbleweed(frame = 0) {
 }
 export function nugget() {
   return sheet(10, 9, (px) => spr(px, 2, 2, 6, 5, (b) => { for (let y = 0; y < 5; y += 1) for (let x = 0; x < 6; x += 1) if (inEll(x, y, 3, 2.5, 3.2, 2.6)) b.set(x, y, x + y < 3 ? '#fff4a0' : x + y < 6 ? '#f6c83a' : '#b8801e', 'gold'); }));
+}
+/** A prairie dog standing up on its hind legs, paws together. */
+export function prairieDog() {
+  return sheet(12, 14, (px) => spr(px, 2, 2, 8, 10, (b) => {
+    for (let y = 0; y < 10; y += 1) for (let x = 0; x < 8; x += 1) if (inEll(x, y, 4, y < 4 ? 2.5 : 6, y < 4 ? 2.6 : 3.2, y < 4 ? 2.6 : 4.2)) b.set(x, y, x < 3 ? '#d8a868' : x > 5 ? '#946234' : '#b8844e', 'horse');
+    b.rect(3, 6, 2, 3, '#f0d0a0', 'bone'); b.set(5, 1, '#1a1010', 'dark'); b.set(7, 2, '#3a2020', 'dark'); b.set(3, 5, '#7a4a2a', 'horse'); b.set(4, 5, '#7a4a2a', 'horse');
+  }));
+}
+export function horseSprite(coat, frame = 0) {
+  return sheet(32, 28, (px) => horseF(px, 4, 4 - (frame ? 1 : 0), coat, 1));
 }
 export { horseF };
