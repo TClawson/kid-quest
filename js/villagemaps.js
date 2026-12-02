@@ -15,6 +15,7 @@
 //   morning and after school; labels: the "Morning quests" signs.
 
 import { PROPS, waterDepth } from './villageprops.js';
+import { gorgeAt, railLoop } from './westart.js';
 import { OAK } from './oakart.js';
 import { WRECK } from './wreckart.js';
 import { GALLEON } from './galleonart.js';
@@ -622,6 +623,70 @@ export const VILLAGE_MAPS = {
     pond: { lip: '#6a6676', water: '#2a8896', deep: '#1d6a82', light: '#49a7a8', shine: '#e6faf2', pads: false },
     clearing: { fill: ['#c6c0b8', '#a8a4a6', '#e0d8c8'], grass: '#78b862' },
   },
+  // ---------- Wild West: a frontier town, a gorge with a trestle, mesas, a geyser basin and a mine ----------
+  // A railway runs round the whole village (rail: the loop; trestle: where it crosses the gorge,
+  // then it runs through a tunnel under the big mesa). The gorge (westart.js gorgeAt) cuts across
+  // the middle from its head by the west track to the east edge; walkers cross on the rope bridge.
+  'bg-west': {
+    H: 700,
+    ownSeasons: true,
+    seed: 1849,
+    ground: { kind: 'sand', c: ['#d8a068', '#c4845a', '#e8bc84'], edge: ['#a4664e', '#7e4a46'] },
+    pathStyle: { edge: '#c4845a', fill: '#f4d6a4' },
+    plot: [148, 70],
+    home: { x: 30, y: 54, w: 104, h: 64, style: 'ranch' },
+    houses: [
+      { x: 306, y: 52, w: 86, h: 60, style: 'front', wall: '#4a7ab0', sign: 'bread' },
+      { x: 26, y: 598, w: 92, h: 62, style: 'front', wall: '#9a5a8a', sign: 'note', music: true },
+    ],
+    water: [],
+    gorge: { pts: [[104, 300], [170, 296], [240, 306], [320, 300], [460, 294]], hw: [[104, 3], [150, 17], [220, 31], [320, 37], [460, 40]] },
+    rail: { box: { x0: 34, y0: 208, x1: 414, y1: 566 }, r: 30 },
+    trestle: 414,
+    mesas: [{ x0: 338, x1: 456, top: 372, rim: 416, base: 486, holes: [{ kind: 'tunnel', x: 400, y: 456, w: 28, h: 30 }, { kind: 'mine', x: 350, y: 464, w: 20, h: 22 }] }],
+    buttes: [{ x0: -10, x1: 24, top: 300, rim: 324, base: 372 }, { x0: -10, x1: 22, top: 470, rim: 490, base: 530 }, { x0: 428, x1: 460, top: 128, rim: 146, base: 190 }],
+    hot: [{ x: 92, y: 428, rx: 15, ry: 8, mats: true }, { x: 160, y: 452, rx: 10, ry: 6, mats: true }, { x: 74, y: 476, rx: 7, ry: 4, mats: true }],
+    cartRails: [[360, 488], [352, 504], [332, 518], [304, 524]],
+    crossings: [{ box: [229, 264, 15, 82], dir: 'v', kind: 'rope' }],
+    paths: [
+      [[86, 124], [86, 140], [236, 140]], [[350, 118], [350, 140], [236, 140]], [[236, 140], [236, 266]],
+      [[236, 344], [236, 676], [72, 676], [72, 668]], [[236, 432], [176, 432]], [[236, 520], [300, 520]], [[236, 640], [330, 640], [330, 658]],
+    ],
+    plazas: [[236, 140, 16], [236, 432, 13], [236, 614, 16]],
+    props: [
+      p('depot', 150, 150), p('watertower', 258, 146), p('windmill', 112, 134), p('stall', 188, 98),
+      p('corral', 320, 134, { w: 96, h: 58, gap: [36, 56] }),
+      p('horse', 330, 150, { coat: 'bay' }), p('horse', 372, 164, { coat: 'paint', dir: -1 }), p('horse', 388, 140, { coat: 'palomino', dir: -1 }),
+      p('trough', 286, 120), p('barrel', 296, 100), p('barrel', 286, 104), p('hay', 300, 180), p('lantern', 214, 124), p('lantern', 268, 124),
+      p('wagon', 200, 220), p('saguaro', 8, 150), p('saguaro', 410, 74, { s: 1.2 }), p('sage', 140, 128, { r: 5 }), p('prickly', 260, 70), p('sage', 404, 100),
+      // between the town and the gorge
+      p('deadtree', 300, 216), p('vulture', 310, 214), p('skull', 156, 246), p('saguaro', 96, 226, { s: 1.1 }), p('saguaro', 352, 226, { s: 0.9 }), p('prickly', 190, 252), p('rock', 270, 252), p('sage', 120, 260), p('sage', 380, 236),
+      // the geyser basin, the open desert, the mine
+      p('geyser', 124, 402), p('rock', 182, 470, { r: 4 }), p('sage', 60, 384), p('saguaro', 196, 372, { s: 1.3 }),
+      p('prickly', 270, 392), p('saguaro', 290, 452), p('hoodoo', 296, 374, { h: 30 }), p('hoodoo', 310, 386, { h: 22 }), p('hoodoo', 284, 392, { h: 16 }),
+      p('hoodoo', 152, 520, { h: 24 }), p('hoodoo', 166, 530, { h: 16 }), p('mound', 196, 474), p('mound', 214, 490), p('mound', 186, 500), p('mound', 262, 506), p('rock', 112, 368, { r: 4 }), p('sage', 330, 540), p('sage', 260, 470), p('rock', 200, 520, { r: 6 }), p('saguaro', 64, 520, { s: 1.15 }), p('sage', 110, 530), p('prickly', 160, 500),
+      p('orecart', 312, 512), p('barrel', 334, 490), p('signpost', 252, 494), p('skull', 120, 488), p('sage', 300, 360), p('rock', 268, 352, { r: 4 }),
+      // the south town
+      p('barn', 300, 590), p('hay', 372, 640), p('hay', 380, 650), p('trough', 126, 662), p('lantern', 214, 600), p('lantern', 258, 664),
+      p('saguaro', 404, 590, { s: 1.1 }), p('sage', 150, 590), p('prickly', 12, 670), p('barrel', 120, 640), p('wagon', 380, 674), p('rock', 270, 684, { r: 4 }),
+    ],
+    shop: { x: 206, y: 122 },
+    green: {
+      left: { x: 44, y: 156, w: 56, h: 26 }, right: { x: 130, y: 608, w: 88, h: 38 },
+      idle: [{ x: 160, y: 200 }, { x: 290, y: 200 }, { x: 260, y: 600 }, { x: 180, y: 560 }],
+    },
+    landmark: { x: 44, y: 520, w: 60, h: 40, art: 'arch', stand: { x: 130, y: 560 } },
+    coach: { x: 230, y: 188 },
+    chest: { x: 236, y: 624 },
+    start: { x: 86, y: 132 },
+    slots: {
+      morning: [[60, 132], [130, 190], [184, 150], [286, 140], [350, 128], [300, 202], [170, 240], [264, 232]],
+      afternoon: [[72, 684, MUSIC], [270, 640, LAUNDRY], [200, 432], [300, 532], [150, 470], [210, 560], [330, 660], [180, 600]],
+    },
+    labels: { morning: [236, 250, '⬆ 🌅 Morning quests'], afternoon: [236, 360, '⬇ ☀️ After-school quests'] },
+    pond: { lip: '#c8beae', water: '#2a80cc', deep: '#1a5aa8', light: '#4aa8e2', shine: '#ffffff', pads: false },
+    clearing: { fill: ['#f4d6a4', '#e8bc84', '#fcecc8'], grass: '#c4845a' },
+  },
 };
 
 // ---------- building a layout ----------
@@ -680,6 +745,22 @@ function bridgeBox(c, water) {
   return { ...c, x: ax - w / 2, y: y0 - 3, w, h: y1 - y0 + 6 };
 }
 
+/** The gorge (but for its bridges) and the mesas can't be walked over (the west map). */
+function westBlocks(spec) {
+  const out = [];
+  if (spec.gorge) {
+    const bridges = spec.crossings.filter((c) => c.box).map((c) => c.box);
+    for (let x = spec.gorge.pts[0][0] - 2; x < W; x += 4) {
+      if (bridges.some(([bx, , bw]) => x + 4 > bx && x < bx + bw)) continue;
+      const g = gorgeAt(spec.gorge, x + 2);
+      if (g.hw > 0) out.push([x, Math.floor(g.yN - 3), 4, Math.ceil(g.yS - g.yN + 6)]);
+    }
+  }
+  for (const m of spec.mesas || []) out.push([m.x0, m.top, m.x1 - m.x0, m.base - m.top]);
+  for (const m of spec.buttes || []) out.push([m.x0, m.top, m.x1 - m.x0, m.base - m.top]);
+  return out;
+}
+
 const cache = new Map();
 
 /** The village layout for a Places background (the meadow's Forest Village when unknown). */
@@ -723,6 +804,7 @@ export function villageLayout(theme) {
     // mountains can't be climbed either (the fjord's walls)
     ...(spec.peaks ? peakBlocks(spec.peaks) : []),
     ...(spec.blocks || []),
+    ...westBlocks(spec),
   ];
   const inWater = (x, y, pad = 0) => water.some((wa) => waterDepth(wa, x, y) > -3 - pad);
   const onBridge = (x, y) => crossings.some((b) => (b.dir === 'h' ? x > b.x - 6 && x < b.x + b.w + 6 && y > b.y + 2 && y < b.y + b.h - 2 : x > b.x + 2 && x < b.x + b.w - 2 && y > b.y - 6 && y < b.y + b.h + 6));
@@ -754,6 +836,8 @@ export function villageLayout(theme) {
     falls: spec.falls,
     peaks: spec.peaks,
     islets: spec.islets,
+    gorge: spec.gorge, trestle: spec.trestle, mesas: spec.mesas, buttes: spec.buttes, hot: spec.hot, cartRails: spec.cartRails,
+    rail: spec.rail ? railLoop(spec.rail.box, spec.rail.r) : null,
     ownSeasons: Boolean(spec.ownSeasons),
     life: spec.life || {},
     landmark: lm,
