@@ -65,116 +65,236 @@ function shadow(px, cx, cy, rx, ry, a = 0.22) {
   }
 }
 
-// ---------- the ground: red desert earth, caliche, sagebrush ----------
+// ---------- the ground: sun-bleached desert floor, sagebrush flats ----------
+
+/** The open ground's own ramp: paler and yellower than the red rock, so the mesas stand out of it. */
+const GR = ['#b47650', '#c68a5c', '#d59b66', '#dfaa70', '#e7b87e', '#efc892', '#f7daaa'];
 
 function groundF(px, L, seed) {
   const { W, H } = L;
+  const zones = L.zones || [];
   for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
-    const n = vnoise(x, y, 40, seed); const m = vnoise(x, y, 11, seed + 1); const b = bayer(x, y); const f = h2(x, y, seed + 2);
-    let c = S[4];
-    const t = n * 0.7 + m * 0.3;
-    if (t < 0.32) c = b < (0.32 - t) * 6 ? S[3] : S[4];
-    else if (t > 0.66) c = b < (t - 0.66) * 6 ? S[5] : S[4];
-    if (vnoise(x, y, 23, seed + 5) > 0.74 && b < 0.5) c = S[5]; // pale caliche flats
-    if (f < 0.035) c = S[3]; else if (f > 0.975) c = S[6];
-    for (const z of L.zones || []) {
-      const k = 1 - (((x + 0.5 - z.x) / z.rx) ** 2 + ((y + 0.5 - z.y) / z.ry) ** 2) + (vnoise(x, y, 9, seed + 7) - 0.5) * 0.5;
-      if (k < 0 || (k < 0.18 && b > k * 5.5)) continue;
-      if (z.kind === 'salt') c = k < 0.35 ? (b < 0.5 ? '#e4c8a0' : S[5]) : f < 0.06 ? '#d8c4a8' : m < 0.45 ? '#eadcc4' : '#f2e6d0';
-      else c = m < 0.35 ? R[4] : m < 0.7 ? R[5] : R[6];
+    const b = bayer(x, y); const f = h2(x, y, seed + 2);
+    // big soft patches in three close tones, with narrow dithered seams
+    const n = vnoise(x, y, 54, seed) * 0.55 + vnoise(x, y, 21, seed + 1) * 0.3 + vnoise(x, y, 8, seed + 4) * 0.15;
+    let k = 3;
+    if (n < 0.41) k = n > 0.38 && b < (n - 0.38) / 0.03 ? 3 : 2;
+    else if (n > 0.6) k = n < 0.63 && b > (n - 0.6) / 0.03 ? 3 : 4;
+    // pale hardpan flats
+    const fl = vnoise(x, y, 38, seed + 6) * 0.7 + vnoise(x, y, 11, seed + 7) * 0.3;
+    if (fl > 0.66) k = fl < 0.69 && b > (fl - 0.66) / 0.03 ? k : Math.min(5, k + 1);
+    // long thin wind streaks
+    const st = vnoise(x, y * 6, 34, seed + 5);
+    if (st > 0.8 && (st > 0.83 || b < 0.5)) k = Math.min(5, k + 1);
+    else if (st < 0.17 && (st < 0.14 || b < 0.5)) k = Math.max(1, k - 1);
+    // the edges of the map sink a little into shade, to frame the village
+    const e = Math.min(x, W - 1 - x, H - 1 - y);
+    if (e < 30 && b < ((30 - e) / 30) * 0.85) k = Math.max(1, k - 1);
+    let c = GR[k];
+    // a little grain, a pebble now and then
+    if (f < 0.006) c = GR[Math.max(0, k - 2)]; else if (f > 0.994) c = GR[Math.min(6, k + 2)];
+    for (const z of zones) {
+      const q = 1 - (((x + 0.5 - z.x) / z.rx) ** 2 + ((y + 0.5 - z.y) / z.ry) ** 2) + (vnoise(x, y, 9, seed + 7) - 0.5) * 0.5;
+      if (q < 0 || (q < 0.18 && b > q * 5.5)) continue;
+      if (z.kind === 'salt') c = sinterAt(x, y, q, seed);
+      else { const m = vnoise(x, y, 11, seed + 1); c = m < 0.35 ? mix(R[5], GR[2], 0.4) : m < 0.7 ? mix(R[5], GR[3], 0.55) : mix(R[6], GR[4], 0.5); }
     }
-    // little pebbles
-    if (h2(x >> 1, y >> 1, seed + 3) > 0.992) c = f < 0.5 ? R[3] : CR[2];
     px(x, y, c);
   }
 }
 
-/** Little plants scattered over the open ground: sage tufts, dry grass, flowers, stones. */
+/** The sinter flat round the geyser: pale crusted terraces, their lips catching the light, wet runnels. */
+function sinterAt(x, y, q, seed) {
+  const b = bayer(x, y);
+  // terraces: the contour lines of a bumpy field
+  const t = q * 3.4 + vnoise(x, y, 16, seed + 31) * 2.2;
+  const fr = t - Math.floor(t);
+  let c = fr < 0.1 ? '#fffaf0' : fr > 0.9 ? '#d9cdbd' : fr > 0.62 ? '#ece3d5' : '#f4ecdf';
+  if (q < 0.34) c = fr > 0.9 ? '#d6c0a2' : (q < 0.2 ? b < 0.5 : b < 0.25) ? '#ecd6b4' : '#f0e2cc'; // the stained outer crust
+  if (h2(x, y, seed + 32) < 0.01) c = '#cdc0b2';
+  return c;
+}
+
+const TUFT = {
+  sage1: ['..lll..', '.lmlml.', 'lmmmmmd', '.mdmdd.'],
+  sage2: ['.ll..', 'lmml.', 'mmmd.', '.dd..'],
+  sage3: ['.lml', 'mmd.'],
+  grass1: ['y...y', '.y.y.', '.yoy.', '..o..'],
+  grass2: ['.y..', 'y.y.', '.oy.'],
+  stone1: ['.hh.', 'hmmd', '.dd.'],
+  stone2: ['hm', 'dd'],
+  bloom1: ['.r.r.', '..g..', '.rg..'],
+  bloom2: ['w.w', '.g.'],
+};
+
+/** Little plants over the open ground, growing in drifts: sagebrush flats, dry grass, a few flowers, stones. */
 function plantsF(px, L, seed, free) {
   const rnd = rng(seed);
-  const n = Math.round((L.W * L.H) / 120);
+  const n = Math.round((L.W * L.H) / 60);
+  const put = (rows, x, y, pal) => rows.forEach((r, j) => { for (let i = 0; i < r.length; i += 1) { const c = pal[r[i]]; if (c) px(x + i, y + j, c); } });
   for (let i = 0; i < n; i += 1) {
-    const x = Math.floor(rnd() * L.W); const y = Math.floor(rnd() * L.H); const k = rnd();
-    if (!free(x, y, 2)) continue;
-    if (k < 0.42) { // dry grass
-      const g = rnd() < 0.5 ? S[6] : '#c8b46a';
-      px(x, y, g); px(x - 1, y - 1, g); px(x + 1, y - 2, '#b4a058'); px(x, y + 1, S[3]);
-    } else if (k < 0.7) { // a little sage tuft
-      for (let a = -2; a <= 2; a += 1) for (let bb = -1; bb <= 1; bb += 1) if (inEll(x + a, y + bb, x + 0.5, y + 0.5, 2.6, 1.7)) px(x + a, y + bb, bb < 0 ? SG[4] : bb > 0 ? SG[2] : SG[3]);
-      px(x - 1, y - 1, SG[5]); px(x - 2, y + 2, 'rgba(60,24,40,0.25)', 5, 1);
-    } else if (k < 0.8) { // desert flowers: globemallow and paintbrush
-      const fl = rnd() < 0.5 ? ['#e8542e', '#ff8a4a'] : ['#e8c23a', '#fff07a'];
-      px(x, y + 1, SG[2]); px(x, y, fl[0]); px(x - 1, y - 1, fl[1]); px(x + 1, y - 1, fl[0]);
-    } else if (k < 0.9) { // a flat stone
-      px(x, y, CR[2], 3, 1); px(x, y + 1, R[3], 3, 1); px(x + 1, y - 1, CR[3]);
-    } else { // cracks in the dry ground
-      for (let j = 0; j < 4; j += 1) px(x + j, y + (j % 2), S[2]);
+    const x = Math.floor(rnd() * L.W); const y = Math.floor(rnd() * L.H); const k = rnd(); const v = rnd();
+    // drifts: thick in some places, bare in others
+    const dn = vnoise(x, y, 64, seed + 20) * 0.65 + vnoise(x, y, 23, seed + 21) * 0.35;
+    const hab = vnoise(x, y, 40, seed + 22);
+    if (rnd() > (dn > 0.56 ? 0.95 : dn > 0.46 ? 0.3 : 0.07)) continue;
+    if (!free(x, y, 3)) continue;
+    const sh = 'rgba(70,30,44,0.22)';
+    if (hab > 0.47 ? k < 0.62 : k < 0.2) { // sagebrush
+      const rows = v < 0.3 ? TUFT.sage1 : v < 0.7 ? TUFT.sage2 : TUFT.sage3;
+      const blue = h2(x, y, seed + 23) < 0.35;
+      px(x + 1, y + rows.length, sh, rows[0].length - 1, 1);
+      put(rows, x, y, { l: blue ? '#c6d4b4' : SG[5], m: blue ? '#9cb294' : SG[4], d: blue ? '#6e8a74' : SG[2] });
+    } else if (k < 0.78) { // dry grass
+      const rows = v < 0.5 ? TUFT.grass1 : TUFT.grass2;
+      put(rows, x, y, { y: v < 0.25 ? '#f4dc9a' : '#e2c47a', o: '#b89858' });
+      px(x + 1, y + rows.length, sh, 2, 1);
+    } else if (k < 0.86) { // flowers: paintbrush, desert marigold, white primrose
+      if (v < 0.4) put(TUFT.bloom1, x, y, { r: '#e8542e', g: SG[3] });
+      else if (v < 0.75) put(TUFT.bloom1, x, y, { r: '#f2c63a', g: SG[3] });
+      else put(TUFT.bloom2, x, y, { w: '#fff6e6', g: SG[3] });
+    } else if (k < 0.96) { // stones
+      const rows = v < 0.5 ? TUFT.stone1 : TUFT.stone2;
+      const red = v * 7 % 1 < 0.5;
+      put(rows, x, y, { h: red ? R[7] : CR[4], m: red ? R[5] : CR[2], d: red ? R[3] : CR[0] });
+      px(x + 1, y + rows.length, sh, rows[0].length - 1, 1);
+    } else { // a crack in the hardpan
+      let cx = x; let cy = y;
+      for (let j = 0; j < 7; j += 1) { px(cx, cy, GR[1]); cx += 1; if (h2(cx, cy, seed + j) < 0.4) cy += h2(cx, j, seed) < 0.5 ? 1 : -1; }
     }
   }
 }
 
-/** A dusty wagon road, with ruts. */
+/** A dusty wagon road: pale packed earth, two wheel ruts, soft shoulders. */
 function pathsF(px, L, seed, skip) {
-  const Fd = pathField(L.paths, 10);
+  const Fd = pathField(L.paths, 11);
   for (let y = 0; y < L.H; y += 1) for (let x = 0; x < L.W; x += 1) {
     const f = Fd(x, y);
-    if (f.d > 9 || skip(x, y)) continue;
+    if (f.d > 10 || skip(x, y)) continue;
     const b = bayer(x, y);
-    const edge = 5.4 + (vnoise(x, y, 6, seed) - 0.5) * 2.4;
-    if (f.d > edge) { if (f.d < edge + 2.6 && b < ((edge + 2.6 - f.d) / 2.6) * 0.8) px(x, y, S[5]); continue; }
+    const edge = 5.6 + (vnoise(x, y, 7, seed) - 0.5) * 2.2;
+    if (f.d > edge) { if (f.d < edge + 3 && b < ((edge + 3 - f.d) / 3) * 0.9) px(x, y, f.d < edge + 1 ? GR[5] : GR[4]); continue; }
     const pe = h2(x >> 1, y >> 1, seed + 1);
-    let c = pe < 0.2 ? S[5] : pe > 0.85 ? S[7] : S[6];
-    if (f.d > edge - 1.2) c = f.nx + f.ny < 0 ? S[4] : S[5];
-    // two wheel ruts
-    if (Math.abs(Math.abs(f.off) - 2.6) < 0.7 && b < 0.7) c = S[5];
-    if (h2(x, y, seed + 2) < 0.04) c = S[4];
+    let c = pe < 0.16 ? GR[5] : pe > 0.88 ? '#fdebc6' : GR[6];
+    if (f.d > edge - 1.3) c = f.nx * 0.6 + f.ny > 0 ? GR[4] : GR[5]; // the shoulder: shaded on the south and east
+    // two wheel ruts, the ridge between them a little grassy
+    const ar = Math.abs(Math.abs(f.off) - 2.6);
+    if (ar < 0.7) c = h2(x, y, seed + 3) < 0.75 ? GR[4] : GR[3];
+    else if (Math.abs(f.off) < 0.8 && h2(x >> 1, y, seed + 4) < 0.1) c = '#d8c482';
+    if (h2(x, y, seed + 2) < 0.02) c = GR[4];
     px(x, y, c);
   }
 }
 
 function plazaF(px, cx, cy, r, seed) {
   for (let y = cy - r - 3; y <= cy + r + 3; y += 1) for (let x = cx - r - 3; x <= cx + r + 3; x += 1) {
-    const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) + (vnoise(x, y, 5, seed) - 0.5) * 2;
+    const d = Math.hypot(x + 0.5 - cx, (y + 0.5 - cy) * 1.12) + (vnoise(x, y, 5, seed) - 0.5) * 2;
     if (d > r + 2) continue;
     const b = bayer(x, y);
-    if (d > r) { if (b < (r + 2 - d) / 2) px(x, y, S[5]); continue; }
-    // packed earth with flagstones
-    const cell = h2(Math.floor((x + (Math.floor(y / 6) % 2) * 4) / 8), Math.floor(y / 6), seed);
-    let c = cell < 0.4 ? CR[3] : cell < 0.75 ? S[6] : CR[2];
-    if (y % 6 === 5 || (x + (Math.floor(y / 6) % 2) * 4) % 8 === 7) c = S[4];
+    if (d > r) { if (b < (r + 2 - d) / 2) px(x, y, GR[5]); continue; }
+    // flagstones laid in packed earth
+    const row = Math.floor(y / 6); const u = x + (row % 2) * 4;
+    const cell = h2(Math.floor(u / 8), row, seed);
+    let c = cell < 0.34 ? '#f1d7ac' : cell < 0.7 ? '#f8e2ba' : '#ebcc9e';
+    if (y % 6 === 0) c = mix(c, '#ffffff', 0.25);
+    if (y % 6 === 5 || u % 8 === 7) c = cell < 0.5 ? '#cfa57c' : '#d8b088';
+    if (d > r - 1.5 && b < 0.5) c = GR[5];
     px(x, y, c);
   }
 }
 
-// ---------- the far mountains along the top ----------
+// ---------- the far country along the top: sky, snow peaks, a red rim of mesas ----------
 
 function farF(px, L, seed) {
   const { W } = L;
-  // two rows of ranges: the far blue one with snow, a nearer purple-red ridge
+  const ridged = (x, sc, s) => 1 - Math.abs(2 * vnoise(x, 0, sc, s) - 1);
+  // the crest of each range, top to bottom of the picture: far snow peaks, mauve foothills, the red rim
+  const far = (x) => 27 - 19 * ridged(x, 60, seed) ** 1.25 - 6 * ridged(x + 40, 22, seed + 1) - 1.5 * ridged(x, 7, seed + 2);
+  const hill = (x) => 31 - 4 * vnoise(x, 3, 50, seed + 3) - 3 * ridged(x, 19, seed + 4) - vnoise(x, 5, 6, seed + 17);
+  // the rim: separate mesas and buttes standing on the plain's far edge (HZ), each a cliff over a talus apron
+  const HZ = 43; const CL = 6;
+  const top = new Array(W + 40); const apron = new Array(W + 40);
+  for (let i = 0; i < W + 40; i += 1) {
+    const x = i - 20;
+    const m = vnoise(x, 7, 44, seed + 5); const m2 = vnoise(x, 9, 12, seed + 6);
+    let h = HZ;
+    if (m > 0.54) h = HZ - 10 - Math.round(2 * vnoise(x, 2, 30, seed + 19));
+    top[i] = h;
+  }
+  // lone buttes and spires here and there
+  for (let k = 0; k < 9; k += 1) {
+    const bx = Math.floor(h2(k, 1, seed + 21) * (W + 20)); const bw = 4 + Math.floor(h2(k, 2, seed + 21) * 6); const bh = 8 + Math.floor(h2(k, 3, seed + 21) * 7);
+    for (let i = bx; i < bx + bw && i < W + 40; i += 1) top[i] = Math.min(top[i], HZ - bh + (i === bx || i === bx + bw - 1 ? 1 : 0));
+  }
+  for (let i = 0; i < W + 40; i += 1) {
+    let a = HZ;
+    for (let j = Math.max(0, i - 12); j < Math.min(W + 40, i + 13); j += 1) if (top[j] < HZ) a = Math.min(a, top[j] + CL + Math.abs(i - j) * 0.9);
+    apron[i] = a;
+  }
+  const SKY = ['#84c0e8', '#9ccff0', '#b4def4', '#cdeaf6'];
+  const SNOW = ['#ffffff', '#e4e6f8', '#bcbce4']; const ROCK = ['#9c98cc', '#7c78b6', '#625e9e'];
   for (let x = 0; x < W; x += 1) {
-    const far = 2 + 18 * vnoise(x, 0, 30, seed) + 10 * vnoise(x, 3, 11, seed + 1);
-    // the near range: mesa-topped ridges, flat tops with steep ends
-    const mt = vnoise(x, 7, 40, seed + 2);
-    const near = 30 + (mt > 0.55 ? -8 : mt > 0.45 ? (0.55 - mt) * 80 - 8 : 0) + 6 * vnoise(x, 7, 18, seed + 8) + 2 * vnoise(x, 9, 5, seed + 3);
-    for (let y = 0; y < 62; y += 1) {
+    const hf = far(x); const hh = hill(x); const T = top[x + 20]; const A = apron[x + 20];
+    const mesa = T < HZ;
+    const east = mesa && top[x + 22] > T; // the last columns of a mesa: its east face, in shade
+    const west = mesa && top[x + 18] > T;
+    for (let y = 0; y < 64; y += 1) {
       const b = bayer(x, y);
-      if (y >= near) {
-        // the near ridge fades into the ground at its foot
-        const k = (y - near) / 12;
-        if (y > 50 && b < (y - 50) / 10) continue;
-        if (y > near && y - near > 3 && y - near < 5 && x % 3) { px(x, y, R[5]); continue; }
-        const lit = vnoise(x, y, 9, seed + 4) > 0.5 + (x % 37 < 18 ? 0.1 : -0.05);
-        px(x, y, k > 0.9 ? (b < 0.5 ? R[4] : S[3]) : lit ? R[4] : R[3]);
-        if (y === Math.floor(near)) px(x, y, R[5]);
-      } else if (y >= far) {
-        const snow = y < far + 6 + 4 * vnoise(x, 1, 7, seed + 5);
-        if (y > near - 5 && b < 0.5) { px(x, y, F[4]); continue; } // haze at the foot of the far range
-        const side = vnoise(x, y, 8, seed + 6) > 0.5;
-        px(x, y, snow ? (side ? F[6] : F[5]) : side ? F[3] : F[2]);
+      if (mesa && y >= T && y < T + CL) {
+        const d = y - T;
+        let c = east ? R[2] : west ? R[6] : R[4];
+        if (d === 0) c = R[7];
+        else if (!east && !west && h2(x, 3, seed + 8) < 0.2) c = R[3]; // joints in the rock
+        else if (d === 2 && !east) c = CR[2]; // a pale band
+        else if (d === CL - 1) c = east ? R[1] : R[3];
+        px(x, y, c);
+      } else if (y >= A && y < HZ + 1) {
+        // talus aprons
+        const t = (y - A) / Math.max(1, HZ - A);
+        let c = vnoise(x, y * 2, 6, seed + 9) < 0.45 ? R[5] : mix(R[6], GR[3], 0.35);
+        if (y === Math.ceil(A) && mesa) c = R[3];
+        if (b < t * 0.7 - 0.15) c = mix(R[6], GR[3], 0.6);
+        px(x, y, c);
+      } else if (y >= HZ) {
+        // the plain's far edge, hazy, then the ground takes over
+        if (y > HZ + 9 || b < (y - HZ - 1) / 8) continue;
+        px(x, y, y === HZ ? '#c99a84' : b < 0.5 ? '#dcae8a' : '#d6a27e');
+      } else if (y >= hh) {
+        // dusty mauve foothills, hazy at the foot
+        const d = y - hh;
+        let c = d < 1 ? '#c9a6b4' : vnoise(x, y * 3, 8, seed + 11) < 0.4 ? '#9a7896' : '#a98499';
+        if (b < (d - 3) / 6) c = '#c29a9c';
+        if (y > HZ - 4 && b < (y - HZ + 4) / 4) c = '#d0a390';
+        px(x, y, c);
+      } else if (y >= hf) {
+        // snow peaks: the west faces in the light, the east in blue shade; snow down to a ragged line
+        const d = y - hf;
+        const sl = far(x + 1.5 - d * 0.5) - far(x - 1.5 - d * 0.5);
+        const lit = sl + (vnoise(x, y, 5, seed + 12) - 0.5) * 0.8 < 0.15;
+        const tall = ridged(x, 60, seed);
+        const snowLine = 2 + 8 * tall + 3 * vnoise(x, 1, 5, seed + 13) + (lit ? 1 : -1.5);
+        let c;
+        if (d < snowLine) c = lit ? SNOW[0] : SNOW[2];
+        else if (d < snowLine + 2 && h2(x, y >> 1, seed + 14) < 0.45) c = lit ? SNOW[1] : SNOW[2];
+        else c = lit ? ROCK[0] : ROCK[1];
+        if (d >= snowLine + 1 && vnoise(x, y, 4, seed + 15) < 0.22) c = lit ? ROCK[1] : ROCK[2];
+        if (!lit && d < snowLine && d > 0 && vnoise(x, y, 3, seed + 18) < 0.3) c = SNOW[1];
+        // haze where the peaks stand behind the foothills
+        if (y > hh - 5 && b < (y - hh + 5) / 6) c = '#bdb8dc';
+        px(x, y, c);
       } else {
-        // the sky (only peeks out in the corners)
-        px(x, y, y < 4 ? '#8ec8ec' : '#a8d8f0');
+        // the sky: deeper blue at the top, pale at the horizon
+        const t = y / 24; const i = Math.min(3, Math.floor(t * 3.4 + (b - 0.5) * 0.9));
+        px(x, y, SKY[Math.max(0, i)]);
       }
+    }
+  }
+  // small clouds, flat underneath
+  for (const [cx, cy, w] of [[66, 7, 24], [292, 10, 30], [404, 5, 20]]) {
+    for (let x = -w / 2; x < w / 2; x += 1) {
+      const u = (x + w / 2) / w;
+      const hgt = Math.max(0, Math.round(4.2 * Math.max(Math.sin(u * Math.PI) * 0.75, 0.9 * Math.exp(-(((u - 0.36) / 0.16) ** 2)), 0.7 * Math.exp(-(((u - 0.68) / 0.13) ** 2))) - 0.2));
+      for (let k = 0; k < hgt; k += 1) { const yy = cy - k; if (yy < far(cx + x) - 1) px(cx + x, yy, k === 0 ? '#dcebf8' : '#ffffff'); }
     }
   }
 }
@@ -183,64 +303,134 @@ function farF(px, L, seed) {
 
 const GBANDS = [R[5], R[5], R[4], CR[2], R[4], R[5], R[6], R[4], CR[3], R[5], R[3], R[4]];
 const BANDS = [R[4], R[5], R[4], CR[2], R[3], R[4], R[5], CR[3], R[4], R[3]];
+/** A mesa's top in the sun: a little redder than the plain, so it reads as rock. */
+const MT = ['#d6936a', '#e2a577', '#eab585', '#f4c898'];
+/** The softer layers under the caprock, top to bottom. */
+const STRATA = [R[5], CR[2], R[4], R[5], R[3], R[5], CR[3], R[4], R[5], R[3], R[4], R[5]];
+const SHADE = 'rgba(64,26,52,0.26)';
 
 /**
- * A mesa: plateau top from `top` down to the rim, cliff from the rim to `base`, between x0 and
- * x1. Holes in its cliff (tunnel, mine) are drawn later over it.
+ * A mesa: its flat top from `top` down to the rim, a cliff from the rim to `base`, between x0
+ * and x1. The cliff is hard caprock with joints over softer banded layers that weather into
+ * ribs, and a talus slope at the foot. Holes in the cliff (tunnel, mine) are drawn later over it.
  */
 function mesaF(px, m, seed) {
   const { x0, x1, top, rim, base } = m;
-  const yT = (x) => top + 2 * vnoise(x, 0, 30, seed) + 0.8 * vnoise(x, 0, 9, seed + 13) + (x - x0 < 8 ? (8 - (x - x0)) * 1.1 : 0) + (x1 - x < 8 ? (8 - (x1 - x)) * 1.1 : 0);
-  const yR = (x) => rim + 1.6 * vnoise(x, 1, 24, seed + 1) - 0.8;
+  const Hc = base - rim; const holes = (m.holes || []).filter((hh) => hh.kind !== 'north');
+  const yT = (x) => top + (x - x0 < 6 ? (6 - (x - x0)) ** 1.3 * 0.55 : 0) + (x1 - x < 6 ? (6 - (x1 - x)) ** 1.3 * 0.55 : 0);
+  const yR = (x) => rim + Math.round(vnoise(x, 1, 34, seed + 1) * 1.4 - 0.7);
   const yB = (x) => base + 2 * vnoise(x, 2, 7, seed + 2);
-  const cx0 = (y) => x0 + 9 * vnoise(0, y, 16, seed + 3) - 4 + (y > rim ? (y - rim) * -0.08 : 0);
-  const cx1 = (y) => x1 - 9 * vnoise(1, y, 16, seed + 4) + 4 + (y > rim ? (y - rim) * 0.08 : 0);
-  for (let x = Math.floor(x0 - 8); x <= x1 + 8; x += 1) {
-    for (let y = Math.floor(top - 2); y <= base + 10; y += 1) {
+  const cx0 = (y) => x0 + 7 * vnoise(0, y, 14, seed + 3) - 3 + (y > rim ? (y - rim) * -0.07 : 0);
+  const cx1 = (y) => x1 - 7 * vnoise(1, y, 14, seed + 4) + 3 + (y > rim ? (y - rim) * 0.07 : 0);
+  // how high the talus climbs the cliff at x (an apron, heaped up here and there; none round the portals)
+  const hx0 = holes.length ? Math.min(...holes.map((hh) => hh.x)) - 8 : 1e9; const hx1 = holes.length ? Math.max(...holes.map((hh) => hh.x + hh.w)) + 8 : -1e9;
+  const talus = (x) => {
+    let k = 0.17 + 0.16 * vnoise(x, 0, 26, seed + 20) + 0.05 * vnoise(x, 0, 7, seed + 21);
+    const dd = x < hx0 ? hx0 - x : x > hx1 ? x - hx1 : 0;
+    if (dd < 22) k *= (dd / 22) ** 1.5;
+    return Hc * k;
+  };
+  const rib = (x, Li, per) => vnoise(x + Li * 37, Li * 11, per, seed + 10) * 0.65 + vnoise(x + Li * 13, Li * 5, per * 0.4, seed + 11) * 0.35;
+  for (let x = Math.floor(x0 - 10); x <= x1 + 22; x += 1) {
+    const t = yT(x); const rr = yR(x); const bb = yB(x); const tl = talus(x);
+    for (let y = Math.floor(top - 2); y <= base + 12; y += 1) {
       const l = cx0(y); const r = cx1(y);
-      const t = yT(x); const rr = yR(x); const bb = yB(x);
       const b = bayer(x, y);
-      // scree fanning out at the foot, and the mesa's shadow cast east along the ground
+      // the mesa's shadow, cast east and a little south along the ground
+      if (x > r && y > t + 5 + (x - r) * 0.7 && y < bb + 4 - (x - r) * 0.25) {
+        const far = (x - r) / 16;
+        if (far < 1 && (far < 0.7 || b < (1 - far) / 0.3)) px(x, y, SHADE);
+        continue;
+      }
       if (y > bb - 1) {
-        if (x > r && x < r + 10 && y < bb + 8) px(x, y, 'rgba(60,24,40,0.18)');
-        const fan = (y - bb) / 10;
-        if (x > l - 5 * fan && x < r + 5 * fan && fan < 1 && b < (1 - fan) * 0.9 && h2(x, y, seed + 9) < 0.7) px(x, y, h2(x >> 1, y, seed) < 0.5 ? R[3] : CR[1]);
+        // the foot: a line of shade, then scree scattered out over the ground
+        if (x > l - 2 && x < r + 2) {
+          if (y < bb + 2) px(x, y, SHADE);
+          const fan = (y - bb) / 9;
+          if (fan < 1 && b < (1 - fan) * 0.8 && h2(x, y, seed + 9) < 0.55) px(x, y, h2(x >> 1, y, seed) < 0.5 ? mix(R[5], GR[2], 0.4) : R[4]);
+          else if (fan < 1.2 && h2(x >> 1, y >> 1, seed + 14) > 0.965) { px(x, y, CR[3], 2, 1); px(x, y + 1, R[3], 2, 1); }
+        }
         continue;
       }
       if (x < l || x > r || y < t) continue;
       if (y < rr) {
-        // the plateau top: sun-baked rock with sage
-        const n = vnoise(x, y, 12, seed + 5) * 0.7 + vnoise(x, y, 4, seed + 11) * 0.3;
-        let c = n < 0.36 ? R[5] : n < 0.4 ? (b < 0.5 ? R[5] : S[4]) : n < 0.64 ? S[4] : n < 0.68 ? (b < 0.5 ? S[4] : S[5]) : S[5];
-        if (vnoise(x, y, 9, seed + 12) > 0.8) c = R[4];
-        if (y < t + 1.5 || x < l + 1.5) c = R[7];
-        else if (y > rr - 2.2) c = y > rr - 1.2 ? R[7] : R[6];
-        if (h2(x, y, seed + 6) > 0.975) c = SG[2];
-        if (h2(x >> 1, y >> 1, seed + 7) > 0.988) { c = SG[4]; }
-        if (x > r - 1.5) c = R[4];
+        // the plateau top: flat sun-baked rock
+        const n = vnoise(x, y, 30, seed + 5) * 0.6 + vnoise(x, y, 9, seed + 11) * 0.4;
+        let k = 1;
+        if (n < 0.4) k = n > 0.37 && b < (n - 0.37) / 0.03 ? 1 : 0;
+        else if (n > 0.62) k = n < 0.65 && b > (n - 0.62) / 0.03 ? 1 : 2;
+        let c = MT[k];
+        const back = rr - y;
+        // joints in the rock, running with the rim
+        const jw = back + 1.5 * vnoise(x, 3, 22, seed + 12);
+        if ((Math.abs(jw - 7) < 0.5 || Math.abs(jw - 16) < 0.5) && vnoise(x, 5, 12, seed + 13) > 0.38) c = MT[0];
+        if (h2(x, y, seed + 6) > 0.994) c = MT[3];
+        if (back < 1.2) c = '#ffe2b6'; else if (back < 2.4) c = MT[3]; // the lip, bright in the sun
+        if (y < t + 1) c = R[4]; else if (y < t + 2) c = MT[2];
+        if (x < l + 1.5) c = MT[3]; else if (x > r - 2) c = MT[0];
         px(x, y, c);
         continue;
       }
-      // the cliff face: bands, dark gullies, lit left, shade on the right
       const d = y - rr;
-      const band = BANDS[Math.floor((d + 2 * vnoise(x, 0, 13, seed + 8)) / 4) % BANDS.length];
-      let c = band;
-      const gul = vnoise(x, 0, 5, seed + 10);
-      if (gul < 0.22) c = mix(c, R[1], 0.55);
-      else if (gul < 0.34 && b < 0.5) c = mix(c, R[1], 0.3);
-      if (gul > 0.8 && b < 0.5) c = mix(c, '#ffe0b0', 0.25);
+      const cap = Hc * 0.3 + 2 * vnoise(x, 0, 40, seed + 9); // the caprock's depth here
+      const foot = bb - tl;
+      let c;
+      if (y >= foot) {
+        // talus: a slope of scree, in the cliff's shade at the top
+        const u = (y - foot) / Math.max(1, tl);
+        const n = vnoise(x, y * 1.6, 6, seed + 22);
+        c = n < 0.4 ? mix(R[4], GR[1], 0.35) : n > 0.7 ? mix(R[6], GR[3], 0.45) : mix(R[5], GR[2], 0.4);
+        if (u < 0.22 && b < 0.75 - u * 3) c = mix(R[3], R[1], 0.25);
+        if (h2(x, y, seed + 23) > 0.975) c = CR[3]; else if (h2(x, y, seed + 24) > 0.97) c = R[3];
+        if (y - foot < 1 && b < 0.5) c = mix(R[4], GR[1], 0.35);
+      } else if (d < cap) {
+        // caprock: a wall of hard rock, fluted and split by joints, lit from the west
+        const xs = x + Math.round(vnoise(x * 0.4, y, 5, seed + 16) * 2 - 1);
+        const r0 = rib(xs, 0, 11); const dr = rib(xs + 1, 0, 11) - rib(xs - 1, 0, 11);
+        c = r0 > 0.62 ? R[5] : r0 > 0.44 ? mix(R[4], R[5], 0.5) : R[4];
+        if (dr > 0.05) c = mix(R[5], '#ffd9a8', 0.32); else if (dr < -0.05) c = R[3];
+        if (r0 < 0.24) c = mix(R[2], R[1], 0.35); // a deep joint
+        if (Math.abs(d - cap * 0.55 - vnoise(x, 2, 15, seed + 17) * 3) < 0.6 && r0 >= 0.24 && vnoise(x, 4, 9, seed + 18) > 0.35) c = mix(c, R[2], 0.35); // a bedding line
+        if (d < 1.2) c = R[2]; // the rim's shadow line
+        else if (d < 2.2 && r0 >= 0.24) c = mix(c, R[2], 0.3);
+        const under = cap - d + (r0 - 0.5) * 3; // the caprock's ragged lower edge, in shade
+        if (under < 2) c = mix(c, R[1], under < 1 ? 0.62 : 0.3);
+      } else {
+        // the softer banded layers: ledges, bowing down into the gullies that run through them all
+        const wob = Math.round(vnoise(x * 0.5, y, 7, seed + 26) * 3);
+        const gAt = (xx) => vnoise(xx + wob, 0, 9, seed + 25) * 0.7 + vnoise(xx, 0, 4, seed + 27) * 0.3;
+        const g3 = (xx) => Math.max(gAt(xx - 1), gAt(xx), gAt(xx + 1)); // (the highest of three, so no gully is a hairline)
+        const g1 = g3(x); const g0 = g1 < 0.33 ? 0.2 : g3(x - 1) < 0.33 || g3(x + 1) < 0.33 ? 0.34 : Math.max(0.4, g1);
+        const dw = d - cap + 1.3 * vnoise(x, 0, 21, seed + 8) - (g0 < 0.4 ? (0.4 - g0) * 5 : 0);
+        const Li = Math.max(0, Math.floor(dw / 5)); const fr = dw - Li * 5;
+        c = STRATA[(Li + (m.band || 0)) % STRATA.length];
+        if (g0 < 0.3) c = mix(c, R[1], 0.38); // a gully, in shade
+        else if (g0 < 0.36) c = mix(c, R[1], 0.18);
+        else if (g0 > 0.7 && fr >= 1) c = mix(c, '#ffe2b4', 0.16); // a buttress catching the light
+        if (fr < 1 && g0 >= 0.3) c = mix(c, '#ffe6c0', 0.34); else if (fr > 4) c = mix(c, R[1], 0.26); // ledges: light on top, shade below
+        if (dw < 1.5) c = mix(c, R[1], 0.3);
+      }
       const shade = (x - l) / (r - l);
-      if (shade > 0.78) c = mix(c, R[0], (shade - 0.78) * 2.2);
-      if (x < l + 1.5) c = mix(c, R[7], 0.5);
-      if (d < 1.2) c = R[2]; // the rim's shadow line
-      if (y > bb - 2) c = INK;
+      if (shade > 0.8) c = mix(c, '#3a1a3a', Math.min(0.42, (shade - 0.8) * 2.4));
+      else if (shade < 0.03) c = mix(c, '#ffe2b4', 0.35);
       px(x, y, c);
     }
+  }
+  // sage and stones on the top
+  const rnd = rng(seed + 30);
+  const count = Math.round(((x1 - x0) * (rim - top)) / 150);
+  for (let i = 0; i < count; i += 1) {
+    const x = Math.round(x0 + 8 + rnd() * (x1 - x0 - 18)); const y = Math.round(top + 4 + rnd() * (rim - top - 10)); const v = rnd();
+    if ((m.holes || []).some((hh) => hh.kind === 'north' && x > hh.x - 8 && x < hh.x + hh.w + 6 && y < hh.y + hh.h + 6)) continue;
+    const rows = v < 0.3 ? TUFT.sage2 : v < 0.65 ? TUFT.sage3 : v < 0.85 ? TUFT.grass2 : TUFT.stone1;
+    const pal = v < 0.65 ? { l: SG[5], m: SG[4], d: SG[2] } : v < 0.85 ? { y: '#f0d894', o: '#b89858' } : { h: CR[4], m: CR[2], d: R[3] };
+    px(x + 1, y + rows.length, 'rgba(70,30,44,0.22)', rows[0].length - 1, 1);
+    rows.forEach((rw, j) => { for (let q = 0; q < rw.length; q += 1) { const c = pal[rw[q]]; if (c) px(x + q, y + j, c); } });
   }
 }
 
 /** A small butte at the map's edge (no holes, smaller). */
-const butte = (px, x0, x1, top, rim, base, seed) => mesaF(px, { x0, x1, top, rim, base }, seed);
+const butte = (px, x0, x1, top, rim, base, seed) => mesaF(px, { x0, x1, top, rim, base, band: 3 }, seed);
 
 // ---------- the gorge ----------
 
@@ -255,51 +445,80 @@ export function gorgeAt(G, x) {
 
 function gorgeF(px, L, seed) {
   const G = L.gorge;
+  // where the gorge begins: rills cut back into the plain from its head
+  const [hx, hy] = G.pts[0];
+  for (const [dy0, len] of [[-0.55, 30], [0.1, 40], [0.6, 24]]) {
+    let x = hx + 2; let y = hy + 1;
+    for (let k = 0; k < len; k += 1) {
+      const w = k < len * 0.4 ? 2 : 1;
+      px(Math.round(x), Math.round(y) - 1, GR[5]); px(Math.round(x), Math.round(y), k < len * 0.6 ? R[3] : GR[1], 1, w); px(Math.round(x), Math.round(y) + w, k < len * 0.6 ? GR[1] : GR[2]);
+      x -= 1; y += dy0 + (vnoise(k, dy0 * 10, 4, seed + 40) - 0.5) * 1.6;
+    }
+  }
   for (let x = Math.floor(G.pts[0][0]) - 2; x < L.W; x += 1) {
     const g = gorgeAt(G, x);
     if (g.hw < 1) continue;
     const yN = g.yN; const yS = g.yS; const fb = yN + g.face; // the foot of the north wall
+    const fl = yS - fb; const mid = 0.53 + 0.13 * Math.sin(x / 23 + 2) + 0.04 * Math.sin(x / 8.3);
+    const rw = 0.2 + 0.07 * vnoise(x, 1, 17, seed + 2);
     for (let y = Math.floor(yN - 3); y <= yS + 3; y += 1) {
       const b = bayer(x, y);
-      if (y < yN) { if (y >= yN - 2) px(x, y, y < yN - 1 ? S[6] : S[7]); continue; }
+      if (y < yN) { if (y >= yN - 2) px(x, y, y < yN - 1 ? '#f7daaa' : '#fdeccb'); continue; }
       if (y > yS) { if (y <= yS + 2 && b < 0.6) px(x, y, 'rgba(60,24,40,0.3)'); continue; }
       if (y < fb) {
         // the north wall's striped face, carved into buttresses and gullies, darkening down into the gorge
         const d = y - yN;
         const gul = vnoise(x, 0, 7, seed + 1) * 0.7 + vnoise(x, 0, 3, seed + 9) * 0.3;
         const sag = (gul - 0.5) * 5; // the bands bow down in the gullies
-        const bi = Math.floor((d + sag + 2 * vnoise(x, 0, 19, seed)) / 5);
+        const dd = d + sag + 2 * vnoise(x, 0, 19, seed);
+        const bi = Math.floor(dd / 5); const fr = dd - bi * 5;
         let c = GBANDS[((bi % GBANDS.length) + GBANDS.length) % GBANDS.length];
+        if (fr < 1 && gul >= 0.36) c = mix(c, '#ffe6c0', 0.22); // ledges
         if (gul < 0.36) c = mix(c, R[1], 0.25 + (0.36 - gul) * 2); // gullies in shade
         else if (gul > 0.66) c = mix(c, '#ffe6b8', (gul - 0.66) * 0.9); // buttresses catch the sun
         // the edge between them, a crisp dark line on the gully's east side
         if (Math.abs(gul - 0.36) < 0.025 && d > 2) c = mix(c, R[0], 0.4);
-        c = mix(c, R[0], clamp((d / g.face) ** 1.4 * 0.7, 0, 0.62));
+        c = mix(c, '#3a1838', clamp((d / g.face) ** 1.5 * 0.62, 0, 0.56));
         if (d < 1) c = R[7]; else if (d < 2) c = R[6];
         px(x, y, c);
         continue;
       }
-      // the floor: rubble banks and the green river
-      const fl = yS - fb; const v = (y - fb) / Math.max(1, fl);
-      const mid = 0.5 + 0.12 * Math.sin(x / 21 + 2);
-      const rw = 0.22 + 0.08 * vnoise(x, 1, 15, seed + 2);
-      const inRiver = Math.abs(v - mid) < rw;
+      // the floor: rubble under the wall, gravel bars, the green river
+      const v = (y - fb) / Math.max(1, fl);
+      const e = (rw - Math.abs(v - mid)) * fl; // how far into the river (or, negative, out on the bank)
       let c;
-      if (inRiver) {
-        const e = rw - Math.abs(v - mid);
-        c = e < 0.05 ? WA[4] : e < 0.1 ? WA[2] : WA[1];
-        if (h2(Math.floor(x / 4), y, seed + 3) > 0.86 && (x + y) % 2) c = WA[5];
-        if (vnoise(x, y, 7, seed + 4) > 0.8 && b < 0.4) c = WA[6]; // riffles
+      if (e > 0) {
+        c = e < 1 ? WA[5] : e < 2.2 ? WA[3] : e < 4.2 ? WA[2] : WA[1];
+        // the current: short light dashes, drifting along
+        const row = Math.round(y - (fb + mid * fl)); const u = x + row * 3 + Math.floor(h2(row, 0, seed + 3) * 9);
+        if (e >= 2 && ((u % 9) + 9) % 9 < 3 && h2(Math.floor(u / 9), row, seed + 3) > 0.45) c = e < 4.2 ? WA[4] : WA[3];
+        if (e > 2.5 && h2(x, y, seed + 4) > 0.988) c = WA[6];
       } else {
-        c = h2(x >> 1, y >> 1, seed + 5) < 0.5 ? R[3] : R[2];
-        if (h2(x, y, seed + 6) > 0.9) c = CR[1];
-        if (v < 0.16 || (v < 0.24 && b < 0.5)) c = mix(c, R[0], 0.45); // the shade at the wall's foot
+        const out = -e;
+        const peb = h2(x >> 1, y, seed + 5);
+        c = out < 1.3 ? '#c49a74' : out < 4 ? (peb < 0.3 ? '#b47e5e' : '#c08c66') : peb < 0.25 ? R[3] : peb > 0.9 ? mix(R[5], CR[1], 0.4) : mix(R[3], R[4], 0.55);
+        if (out > 2 && h2(x >> 1, y >> 1, seed + 6) > 0.955) c = y % 2 ? R[2] : CR[2]; // a boulder
+        const sh = v < mid ? (0.3 - v) / 0.3 : 0; // the shade at the wall's foot
+        if (sh > 0 && (sh > 0.45 || b < sh * 2.2)) c = mix(c, '#3a1838', 0.42);
       }
       // the south wall hides in shadow: a dark lip
-      if (y > yS - 3) c = y > yS - 1 ? S[6] : y > yS - 2 ? S[3] : R[1];
-      if (inRiver && y > yS - 5 && y <= yS - 3) c = mix(c, R[0], 0.4);
+      if (y > yS - 3) c = y > yS - 1 ? '#f7daaa' : y > yS - 2 ? S[3] : R[1];
+      else if (y > yS - 6 && (y > yS - 4 || b < 0.5)) c = mix(c, '#3a1838', 0.38);
       px(x, y, c);
     }
+  }
+  // willows and tamarisk along the water
+  const rnd = rng(seed + 50);
+  for (let x = Math.floor(G.pts[0][0]) + 30; x < L.W - 4; x += 5 + Math.floor(rnd() * 16)) {
+    const g = gorgeAt(G, x); const fb = g.yN + g.face; const fl = g.yS - fb;
+    if (fl < 12 || Math.abs(x - L.trestle) < 22 || L.crossings.some((cr) => x > cr.x - 8 && x < cr.x + cr.w + 6)) continue;
+    const mid = 0.53 + 0.13 * Math.sin(x / 23 + 2) + 0.04 * Math.sin(x / 8.3); const rw = 0.2 + 0.07 * vnoise(x, 1, 17, seed + 2);
+    const north = rnd() < 0.6;
+    const y = Math.round(fb + (north ? mid - rw : mid + rw) * fl + (north ? -3 : 1));
+    if (y > g.yS - 7 || y < fb + 2) continue;
+    const big = rnd() < 0.5;
+    const rows = big ? ['.lll.', 'lmmmd', 'mmddd', '.sss.'] : ['.ll.', 'lmmd', '.ss.'];
+    rows.forEach((rw2, j) => { for (let i = 0; i < rw2.length; i += 1) { const c = { l: CA[5], m: CA[4], d: CA[2], s: 'rgba(30,10,30,0.4)' }[rw2[i]]; if (c) px(x + i, y + j - 2, c); } });
   }
 }
 
@@ -331,63 +550,81 @@ export function railLoop(box, r) {
   return pts;
 }
 
+const BAL = ['#7c7480', '#978f98', '#aca4a8', '#c2bcbc'];
+/** One cell of track: (a) across from the middle, (t) along it in pixels; null off the ties and rails. */
+function trackCell(a, t) {
+  const r = Math.abs(a) - 3;
+  if (Math.abs(r) < 0.62) return ST[5];
+  const ta = ((t % 4) + 4) % 4;
+  if (Math.abs(a) < 5.4 && ta < 2) return Math.abs(a) > 4.4 ? WD[1] : ta < 1 ? WD[3] : WD[1];
+  return null;
+}
+
 function railF(px, L, seed, skip) {
-  const Fd = pathField([L.rail], 9);
+  const Fd = pathField([L.rail], 10);
   for (let y = 0; y < L.H; y += 1) for (let x = 0; x < L.W; x += 1) {
     const f = Fd(x, y);
-    if (f.d > 8 || skip(x, y)) continue;
+    if (f.d > 8.6 || skip(x, y)) continue;
     const b = bayer(x, y); const a = f.off;
-    // ballast
+    // the ballast bed: gravel, lit on its north-west shoulder, in shade on the south-east
     let c = null;
-    if (f.d < 6.5 || (f.d < 8 && b < (8 - f.d) / 2)) c = h2(x, y, seed) < 0.5 ? GY[3] : GY[4];
-    if (f.d > 5.5 && c) c = GY[2];
-    // ties every 4
-    const ta = ((f.along % 4) + 4) % 4;
-    if (Math.abs(a) < 5.2 && ta < 2) c = ta < 1 ? WD[2] : WD[1];
-    // two rails
-    if (Math.abs(Math.abs(a) - 3) < 0.6) c = ST[4];
-    else if (Math.abs(Math.abs(a) - 3) < 1.2 && Math.abs(a) > 3) c = ST[2];
+    const side = f.nx * 0.5 + f.ny; // > 0: this side faces south-east
+    if (f.d < 6.4) { const g = h2(x >> 1, y, seed); c = g < 0.3 ? BAL[1] : g > 0.85 ? BAL[3] : BAL[2]; if (f.d > 5.3) c = side > 0 ? BAL[0] : BAL[3]; }
+    else if (f.d < 7.4) { if (side > 0) c = 'rgba(64,26,52,0.3)'; else if (b < 0.5) c = BAL[2]; }
+    else if (side > 0 && b < 0.5) c = 'rgba(64,26,52,0.2)';
+    const tc = trackCell(a, f.along);
+    if (tc) c = tc;
+    else if (Math.abs(a) < 5.4) { const r = Math.abs(a) - 3; if (r > 0.6 && r < 1.5 && side > 0) c = BAL[0]; } // the rail's shadow
     if (c) px(x, y, c);
   }
 }
 
-/** The timber trestle across the gorge: bents standing on the gorge floor, the deck on top. */
+/**
+ * The timber trestle across the gorge: bents standing on the gorge floor (the deck hides their
+ * middles, so their raked legs show as a lattice either side), the track carried over on top.
+ */
 function trestleF(px, L, x, seed) {
   const G = L.gorge;
   const g = gorgeAt(G, x);
-  const yN = Math.round(g.yN) - 4; const yS = Math.round(g.yS) + 4;
-  const w = 14; const X = x - w / 2;
-  // bents, back (north) to front: two raking legs, a plumb post, girts and X braces, each outlined
-  const bents = [];
-  for (let yb = yN + 8; yb < yS - 10; yb += 24) bents.push(yb);
-  for (const yb of bents) {
-    const foot = Math.min(yb + g.face + 8, g.yS - 1);
-    const hgt = foot - yb;
-    if (hgt < 4) continue;
-    const at = (k) => { const s = 3 + (k / hgt) * 10; return [Math.round(X + 1 - s), Math.round(X + w - 2 + s)]; };
-    // its shadow on the floor
-    for (let xx = at(hgt)[0] + 3; xx <= at(hgt)[1] + 5; xx += 1) px(xx, foot + 1, 'rgba(30,10,20,0.35)');
-    for (let k = 0; k <= hgt; k += 1) {
-      const [lx, rx] = at(k); const y = yb + k; const mx = Math.round(X + w / 2 - 1);
-      // girts every 8 rows: a full beam
-      if (k % 8 === 0) { for (let xx = lx - 1; xx <= rx + 1; xx += 1) { px(xx, y - 1, INK); px(xx, y, WD[5]); px(xx, y + 1, WD[3]); px(xx, y + 2, INK); } continue; }
-      // X braces between girts
-      const t = (k % 8) / 8;
-      px(Math.round(lx + (rx - lx) * t), y, WD[4]); px(Math.round(rx - (rx - lx) * t), y, WD[3]);
-      // legs: ink, light, mid, ink
-      for (const xx of [lx, rx, mx]) { px(xx - 1, y, INK); px(xx, y, WD[5]); px(xx + 1, y, WD[3]); px(xx + 2, y, INK); }
+  const yN = Math.round(g.yN) - 5; const yS = Math.round(g.yS) + 5;
+  const w = 15; const X = x - 7; // the deck: X .. X + w - 1
+  const lip = Math.round(g.yS) - 2; const depth = Math.round(g.face) + 1;
+  const wood = (xx, yy, c) => { if (yy <= lip) px(xx, yy, c); };
+  for (let yb = Math.round(g.yN) + 2; yb < lip - 6; yb += 17) {
+    const foot = yb + depth;
+    const reach = (k) => 2 + Math.round((k / depth) * 11); // how far the raked leg stands out at depth k
+    // the bent's shadow on the floor
+    for (let xx = X - reach(depth) + 3; xx <= X + w + reach(depth) + 6; xx += 1) if (foot + 1 <= lip) px(xx, foot + 1, 'rgba(30,10,30,0.35)');
+    for (const sgn of [-1, 1]) {
+      const edge = sgn < 0 ? X - 1 : X + w; // just outside the deck
+      for (let k = 0; k <= depth; k += 1) {
+        const y = yb + k; const out = reach(k);
+        const bay = Math.floor(k / 9); const kk = k - bay * 9;
+        // diagonal braces, one each bay, behind the posts
+        const t = kk / 9; const bx = edge + sgn * Math.round(bay % 2 ? t * out : (1 - t) * out);
+        wood(bx, y, WD[2]);
+        // the plumb post by the deck, the raked leg outside
+        wood(edge, y, sgn < 0 ? WD[4] : WD[2]); wood(edge + sgn, y, sgn < 0 ? WD[2] : WD[1]);
+        const lx = edge + sgn * out;
+        wood(lx, y, sgn < 0 ? WD[5] : WD[3]); wood(lx + sgn, y, sgn < 0 ? WD[3] : WD[1]);
+        // girts: beams across, light on top
+        if (kk === 0 && k > 0) for (let q = 0; q <= out + 1; q += 1) { wood(edge + sgn * q, y, WD[5]); wood(edge + sgn * q, y + 1, WD[3]); wood(edge + sgn * q, y + 2, WD[0]); }
+      }
+      // a footing stone
+      const fx = edge + sgn * reach(depth);
+      if (foot <= lip) { px(fx - 1, foot, CR[2], 3, 1); px(fx - 1, foot + 1, R[2], 3, 1); }
     }
   }
-  // the deck
-  for (let y = yN; y <= yS; y += 1) for (let xx = Math.round(X) - 1; xx <= X + w; xx += 1) {
-    const e = xx - X;
-    let c = (y % 4) < 2 ? WD[4] : WD[3];
-    if (e < 0 || e >= w - 1) c = e < 0 ? WD[5] : WD[0];
-    if (Math.abs(e - 3.5) < 0.6 || Math.abs(e - 9.5) < 0.6) c = ST[4];
-    else if (Math.abs(e - 4.2) < 0.6 || Math.abs(e - 10.2) < 0.6) c = ST[2];
+  // the deck: stringers either side, the ties and rails carried across
+  for (let y = yN; y <= yS; y += 1) for (let xx = X - 1; xx <= X + w; xx += 1) {
+    const a = xx - x;
+    let c = trackCell(a, y);
+    if (!c) c = 'rgba(30,10,30,0.55)'; // between the ties you see down into the gorge
+    if (xx === X - 1) c = WD[6]; else if (xx === X) c = WD[4]; else if (xx === X + w - 1) c = WD[3]; else if (xx === X + w) c = WD[1];
+    if (y === yN || y === yS) c = xx < X + 1 || xx > X + w - 2 ? c : WD[2];
     px(xx, y, c);
   }
-  for (let y = yN; y <= yS; y += 1) px(Math.round(X + w), y, 'rgba(30,10,20,0.4)', 2, 1);
+  for (let y = yN + 2; y <= yS; y += 1) px(X + w + 1, y, 'rgba(30,10,30,0.4)', 2, 1);
 }
 
 /** A rope bridge across the gorge for walkers: planks on ropes, sagging a little. */
@@ -414,26 +651,32 @@ function ropeBridgeF(px, B, seed) {
 
 // ---------- hot springs and the geyser ----------
 
-/** A hot pool: deep blue middle, sinter rim, rings of orange and yellow mats. */
+/** A hot spring: a deep blue well, turquoise shallows, then rings of yellow, orange and rust mats that streak out over the sinter. */
 function hotPoolF(px, p, seed) {
   const Z = { x: p.x - p.rx, y: p.y - p.ry, w: p.rx * 2, h: p.ry * 2 };
-  for (let y = Z.y - 8; y < Z.y + Z.h + 8; y += 1) for (let x = Z.x - 10; x < Z.x + Z.w + 10; x += 1) {
-    const k = oval(Z, x, y) + (vnoise(x, y, 5, seed) - 0.5) * 0.12;
+  const POOL = WW.pool; const MAT = WW.mat;
+  for (let y = Z.y - 10; y < Z.y + Z.h + 10; y += 1) for (let x = Z.x - 14; x < Z.x + Z.w + 14; x += 1) {
+    const ang = Math.atan2((y + 0.5 - p.y) / p.ry, (x + 0.5 - p.x) / p.rx);
+    const ray = vnoise(ang * 3 + 40, seed, 1, seed + 2) * 0.6 + vnoise(x, y, 4, seed + 3) * 0.4; // tendrils: the mats reach further out along some rays
+    const k = oval(Z, x, y) + (vnoise(x, y, 6, seed) - 0.5) * 0.2;
     const b = bayer(x, y);
-    if (k < -0.9) continue;
-    let c;
-    if (k > 0.55) c = k > 0.8 ? WW.pool[0] : k > 0.68 ? WW.pool[1] : WW.pool[2];
-    else if (k > 0.42) c = WW.pool[3];
-    else if (k > 0.32) c = WW.pool[4];
-    else if (k > 0.22) c = WW.sinter[3];
-    else if (k > 0.05) c = p.mats ? WW.mat[5] : WW.sinter[2];
-    else if (k > -0.3) c = p.mats ? (k > -0.12 ? WW.mat[3] : WW.mat[2]) : WW.sinter[1];
-    else if (k > -0.65) { if (!p.mats || b > (k + 0.65) * 2.6) { if (b < 0.6) c = WW.sinter[1]; } else c = WW.mat[1]; }
-    else if (b < (k + 0.9) * 2.4) c = WW.sinter[2];
+    const out = -k - ray * 0.5; // how far outside the water's edge, less along a tendril
+    let c = null;
+    if (k > 0.72) c = POOL[0];
+    else if (k > 0.56) c = k < 0.6 && b < 0.5 ? POOL[0] : POOL[1];
+    else if (k > 0.42) c = k < 0.46 && b < 0.5 ? POOL[1] : POOL[2];
+    else if (k > 0.3) c = '#3cb8cc';
+    else if (k > 0.2) c = '#7fdcc8';
+    else if (k > 0.1) c = '#d6f0a0';
+    else if (k > 0) c = MAT[5];
+    else if (out < 0.02) c = MAT[4];
+    else if (out < 0.2) c = MAT[3];
+    else if (out < 0.4) c = out > 0.34 && b < 0.5 ? MAT[1] : MAT[2];
+    else if (out < 0.56) { if (b < (0.56 - out) / 0.16 + 0.15) c = MAT[1]; }
     if (!c) continue;
-    if (k > 0.55 && h2(x, y, seed + 1) > 0.97) c = WW.pool[5];
-    // a bright north edge where the light catches the water
-    if (k > 0.3 && k < 0.42 && y < p.y) c = '#ffffff';
+    if (k > 0.5 && h2(x, y, seed + 1) > 0.975) c = POOL[4];
+    // the light on the water along its north edge
+    if (k > 0.2 && k < 0.3 && y < p.y - p.ry * 0.3) c = '#f4fff8';
     px(x, y, c);
   }
 }
@@ -461,38 +704,98 @@ function waterholeF(px, Z, seed) {
   for (let i = 0; i < 8; i += 1) { const t = i / 8 * Math.PI * 2; px(Math.round(Z.x + Z.w / 2 + Math.cos(t) * (Z.w / 2 + 1)), Math.round(Z.y + Z.h / 2 + Math.sin(t) * (Z.h / 2 + 1)), S[0]); }
 }
 
-/** The geyser's cone of sinter, with a steaming vent. */
-function geyserConeF(px, x, y) {
-  // a flat apron of sinter round the cone, with bands of orange and yellow mats where the runoff spreads
-  const A = { x: x - 30, y: y - 8, w: 60, h: 30 };
-  for (let yy = A.y; yy < A.y + A.h + 4; yy += 1) for (let xx = A.x - 4; xx < A.x + A.w + 4; xx += 1) {
-    const k = oval(A, xx, yy) + (vnoise(xx, yy, 5, 7) - 0.5) * 0.25; const b = bayer(xx, yy);
-    if (k < -0.15 || (k < 0 && b > (k + 0.15) * 6)) continue;
-    let c = k > 0.6 ? WW.sinter[3] : k > 0.4 ? WW.sinter[2] : k > 0.25 ? WW.mat[5] : k > 0.12 ? WW.mat[4] : WW.mat[3];
-    if (k <= 0.05) c = WW.mat[2];
-    if (Math.sin((xx - x) * 0.5 + (yy - y) * 0.15) > 0.85 && k < 0.5 && k > 0.1) c = WW.mat[3]; // channels
-    px(xx, yy, c);
+/** Hot water running off over the sinter: a wandering streak of yellow and orange mats with a thread of water down it. */
+function runoffF(px, x0, y0, x1, y1, seed, w0 = 2.4) {
+  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)) * 2; const P = [];
+  for (let i = 0; i <= n; i += 1) {
+    const t = i / n; const wob = (vnoise(i, seed, 16, seed + 1) - 0.5) * 10 * Math.sin(t * Math.PI);
+    const nx = -(y1 - y0) / (n / 2); const ny = (x1 - x0) / (n / 2);
+    P.push([x0 + (x1 - x0) * t + nx * wob, y0 + (y1 - y0) * t + ny * wob, w0 * (1 - t * 0.55), t]);
   }
-  shadow(px, x + 2, y + 2, 18, 5, 0.16);
-  spr(px, x - 16, y - 13, 32, 15, (b) => {
-    for (let yy = 0; yy < 15; yy += 1) for (let xx = 0; xx < 32; xx += 1) {
-      if (yy < 3 && Math.abs(xx - 15.5) > 3 + yy) continue;
-      const w = 4 + yy * 0.75 + (yy > 9 ? (yy - 9) * 1.4 : 0); // a low mound, wider at the foot
-      if (Math.abs(xx - 15.5) > w) continue;
-      const tier = Math.floor(yy / 3.5);
-      let c = xx < 15.5 - w * 0.3 ? WW.sinter[2] : xx > 15.5 + w * 0.45 ? '#8a8278' : WW.sinter[1];
-      if (yy % 4 === 3) c = '#7a7268'; // terrace lips, in shade
-      if (yy % 4 === 0) c = xx > 18 ? WW.sinter[2] : WW.sinter[3];
-      if (yy % 4 === 0 && xx < 16) c = WW.sinter[4];
-      if (tier >= 2 && Math.abs(xx - 15.5) > w - 2) c = yy % 2 ? WW.mat[3] : WW.mat[4];
-      b.set(xx, yy, c, 'white');
+  const X0 = Math.floor(Math.min(x0, x1)) - 8; const X1 = Math.ceil(Math.max(x0, x1)) + 8;
+  const Y0 = Math.floor(Math.min(y0, y1)) - 6; const Y1 = Math.ceil(Math.max(y0, y1)) + 6;
+  for (let Y = Y0; Y <= Y1; Y += 1) for (let X = X0; X <= X1; X += 1) {
+    let best = 9; let bd = 9; let bt = 0;
+    for (const [cx, cy, w, t] of P) { const d = Math.hypot((X + 0.5 - cx) * 0.85, (Y + 0.5 - cy) * 1.3); if (d - w < best) { best = d - w; bd = d; bt = t; } }
+    if (best > 1.2) continue;
+    if (best > 0) { if (bayer(X, Y) < 0.62 - best * 0.4) px(X, Y, '#f0c888'); continue; }
+    px(X, Y, bd < 0.75 ? (bt < 0.85 ? '#c8f0e4' : WW.mat[5]) : best > -0.9 ? WW.mat[3] : best > -1.6 ? WW.mat[4] : WW.mat[5]);
+  }
+}
+
+/**
+ * The geyser: a broad low cone of gray-white sinter built up in three stepped terraces (each a
+ * bright shelf over a short fluted riser), with an open crater of hot blue water on top and
+ * yellow and orange mats where the water runs off down its side. (x, y) is the middle of its
+ * foot; the crater is at (x, y - 16).
+ */
+function geyserConeF(px, x, y, seed = 7) {
+  const SI = ['#7e7080', '#a3948e', '#c4b6a2', '#e0d4c0', '#f4ecdc', '#fffcf4'];
+  // runoff channels, down to the pools
+  runoffF(px, x + 9, y + 1, x + 35, y + 44, seed + 3, 2.6);
+  runoffF(px, x - 10, y + 2, x - 28, y + 18, seed + 5, 2.4);
+  shadow(px, x + 6, y + 1, 23, 5, 0.2);
+  const w = 44; const h = 24; const cx = 22;
+  // tiers, bottom up: [middle x, middle y of the shelf, rx, ry, riser height]
+  const TIERS = [[cx, 16.5, 20, 5, 4], [cx - 1, 10.5, 14, 3.8, 4], [cx, 5, 8.8, 2.9, 4]];
+  spr(px, x - cx, y - 21, w, h, (b) => {
+    TIERS.forEach(([tx, ty, rx, ry, rise], i) => {
+      const inTop = (xx, yy) => {
+        const lump = 1 + 0.16 * (vnoise(xx, i * 9, 3.2, seed + i) - 0.5);
+        return ((xx + 0.5 - tx) / (rx * lump)) ** 2 + ((yy + 0.5 - ty) / ry) ** 2;
+      };
+      for (let yy = 0; yy < h; yy += 1) for (let xx = 0; xx < w; xx += 1) {
+        const e = inTop(xx, yy); const u = (xx + 0.5 - tx) / rx;
+        if (e <= 1) {
+          // the shelf: bright, its near lip brightest, the far side under the next tier in shade
+          let k = 4;
+          if (e > 0.7 && yy + 0.5 > ty) k = 5;
+          if (u > 0.55 && yy + 0.5 < ty + 1) k = 3;
+          if (h2(xx, yy, seed + i) < 0.08) k = 3;
+          b.set(xx, yy, SI[k], 'white');
+          continue;
+        }
+        if (yy + 0.5 < ty) continue;
+        let d = 0; for (let k = 1; k <= rise; k += 1) if (inTop(xx, yy - k) <= 1) { d = k; break; }
+        if (!d) continue;
+        // the riser: fluted with drip columns, lit on the left, in shade on the right and at its foot
+        let k = u < -0.4 ? 3 : u < 0.3 ? 2 : 1;
+        if (h2(xx, i, seed + 4) < 0.34) k -= 1;
+        if (d === rise) k -= 1;
+        b.set(xx, yy, SI[clamp(k, 0, 3)], 'white');
+      }
+    });
+    // the crater: a dark far wall, hot blue water, a bright near lip
+    const [tx, ty] = TIERS[2];
+    for (let yy = 0; yy < 10; yy += 1) for (let xx = 0; xx < w; xx += 1) {
+      const e = ((xx + 0.5 - tx) / 5.6) ** 2 + ((yy + 0.5 - ty + 0.4) / 1.9) ** 2;
+      if (e > 1) continue;
+      const r = yy - Math.round(ty - 0.4 - 1.9);
+      b.set(xx, yy, r <= 0 ? '#4a3848' : r === 1 ? (Math.abs(xx + 1 - tx) < 2 ? '#d8f8fa' : '#58c8de') : '#2e9cc0', 'dark');
     }
-    // the vent, wet and dark
-    for (let xx = 12; xx < 20; xx += 1) b.set(xx, 0, xx < 14 || xx > 17 ? '#6a5a5a' : '#2a1e22', 'dark');
-    for (let xx = 13; xx < 19; xx += 1) b.set(xx, 1, '#4a3a3a', 'dark');
+    // wet streaks where the water runs down: yellow and orange mats
+    for (let yy = 7; yy < h - 1; yy += 1) {
+      const sx = Math.round(tx + 4 + (yy - 8) * 0.36 + Math.sin(yy * 0.9) * 0.7);
+      if (b.get(sx, yy)) b.set(sx, yy, yy % 3 ? WW.mat[4] : WW.mat[3], 'gold');
+      if (yy > 13 && b.get(sx + 1, yy)) b.set(sx + 1, yy, WW.mat[3], 'gold');
+      const sx2 = Math.round(tx - 5 - (yy - 8) * 0.42 + Math.sin(yy * 1.3) * 0.6);
+      if (yy > 9 && b.get(sx2, yy)) b.set(sx2, yy, yy % 4 ? WW.mat[4] : WW.mat[5], 'gold');
+    }
+  }, { outline: (tag, side) => (side === 'bottom' ? '#5e4e5a' : side === 'right' ? '#75656e' : '#b3a69c') });
+  // a little steam drifting off
+  for (const [dx, dy, wd] of [[-1, -17, 3], [0, -19, 4], [1, -21, 3], [2, -24, 4], [1, -26, 2], [3, -29, 3], [4, -31, 2]]) px(x + dx - 1, y + dy, 'rgba(255,255,255,0.55)', wd, 1);
+}
+
+/** A dead tree standing in the sinter, bleached gray, its foot crusted white (the hot ground killed it). */
+function snagF(px, X, Y, seed = 0) {
+  shadow(px, X + 5, Y + 18, 5, 1.5, 0.2);
+  spr(px, X, Y, 10, 19, (b) => {
+    const v = h2(seed, 3) < 0.5;
+    for (let y = 2; y < 19; y += 1) { b.set(4, y, y > 14 ? '#f4eee2' : GY[4], 'gray'); b.set(5, y, y > 14 ? '#cfc6ba' : GY[2], 'gray'); }
+    b.set(4, 1, GY[3], 'gray'); b.set(v ? 5 : 4, 0, GY[3], 'gray');
+    for (const [x0, y0, dx, n] of v ? [[3, 8, -1, 3], [6, 5, 1, 3], [6, 11, 1, 2]] : [[3, 5, -1, 3], [6, 8, 1, 4], [3, 12, -1, 2]]) for (let k = 0; k < n; k += 1) b.set(x0 + dx * k, y0 - k, k === n - 1 ? GY[3] : GY[4], 'gray');
+    b.set(3, 18, '#f4eee2', 'gray'); b.set(6, 18, '#cfc6ba', 'gray');
   });
-  // a little steam
-  for (let k = 0; k < 14; k += 1) { const yy = y - 16 - k; const xx = x + Math.round(Math.sin(k / 2.5) * 2); if (k % 2 === 0) px(xx - 1, yy, 'rgba(255,255,255,0.5)', 3, 1); }
 }
 
 // ---------- buildings ----------
@@ -526,13 +829,17 @@ function ranchF(px, X, Y, w, h, o) {
     // chimney
     b.rect(w - 22, 0, 8, 12, R[4], 'red'); b.rect(w - 22, 0, 8, 2, R[6], 'red'); b.rect(w - 16, 2, 2, 10, R[2], 'red');
     // roof: rows of shingles, a ridge, eaves overhanging
-    for (let y = 6; y < 6 + rh; y += 1) for (let x = 0; x < w; x += 1) {
-      const v = (y - 6) % 4; const off = Math.floor((y - 6) / 4) % 2 ? 3 : 0;
-      let c = v === 3 ? rr[0] : v === 0 ? rr[3] : rr[2];
-      if ((x + off) % 6 === 0 && v !== 0) c = rr[1];
-      if (y === 6) c = mix(roof, '#ffffff', 0.4);
-      if (x < 2) c = rr[3]; else if (x > w - 3) c = rr[0];
-      b.set(x, y, c, 'roof');
+    for (let y = 6; y < 6 + rh; y += 1) {
+      const inset = Math.round(7 * (1 - (y - 6) / (rh - 1)) ** 1.2); // the gable ends slant in toward the ridge
+      for (let x = inset; x < w - inset; x += 1) {
+        const v = (y - 6) % 4; const off = Math.floor((y - 6) / 4) % 2 ? 3 : 0;
+        let c = v === 3 ? rr[0] : v === 0 ? rr[3] : rr[2];
+        if ((x + off) % 6 === 0 && v !== 0) c = rr[1];
+        if (y === 6) c = mix(roof, '#ffffff', 0.4);
+        if (x < inset + 2) c = mix(roof, '#fff0d0', 0.36); else if (x > w - inset - 3) c = rr[0];
+        if (y >= 4 + rh) c = mix(c, INK, y === 5 + rh ? 0.34 : 0.16); // the eave
+        b.set(x, y, c, 'roof');
+      }
     }
     // the wall: logs
     const wy = 6 + rh; const wh = h - rh - 2;
@@ -545,7 +852,8 @@ function ranchF(px, X, Y, w, h, o) {
     // porch roof (a lower lean-to over the front), posts
     const py = wy + 2;
     for (let x = 0; x < w; x += 1) { b.set(x, py, rr[3], 'roof'); b.set(x, py + 1, rr[2], 'roof'); b.set(x, py + 2, rr[0], 'roof'); }
-    for (const x of [4, Math.round(w * 0.36), Math.round(w * 0.64), w - 6]) b.rect(x, py + 3, 2, wh - 5, WD[5], 'wood');
+    for (let x = 3; x < w - 3; x += 1) { b.set(x, py + 3, WD[1], 'wood'); b.set(x, py + 4, WD[2], 'wood'); } // its shade on the logs
+    for (const x of [4, Math.round(w * 0.36), Math.round(w * 0.64), w - 6]) { b.rect(x, py + 3, 2, wh - 5, WD[5], 'wood'); b.rect(x + 1, py + 3, 1, wh - 5, WD[3], 'wood'); }
     // windows and the door (the kid's color)
     window4(b, 14, py + 8, 10, 9, false); window4(b, w - 26, py + 8, 10, 9, false);
     const dx = Math.round(w / 2 - 6);
@@ -558,8 +866,13 @@ function ranchF(px, X, Y, w, h, o) {
     b.rect(dx - 2, h + 4, 16, 2, WD[4], 'wood');
     // a horseshoe over the door, a rocking chair
     b.set(dx + 5, py + 4, '#9a9aa8', 'steel'); b.set(dx + 6, py + 4, '#9a9aa8', 'steel'); b.set(dx + 4, py + 3, '#9a9aa8', 'steel'); b.set(dx + 7, py + 3, '#9a9aa8', 'steel');
-    b.rect(w - 14, h - 6, 6, 1, WD[1], 'wood'); b.rect(w - 14, h - 12, 1, 7, WD[1], 'wood'); b.rect(w - 15, h - 1, 8, 1, WD[2], 'wood');
+    const cx = w - 17; const cy = h - 11;
+    b.rect(cx, cy, 1, 8, WD[1], 'wood'); b.rect(cx + 1, cy + 1, 2, 4, WD[5], 'wood'); b.rect(cx + 1, cy + 3, 6, 1, WD[2], 'wood');
+    b.rect(cx, cy + 6, 7, 1, WD[6], 'wood'); b.rect(cx, cy + 7, 7, 1, WD[2], 'wood'); b.rect(cx + 6, cy + 4, 1, 6, WD[1], 'wood'); b.rect(cx, cy + 8, 1, 2, WD[1], 'wood');
+    b.rect(cx - 1, cy + 10, 9, 1, WD[1], 'wood'); b.set(cx - 2, cy + 9, WD[1], 'wood'); b.set(cx + 8, cy + 9, WD[1], 'wood');
   });
+  // smoke from the chimney
+  for (const [dx, dy, r] of [[0, -9, 2], [3, -14, 2], [1, -19, 1], [4, -23, 1]]) for (let y = -r; y <= r; y += 1) for (let x = -r; x <= r; x += 1) if (x * x + y * y <= r * r + 0.5) px(X + w - 18 + dx + x, Y + dy + y, x + y < 0 ? 'rgba(255,255,255,0.8)' : 'rgba(236,226,220,0.7)');
 }
 
 /** A false-fronted building: a tall square face with a sign, a porch roof, a boardwalk. */
@@ -594,7 +907,8 @@ function frontF(px, X, Y, w, h, o) {
     // porch roof on posts
     const py = Math.round(h * 0.46);
     for (let x = -2; x < w + 2; x += 1) { b.set(x, py, GY[4], 'gray'); b.set(x, py + 1, GY[3], 'gray'); b.set(x, py + 2, GY[1], 'gray'); }
-    for (const x of [-1, Math.round(w / 3), Math.round((2 * w) / 3), w - 1]) b.rect(x, py + 3, 2, h - py + 1, WD[5], 'wood');
+    for (let x = 0; x < w; x += 1) { b.set(x, py + 3, mix(wall, INK, 0.42), 'wood'); b.set(x, py + 4, mix(wall, INK, 0.24), 'wood'); }
+    for (const x of [-1, Math.round(w / 3), Math.round((2 * w) / 3), w - 1]) { b.rect(x, py + 3, 2, h - py + 1, WD[5], 'wood'); b.rect(x + 1, py + 3, 1, h - py + 1, WD[3], 'wood'); }
     // big shop windows and the door (swinging doors at the music hall)
     window4(b, 6, py + 7, 12, 11, o.lit); window4(b, w - 18, py + 7, 12, 11, o.lit);
     const dx = Math.round(w / 2 - 6);
@@ -895,6 +1209,18 @@ function signpostF(px, X, Y) {
 }
 /** A rail fence round the corral. */
 function fenceF(px, x0, y0, w, h, gap) {
+  // the ground inside, trampled: churned darker dirt, hoof prints, wisps of straw
+  for (let y = y0 - 4; y < y0 + h - 1; y += 1) for (let x = x0 + 1; x < x0 + w - 1; x += 1) {
+    const ex = Math.min(x - x0, x0 + w - 1 - x, y - (y0 - 5), y0 + h - 1 - y);
+    const n = vnoise(x, y, 13, 71) * 0.7 + vnoise(x, y, 5, 72) * 0.3;
+    const k = Math.min(1, ex / 6) * (0.5 + n * 0.7);
+    if (k > 0.72 || bayer(x, y) < (k - 0.3) / 0.42) px(x, y, n < 0.36 ? GR[1] : n > 0.68 ? GR[3] : GR[2]);
+  }
+  const rnd = rng(x0 * 7 + y0);
+  for (let i = 0; i < 30; i += 1) {
+    const x = Math.round(x0 + 6 + rnd() * (w - 14)); const y = Math.round(y0 + rnd() * (h - 10));
+    if (rnd() < 0.62) { px(x, y, GR[0]); px(x + 1, y + 1, GR[0]); px(x + 2, y, GR[0]); } else { px(x, y, '#f6e0a0', 2, 1); px(x + 2, y + 1, '#d8b868', 2, 1); }
+  }
   const post = (x, y) => spr(px, x, y - 9, 3, 10, (b) => { b.rect(0, 0, 3, 10, WD[3], 'wood'); b.rect(0, 0, 1, 10, WD[5], 'wood'); b.rect(0, 0, 3, 1, WD[6], 'wood'); });
   const railH = (x, y, len) => { for (let k = 0; k < len; k += 1) { px(x + k, y - 7, WD[5]); px(x + k, y - 6, WD[2]); px(x + k, y - 3, WD[5]); px(x + k, y - 2, WD[2]); } };
   const railV = (x, y, len) => { for (let k = 0; k < len; k += 1) { px(x, y + k - 6, WD[4]); px(x + 1, y + k - 6, WD[2]); } };
@@ -906,40 +1232,240 @@ function fenceF(px, x0, y0, w, h, gap) {
   for (let x = x0; x <= x0 + w; x += 16) if (!gap || x - x0 <= gap[0] || x - x0 >= gap[1]) post(x - 1, y0 + h);
 }
 
-/** A horse standing: side view, bay or paint or gray or palomino; frame 1 lifts a front and a back hoof (trotting). */
-export function horseF(px, X, Y, coat = 'bay', dir = 1, frame = 0) {
-  const C = { bay: ['#3e1e1c', '#6e3424', '#9a5232', '#c07a4a'], paint: ['#4a2a24', '#8a5038', '#ece4d4', '#ffffff'], gray: ['#4a4a5a', '#7a7a8a', '#a8a8b4', '#d4d4dc'], palomino: ['#7a5020', '#b8843a', '#dcae5e', '#f4d494'] }[coat];
-  const mane = coat === 'palomino' ? '#f8f0dc' : coat === 'gray' ? '#3a3a48' : '#24161a';
-  const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i]; const [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
-  const NECK = [[12, 7], [16, 1.5], [19.5, 1.5], [19.5, 5], [17.5, 11], [14, 11]];
-  const HEAD = [[17, 0.5], [20, -0.5], [24.6, 5], [24.6, 7.2], [22.5, 8], [18.5, 5]];
-  shadow(px, X + 12, Y + 20, 11, 2, 0.25);
-  spr(px, X, Y + 2, 26, 19, (b) => {
-    const s = (x, y, c, t = 'horse') => b.set(dir > 0 ? x : 25 - x, y, c, t);
-    for (let y = -1; y < 19; y += 1) for (let x = 0; x < 26; x += 1) {
-      const cx = x + 0.5; const cy = y + 0.5;
-      const body = ((cx - 9.5) / 7) ** 2 + ((cy - 9) / 3.6) ** 2 <= 1;
-      const neck = inPoly(cx, cy, NECK); const head = inPoly(cx, cy, HEAD);
-      if (!body && !neck && !head) continue;
-      let c = cy < 7 ? C[3] : cy > 11 ? C[1] : C[2];
-      if (head) c = cx > 22 ? C[1] : cy < 3 ? C[3] : C[2];
-      if (coat === 'paint' && body && h2(x >> 1, y >> 1, 5) > 0.5) c = cy > 10 ? '#d8d0c0' : C[3];
-      s(x, y, c);
+// ---------- horses ----------
+// A horse is put together from hand-drawn parts (the barrel, three necks: head up, grazing,
+// stretched out at a gallop, three tails) and four legs drawn from their joints, so every gait
+// comes from the same drawing. It faces east in a 40 x 31 box; the hooves stand on row 28.
+// Letters: A B C D the coat from light to dark, M N the mane, U the muzzle, n the nostril,
+// E the eye, F a blaze down the nose (only some coats have one).
+
+export const HORSE = { w: 40, h: 31, ground: 28, mid: 17 };
+const H_TORSO = [
+  [11, 11, 'AAAA'],
+  [12, 10, 'BAAAAAAABBB'],
+  [13, 9, 'BAAABBBBBBBBBB'],
+  [14, 9, 'BBBBBBBBBBCBBBBB'],
+  [15, 9, 'CBBBBBCBBBCBBBBBB'],
+  [16, 9, 'CBBBBBCCCCCBBBBBCC'],
+  [17, 9, 'CBBBBBCCCCCBBBBCC'],
+  [18, 9, 'CBBBBCCCCCCBBBCC'],
+  [19, 15, 'DDDDD'],
+];
+const H_NECK = {
+  up: [
+    [2, 27, 'B'],
+    [3, 26, 'CBA'],
+    [4, 24, 'NMMBAM'],
+    [5, 23, 'NMBBBAAA'],
+    [6, 22, 'NMMBBBBEAA'],
+    [7, 21, 'NMBBBBBBBBAF'],
+    [8, 20, 'NMMBBBBCCCBBF'],
+    [9, 19, 'NMBBBBBCC'], [9, 29, 'CBBBF'],
+    [10, 19, 'NMMBBBCC'], [10, 31, 'CBUn'],
+    [11, 18, 'NMBBBBBCC'], [11, 31, 'CUUU'],
+    [12, 21, 'BBBBCC'], [12, 32, 'CU'],
+    [13, 23, 'BBCCC'],
+    [14, 25, 'BCC'],
+    [15, 26, 'CC'],
+  ],
+  // grazing: the neck slopes down, the nose at the ground
+  down: [
+    [11, 18, 'NM'],
+    [12, 21, 'NM'],
+    [13, 23, 'NMM'],
+    [14, 25, 'NMM'],
+    [15, 26, 'BNMM'],
+    [16, 27, 'BBNMM'],
+    [17, 26, 'CBBBNMM'],
+    [18, 25, 'CCBBBBNM'],
+    [19, 25, 'DCCBBBBNMM'],
+    [20, 26, 'DCCBBBBNMM'], [20, 36, 'B'],
+    [21, 27, 'DCCBBBBMMBA'],
+    [22, 29, 'DCCBBBAAA'],
+    [23, 31, 'CBBBBEA'],
+    [24, 30, 'CCBBBBAA'],
+    [25, 30, 'CCBBBBAF'],
+    [26, 31, 'CCBBBAF'],
+    [27, 32, 'CBBBAF'],
+    [28, 33, 'CBUUn'],
+    [29, 34, 'UUU'],
+  ],
+  // at a gallop: the neck stretched out, the ears back, the mane flying
+  run: [
+    [6, 28, 'CB'],
+    [7, 24, 'NNMMMBBA'],
+    [8, 22, 'NMMMMMBBBBAAA'],
+    [9, 20, 'NMMMMMBBBBBBEAAA'],
+    [10, 20, 'NMMMBBBBBBBCCBBBAF'],
+    [11, 19, 'NMMBBBBBBBC'], [11, 32, 'CBBBUn'],
+    [12, 21, 'BBBBBBCC'], [12, 34, 'CUUU'],
+    [13, 23, 'BBBCC'], [13, 35, 'CU'],
+    [14, 25, 'BCC'],
+    [15, 26, 'CC'],
+  ],
+};
+const H_TAIL = {
+  hang: [
+    [12, 8, 'MM'], [13, 7, 'NM'], [14, 6, 'NMM'], [15, 5, 'NMMM'], [16, 5, 'NMM'], [17, 4, 'NMMM'], [18, 4, 'NMMM'],
+    [19, 4, 'NMM'], [20, 4, 'NMM'], [21, 5, 'NM'], [22, 5, 'NMM'], [23, 6, 'MM'], [24, 7, 'M'],
+  ],
+  flow: [[12, 5, 'NMMM'], [13, 3, 'NMMMM'], [14, 2, 'NMMM'], [15, 1, 'NMMM'], [16, 1, 'NMM'], [17, 1, 'NMM'], [18, 1, 'NM'], [19, 2, 'M']],
+  fly: [[10, 0, 'NN'], [11, 1, 'NMMNNN'], [12, 2, 'NMMMMMM'], [13, 3, 'MMMMM'], [14, 2, 'MM']],
+};
+// Legs: nh near hind, fh far hind, nf near front, ff far front. Each is its joints [x, y, width]
+// from the body down to the fetlock, then the hoof [x, y, w, h]. dy lifts the body.
+const H_POSES = {
+  stand: {
+    neck: 'up', tail: 'hang',
+    nh: [[[11.5, 15, 5], [11, 18, 4], [10.5, 21, 3], [11, 22, 2], [11, 27, 2]], [10, 28, 3, 1]],
+    fh: [[[13, 16, 4], [12, 21, 3], [12, 22, 2], [12, 27, 2]], [11, 28, 3, 1]],
+    nf: [[[21.5, 16, 3], [21.5, 21, 3], [21, 22, 2], [21, 27, 2]], [20, 28, 3, 1]],
+    ff: [[[22.5, 16, 3], [22, 22, 2], [22, 27, 2]], [21, 28, 3, 1]],
+  },
+  trot1: {
+    neck: 'up', tail: 'flow',
+    nf: [[[21.5, 16, 3], [25, 19.5, 3], [25.5, 20.5, 2], [24.5, 24, 2]], [24, 25, 2, 2]],
+    ff: [[[22, 16, 3], [21, 22, 2], [20.5, 27, 2]], [19, 28, 3, 1]],
+    nh: [[[11.5, 15, 5], [9.5, 18, 4], [8, 21, 3], [8, 22, 2], [7, 27, 2]], [6, 28, 3, 1]],
+    fh: [[[13, 16, 4], [13.5, 21, 3], [14, 22, 2], [15, 26, 2]], [14, 27, 3, 1]],
+  },
+  trot2: {
+    neck: 'up', tail: 'flow', dy: -1,
+    nf: [[[21.5, 15, 3], [22, 21, 3], [22, 22, 2], [22, 27, 2]], [21, 28, 3, 1]],
+    ff: [[[22, 15, 3], [23, 20, 2], [21.5, 23, 2]], [20, 24, 2, 2]],
+    nh: [[[11.5, 14, 5], [11, 17, 4], [10, 20, 3], [10.5, 21, 2], [12, 25, 2]], [11, 26, 3, 1]],
+    fh: [[[13, 15, 4], [13, 21, 3], [13, 22, 2], [13.5, 27, 2]], [13, 28, 3, 1]],
+  },
+  trot3: {
+    neck: 'up', tail: 'flow',
+    nf: [[[21.5, 16, 3], [21, 21, 3], [20.5, 22, 2], [20, 27, 2]], [19, 28, 3, 1]],
+    ff: [[[22.5, 16, 3], [26, 20, 2], [25.5, 24, 2]], [25, 25, 2, 2]],
+    nh: [[[11.5, 15, 5], [12, 18, 4], [13, 21, 3], [13.5, 22, 2], [14.5, 26, 2]], [14, 27, 3, 1]],
+    fh: [[[12, 16, 4], [9.5, 21, 3], [9, 22, 2], [8, 27, 2]], [7, 28, 3, 1]],
+  },
+  trot4: {
+    neck: 'up', tail: 'flow', dy: -1,
+    nf: [[[21.5, 15, 3], [23, 19.5, 3], [23, 20.5, 2], [21.5, 23.5, 2]], [20, 24, 2, 2]],
+    ff: [[[22.5, 15, 3], [23, 22, 2], [23, 27, 2]], [22, 28, 3, 1]],
+    nh: [[[11.5, 14, 5], [11, 17, 4], [10.5, 21, 3], [11, 22, 2], [11, 27, 2]], [10, 28, 3, 1]],
+    fh: [[[13, 15, 4], [13.5, 20, 3], [13.5, 21, 2], [15, 25, 2]], [14, 26, 3, 1]],
+  },
+  gallop1: {
+    neck: 'run', tail: 'fly', dy: -1,
+    nf: [[[21.5, 15, 3], [24.5, 19, 3], [24.5, 20, 2], [21, 22.5, 2]], [19, 22, 2, 2]],
+    ff: [[[22.5, 15, 3], [26, 19.5, 2], [23, 22.5, 2]], [21, 23, 2, 2]],
+    nh: [[[11.5, 14, 5], [12.5, 17, 4], [12, 20.5, 3], [12.5, 21, 2], [16, 24.5, 2]], [16, 25, 3, 1]],
+    fh: [[[13.5, 15, 4], [14.5, 20, 3], [15, 21, 2], [18.5, 24, 2]], [18, 25, 3, 1]],
+  },
+  gallop2: {
+    neck: 'run', tail: 'fly',
+    nh: [[[11.5, 15, 5], [11, 18, 4], [10, 21, 3], [10.5, 22, 2], [11.5, 27, 2]], [11, 28, 3, 1]],
+    fh: [[[13, 16, 4], [13.5, 21, 3], [14, 22, 2], [15.5, 27, 2]], [15, 28, 3, 1]],
+    nf: [[[21.5, 16, 3], [26, 18.5, 3], [27, 19, 2], [30.5, 21, 2]], [31, 21, 2, 2]],
+    ff: [[[22.5, 16, 3], [26.5, 20.5, 2], [29.5, 23.5, 2]], [30, 24, 2, 2]],
+  },
+  gallop3: {
+    neck: 'run', tail: 'fly', dy: -1,
+    nh: [[[11, 14, 5], [8, 16.5, 4], [5.5, 19, 3], [5, 19.5, 2], [1.5, 21, 2]], [0, 21, 2, 2]],
+    fh: [[[12.5, 15, 4], [8.5, 19.5, 3], [8, 20, 2], [4.5, 22.5, 2]], [3, 23, 2, 2]],
+    nf: [[[21.5, 15, 3], [26.5, 17, 3], [27.5, 17.5, 2], [32, 19, 2]], [33, 19, 2, 2]],
+    ff: [[[22.5, 15, 3], [27, 19, 2], [31, 21.5, 2]], [32, 22, 2, 2]],
+  },
+  gallop4: {
+    neck: 'run', tail: 'fly',
+    nf: [[[21.5, 16, 3], [22.5, 21, 3], [22.5, 22, 2], [23.5, 27, 2]], [23, 28, 3, 1]],
+    ff: [[[22.5, 16, 3], [25, 21.5, 2], [26.5, 26, 2]], [26, 27, 3, 1]],
+    nh: [[[11, 15, 5], [8.5, 18, 4], [6, 20.5, 3], [5.5, 21, 2], [3, 19.5, 2]], [1, 18, 2, 2]],
+    fh: [[[12.5, 16, 4], [9, 20.5, 3], [8.5, 21, 2], [5, 22, 2]], [3, 22, 2, 2]],
+  },
+  graze: {
+    neck: 'down', tail: 'hang',
+    nh: [[[11.5, 15, 5], [11, 18, 4], [10.5, 21, 3], [11, 22, 2], [11, 27, 2]], [10, 28, 3, 1]],
+    fh: [[[13, 16, 4], [12, 21, 3], [12, 22, 2], [12, 27, 2]], [11, 28, 3, 1]],
+    nf: [[[21.5, 16, 3], [22.5, 21, 3], [22.5, 22, 2], [23, 27, 2]], [22, 28, 3, 1]],
+    ff: [[[22, 16, 3], [20.5, 22, 2], [20, 27, 2]], [19, 28, 3, 1]],
+  },
+};
+export const HORSE_POSES = Object.keys(H_POSES);
+const H_COATS = {
+  bay: { A: '#cc8a52', B: '#aa6038', C: '#84432c', D: '#562a26', M: '#2a1a22', N: '#4a2e34', U: '#4a2a2a', low: ['#6e3e2e', '#4a2a28', '#2e1c24'], hoof: ['#4a3a3e', '#1e1418'], edge: ['#6a3428', '#3a1c22'] },
+  paint: { A: '#c07a4c', B: '#9a5432', C: '#763a28', D: '#522622', M: '#f4ead8', N: '#ffffff', U: '#eab4a4', F: '#fff8ec', socks: 4, hoof: ['#6a5a56', '#3a2a2e'], edge: ['#6a3428', '#3a1c22'], patch: true },
+  palomino: { A: '#f8dc98', B: '#e4b868', C: '#c28e48', D: '#966430', M: '#f6ecd4', N: '#ffffff', U: '#c49066', F: '#fff6e0', socks: 2, hoof: ['#6a5040', '#4a3424'], edge: ['#96622e', '#6e4426'] },
+  black: { A: '#6a6478', B: '#46424e', C: '#2e2a36', D: '#1c1822', M: '#15121a', N: '#2e2a36', U: '#3a3440', F: '#fff8ec', socks: 1, hoof: ['#3a3640', '#16121a'], edge: ['#2a2632', '#120e16'] },
+  buckskin: { A: '#f2d08c', B: '#dcae66', C: '#b88848', D: '#8c6032', M: '#2a1a22', N: '#4a2e34', U: '#3e2828', low: ['#6a4630', '#463028', '#2e1c24'], hoof: ['#4a3a3e', '#1e1418'], edge: ['#8e5e30', '#5e3a26'] },
+  gray: { A: '#e6e6ee', B: '#c0c0cc', C: '#9494a8', D: '#66667e', M: '#4c4c60', N: '#70708a', U: '#5e5a6c', low: ['#9a9ab0', '#74748c', '#565670'], hoof: ['#4a4658', '#26222e'], edge: ['#6c6c84', '#3e3a50'], dapple: true },
+};
+export const HORSE_COATS = Object.keys(H_COATS);
+const H_WHITE = ['#fff8ec', '#f0e6d6', '#d4c8ba', '#a89c96'];
+
+/** A horse in a buffer: coat (bay, paint, palomino, gray) and pose (stand, graze, trot1..4, gallop1..4). */
+function horseBuf(coat, pose) {
+  const K = H_COATS[coat] || H_COATS.bay; const P = H_POSES[pose] || H_POSES.stand;
+  const b = new Buf(HORSE.w, HORSE.h, 2);
+  const dy = P.dy || 0;
+  // a paint's white patches (tobiano: over the withers and the croup), a gray's dapples
+  const white = (x, y) => K.patch && (inEll(x, y, 21.5, 11 + dy, 3.2, 6) || inEll(x, y, 12, 10.5 + dy, 3.4, 2.6) || inEll(x, y, 15.5, 14.5 + dy, 2.6, 1.7) || inEll(x, y, 14, 16 + dy, 1.6, 1.3));
+  const body = (ch, x, y) => {
+    if (white(x, y)) return [H_WHITE[{ A: 0, B: 1, C: 2, D: 3 }[ch]], 'white'];
+    if (K.dapple && ch === 'B' && h2(x >> 1, y >> 1, 77) > 0.62 && (x + y) % 2 === 0) return [K.A, 'coat'];
+    return [K[ch], 'coat'];
+  };
+  const stamp = (rows, oy) => rows.forEach(([y, x0, s]) => { for (let i = 0; i < s.length; i += 1) {
+    const ch = s[i]; const x = x0 + i; let c; let t = 'coat';
+    if (ch === '.') continue;
+    if ('ABCD'.includes(ch)) [c, t] = body(ch, x, y);
+    else if (ch === 'M' || ch === 'N') { c = K[ch]; t = 'mane'; }
+    else if (ch === 'F') { c = K.F || K.A; t = K.F ? 'white' : 'coat'; }
+    else if (ch === 'U') c = K.U;
+    else if (ch === 'E' || ch === 'n') { c = '#160c12'; t = 'dark'; }
+    b.set(x, y + oy, c, t);
+  } });
+  const limb = ([pts, hoof], far, sock) => {
+    const cell = (x, y, j, w, low, k) => {
+      let c; let t = 'coat';
+      if (far) c = low && K.low ? K.low[2] : K.D;
+      else if (low && K.low) c = j === w - 1 && w > 1 ? K.low[1] : K.low[0];
+      else c = j === w - 1 && w > 1 ? K.C : K.B;
+      if (!far && !low && white(x, y)) { c = j === w - 1 && w > 1 ? H_WHITE[2] : H_WHITE[1]; t = 'white'; }
+      if (sock && low && k) { c = far ? H_WHITE[3] : j === w - 1 && w > 1 ? H_WHITE[2] : H_WHITE[0]; t = 'white'; }
+      b.set(x, y, c, t);
+    };
+    for (let i = 1; i < pts.length; i += 1) {
+      const [x0, y0, w0] = pts[i - 1]; const [x1, y1, w1] = pts[i]; const low = i === pts.length - 1;
+      const steep = Math.abs(y1 - y0) >= Math.abs(x1 - x0);
+      const n = Math.max(1, Math.round(steep ? Math.abs(y1 - y0) : Math.abs(x1 - x0)));
+      for (let k = 0; k <= n; k += 1) {
+        const t = k / n; const cx = x0 + (x1 - x0) * t; const cy = y0 + (y1 - y0) * t; const w = Math.max(1, Math.round(w0 + (w1 - w0) * t - 0.01));
+        const sk = low && t > (K.socks === 4 ? 0.15 : 0.45);
+        if (steep) { const xs = Math.round(cx - w / 2); for (let j = 0; j < w; j += 1) cell(xs + j, Math.round(cy), j, w, low, sk); }
+        else { const ys = Math.round(cy - w / 2); for (let j = 0; j < w; j += 1) cell(Math.round(cx), ys + j, j, w, low, sk); }
+      }
     }
-    // mane down the neck's top, forelock, ears, eye, nostril
-    for (let k = 0; k <= 6; k += 1) { const x = Math.round(16 - k * 0.62); const y = Math.round(1.5 + k * 0.85); s(x, y, mane); s(x - 1, y + 1, mane); }
-    s(18, 0, mane); s(17, -1, C[1]); s(18, -2, C[1]); s(19, -1, C[2]);
-    s(20, 2, '#120a0e', 'dark'); s(24, 6, '#120a0e', 'dark');
-    // legs: two front, two back, dark hooves; trotting lifts a pair
-    const legs = [[4, 0, frame ? -1 : 0], [7, 0, 0], [14, 0, 0], [16, 0, frame ? -1 : 0]];
-    for (const [x, , lift] of legs) {
-      const y1 = lift ? 15 : 17;
-      for (let y = 12; y <= y1; y += 1) s(x + (lift && y > 14 ? 1 : 0), y, x === 7 || x === 16 ? C[2] : C[1]);
-      s(x + (lift ? 1 : 0), y1 + 1, '#1a1014', 'dark');
-    }
-    // tail: from the rump, falling
-    for (let k = 0; k < 8; k += 1) { s(2 - Math.round(k * 0.25), 7 + k, mane); if (k > 1 && k < 6) s(3 - Math.round(k * 0.25), 7 + k, mane); }
+    const [hx, hy, hw, hh] = hoof;
+    for (let yy = 0; yy < hh; yy += 1) for (let xx = 0; xx < hw; xx += 1) b.set(hx + xx, hy + yy, far ? K.hoof[1] : xx === hw - 1 ? K.hoof[1] : K.hoof[0], 'hoof');
+  };
+  const nSock = K.socks || 0;
+  limb(P.ff, true, nSock >= 4); limb(P.fh, true, nSock >= 3);
+  stamp(H_TAIL[P.tail], dy - 2);
+  stamp(H_TORSO, dy - 2);
+  limb(P.nh, false, nSock >= 1); limb(P.nf, false, nSock >= 2);
+  stamp(H_NECK[P.neck], dy - 2);
+  b.outline((tag, side) => {
+    const t = (tag || '').split(':')[0];
+    if (t === 'white') return side === 'bottom' || side === 'right' ? '#8a7a76' : '#b0a49c';
+    if (t === 'mane') return mix(K.M, INK, side === 'bottom' || side === 'right' ? 0.6 : 0.4);
+    if (t === 'hoof' || t === 'dark') return INK;
+    return side === 'bottom' ? mix(K.edge[1], INK, 0.4) : side === 'right' ? K.edge[1] : K.edge[0];
   });
+  return b;
+}
+
+/** A horse on the village: (X, Y) is the corner of its 40 x 31 box; dir -1 faces west. pose: a name, or 0 standing, 1.. the trot. */
+export function horseF(px, X, Y, coat = 'bay', dir = 1, pose = 'stand') {
+  const name = typeof pose === 'number' ? (HORSE_POSES[pose] || 'stand') : pose;
+  const b = horseBuf(coat, name);
+  shadow(px, X + (dir > 0 ? 17 : HORSE.w - 18), Y + HORSE.ground + 1, 11, 2, 0.24);
+  b.each((x, y) => { const c = b.get(x, y); if (c) px(X + (dir > 0 ? x : HORSE.w - 1 - x), Y + y, c); });
 }
 
 /** A hoodoo: a tall knobbly spire of striped rock with a cap stone balanced on top. */
@@ -961,10 +1487,16 @@ function hoodooF(px, X, Y, hgt = 26, seed = 0) {
 }
 /** A prairie dog mound: a ring of dug earth round a dark hole. */
 function moundF(px, X, Y) {
-  for (let y = -3; y <= 3; y += 1) for (let x = -5; x <= 5; x += 1) {
-    if (!inEll(X + x, Y + y, X + 0.5, Y + 0.5, 5.4, 3.4)) continue;
-    const hole = inEll(X + x, Y + y, X + 0.5, Y + 0.5, 1.8, 1.2);
-    px(X + x, Y + y, hole ? '#2a1418' : y < 0 ? S[6] : x > 2 ? S[2] : S[3]);
+  for (let y = -4; y <= 5; y += 1) for (let x = -9; x <= 9; x += 1) {
+    const e = ((x + 0.5) / 7.8) ** 2 + ((y + 0.5) / 3.9) ** 2;
+    if (e > 1) { if (e < 1.4 && y > 0 && x > -6 && bayer(X + x, Y + y) < 0.55) px(X + x, Y + y, 'rgba(60,24,40,0.2)'); continue; }
+    const hole = ((x + 0.5) / 3.3) ** 2 + ((y + 0.1) / 1.8) ** 2;
+    let c;
+    if (hole < 1) c = y < 0 ? '#1e0e14' : '#3c2024'; // the burrow
+    else if (hole < 2.1) c = y >= 0 ? '#fff0cc' : GR[3]; // its lip: the near side catches the light
+    else c = y < -1 ? GR[6] : x > 3 ? GR[2] : y > 2 ? GR[3] : GR[5];
+    if (hole >= 2.1 && h2(X + x, Y + y, 5) > 0.9) c = GR[1];
+    px(X + x, Y + y, c);
   }
 }
 
@@ -1051,15 +1583,16 @@ export function paintWest(canvas, L, opts = {}, lib = {}) {
     windmill: (p) => windmillF(px, p.x, p.y),
     barn: (p) => barnF(px, p.x, p.y),
     geyser: (p) => geyserConeF(px, p.x, p.y),
+    snag: (p) => snagF(px, p.x, p.y, p.x),
     orecart: (p) => oreCartF(px, p.x, p.y),
-    horse: (p) => horseF(px, p.x, p.y, p.coat, p.dir || 1),
+    horse: (p) => horseF(px, p.x, p.y, p.coat, p.dir || 1, p.pose || 'stand'),
     bison: (p) => bisonF(px, p.x, p.y, p.dir || 1),
     vulture: (p) => vultureF(px, p.x, p.y),
     hoodoo: (p) => hoodooF(px, p.x, p.y, p.h || 26, p.x),
     mound: (p) => moundF(px, p.x, p.y),
     corral: (p) => fenceF(px, p.x, p.y, p.w, p.h, p.gap),
   };
-  const BASE = { saguaro: 30, prickly: 11, sage: 8, rock: 6, deadtree: 34, skull: 6, wagon: 24, hay: 9, barrel: 10, trough: 12, lantern: 22, signpost: 20, depot: 48, watertower: 50, windmill: 51, barn: 54, geyser: 0, orecart: 11, horse: 18, bison: 16, vulture: 10, corral: 0, mound: 0 };
+  const BASE = { saguaro: 30, prickly: 11, sage: 8, rock: 6, deadtree: 34, skull: 6, wagon: 24, hay: 9, barrel: 10, trough: 12, lantern: 22, signpost: 20, depot: 48, watertower: 50, windmill: 51, barn: 54, geyser: 0, snag: 19, orecart: 11, horse: 28, bison: 16, vulture: 10, corral: 0, mound: 0 };
   const baseH = (p) => (p.kind === 'hoodoo' ? p.h || 26 : null);
   const draw = (p) => (DRAW[p.kind] ? DRAW[p.kind](p) : PROPS[p.kind]?.draw(px, p, rng(seed)));
   const baseOf = (p) => p.y + (baseH(p) ?? BASE[p.kind] ?? PROPS[p.kind]?.base ?? 0);

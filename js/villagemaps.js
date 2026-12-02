@@ -665,15 +665,20 @@ export const VILLAGE_MAPS = {
       p('trough', 286, 120), p('barrel', 296, 100), p('barrel', 286, 104), p('hay', 300, 180), p('lantern', 214, 124), p('lantern', 268, 124),
       p('saguaro', 8, 150), p('saguaro', 410, 74, { s: 1.2 }), p('sage', 140, 128, { r: 5 }), p('prickly', 260, 70), p('sage', 404, 100),
       // between the town and the gorge
-      p('deadtree', 300, 210), p('vulture', 310, 208), p('skull', 156, 232), p('saguaro', 96, 212, { s: 1.1 }), p('saguaro', 340, 210, { s: 0.9 }), p('prickly', 190, 228), p('rock', 270, 230), p('sage', 120, 230),
+      p('deadtree', 410, 198), p('vulture', 420, 196), p('skull', 156, 232), p('saguaro', 96, 212, { s: 1.1 }), p('saguaro', 340, 210, { s: 0.9 }), p('prickly', 190, 228), p('rock', 270, 230), p('sage', 120, 230),
       // the geyser basin, the open desert, the mine
-      p('geyser', 124, 402), p('rock', 182, 470, { r: 4 }), p('sage', 60, 384), p('saguaro', 196, 372, { s: 1.3 }),
+      p('geyser', 124, 402), p('snag', 62, 398), p('snag', 180, 416), p('snag', 104, 452), p('rock', 182, 470, { r: 4 }), p('sage', 60, 384), p('saguaro', 196, 372, { s: 1.3 }),
       p('hoodoo', 250, 368, { h: 30 }), p('hoodoo', 264, 380, { h: 22 }), p('hoodoo', 276, 388, { h: 16 }), p('saguaro', 270, 440, { s: 0.9 }), p('sage', 40, 420, { r: 7 }), p('sage', 196, 404, { r: 7 }), p('sage', 210, 546, { r: 6 }),
       p('hoodoo', 160, 524, { h: 24 }), p('hoodoo', 172, 534, { h: 14 }), p('mound', 196, 474), p('mound', 214, 490), p('mound', 186, 500), p('mound', 208, 508), p('rock', 112, 368, { r: 4 }), p('sage', 330, 540), p('rock', 196, 536, { r: 5 }), p('prickly', 160, 470),
       p('orecart', 262, 508), p('barrel', 336, 490), p('barrel', 344, 494), p('signpost', 252, 540), p('skull', 120, 466), p('sage', 300, 352), p('rock', 268, 352, { r: 4 }),
       // the south town
       p('barn', 300, 590), p('hay', 372, 640), p('hay', 380, 650), p('trough', 126, 662), p('lantern', 214, 600), p('lantern', 258, 664),
       p('saguaro', 404, 590, { s: 1.1 }), p('sage', 150, 590), p('prickly', 12, 670), p('barrel', 120, 640), p('wagon', 380, 674), p('rock', 270, 684, { r: 4 }),
+      // round the edges, to frame the map (all inside the borders, where nobody walks)
+      p('rock', 148, 688, { r: 6 }), p('sage', 164, 689, { r: 7 }), p('sage', 196, 690, { r: 5 }), p('rock', 302, 689, { r: 6 }), p('sage', 318, 688, { r: 6 }), p('prickly', 338, 686), p('sage', 22, 690, { r: 7 }), p('rock', 434, 652, { r: 5 }),
+      p('saguaro', 426, 504, { s: 1 }), p('rock', 436, 548, { r: 6 }), p('sage', 420, 552, { r: 6 }), p('prickly', 430, 590),
+      p('saguaro', 2, 398, { s: 0.9 }), p('rock', 8, 448, { r: 5 }), p('saguaro', 4, 546, { s: 1.1 }), p('sage', 18, 584, { r: 6 }), p('rock', 10, 264, { r: 6 }), p('sage', 20, 228, { r: 6 }), p('sage', 6, 204, { r: 5 }),
+      p('rock', 438, 216, { r: 5 }), p('sage', 432, 240, { r: 6 }), p('rock', 142, 271, { r: 4 }), p('sage', 426, 352, { r: 6 }), p('rock', 438, 340, { r: 5 }),
     ],
     shop: { x: 206, y: 122 },
     green: {
