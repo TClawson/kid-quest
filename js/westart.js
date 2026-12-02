@@ -190,11 +190,11 @@ const BANDS = [R[4], R[5], R[4], CR[2], R[3], R[4], R[5], CR[3], R[4], R[3]];
  */
 function mesaF(px, m, seed) {
   const { x0, x1, top, rim, base } = m;
-  const yT = (x) => top + 5 * vnoise(x, 0, 14, seed) + (x - x0 < 8 ? (8 - (x - x0)) * 1.1 : 0) + (x1 - x < 8 ? (8 - (x1 - x)) * 1.1 : 0);
-  const yR = (x) => rim + 3 * vnoise(x, 1, 9, seed + 1) - 1.5;
-  const yB = (x) => base + 2 * vnoise(x, 2, 7, seed + 2);
-  const cx0 = (y) => x0 + 3 * vnoise(0, y, 10, seed + 3) + (y > rim ? (y - rim) * -0.08 : 0);
-  const cx1 = (y) => x1 - 3 * vnoise(1, y, 10, seed + 4) + (y > rim ? (y - rim) * 0.08 : 0);
+  const yT = (x) => top + 9 * vnoise(x, 0, 22, seed) + 3 * vnoise(x, 0, 7, seed + 13) + (x - x0 < 8 ? (8 - (x - x0)) * 1.1 : 0) + (x1 - x < 8 ? (8 - (x1 - x)) * 1.1 : 0);
+  const yR = (x) => rim + 6 * vnoise(x, 1, 18, seed + 1) - 3 + 12 * Math.max(0, vnoise(x, 5, 46, seed + 21) - 0.55);
+  const yB = (x) => base + 2 * vnoise(x, 2, 7, seed + 2) + 6 * Math.max(0, vnoise(x, 5, 46, seed + 21) - 0.55);
+  const cx0 = (y) => x0 + 9 * vnoise(0, y, 16, seed + 3) - 4 + (y > rim ? (y - rim) * -0.08 : 0);
+  const cx1 = (y) => x1 - 9 * vnoise(1, y, 16, seed + 4) + 4 + (y > rim ? (y - rim) * 0.08 : 0);
   for (let x = Math.floor(x0 - 8); x <= x1 + 8; x += 1) {
     for (let y = Math.floor(top - 2); y <= base + 10; y += 1) {
       const l = cx0(y); const r = cx1(y);
@@ -306,6 +306,22 @@ function gorgeF(px, L, seed) {
 // ---------- the railway ----------
 
 /** The track's middle line, a loop with round corners (smooth enough for the rails). */
+/** A smooth curve through points (Catmull-Rom), closed into a loop or open; n steps per span. */
+export function smoothPts(P, closed = false, n = 8) {
+  const out = []; const N = P.length;
+  const g = (i) => (closed ? P[(i + N) % N] : P[Math.max(0, Math.min(N - 1, i))]);
+  const spans = closed ? N : N - 1;
+  for (let i = 0; i < spans; i += 1) {
+    const [p0, p1, p2, p3] = [g(i - 1), g(i), g(i + 1), g(i + 2)];
+    for (let k = 0; k < n; k += 1) {
+      const t = k / n; const t2 = t * t; const t3 = t2 * t;
+      out.push([0, 1].map((j) => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3)));
+    }
+  }
+  out.push(closed ? out[0] : P[N - 1]);
+  return out;
+}
+
 export function railLoop(box, r) {
   const { x0, y0, x1, y1 } = box;
   const pts = [];
@@ -730,8 +746,8 @@ function portalF(px, X, Y, w, h, kind) {
       // a sign over the hole, a lantern on a nail
       // a crooked MINE sign
       const sx = w / 2 - 10;
-      for (let yy = -9; yy < -1; yy += 1) for (let xx = 0; xx < 21; xx += 1) b.set(sx + xx, yy + Math.round(xx * 0.08), yy === -9 ? WD[6] : WD[4], 'wood');
-      const L5 = { M: ['1.1', '111', '1.1', '1.1', '1.1'], I: ['1', '1', '1', '1', '1'], N: ['1.1', '111', '111', '1.1', '1.1'], E: ['111', '1..', '11.', '1..', '111'] };
+      for (let yy = -9; yy < -1; yy += 1) for (let xx = -1; xx < 22; xx += 1) b.set(sx + xx, yy + Math.round(xx * 0.08), yy === -9 ? WD[6] : WD[4], 'wood');
+      const L5 = { M: ['1...1', '11.11', '1.1.1', '1...1', '1...1'], I: ['1', '1', '1', '1', '1'], N: ['1..1', '11.1', '1.11', '1..1', '1..1'], E: ['111', '1..', '11.', '1..', '111'] };
       let lx = sx + 2;
       for (const ch of 'MINE') { const g = L5[ch]; g.forEach((row, ry) => [...row].forEach((c, rx) => { if (c === '1') b.set(lx + rx, -8 + ry + Math.round((lx + rx - sx) * 0.08), '#3a2026', 'dark'); })); lx += g[0].length + 1; }
       b.rect(w - 2, 10, 4, 5, '#f6c84a', 'gold'); b.rect(w - 1, 11, 2, 3, '#fff4b0', 'gold'); b.set(w - 1, 9, ST[2], 'steel');

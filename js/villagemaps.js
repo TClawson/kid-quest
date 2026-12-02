@@ -15,7 +15,7 @@
 //   morning and after school; labels: the "Morning quests" signs.
 
 import { PROPS, waterDepth } from './villageprops.js';
-import { gorgeAt, railLoop } from './westart.js';
+import { gorgeAt, railLoop, smoothPts } from './westart.js';
 import { OAK } from './oakart.js';
 import { WRECK } from './wreckart.js';
 import { GALLEON } from './galleonart.js';
@@ -641,7 +641,7 @@ export const VILLAGE_MAPS = {
     ],
     water: [],
     gorge: { pts: [[104, 300], [170, 296], [240, 306], [320, 300], [460, 294]], hw: [[104, 3], [150, 17], [220, 31], [320, 37], [460, 40]] },
-    rail: { box: { x0: 34, y0: 208, x1: 380, y1: 566 }, r: 30 },
+    rail: { pts: [[120, 212], [200, 208], [270, 208], [334, 214], [372, 238], [380, 280], [380, 340], [380, 420], [381, 488], [370, 540], [330, 568], [262, 578], [196, 564], [126, 574], [64, 556], [34, 504], [46, 440], [30, 370], [40, 300], [64, 240]] },
     trestle: 380,
     mesas: [
       { x0: 290, x1: 456, top: 372, rim: 412, base: 486, holes: [{ kind: 'north', x: 366, y: 371, w: 28, h: 12 }, { kind: 'tunnel', x: 366, y: 456, w: 28, h: 30 }, { kind: 'mine', x: 300, y: 452, w: 30, h: 34 }] },
@@ -653,10 +653,12 @@ export const VILLAGE_MAPS = {
     cartRails: [[315, 488], [306, 504], [286, 518], [258, 524]],
     crossings: [{ box: [229, 264, 15, 82], dir: 'v', kind: 'rope' }],
     paths: [
-      [[86, 124], [86, 140], [236, 140]], [[350, 118], [350, 140], [236, 140]], [[236, 140], [236, 266]],
-      [[236, 344], [236, 676], [72, 676], [72, 668]], [[236, 432], [176, 432]], [[236, 520], [296, 520], [312, 498]], [[236, 640], [330, 640], [330, 658]],
-    ],
-    plazas: [[236, 140, 16], [236, 432, 13], [236, 614, 16]],
+      [[86, 124], [98, 142], [150, 148], [200, 136], [236, 140]], [[350, 118], [334, 138], [290, 148], [236, 140]],
+      [[236, 140], [228, 178], [242, 226], [236, 266]],
+      [[236, 344], [228, 384], [240, 432], [226, 478], [238, 520], [230, 566], [244, 610], [232, 644], [180, 664], [112, 678], [72, 670]],
+      [[240, 432], [204, 424], [176, 436]], [[238, 520], [274, 528], [298, 516], [312, 498]], [[244, 610], [288, 626], [326, 636], [330, 658]],
+    ].map((q) => smoothPts(q, false, 6)),
+    plazas: [[236, 140, 16], [240, 432, 13], [244, 612, 16]],
     props: [
       p('depot', 150, 150), p('watertower', 258, 146), p('windmill', 112, 134), p('stall', 188, 98),
       p('corral', 320, 134, { w: 96, h: 58, gap: [36, 56] }),
@@ -840,7 +842,7 @@ export function villageLayout(theme) {
     peaks: spec.peaks,
     islets: spec.islets,
     zones: spec.zones, gorge: spec.gorge, trestle: spec.trestle, mesas: spec.mesas, buttes: spec.buttes, hot: spec.hot, cartRails: spec.cartRails,
-    rail: spec.rail ? railLoop(spec.rail.box, spec.rail.r) : null,
+    rail: spec.rail ? (spec.rail.pts ? smoothPts(spec.rail.pts, true, 10) : railLoop(spec.rail.box, spec.rail.r)) : null,
     ownSeasons: Boolean(spec.ownSeasons),
     life: spec.life || {},
     landmark: lm,

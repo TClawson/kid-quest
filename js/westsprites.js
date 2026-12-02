@@ -292,4 +292,47 @@ export function prairieDog() {
 export function horseSprite(coat, frame = 0) {
   return sheet(32, 28, (px) => horseF(px, 4, 4 - (frame ? 1 : 0), coat, 1));
 }
+/** A dairy cow, facing east: black and white patches, pink nose, a bell. */
+export function cow(frame = 0) {
+  return sheet(32, 26, (px) => spr(px, 4, 4, 24, 18, (b) => {
+    const s2 = (x, y, c, t = 'white') => b.set(x, y, c, t);
+    for (let y = 4; y < 12; y += 1) for (let x = 2; x < 18; x += 1) if (inEll(x, y, 10, 8, 8.5, 4.5)) s2(x, y, h2(x >> 2, y >> 2, 11) > 0.55 ? '#2a2430' : y < 6 ? '#ffffff' : '#ece6e0', h2(x >> 2, y >> 2, 11) > 0.55 ? 'dark' : 'white');
+    for (let y = 2; y < 10; y += 1) for (let x = 17; x < 24; x += 1) if (inEll(x, y, 20.5, 6, 3.6, 4)) s2(x, y, '#ffffff');
+    b.rect(20, 7, 4, 3, '#f4a8b0', 'red'); s2(21, 4, '#1a1010', 'dark'); s2(17, 2, '#2a2430', 'dark'); s2(23, 2, '#2a2430', 'dark'); s2(18, 1, '#e8dcc4', 'bone'); s2(22, 1, '#e8dcc4', 'bone');
+    s2(18, 11, '#e0b040', 'gold');
+    const L = frame ? [[5, 1], [8, -1], [14, 1], [16, -1]] : [[5, 0], [8, 0], [14, 0], [16, 0]];
+    for (const [x, d] of L) for (let y = 11; y < 17; y += 1) s2(x + (y > 14 ? d : 0), y, y > 15 ? '#3a2a2a' : '#ece6e0', y > 15 ? 'dark' : 'white');
+    s2(2, 6, '#ece6e0'); s2(1, 7, '#ece6e0'); s2(1, 8, '#2a2430', 'dark');
+  }));
+}
+/** The roadrunner, facing east, legs a blur when it runs. */
+export function roadrunner(frame = 0) {
+  return sheet(26, 20, (px) => spr(px, 3, 3, 20, 14, (b) => {
+    const s2 = (x, y, c, t = 'horse') => b.set(x, y, c, t);
+    for (let y = 4; y < 9; y += 1) for (let x = 3; x < 13; x += 1) if (inEll(x, y, 8, 6.5, 5, 2.6)) s2(x, y, (x + y) % 3 ? '#6a5a4a' : '#ece0c8');
+    for (let k = 0; k < 7; k += 1) s2(2 - Math.round(k * 0.4), 5 - k, k % 2 ? '#3a3040' : '#5a4a3a'); // the long tail, up
+    for (let y = 1; y < 6; y += 1) s2(13 + Math.round((5 - y) * 0.3), y, '#6a5a4a');
+    b.rect(13, 0, 4, 3, '#5a4a3a', 'horse'); s2(15, 1, '#ffffff', 'white'); s2(16, 1, '#1a1010', 'dark'); b.rect(17, 1, 4, 1, '#3a3040', 'dark');
+    s2(12, -1, '#3a3a6a', 'dark'); s2(13, -2, '#3a3a6a', 'dark'); s2(14, -1, '#e85a3a', 'red');
+    if (frame) for (let a = 0; a < 10; a += 1) s2(6 + Math.round(Math.cos(a) * 3), 11 + Math.round(Math.sin(a) * 2), '#4a4050', 'dark');
+    else { for (let y = 9; y < 13; y += 1) { s2(7 - (y - 9), y, '#4a4050', 'dark'); s2(9 + (y - 9), y, '#4a4050', 'dark'); } }
+  }));
+}
+/** The coyote, facing east: scruffy, big ears; frame 0/1 run, 2 sits panting with its tongue out. */
+export function coyote(frame = 0) {
+  return sheet(32, 24, (px) => spr(px, 4, 4, 24, 16, (b) => {
+    const s2 = (x, y, c, t = 'horse') => b.set(x, y, c, t);
+    const fur = ['#5a4436', '#8a6a4e', '#b08a62', '#d8b88a'];
+    const sit = frame === 2;
+    for (let y = 4; y < 11; y += 1) for (let x = 3; x < 17; x += 1) if (inEll(x, y, 10, sit ? 8 : 7.5, sit ? 5 : 7, sit ? 4 : 3)) s2(x + (sit ? 2 : 0), y, y < 6 ? fur[2] : y > 9 ? fur[0] : fur[1]);
+    const hx = sit ? 18 : 18; const hy = sit ? 3 : 5;
+    for (let y = -2; y <= 2; y += 1) for (let x = -2; x <= 4; x += 1) if (inEll(hx + x, hy + y, hx + 1, hy + 0.5, 3.4 - (x > 1 ? 1 : 0), 2.4)) s2(hx + x, hy + y, y < 0 ? fur[2] : fur[1]);
+    s2(hx - 1, hy - 3, fur[1]); s2(hx - 1, hy - 4, fur[0]); s2(hx + 1, hy - 3, fur[1]); s2(hx + 1, hy - 4, fur[0]); // ears
+    s2(hx + 1, hy - 1, '#1a1010', 'dark'); s2(hx + 5, hy, '#1a1010', 'dark'); s2(hx + 3, hy + 1, fur[3]);
+    if (sit) { s2(hx + 3, hy + 2, '#f07a8a', 'red'); s2(hx + 3, hy + 3, '#f07a8a', 'red'); }
+    for (let k = 0; k < 6; k += 1) s2(3 - k, (sit ? 11 : 6) + (k > 2 ? 1 : 0), k > 3 ? '#3a2a2a' : fur[1]); // tail
+    const legs = sit ? [[8, 0], [14, 0]] : frame ? [[5, 2], [8, -2], [13, 2], [15, -2]] : [[5, -2], [8, 2], [13, -2], [15, 2]];
+    for (const [x, d] of legs) for (let y = 10; y < 15; y += 1) s2(x + Math.round(((y - 10) / 4) * d) + (sit ? 2 : 0), y, fur[0]);
+  }));
+}
 export { horseF };
