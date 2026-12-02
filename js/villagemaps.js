@@ -663,9 +663,9 @@ export const VILLAGE_MAPS = {
       p('depot', 150, 150), p('watertower', 258, 146), p('windmill', 112, 134), p('stall', 188, 98),
       p('corral', 320, 134, { w: 96, h: 58, gap: [36, 56] }),
       p('trough', 286, 120), p('barrel', 296, 100), p('barrel', 286, 104), p('hay', 300, 180), p('lantern', 214, 124), p('lantern', 268, 124),
-      p('wagon', 200, 220), p('saguaro', 8, 150), p('saguaro', 410, 74, { s: 1.2 }), p('sage', 140, 128, { r: 5 }), p('prickly', 260, 70), p('sage', 404, 100),
+      p('saguaro', 8, 150), p('saguaro', 410, 74, { s: 1.2 }), p('sage', 140, 128, { r: 5 }), p('prickly', 260, 70), p('sage', 404, 100),
       // between the town and the gorge
-      p('deadtree', 300, 216), p('vulture', 310, 214), p('skull', 156, 246), p('saguaro', 96, 226, { s: 1.1 }), p('saguaro', 352, 226, { s: 0.9 }), p('prickly', 190, 252), p('rock', 270, 252), p('sage', 120, 260), p('sage', 380, 236),
+      p('deadtree', 300, 210), p('vulture', 310, 208), p('skull', 156, 232), p('saguaro', 96, 212, { s: 1.1 }), p('saguaro', 340, 210, { s: 0.9 }), p('prickly', 190, 228), p('rock', 270, 230), p('sage', 120, 230),
       // the geyser basin, the open desert, the mine
       p('geyser', 124, 402), p('rock', 182, 470, { r: 4 }), p('sage', 60, 384), p('saguaro', 196, 372, { s: 1.3 }),
       p('hoodoo', 250, 368, { h: 30 }), p('hoodoo', 264, 380, { h: 22 }), p('hoodoo', 276, 388, { h: 16 }), p('saguaro', 270, 440, { s: 0.9 }), p('sage', 40, 420, { r: 7 }), p('sage', 196, 404, { r: 7 }), p('sage', 210, 546, { r: 6 }),

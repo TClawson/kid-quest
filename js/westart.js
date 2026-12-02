@@ -190,9 +190,9 @@ const BANDS = [R[4], R[5], R[4], CR[2], R[3], R[4], R[5], CR[3], R[4], R[3]];
  */
 function mesaF(px, m, seed) {
   const { x0, x1, top, rim, base } = m;
-  const yT = (x) => top + 9 * vnoise(x, 0, 22, seed) + 3 * vnoise(x, 0, 7, seed + 13) + (x - x0 < 8 ? (8 - (x - x0)) * 1.1 : 0) + (x1 - x < 8 ? (8 - (x1 - x)) * 1.1 : 0);
-  const yR = (x) => rim + 6 * vnoise(x, 1, 18, seed + 1) - 3 + 12 * Math.max(0, vnoise(x, 5, 46, seed + 21) - 0.55);
-  const yB = (x) => base + 2 * vnoise(x, 2, 7, seed + 2) + 6 * Math.max(0, vnoise(x, 5, 46, seed + 21) - 0.55);
+  const yT = (x) => top + 2 * vnoise(x, 0, 30, seed) + 0.8 * vnoise(x, 0, 9, seed + 13) + (x - x0 < 8 ? (8 - (x - x0)) * 1.1 : 0) + (x1 - x < 8 ? (8 - (x1 - x)) * 1.1 : 0);
+  const yR = (x) => rim + 1.6 * vnoise(x, 1, 24, seed + 1) - 0.8;
+  const yB = (x) => base + 2 * vnoise(x, 2, 7, seed + 2);
   const cx0 = (y) => x0 + 9 * vnoise(0, y, 16, seed + 3) - 4 + (y > rim ? (y - rim) * -0.08 : 0);
   const cx1 = (y) => x1 - 9 * vnoise(1, y, 16, seed + 4) + 4 + (y > rim ? (y - rim) * 0.08 : 0);
   for (let x = Math.floor(x0 - 8); x <= x1 + 8; x += 1) {
@@ -906,26 +906,39 @@ function fenceF(px, x0, y0, w, h, gap) {
   for (let x = x0; x <= x0 + w; x += 16) if (!gap || x - x0 <= gap[0] || x - x0 >= gap[1]) post(x - 1, y0 + h);
 }
 
-/** A horse standing: side view, chestnut or paint or gray. */
-export function horseF(px, X, Y, coat = 'bay', dir = 1) {
-  const C = { bay: ['#4a2420', '#7a3a28', '#a4583a', '#c47a50'], paint: ['#4a2a24', '#8a5038', '#f4ecdc', '#ffffff'], gray: ['#4a4a5a', '#7a7a8a', '#a8a8b4', '#d4d4dc'], palomino: ['#7a5020', '#c08a3a', '#e8b860', '#f8dc98'] }[coat];
-  const mane = coat === 'palomino' ? '#f8f0dc' : coat === 'gray' ? '#3a3a48' : '#2a1a1e';
-  shadow(px, X + 11, Y + 18, 11, 2, 0.25);
-  spr(px, X, Y, 24, 19, (b) => {
-    const s = (x, y, c, t = 'horse') => b.set(dir > 0 ? x : 23 - x, y, c, t);
-    // body
-    for (let y = 6; y < 13; y += 1) for (let x = 4; x < 18; x += 1) if (inEll(x, y, 11, 9.5, 7.5, 4)) s(x, y, y < 8 ? C[3] : y > 11 ? C[1] : C[2]);
-    if (coat === 'paint') for (let y = 7; y < 12; y += 1) for (let x = 6; x < 13; x += 1) if (h2(x >> 1, y >> 1, 5) > 0.45) s(x, y, C[3]);
-    // neck and head
-    for (let k = 0; k < 6; k += 1) for (let w = 0; w < 4; w += 1) s(16 + Math.round(k * 0.6) + w, 7 - k, k < 2 ? C[2] : C[3]);
-    for (let y = 1; y < 6; y += 1) for (let x = 19; x < 24; x += 1) if (!(y > 3 && x < 20)) s(x, y, y < 3 ? C[3] : C[2]);
-    s(23, 4, C[0]); s(21, 2, '#1a1014', 'dark'); s(19, 0, C[2]); s(20, 0, C[1]);
-    for (let k = 0; k < 6; k += 1) s(17 + Math.round(k * 0.6), 6 - k, mane);
-    // legs
-    for (let y = 12; y < 18; y += 1) { s(6, y, C[1]); s(8, y, C[2]); s(14, y, C[1]); s(16, y, C[2]); }
-    for (const x of [6, 8, 14, 16]) s(x, 18, '#2a1a1e', 'dark');
-    // tail
-    for (let k = 0; k < 7; k += 1) s(3 - Math.round(k * 0.3), 7 + k, mane);
+/** A horse standing: side view, bay or paint or gray or palomino; frame 1 lifts a front and a back hoof (trotting). */
+export function horseF(px, X, Y, coat = 'bay', dir = 1, frame = 0) {
+  const C = { bay: ['#3e1e1c', '#6e3424', '#9a5232', '#c07a4a'], paint: ['#4a2a24', '#8a5038', '#ece4d4', '#ffffff'], gray: ['#4a4a5a', '#7a7a8a', '#a8a8b4', '#d4d4dc'], palomino: ['#7a5020', '#b8843a', '#dcae5e', '#f4d494'] }[coat];
+  const mane = coat === 'palomino' ? '#f8f0dc' : coat === 'gray' ? '#3a3a48' : '#24161a';
+  const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i]; const [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
+  const NECK = [[12, 7], [16, 1.5], [19.5, 1.5], [19.5, 5], [17.5, 11], [14, 11]];
+  const HEAD = [[17, 0.5], [20, -0.5], [24.6, 5], [24.6, 7.2], [22.5, 8], [18.5, 5]];
+  shadow(px, X + 12, Y + 20, 11, 2, 0.25);
+  spr(px, X, Y + 2, 26, 19, (b) => {
+    const s = (x, y, c, t = 'horse') => b.set(dir > 0 ? x : 25 - x, y, c, t);
+    for (let y = -1; y < 19; y += 1) for (let x = 0; x < 26; x += 1) {
+      const cx = x + 0.5; const cy = y + 0.5;
+      const body = ((cx - 9.5) / 7) ** 2 + ((cy - 9) / 3.6) ** 2 <= 1;
+      const neck = inPoly(cx, cy, NECK); const head = inPoly(cx, cy, HEAD);
+      if (!body && !neck && !head) continue;
+      let c = cy < 7 ? C[3] : cy > 11 ? C[1] : C[2];
+      if (head) c = cx > 22 ? C[1] : cy < 3 ? C[3] : C[2];
+      if (coat === 'paint' && body && h2(x >> 1, y >> 1, 5) > 0.5) c = cy > 10 ? '#d8d0c0' : C[3];
+      s(x, y, c);
+    }
+    // mane down the neck's top, forelock, ears, eye, nostril
+    for (let k = 0; k <= 6; k += 1) { const x = Math.round(16 - k * 0.62); const y = Math.round(1.5 + k * 0.85); s(x, y, mane); s(x - 1, y + 1, mane); }
+    s(18, 0, mane); s(17, -1, C[1]); s(18, -2, C[1]); s(19, -1, C[2]);
+    s(20, 2, '#120a0e', 'dark'); s(24, 6, '#120a0e', 'dark');
+    // legs: two front, two back, dark hooves; trotting lifts a pair
+    const legs = [[4, 0, frame ? -1 : 0], [7, 0, 0], [14, 0, 0], [16, 0, frame ? -1 : 0]];
+    for (const [x, , lift] of legs) {
+      const y1 = lift ? 15 : 17;
+      for (let y = 12; y <= y1; y += 1) s(x + (lift && y > 14 ? 1 : 0), y, x === 7 || x === 16 ? C[2] : C[1]);
+      s(x + (lift ? 1 : 0), y1 + 1, '#1a1014', 'dark');
+    }
+    // tail: from the rump, falling
+    for (let k = 0; k < 8; k += 1) { s(2 - Math.round(k * 0.25), 7 + k, mane); if (k > 1 && k < 6) s(3 - Math.round(k * 0.25), 7 + k, mane); }
   });
 }
 

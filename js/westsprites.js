@@ -290,7 +290,7 @@ export function prairieDog() {
   }));
 }
 export function horseSprite(coat, frame = 0) {
-  return sheet(32, 28, (px) => horseF(px, 4, 4 - (frame ? 1 : 0), coat, 1));
+  return sheet(32, 28, (px) => horseF(px, 3, 4 - (frame ? 1 : 0), coat, 1, frame));
 }
 /** A dairy cow, facing east: black and white patches, pink nose, a bell. */
 export function cow(frame = 0) {
