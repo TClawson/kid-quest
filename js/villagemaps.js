@@ -644,7 +644,7 @@ export const VILLAGE_MAPS = {
     rail: { pts: [[120, 212], [200, 208], [270, 208], [334, 214], [372, 238], [380, 280], [380, 340], [380, 420], [381, 488], [370, 540], [330, 568], [262, 578], [196, 564], [126, 574], [64, 556], [34, 504], [46, 440], [30, 370], [40, 300], [64, 240]] },
     trestle: 380,
     mesas: [
-      { x0: 290, x1: 456, top: 372, rim: 412, base: 486, holes: [{ kind: 'north', x: 366, y: 371, w: 28, h: 12 }, { kind: 'tunnel', x: 366, y: 456, w: 28, h: 30 }, { kind: 'mine', x: 300, y: 452, w: 30, h: 34 }] },
+      { x0: 290, x1: 456, top: 372, rim: 412, base: 486, holes: [{ kind: 'tunnel', x: 366, y: 456, w: 28, h: 30 }, { kind: 'mine', x: 300, y: 452, w: 30, h: 34 }] },
       { x0: 54, x1: 150, top: 482, rim: 504, base: 542 },
     ],
     zones: [{ kind: 'salt', x: 124, y: 424, rx: 74, ry: 40 }, { kind: 'red', x: 262, y: 388, rx: 34, ry: 20 }],
@@ -668,7 +668,7 @@ export const VILLAGE_MAPS = {
       p('deadtree', 410, 198), p('vulture', 420, 196), p('skull', 156, 232), p('saguaro', 96, 212, { s: 1.1 }), p('saguaro', 340, 210, { s: 0.9 }), p('prickly', 190, 228), p('rock', 270, 230), p('sage', 120, 230),
       // the geyser basin, the open desert, the mine
       p('geyser', 124, 402), p('snag', 62, 398), p('snag', 180, 416), p('snag', 104, 452), p('rock', 182, 470, { r: 4 }), p('sage', 60, 384), p('saguaro', 196, 372, { s: 1.3 }),
-      p('hoodoo', 250, 368, { h: 30 }), p('hoodoo', 264, 380, { h: 22 }), p('hoodoo', 276, 388, { h: 16 }), p('saguaro', 270, 440, { s: 0.9 }), p('sage', 40, 420, { r: 7 }), p('sage', 196, 404, { r: 7 }), p('sage', 210, 546, { r: 6 }),
+      p('hoodoo', 250, 368, { h: 30 }), p('hoodoo', 264, 380, { h: 22 }), p('hoodoo', 276, 388, { h: 16 }), p('saguaro', 270, 440, { s: 0.9 }), p('sage', 196, 404, { r: 7 }), p('sage', 222, 534, { r: 6 }),
       p('hoodoo', 160, 524, { h: 24 }), p('hoodoo', 172, 534, { h: 14 }), p('mound', 196, 474), p('mound', 214, 490), p('mound', 186, 500), p('mound', 208, 508), p('rock', 112, 368, { r: 4 }), p('sage', 330, 540), p('rock', 196, 536, { r: 5 }), p('prickly', 160, 470),
       p('orecart', 262, 508), p('barrel', 336, 490), p('barrel', 344, 494), p('signpost', 252, 540), p('skull', 120, 466), p('sage', 300, 352), p('rock', 268, 352, { r: 4 }),
       // the south town
