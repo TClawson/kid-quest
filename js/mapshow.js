@@ -837,6 +837,158 @@ SHOWS['bg-fjord'] = {
   },
 };
 
+// The Wild West: the sun sets right through the red rock arch and lights the desert orange, the
+// stars come out, coyotes pop up all over and howl (AWOOO!), the canyon howls back, and the
+// buddy rides a giant tumbleweed across the desert, howling along. Then the night lifts.
+const DUSK = [[255, 196, 110], [250, 140, 90], [214, 90, 120], [120, 60, 140], [40, 30, 90]]; // from the horizon up
+const HOWL_GLYPH = { A: ['.#.', '#.#', '###', '#.#', '#.#'], W: ['#...#', '#...#', '#.#.#', '#.#.#', '.#.#.'], O: ['.#.', '#.#', '#.#', '#.#', '.#.'], '!': ['#', '#', '#', '.', '#'] };
+/** A word in a little 3 x 5 alphabet, each letter bobbing, outlined in ink (or not, for the echo). */
+function howlWord(ctx, text, X, Y, n, color, ink, t, size = 1) {
+  let x = X;
+  [...text].forEach((ch, i) => {
+    const g = HOWL_GLYPH[ch];
+    if (!g) { x += 4 * size; return; }
+    if (i < n) {
+      const y = Y + Math.round(Math.sin(t * 7 + i * 1.1) * size);
+      const put = (dx, dy, c) => { ctx.fillStyle = c; g.forEach((row, ry) => { for (let rx = 0; rx < row.length; rx += 1) if (row[rx] === '#') ctx.fillRect(Math.round(x + rx * size + dx), Math.round(y + ry * size + dy), size, size); }); };
+      if (ink) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) put(dx, dy, ink);
+      put(0, 0, color);
+    }
+    x += (g[0].length + 1) * size;
+  });
+}
+const COYOTE_HOWL = outlined([
+  '.........N...',
+  '........HC...',
+  '...D...HHO...',
+  '..DHD.HHCO...',
+  '..DHHHHHC....',
+  '...HHEHH.....',
+  '....HHHH.....',
+  '....LLHC.....',
+  '...LLLCC.....',
+  '..MLLLCC.....',
+  '.MMLLLCC.....',
+  'MMMLLMCC.....',
+  'KMMMMLLMCM...',
+  '.DDDMDDMDD...',
+]);
+const COYOTE_PAL = { D: '#5a4436', M: '#8a6a4e', L: '#b08a62', H: '#d2ac7c', C: '#f4e2bc', E: '#1a1010', N: '#1a1010', O: '#5a2a30', K: '#2e2224' };
+// the coyotes of the show: [when it pops up, where across the view (0..1), how far down (0..1), facing left]
+const WEST_COYOTES = [[2.4, 0.16, 0.78, false], [3.0, 0.8, 0.7, true], [3.5, 0.5, 0.86, false], [5.9, 0.3, 0.62, true], [6.2, 0.68, 0.9, false]];
+SHOWS['bg-west'] = {
+  dur: 9,
+  sfx: [[0, 'whoosh'], [1.2, 'sparkle'], [2.5, 'whee'], [3.1, 'whee'], [3.6, 'whee'], [4.4, 'hoot'], [4.9, 'boing'], [5.5, 'boing'], [6.0, 'whee'], [6.3, 'whee'], [7.6, 'sparkle']],
+  init(S) {
+    S.stars = Array.from({ length: 50 }, () => [Math.random(), Math.random(), Math.random()]);
+  },
+  step(ctx, t, V, S, frame) {
+    const spot = V.now(); // the arch, wherever the view has it now
+    const dusk = span(t, 0, 1.6) - span(t, 7.6, 8.9);
+    const night = span(t, 1.6, 3) - span(t, 7.2, 8.4);
+    // the sky goes gold, then rose and violet, from the arch's horizon up
+    for (let y = Math.floor(V.top); y < V.bottom; y += 2) {
+      const u = Math.max(0, Math.min(1, (spot.y - y) / (V.h * 0.9) + 0.25)) * (1 + night * 0.8);
+      const c = mix(DUSK, Math.min(1, u));
+      ctx.fillStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${(dusk * (0.32 + night * 0.24)).toFixed(3)})`;
+      ctx.fillRect(0, y, V.aw, 2);
+    }
+    for (const [sx, sy, ph] of S.stars) {
+      const tw = Math.sin(t * 3 + ph * 20);
+      if (tw < -0.3) continue;
+      ctx.fillStyle = `rgba(255, 246, 220, ${(night * (0.45 + 0.5 * tw)).toFixed(3)})`;
+      ctx.fillRect(Math.round(sx * V.aw), Math.round(V.top + sy * V.h * 0.55), 1, 1);
+    }
+    // the sun sinks down to the arch and sets behind its top, rays fanning out round it
+    const set = spot.y - 40; // the top of the arch: the sun goes down behind it
+    const sun = { x: spot.x - 18, y: V.top + 10 + (set + 6 - V.top - 10) * span(t, 0, 2.8) };
+    const above = () => { ctx.beginPath(); ctx.rect(0, V.top, V.aw, Math.max(0, set - V.top)); ctx.clip(); };
+    ctx.save();
+    above();
+    ctx.globalCompositeOperation = 'lighter';
+    const rays = (1 - span(t, 2.4, 3.4)) * dusk;
+    for (let k = 0; k < 12; k += 1) {
+      const a = Math.PI + (k / 11) * Math.PI + Math.sin(t * 0.8 + k) * 0.03;
+      ctx.fillStyle = `rgba(255, 190, 110, ${(rays * 0.14).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(sun.x, sun.y);
+      ctx.lineTo(sun.x + Math.cos(a - 0.05) * 200, sun.y + Math.sin(a - 0.05) * 200);
+      ctx.lineTo(sun.x + Math.cos(a + 0.05) * 200, sun.y + Math.sin(a + 0.05) * 200);
+      ctx.fill();
+    }
+    ctx.restore();
+    if (t < 3.2) {
+      ctx.save();
+      above();
+      for (const [r, c] of [[16, 'rgba(255, 170, 90, 0.25)'], [12, '#ffb058'], [9, '#ffd070'], [5, '#fff2b8']]) {
+        ctx.fillStyle = c;
+        ctx.beginPath(); ctx.arc(Math.round(sun.x), Math.round(sun.y), r, 0, Math.PI * 2); ctx.fill();
+      }
+      // stripes of sky across its lower half
+      ctx.fillStyle = 'rgba(214, 90, 120, 0.9)';
+      for (let k = 2; k < 12; k += 3) ctx.fillRect(Math.round(sun.x - 12), Math.round(sun.y + k), 24, 1);
+      ctx.restore();
+    }
+    // a big moon comes up as the stars come out
+    if (night > 0) {
+      const mx = V.aw * 0.82; const my = V.top + V.h * 0.16 + (1 - night) * 20;
+      ctx.globalAlpha = night;
+      ctx.fillStyle = '#fff3c8'; ctx.beginPath(); ctx.arc(Math.round(mx), Math.round(my), 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e8d8a8'; ctx.fillRect(Math.round(mx - 3), Math.round(my - 2), 3, 2); ctx.fillRect(Math.round(mx + 2), Math.round(my + 3), 2, 2);
+      ctx.globalAlpha = 1;
+    }
+    // coyotes pop up all over and howl at the moon
+    const img = big('coyote-howl', COYOTE_HOWL, COYOTE_PAL, 2);
+    const imgL = big('coyote-howl', COYOTE_HOWL, COYOTE_PAL, 2, true);
+    const word = V.big > 2 ? 2 : 1;
+    WEST_COYOTES.forEach(([t0, fx, fy, left], i) => {
+      const u = t - t0;
+      if (u < 0 || u > 2.6) return;
+      const pop = Math.min(1, u / 0.25) * (u > 2.3 ? (2.6 - u) / 0.3 : 1);
+      const x = Math.round(fx * V.aw - img.width / 2); const foot = Math.round(V.top + fy * V.h);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x - 4, V.top, img.width + 8, foot - V.top); ctx.clip(); // up out of the ground
+      blit(ctx, left ? imgL : img, x, foot - img.height * pop);
+      ctx.restore();
+      // a little mound of dirt where it popped up
+      ctx.fillStyle = '#a4664e'; ctx.fillRect(x + 2, foot - 1, img.width - 4, 2);
+      if (u > 0.3 && u < 2.2) {
+        const s = (u - 0.3) / 1.9;
+        const sx = left ? x - 22 * word : x + img.width - 4;
+        howlWord(ctx, i % 2 ? 'AWOO!' : 'AWOOO', sx, foot - img.height - 10 - s * 14, Math.ceil(s * 8), '#fff6dc', '#7a2e3a', t, word);
+      }
+    });
+    // the canyon howls back, softer and softer
+    [[4.3, 0.06, 'AWOOO', 0.7], [4.9, 0.55, 'WOO', 0.45], [5.4, 0.3, 'OO', 0.3]].forEach(([t0, fx, text, a]) => {
+      const s = (t - t0) / 1.2;
+      if (s <= 0 || s >= 1) return;
+      howlWord(ctx, text, fx * V.aw, V.top + V.h * 0.32 - s * 10, Math.ceil(s * 8), `rgba(255, 246, 220, ${(a * (1 - s * s)).toFixed(3)})`, null, t, 2);
+    });
+    // the buddy rides a giant tumbleweed across the desert, bouncing, howling along
+    if (t > 4.6 && t < 8) {
+      const u = (t - 4.6) / 3.4;
+      const R = 13;
+      const x = -R * 2 + u * (V.aw + R * 4);
+      const hop = Math.abs(Math.sin(u * Math.PI * 4)) * 22;
+      const y = V.bottom - 24 - hop;
+      const spin = t * 7;
+      for (let a = 0; a < 140; a += 1) {
+        const q = a * 2.39996 + spin; const r = 1.5 + (a % 9) * (R / 9);
+        ctx.fillStyle = a % 4 === 0 ? '#ecd09a' : a % 3 ? '#b08850' : '#76543a';
+        ctx.fillRect(Math.round(x + Math.cos(q) * r), Math.round(y + Math.sin(q) * r * 0.92), 2, 1);
+      }
+      buddyAt(ctx, S, x - 10, y - R - 17);
+      if (hop < 2 && frame % 2 === 0) for (let k = 0; k < 4; k += 1) S.parts.add({ x: x + rand(-8, 8), y: y + R, vx: rand(-1, 1), vy: rand(-1.4, -0.4), g: 0.08, max: 14, c: k % 2 ? '#e8bc84' : '#c4845a' });
+      if (u > 0.3 && u < 0.75) howlWord(ctx, 'AWOO!', x + 8, y - R - 26, 5, '#fff6dc', '#7a2e3a', t);
+    }
+    // shooting stars as the night lifts
+    if (t > 6.8 && t < 8 && frame % 6 === 0) {
+      const sx = rand(V.aw * 0.2, V.aw); const sy = V.top + rand(4, V.h * 0.3);
+      for (let k = 0; k < 6; k += 1) S.parts.add({ x: sx - k * 2, y: sy + k, vx: -2.6, vy: 1.3, max: 10 + k, star: k === 0, c: k ? '#ffe8b0' : '#ffffff' });
+    }
+  },
+};
+
 const running = new WeakMap();
 
 /** Whether a show is playing on this map right now. */

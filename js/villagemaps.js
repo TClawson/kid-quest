@@ -27,6 +27,7 @@ import { GOLDPOT } from './goldpotart.js';
 import { STARWHALE } from './starwhaleart.js';
 import { peakBlocks } from './fjordart.js';
 import { LIGHTHOUSE } from './lighthouseart.js';
+import { ARCH } from './archart.js';
 import { PLOT, plotGate } from './villageplot.js';
 
 const W = 448;
@@ -684,7 +685,8 @@ export const VILLAGE_MAPS = {
       left: { x: 52, y: 156, w: 52, h: 26 }, right: { x: 130, y: 608, w: 88, h: 38 },
       idle: [{ x: 160, y: 200 }, { x: 290, y: 200 }, { x: 260, y: 600 }, { x: 180, y: 560 }],
     },
-    landmark: { x: 72, y: 462, w: 60, h: 40, art: 'arch', stand: { x: 110, y: 556 } },
+    // the red rock arch on its slickrock, between the head of the gorge and the geyser basin
+    landmark: { x: 40, y: 276, w: ARCH.w, h: ARCH.h, art: 'arch', foot: [6, 80, 112, 26], stand: { x: 172, y: 354 } },
     coach: { x: 230, y: 188 },
     chest: { x: 236, y: 624 },
     start: { x: 86, y: 132 },
