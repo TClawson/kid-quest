@@ -244,6 +244,12 @@ export const SPOTS = {
     odds: { bluegill: 36, smallmouth: 18, largemouth: 20, pike: 12, catfish: 14 },
     special: { id: 'king', name: 'King salmon', as: 'largemouth', look: { back: '#3a4a5a', side: '#c8ced8', belly: '#f8f9fa', fin: '#5c6670', depth: 0.34, mark: 'spots', spot: '#2a3040', mouth: 'big' }, like: { worm: 0.3, jig: 0.8, spoon: 0.9 }, odds: 4 },
   },
+  'bg-west': {
+    name: 'Gorge River', sky: ['#f4a261', '#ffe8c2'], water: ['#3a8ab0', '#24607e', '#163e54'], bed: ['#c8945a', '#9a6a3a'],
+    land: ['#d8a86a', '#b8643a', '#8a4428'], weed: ['#6a7a3a', '#9aaa5a'], log: ['#b8a088', '#7a6450', '#e0d0b8'], far: 'canyon', top: 'shine',
+    odds: { bluegill: 34, smallmouth: 22, largemouth: 16, pike: 10, catfish: 18 },
+    special: { id: 'pikeminnow', name: 'Colorado pikeminnow', as: 'pike', look: { back: '#4a5a3a', side: '#a8b48a', belly: '#f0ecd8', fin: '#8a7a50', depth: 0.22, snout: true, mouth: 'big' }, like: { worm: 0.3, jig: 0.8, spoon: 0.9 }, odds: 4 },
+  },
   'bg-rainbow': {
     name: 'Candy Pond', sky: ['#c3fae8', '#fff0f6'], water: ['#f783ac', '#e64980', '#a61e4d'], bed: ['#ffffff', '#ffdeeb'],
     land: ['#69db7c', '#40c057', '#fcc2d7'], weed: ['#845ef7', '#b197fc'], log: ['#ffffff', '#e03131', '#ffffff'], far: 'rainbow', top: 'sparkle', logKind: 'cane',
@@ -333,6 +339,16 @@ const SKINS = {
       catfish: { name: 'Halibut', look: look('#4a4a3a', '#7a7458', '#f0ead8', '#5c5540', { depth: 0.36, flat: true, mark: 'spots', spot: '#a8a080', tail: 'fan' }) },
     },
   },
+  'bg-west': {
+    fish: {
+      bluegill: { name: 'Rainbow trout', look: look('#4a6a3a', '#c8d0b0', '#f8f4ec', '#8a8a5a', { depth: 0.28, mark: 'spots', spot: '#2a3020', stripe: '#f08ca0' }) },
+      smallmouth: { name: 'Roundtail chub', look: look('#4a5a5a', '#a8b0a0', '#f0ece0', '#c86a3a', { depth: 0.3, mark: 'scales', tail: 'fan' }) },
+      largemouth: { name: 'Cutthroat trout', look: look('#5a5a2a', '#c8b070', '#f4d8b8', '#e8590c', { depth: 0.3, mark: 'spots', spot: '#2a2418' }) },
+      pike: { name: 'Longnose gar', look: look('#4a5030', '#8a9060', '#e8e4c8', '#5c6038', { depth: 0.14, mark: 'spots', spot: '#2e3220', snout: true, fangs: true }) },
+      catfish: { name: 'Channel catfish', look: look('#4a5260', '#8a94a4', '#eef0f2', '#4a5260', { depth: 0.26, mark: 'whiskers', spot: '#2a3040' }) },
+    },
+    baits: { worm: ['Hopper', 'grub'], jig: ['Hair jig', 'feather'], spoon: ['Gold spoon', 'gold'] },
+  },
   'bg-rainbow': {
     fish: {
       bluegill: { name: 'Gummy fish', look: look('#f03e3e', '#ff8787', '#ffc9c9', '#f03e3e', { depth: 0.5 }) },
@@ -370,6 +386,7 @@ export const HOLIDAY_FISH = {
   'bg-volcano': { id: 'cocoa', name: 'Hot-cocoa carp', as: 'catfish', look: { back: '#4a2c17', side: '#7a4a28', belly: '#e9c8a0', fin: '#a0612f', mark: 'cocoa', depth: 0.36 }, like: { worm: 0.9, jig: 0.4, spoon: 0.2 }, odds: 6 },
   'bg-rainforest': { id: 'poinsettia', name: 'Poinsettia piranha', as: 'largemouth', look: { back: '#1e6b30', side: '#40c057', belly: '#e03131', fin: '#e03131', mark: 'poinsettia', depth: 0.52, fangs: true, eye: '#ffe3e3' }, like: { worm: 0.7, jig: 0.8, spoon: 0.5 }, odds: 6 },
   'bg-fjord': { id: 'aurora', name: 'Northern-lights char', as: 'largemouth', look: { back: '#1b2a4a', side: '#69db7c', belly: '#ff8787', fin: '#24365e', mark: 'aurora', depth: 0.3 }, like: { worm: 0.5, jig: 0.8, spoon: 0.8 }, odds: 6 },
+  'bg-west': { id: 'lantern', name: 'Lantern trout', as: 'largemouth', look: { back: '#4a3a2a', side: '#c88a3a', belly: '#ffe8a8', fin: '#8a5a2a', mark: 'lights', depth: 0.3, eye: '#fff3bf' }, like: { worm: 0.6, jig: 0.8, spoon: 0.7 }, odds: 6 },
   'bg-rainbow': { id: 'mint', name: 'Peppermint puffer', as: 'largemouth', look: { back: '#f8f9fa', side: '#ffffff', belly: '#f1f3f5', fin: '#e03131', mark: 'mint', shape: 'puffer', depth: 0.7 }, like: { worm: 0.7, jig: 0.7, spoon: 0.7 }, odds: 6 },
   'bg-galaxy': { id: 'tree', name: 'Christmas-tree angelfish', as: 'largemouth', look: { back: '#2f9e44', side: '#2f9e44', belly: '#2b8a3e', fin: '#2f9e44', mark: 'tree', shape: 'angel', depth: 0.6 }, like: { worm: 0.5, jig: 0.8, spoon: 0.7 }, odds: 6 },
 };
@@ -387,6 +404,7 @@ export const DEEP_FISH = {
   'bg-ocean': { id: 'hammerhead', name: 'Great hammerhead', as: 'pike', inches: [80, 200], look: { shape: 'shark', back: '#6c7a89', side: '#9aa8b5', belly: '#f1f3f5', fin: '#5c6a78', hammer: true, depth: 0.17 }, like: { worm: 0.85, jig: 0.6, spoon: 0.5 } },
   'bg-rainforest': { id: 'arapaima', name: 'Arapaima', as: 'largemouth', inches: [50, 120], look: { back: '#2f3a2a', side: '#5f6b48', belly: '#e9d8b0', fin: '#7a2a1a', mark: 'redscale', tail: 'fan', depth: 0.2 }, like: { worm: 0.6, jig: 0.85, spoon: 0.6 } },
   'bg-fjord': { id: 'greenland', name: 'Greenland shark', as: 'catfish', inches: [96, 200], look: { shape: 'shark', back: '#4a4842', side: '#6a665c', belly: '#a39d90', fin: '#3e3c36', mark: 'blotch', bar: '#3c3a34', eye: '#c5d8e0', depth: 0.2 }, like: { worm: 0.9, jig: 0.4, spoon: 0.3 } },
+  'bg-west': { id: 'flathead', name: 'Flathead catfish', as: 'catfish', inches: [36, 61], look: { back: '#5a4a2a', side: '#9a8450', belly: '#efe4c0', fin: '#5a4a2a', mark: 'blotch', bar: '#3e321c', flat: true, mouth: 'big', depth: 0.24 }, like: { worm: 0.9, jig: 0.5, spoon: 0.2 } },
   'bg-space': { id: 'serpent', name: 'Goo serpent', as: 'pike', inches: [80, 300], look: { shape: 'eel', back: '#2b8a3e', side: '#8ce99a', belly: '#e6fcf5', fin: '#e03131', mark: 'crest', depth: 0.1, lenK: 1.25 }, like: { worm: 0.6, jig: 0.6, spoon: 0.85 } },
   'bg-volcano': { id: 'magma', name: 'Magma coelacanth', as: 'largemouth', inches: [48, 78], look: { back: '#1a1210', side: '#3d3330', belly: '#6b5a52', fin: '#3d3330', mark: 'spots', spot: '#ff922b', tail: 'fan', mouth: 'big', depth: 0.3 }, like: { worm: 0.5, jig: 0.85, spoon: 0.7 } },
   'bg-rainbow': { id: 'mallow', name: 'Marshmallow sunfish', as: 'largemouth', inches: [60, 120], look: { shape: 'angel', back: '#f7a8c8', side: '#fff0f6', belly: '#ffffff', fin: '#f783ac', mark: 'sprinkles', depth: 0.75, lenK: 0.5 }, like: { worm: 0.85, jig: 0.55, spoon: 0.5 } },
@@ -971,6 +989,21 @@ export class Fishing {
       }
       rect('#5f3dc4', this.bankX, S - 2, W, 2);
       disc('#ffd43b', W - 36, 10, 4); rect('#fff3bf', W - 38, 8, 2, 2);
+    } else if (kind === 'canyon') {
+      // flat-topped red mesas, one far and pale, one near, with a saguaro on the far bank
+      for (const [f, hw, hh, col, top] of [[0.48, 30, 20, '#c88a6a', '#dca486'], [0.78, 22, 28, '#a85a3a', '#c8784e']]) {
+        const cx = Math.round(W * f);
+        for (let k = 0; k < hh; k += 1) { const w = k < hh - 4 ? hw + Math.round((hh - 4 - k) * 0.5) : hw; rect(col, cx - w, S - k, 2 * w, 1); }
+        rect(top, cx - hw, S - hh, 2 * hw, 2);
+        for (let k = 3; k < hh - 3; k += 5) rect(top, cx - hw + 2, S - k, 2 * hw - 4, 1);
+      }
+      for (let i = this.bankX + 6; i < W; i += 31 + Math.floor(r() * 16)) {
+        const h = 7 + Math.floor(r() * 4);
+        rect('#3a6a3a', i, S - h, 2, h); if (r() < 0.8) { rect('#3a6a3a', i - 2, S - h + 3, 1, 3); rect('#3a6a3a', i - 2, S - h + 5, 2, 1); }
+        if (r() < 0.6) { rect('#3a6a3a', i + 3, S - h + 2, 1, 3); rect('#3a6a3a', i + 2, S - h + 4, 2, 1); }
+      }
+      rect('#b8643a', this.bankX, S - 2, W, 2);
+      disc('#fff3bf', W - 22, 9, 5);
     } else if (kind === 'fjord') {
       // two grey peaks with snow on top, and dark spruce along the far shore
       for (const [f, hh] of [[0.5, 34], [0.8, 26]]) {

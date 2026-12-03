@@ -121,6 +121,8 @@ const SPRUCE = [
   'KKKKTKKKK',
   '....T....',
 ];
+const CACTUS = ['..KK....', '.KGgK.KK', '.KGgKKgK', 'KKGgKKgK', 'KgGgGGgK', 'KgKGgKKK', '.K.KGgK.', '...KGgK.', '...KGdK.'];
+const CACTUS_PAL = { G: '#4a8a4a', g: '#7ab868', d: '#2e5a34' };
 const SPRUCE_PAL = { G: '#2b5a3a', g: '#4a7a52', d: '#1a3a28', T: '#5c3a1e' };
 
 // ---------- themes ----------
@@ -286,6 +288,25 @@ export const MAP_THEMES = {
     fence: '#6e4b2a',
     goal: (px, cx, cy) => drawFort(px, cx, cy, { stone: '#adb5bd', hi: '#dee2e6', lo: '#868e96', flag: '#e03131' }, false),
     sparkle: { colors: ['#f06595', '#ffffff', '#e599f7'], every: 200, flowers: true }, // fireweed and little white flowers
+  },
+
+  'bg-west': {
+    name: 'Wild West',
+    life: 'west',
+    ground: ['#d8a86a', '#c4904e', '#e8c088'],
+    walls: [[BOULDER, { L: '#b8643a', l: '#d8885a', d: '#8a4428' }], [CACTUS, CACTUS_PAL], [BOULDER, { L: '#c87a4a', l: '#e09a68', d: '#9a5430' }]],
+    scenery: [[CACTUS, CACTUS_PAL], [BOULDER, { L: '#b8643a', l: '#d8885a', d: '#8a4428' }], [BUSH, { G: '#8a9a6a', g: '#aab88a', d: '#5a6a4a' }]],
+    rocks: [ROCK, { L: '#c87a4a', d: '#8a4428' }],
+    road: { layers: [[9, '#9a6a3a'], [7, '#c8945a']], walked: '#e0b47a', pebble: '#8a5a30' },
+    river: { bank: '#8a4428', water: '#3a8ab0', deep: '#24607e', shine: '#a5d8ff' },
+    pond: 'rocks',
+    bridge: { plank: '#8b5a2b', dark: '#5c3a1e', rail: '#6e4b2a' },
+    house: HOUSE,
+    housePals: [{ R: '#8a4428', r: '#b8643a' }, { R: '#5c3a1e', r: '#8b5a2b' }, { R: '#6a7a4a', r: '#8a9a6a' }],
+    houseBase: { W: '#c98a4b', B: '#ffd43b', D: '#5c3a1e' },
+    fence: '#6e4b2a',
+    goal: (px, cx, cy) => drawFort(px, cx, cy, { stone: '#c8945a', hi: '#e8c088', lo: '#9a6a3a', flag: '#e03131' }, false),
+    sparkle: { colors: ['#ffd43b', '#ff922b', '#ffffff'], every: 220, flowers: true }, // desert marigolds and globemallow
   },
 
   'bg-rainbow': {
@@ -525,4 +546,4 @@ function drawCastleWalls({ px, aw, ah, wall }) {
 }
 
 /** The little sprites (letter grids, K = outline) and palettes, for the visitor games' fields (fieldlooks.js). */
-export const SPRITES = { TREE, TREE_PAL, BUSH, ROCK, ROCK_PAL, PALM, PALM_PAL, KELP, KELP_PAL, CORAL, BOULDER, CRATER, CRYSTAL, SPIRE, CANDY, SPRUCE, SPRUCE_PAL, JUNGLE_TREE, JUNGLE_PAL, FERN, FLOWER, OUT };
+export const SPRITES = { TREE, TREE_PAL, BUSH, ROCK, ROCK_PAL, PALM, PALM_PAL, KELP, KELP_PAL, CORAL, BOULDER, CRATER, CRYSTAL, SPIRE, CANDY, SPRUCE, SPRUCE_PAL, CACTUS, CACTUS_PAL, JUNGLE_TREE, JUNGLE_PAL, FERN, FLOWER, OUT };

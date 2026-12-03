@@ -633,7 +633,7 @@ export const VILLAGE_MAPS = {
     seed: 1849,
     ground: { kind: 'sand', c: ['#d8a068', '#c4845a', '#e8bc84'], edge: ['#a4664e', '#7e4a46'] },
     pathStyle: { edge: '#c4845a', fill: '#f4d6a4' },
-    plot: [148, 70],
+    plot: [140, 68],
     home: { x: 30, y: 54, w: 104, h: 64, style: 'ranch' },
     houses: [
       { x: 306, y: 52, w: 86, h: 60, style: 'front', wall: '#4a7ab0', sign: 'bread' },
@@ -660,7 +660,7 @@ export const VILLAGE_MAPS = {
     ].map((q) => smoothPts(q, false, 6)),
     plazas: [[236, 140, 16], [240, 432, 13], [244, 612, 16]],
     props: [
-      p('depot', 150, 150), p('watertower', 258, 146), p('windmill', 112, 134), p('stall', 188, 98),
+      p('depot', 150, 150), p('watertower', 258, 146), p('windmill', 112, 134), p('stall', 204, 98),
       p('corral', 320, 134, { w: 96, h: 58, gap: [36, 56] }),
       p('trough', 286, 120), p('barrel', 296, 100), p('barrel', 286, 104), p('hay', 300, 180), p('lantern', 214, 124), p('lantern', 268, 124),
       p('saguaro', 8, 150), p('saguaro', 410, 74, { s: 1.2 }), p('sage', 140, 128, { r: 5 }), p('prickly', 260, 70), p('sage', 404, 100),
@@ -680,7 +680,7 @@ export const VILLAGE_MAPS = {
       p('saguaro', 2, 398, { s: 0.9 }), p('rock', 8, 448, { r: 5 }), p('saguaro', 4, 546, { s: 1.1 }), p('sage', 18, 584, { r: 6 }), p('rock', 10, 264, { r: 6 }), p('sage', 20, 228, { r: 6 }), p('sage', 6, 204, { r: 5 }),
       p('rock', 438, 216, { r: 5 }), p('sage', 432, 240, { r: 6 }), p('rock', 142, 271, { r: 4 }), p('sage', 426, 352, { r: 6 }), p('rock', 438, 340, { r: 5 }),
     ],
-    shop: { x: 206, y: 122 },
+    shop: { x: 226, y: 146 },
     green: {
       left: { x: 44, y: 156, w: 56, h: 26 }, right: { x: 130, y: 608, w: 88, h: 38 },
       idle: [{ x: 160, y: 200 }, { x: 290, y: 200 }, { x: 260, y: 600 }, { x: 180, y: 560 }],
@@ -691,7 +691,7 @@ export const VILLAGE_MAPS = {
     start: { x: 86, y: 132 },
     slots: {
       morning: [[60, 132], [130, 190], [184, 150], [286, 140], [350, 128], [300, 202], [170, 240], [264, 232]],
-      afternoon: [[72, 684, MUSIC], [270, 640, LAUNDRY], [200, 432], [300, 532], [150, 470], [210, 560], [330, 660], [180, 600]],
+      afternoon: [[72, 676, MUSIC], [270, 640, LAUNDRY], [200, 432], [300, 532], [150, 470], [210, 560], [330, 660], [180, 600]],
     },
     labels: { morning: [236, 250, '⬆ 🌅 Morning quests'], afternoon: [236, 360, '⬇ ☀️ After-school quests'] },
     pond: { lip: '#c8beae', water: '#2a80cc', deep: '#1a5aa8', light: '#4aa8e2', shine: '#ffffff', pads: false },
