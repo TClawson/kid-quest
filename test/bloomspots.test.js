@@ -4,6 +4,7 @@ import { BLOOM_SPOTS, bloomSpotsFor } from '../js/bloomspots.js';
 import { CRITTERS } from '../js/bloomart.js';
 import { VILLAGE_THEMES, villageLayout } from '../js/villagemaps.js';
 import { TREE_SPOTS, FLOWER_SPOTS } from '../js/familygarden.js';
+import { gorgeAt } from '../js/westart.js';
 
 test('every village has its own garden spots: a place for every tree and flower', () => {
   for (const map of VILLAGE_THEMES) {
@@ -39,6 +40,31 @@ test('the fjord garden keeps to its two bits of land', () => {
     assert.ok(people.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= 10), `${p.n} is not where somebody stands`);
     // the land is the north end and the south-west end; the bay lies between
     assert.ok(p.y < 222 || (p.y > 470 && p.x < 300), `${p.n} is on the land`);
+  }
+  const apart = (list) => Math.min(...list.flatMap((a, i) => list.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+  assert.ok(apart(s.trees) >= 16, 'no two trees share a spot');
+  assert.ok(apart(s.flowers) >= 8, 'no two flowers share a spot');
+});
+
+test('the Wild West garden keeps to the open sand: off the track, out of the gorge, off the mesas', () => {
+  const L = villageLayout('bg-west');
+  const s = BLOOM_SPOTS['bg-west'];
+  const inBox = (p, [x, y, w, h], pad = 0) => p.x > x - pad && p.x < x + w + pad && p.y > y - pad && p.y < y + h + pad;
+  const people = [...L.slots.morning, ...L.slots.afternoon, L.shop, L.chest, L.coach, L.start];
+  const rocks = [...L.mesas, ...L.buttes].map((m) => [m.x0, m.top, m.x1 - m.x0, m.base - m.top]);
+  const named = [...s.trees.map((p, i) => ({ ...p, n: `tree ${i}` })), ...s.flowers.map((p, i) => ({ ...p, n: `flower ${i}` }))];
+  for (const p of named) {
+    assert.ok(!L.blocked(p.x, p.y), `${p.n} is not on a mesa or in the way`);
+    assert.ok(L.rail.every(([x, y]) => Math.hypot(p.x - x, p.y - y) >= 10), `${p.n} is off the railway`);
+    const g = gorgeAt(L.gorge, p.x);
+    assert.ok(!(g.hw > 0 && p.y > g.yN - 6 && p.y < g.yS + 6), `${p.n} is out of the gorge`);
+    assert.ok(!rocks.some((r) => inBox(p, r, 4)), `${p.n} is not on a mesa top or a butte`);
+    assert.ok(!L.covered(p.x, p.y), `${p.n} is not behind a house or a standing thing`);
+    assert.ok(!L.crossings.some((c) => inBox(p, [c.x, c.y, c.w, c.h], 3)), `${p.n} is off the rope bridge`);
+    assert.ok(![L.green.left, L.green.right].some((g2) => inBox(p, [g2.x, g2.y, g2.w, g2.h], 4)), `${p.n} is off the waterhole and the field`);
+    assert.ok(!inBox(p, [L.plot.x, L.plot.y, L.plot.w, L.plot.h + L.plot.fence], 4), `${p.n} is not in the kid's garden`);
+    assert.ok(!inBox(p, [L.landmark.x, L.landmark.y, L.landmark.w, L.landmark.h]), `${p.n} is not on the landmark`);
+    assert.ok(people.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= 10), `${p.n} is not where somebody stands`);
   }
   const apart = (list) => Math.min(...list.flatMap((a, i) => list.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
   assert.ok(apart(s.trees) >= 16, 'no two trees share a spot');

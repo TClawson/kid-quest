@@ -4,7 +4,8 @@
 // crystal gardens on the moon, roses and topiary at the castle, tree ferns and ember flowers on
 // the volcano, flowering giants and orchids in the rainforest, blossom trees in every colour in
 // Rainbow Land, star blossoms and comet-tail trees in the golden galaxy, and spruce, hemlock,
-// birch and fireweed by the Alaskan fjord.
+// birch and fireweed by the Alaskan fjord, and cottonwoods, palo verdes, Joshua trees and
+// saguaros in the Wild West.
 //
 // Drawn in each map's own style B "soft storybook" (see meadowart.js): one art pixel per village
 // pixel, warm hue-shifted ramps lit from the top left, selective outlines (each thing edged in a
@@ -42,6 +43,7 @@ const MAP = {
   'bg-rainbow': { ink: '#3a2850', shade: '70,50,130' },
   'bg-galaxy': { ink: '#140c2c', shade: '8,4,24' },
   'bg-fjord': { ink: '#2e2238', shade: '20,30,56' },
+  'bg-west': { ink: '#2a1a26', shade: '60,24,40' },
 };
 const mapOf = (id) => (MAP[id] ? id : 'bg-meadow');
 
@@ -174,6 +176,7 @@ const TIRED = {
   'bg-rainbow': { tint: '#b4aec0', brown: ['#8a8098', '#a49cb2', '#c0b8cc', '#dcd6e4'] }, // the colour washes out
   'bg-galaxy': { tint: '#4a4460', brown: ['#2a2440', '#3e3858', '#56506e', '#726c88'] }, // the stars dim
   'bg-fjord': { tint: '#8a8468', brown: ['#5a3e30', '#845a30', '#aa7a38', '#c89c50'] }, // needles rust
+  'bg-west': { tint: '#b4966a', brown: ['#6a4430', '#94602e', '#c08a3a', '#dcb05a'] }, // sun-scorched
 };
 
 /** Wilt the living parts of a sprite: duller colour, a few leaves browning, petals dropping at 2 and 3. */
@@ -2741,6 +2744,441 @@ CRITTERS_ART['bg-fjord'] = {
   },
   marmot: (f) => critterOf('bg-fjord', MARMOT[f], { g: '#a8a4a0', h: '#6a5a52', w: '#e4dcd0', t: '#7a5a42', d: '#3a2e36', e: '#5a4a44', n: '#3a2e36' }, { feet: true, shadow: [5, 1.3] }),
   eagle: (f) => critterOf('bg-fjord', EAGLE[f], { b: ['#4a3428', 'fur'], B: ['#35241e', 'fur'], W: ['#ffffff', 'fur'], T: ['#f4f2f0', 'fur'], y: ['#f2c22e', 'fur'] }),
+};
+
+// ---------- the Wild West ----------
+// Desert trees on the pale sand: Fremont cottonwoods (the green of a desert creek; cotton
+// drifting off them when grand), palo verdes (green bark, a cloud of yellow in bloom), Joshua
+// trees (shaggy forks tipped with spiky rosettes, creamy flower heads), piñon pines (cones),
+// honey mesquites (low and spreading, catkins then bean pods) and saguaros (arms, a crown of
+// white flowers, then red fruit). Desert marigolds, globemallow, Indian paintbrush and prickly
+// pear (yellow blooms that turn to red fruit). A queen butterfly, Gambel's quail, a horned
+// lizard, a jackrabbit, a desert tortoise sitting in the sun and a red-tailed hawk overhead.
+
+const WEST = {
+  cotton: ['#1c4834', '#2a663c', '#3c8442', '#549e48', '#78ba52', '#a2d464', '#d2ec8c'],
+  cottonBark: ['#33232e', '#4c3838', '#685046', '#846a58', '#a2866e', '#bea286', '#dabea2'],
+  verde: ['#34502c', '#466a32', '#5e863a', '#78a044', '#98ba54', '#bcd26c', '#e0ea98'],
+  verdeBark: ['#263a28', '#344e30', '#4a6a38', '#62843e', '#7e9e4a', '#a0ba60', '#c8d684'],
+  verdeBloom: ['#9a6410', '#c88a14', '#e8ac1c', '#f6c830', '#ffdc4a', '#ffec84', '#fff8c4'],
+  mesquite: ['#1c3a2c', '#284f32', '#386838', '#4c803e', '#689a48', '#8cb45a', '#bcd27e'],
+  mesBark: ['#2a1a22', '#3e2a2e', '#563a36', '#6e4c40', '#8a624c', '#a67c5e', '#c49a76'],
+  pinon: ['#142c30', '#1c4036', '#28563c', '#366e46', '#4a8652', '#6aa064', '#98c084'],
+  pinonBark: ['#33232e', '#4e3436', '#6e4a40', '#906650', '#b08664', '#cca67e', '#e6c89e'],
+  yucca: ['#1a3836', '#244c40', '#326248', '#447a52', '#5e9460', '#86b07a', '#b8d29e'],
+  thatch: ['#4a3430', '#6a4c3e', '#8a6a4e', '#a88a62', '#c4a87c'],
+  cactus: ['#1a3e36', '#225640', '#2e704a', '#46905a', '#6aae68', '#9ccc80', '#cce6a4'],
+  soil: ['#5a3440', '#7e4a46', '#a4664e', '#c4845a'],
+  stem: ['#4a6a44', '#5e8250', '#7c9c5e', '#a4bc78'],
+  sage: ['#4a5e4c', '#5e7658', '#7a9068', '#9aac80', '#c0cca0'],
+  pad: ['#24483e', '#30604a', '#427a52', '#5a9460', '#7cae6e', '#a6cc8e'],
+  spine: '#f4ecd0',
+};
+
+/** A sapling in the sand: a little stake and its tie (a blue bandana), in a ring of darker turned soil. */
+const WSTAKE = { stake: ['#906650', '#b08664', '#e6c89e'], tie: '#3a8ac8' };
+const westSapling = (BK, P) => (s, fx, fy, o) => sapling(s, fx, fy, { ...o, BK, P, soil: WEST.soil, ...WSTAKE });
+
+/** A Fremont cottonwood: a broad rounded crown on a pale furrowed trunk; seed catkins at 4, cotton at 5. */
+function cottonwood(s, stage, wilt, v) {
+  const P = WEST.cotton; const BK = WEST.cottonBark;
+  const t = roundTree(s, stage, wilt, v, { P, BK, soil: WEST.soil, sapling: westSapling(BK, P), tpl: WIDE, ry: 0.82, Rk: 1.06, th: 3, ...WSTAKE });
+  if (!t) return;
+  const { fx, fy, R, cy, box, inCrown, keep } = t;
+  // deep furrows up the old trunk
+  if (stage >= 3) for (let y = Math.round(cy + R * 0.4); y <= fy; y += 1) for (let x = fx - 6; x <= fx + 6; x += 1) if (s.kind(x, y) === 'wood' && s.kind(x - 1, y) === 'wood' && s.kind(x + 1, y) === 'wood' && (x + Math.floor(y / 4)) % 3 === 0) s.set(x, y, BK[2], tg('wood', BK[3]));
+  // strings of green seed capsules hang in the crown, then they split and the cotton comes out
+  if (stage === 4) sprinkle(box, 6, v + 41, inCrown, (x, y, k) => { if (keep(k)) dab(s, x, y, ['a', 'b', 'a'], { a: '#a8c870', b: '#d4e89a' }, tg('fruit', '#a8c870')); });
+  if (stage === 5) {
+    sprinkle(box, 6, v + 42, inCrown, (x, y, k) => { if (keep(k)) dab(s, x, y, k % 3 ? ['Ww'] : ['W', 'a'], { w: '#f0eee6', W: '#ffffff', a: '#d8d4cc' }, tg('fl', '#d8d4cc')); });
+    // cotton drifting off on the wind, and lying in the sand
+    [[-16, -4], [15, -8], [-20, 6], [19, 4], [24, -2], [-9, 12]].forEach(([dx, dy], k) => { if (keep(k + 3)) { s.set(fx + dx, Math.round(cy + dy), '#ffffff', 'fx'); if (k % 2) s.set(fx + dx + 1, Math.round(cy + dy), '#e8e6e0', 'fx'); } });
+    for (let k = 0; k < 9; k += 1) { const a = h2(k, 5, 71) * 6.28; const d = 6 + h2(5, k, 72) * (R + 2); const x = Math.round(fx + Math.cos(a) * d); const y = Math.round(fy + Math.sin(a) * d * 0.25); if (!s.get(x, y) && keep(k)) s.set(x, y, k % 3 ? '#fcfaf4' : '#e4e0d8', 'ground'); }
+  }
+}
+
+/** A palo verde: slim green trunks fanning out under an airy crown; a few yellow flowers at 3, a yellow cloud at 4, petals falling at 5. */
+function paloVerde(s, stage, wilt, v) {
+  const P = WEST.verde; const BK = WEST.verdeBark; const Y = WEST.verdeBloom;
+  const t = roundTree(s, stage, wilt, v, {
+    P, BK, soil: WEST.soil, sapling: westSapling(BK, P), tpl: WIDE, ry: 0.7, Rk: 1, th: 4, ...WSTAKE,
+    crownP: (st) => (st >= 4 ? Y : null), crownKind: (st) => (st >= 4 ? 'floss' : null),
+    // three (or two) slim green trunks from one foot
+    trunk: (fx, fy, cy, R, tw, flip) => {
+      const n = stage >= 3 ? 3 : stage === 2 ? 2 : 1;
+      const tops = [[0, 0], [-0.5, 0.15], [0.45, 0.05]].slice(0, n);
+      tops.forEach(([u, dv], i) => branch(s, fx + (i ? (i === 1 ? -1 : 1) : 0), fy, Math.round(fx + u * R * flip), Math.round(cy + R * dv), Math.max(1, Math.round(tw * (i ? 0.3 : 0.45))), BK));
+      for (let x = fx - 1; x <= fx + 1; x += 1) s.set(x, fy, BK[3], tg('wood', BK[3]));
+    },
+  });
+  if (!t) return;
+  const { box, inCrown, keep } = t;
+  if (stage <= 3) {
+    // the crown is lacy: little gaps show the green twigs
+    const [x0, y0, x1, y1] = box;
+    for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) if (inCrown(x, y) && h2(x, y, v + 61) < 0.07) s.set(x, y, BK[4], tg('wood', BK[3]));
+  }
+  if (stage === 3) sprinkle(box, 5, v + 11, inCrown, (x, y, k) => { if (keep(k)) dab(s, x - 1, y - 1, ['.a.', 'aba', '.a.'], { a: Y[3], b: Y[6] }, tg('fl', Y[2])); });
+  if (stage >= 4) {
+    // green twigs peeking through the gold
+    sprinkle(box, stage === 4 ? 6 : 9, v + 12, inCrown, (x, y) => dab(s, x - 1, y, ['.g', 'gG'], { g: P[3], G: P[4] }, tg('leaf', P[3])));
+    sprinkle(box, 4, v + 13, inCrown, (x, y, k) => { if (keep(k) && h2(x, y, 4) < 0.4) s.set(x, y, Y[6], tg('fl', Y[3])); });
+  }
+  if (stage === 5) petalFall(s, t, [Y[3], Y[5]], 18);
+}
+
+/** A honey mesquite: a low, spreading, feathery crown on crooked dark stems; yellow catkins at 4, bean pods at 5. */
+function mesquite(s, stage, wilt, v) {
+  const P = WEST.mesquite; const BK = WEST.mesBark;
+  const t = roundTree(s, stage, wilt, v, {
+    P, BK, soil: WEST.soil, sapling: westSapling(BK, P), tpl: WIDE, ry: 0.58, Rk: 1.14, th: 1, ...WSTAKE,
+    // crooked stems from one foot, twisting out to the crown's sides
+    trunk: (fx, fy, cy, R, tw, flip) => {
+      const ty = Math.round(cy + R * 0.2);
+      const mid = Math.round((fy + ty) / 2);
+      branch(s, fx, fy, fx + 2 * flip, mid, Math.max(1, tw), BK);
+      branch(s, fx + 2 * flip, mid, Math.round(fx - R * 0.15 * flip), ty, Math.max(1, tw - 1), BK);
+      if (stage >= 2) { branch(s, fx + 2 * flip, mid + 1, Math.round(fx + R * 0.55 * flip), ty + 1, Math.max(1, tw - 2), BK); }
+      if (stage >= 3) branch(s, fx, fy - 2, Math.round(fx - R * 0.6 * flip), ty + 2, Math.max(1, tw - 2), BK);
+      if (stage >= 4) for (let x = fx - 2; x <= fx + 3; x += 1) s.set(x, fy, BK[x < fx ? 4 : 2], tg('wood', BK[3]));
+    },
+  });
+  if (!t) return;
+  const { fx, fy, flip, R, cy, box, inCrown, keep } = t;
+  // feathery leaves: a ragged lighter fringe along the crown's top
+  const [x0, y0, x1, y1] = box;
+  for (let x = x0; x <= x1; x += 1) for (let y = y0; y <= y1; y += 1) if (s.kind(x, y) === 'leaf') { if (h2(x, y, v + 7) < 0.5) s.set(x, y - 1, P[5], tg('leaf', P[3])); break; }
+  if (stage === 3 || stage === 4) sprinkle(box, stage === 3 ? 7 : 5, v + 21, inCrown, (x, y, k) => { if (keep(k)) dab(s, x, y - 1, ['a', 'b', 'b'], { a: '#fff4a0', b: '#e8c84a' }, tg('fl', '#d8b03a')); });
+  if (stage === 5) {
+    // bean pods hanging from the crown's underside, and a few fallen in the sand
+    sprinkle(box, 5, v + 23, (x, y) => s.kind(x, y) === 'leaf' && !s.get(x, y + 1) && y > cy, (x, y, k) => { if (keep(k)) dab(s, x, y + 1, k % 2 ? ['a', 'b', 'b', '.b'] : ['a', 'b', 'b', 'c'], { a: '#8a6a2a', b: '#d8b45e', c: '#c49a48' }, tg('fruit', '#b89040')); });
+    [[-12, 1], [10, 2], [-4, 3]].forEach(([dx, dy], k) => { if (keep(k + 9)) dab(s, fx + Math.round(dx * flip * R / 19), fy + dy - 1, ['ab.', '.bb'], { a: '#c49a48', b: '#e2c27a' }, tg('fruit', '#b89040')); });
+  }
+}
+
+/** A piñon pine: a small, round, bushy pine of dark blue-green tufts; cones at 4 and 5. */
+const PINON_TPL = [[0, -0.6, 0.42], [-0.45, -0.3, 0.42], [0.42, -0.34, 0.4], [-0.1, -0.15, 0.5], [-0.62, 0.12, 0.38], [0.6, 0.1, 0.38], [0.1, 0.25, 0.46], [-0.3, 0.32, 0.4], [0.28, -0.82, 0.24]];
+function pinon(s, stage, wilt, v) {
+  const P = WEST.pinon; const BK = WEST.pinonBark;
+  const t = roundTree(s, stage, wilt, v, {
+    P, BK, soil: WEST.soil, tpl: PINON_TPL, ry: 0.96, Rk: 0.84, th: -7, tw: 1.1, ...WSTAKE,
+    // a seedling pine: a little tuft of needles in the turned soil
+    sapling: (ss, fx, fy, o) => {
+      for (let y = fy - 1; y <= fy + 1; y += 1) for (let x = fx - 5; x <= fx + 5; x += 1) if (inEll(x, y, fx + 0.5, fy + 0.5, 5.2, 1.6)) ss.set(x, y, Math.abs(x - fx) > 3 || y > fy ? WEST.soil[1] : WEST.soil[2], 'ground');
+      ss.set(fx, fy, BK[3], tg('wood', BK[3]));
+      const rows = o.wilt > 1 ? ['...a.', '..ab.', '.abb.', 'abbcc'] : ['..a..', '.aba.', '..b..', '.abc.', 'abbcc', '.abc.'];
+      dab(ss, fx - 2, fy - rows.length, rows, { a: P[5], b: P[4], c: P[2] }, tg('leaf', P[3]));
+      ss.shadow(fx + 1, fy + 1, 4, 1.2, 0.16);
+    },
+  });
+  if (!t) return;
+  const { box, inCrown, keep } = t;
+  // tufts of needles: short light strokes up out of the crown, and spiky tips along its edge
+  const [x0, y0, x1, y1] = box;
+  for (let y = y0 - 1; y <= y1; y += 1) for (let x = x0 - 1; x <= x1 + 1; x += 1) {
+    if (s.kind(x, y) !== 'leaf') continue;
+    if (!s.get(x, y - 1) && h2(x, y, v + 3) < 0.45) s.set(x, y - 1, P[h2(x, y, v + 4) < 0.5 ? 5 : 4], tg('leaf', P[3]));
+    else if (inCrown(x, y) && h2(x, y, v + 5) < 0.09) dab(s, x, y - 1, ['b', 'a'], { a: P[2], b: P[5] }, tg('leaf', P[3]));
+  }
+  if (stage >= 4) sprinkle(box, stage === 4 ? 8 : 6, v + 31, inCrown, (x, y, k) => { if (keep(k)) dab(s, x, y, ['ab', 'bc'], { a: '#a87a48', b: '#7a5030', c: '#563424' }, tg('fruit', '#7a5030')); });
+}
+
+/**
+ * A Joshua tree: a shaggy trunk (its old dead leaves hang down it like thatch) forking into arms,
+ * each tipped with a ball of spiky blue-green leaves; creamy flower heads at 4 and 5.
+ */
+function rosette(s, cx, cy, r, wilt, seed) {
+  const P = WEST.yucca; const tag = tg('frond', P[3]); const TH = WEST.thatch;
+  // the old leaves hang down under it, dry and straw-coloured
+  for (let k = -2; k <= 2; k += 1) for (let d = 1; d <= 2 + ((k + seed) & 1); d += 1) s.set(cx + k, cy + 1 + d, TH[(k + d) & 1 ? 2 : 3], tg('wood', TH[2]));
+  const n = 15;
+  for (let k = 0; k < n; k += 1) {
+    const t = k / (n - 1) - 0.5; // -0.5 (left) .. 0.5 (right)
+    const a = -Math.PI / 2 + t * 3.6 + (h2(k, seed, 6) - 0.5) * 0.25;
+    const len = r * (0.8 + h2(k, seed, 5) * 0.45) * (1 - wilt * 0.08);
+    const low = Math.sin(a) > 0.15; // pointing down: the older, duller leaves
+    for (let i = 1; i <= len; i += 1) {
+      const droop = wilt ? (i * i * wilt * 0.6) / (len * 2) : 0;
+      const x = Math.round(cx + Math.cos(a) * i); const y = Math.round(cy + Math.sin(a) * i * 0.9 + droop);
+      let c = t < -0.1 ? P[i > len - 1 ? 6 : 5] : t < 0.15 ? P[4] : P[i > len - 1 ? 4 : 2];
+      if (low) c = t < 0 ? P[2] : P[1];
+      if (s.kind(x, y) !== 'frond' || !low) s.set(x, y, c, tag);
+    }
+  }
+  // the dense heart of the rosette
+  for (let y = -1; y <= 1; y += 1) for (let x = -2; x <= 2; x += 1) if (Math.abs(x) + Math.abs(y) < 3) s.set(cx + x, cy + y, P[x + y < -1 ? 5 : x + y < 1 ? 3 : 2], tag);
+}
+function joshua(s, stage, wilt, v) {
+  const fx = 40; const fy = 80; const flip = v % 2 ? -1 : 1;
+  const TH = WEST.thatch;
+  const BKR = ['#2a1e24', TH[0], TH[1], TH[2], TH[3], TH[4], '#dcc8a0'];
+  if (stage === 0) {
+    for (let y = fy - 1; y <= fy + 1; y += 1) for (let x = fx - 5; x <= fx + 5; x += 1) if (inEll(x, y, fx + 0.5, fy + 0.5, 5.2, 1.6)) s.set(x, y, Math.abs(x - fx) > 3 || y > fy ? WEST.soil[1] : WEST.soil[2], 'ground');
+    rosette(s, fx, fy - 3, 4, wilt, v);
+    s.shadow(fx + 1, fy + 1, 4, 1.2, 0.16);
+    return;
+  }
+  const H = [0, 5, 8, 11, 13, 15][stage]; const R = [0, 4, 4.5, 5, 5.5, 6][stage];
+  s.shadow(fx + 3, fy, 6 + stage * 2.6, 2 + stage * 0.3, 0.22);
+  // the shaggy trunk: bark below, a skirt of dead leaves above
+  const tw = [0, 2, 2, 3, 3.5, 4][stage];
+  trunk(s, fx, fy - H, fy, Math.max(2, tw - 1), tw, BKR, { roots: stage >= 4 ? 1.2 : 0, seed: v });
+  const shag = (x, y) => { if (s.kind(x, y) === 'wood' && h2(x, y, v + 9) < 0.55) s.set(x, y, ((x + y) % 3 ? TH[3] : TH[1]), tg('wood', TH[2])); };
+  for (let y = fy - H; y < fy - Math.round(H * 0.35); y += 1) for (let x = fx - 4; x <= fx + 4; x += 1) shag(x, y);
+  // arms: each fork splits in two, up and outwards, with a rosette at every tip
+  const tips = [];
+  const fork = (x, y, ang, len, depth, w) => {
+    const x1 = Math.round(x + Math.cos(ang) * len); const y1 = Math.round(y + Math.sin(ang) * len);
+    branch(s, x, y, x1, y1, w, BKR);
+    for (let k = 1; k < len; k += 2) shag(Math.round(x + Math.cos(ang) * k), Math.round(y + Math.sin(ang) * k));
+    if (depth <= 0) { tips.push([x1, y1]); return; }
+    fork(x1, y1, ang - 0.5 - h2(depth, v, 3) * 0.3, len * 0.8, depth - 1, Math.max(2, w - 1));
+    fork(x1, y1, ang + 0.45 + h2(v, depth, 4) * 0.3, len * 0.75, depth - 1, Math.max(2, w - 1));
+  };
+  const top = [fx, fy - H];
+  if (stage <= 2) tips.push(top);
+  else if (stage === 3) { fork(fx, fy - H + 1, -Math.PI / 2 - 0.6 * flip, 9, 0, 2); fork(fx, fy - H + 1, -Math.PI / 2 + 0.5 * flip, 8, 0, 2); }
+  else if (stage === 4) { fork(fx, fy - H + 1, -Math.PI / 2 - 0.65 * flip, 11, 1, 3); fork(fx, fy - H + 1, -Math.PI / 2 + 0.5 * flip, 13, 0, 3); }
+  else { fork(fx, fy - H + 1, -Math.PI / 2 - 0.7 * flip, 12, 1, 3); fork(fx, fy - H + 1, -Math.PI / 2 + 0.45 * flip, 14, 1, 3); }
+  // the back ones first
+  tips.sort((a, b) => a[1] - b[1]).forEach(([x, y], i) => rosette(s, x, y - 1, R, wilt, v + i));
+  // creamy flower heads standing up out of some rosettes, then green fruit at 5
+  if (stage >= 4) tips.forEach(([x, y], i) => {
+    if (h2(i, stage, 91) <= wilt * 0.3 || (i + v) % 2) return;
+    const yy = y - Math.round(R * 0.7) - 2;
+    dab(s, x - 1, yy - 4, ['.a.', 'aba', 'bcb', 'aba', '.d.'], { a: '#f4ecc8', b: '#e0d4a0', c: '#ffffff', d: WEST.yucca[3] }, tg('fl', '#d8cc98'));
+    if (stage === 5) dab(s, x + 1, yy - 1, ['g.', '.g'], { g: '#9ab860' }, tg('fruit', '#7a9a48'));
+  });
+}
+
+/** A saguaro: a pleated green column that grows arms with age; a crown of white flowers at 4, red fruit splitting open at 5. */
+function saguaro(s, stage, wilt, v) {
+  const fx = 40; const fy = 80; const flip = v % 2 ? -1 : 1; const C = WEST.cactus;
+  const tag = tg('frond', C[3]);
+  // a pleated column of half-width r from yTop down to yBot, with a rounded top
+  const column = (x0, yTop, yBot, r) => {
+    for (let y = yTop; y <= yBot; y += 1) {
+      const rr = y === yTop ? r - 1 : y === yTop + 1 && r > 2 ? r - 0.5 : r;
+      for (let x = -Math.floor(rr); x <= Math.floor(rr); x += 1) {
+        const u = x / (r + 0.5);
+        let i = u < -0.55 ? 5 : u < -0.1 ? 4 : u < 0.35 ? 3 : u < 0.7 ? 2 : 1;
+        if (r >= 2 && (x + r) % 2 === 1 && y > yTop) i -= 1; // the pleats
+        if (y === yTop && x < 1) i = Math.min(6, i + 1);
+        s.set(x0 + x, y, C[clamp(i, 0, 6)], tag);
+        if (y > yTop + 1 && (x + r) % 2 === 0 && h2(x0 + x, y, v + 3) < 0.06) s.set(x0 + x, y, mix(C[clamp(i, 0, 6)], WEST.spine, 0.6), tag);
+      }
+    }
+  };
+  if (stage === 0) {
+    // a tiny cactus in the shade of a nurse rock
+    for (let y = fy - 1; y <= fy + 1; y += 1) for (let x = fx - 5; x <= fx + 5; x += 1) if (inEll(x, y, fx + 0.5, fy + 0.5, 5.2, 1.6)) s.set(x, y, Math.abs(x - fx) > 3 || y > fy ? WEST.soil[1] : WEST.soil[2], 'ground');
+    rockLump(s, fx + 4 * flip, fy, 3, 2, ['#3e1c30', '#5c2634', '#82343a', '#a84a42', '#c4644a', '#da8456', '#eca870'], v);
+    column(fx - flip, fy - 3 + (wilt > 1 ? 1 : 0), fy, 1.5);
+    s.shadow(fx + 1, fy + 1, 5, 1.2, 0.16);
+    return;
+  }
+  const H = [0, 7, 13, 24, 35, 46][stage]; const r = [0, 2, 2, 3, 3, 4][stage];
+  s.shadow(fx + 2, fy, r + 3 + stage * 1.6, 2 + stage * 0.3, 0.22);
+  const top = fy - H + (wilt > 1 ? 1 : 0);
+  // arms: out from the trunk, then a bend, then up (a thirsty one's arms hang lower)
+  const arms = [[], [], [], [[-1, 0.52, 7]], [[-1, 0.55, 10], [1, 0.42, 12]], [[-1, 0.55, 13], [1, 0.4, 16], [1, 0.7, 7]]][stage];
+  const ar = r >= 4 ? 3 : 2;
+  arms.forEach(([side, at, len]) => {
+    const sx = side * flip; const y0 = Math.round(fy - H * at);
+    const out = r + ar + 1;
+    const ex = fx + sx * out;
+    // the elbow: a short fat run out from the trunk
+    for (let y = y0 - ar; y <= y0 + ar; y += 1) for (let k = r - 1; k <= out; k += 1) {
+      const x = fx + sx * k; const u = (y - y0) / (ar + 0.5);
+      if (k > out - ar && Math.hypot((k - (out - ar)) / (ar + 0.5), u) > 1.05) continue;
+      s.set(x, y, C[u < -0.4 ? 5 : u < 0.2 ? 4 : u < 0.6 ? 3 : 2], tag);
+    }
+    const L = Math.round(len * (wilt >= 2 ? 0.6 : 1));
+    if (wilt >= 3) column(ex, y0, y0 + Math.round(L * 0.5), ar); // it sags down
+    else column(ex, y0 - L, y0, ar);
+  });
+  column(fx, top, fy, r);
+  // a woodpecker's hole in an old one
+  if (stage === 5) dab(s, fx - flip, fy - Math.round(H * 0.62), ['a', 'b'], { a: '#1e1420', b: '#3a2a2e' }, tag);
+  // flowers on the crowns (the trunk's and the arms' tops), then fruit
+  if (stage >= 4) {
+    const crowns = [[fx, top]];
+    arms.forEach(([side, at, len]) => { if (wilt < 3) crowns.push([fx + side * flip * (r + ar + 1), Math.round(fy - H * at) - Math.round(len * (wilt >= 2 ? 0.6 : 1))]); });
+    crowns.forEach(([x, y], i) => {
+      if (h2(i, stage, 91) <= wilt * 0.3) return;
+      if (stage === 4 || i % 2 === 0) dab(s, x - 2, y - 2, ['.w.w.', 'wWyWw'], { w: '#f4f0e4', W: '#ffffff', y: '#f6d04a' }, tg('fl', '#d8d2c0'));
+      if (stage === 5) dab(s, x + (i % 2 ? -1 : 1), y - (i % 2 ? 2 : 1), ['rR', 'rr'], { r: '#c83a3a', R: '#ff7a6a' }, tg('fruit', '#c83a3a'));
+    });
+    if (stage === 5) dab(s, fx + 6 * flip, fy, ['.R', 'rr'], { r: '#b8303a', R: '#e8505a' }, tg('fruit', '#c83a3a'));
+  }
+}
+
+TREES['bg-west'] = {
+  kinds: ['cottonwood', 'paloverde', 'joshua', 'pinon', 'mesquite', 'saguaro', 'cottonwood', 'paloverde', 'mesquite', 'pinon'],
+  draw(s, kind, stage, wilt, v) {
+    if (kind === 'cottonwood') return cottonwood(s, stage, wilt, v);
+    if (kind === 'paloverde') return paloVerde(s, stage, wilt, v);
+    if (kind === 'joshua') return joshua(s, stage, wilt, v);
+    if (kind === 'pinon') return pinon(s, stage, wilt, v);
+    if (kind === 'mesquite') return mesquite(s, stage, wilt, v);
+    return saguaro(s, stage, wilt, v);
+  },
+};
+
+const WFL = {
+  marigold: ['#b07a10', '#e8b420', '#ffdc40', '#fff4a8', '#c86a10'],
+  mallow: [['#a8401a', '#e0662a', '#ff9a4a', '#ffc890'], ['#a8401a', '#e0662a', '#ff9a4a', '#ffc890'], ['#b04a4a', '#e8706a', '#ffa49a', '#ffd8cc']],
+  brush: [['#7a1420', '#c82a2a', '#f45a36', '#ff9a6a'], ['#8a2a14', '#d8501e', '#ff8a3a', '#ffbc7a'], ['#7a1420', '#c82a2a', '#f45a36', '#ff9a6a']],
+  pear: [['#b88a10', '#f0c828', '#fff07a', '#e0782a'], ['#a82a6a', '#e05a9a', '#ffa0c8', '#f0c83a'], ['#b88a10', '#f0c828', '#fff07a', '#e0782a']],
+};
+
+FLOWERS['bg-west'] = {
+  draw(s, kind, stage, wilt, old, v) {
+    if (stage === 0) { sprouts(s, v, WEST.stem, WEST.soil, wilt); return; }
+    s.shadow(FX, FY + 1, 7, 1.4, 0.2);
+    const pale = (c) => (old ? mix(c, '#fff4e4', 0.14 * old) : c);
+    const G = WEST.stem;
+    if (kind === 0) {
+      // desert marigolds: a woolly silver-green mound, many stems, bright yellow daisies (papery when old)
+      const SG = WEST.sage;
+      const rx = stage === 1 ? 5.5 : 7; const ry = stage === 1 ? 2.6 : 3.2 - wilt * 0.3;
+      for (let y = FY - 7; y <= FY; y += 1) for (let x = FX - 9; x <= FX + 9; x += 1) {
+        const dx = (x + 0.5 - FX) / rx; const dy = (y + 0.5 - (FY - ry + 1)) / ry;
+        if (dx * dx + dy * dy > 1 + (h2(x, y, v + 3) - 0.5) * 0.6) continue;
+        const l = -(dx * 0.6 + dy * 0.8) + (bayer(x, y) - 0.5) * 0.4;
+        s.set(x, y, SG[l > 0.45 ? 4 : l > 0 ? 3 : l > -0.5 ? 2 : 1], tg('leaf', SG[2]));
+      }
+      if (stage === 1) return;
+      const P = WFL.marigold.map(pale);
+      const stems = [...CLUMPS[v], ...(v === 2 ? [[-6, 0.62, -1], [6, 0.66, 1]] : [[1, 0.6, 1], [-5, 0.55, -1]])];
+      stems.forEach(([dx, hf, lean], i) => {
+        const h = Math.round(12 * hf - wilt);
+        const tx = FX + dx + lean * (wilt ? wilt : 0); const ty = FY - h + wilt;
+        stem(s, FX + dx, FY - 2, tx, ty, lean * 0.5, [SG[1], SG[2]]);
+        if (stage === 2) { dab(s, tx, ty - 1, ['a', 'g'], { a: '#d8c070', g: SG[2] }, tg('fl', '#d8c070')); return; }
+        if (wilt >= 2) { dab(s, tx - 1, ty - 1, ['.y.', 'aaa'], { a: P[0], y: P[4] }, tg('fl', P[1])); return; }
+        dab(s, tx - 1, ty - 2, i % 2 ? ['.c.', 'byb', '.a.'] : ['.b.', 'cyb', '.a.'], { a: P[0], b: P[2], c: P[3], y: P[4] }, tg('fl', P[1]));
+      });
+      if (old === 2) { s.set(FX - 7, FY + 1, P[2], 'ground'); s.set(FX + 6, FY, P[3], 'ground'); }
+      return;
+    }
+    if (kind === 1) {
+      // globemallow: silvery lobed leaves, tall wands set with apricot-orange cups (one clump pink)
+      tuft(s, 5, ['#4a6450', '#627e5e', '#82a074', '#aec496'], { h: stage === 1 ? 4 : 3, seed: v + 7 });
+      [[-5, -5], [4, -6], [0, -4]].slice(0, stage === 1 ? 3 : 2).forEach(([dx, dy]) => dab(s, FX + dx - 1, FY + dy + (wilt ? 1 : 0), ['a.a', 'bab'], { a: '#aec496', b: '#82a074' }, tg('leaf', '#627e5e')));
+      if (stage === 1) return;
+      const P = WFL.mallow[v].map(pale);
+      CLUMPS[v].forEach(([dx, hf, lean], i) => {
+        const h = Math.round(15 * hf - wilt);
+        const tx = FX + dx + lean + (wilt >= 2 ? (lean || 1) * (wilt - 1) : 0);
+        const pts = stem(s, FX + dx, FY, tx, FY - h + 1, lean * 0.6, ['#6a8a62', '#8aa478']);
+        const spike = stage === 2 ? 4 : 9;
+        for (let k = 0; k < spike; k += 1) {
+          const [x, y] = pts[Math.max(0, pts.length - 1 - Math.round(k * (pts.length / h)))];
+          if (stage === 2 || k < 2) { if (k % 2 === 0) s.set(x + (k ? 1 : 0), y, k ? P[0] : '#8aa478', tg('fl', P[1])); continue; }
+          if (k % 2 === (i % 2)) continue; // the cups sit along the wand, a gap between
+          if (wilt >= 2 && k % 4 === 1) continue;
+          const d = (k >> 1) % 2 ? 1 : -1;
+          dab(s, x + (d > 0 ? 0 : -1), y - 1, d > 0 ? ['bc', 'ab'] : ['cb', 'ba'], { a: P[0], b: P[1], c: k > spike - 3 && old ? P[3] : P[2] }, tg('fl', P[1]));
+        }
+      });
+      return;
+    }
+    if (kind === 2) {
+      // Indian paintbrush: a few narrow leaves up each stem, the tip dipped in scarlet
+      tuft(s, 4, ['#3e5e44', '#527a4e', '#6e985a', '#98b874'], { h: stage === 1 ? 4 : 2, seed: v + 5 });
+      if (stage === 1) { [[-3, -5], [2, -6], [5, -4]].forEach(([dx, dy]) => dab(s, FX + dx, FY + dy, ['a', 'b', 'b'], { a: '#98b874', b: '#6e985a' }, tg('leaf', '#527a4e'))); return; }
+      const P = WFL.brush[v].map(pale);
+      const stems = [...CLUMPS[v], ...(v === 2 ? [[0, 0.7, 0]] : [])];
+      stems.forEach(([dx, hf, lean], i) => {
+        const h = Math.round(13 * hf - wilt);
+        const tx = FX + dx + lean * (wilt ? wilt : 0); const ty = FY - h + wilt;
+        const pts = stem(s, FX + dx, FY, tx, ty, lean * 0.4, [G[0], G[1]]);
+        for (let k = 3; k < h - 4; k += 2) { const [x, y] = pts[Math.max(0, pts.length - 1 - Math.round(k * (pts.length / h)))]; const d = (k >> 1) % 2 ? 1 : -1; s.set(x + d, y - 1, G[2], tg('leaf', G[1])); }
+        if (stage === 2) { dab(s, tx - 1, ty - 1, ['.a.', 'bgb', '.g.'], { a: P[1], b: '#7aa060', g: G[1] }, tg('fl', P[1])); return; }
+        if (wilt >= 2) { dab(s, tx - 1, ty, ['ab.', '.ba'], { a: P[0], b: P[1] }, tg('fl', P[1])); return; }
+        // the brush: bracts tipped bright, darker and green at its foot
+        dab(s, tx - 1, ty - 3, ['.d.', 'cdb', 'bcb', 'aba', 'gag'], { a: P[0], b: P[1], c: P[2], d: P[3], g: G[2] }, tg('fl', P[1]));
+        if (i === 1 && old) s.set(tx, ty - 3, P[3], tg('fl', P[1]));
+      });
+      return;
+    }
+    // prickly pear: flat round pads on pads, spiny; yellow (or magenta) cups along the top rims,
+    // and past their best the flowers turn into red-purple fruit
+    const PD = WEST.pad;
+    const pad = (cx, cy, rx, ry, k) => {
+      for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y += 1) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x += 1) {
+        const dx = (x + 0.5 - cx) / rx; const dy = (y + 0.5 - cy) / ry;
+        if (dx * dx + dy * dy > 1) continue;
+        const l = -(dx * 0.65 + dy * 0.75) + (bayer(x, y) - 0.5) * 0.3;
+        let c = PD[l > 0.55 ? 5 : l > 0.15 ? 4 : l > -0.35 ? 3 : l > -0.75 ? 2 : 1];
+        if ((x * 3 + y * 5 + k) % 7 === 0 && dx * dx + dy * dy < 0.6) c = WEST.spine; // the spine clusters
+        s.set(x, y, c, tg('leaf', PD[3]));
+      }
+    };
+    const sag = wilt * 0.5;
+    const pads = [[-4, -4, 3.5, 4, 0], [4, -5, 3.4, 4.2, 1], [0, -9, 3.2, 3.8, 2], [-6, -11, 2.6, 3, 3], [6, -12, 2.6, 3.2, 4], [1, -15, 2.4, 2.8, 5]];
+    const n = stage === 1 ? 2 : stage === 2 ? 4 : 5 + (v === 1 ? 1 : 0);
+    const mine = pads.slice(0, n).map(([dx, dy, rx, ry, k]) => [FX + dx + (v === 2 ? -dx * 0.3 : 0), FY + dy + 1 + Math.round(sag * (k + 1) * 0.4), rx * (1 - wilt * 0.06), ry * (1 - wilt * 0.12), k]);
+    mine.forEach(([cx, cy, rx, ry, k]) => pad(cx, cy, rx, ry, k));
+    if (stage === 1) return;
+    const P = WFL.pear[v].map(pale);
+    // along each top pad's rim
+    const tops = mine.slice(stage === 2 ? 1 : 2);
+    tops.forEach(([cx, cy, rx, ry, k], i) => {
+      [[-0.6, -0.8], [0.4, -0.95]].slice(0, (k + v) % 2 ? 2 : 1).forEach(([u, w], j) => {
+        const x = Math.round(cx + u * rx); const y = Math.round(cy + w * ry) - 1;
+        if (stage === 2) { dab(s, x, y, ['a', 'b'], { a: '#c86a5a', b: PD[3] }, tg('fruit', '#c86a5a')); return; }
+        const fruit = old === 2 || (old === 1 && (i + j) % 2 === 0);
+        if (fruit) { dab(s, x, y - 1, ['rR', 'rr', 'dd'], { r: '#a8284a', R: '#e8506a', d: '#7a1a3a' }, tg('fruit', '#a8284a')); return; }
+        if (wilt >= 2 && (i + j) % 2) return;
+        dab(s, x - 1, y - 2, ['c.c', 'bcb', 'aya'], { a: P[0], b: P[1], c: P[2], y: P[3] }, tg('fl', P[1]));
+      });
+    });
+  },
+};
+
+const QUAIL = [
+  ['.......pp..', '........p..', '......rrr..', '..ggggrfKo.', '.ggGggffw..', 'tgggggwgg..', '.gsgsgbbc..', '..ccccccc..', '...l...l...'],
+  ['...........', '.......pp..', '........p..', '..ggggrrr..', '.ggGggrfKo.', 'tgggggffw..', '.gsgsgbbc..', '..ccccccc..', '..l...l....'],
+];
+const HORNED = [
+  ['.....s.s..HH.', '...bbbbbbhhhh', 'ttbbmbbmbhhKh', '..bbbbbbbhhn.', '..f..f..f.f..'],
+  ['.....s.s..HH.', '...bbbbbbhhhh', 'ttbbmbbmbhhKh', '..bbbbbbbhhn.', '.f..f...f..f.'],
+];
+const JACKRABBIT = [
+  ['.......kk..', '.......ie..', '.......ie..', '.......ie..', '......hhhh.', '...fffhhKh.', '..ffffhhhhn', '.wfffffff..', '..ffffff...', '..ll...ll..', '.ddd...dd..'],
+  ['........kk.', '........ie.', '........ie.', '........ie.', '.......hhhh', '..ffffhhhKh', '.fffffhhhhn', 'wffffffff..', '.fffff.ll..', '.ll.....ll.', 'dd.......dd'],
+];
+const TORTOISE = [
+  ['.....cLLLc......', '...cLLcLLLcc....', '..cLLLccLLLcc...', '.ccccccccccccc..', 'rrrrrrrrrrrrrh..', '.ff.ff....ff.f..'],
+  ['.....cLLLc......', '...cLLcLLLcc....', '..cLLLccLLLcc.hh', '.cccccccccccchhK', 'rrrrrrrrrrrrrhhn', '.ff.ff....ff.ff.'],
+];
+
+CRITTERS['bg-west'] = [
+  { id: 'butterfly', frames: 2, size: [7, 6], moves: 'fly', level: 1, variants: 2 },
+  { id: 'quail', frames: 2, size: [11, 9], moves: 'walk', level: 2, variants: 2 },
+  { id: 'hornedlizard', frames: 2, size: [13, 5], moves: 'walk', level: 2 },
+  { id: 'jackrabbit', frames: 2, size: [11, 11], moves: 'walk', level: 3 },
+  { id: 'tortoise', frames: 2, size: [16, 6], moves: 'sit', level: 3 },
+  { id: 'hawk', frames: 2, size: [21, 8], moves: 'fly', level: 4 },
+];
+CRITTERS_ART['bg-west'] = {
+  // a queen butterfly (orange-brown, a milkweed butterfly of the desert) or a cloudless sulphur
+  butterfly: (f, v) => {
+    const C = [['#c8642a', '#f0a050', '#7a3018'], ['#f0d040', '#fff4a0', '#c8a020']][v];
+    return critterOf('bg-west', BUTTERFLY[f], { A: [C[0], 'fur'], a: [C[1], 'fur'], c: [C[2], 'fur'], B: ['#2a1a26', 'fur'] });
+  },
+  // Gambel's quail: the cock with his black face and chestnut cap, or the plainer hen; a nodding topknot
+  quail: (f, v) => critterOf('bg-west', QUAIL[f], v
+    ? { g: '#9a8e8a', G: '#b4aaa2', r: '#9a8e8a', f: '#9a8e8a', w: '#c8bcb0', s: '#c8a888', b: '#d8c8a8', c: '#e8dcc0', l: '#6a5a52', p: ['#4a3a3a', 'fur'], o: '#3a2a2e', t: '#7a6e6a' }
+    : { g: '#8a8a9a', G: '#a8a8b8', r: '#b0482a', f: '#2a1a26', w: '#f4f0e8', s: '#a85a3a', b: '#3a2a2e', c: '#e8d8b0', l: '#6a5a52', p: ['#2a1a26', 'fur'], o: '#3a2a2e', t: '#6a6a7a' }, { feet: true, shadow: [4, 1.2] }),
+  hornedlizard: (f) => critterOf('bg-west', HORNED[f], { b: '#c89a6a', m: '#7a4a3a', s: ['#f0dcb0', 'fur'], h: '#d0a878', H: ['#f4e4c0', 'fur'], t: '#b08460', n: '#8a6448', f: '#9a7454' }, { feet: true, shadow: [5, 1] }),
+  // a black-tailed jackrabbit: long black-tipped ears, long legs
+  jackrabbit: (f) => critterOf('bg-west', JACKRABBIT[f], { f: '#b09070', h: '#bc9c7a', i: '#e8b0a0', e: '#bc9c7a', k: '#2a1a26', w: '#f4f0e8', l: '#9a7a5c', d: '#7a5a44', n: '#e88a90' }, { feet: true, shadow: [4, 1.2] }),
+  // a desert tortoise in the sun: head in, then out to look round
+  tortoise: (f) => critterOf('bg-west', TORTOISE[f], { c: '#7a5a3a', L: '#a88452', r: '#5e4430', h: '#9a8460', n: '#7a6448', f: '#8a7456' }, { feet: true, shadow: [7, 1.3] }),
+  hawk: (f) => critterOf('bg-west', EAGLE[f], { b: ['#7a4a30', 'fur'], B: ['#583424', 'fur'], W: ['#a87450', 'fur'], T: ['#d0602e', 'fur'], y: ['#f2c22e', 'fur'] }),
 };
 
 // ---------- the API ----------
