@@ -63,7 +63,8 @@ test('the Wild West garden keeps to the open sand: off the track, out of the gor
     assert.ok(!L.crossings.some((c) => inBox(p, [c.x, c.y, c.w, c.h], 3)), `${p.n} is off the rope bridge`);
     assert.ok(![L.green.left, L.green.right].some((g2) => inBox(p, [g2.x, g2.y, g2.w, g2.h], 4)), `${p.n} is off the waterhole and the field`);
     assert.ok(!inBox(p, [L.plot.x, L.plot.y, L.plot.w, L.plot.h + L.plot.fence], 4), `${p.n} is not in the kid's garden`);
-    assert.ok(!inBox(p, [L.landmark.x, L.landmark.y, L.landmark.w, L.landmark.h]), `${p.n} is not on the landmark`);
+    assert.ok(!inBox(p, [L.landmark.x, L.landmark.y, L.landmark.w, L.landmark.h], 8), `${p.n} is clear of the red rock arch`);
+    assert.ok(!(p.y > 236 && p.y < 268), `${p.n} is off the strip the roadrunner and the mustangs run along`);
     assert.ok(people.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= 10), `${p.n} is not where somebody stands`);
   }
   const apart = (list) => Math.min(...list.flatMap((a, i) => list.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));

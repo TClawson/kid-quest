@@ -30,10 +30,10 @@ await page.waitForTimeout(300);
 const life = (what, kind) => page.evaluate(([w, k]) => document.querySelector('.village').mapLife.show(w, k), [what, kind]);
 const state = () => page.evaluate(() => { const s = document.querySelector('.village').mapLife.state; return JSON.stringify({ train: { s: Math.round(s.train.s), wait: s.train.wait.toFixed(1), rider: s.train.rider, want: s.train.want, ready: s.train.ready }, mine: s.mine.phase, bison: s.bison.phase }); });
 await page.screenshot({ path: `${out}/west-app.png` });
-for (const kind of ['prospector', 'cart', 'bats']) {
+for (const kind of (process.argv[3] || 'prospector,cart,bats').split(',')) {
   await life('mine', kind);
-  for (let i = 0; i < 7; i += 1) { await page.waitForTimeout(i < 3 ? 1500 : 700); console.log(kind, i, await state()); await page.screenshot({ path: `${out}/west-mine-${kind}-${i}.png` }); }
-  await page.waitForTimeout(3000);
+  for (let i = 0; i < 12; i += 1) { await page.waitForTimeout(i < 3 ? 1500 : 450); console.log(kind, i, await state()); await page.screenshot({ path: `${out}/west-mine-${kind}-${i}.png` }); }
+  await page.waitForTimeout(6000);
 }
 await life('geyser');
 for (let i = 0; i < 8; i += 1) { await page.waitForTimeout(1000); await page.screenshot({ path: `${out}/west-geyser-${i}.png` }); }
