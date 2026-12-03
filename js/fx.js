@@ -245,6 +245,21 @@ export const sounds = {
   whoosh: () => hiss(400, 1600, 0.4, 0.06),
   rain: () => hiss(3000, 2000, 0.6, 0.04),
   meteor: () => slide(900, 120, 1.1, 'sawtooth', 0.04),
+  // the Wild West (js/westlife.js): the train's whistle and bell, a cow, the geyser's rumble and
+  // blast, a fizzle, the roadrunner, the prospector, the mine cart, bats, a vulture, mustangs
+  whistle: () => { play([[N.A5 * 0.8, N.C6 * 0.8, N.E6 * 0.8]], 0, 0.9, 'triangle', 0.05); },
+  bell: () => play([N.E6, null, null, N.E6], 0.11, 0.4, 'sine', 0.07),
+  moo: () => slide(170, 120, 0.7, 'sawtooth', 0.04),
+  rumble: () => hiss(160, 90, 1.6, 0.08, 'lowpass'),
+  geyser: () => hiss(900, 2600, 1.8, 0.12),
+  fizz: () => hiss(1200, 700, 0.4, 0.05),
+  meep: () => { play([N.C6 * 1.4], 0, 0.06, 'square', 0.04); setTimeout(() => play([N.C6 * 1.4], 0, 0.06, 'square', 0.04), 140); },
+  grumble: () => play([220, 174.6], 0.22, 0.25, 'square', 0.05),
+  rattle: () => hiss(500, 300, 1.4, 0.07, 'lowpass'),
+  clang: () => { play([N.C6, N.C6 * 1.06], 0, 0.3, 'square', 0.06); hiss(2400, 1200, 0.4, 0.08, 'highpass'); },
+  bats: () => { for (let i = 0; i < 6; i += 1) setTimeout(() => slide(2600, 3400, 0.05, 'square', 0.02), i * 70); },
+  squawk: () => slide(420, 260, 0.2, 'sawtooth', 0.04),
+  gallop: () => { for (let i = 0; i < 10; i += 1) setTimeout(() => play([N.C4 / 2], 0, 0.05, 'triangle', 0.06), i * 120 + (i % 2) * 50); },
   // a quick rising whoosh for a buddy's sports move; fishing gets a plip
   move: (kind) => (kind === 'rod'
     ? play([N.G5, null, N.C6, N.E6], 0.09, 0.15, 'sine', 0.16)

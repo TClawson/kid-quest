@@ -629,7 +629,6 @@ export const VILLAGE_MAPS = {
   // the middle from its head by the west track to the east edge; walkers cross on the rope bridge.
   'bg-west': {
     H: 700,
-    ownSeasons: true,
     seed: 1849,
     ground: { kind: 'sand', c: ['#d8a068', '#c4845a', '#e8bc84'], edge: ['#a4664e', '#7e4a46'] },
     pathStyle: { edge: '#c4845a', fill: '#f4d6a4' },
@@ -682,7 +681,7 @@ export const VILLAGE_MAPS = {
     ],
     shop: { x: 226, y: 146 },
     green: {
-      left: { x: 44, y: 156, w: 56, h: 26 }, right: { x: 130, y: 608, w: 88, h: 38 },
+      left: { x: 52, y: 156, w: 52, h: 26 }, right: { x: 130, y: 608, w: 88, h: 38 },
       idle: [{ x: 160, y: 200 }, { x: 290, y: 200 }, { x: 260, y: 600 }, { x: 180, y: 560 }],
     },
     landmark: { x: 72, y: 462, w: 60, h: 40, art: 'arch', stand: { x: 110, y: 556 } },

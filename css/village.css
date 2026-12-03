@@ -71,6 +71,10 @@
 .v-buddy .buddy { background: none; border: 0; border-radius: 0; overflow: visible; }
 .v-buddy canvas { image-rendering: pixelated; }
 .v-buddy::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: 0; height: 2px; background: rgba(27, 20, 48, 0.22); border-radius: 50%; z-index: -1; }
+.v-buddy.v-gone { visibility: hidden; }
+/* riding in the Wild West train's open car, or a mine cart: only the top of the buddy shows over its side */
+.v-buddy.v-riding .v-flip { clip-path: inset(0 0 42% 0); }
+.v-buddy.v-riding::after { display: none; }
 .v-buddy.walking .buddy { animation: v-walk 0.28s steps(2, end) infinite; }
 @keyframes v-walk { 50% { transform: translateY(-1.5px); } }
 .v-target { position: absolute; width: 8px; height: 4px; margin: -2px 0 0 -4px; border: 1px solid #fff8e7; border-radius: 50%; pointer-events: none; opacity: 0.85; }
