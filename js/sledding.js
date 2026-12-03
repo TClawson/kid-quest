@@ -76,7 +76,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 /** Which twist a hill has (by map id). */
 export const TWISTS = {
   'bg-meadow': 'piles', 'bg-castle': 'moats', 'bg-sunset': 'dunes', 'bg-ocean': 'bubbles', 'bg-volcano': 'vents',
-  'bg-rainforest': 'vines', 'bg-fjord': 'glide', 'bg-space': 'craters', 'bg-rainbow': 'gumdrops', 'bg-galaxy': 'stars',
+  'bg-rainforest': 'vines', 'bg-fjord': 'glide', 'bg-west': 'tumbleweeds', 'bg-space': 'craters', 'bg-rainbow': 'gumdrops', 'bg-galaxy': 'stars',
 };
 /** What the hill's twist says at the start. */
 export const TWIST_TIPS = {
@@ -87,6 +87,7 @@ export const TWIST_TIPS = {
   vents: 'Ride over a steam vent as it puffs for a giant launch!',
   vines: 'Jump into a vine to swing over the gully!',
   glide: 'The glacier gets faster and faster. Watch for cracks!',
+  tumbleweeds: 'Tumbleweeds blow up the dunes. Bounce off them!',
   craters: 'Moon jumps are floaty. Little taps go a long way!',
   gumdrops: 'Bounce on the gumdrops! Keep bouncing for a streak!',
   stars: 'Catch the shooting stars while you are in the air!',
@@ -168,7 +169,7 @@ export class Sledding {
   layout() {
     const r = this.r;
     const tw = this.twist;
-    this.base = makeGround(`${this.seed0}:${this.runs}`, { ramps: 0, drop: 0.15, bump: tw === 'dunes' ? 18 : tw === 'glide' ? 5 : 9, length: RUN_LEN + 400 });
+    this.base = makeGround(`${this.seed0}:${this.runs}`, { ramps: 0, drop: 0.15, bump: tw === 'dunes' ? 18 : tw === 'tumbleweeds' ? 14 : tw === 'glide' ? 5 : 9, length: RUN_LEN + 400 });
     this.ramps = []; this.ledges = []; this.gaps = []; this.hazards = []; this.finds = [];
     this.piles = []; this.vents = []; this.bubbles = []; this.vines = []; this.craters = []; this.puddles = [];
     const free = (x0, x1) => ![...this.ramps.map((p) => [p.x - 10, p.x + p.w + 30]), ...this.gaps.map((g) => [g.x0 - 30, g.x1 + 24]), ...this.craters.map((c) => [c.x - c.w / 2 - 10, c.x + c.w / 2 + 10]), ...this.vents.map((v) => [v.x - 14, v.x + 14]), ...this.ledges.map((l) => [l.x0 - 20, l.x1 + 10])]
@@ -204,6 +205,8 @@ export class Sledding {
     }
     if (tw === 'glide') twistAt((x) => this.gaps.push({ x0: x, x1: x + Math.round(16 + 22 * (x / RUN_LEN)), kind: 'crevasse' }), 380);
     if (tw === 'craters') twistAt((x) => this.craters.push({ x, w: 64, d: 13 }), 300, 300);
+    // the west: tumbleweeds blown up the dune toward you (they start rolling once they're in sight)
+    if (tw === 'tumbleweeds') twistAt((x) => this.hazards.push({ x, w: 12, h: 9, type: 'tumbleweed', bounce: true, surf: null, roll: -(18 + Math.round(r() * 14)), ph: r() * 6 }), 210, 300);
     if (tw === 'gumdrops') twistAt((x) => this.hazards.push({ x, w: 10, h: 7, type: 'gumdrop', bounce: true, surf: null }), 170, 300);
     // things in the way: on the ground, more in the middle, some on the high line
     const types = this.hill.hazards;
@@ -466,6 +469,7 @@ export class Sledding {
     const R = this.rider;
     for (const z of this.hazards) {
       if (z.vx) z.x += z.vx * dt;
+      if (z.roll && z.x - R.x < this.fieldW && !z.hit) z.x += z.roll * dt;
       if (z.hit) continue;
       const sy = z.surf ? this.surfY(z.surf, z.x) : this.groundAt(z.x);
       if (sy == null) continue;
@@ -474,7 +478,7 @@ export class Sledding {
       const onSame = R.on ? R.on === (z.surf || 'g') : true;
       if (!onSame || R.y < sy - z.h) continue;
       if (z.bounce) {
-        if (R.vy >= 0) { R.on = null; R.vy = -175 * Math.sqrt(this.hill.gravity); R.jumps = 1; z.squish = this.t; this.sound = 'plop'; this.bumpStreak('Boing!'); }
+        if (R.vy >= 0) { R.on = null; R.vy = -175 * Math.sqrt(this.hill.gravity); R.jumps = 1; z.squish = this.t; this.sound = 'plop'; this.bumpStreak(z.type === 'tumbleweed' ? 'Bounce!' : 'Boing!'); }
         continue;
       }
       z.hit = true;
@@ -934,8 +938,18 @@ export class Sledding {
       if (look.back === 'cone' && m < 120) y = Math.min(y, base0 - 34 + Math.abs(m - 60) * 0.9);
       if (look.back === 'castle' && m > 150 && m < 196) { const q = m - 150; y = Math.min(y, base0 - (q < 8 || q > 38 ? 26 + (q % 3 === 0 ? 0 : 3) : q % 4 < 2 ? 16 : 18)); }
       if (look.back === 'craters' && m > 200 && m < 260) y += 3 - Math.abs(m - 230) / 10;
+      // the west: a long flat-topped mesa, a tall butte and a thin spire, with steep cliffs
+      let rock = 0;
+      if (look.back === 'mesas') {
+        const q = ((wx % 360) + 360) % 360;
+        if (q > 30 && q < 170) rock = Math.min(26, Math.min(q - 30, 170 - q) * 2.4);
+        else if (q > 226 && q < 266) rock = Math.min(38, Math.min(q - 226, 266 - q) * 3.2);
+        else if (q > 300 && q < 308) rock = Math.min(30, Math.min(q - 300, 308 - q) * 9);
+        if (rock) y = Math.min(y, base0 + 4 - rock + (q % 11 === 0 && rock > 20 ? 1 : 0));
+      }
       y = Math.round(y);
       P(c0, sx, y, 1, H - y);
+      if (rock > 8) { P('#d99478', sx, y, 1, 1); P('#9a5446', sx, y + 5, 1, 2); P('#c98068', sx, y + 11, 1, 1); P('#9a5446', sx, y + 16, 1, 1); }
       if (look.back === 'peaks' || this.hill.snowy) P('#ffffff', sx, y, 1, look.back === 'peaks' ? 3 : 1);
       if (look.back === 'cone' && m > 52 && m < 68) P(m % 4 < 2 ? '#ff6b1a' : '#e03131', sx, y, 1, 4 + Math.round(Math.abs(m - 60) / 2));
       if (look.back === 'cone' && m > 54 && m < 66 && Math.floor(t * 2 + m) % 5 === 0) P('#adb5bd', sx, y - 3 - Math.floor((t * 6) % 6), 1, 1);
@@ -1018,6 +1032,8 @@ export class Sledding {
         P(i % 3 ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.8)', x, y);
       }
     }
+    // the west: wisps of sand blowing up the dunes
+    if (this.hill.id === 'bg-west') for (let i = 0; i < 10; i += 1) { const x = Math.round(((i * 89 - this.t * (50 + (i % 3) * 14) - this.camX * 0.8) % W + W) % W); const y = Math.round(H * 0.45 + ((i * 47) % Math.round(H * 0.5))); P('rgba(248,220,180,0.5)', x, y, 3 + (i % 3) * 2, 1); }
     if (this.hill.id === 'bg-ocean') for (let i = 0; i < 14; i += 1) P('rgba(165,216,255,0.5)', Math.round(((i * 71 - this.camX * 0.4) % W + W) % W), Math.round(((i * 29 - this.t * 16) % H + H) % H), 1, 1);
     if (this.hill.id === 'bg-space' || this.hill.id === 'bg-galaxy') for (let i = 0; i < 30; i += 1) { const x = Math.round(((i * 97 - this.camX * 0.05) % W + W) % W); const y = (i * 41) % Math.round(H * 0.45); if ((Math.floor(this.t * 2) + i) % 7) P(i % 5 ? '#ffffff' : '#ffe066', x, y); }
   }
@@ -1158,7 +1174,7 @@ const RAINBOW = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#9775fa
 const LEDGE = {
   'bg-meadow': ['#c98a4b', '#8b5a2b', '#5c3a1e'], 'bg-castle': ['#ced4da', '#868e96', '#495057'], 'bg-sunset': ['#e9d2b4', '#c9a27a', '#8d6e63'],
   'bg-ocean': ['#ff8787', '#f06595', '#a61e4d'], 'bg-volcano': ['#495057', '#343a40', '#212529'], 'bg-rainforest': ['#8ce99a', '#6e4b2a', '#4a3220'],
-  'bg-fjord': ['#e7f5ff', '#a5d8ff', '#4dabf7'], 'bg-space': ['#e9ecef', '#adb5bd', '#495057'], 'bg-rainbow': ['#ffffff', '#f1f3f5', '#d0bfff'], 'bg-galaxy': ['#fff3bf', '#ffd43b', '#b8860b'],
+  'bg-fjord': ['#e7f5ff', '#a5d8ff', '#4dabf7'], 'bg-west': ['#f8cc96', '#c4644a', '#82343a'], 'bg-space': ['#e9ecef', '#adb5bd', '#495057'], 'bg-rainbow': ['#ffffff', '#f1f3f5', '#d0bfff'], 'bg-galaxy': ['#fff3bf', '#ffd43b', '#b8860b'],
 };
 
 // ---------- art helpers ----------
@@ -1171,6 +1187,7 @@ const FAR = {
   'bg-volcano': { all: ['#5a3a30', '#2e1f1b'] },
   'bg-rainforest': { all: ['#2f9e44', '#1b5e20'] },
   'bg-fjord': { all: ['#5c7cab', '#3b5a87'] },
+  'bg-west': { all: ['#b8705e', '#d98c60'] },
   'bg-space': { all: ['#5c5f8a', '#3d4070'] },
   'bg-rainbow': { all: ['#ffc9e9', '#b197fc'] },
   'bg-galaxy': { all: ['#5f3dc4', '#3b2470'] },
@@ -1179,7 +1196,7 @@ const farColors = (id, season) => (FAR[id] || FAR['bg-meadow'])[season] || (FAR[
 const FAR_LOOK = {
   'bg-meadow': { back: 'hills', front: 'trees' }, 'bg-castle': { back: 'castle', front: 'trees' }, 'bg-sunset': { back: 'hills', front: 'dunes' },
   'bg-ocean': { back: 'hills', front: 'reef' }, 'bg-volcano': { back: 'cone', front: 'none' }, 'bg-rainforest': { back: 'hills', front: 'canopy' },
-  'bg-fjord': { back: 'peaks', front: 'trees', water: '#1b4f8a' }, 'bg-space': { back: 'craters', front: 'none' }, 'bg-rainbow': { back: 'hills', front: 'none' },
+  'bg-fjord': { back: 'peaks', front: 'trees', water: '#1b4f8a' }, 'bg-west': { back: 'mesas', front: 'none' }, 'bg-space': { back: 'craters', front: 'none' }, 'bg-rainbow': { back: 'hills', front: 'none' },
   'bg-galaxy': { back: 'craters', front: 'none' },
 };
 /** Scenery that looked too much like something in the way gets something else instead. */
@@ -1235,6 +1252,7 @@ function skyCanvas(W, H, [top, bottom], id) {
     }
   }
   if (id === 'bg-sunset') { x.fillStyle = '#fff3bf'; x.beginPath(); x.arc(W * 0.78, H * 0.3, 9, 0, Math.PI * 2); x.fill(); }
+  if (id === 'bg-west') { x.fillStyle = '#fff9db'; x.beginPath(); x.arc(W * 0.2, H * 0.14, 6, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(255,249,219,0.35)'; x.beginPath(); x.arc(W * 0.2, H * 0.14, 9, 0, Math.PI * 2); x.fill(); }
   if (id === 'bg-space') { x.fillStyle = '#4dabf7'; x.beginPath(); x.arc(W * 0.8, H * 0.18, 8, 0, Math.PI * 2); x.fill(); x.fillStyle = '#51cf66'; x.fillRect(Math.round(W * 0.8) - 3, Math.round(H * 0.18) - 2, 4, 3); }
   return c;
 }
@@ -1305,6 +1323,36 @@ function drawHazard(P, z, x, y, t, hill) {
     P(c1, x - Math.round(w / 4), y - h + 1, 2, 1); P(c3, x - Math.round(w / 2) + 1, y - 1, w - 1, 1);
   };
   if (ty === 'gumdrop') { const c = ['#ff6b6b', '#69db7c', '#ffd43b', '#4dabf7'][Math.abs(Math.round(z.x / 7)) % 4]; for (let j = 0; j < 7 - squish; j += 1) { const half = Math.round(5 * Math.sqrt(1 - ((j - 6.5 + squish) / 7) ** 2)); P(c, x - half, y - 7 + squish + j, half * 2 + 1, 1); } P('#ffffff', x - 2, y - 5 + squish, 1, 1); P('#ffffff', x + 1, y - 4 + squish); return; }
+  if (ty === 'tumbleweed') {
+    // a ball of dry twigs, rolling (it turns as it goes) and hopping on the wind
+    const hop = z.hit ? 0 : Math.round(Math.abs(Math.sin(t * 5 + (z.ph || 0))) * 3);
+    const cy = y - 6 - hop + squish; const rot = -z.x / 5;
+    for (let j = -5; j <= 5; j += 1) for (let i = -6; i <= 6; i += 1) {
+      const d = (i * i) / 1.2 + j * j; if (d > 27) continue;
+      const a = Math.atan2(j, i) + rot; const tw = Math.abs(Math.sin(a * 3 + Math.sqrt(d) * 1.2));
+      const gap = ((i * 7 + j * 13 + Math.round(rot * 2)) % 6 + 6) % 6 === 0 && d < 20;
+      P(gap || tw < 0.25 ? '#6e4c2e' : tw > 0.8 ? '#f0d8a4' : j < -2 ? '#cfa86c' : '#a9814e', x + i, cy + j);
+    }
+    for (let k = 0; k < 5; k += 1) { const a = rot + k * 1.26; P('#a9814e', x + Math.round(Math.cos(a) * 7.5), cy + Math.round(Math.sin(a) * 6)); }
+    return;
+  }
+  if (ty === 'cactus') {
+    // a young saguaro, arms up, with little white spines
+    P('#2e704a', x - 1, y - 11, 4, 11); P('#46905a', x, y - 11, 1, 11); P('#6aae68', x, y - 11, 1, 1);
+    P('#2e704a', x - 4, y - 5, 3, 2); P('#2e704a', x - 4, y - 9, 2, 4); P('#46905a', x - 4, y - 9, 1, 1);
+    P('#2e704a', x + 3, y - 7, 3, 2); P('#2e704a', x + 4, y - 10, 2, 3); P('#46905a', x + 4, y - 10, 1, 1);
+    for (const [dx, dy] of [[-1, -8], [2, -5], [-1, -3], [2, -10], [-4, -7], [5, -9]]) P('#f1f3f5', x + dx, y + dy);
+    return;
+  }
+  if (ty === 'cowskull') {
+    // an old bleached cow skull lying in the sand: a wide brow, a long face, horns curving up
+    const B = '#f4ead6'; const S = '#d8c8a8';
+    P(B, x - 3, y - 9, 7, 3); P(B, x - 2, y - 6, 5, 3); P(B, x - 1, y - 3, 3, 3); P(S, x + 2, y - 6, 1, 3); P(S, x + 1, y - 3, 1, 3);
+    P('#3a2a26', x - 2, y - 8, 2, 2); P('#3a2a26', x + 1, y - 8, 2, 2); P('#8a7a6a', x - 1, y - 1, 1, 1); P('#8a7a6a', x + 1, y - 1, 1, 1);
+    P('#ffffff', x - 2, y - 9, 4, 1);
+    for (const d of [-1, 1]) { P(B, x + d * 4, y - 9, 1, 1); P(B, x + d * 5, y - 10, 1, 1); P(B, x + d * 6, y - 11, 1, 2); P(S, x + d * 6, y - 13, 1, 2); }
+    return;
+  }
   if (ty === 'log' || ty === 'driftwood' || ty === 'root') {
     const [a, b] = ty === 'driftwood' ? ['#e9d2b4', '#c9a27a'] : ty === 'root' ? ['#6e4b2a', '#4a3220'] : ['#a0612f', '#6e4520'];
     P(INK, x - 6, y - 6, 13, 1); P(a, x - 6, y - 5, 13, 3); P(b, x - 6, y - 2, 13, 2); P(INK, x - 6, y, 13, 1);
@@ -1343,6 +1391,14 @@ function drawProp(P, kind, x, y, [c1, c2, c3], t, hill) {
     for (let j = 0; j < 16; j += 1) { const w = 1 + Math.floor(((j % 6) + j / 3) / 1.6); P(j % 6 < 2 ? c1 : c2, x + 1 - w, y - 19 + j, w * 2, 1); if (snowy && j % 6 === 0) P('#ffffff', x + 1 - w, y - 19 + j, w * 2, 1); }
     return;
   }
+  if (kind === 'saguaro') {
+    // a tall saguaro with two arms (scenery: it takes the far hills' haze like the rest)
+    const h = 22;
+    P(c1, x - 1, y - h, 3, h); P(shade(c1, 0.18), x, y - h, 1, h - 1);
+    P(c1, x - 4, y - 9, 3, 2); P(c1, x - 4, y - 15, 2, 6); P(c1, x + 2, y - 12, 3, 2); P(c1, x + 3, y - 18, 2, 6);
+    return;
+  }
+  if (kind === 'sagebrush') { for (let i = -4; i <= 4; i += 1) { const k = Math.round(3 - Math.abs(i) * 0.6); P(i % 2 ? c2 : shade(c2, -0.15), x + i, y - 2 - k, 1, 3 + k); } return; }
   if (kind === 'oak' || kind === 'kapok') { P(c3, x, y - 8, 2, 9); for (let j = 0; j < 9; j += 1) { const w = Math.round(6 * Math.sin(((j + 1) / 10) * Math.PI)); P(j < 3 ? c1 : c2, x + 1 - w, y - 17 + j, w * 2, 1); } if (snowy) P('#ffffff', x - 3, y - 17, 8, 1); return; }
   if (kind === 'bush' || kind === 'fern' || kind === 'grass' || kind === 'kelp') { for (let i = -3; i <= 3; i += 1) P(i % 2 ? c1 : c2, x + i, y - 3 - Math.abs(3 - Math.abs(i)) - (kind === 'kelp' ? Math.round(Math.sin(t * 2 + i) * 1) + 4 : 0), 1, 4 + Math.abs(3 - Math.abs(i)) + (kind === 'kelp' ? 4 : 0)); if (snowy) P('#ffffff', x - 2, y - 5, 5, 1); return; }
   if (kind === 'palm') { P(c3, x, y - 14, 2, 15); for (let i = 0; i < 7; i += 1) { P(c1, x - 6 + i, y - 15 + Math.abs(3 - i) / 2, 1, 1); P(c1, x + 1 + i, y - 15 + Math.abs(3 - i) / 2, 1, 1); } P(c1, x - 1, y - 16, 4, 2); return; }

@@ -77,6 +77,7 @@ const SKI_PROPS = {
   'bg-volcano': { props: ['deadtree', 'rock', 'vent', 'fern'], pal: ['#2b8a3e', '#1b5e20', '#5c3d1e'] },
   'bg-sunset': { props: ['palm', 'grass', 'shell', 'palm'] },
   'bg-galaxy': { props: ['star', 'planet', 'comet', 'star'] },
+  'bg-west': { props: ['saguaro', 'sagebrush', 'rock', 'sagebrush'], pal: ['#46905a', '#2e704a', '#82343a'] },
 };
 
 /**
@@ -1057,7 +1058,7 @@ export class SkiRace {
     const shape = {
       pine: 'pine', spruce: 'pine', oak: 'round', kapok: 'round', bush: 'bush', fern: 'fern', palm: 'palm', grass: 'fern',
       shell: 'shell', coral: 'coral', kelp: 'kelp', anemone: 'coral', steam: 'vent', vent: 'vent', rock: 'rock', crystal: 'crystal', flag: 'flag', dish: 'crystal',
-      banner: 'flag', wall: 'wall', hay: 'hay', deadtree: 'deadtree', iceblock: 'crystal', cloud: 'cloud', lollipop: 'lolly', mushroom: 'lolly', star: 'star', planet: 'planet', comet: 'star', vine: 'fern',
+      banner: 'flag', wall: 'wall', hay: 'hay', deadtree: 'deadtree', saguaro: 'saguaro', sagebrush: 'bush', iceblock: 'crystal', cloud: 'cloud', lollipop: 'lolly', mushroom: 'lolly', star: 'star', planet: 'planet', comet: 'star', vine: 'fern',
     }[kind] || 'round';
     shadow();
     if (shape === 'pine') {
@@ -1079,14 +1080,20 @@ export class SkiRace {
       px(c0, 1, 4, 5, 2); px(c0, 7, 4, 5, 2); px(c0, 3, 2, 7, 2); px(c0, 0, 6, 2, 1); px(c0, 11, 6, 2, 1);
       px(this.tint(c0, 0.3), 3, 2, 4, 1); px(this.tint(c0, -0.25), 1, 5, 4, 1); px(this.tint(c0, -0.25), 8, 5, 4, 1);
       px('#6e4520', 5, 5, 1, 1); px('#6e4520', 7, 5, 1, 1);
+    } else if (shape === 'saguaro') {
+      // a saguaro: a tall ribbed column with two arms turned up
+      px(c1, 5, 2, 3, 15); px(c0, 6, 2, 1, 14); px(this.tint(c0, 0.35), 6, 2, 1, 1);
+      px(c1, 2, 9, 3, 2); px(c1, 2, 5, 2, 5); px(c0, 2, 5, 1, 1);
+      px(c1, 8, 7, 3, 2); px(c1, 9, 3, 2, 5); px(c0, 9, 3, 1, 1);
+      px('#ffd8e8', 6, 1, 1, 1);
     } else if (shape === 'coral') {
       px(c0, 3, 6, 2, 10); px(c0, 7, 3, 2, 13); px(c0, 10, 8, 2, 8); px(c0, 3, 10, 6, 2); px(c1, 8, 3, 1, 4); px(this.tint(c0, 0.3), 7, 3, 1, 1);
     } else if (shape === 'kelp') {
       for (let i = 0; i < 14; i += 1) px(i % 3 ? c2 : this.tint(c2, 0.2), 5 + Math.round(Math.sin(i / 2) * 2), 2 + i, 2, 1);
       px(c2, 8, 6, 2, 2);
     } else if (shape === 'rock') {
-      const lava = hill.id === 'bg-volcano';
-      px(lava ? '#2b2422' : '#5c5f66', 2, 9, 10, 7); px(lava ? '#494240' : '#868e96', 3, 8, 8, 6); px(lava ? '#6c6460' : '#adb5bd', 4, 8, 3, 2);
+      const lava = hill.id === 'bg-volcano'; const red = hill.id === 'bg-west';
+      px(lava ? '#2b2422' : red ? '#82343a' : '#5c5f66', 2, 9, 10, 7); px(lava ? '#494240' : red ? '#c4644a' : '#868e96', 3, 8, 8, 6); px(lava ? '#6c6460' : red ? '#eca870' : '#adb5bd', 4, 8, 3, 2);
       if (lava) { px('#ff6b1a', 5, 11, 1, 1); px('#ff6b1a', 6, 12, 1, 1); px('#ff6b1a', 7, 11, 1, 1); px('#ffd43b', 9, 10, 1, 1); }
       if (snow) px('#ffffff', 3, 7, 7, 2);
     } else if (shape === 'shell') {
@@ -1141,6 +1148,8 @@ export class SkiRace {
       else if (/candycane/.test(k)) { px('#ffffff', 5, 1, 2, 8); px('#fa5252', 5, 2, 2, 1); px('#fa5252', 5, 5, 2, 1); px('#ffffff', 7, 1, 2, 2); }
       else if (/cloudpuff/.test(k)) { px('#ffffff', 1, 4, 10, 4); px('#ffffff', 3, 2, 6, 3); px('#d0bfff', 1, 7, 10, 1); }
       else if (/starburst|ring/.test(k)) { px('#fab005', 5, 1, 2, 8); px('#fab005', 1, 4, 10, 2); px('#ffffff', 5, 4, 2, 2); }
+      else if (/cactus/.test(k)) { px('#2e704a', 5, 1, 3, 8); px('#46905a', 6, 1, 1, 7); px('#2e704a', 2, 4, 3, 2); px('#2e704a', 2, 2, 2, 3); px('#2e704a', 8, 3, 3, 2); px('#2e704a', 9, 1, 2, 3); px('#f1f3f5', 5, 3, 1, 1); px('#f1f3f5', 7, 6, 1, 1); }
+      else if (/cowskull/.test(k)) { px('#f4ead6', 3, 2, 6, 3); px('#f4ead6', 4, 5, 4, 3); px('#3a2a26', 4, 3, 1, 1); px('#3a2a26', 7, 3, 1, 1); px('#e9dcc0', 1, 1, 2, 1); px('#e9dcc0', 0, 0, 1, 1); px('#e9dcc0', 9, 1, 2, 1); px('#e9dcc0', 11, 0, 1, 1); }
       else if (/puddle/.test(k)) { px('#4a3220', 1, 4, 10, 4); px('#6e5a3c', 2, 5, 3, 1); }
       else if (/snowdrift/.test(k)) { px('#b8cce0', 0, 4, 12, 5); px('#ffffff', 1, 3, 10, 4); }
       else if (/ice/.test(k)) { px('#74c0fc', 2, 2, 8, 7); px('#d0ebff', 3, 2, 3, 3); px('#1c7ed6', 9, 3, 1, 6); }

@@ -1,6 +1,7 @@
 // Map chasers for the downhill games (Taylor, 2026-11-29): now and then, a while into a sled run
 // or a ski race, something big comes after the kid's buddy: a yeti in the snow, Bigfoot in the
-// summer woods, a dragon at the castle, a big wave on the beach, a lava flow on the volcano...
+// summer woods, a dragon at the castle, a big wave on the beach, a lava flow on the volcano, a
+// bison stampede in the west...
 //
 // The buddy gets a fright and goes twice as fast. The chaser is fast too: every couple of
 // seconds it winds up (a tell: it crouches and a "!" flashes) and lunges. Dodge it (jump over it
@@ -57,6 +58,7 @@ export const CHASERS = {
   comet: { id: 'comet', name: 'Comet', body: 'flow', lunge: 'Whoosh!', laugh: 'Zing ha ha!', tired: 'Out of... sparkle...', pal: { main: '#9775fa', dark: '#6741d9', light: '#ffe066', top: '#fff9db', eye: '#ffffff' } },
   snowball: { id: 'snowball', name: 'Avalanche', body: 'flow', lunge: 'Rumble!', laugh: 'Ho ho ROLL!', tired: 'All... melted...', pal: { main: '#f8fbff', dark: '#a5bfdc', light: '#ffffff', top: '#ffffff', eye: '#ffffff' } },
   shark: { id: 'shark', name: 'Shark', body: 'shark', lunge: 'Chomp!', laugh: 'Ha ha HA!', tired: 'So... sleepy...', pal: { main: '#748ba3', dark: '#4a6178', belly: '#f1f3f5', fin: '#5c7389' } },
+  bison: { id: 'bison', name: 'Bison stampede', body: 'bison', lunge: 'Stampede!', laugh: 'Snort snort HA!', tired: 'Time... to graze...', pal: { fur: '#563a2a', dark: '#3c2720', silver: '#a47a48', face: '#735034', mouth: '#4a1f14', horn: '#d8ccb8', hoof: '#2a1a26' } },
   ufo: { id: 'ufo', name: 'Flying saucer', body: 'ufo', lunge: 'Beam!', laugh: 'Bleep bloop HA!', tired: 'Low... battery...', pal: { hull: '#adb5bd', rim: '#868e96', dome: '#a5d8ff', alien: '#69db7c', beam: '#ffe066' } },
 };
 export const CHASER_IDS = Object.keys(CHASERS);
@@ -70,6 +72,7 @@ export const MAP_CHASERS = {
   'bg-volcano': { all: 'lava' },
   'bg-rainforest': { all: 'gorilla' },
   'bg-fjord': { all: 'snowball' },
+  'bg-west': { all: 'bison' },
   'bg-space': { all: 'ufo' },
   'bg-rainbow': { all: 'gummy' },
   'bg-galaxy': { all: 'comet' },

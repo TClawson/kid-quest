@@ -38,6 +38,12 @@ export const LITTLE_MAPS = {
     enter: 'slide', cutter: 'fish', frost: '#ffffff', sprinkle: ['#ffffff', '#bfe3ff'], bits: 'snow',
     wall: ['#d6e6f2', '#c3d8ea'],
   },
+  'bg-west': {
+    animals: ['west-jackrabbit', 'west-roadrunner', 'west-bison', 'west-coyote', 'west-owl', 'west-bighorn'],
+    voices: ['squeak', 'tweet', 'grunt', 'whistle', 'tweet', 'baa'],
+    enter: 'stroll', cutter: 'cactus', frost: '#46905a', sprinkle: ['#ff8ad8', '#ffd43b', '#f8c088'], bits: 'dots',
+    wall: ['#f6d2a8', '#ecbf8e'],
+  },
   'bg-rainforest': {
     animals: ['jungle-monkey', 'jungle-toucan', 'jungle-sloth', 'jungle-treefrog', 'jungle-macaw', 'jungle-dartfrog'],
     voices: ['chitter', 'tweet', 'grunt', 'ribbit', 'tweet', 'ribbit'],

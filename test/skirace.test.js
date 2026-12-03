@@ -25,7 +25,7 @@ test('every hill has six shortcuts: four common, one uncommon, one legendary on 
       assert.ok(['tracks', 'sparkle', 'sign', 'gap'].includes(s.clue), `${id}/${s.id} clue`);
     }
   }
-  assert.equal(ALL_SHORTCUTS.length, 60);
+  assert.equal(ALL_SHORTCUTS.length, 66);
 });
 
 test('three shortcuts open a race, the legendary one only on its snow kind', () => {
@@ -105,4 +105,15 @@ test('skis make the ski race a visitor game; faster races score more', () => {
   assert.equal(gameFor({ skis: 1 }), 'race');
   assert.ok(racePoints(30) > racePoints(40));
   assert.ok(racePoints(200) >= 1);
+});
+
+test('the west: red sand dunes with a snow strip, the desert wind pushing you sideways', () => {
+  const west = COURSES['bg-west'];
+  assert.ok(west.mech.drift > 0, 'the desert wind');
+  assert.equal(west.shortcuts.find((s) => s.rarity === 'legendary').id, 'golden-spike');
+  const c = makeCourse({ map: 'bg-west', season: 'winter', snow: 'icy', tier: 1, found: new Set(), seed: 't|west' });
+  assert.equal(c.surface, 'snow', 'ski on the snow strip down the sand');
+  assert.equal(c.hill.surface, 'sand');
+  assert.ok(c.machines.length > 0, 'snow machines make the strip');
+  assert.ok(c.hazards.every((h) => ['cactus', 'barrel', 'cowskull'].includes(h.kind)));
 });

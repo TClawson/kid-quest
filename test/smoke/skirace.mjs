@@ -145,7 +145,7 @@ try {
     await page.click('[data-action="status"]');
     await page.click('[data-action="status-skis"]');
     await page.waitForSelector('.skibook');
-    assert.match(await page.locator('.skibook').innerText(), /1 of 60 hidden shortcuts found/);
+    assert.match(await page.locator('.skibook').innerText(), /1 of 66 hidden shortcuts found/);
     if (shots) await page.screenshot({ path: `${shots}/skibook-${name}.png` });
     assert.deepEqual(errors, []);
     await ctx.close();

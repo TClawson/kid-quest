@@ -15,7 +15,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContex
 const { Sledding, TWISTS, RUN_LEN, MAGNET, SLED_ZOOM } = await import('../js/sledding.js');
 
 test('every map has a hill, and winter brings snow to the maps that get it', () => {
-  assert.equal(HILL_IDS.length, 10);
+  assert.equal(HILL_IDS.length, 11);
   for (const id of HILL_IDS) {
     const h = hillFor(id, 'summer');
     assert.ok(SURFACES[h.surface], `${id} surface`);
@@ -27,6 +27,7 @@ test('every map has a hill, and winter brings snow to the maps that get it', () 
   assert.equal(hillFor('bg-sunset', 'winter').surface, 'sand', 'no snow on the beach');
   assert.equal(hillFor('bg-fjord', 'summer').surface, 'glacier');
   assert.ok(hillFor('bg-fjord', 'summer').snowy);
+  assert.equal(hillFor('bg-west', 'winter').surface, 'sand', 'the west sleds down red sand dunes all year');
   assert.equal(hillFor('bg-nowhere', 'summer').id, 'bg-meadow');
   assert.ok(HILLS['bg-space'].gravity < 0.5, 'floaty on the moon');
 });
@@ -48,11 +49,11 @@ test('the ground runs downhill with ramps', () => {
   assert.equal(makeGround(5).at(777), g.at(777), 'the same seed, the same hill');
 });
 
-test('60 real finds, six a map, each with a picture, a size, and facts', () => {
-  assert.equal(FIND_MAPS.length, 10);
-  assert.equal(ALL_FINDS.length, 60);
-  assert.equal(new Set(ALL_FINDS.map((f) => f.key)).size, 60, 'every find is its own');
-  assert.equal(new Set(ALL_FINDS.map((f) => f.name)).size, 60, 'no find is on two maps');
+test('66 real finds, six a map, each with a picture, a size, and facts', () => {
+  assert.equal(FIND_MAPS.length, 11);
+  assert.equal(ALL_FINDS.length, 66);
+  assert.equal(new Set(ALL_FINDS.map((f) => f.key)).size, 66, 'every find is its own');
+  assert.equal(new Set(ALL_FINDS.map((f) => f.name)).size, 66, 'no find is on two maps');
   for (const map of FIND_MAPS) {
     const r = FINDS[map].map((f) => f.rarity);
     assert.deepEqual(r.filter((x) => x === 'super').length, 1, `${map}: one super rare`);
@@ -182,4 +183,25 @@ test('better sleds: they see more, pull finds in, shrug off a bump, and jump twi
   const pts = g.points.kid;
   g.tumble(g.rider);
   assert.ok(g.loose && g.points.kid < pts, 'the find bounces out');
+});
+
+test('the west: tumbleweeds roll up the dunes toward you, and landing on one bounces you', () => {
+  assert.equal(TWISTS['bg-west'], 'tumbleweeds');
+  const g = new Sledding({ W: 213, H: 133, map: 'bg-west', seed: 4, day: '2026-12-08', chase: false,
+    kid: { name: 'A', buddy: { species: 'fox', outfit: {} }, gear: { sled: 1 } }, visitor: { name: 'B', buddy: { species: 'bear', outfit: {} }, gear: {} } });
+  const weeds = g.hazards.filter((z) => z.type === 'tumbleweed');
+  assert.ok(weeds.length >= 8, `tumbleweeds on the run (${weeds.length})`);
+  assert.ok(weeds.every((z) => z.bounce && z.roll < 0));
+  // far away they wait; in sight they roll uphill, toward the rider
+  const far = weeds[weeds.length - 1]; const x0 = far.x;
+  g.tap(); g.release(); g.step(1 / 30);
+  assert.equal(far.x, x0, 'out of sight: still');
+  const R = g.rider; const z = weeds[0];
+  R.x = z.x - 60; const before = z.x; g.step(1 / 30);
+  assert.ok(z.x < before, 'in sight: rolling toward the rider');
+  // drop onto it: boing up into the air, and the streak counts it
+  R.x = z.x; R.on = null; R.vy = 40; R.y = g.groundAt(z.x) - z.h + 1; R.tumble = 0;
+  g.stepThings(1 / 30);
+  assert.ok(R.vy < 0 && !R.on, 'bounced up');
+  assert.equal(g.streak, 1);
 });

@@ -3,7 +3,7 @@
 // Pure logic, no DOM (digart.js draws them, dig.js plays them).
 //
 // A skeleton is a skull and five bones. Three common dinosaurs (bones and skulls on every
-// map) are easy to finish. The seven special ones each have their skull on ONE map only (that
+// map) are easy to finish. The eight special ones each have their skull on ONE map only (that
 // map's key piece), and every one can be finished on its skull map; a couple of other maps
 // tease a few of its body bones. Maps with no skull have an extra special treasure instead.
 //
@@ -188,6 +188,21 @@ export const DINOS = [
     ],
   },
   {
+    id: 'allo', name: 'Allosaurus', say: 'AL-oh-SORE-us', skullMap: 'bg-west', pose: 'big-biped',
+    about: {
+      means: 'Different lizard', when: 'About 155 to 145 million years ago', where: 'The western USA (Utah, Colorado and Wyoming), and Portugal too', size: 'About 28 to 32 feet long',
+      eats: 'Big plant eaters, like Stegosaurus', wow: 'One quarry in Utah holds the bones of more than 40 Allosaurus! It is Utah\'s state fossil.',
+    },
+    bones: [
+      B('skull', 'Allosaurus skull', 'skull', 'Bony bumps like little horns sat just in front of its eyes.'),
+      B('tooth', 'Allosaurus tooth', 'tooth', 'Curved blades with saw edges. It grew new teeth all its life, so lots of its old teeth are found.'),
+      B('claw', 'Hand claw', 'claw', 'Three fingers on each hand, each with a big hooked claw for grabbing.'),
+      B('wish', 'Wishbone', 'wish', 'It had a wishbone like a bird\'s, one of the clues that birds are dinosaurs.'),
+      B('leg', 'Leg bone', 'femur', '"Big Al", found in Wyoming in 1991, had 19 broken or sick bones, some in its legs and feet.'),
+      B('tail', 'Tail', 'tail', 'One Allosaurus tail bone has a hole that a Stegosaurus tail spike fits into!'),
+    ],
+  },
+  {
     id: 'mosa', name: 'Mosasaurus', say: 'MOE-zah-SORE-us', skullMap: 'bg-ocean', pose: 'swimmer', notDino: true,
     about: {
       means: 'Meuse lizard (a river in the Netherlands)', when: 'About 82 to 66 million years ago', where: 'Seas all over the world', size: 'About 40 feet long, as long as a bus',
@@ -288,6 +303,17 @@ export const SITES = {
       T('bison', 'Steppe bison horn', 'uncommon', 'bone', 'horn', ['#5a4a3e', '#2a2226', '#8a7a6a'], 'A frozen ice-age bison called Blue Babe was found by Alaska gold miners in 1979.'),
       T('platinum', 'Platinum nugget', 'uncommon', 'gem', 'nugget', ['#dee2e6', '#868e96', '#ffffff'], 'Rarer than gold. One bay in Alaska was America\'s main source of it for years.'),
       T('cavelion', 'Cave lion tooth', 'rare', 'bone', 'tooth', ['#f1e6c8', '#9a8460', '#ffffff'], 'Lions lived in ice-age Alaska! A frozen cub found in Siberia still had its whiskers after 28,000 years.'),
+    ],
+  },
+  'bg-west': {
+    name: 'Wild West dig', skull: 'allo', twist: 'dust', tip: 'A dust devil will blow the dirt off. Dig where it whirls!',
+    tease: ['stego', 'trike'],
+    treasures: [
+      T('spike', 'Railroad spike', 'common', 'made', 'spike', ['#7a6a5e', '#3a2e2a', '#b0a090'], 'Spikes hold the rails down on the wooden ties. The first railroad across America needed millions of them.'),
+      T('muleshoe', 'Mule shoe', 'common', 'made', 'shoe', ['#868e96', '#495057', '#ced4da'], 'Mules carried ore and tools for Old West miners. A mule shoe is narrower than a horseshoe, to fit a mule\'s small hooves.'),
+      T('gastrolith', 'Dinosaur stomach stone', 'uncommon', 'bone', 'egg', ['#c4644a', '#82343a', '#f8cc96'], 'Some big plant-eating dinosaurs swallowed stones. Shiny stones like this turn up with dinosaur bones in Utah and Colorado.'),
+      T('goldrush', 'Gold Rush nugget', 'uncommon', 'gem', 'nugget', ['#ffd43b', '#e67700', '#fff3bf'], 'In 1848 a man spotted flakes of gold in a California river, and about 300,000 people rushed west to find more.'),
+      T('sheriff', 'Sheriff\'s star', 'rare', 'made', 'star', ['#dee2e6', '#868e96', '#ffffff'], 'Many Old West sheriffs and marshals wore a star-shaped badge, so everyone in town knew who kept the peace.'),
     ],
   },
   'bg-space': {

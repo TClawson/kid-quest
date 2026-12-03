@@ -24,6 +24,7 @@ export const RARITY = { common: 1, uncommon: 0.45, legendary: 0.08 };
  *   walls     narrow walled alleys          vents  steam vents that throw you up (a free jump)
  *   lava      hot patches that make you tumble   gaps  crevasses: take the snow bridge or jump
  *   pads      boost pads                    wells  gravity wells that bend your line
+ * (the west's drift is the desert wind)
  * twist: what the start card says about it.
  */
 export const COURSES = {
@@ -121,6 +122,18 @@ export const COURSES = {
       { id: 'frozen-falls', name: 'Frozen waterfall', kind: 'ice', rarity: 'common', clue: 'sparkle', fact: 'In very cold winters some waterfalls freeze into giant icicles, and climbers scale them with ice axes.' },
       { id: 'avalanche', name: 'Avalanche chute', kind: 'jump', rarity: 'uncommon', clue: 'sign', fact: 'Avalanche chutes are paths where snow slides often, so trees can\'t grow there and you see a bare stripe down the mountain.' },
       { id: 'aurora', name: 'Northern lights run', kind: 'ride', rarity: 'legendary', snow: 'powder', clue: 'sparkle', fact: 'Northern lights glow when particles from the Sun hit gases high in the air; green comes from oxygen.' },
+    ],
+  },
+  'bg-west': {
+    twist: 'Ski the red dunes! The desert wind pushes you sideways.',
+    mech: { drift: 10, ramps: 1.8, air: 1.15 },
+    shortcuts: [
+      { id: 'slot-canyon', name: 'Slot canyon', kind: 'tunnel', rarity: 'common', clue: 'gap', fact: 'Slot canyons are so narrow you can touch both walls, but they can be over 100 feet deep. Rushing flash floods carved them.' },
+      { id: 'mine-rails', name: 'Mine cart rails', kind: 'ride', rarity: 'common', clue: 'tracks', fact: 'Miners rolled carts full of rock along little rails, pushed by hand or pulled by mules.' },
+      { id: 'trestle', name: 'Train trestle', kind: 'bridge', rarity: 'common', clue: 'gap', fact: 'A trestle is a bridge standing on lots of crisscrossed legs. Old railroads built tall wooden ones across canyons.' },
+      { id: 'salt-flat', name: 'Salt flat', kind: 'ice', rarity: 'common', clue: 'sparkle', fact: 'A salt flat is a dried-up lake bed, flat and hard as a road. Race cars have set speed records on the Bonneville Salt Flats in Utah.' },
+      { id: 'stone-arch', name: 'Stone arch jump', kind: 'jump', rarity: 'uncommon', clue: 'sign', fact: 'Arches National Park in Utah has over 2,000 natural stone arches, carved by water, ice and wind.' },
+      { id: 'golden-spike', name: 'Golden spike express', kind: 'ride', rarity: 'legendary', snow: 'icy', clue: 'sparkle', fact: 'In 1869 a golden spike in Utah joined two railroads into the first train line across America.' },
     ],
   },
   'bg-rainbow': {

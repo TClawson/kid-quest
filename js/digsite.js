@@ -31,7 +31,7 @@ const LIKES = {
 // What each map's site has. trees: how many; tree: which kind; rocks/outcrops: how many;
 // creek: 'dry' | 'water' | 'lava' | 'none'; extras: the map's own things; sea: water along the
 // bottom; hard: ground that takes an extra stroke ('roots' near trees, 'frozen' everywhere
-// near the glacier).
+// near the glacier, 'caliche' in the west's pale crusty patches, a real desert hardpan).
 export const SITE_KINDS = {
   'bg-meadow': { trees: 7, tree: 'oak', rocks: 6, outcrops: 2, creek: 'dry', extras: ['path', 'molehill', 'molehill', 'molehill', 'molehill', 'molehill'] },
   'bg-castle': { trees: 5, tree: 'pine', rocks: 4, outcrops: 2, creek: 'none', extras: ['ruin', 'ruin', 'path', 'flag'], wall: true },
@@ -40,6 +40,7 @@ export const SITE_KINDS = {
   'bg-volcano': { trees: 5, tree: 'palm', rocks: 7, outcrops: 2, creek: 'lava', extras: ['hot', 'hot', 'vent', 'vent'] },
   'bg-rainforest': { trees: 8, tree: 'kapok', rocks: 4, outcrops: 1, creek: 'water', extras: ['roots'], hard: 'roots' },
   'bg-fjord': { trees: 6, tree: 'spruce', rocks: 6, outcrops: 2, creek: 'water', extras: ['glacier', 'thaw', 'thaw', 'thaw'], hard: 'frozen' },
+  'bg-west': { trees: 5, tree: 'saguaro', rocks: 6, outcrops: 3, creek: 'dry', extras: ['mine', 'caliche', 'caliche', 'caliche'], hard: 'caliche' },
   'bg-space': { trees: 0, tree: null, rocks: 7, outcrops: 3, creek: 'none', extras: ['crater', 'crater', 'crater', 'lander'] },
   'bg-rainbow': { trees: 7, tree: 'lolly', rocks: 5, outcrops: 2, creek: 'dry', extras: ['path'] },
   'bg-galaxy': { trees: 6, tree: 'crystal', rocks: 6, outcrops: 3, creek: 'none', extras: ['crater', 'crater'] },
@@ -122,8 +123,16 @@ export function makeLayout(map, r, W, H) {
       for (let a = -2; a <= 2; a += 1) cue(gx + a * 14, top(gx) + 26, 18, 'glacier');
       continue;
     }
-    if (ex === 'molehill' || ex === 'thaw' || ex === 'hot') {
-      const sz = { molehill: 4, thaw: 16, hot: 18 }[ex];
+    if (ex === 'mine') {
+      // an old mine dug into the foot of the cliff: miners dropped things all round its mouth
+      const mx = W * (0.3 + r() * 0.4);
+      props.push({ type: 'mine', x: mx, y: top(mx) + 9, s: 1, v: 0 });
+      blocks.push({ x: mx, y: top(mx) + 4, r: 11, big: true });
+      cue(mx, top(mx) + 20, 34, 'ruin');
+      continue;
+    }
+    if (ex === 'molehill' || ex === 'thaw' || ex === 'hot' || ex === 'caliche') {
+      const sz = { molehill: 4, thaw: 16, hot: 18, caliche: 15 }[ex];
       const at = place(sz, 80, 0.1, 0.95);
       if (!at) continue;
       decals.push({ type: ex, x: at[0], y: at[1], w: sz * 2, h: sz * 1.3, v: Math.floor(r() * 3) });
@@ -202,6 +211,7 @@ export function makeLayout(map, r, W, H) {
 
   const hardAt = (x, y) => {
     if (K.hard === 'frozen') return decals.some((d) => d.type === 'thaw' && Math.hypot(x - d.x, (y - d.y) * 1.3) < d.w / 2) ? 0 : 1;
+    if (K.hard === 'caliche') return decals.some((d) => d.type === 'caliche' && Math.hypot(x - d.x, (y - d.y) * 1.3) < d.w / 2) ? 1 : 0;
     if (K.hard === 'roots') return props.some((p) => p.type === K.tree && Math.hypot(x - p.x, (y - p.y) * 1.4) < 14) ? 1 : 0;
     return 0;
   };
