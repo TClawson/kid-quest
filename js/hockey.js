@@ -316,6 +316,7 @@ export class Hockey {
       pk.x += (bx - pk.x) * Math.min(1, dt * 20); pk.y += (by - pk.y) * Math.min(1, dt * 20);
       pk.vx = pk.owner.svx; pk.vy = pk.owner.svy;
       this.ventToss(pk);
+      if (this.weeds.length) this.weedBump(pk);
       return;
     }
     const px = pk.x;
@@ -392,6 +393,7 @@ export class Hockey {
     if (tw.well) add('well', this.cx, midY, 7);
     this.sealAt = tw.seal ? tw.seal.every : Infinity; this.waveAt = tw.waves ? tw.waves.every : Infinity;
     this.flow = 1; this.flowAt = tw.current ? tw.current.flip : Infinity;
+    this.weeds = []; this.weedAt = tw.tumble ? tw.tumble.every * 0.5 : Infinity;
   }
 
   inMud(p) { return this.things.some((o) => o.kind === 'mud' && Math.hypot(p.x - o.x, (p.y - o.y) * 1.6) < o.r); }
@@ -430,6 +432,7 @@ export class Hockey {
     if (tw.seal && this.t - this.sealAt > tw.seal.up) this.sealAt = this.t + tw.seal.every * (0.8 + this.r() * 0.4);
     if (tw.waves && this.t - this.waveAt > tw.waves.last) this.waveAt = this.t + tw.waves.every * (0.8 + this.r() * 0.4);
     if (tw.current && this.t > this.flowAt) { this.flow = -this.flow; this.flowAt = this.t + tw.current.flip; }
+    if (tw.tumble) this.stepWeeds(dt);
     // a wave washes up the rink and carries the buddies with it, where they
     // were heading too, so you have to steer back (Taylor, 2026-11-27: the old
     // nudge was too soft to notice)
@@ -441,12 +444,63 @@ export class Hockey {
     }
   }
 
+  /**
+   * Wild West: a tumbleweed blows in over the top boards where the kid can see it, rolls down
+   * across the salt flat (bouncing, drifting with the wind) and out over the bottom boards.
+   */
+  stepWeeds(dt) {
+    const tw = this.tw.tumble; const rk = this.rink;
+    if (this.t >= this.weedAt) {
+      this.weedAt = this.t + tw.every * (0.8 + this.r() * 0.4);
+      const x = clamp(this.camX + this.W * (0.2 + this.r() * 0.6), rk.x0 + 12, rk.x1 - 12);
+      const sp = tw.speed * (0.85 + this.r() * 0.3);
+      this.weeds.push({ x, y: rk.y0 - 6, vx: (this.r() - 0.5) * 24, vy: sp, ph: this.r() * 6, hitAt: -9 });
+    }
+    for (const w of this.weeds) {
+      w.x += w.vx * dt; w.y += w.vy * dt;
+      w.hop = Math.abs(Math.sin(w.ph + this.t * 6)) * 4;
+    }
+    this.weeds = this.weeds.filter((w) => w.y < rk.y1 + 10 && w.x > rk.x0 - 10 && w.x < rk.x1 + 10);
+  }
+
+  /** A tumbleweed that rolls into the puck knocks it along (off a stick too). */
+  weedBump(pk) {
+    const push = this.tw.tumble?.push; if (!push) return;
+    for (const w of this.weeds) {
+      if (w.hop > 2.5 || this.t - w.hitAt < 0.5) continue; // it bounces over a puck at the top of a hop
+      const dx = pk.x - w.x; const dy = pk.y - w.y; const d = Math.hypot(dx, dy) || 0.01;
+      if (d > 6) continue;
+      w.hitAt = this.t;
+      const p = pk.owner;
+      if (p) { pk.owner = null; p.noPick = this.t + 0.5; }
+      const sp = Math.hypot(w.vx, w.vy) || 1;
+      pk.vx = (w.vx / sp) * push * 0.8 + (dx / d) * push * 0.4; pk.vy = (w.vy / sp) * push * 0.8 + (dy / d) * push * 0.4;
+      pk.lob = null;
+      this.pop('Bump!', w.x, w.y - 12, '#e8c088'); this.sound = 'board';
+      return;
+    }
+  }
+
+  /** A tumbleweed, round and twiggy, turning as it rolls (drawn by depth, with the buddies). */
+  drawWeed(ctx, w) {
+    const y = Math.round(w.y - w.hop); const x = Math.round(w.x);
+    ctx.fillStyle = shadeFor(this.map); ctx.fillRect(x - 3, Math.round(w.y) + 3, 7, 1);
+    const turn = (w.y + w.x) * 0.3;
+    for (let a = 0; a < 46; a += 1) {
+      const t = a * 2.39996 + turn; const r = 0.6 + (a % 6) * 0.72;
+      ctx.fillStyle = a % 5 === 0 ? '#5a3e22' : a % 3 ? '#b08850' : '#e8c890';
+      ctx.fillRect(Math.round(x + Math.cos(t) * r), Math.round(y + Math.sin(t) * r * 0.92), 1, 1);
+    }
+    ctx.fillStyle = '#7a5a34'; ctx.fillRect(x - 4, y, 1, 1); ctx.fillRect(x + 4, y - 1, 1, 1); ctx.fillRect(x, y - 4, 1, 1);
+  }
+
   /** Sunset Beach: a wave is washing up the rink (after a moment of foam). */
   waving() { const w = this.tw.waves; return Boolean(w) && this.t >= this.waveAt && this.t - this.waveAt < w.last; }
 
   /** What the map does to a loose puck. */
   twistPuck(pk, dt) {
     const tw = this.tw;
+    if (this.weeds.length) this.weedBump(pk);
     if (tw.current) pk.vx += tw.current.push * this.flow * dt;
     if (this.waving()) pk.vy -= tw.waves.push * dt;
     for (const o of this.things) {
@@ -648,6 +702,7 @@ export class Hockey {
     const things = [this.kid, this.vis].map((p) => ({ y: p.y, draw: () => p.draw(ctx) }));
     const hole = this.things.find((t) => t.kind === 'hole');
     if (hole) things.push({ y: hole.y, draw: () => this.drawSeal(ctx) });
+    for (const w of this.weeds) things.push({ y: w.y, draw: () => this.drawWeed(ctx, w) });
     // a lob flies up in an arc, its shadow on the ice
     const lift = pk.lob ? Math.round(Math.sin(Math.min(1, (this.t - pk.lob.t0) / pk.lob.T) * Math.PI) * 10) : 0;
     if (lift) { ctx.fillStyle = shadeFor(this.map); ctx.fillRect(Math.round(pk.x - 1), Math.round(pk.y), 3, 1); }

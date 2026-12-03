@@ -27,6 +27,7 @@ const SHAPES = ['circle', 'heart', 'star'];
 const SCENES = {
   'bg-meadow': { sky: ['#8fd0ef', '#b8e2f4'], ground: '#6cbf4a', ground2: '#4f9a35', style: 'trees' },
   'bg-fjord': { sky: ['#9cc3e6', '#d4e7f6'], ground: '#eef4f8', ground2: '#9db6cc', style: 'peaks' },
+  'bg-west': { sky: ['#5fa8e0', '#fde2b8'], ground: '#f0b07a', ground2: '#d98c5c', style: 'mesas' },
   'bg-rainforest': { sky: ['#7cc47f', '#b5e3a6'], ground: '#2f7d3b', ground2: '#1f5c2a', style: 'jungle' },
   'bg-ocean': { sky: ['#2f8fd0', '#6cc3ec'], ground: '#f0d9a0', ground2: '#d9b973', style: 'reef' },
   'bg-rainbow': { sky: ['#f6c8f0', '#fde7f8'], ground: '#a8e6a0', ground2: '#7fcf76', style: 'rainbow' },
@@ -136,6 +137,7 @@ function shapePath(ctx, shape, s) {
   else if (shape === 'fish') { ctx.ellipse(c - 3, c, 16 * s, 11 * s, 0, 0, Math.PI * 2); ctx.moveTo(c + 9 * s, c); ctx.lineTo(c + 22 * s, c - 11 * s); ctx.lineTo(c + 22 * s, c + 11 * s); }
   else if (shape === 'leaf') { ctx.save(); ctx.translate(c, c); ctx.rotate(-0.6); ctx.scale(s, s); ctx.moveTo(0, -22); ctx.quadraticCurveTo(20, 0, 0, 22); ctx.quadraticCurveTo(-20, 0, 0, -22); ctx.restore(); }
   else if (shape === 'shell') { ctx.moveTo(c, c + 20 * s); ctx.arc(c, c + 2, 21 * s, Math.PI * 1.05, Math.PI * 1.95); ctx.closePath(); }
+  else if (shape === 'cactus') { ctx.save(); ctx.translate(c, c); ctx.scale(s, s); const pill = (x0, y0, w, h) => { const r = Math.min(w, h) / 2; ctx.moveTo(x0 + w, y0 + r); ctx.arc(x0 + w - r, y0 + r, r, 0, -Math.PI, true); ctx.lineTo(x0, y0 + h - r); ctx.arc(x0 + r, y0 + h - r, r, Math.PI, 0, true); ctx.closePath(); }; pill(-6, -22, 12, 44); pill(-20, -10, 8, 18); const bar = (x0, y0, w, h) => { ctx.moveTo(x0, y0); ctx.lineTo(x0, y0 + h); ctx.lineTo(x0 + w, y0 + h); ctx.lineTo(x0 + w, y0); ctx.closePath(); }; bar(-18, 2, 14, 7); pill(12, -16, 8, 18); bar(4, -4, 14, 7); ctx.restore(); }
   else if (shape === 'cloud') { [[-10, 4, 10], [0, -4, 13], [11, 3, 10], [0, 8, 11]].forEach(([dx, dy, r]) => { ctx.moveTo(c + dx * s + r * s, c + dy * s); ctx.arc(c + dx * s, c + dy * s, r * s, 0, Math.PI * 2); }); }
   else if (shape === 'crown') { ctx.save(); ctx.translate(c, c); ctx.scale(s, s); ctx.moveTo(-20, 14); ctx.lineTo(-20, -12); ctx.lineTo(-10, 0); ctx.lineTo(0, -18); ctx.lineTo(10, 0); ctx.lineTo(20, -12); ctx.lineTo(20, 14); ctx.restore(); }
   else if (shape === 'drop') { ctx.save(); ctx.translate(c, c + 4); ctx.scale(s, s); ctx.moveTo(0, -24); ctx.quadraticCurveTo(18, -2, 16, 6); ctx.arc(0, 6, 16, 0, Math.PI); ctx.quadraticCurveTo(-18, -2, 0, -24); ctx.restore(); }
@@ -217,6 +219,12 @@ function drawScene(cv, theme, opts = {}) {
         x.fillStyle = st === 'peaks' ? '#ffffff' : '#ff6b3d'; x.fillRect(i, gy - h, 1, st === 'peaks' ? 2 : 1);
       }
     }
+    if (st === 'mesas') {
+      // flat-topped red mesas, a butte, and saguaros in front
+      const mesa = (x0, w, h) => { x.fillStyle = '#b05a44'; x.fillRect(x0, gy - h, w, h); x.fillStyle = '#d98c60'; x.fillRect(x0 + 2, gy - h, w - 4, 2); x.fillStyle = '#82343a'; x.fillRect(x0 + w - 4, gy - h + 2, 4, h - 2); for (let y = gy - h + 6; y < gy; y += 5) { x.fillStyle = '#c4644a'; x.fillRect(x0, y, w - 4, 1); } };
+      mesa(Math.round(W * 0.05), Math.round(W * 0.34), Math.round(H * 0.2)); mesa(Math.round(W * 0.58), Math.round(W * 0.1), Math.round(H * 0.28)); mesa(Math.round(W * 0.78), Math.round(W * 0.2), Math.round(H * 0.14));
+      for (const cx of [Math.round(W * 0.46), Math.round(W * 0.9)]) { const h = Math.round(H * 0.16); x.fillStyle = '#2e704a'; x.fillRect(cx, gy - h, 4, h); x.fillRect(cx - 5, gy - h + 6, 2, 6); x.fillRect(cx - 5, gy - h + 10, 5, 2); x.fillRect(cx + 7, gy - h + 3, 2, 6); x.fillRect(cx + 4, gy - h + 7, 5, 2); x.fillStyle = '#46905a'; x.fillRect(cx + 1, gy - h, 1, h); }
+    }
     if (st === 'trees' || st === 'jungle' || st === 'towers') {
       for (let i = 2; i < W; i += 13 + (i % 3)) {
         const t = Math.round((st === 'jungle' ? 26 : 18) * H / 100) + (i % 5);
@@ -274,7 +282,8 @@ export function openLittle(opts) {
   if (openOne) openOne();
   soundOn = opts.sound !== false;
   const A = art();
-  const theme = opts.theme;
+  // a map whose animals aren't in the photo train yet uses the meadow's
+  const theme = littleMap(opts.theme).animals.every((a) => critterById(a)) ? opts.theme : 'bg-meadow';
   const LM = littleMap(theme);
   const root = document.createElement('div');
   root.className = 'little';

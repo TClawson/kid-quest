@@ -36,6 +36,7 @@ export function xmasOn(day, storage = globalThis.localStorage) {
 export const XMAS = {
   'bg-meadow': { modes: ['eave'], roof: ['thatch'], bulbs: ['#ff5a5a', '#ffd23f', '#58d070', '#5aa8ff', '#ff8ad0'], shape: 'c9', wire: '#2f5a3a', wreath: 'pine', tree: 'pine', lantern: 'post' },
   'bg-fjord': { modes: ['outline', 'eave'], roof: ['roof'], bulbs: ['#fff0b8', '#ff5a5a', '#fff0b8', '#ffc870'], shape: 'c9', wire: '#2a3a4a', wreath: 'pine', tree: 'spruce', lantern: 'ice' },
+  'bg-west': { modes: ['eave'], roof: ['roof'], bulbs: ['#ff5a3a', '#ffd23f', '#58d070', '#ff8a3a'], shape: 'c9', wire: '#4a2a22', wreath: 'pine', tree: 'pine', lantern: 'post' },
   'bg-castle': { modes: ['outline'], roof: ['roof'], bulbs: ['#ffd84a', '#ff6a5a', '#ffd84a', '#fff2c0'], shape: 'c9', wire: '#4a3a2a', wreath: 'holly', tree: 'royal', lantern: 'iron' },
   'bg-sunset': { modes: ['eave'], roof: ['thatch'], bulbs: ['#ff9a8a', '#6ae0e0', '#ffe07a', '#ff7ab0'], shape: 'shell', wire: '#6a4a2a', wreath: 'lei', tree: 'palm', lantern: 'tiki' },
   'bg-ocean': { modes: ['ribs', 'eave'], roof: ['glass'], bulbs: ['#7af8ff', '#ff8ae0', '#b8a8ff', '#8affc8'], shape: 'pearl', wire: '#2a6a72', wreath: 'kelp', tree: 'coral', lantern: 'jelly' },

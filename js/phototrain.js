@@ -154,6 +154,16 @@ const THEMES = {
     water: ['#9a8a5a', '#7e6f42', '#5e5230'], props: ['kapok', 'fern', 'palm', 'kapok', 'fern', 'bromeliad', 'log'], train: ['#2b8a3e', '#ffd43b'],
     covers: { tree: 'kapok', bush: 'fern', log: 'log' }, warm: true, downpour: true, leaf: ['#2b8a3e', '#37b24d'], fore: '#2b8a3e', foreKind: 'fern', clues: ['tracks', 'feather'],
   },
+  'bg-west': {
+    sky: ['#6fb3e0', '#ffe3b8'], hills: ['#c4643a', '#d89a62'], far: 'mesas', ground: ['#d9a86a', '#c4904e', '#9a5430'],
+    props: ['sagebrush', 'saguaro', 'redrock', 'juniper', 'sagebrush', 'saguaro', 'redrock', 'sagebrush'], train: ['#a61e2a', '#ffd43b'],
+    covers: { tree: 'juniper', bush: 'sagebrush', rock: 'redrock' }, perchKind: 'snag', warm: true, fore: '#8a9a6a', bank: '#a8582e', clues: ['tracks', 'feather'],
+    weatherNames: { sunny: { name: 'Sunny', icon: '☀️' }, rain: { name: 'Thunderstorm', icon: '⛈️' }, snow: { name: 'Thunderstorm', icon: '⛈️' }, mist: { name: 'Dusty', icon: '🌫️' }, wind: { name: 'Dust devils', icon: '🌪️' } },
+    seasons: {
+      spring: { ground: ['#d4ae6a', '#b8a058', '#9a5430'], bloom: ['#ffd43b', '#ff922b', '#f783ac'] },
+      winter: { sky: ['#8fb8d8', '#f6dcc8'] },
+    },
+  },
   'bg-rainbow': {
     sky: ['#c5f6fa', '#fff0f6'], hills: ['#96f2d7', '#fcc2d7'], far: 'candy', ground: ['#8ce99a', '#69db7c', '#fcc2d7'],
     props: ['lollipop', 'gumdrop', 'candytree', 'cane', 'lollipop', 'gumdrop', 'flowers', 'pond'], train: ['#f783ac', '#ffffff'],
@@ -203,6 +213,7 @@ export const ROUTES = {
   'bg-ocean': { name: 'the Kelp Forest', props: ['seaweed', 'seaweed', 'seaweed', 'seafan', 'rock', 'seaweed'], dim: 0.2 },
   'bg-volcano': { name: 'the Lava Fields', props: ['lavarock', 'vent', 'vent', 'lavarock', 'scrub'], ground: ['#6b5a52', '#4a3d38', '#2b211d'] },
   'bg-rainforest': { name: 'the River Bank', props: ['fern', 'log', 'bromeliad', 'fern', 'palm', 'log'], far: 'hills', dim: 0.08 },
+  'bg-west': { name: 'the Prairie Dog Town', props: ['burrow', 'sagebrush', 'burrow', 'sagebrush', 'burrow', 'redrock'], far: 'hills', hills: ['#c8a46a', '#b08a50'], ground: ['#c8b46a', '#a89a50', '#8a5a30'] },
   'bg-rainbow': { name: 'the Gumdrop Grove', props: ['gumdrop', 'gumdrop', 'candytree', 'lollipop', 'gumdrop'] },
   'bg-galaxy': { name: 'the Asteroid Field', props: ['asteroid', 'asteroid', 'goldcrystal', 'asteroid'], far: 'craters' },
 };
@@ -210,6 +221,24 @@ const themeFor = (map, season) => {
   const base = THEMES[map] || THEMES['bg-meadow'];
   return { ...base, ...(base.seasons?.[season] || {}), season };
 };
+
+/**
+ * The Wild West's far skyline at world x (fine pixels): flat-topped mesas and narrow buttes in
+ * cells along the horizon, each with a steep cliff and a sloping skirt of fallen rock at its foot.
+ * hgt: height over the horizon; cliff: on the rock face (not the plain or the skirt); shade: its right side.
+ */
+export const MESA = { per: 330, up: 150, down: 80 };
+export function mesaAt(wx) {
+  const PER = MESA.per; const cell = Math.floor(wx / PER); const u = wx - cell * PER;
+  const w = 40 + h2(cell, 5) * 190; const x0 = 24 + h2(cell, 6) * (PER - w - 48);
+  const tall = 44 + h2(cell, 7) * (w < 80 ? 70 : 46);
+  const d = Math.min(u - x0, x0 + w - u);
+  const plain = 12 + Math.sin(wx / 37) * 3;
+  if (d < -14) return { hgt: plain };
+  if (d < 0) return { hgt: Math.max(plain, plain + (14 + d) * 1.1) }; // the skirt
+  const step = d < 3 ? tall * 0.85 : tall; // a little ledge at the cliff's edge
+  return { hgt: step + Math.round(Math.sin(u / 5) * 0.6), cliff: true, shade: u > x0 + w * 0.72 };
+}
 
 // ---------- the game ----------
 export class PhotoTrain {
@@ -1160,7 +1189,7 @@ export class PhotoTrain {
     const far = this.dist * LAYER.far * Z;
     const hz = this.horizon * Z;
     if (th.far === 'islands') { ctx.fillStyle = mix(th.water[0], th.sky[1], 0.35); ctx.fillRect(0, hz - 3, W, 40); }
-    for (let i = 0; i < W; i += 1) {
+    for (let i = 0; i < W && th.far !== 'mesas'; i += 1) {
       const wx = i + far;
       let hgt;
       if (th.far === 'peaks') hgt = 46 + Math.abs(((wx * 0.9) % 180) - 90) * 0.55 + Math.sin(wx / 23) * 6;
@@ -1180,6 +1209,7 @@ export class PhotoTrain {
       const t2 = hz - Math.round(hgt * 0.45 + 6 + Math.sin(wx / 29) * 3);
       ctx.fillStyle = th.hills[1]; ctx.fillRect(i, t2, 1, hz - t2 + 80);
     }
+    if (th.far === 'mesas') this.drawMesas(ctx, far, hz);
     this.drawFarSights(ctx, far, hz);
     // far animals (specks without a zoom lens)
     for (const k of this.critters) if (k.far && !k.gone) this.drawCritter(ctx, k);
@@ -1359,6 +1389,46 @@ export class PhotoTrain {
     }
     // the flash
     if (this.t - this.flash < 0.09) { ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(0, 0, W, H); }
+  }
+
+  /**
+   * The Wild West's far skyline: red rock mesas and buttes, each MESA.per wide stretch painted
+   * once into its own little canvas (tall striped cliffs: too many pixels to paint every frame).
+   */
+  drawMesas(ctx, far, hz) {
+    const th = this.theme; const W = this.W * Z; const { per, up, down } = MESA;
+    this.mesaCells ??= new Map();
+    const f = Math.round(far);
+    for (let cell = Math.floor(f / per); cell * per - f < W; cell += 1) {
+      const key = `${cell}|${th.hills.join()}`;
+      let c = this.mesaCells.get(key);
+      if (!c) {
+        c = canvas(per, up + down); const x = c.getContext('2d');
+        for (let u = 0; u < per; u += 1) {
+          const wx = cell * per + u; const m = mesaAt(wx); const top = up - Math.round(m.hgt);
+          const plain = up - 8 - Math.round(Math.sin(wx / 31) * 3 + Math.sin(wx / 9));
+          const wob = Math.round(Math.sin(wx / 13) * 1.5);
+          for (let k = 0; top + k < up + down;) {
+            const j = top + k;
+            let col; let n = 1;
+            if (j >= plain) { col = th.hills[1]; n = up + down - j; } // the plain in front
+            else if (!m.cliff) { col = mix(th.hills[0], '#e8b07a', 0.25); n = plain - j; } // the skirt of fallen rock
+            else if (k < 2) col = '#f2b48a'; // the pale cap rock
+            else if (k < 4) col = '#e0956a';
+            else { // striped cliffs
+              const band = Math.floor((k + wob) / 5) % 4;
+              col = band === 1 ? '#b0532f' : band === 3 ? '#d07a4a' : th.hills[0];
+              n = Math.min(plain - j, 5 - (((k + wob) % 5) + 5) % 5);
+            }
+            if (m.cliff && m.shade && k >= 2 && j < plain) col = mix(col, '#5a2418', 0.3);
+            x.fillStyle = col; x.fillRect(u, j, 1, Math.max(1, n)); k += Math.max(1, n);
+          }
+        }
+        this.mesaCells.set(key, c);
+        if (this.mesaCells.size > 8) this.mesaCells.delete(this.mesaCells.keys().next().value);
+      }
+      ctx.drawImage(c, cell * per - f, hz - up);
+    }
   }
 
   /** Things on the far hills that scroll with them: the Castle's castle, the Volcano's smoking cone. */
@@ -1756,6 +1826,51 @@ export class PhotoTrain {
         const pads = [[0, -h - 6], [-9, -h + 2], [9, -h], [-5, -h - 14], [6, -h - 13]];
         for (const [dx, dy] of pads) { blob(x + dx, y + dy, 6, 8, '#5c940d', '#82c91e'); P('#fcc419', x + dx, y + dy - 7, 2, 1); }
         if (p.perch && p.hides) P('#8a6a4a', x - 14, p.hides.y * Z + 1, 14, 2);
+        return;
+      }
+      // ---------- the Wild West ----------
+      case 'saguaro': { // a tall saguaro cactus with ribs and arms, and a white flower on top in spring
+        if (front) return;
+        const h = 44 + Math.round(r(1) * 22); const col = '#3e7a42'; const lt = '#6aa858'; const dk = '#2a5a30';
+        const stem = (x0, y0, hh, w) => { P(INK, x0 - w - 1, y0 - hh - 1, w * 2 + 3, hh + 1); P(INK, x0 - w, y0 - hh - 2, w * 2 + 1, 1); P(col, x0 - w, y0 - hh, w * 2 + 1, hh); P(lt, x0 - w, y0 - hh, 1, hh); P(dk, x0 + w, y0 - hh, 1, hh); P(lt, x0 - w + 1, y0 - hh - 1, w * 2 - 1, 1); for (let k = 0; k < hh; k += 3) P(mix(col, '#ffffff', 0.25), x0 - w + 2, y0 - hh + k, 1, 1); };
+        stem(x, y, h, 3);
+        const arms = r(2) < 0.3 ? 1 : 2;
+        for (let i = 0; i < arms; i += 1) {
+          const s2 = i === 0 ? (r(3) < 0.5 ? -1 : 1) : -(r(3) < 0.5 ? -1 : 1); const ay = y - Math.round(h * (0.38 + r(4 + i) * 0.2)); const reach = 7 + Math.round(r(6 + i) * 3); const up = 10 + Math.round(r(8 + i) * 8);
+          P(INK, Math.min(x, x + s2 * reach) - 1, ay - 3, reach + 3, 7); P(col, Math.min(x, x + s2 * reach), ay - 2, reach + 1, 5); P(dk, Math.min(x, x + s2 * reach), ay + 2, reach + 1, 1);
+          stem(x + s2 * reach, ay + 2, up, 2);
+        }
+        if (th.bloom) { P('#ffffff', x - 2, y - h - 4, 5, 2); P('#ffd43b', x, y - h - 4, 1, 1); }
+        if (p.perch && p.hides) P('#3e7a42', x - 14, p.hides.y * Z + 1, 14, 2);
+        return;
+      }
+      case 'sagebrush': { // a round silver-green sagebrush (a desert bloom in spring)
+        canopy(x + shake, y - 8, 10, '#8a9a6a');
+        if (th.bloom && r(5) < 0.6) for (let i = 0; i < 4; i += 1) P(th.bloom[i % th.bloom.length], x - 8 + r(6 + i) * 16 + shake, y - 13 + r(9 + i) * 8, 2, 2);
+        return;
+      }
+      case 'redrock': { // a red sandstone boulder with a darker stripe
+        blob(x + shake, y - 7, 13, 8, '#c4643a', '#e0956a');
+        P('#a04a2c', x - 9 + shake, y - 5, 18, 1); P('#f2b48a', x - 6 + shake, y - 13, 6, 1);
+        return;
+      }
+      case 'juniper': { // a twisted juniper: a short shaggy trunk, a lumpy blue-green crown
+        if (front) return;
+        const h = 34 + Math.round(r(1) * 14);
+        P(INK, x - 4, y - h + 8, 9, h - 8); P('#7a5a3a', x - 3, y - h + 8, 7, h - 8); P('#9a7a52', x - 3, y - h + 8, 2, h - 8); P('#5a3e26', x + 2, y - h + 8, 2, h - 8);
+        P(INK, x - 7, y - 2, 15, 2); P('#7a5a3a', x - 6, y - 2, 13, 1);
+        canopy(x - 2, y - h + 2, 13 + Math.round(r(3) * 4), '#4a6e5a');
+        for (let i = 0; i < 6; i += 1) P('#a5c8e8', x - 10 + r(10 + i) * 20, y - h - 6 + r(20 + i) * 14, 1, 1); // its blue berries
+        if (p.perch && p.hides) P('#7a5a3a', x - 14, p.hides.y * Z + 1, 14, 2);
+        return;
+      }
+      case 'snag': { // an old dead tree, bare and silver, where the big birds sit
+        if (front) return;
+        const h = 58 + Math.round(r(1) * 16);
+        P(INK, x - 4, y - h, 8, h); P('#a8a090', x - 3, y - h, 6, h); P('#d8d0c0', x - 3, y - h, 2, h); P('#7a7264', x + 1, y - h, 2, h);
+        const twig = (x0, y0, dx, dy) => { const n = Math.max(Math.abs(dx), Math.abs(dy)); for (let k = 0; k <= n; k += 1) P(INK, x0 + (dx * k) / n - 1, y0 + (dy * k) / n - 1, 3, 3); for (let k = 0; k <= n; k += 1) P('#b8b0a0', x0 + (dx * k) / n, y0 + (dy * k) / n, 1, 1); };
+        twig(x, y - h + 18, -12, -10); twig(x, y - h + 26, 11, -8); twig(x + 1, y - h + 6, 6, -8);
+        if (p.perch && p.hides) { P(INK, x - 17, p.hides.y * Z, 17, 4); P('#b8b0a0', x - 16, p.hides.y * Z + 1, 16, 2); }
         return;
       }
       case 'lavarock': { blob(x + shake, y - 7, 13, 8, '#3d3330', '#5c4b45'); P('#ff6b1a', x - 4 + shake, y - 4, 6, 1); P('#ffd43b', x - 2 + shake, y - 4, 2, 1); return; }

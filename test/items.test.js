@@ -238,10 +238,12 @@ test('every Places background has a map, a fishing spot and a hidden spot', asyn
   assert.equal(MAP_THEMES['bg-fjord'].life, 'fjord');
 });
 
-test('the fjord is for sale now that its music is written; nothing is "coming soon"', async () => {
+test('the fjord is for sale now that its music is written; only the Wild West is "coming soon"', async () => {
   const { comingSoon } = await import('../js/items.js');
   assert.equal(comingSoon(itemById('bg-fjord')), false);
-  assert.deepEqual(ITEMS.filter((i) => comingSoon(i, '2027-01-01')), [], 'once all the new gear is out');
+  // the Wild West waits for its own song (Taylor, 2026-12): on show at 500 coins, not for sale yet
+  assert.deepEqual(ITEMS.filter((i) => comingSoon(i, '2027-01-01')).map((i) => i.id), ['bg-west'], 'once all the new gear is out');
+  assert.equal(itemById('bg-west').price, 500);
   // an item marked soon is on show but can't be bought
   assert.equal(comingSoon({ id: 'x', soon: true }), true);
   // the fjord has its own song, show tune and concert piece

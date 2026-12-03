@@ -273,6 +273,41 @@ function rainDrum(i) {
   return [[0, 0, G.rows(), { Q: '#868e96', S: '#adb5bd', s: '#5c7a5c', v: '#2f9e44', V: '#69db7c', D: '#a0612f', E: '#c98a4b', d: '#5c3a1e', r: '#e9c46a', L: '#fff3d6', l: '#d9c49a', a: '#a68a64', m: '#d8bf94', e: '#4a3220', n: '#ffe066', f: '#8b5a2b', t: '#f1c27d', w: '#a5d8ff' }]];
 }
 
+function redArch(i) {
+  const G = grid(56, 44);
+  // the sunset through the arch when it wakes: sky bands, the sun, the far mountains
+  if (i) {
+    const sky = ['P', 'p', 'o', 'O', 'y'];
+    for (let y = 14; y < 36; y += 1) for (let x = 15; x < 36; x += 1) G.set(x, y, sky[Math.min(4, Math.floor((y - 14) / 4.5))]);
+    G.ellipse(25, 24 + i * 3, 4, 4, 'Y').ellipse(25, 24 + i * 3, 2, 2, 'W');
+    for (let x = 15; x < 36; x += 1) for (let y = 33 - Math.abs(((x * 3) % 8) - 4) * 0.6; y < 36; y += 1) G.set(x, y, 'm');
+  }
+  // the slickrock under it, and a ledge running off to the right
+  G.ellipse(26, 40, 26, 5, textured('L', 'K', 'l', 0.05)).ellipse(44, 39, 11, 4, textured('L', 'K', 'l', 0.05));
+  // the arch: a pale cap on top, a thick left leg, a thin right leg pinched at its ankle
+  const rock = (x, y) => (y < 12 ? (noise(x, y) < 0.15 ? 'R' : 'c') : noise(x, y) < 0.1 ? 's' : noise(x, y, 2) < 0.12 ? 'S' : 'R');
+  for (let y = 6; y < 38; y += 1) {
+    const top = (x) => 6 + ((x - 24) / 13) ** 2 * 5;
+    const l = 8 - (y - 10) * 0.08; const r = y < 26 ? 40 - (y - 10) * 0.12 : y < 33 ? 37 : 38;
+    const hole = y >= 14 ? [25 - Math.min(10, (y - 13) * 2.4), 25 + Math.min(10, (y - 13) * 2.4) + (y > 27 && y < 34 ? 1 : 0)] : null;
+    for (let x = Math.round(l); x <= Math.round(r); x += 1) {
+      if (y < top(x)) continue;
+      if (hole && x > hole[0] && x < hole[1]) continue;
+      G.set(x, y, x > r - 2 || (hole && x === Math.ceil(hole[0])) ? 's' : x < l + 2 ? 'S' : rock(x, y));
+    }
+  }
+  // the collared lizard on the ledge, doing its push-ups
+  G.stamp(44, 33 - (i === 1 ? 1 : 0), ['.yk.....', 'yeykgggt', '.l..l..t']);
+  // a little prickly pear
+  G.stamp(51, 33, ['.CC', 'CCC', 'CC.', '.C.']);
+  if (i) {
+    // the coyote pops up on top and howls
+    G.stamp(17, i === 1 ? 1 : 0, ['.....n', 'd...hh', 'hd.hhh', '.hhhh.', '.hhh..', 'hhhh..']);
+    if (i === 2) G.stamp(25, 0, ['W.W.W', '.W.W.']);
+  }
+  return [[0, 0, G.rows(), { R: '#c4644a', S: '#da8456', s: '#82343a', c: '#eca870', L: '#e4a87c', K: '#f6ceaa', l: '#b86c58', P: '#5a3a8a', p: '#a84a8a', o: '#e0607a', O: '#f88a5a', y: '#f4d04a', Y: '#ffd060', W: '#fffbe6', m: '#55468a', k: '#1a1418', e: '#1a1010', g: '#2ea89a', t: '#c8a464', C: '#46905a', d: '#5a4436', h: '#b08a62', n: '#1a1010' }]];
+}
+
 /** The landmarks: size and frames(i) giving the layers for frame i: [[x, y, rows, pal]]. */
 export const LANDMARKS = {
   'bg-meadow': { w: 46, h: 46, frames: oak },
@@ -284,4 +319,5 @@ export const LANDMARKS = {
   'bg-rainbow': { w: 56, h: 40, frames: potOfGold },
   'bg-galaxy': { w: 60, h: 36, frames: starWhale },
   'bg-rainforest': { w: 56, h: 48, frames: rainDrum },
+  'bg-west': { w: 56, h: 44, frames: redArch },
 };

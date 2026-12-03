@@ -80,6 +80,8 @@ const NIGHT = {
   'bg-volcano': { m: [[0.34, 0.06, 0.06, 24], [0.05, 0.27, 0.08, 12], [0.08, 0.12, 0.40, 44]], light: [1, 0.72, 0.46] },
   'bg-rainforest': { m: [[0.24, 0.08, 0.06, 10], [0.06, 0.36, 0.10, 20], [0.08, 0.16, 0.44, 48]], light: [1, 0.9, 0.6] },
   'bg-fjord': { m: [[0.26, 0.08, 0.06, 12], [0.06, 0.34, 0.12, 20], [0.08, 0.16, 0.50, 58]], light: [1, 0.86, 0.62] },
+  // the desert night: the red rock and the sand go a deep violet blue, lamps warm
+  'bg-west': { m: [[0.28, 0.07, 0.05, 12], [0.05, 0.28, 0.10, 16], [0.08, 0.14, 0.48, 56]], light: [1, 0.82, 0.56] },
   'bg-rainbow': { m: [[0.18, 0.05, 0.05, 10], [0.04, 0.16, 0.06, 8], [0.07, 0.09, 0.30, 34]], light: [1, 0.84, 0.7] },
   'bg-galaxy': { m: [[0.50, 0.06, 0.06, 10], [0.05, 0.50, 0.08, 8], [0.06, 0.10, 0.68, 28]], light: [1, 0.9, 0.62] },
 };
@@ -190,7 +192,7 @@ export function probeCells(probe, tags, box, land = null) {
 }
 
 // which tags are a house's windows on each map, and which maps' houses are glass domes lit from inside
-const WINDOW_TAGS = { 'bg-meadow': ['glass'], 'bg-sunset': ['glass'], 'bg-fjord': ['glass'], 'bg-castle': ['glow'], 'bg-volcano': ['glow'], 'bg-rainforest': ['glow'], 'bg-rainbow': ['glow'], 'bg-galaxy': ['glow'], 'bg-ocean': ['brass'], 'bg-space': ['light'] };
+const WINDOW_TAGS = { 'bg-meadow': ['glass'], 'bg-sunset': ['glass'], 'bg-fjord': ['glass'], 'bg-west': ['glass'], 'bg-castle': ['glow'], 'bg-volcano': ['glow'], 'bg-rainforest': ['glow'], 'bg-rainbow': ['glow'], 'bg-galaxy': ['glow'], 'bg-ocean': ['brass'], 'bg-space': ['light'] };
 const DOMES = { 'bg-ocean': ['glass'], 'bg-space': ['glass'] };
 const LAMP_TAGS = ['glass', 'glow', 'light', 'lamp', 'fire', 'shine', 'flame'];
 const houseBox = (h) => [h.x - 8, h.y - 30, h.w + 16, h.h + 32];

@@ -4,7 +4,7 @@
 //
 // Every map has its own hill, and it slides all year in its own way: grass in the meadow
 // summer, sand dunes on the beach, a mud slide in the rainforest, black ash on the volcano,
-// moon dust in space, a glacier on the fjord. Winter brings snow to the maps that get it
+// moon dust in space, a glacier on the fjord, red sand dunes in the west. Winter brings snow to the maps that get it
 // (hillFor). Each day has one "snow kind" for everybody (snowOfDay), like the fishing bait of
 // the day: fast, soft or slow, with words that fit the hill (icy snow, packed sand...).
 //
@@ -120,6 +120,11 @@ export const HILLS = {
     pal: { sky: ['#9cc9e8', '#e3f2fb'], far: ['#c3dcef', '#9fc0da'], ground: ['#f8fcff', '#d6ecfa', '#9fc6e3'], props: ['#2f5d4a', '#1d3d30', '#6e4520'] },
     winterPal: { sky: ['#6f8fb5', '#c8d8ea'], ground: ['#ffffff', '#e6eef6', '#b8cce0'] },
     props: ['spruce', 'iceblock', 'rock'], hazards: ['ice', 'rock', 'snowdrift'],
+  },
+  'bg-west': {
+    name: 'Red Rock Dunes', surface: 'sand', winter: null, gravity: 1,
+    pal: { sky: ['#5fa8e0', '#fde2b8'], far: ['#dca08a', '#c98466'], ground: ['#f8c088', '#e0905e', '#b05a44'], props: ['#2e704a', '#9aac80', '#82343a'] },
+    props: ['saguaro', 'sagebrush', 'rock'], hazards: ['cactus', 'barrel', 'cowskull'],
   },
   'bg-space': {
     name: 'Crater Rim', surface: 'dust', winter: null, gravity: 0.45,

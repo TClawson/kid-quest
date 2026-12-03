@@ -29,6 +29,7 @@ import { KAPOK, startKapok } from './kapokart.js';
 import { GOLDPOT, startGoldpot } from './goldpotart.js';
 import { STARWHALE, startStarwhale } from './starwhaleart.js';
 import { LIGHTHOUSE, startLighthouse } from './lighthouseart.js';
+import { ARCH, startArch } from './archart.js';
 import { musicSign } from './musicart.js';
 import { cookieIcon } from './little.js';
 import { seasonNow, tintLand, mountWeather } from './seasonlife.js';
@@ -38,7 +39,7 @@ import { nightProbe, folkSprite, nightPixels, nightSpec } from './nightfx.js';
 import { dressLand } from './xmasvillage.js';
 
 // landmarks drawn for their village (one village pixel per art pixel), and how each one comes alive
-const LANDMARK_ART = { oak: { size: OAK, start: startOak }, wreck: { size: WRECK, start: startWreck }, galleon: { size: GALLEON, start: startGalleon }, cave: { size: CAVE, start: startCave }, gate: { size: GATE, start: startGate }, stone: { size: STONE, start: startStone }, kapok: { size: KAPOK, start: startKapok }, goldpot: { size: GOLDPOT, start: startGoldpot }, starwhale: { size: STARWHALE, start: startStarwhale }, lighthouse: { size: LIGHTHOUSE, start: startLighthouse } };
+const LANDMARK_ART = { oak: { size: OAK, start: startOak }, wreck: { size: WRECK, start: startWreck }, galleon: { size: GALLEON, start: startGalleon }, cave: { size: CAVE, start: startCave }, gate: { size: GATE, start: startGate }, stone: { size: STONE, start: startStone }, kapok: { size: KAPOK, start: startKapok }, goldpot: { size: GOLDPOT, start: startGoldpot }, starwhale: { size: STARWHALE, start: startStarwhale }, lighthouse: { size: LIGHTHOUSE, start: startLighthouse }, arch: { size: ARCH, start: startArch } };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -495,7 +496,7 @@ function startLife(section, L, data, people, cam) {
   const onLandmark = (x, y) => lm && x > lm.x - 6 && x < lm.x + lm.w + 6 && y > lm.y - 6 && y < lm.y + lm.h + 6;
   const falls = L.falls ? riverFalls(L) : null;
   startMapLife({
-    section, canvas, host: cam.host, view: cam.view, toMap: cam.toMap, buddy: cam.buddy, flee: cam.flee,
+    section, canvas, host: cam.host, view: cam.view, toMap: cam.toMap, buddy: cam.buddy, flee: cam.flee, act: cam.act,
     night: cam.night || null,
     pokeNear: true, // a tap must be on a critter to poke it (a tap on the ground walks the buddy)
     key: `village|${data.kid}|${L.id}`,
@@ -1291,6 +1292,8 @@ function mount(section, handlers) {
       goal.landmark.dataset.wake = String(performance.now()); // a landmark drawn for the village wakes up to say hello
       atLandmark = true;
       handlers.onLandmark?.(goal.landmark, section.querySelector('.v-show'));
+    } else if (goal.life) {
+      goal.life(); // the map's moving things sent the buddy here (the Wild West's train, its mine)
     } else if (goal.flee) {
       // safe! carry on to wherever the buddy was going
       setTimeout(() => buddyEl.classList.remove('scared'), 900);
@@ -1656,6 +1659,18 @@ function mount(section, handlers) {
     host: view,
     buddy: () => ({ x: me.x, y: me.y }),
     flee,
+    // the map's moving things can take the buddy along (the Wild West's train ride and its mine)
+    act: {
+      walk: (x, y, done) => walkTo(x, y, { life: done }),
+      put: (x, y, face) => { me.path = []; me.goal = null; me.x = x; me.y = y; if (face) me.face = face; buddyEl.classList.remove('walking'); },
+      run: (x, y) => {
+        me.path = findPath(grid, me, { x, y });
+        me.goal = { flee: true, resume: null };
+        buddyEl.classList.add('walking', 'scared');
+        if (!me.path.length) arrive();
+      },
+      look: (cls, on) => { if (buddyEl.classList.contains(cls) !== !!on) buddyEl.classList.toggle(cls, !!on); },
+    },
     view: () => ({ top: cam.y, bottom: cam.y + vh / S }),
     toMap: (e) => { const r = world.getBoundingClientRect(); return { x: (e.clientX - r.left) / S, y: (e.clientY - r.top) / S }; },
   });

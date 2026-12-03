@@ -7,6 +7,7 @@ import { sounds, setRain } from './fx.js';
 import { duckMusic } from './music.js';
 import { upscale, thinOutline } from './upscale.js';
 import { fjordLife } from './fjordlife.js';
+import { westLife } from './westlife.js';
 import { nightPixels } from './nightfx.js';
 
 const OUT = '#2a1838';
@@ -1577,7 +1578,7 @@ function jungleLife(m) {
   };
 }
 
-const LIVES = { jungle: jungleLife, crab: crabLife, fish: fishLife, space: spaceLife, volcano: volcanoLife, castle: castleLife, unicorn: unicornLife, saucer: saucerLife, fjord: fjordLife };
+const LIVES = { jungle: jungleLife, crab: crabLife, fish: fishLife, space: spaceLife, volcano: volcanoLife, castle: castleLife, unicorn: unicornLife, saucer: saucerLife, fjord: fjordLife, west: westLife };
 const running = new WeakMap();
 // The screen is redrawn whenever family sync brings news, which makes a new map each time.
 // Keep each kid's moving things (and their clock) across redraws, so a fish that is halfway

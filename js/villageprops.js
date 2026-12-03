@@ -17,6 +17,7 @@ import { paintGalaxy, scopeGX, moongardenGX, starpupGX, cometvaneGX, planetswing
 import { paintCastle, dummyK, rackK, targetK, anvilK, houndK, cartK, bellK } from './castleart.js';
 import { paintSpace, roverB, solarB, satelliteB, telescopeB, cheeseB, robotB, greenhouseB, printsB } from './spaceart.js';
 import { paintSunset, hammockB, rowboatB, gullB, tidepoolB, driftwoodB, tikiB, coconutsB } from './sunsetart.js';
+import { paintWest } from './westart.js';
 import { paintFjord, spruceF, cratesF, barrelsF, ropecoilF, trawlerF, skiffF, boulderF, crabpotsF, fishrackF, netrackF, kayaksF, woodpileF, huskyF, firepitF, buoypostF, lampF, benchF, driftlogF, snowmanF, beachboatF, fjordSeason } from './fjordart.js';
 
 // ---------- a lit shape ----------
@@ -850,6 +851,8 @@ export function paintVillage(canvas, L, opts = {}) {
   if (L.id === 'bg-galaxy') return paintGalaxy(canvas, L, opts, { waterDepth, PROPS });
   // ...and so does the Alaskan Fjord, which paints its own seasons too (fjordart.js)
   if (L.id === 'bg-fjord') return paintFjord(canvas, L, opts, { waterDepth, PROPS });
+  // ...and so does the Wild West (westart.js)
+  if (L.id === 'bg-west') return paintWest(canvas, L, opts, { waterDepth, PROPS });
   canvas.width = L.W;
   canvas.height = L.H;
   const ctx = canvas.getContext('2d');

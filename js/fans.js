@@ -82,6 +82,13 @@ export const FANS = [
     'Sea otters have the thickest fur of any animal: up to a million hairs in a patch the size of a stamp. They wrap themselves in kelp so they don\'t drift off while they sleep.'),
   fan('fan-arcticfox', 'bg-fjord', 'rare', 'Arctic fox', { plan: 'quad', len: 22, fur: '#f8f9fa', belly: '#ffffff', tail: 'bushy', legs: 0.2, bulk: 0.45, neck: 0.1, ears: 'point', dark: '#343a40', muzzle: true },
     'Arctic foxes can hear lemmings moving under the snow, then pounce nose first to catch them. Their fur is white in winter and brown in summer.'),
+  // Wild West: the high desert (the jackalope is the one pretend one, from cowboy tall tales)
+  fan('fan-prairiedog', 'bg-west', 'common', 'Prairie dog', { plan: 'small', len: 16, fur: '#c8955a', belly: '#f1dcb0', dark: '#3b2a20', tail: 'short', ears: 'round', sits: true, bodyH: 0.24, headR: 0.2 },
+    'Prairie dogs live in big underground towns with rooms for sleeping and even toilets. A guard stands up on the mound and barks: they have different calls for a hawk, a coyote and a person!'),
+  fan('fan-roadrunner', 'bg-west', 'uncommon', 'Roadrunner', { plan: 'bird', len: 20, fur: '#7a6a4a', belly: '#e9dcc0', beak: '#343a40', bill: 0.3, tail: 'long', tailTag: 'dark', dark: '#3b3020', extra: 'crest', feet: '#5c6b7a' },
+    'A roadrunner can run about 20 miles an hour, faster than most people sprint. It would rather run than fly, and it is quick enough to catch lizards, scorpions and even rattlesnakes.'),
+  fan('fan-jackalope', 'bg-west', 'rare', 'Jackalope', { plan: 'hop', len: 18, fur: '#b08a5e', belly: '#f1e3c8', dark: '#2b2118', ears: 'long', horns: 'antler', tall: 0.3 },
+    'Pretend! Cowboys told tall tales of a jackrabbit with antlers. Its real cousin, the black-tailed jackrabbit, has ears so big they let out heat to keep it cool in the desert.', 'Black-tailed jackrabbit'),
   // Rainbow Land (pretend critters, real cousins)
   fan('fan-gumdrop', 'bg-rainbow', 'common', 'Gumdrop snail', { plan: 'snail', len: 15, fur: '#ffd8a8', accent: '#f783ac', mark: 'spots' },
     'Pretend! Its cousin, the garden snail, has thousands of tiny teeth on a tongue shaped like a ribbon, which it uses to scrape up leaves.', 'Garden snail'),

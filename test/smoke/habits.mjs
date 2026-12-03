@@ -152,12 +152,13 @@ try {
     // the week boxes keep their size and sit above the month line (a stray .dot rule once squashed them)
     const dotBox = await page.locator('#modal .week .dot span').first().boundingBox();
     assert.ok(dotBox.width > 30, `week box is ${dotBox.width}px wide`);
-    // (the month line shows from the 3rd day of a month: app.js monthLine)
-    if (Number(today.slice(8, 10)) >= 3) {
+    // (the month line shows once 3 days of the month count: app.js monthLine. Today counts only
+    // when it is all done, and it isn't here, so the line shows from the 4th)
+    if (Number(today.slice(8, 10)) >= 4) {
       const monthBox = await page.locator('#modal .month-line').boundingBox();
       assert.ok(dotBox.y + dotBox.height <= monthBox.y, 'week boxes overlap the month line');
       assert.match(await page.textContent('#modal .month-line'), /This month: \d+ of \d+ days done/);
-    } else assert.equal(await page.locator('#modal .month-line').count(), 0, 'no month line on the 1st and 2nd');
+    } else assert.equal(await page.locator('#modal .month-line').count(), 0, 'no month line on the 1st to the 3rd while today is not done');
     await shot(page, `streak-line-${tag}.png`);
     await status(page, 'habits');
     const habits = await page.textContent('#modal .habits');

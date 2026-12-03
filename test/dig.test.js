@@ -6,6 +6,7 @@ import {
 } from '../js/digfinds.js';
 import { makeLayout, CUE_KINDS } from '../js/digsite.js';
 import { rng } from '../js/pixelkit.js';
+import { TWISTS } from '../js/dig.js';
 
 const MAPS = Object.keys(SITES);
 
@@ -45,7 +46,7 @@ test('each special skull is on exactly one map; maps without one have a special 
 });
 
 test('treasures have real facts and none share a name with the sled finds', () => {
-  const SLED = ['Pinecone', 'Acorn', 'Quartz crystal', 'Geode', 'Deer antler', 'Four-leaf clover', 'Horseshoe', 'Pottery shard', 'Flint', 'Iron key', 'Silver penny', 'Sapphire ring', 'Scallop shell', 'Moon snail shell', 'Sea glass', 'Sand dollar', 'Shark tooth', 'Junonia shell', 'Sea urchin shell', 'Paper nautilus shell', 'Ammonite fossil', 'Pearl', 'Megalodon tooth', 'Spanish gold doubloon', 'Pumice', 'Scoria', 'Obsidian', 'Peridot', 'Lava bomb', 'Amber with a bug', 'Emerald', 'Garnet', 'Gold nugget', 'Agate', 'Opal', 'Pyrite', 'Citrine', 'Moldavite', 'Moon rock', 'Labradorite', 'Fluorite'];
+  const SLED = ['Pinecone', 'Acorn', 'Quartz crystal', 'Geode', 'Deer antler', 'Four-leaf clover', 'Horseshoe', 'Pottery shard', 'Flint', 'Iron key', 'Silver penny', 'Sapphire ring', 'Scallop shell', 'Moon snail shell', 'Sea glass', 'Sand dollar', 'Shark tooth', 'Junonia shell', 'Sea urchin shell', 'Paper nautilus shell', 'Ammonite fossil', 'Pearl', 'Megalodon tooth', 'Spanish gold doubloon', 'Pumice', 'Scoria', 'Obsidian', 'Peridot', 'Lava bomb', 'Amber with a bug', 'Emerald', 'Garnet', 'Gold nugget', 'Agate', 'Opal', 'Pyrite', 'Citrine', 'Moldavite', 'Moon rock', 'Labradorite', 'Fluorite', 'Turquoise', 'Desert rose', 'Thunderegg', 'Cholla skeleton', 'Silver dollar', 'Fire agate'];
   for (const t of ALL_TREASURES) {
     assert.ok(t.fact.length > 30, t.key);
     assert.ok(!SLED.includes(t.name), t.name);
@@ -182,4 +183,19 @@ test('the shovel is sports gear in three versions, on sale from Friday, Dec 11',
   assert.equal(bestGear(['sport-shovel-good']).shovel, 2);
   assert.equal(gameFor({ shovel: 1 }), 'dig');
   assert.equal(GAME_NAMES.dig, 'Dino dig');
+});
+
+test('the west: an Allosaurus skull, an old mine, caliche hardpan and a dust devil', () => {
+  assert.equal(SITES['bg-west'].skull, 'allo');
+  assert.equal(TWISTS['bg-west'], 'dust');
+  const allo = DINOS.find((d) => d.id === 'allo');
+  assert.equal(allo.skullMap, 'bg-west');
+  assert.ok(allo.bones.every((b) => b.fact.length > 20));
+  const L = makeLayout('bg-west', rng(3), 432, 160);
+  assert.ok(L.props.some((p) => p.type === 'mine'), 'an old mine in the cliff');
+  assert.ok(L.props.some((p) => p.type === 'saguaro'), 'saguaros, not trees');
+  const cal = L.decals.filter((d) => d.type === 'caliche');
+  assert.ok(cal.length >= 2, 'caliche patches');
+  assert.equal(L.hardAt(cal[0].x, cal[0].y), 1, 'caliche is hard ground');
+  for (const t of SITES['bg-west'].treasures) assert.ok(t.fact.length > 20, t.id);
 });

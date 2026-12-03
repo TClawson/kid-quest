@@ -16,9 +16,10 @@
 // look: { plan, len (body length in fine pixels), fur, belly?, dark?, eye?, nose?, beak?,
 //   ears: 'point' | 'long' | 'round' | 'tuft' | 'none', tail: 'bushy' | 'short' | 'long' |
 //   'ring' | 'fan' | 'none', legs (leg length as a share of len), horns: 'antler' | 'palm' |
-//   'curl' | 'spike' | 'horn' | null, mark: 'spots' | 'stripes' | 'mask' | 'blaze' | 'chest' |
-//   'cap' | 'wingbar' | 'shell' | 'glow' | null, accent, extra: 'mane' | 'hump' | 'crest' |
-//   'beard' | 'tusks' | 'wings' | 'sparkle' | 'halo' | null }
+//   'curl' | 'spike' | 'horn' | 'prong' | 'hook' | null, mark: 'spots' | 'stripes' | 'mask' | 'blaze' | 'chest' |
+//   'cap' | 'wingbar' | 'shell' | 'glow' | 'collar' | 'diamonds' | 'beads' | null, accent, extra: 'mane' | 'hump' | 'crest' |
+//   'beard' | 'tusks' | 'wings' | 'sparkle' | 'halo' | null, shag (a bison's shaggy front, its color),
+//   runs (a bird that runs: legs apart on 'walk', wings folded), rattle (a rattlesnake's tail) }
 // plan: 'quad' (deer, fox, bear...), 'hop' (rabbits, hares), 'small' (squirrels, otters on land),
 //   'bird' (perching birds), 'big-bird' (owls, eagles, standing upright), 'wader' (herons,
 //   flamingos), 'swim' (seals, otters, whales: a back out of the water), 'frog', 'lizard',
@@ -75,6 +76,7 @@ function finish(b, look) {
     if (t === 'belly') return top(x, y) ? belly[4] : pale(look.belly || look.fur) && bottom(x, y) ? '#c5cee0' : belly[3];
     if (t === 'dark') return dark;
     if (t === 'shell') return top(x, y) ? shell[4] : bottom(x, y) ? shell[2] : shell[3];
+    if (t === 'shag') { const sh = ramp(look.shag, 3, 2); return top(x, y) ? sh[4] : bottom(x, y) || !b.get(x + 1, y) ? sh[2] : (x * 3 + y * 5) % 7 === 0 ? sh[4] : sh[3]; }
     if (t === 'accent') return look.accent || '#e03131';
     if (t === 'horn') return look.hornCol ? (top(x, y) ? '#fff3bf' : bottom(x, y) ? '#e8a200' : look.hornCol) : top(x, y) ? '#e9d8b4' : '#b08d57';
     if (t === 'beak') return look.beak || '#f59f00';
@@ -144,6 +146,16 @@ function horns(b, look, hx, hy, r, frame) {
     } else if (k === 'spike') { // mountain goat: short black daggers
       thick(b, x, y, x + dir * 1, y - Math.round(r * 0.6), 2, 'dark');
       thick(b, x + dir * 1, y - Math.round(r * 0.6), x + dir * Math.round(r * 0.7), y - Math.round(r * 1.05), 2, 'dark');
+    } else if (k === 'prong') { // pronghorn: black horns straight up, a short prong forward, tips hooked back
+      const hgt = Math.max(4, Math.round(r * 1.4));
+      thick(b, x, Math.round(hy - r * 0.7), x, y - hgt, 1, 'dark');
+      px(b, x + dir, y - hgt - 1, 'dark'); px(b, x + 2 * dir, y - hgt, 'dark');
+      px(b, x - dir, y - Math.round(hgt * 0.55), 'dark'); px(b, x - 2 * dir, y - Math.round(hgt * 0.55) - 1, 'dark');
+    } else if (k === 'hook') { // bison: short, thick, black horns curving out and up
+      const o = pose ? dir : 1;
+      thick(b, x, y + 1, x + o * Math.round(r * 0.45), y, 2, 'dark');
+      thick(b, x + o * Math.round(r * 0.45), y, x + o * Math.round(r * 0.6), y - Math.round(r * 0.45), 1, 'dark');
+      if (!pose) { thick(b, x - Math.round(r * 0.5), y + 1, x - Math.round(r * 0.8), y - Math.round(r * 0.3), 1, 'dark'); }
     } else if (k === 'horn') { // one unicorn horn in the middle
       const hx0 = pose ? hx : x - 1;
       for (let t = 0; t < r * (look.rainbow ? 2.2 : 1.4); t += 1) px(b, Math.round(hx0 - (pose ? 0 : t * 0.3)), Math.round(y - t), t % 2 ? 'accent' : 'horn');
@@ -284,7 +296,11 @@ const PLANS = {
     // body
     ell(b, bx, by, L * 0.48, bodyH * 0.5, 'fur');
     if (look.belly) ell(b, bx, by + bodyH * 0.3, L * 0.36, bodyH * 0.2, 'belly');
-    if (look.extra === 'hump') ell(b, bx - L * 0.2, by - bodyH * 0.45, L * 0.2, bodyH * 0.25, 'fur');
+    if (look.extra === 'hump') ell(b, bx - L * 0.2, by - bodyH * 0.45, L * 0.2, bodyH * 0.25, look.shag ? 'shag' : 'fur');
+    if (look.shag) { // a bison: thick shaggy wool over the hump, the shoulders and the front legs
+      ell(b, bx - L * 0.22, by - bodyH * 0.12, L * 0.28, bodyH * 0.6, 'shag');
+      for (const lx of [bx - L * 0.34, bx - L * 0.28]) ell(b, lx, by + bodyH * 0.5, L * 0.06, bodyH * 0.32, 'shag');
+    }
     if (look.extra === 'mane') for (let t = 0; t < 1; t += 0.12) ell(b, bx - L * 0.38 + t * L * 0.25, by - bodyH * 0.5 - t * 2, 1.6, 2.2, look.rainbow ? 'rb' : 'accent', look.rainbow ? ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#b197fc'][Math.round(t * 8) % 6] : 'accent');
     if (look.rainbow) { const RB = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#b197fc']; for (let k = 0; k < 6; k += 1) thick(b, Math.round(bx + L * 0.45), Math.round(by - bodyH * 0.25 + k), Math.round(bx + L * 0.75), Math.round(by + bodyH * 0.6 + k * 1.2 + (frame === 'walk' ? -3 : 0)), 1, 'rb'); b.each((x, y) => { if (b.tag(x, y) === 'rb' && b.get(x, y) === 'rb') b.set(x, y, RB[((y % 6) + 6) % 6], 'rb'); }); }
     if (look.mark === 'spots') for (let k = 0; k < 6; k += 1) px(b, Math.round(bx - L * 0.25 + (k * L * 0.53) % (L * 0.6)), Math.round(by - bodyH * 0.15 + ((k * 7) % 3) * 2 - 1), look.spotTag || 'belly');
@@ -298,9 +314,14 @@ const PLANS = {
     b.neck = { x0: bx - L * 0.36, y0: by - bodyH * 0.1, x1: hx + r * 0.3, y1: hy + r * 0.3, w: Math.max(2, Math.round(r * 1.2)) };
     b.body = { x: bx, y: by, rx: L * 0.48, ry: bodyH * 0.5 };
     if (look.mark === 'chest') ell(b, bx - L * 0.4, by, r * 0.6, bodyH * 0.35, 'belly');
+    if (look.mark === 'collar') thick(b, Math.round(bx - L * 0.36), Math.round(by - bodyH * 0.45), Math.round(bx - L * 0.42), Math.round(by + bodyH * 0.3), 2, 'belly'); // a javelina's pale collar
     if (look.dewlap) thick(b, Math.round(hx + r * 0.1), Math.round(hy + r * 0.8), Math.round(hx + r * 0.2), Math.round(hy + r * 1.7), 2, 'fur');
     if (look.lion) { ell(b, hx + r * 0.1, hy + r * 0.1, r * 1.7, r * 1.6, 'accent'); for (let k = 0; k < 10; k += 1) { const a = (k / 10) * Math.PI * 2; px(b, Math.round(hx + Math.cos(a) * r * 1.9), Math.round(hy + Math.sin(a) * r * 1.8), 'accent'); } }
+    if (look.shag) { // the beard under the chin, and wool down over the forehead
+      thick(b, Math.round(hx - r * 0.2), Math.round(hy + r * 0.6), Math.round(hx - r * 0.1), Math.round(hy + r * 1.7), Math.max(2, Math.round(r * 0.6)), 'shag');
+    }
     const eye = head(b, look, hx, hy, r, frame);
+    if (look.shag && frame !== 'peek') ell(b, hx + r * 0.25, hy - r * 0.35, r * 0.75, r * 0.6, 'shag');
     if (look.extra === 'wings') {
       const wl = look.wingL ?? 1; const lift = frame === 'walk' ? 0.4 : frame === 'pose' ? 2.2 : 1.4;
       const ax = bx - L * 0.1; const ay = by - bodyH * 0.3;
@@ -386,11 +407,12 @@ const PLANS = {
   bird(b, look, frame) {
     const L = look.len;
     const by = L * 0.9; const bx = L * 0.8; const feet = Math.round(by + L * 0.42);
-    const fly = frame === 'fly' || frame === 'walk';
+    const fly = frame === 'fly' || (frame === 'walk' && !look.runs);
     if (!fly) {
       const legT = look.feet ? 'feet' : 'dark'; const legC = look.feet || 'dark';
-      thick(b, Math.round(bx - 1), Math.round(by + L * 0.2), Math.round(bx - 1), feet, 1, legT === 'feet' ? 'feet' : 'dark');
-      thick(b, Math.round(bx + 2), Math.round(by + L * 0.2), Math.round(bx + 2), feet, 1, legT === 'feet' ? 'feet' : 'dark');
+      const run = frame === 'walk' ? Math.round(L * 0.2) : 0; // a runner's legs scissor apart
+      thick(b, Math.round(bx - 1), Math.round(by + L * 0.2), Math.round(bx - 1 - run), feet, 1, legT === 'feet' ? 'feet' : 'dark');
+      thick(b, Math.round(bx + 2), Math.round(by + L * 0.2), Math.round(bx + 2 + run), feet, 1, legT === 'feet' ? 'feet' : 'dark');
       if (look.feet) { b.each((x, y) => { if (b.tag(x, y) === 'feet') b.set(x, y, legC, 'feet'); }); b.rect(Math.round(bx - 4), feet, 4, 1, legC, 'feet'); b.rect(Math.round(bx + 1), feet, 4, 1, legC, 'feet'); }
     }
     // tail
@@ -644,9 +666,15 @@ const PLANS = {
     const bx = L * 0.7; const by = L * 0.8; const feet = Math.round(by + L * 0.12);
     const sw = frame === 'walk' ? 2 : 0;
     for (const [i, lx] of [bx - L * 0.2, bx + L * 0.15].entries()) thick(b, Math.round(lx), Math.round(by), Math.round(lx + (i ? sw : -sw) - 1), feet, 1, 'fur');
-    ell(b, bx, by, L * 0.28, L * 0.08, 'fur');
-    thick(b, Math.round(bx + L * 0.25), Math.round(by), Math.round(bx + L * 0.75), Math.round(by + (frame === 'walk' ? -2 : 2)), Math.max(1, Math.round(L * 0.06)), 'fur');
-    b.body = { x: bx, y: by, rx: L * 0.28, ry: L * 0.08 };
+    const ry = L * (look.bodyH ?? 0.08);
+    ell(b, bx, by, L * 0.28, ry, 'fur');
+    thick(b, Math.round(bx + L * 0.25), Math.round(by), Math.round(bx + L * 0.75), Math.round(by + (frame === 'walk' ? -2 : 2)), Math.max(1, Math.round(L * (look.tailW ?? 0.06))), 'fur');
+    b.body = { x: bx, y: by, rx: L * 0.28, ry };
+    if (look.mark === 'beads') { // a Gila monster: bumpy beaded skin, black blotches over the pink, bands down the tail
+      const dots = [];
+      b.each((x, y) => { if (b.tag(x, y) !== 'fur' || !b.get(x, y)) return; const tail = x > bx + L * 0.24; if (tail ? Math.floor((x - bx) / 3) % 2 === 0 : hash(x >> 1, y >> 1, 7) < 0.5) dots.push([x, y]); });
+      for (const [x, y] of dots) b.set(x, y, 'dark', 'dark');
+    }
     if (look.extra === 'crest') for (let k = 0; k < L * 0.5; k += 2) px(b, Math.round(bx - L * 0.2 + k), Math.round(by - L * 0.1), 'accent');
     if (look.mark === 'spots') for (let k = 0; k < 4; k += 1) px(b, Math.round(bx - L * 0.15 + k * 3), Math.round(by - 1), 'accent');
     if (look.mark === 'stripes') for (let k = 0; k < 4; k += 1) px(b, Math.round(bx - L * 0.15 + k * 3), Math.round(by), 'dark');
@@ -750,6 +778,16 @@ const PLANS = {
       prev = [x, y];
       if (look.mark === 'stripes' && Math.round(t * 50) % 6 === 0) px(b, Math.round(x), Math.round(y - 1), 'accent');
       if (look.mark === 'spots' && Math.round(t * 50) % 5 === 0) px(b, Math.round(x), Math.round(y), 'dark');
+      if (look.mark === 'diamonds' && t < 0.8 && Math.round(t * 50) % 4 === 0) { // a diamondback's dark diamonds with pale edges
+        const X = Math.round(x); const Y = Math.round(y);
+        for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) px(b, X + dx, Y + dy, 'dark');
+        px(b, X, Y, 'belly');
+      }
+      if (look.rattle && t > 0.8 && Math.round(t * 50) % 2 === 0) px(b, Math.round(x), Math.round(y), 'dark'); // black and white rings by the rattle
+    }
+    if (look.rattle) { // the rattle: a few beads of old skin at the very tip, buzzing when it poses
+      const ex = bx + L * 1.05; const ey = by + Math.sin(Math.PI * 3 + ph) * L * 0.05 * 1.4 - (frame === 'pose' ? 3 : 0);
+      for (let k = 0; k < 4; k += 1) { b.rect(Math.round(ex + k * 1.5), Math.round(ey) - 1, 1, 2, k % 2 ? 'belly' : 'accent', k % 2 ? 'belly' : 'accent'); }
     }
     // the neck and head: down along the ground, or raised to look at the camera
     const hx = bx - L * 0.06; const hy = by - up * L * 0.28;

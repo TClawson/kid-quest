@@ -91,6 +91,12 @@ export function wanderAt(zone, s, ph) {
 export const reachFor = (tier = 1) => 10 + 3 * (Math.max(1, tier) - 1);
 /** A tap this close (pixels) to the landing marker sends the buddy right onto it. */
 const MARK_SNAP = 12;
+/**
+ * Wild West prairie dogs: each pops up `up` s in every `every`; one within `near` px of where
+ * the ball comes down pops up `peek` s before it lands; a bonk moves the ball up to `hop` px
+ * toward the catcher, in the air for T s.
+ */
+export const DOG = { every: 4.5, up: 1.6, near: 20, peek: 0.6, hop: 14, T: 0.8 };
 const BUTTON_R = 10; // the CATCH button's radius (pixels); taps a bit outside still count
 const RUN = 60; // pixels a second, as in tag
 const GRAV = 90; // makes the ball look high enough without leaving the screen
@@ -326,6 +332,7 @@ export class Football {
       d.catcher.brain.impulse('kick', 1);
     }
     this.stepDog(dt);
+    this.stepDogs();
     this.fans.step(dt, this.phase === 'play');
     this.stepBall(dt);
   }
@@ -385,6 +392,7 @@ export class Football {
       if (fumble) { this.bounceUp(); return; }
       if (c === this.kid && d.tap === 'yellow') d.tap = 'green'; else d.sure = true;
     }
+    if (!near && this.dogBonk()) return;
     if (!near) { caught = false; words = 'Missed!'; }
     else if (c === this.kid) {
       if (d.tap === 'green') { caught = true; words = 'Great catch!'; }
@@ -394,6 +402,7 @@ export class Football {
       caught = d.sure || this.r() < visCatch(d.route, d.zone, this.tier);
       words = caught ? 'Caught it!' : 'Dropped!';
     }
+    if (!caught && this.dogBonk()) return;
     // wrong spot AND a bad tap: say both
     if (timing) this.pop(timing, c.x, c.y - 44, ZONE_COLORS.red);
     // a perfect catch is a flip if that kid unlocked the flip catch
@@ -461,6 +470,38 @@ export class Football {
     if (tw.ice) add('ice', tw.ice, 12);
     if (tw.vents) add('vent', tw.vents, 5);
     if (tw.well) add('well', 1, 6);
+    // Wild West: prairie dog holes, each dog popping up now and then on its own clock
+    if (tw.dogs) { add('hole', tw.dogs, 4); for (const o of this.things) if (o.kind === 'hole') o.phase = this.r() * DOG.every; }
+  }
+
+  /** Is the prairie dog in this hole up and looking around? */
+  dogUp(o) { return this.t < (o.upUntil || 0) || (this.t + o.phase) % DOG.every < DOG.up; }
+
+  /** A dog near where the ball is coming down pops up to look (prairie dogs are nosy). */
+  stepDogs() {
+    const d = this.down; const b = this.ball;
+    if (!this.tw.dogs || d.stage !== 'air' || this.t < d.catchAt - DOG.peek) return;
+    for (const o of this.things) if (o.kind === 'hole' && Math.hypot(o.x - b.tx, o.y - b.ty) < DOG.near && !(o.upUntil > this.t)) o.upUntil = d.catchAt + 1.2;
+  }
+
+  /** A dropped ball that hits an up prairie dog bounces once more, a little toward the catcher. */
+  dogBonk() {
+    const d = this.down; const b = this.ball; const c = d.catcher; const f = this.f;
+    if (!this.tw.dogs || d.bounced) return false;
+    const o = this.things.find((t) => t.kind === 'hole' && this.dogUp(t) && Math.hypot(t.x - b.tx, t.y - b.ty) < DOG.near);
+    if (!o) return false;
+    const dx = c.x - b.tx; const dy = c.y - b.ty; const dd = Math.hypot(dx, dy) || 1; const k = Math.min(DOG.hop, dd);
+    const to = [clamp(b.tx + (dx / dd) * k, this.qbX + 24, f.x1 - 6), clamp(b.ty + (dy / dd) * k, f.y0 + 16, f.y1 - 2)];
+    d.bounced = true; d.landed = false; d.tried = false; d.tap = null; d.zone = 'green';
+    b.x0 = b.tx; b.y0 = b.ty; b.h0 = 6; b.t0 = this.t; b.T = DOG.T;
+    [b.tx, b.ty] = to; d.land = to;
+    b.vh = (HANDS - b.h0) / b.T + (GRAV * b.T) / 2;
+    d.catchAt = this.t + b.T;
+    o.upUntil = this.t + 1; o.bonk = this.t;
+    if (c === this.vis) this.vis.goTo(...to);
+    this.pop('Bonk! Catch it!', o.x, o.y - 22, '#ffd8a8', true);
+    this.sound = 'board';
+    return true;
   }
 
   /** How fast a buddy runs where it is standing: sand, mud, ice, a steam boost. */
@@ -555,12 +596,27 @@ export class Football {
           const k = ((this.t * 1.4 + i / 3) % 1); const py = Math.round(o.y - 2 - k * 16); const px = Math.round(o.x + Math.sin(k * 6 + i) * 2); const pr = 2 + Math.round(k * 2);
           blob(px, py, pr, k > 0.7 ? 'rgba(255,255,255,0.55)' : '#ffffff', 0.8);
         }
+      } else if (o.kind === 'hole') {
+        // a prairie dog's hole: a ring of dug-up earth round a dark opening
+        blob(o.x, o.y, o.r + 3, '#9a6a3a', 0.6); blob(o.x, o.y - 1, o.r + 2, '#c8945a', 0.6); blob(o.x, o.y, o.r, '#1b1430', 0.6); blob(o.x, o.y, o.r - 1, '#3a2418', 0.6);
+        ctx.fillStyle = '#e8c088'; ctx.fillRect(o.x - o.r - 2, o.y - 2, 2, 1); ctx.fillRect(o.x + o.r, o.y - 2, 2, 1);
       } else if (o.kind === 'well') {
         ctx.fillStyle = '#9775fa';
         for (let k = 0; k < 2; k += 1) { const rad = 4 + ((this.t * 8 + k * 7) % 14); const n = Math.round(rad * 6); for (let a = 0; a < n; a += 1) ctx.fillRect(Math.round(o.x + Math.cos((a / n) * Math.PI * 2) * rad), Math.round(o.y + Math.sin((a / n) * Math.PI * 2) * rad * 0.6), 1, 1); }
         blob(o.x, o.y, 2, '#ffd43b'); ctx.fillStyle = '#ffffff'; ctx.fillRect(o.x, o.y, 1, 1);
       }
     }
+  }
+
+  /** Wild West: a prairie dog up out of its hole, standing tall to look (ducked, eyes shut, when bonked). */
+  drawPrairieDog(ctx, o) {
+    const bonked = this.t - (o.bonk ?? -9) < 0.4;
+    const pal = { L: '#dcae6e', M: '#a8783e', C: '#f6e0b4', E: '#1b1430', N: '#4a2a24' };
+    const rows = bonked
+      ? ['.KKKK.', 'KLKKLK', 'KLLLLK', 'KMCCMK', 'KMCCMK']
+      : ['.KKKK.', 'KLLLLK', 'KELLEK', 'KLNNLK', '.KCCK.', 'KMCCMK', 'KMCCMK', 'KMCCMK'];
+    sprite(ctx, rows, pal, o.x, o.y + 1);
+    if (bonked) { ctx.fillStyle = '#ffd43b'; ctx.fillRect(o.x - 4, o.y - 8, 1, 1); ctx.fillRect(o.x + 3, o.y - 9, 1, 1); ctx.fillRect(o.x, o.y - 10, 1, 1); }
   }
 
   /** The village dog (Forest Village), fetching a dropped ball. */
@@ -626,6 +682,7 @@ export class Football {
     }
     const things = [this.kid, this.vis].map((p) => ({ y: p.y, draw: () => this.drawPlayer(ctx, p) }));
     if (this.dog) things.push({ y: this.dog.y, draw: () => this.drawDog(ctx) });
+    for (const o of this.things) if (o.kind === 'hole' && this.dogUp(o)) things.push({ y: o.y, draw: () => this.drawPrairieDog(ctx, o) });
     if (this.phase !== 'ready') {
       // the ball's shadow, then the ball
       ctx.fillStyle = shadeFor(this.map);

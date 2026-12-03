@@ -1,6 +1,6 @@
 // Pictures of the map chasers (chasers.js) for the sled and ski games: a yeti, Bigfoot, a
-// gorilla, a giant gummy bear, two dragons, a big wave, a lava flow, a comet, a shark and a
-// flying saucer. Game pixels (the size of the buddies, a head taller), shaded from the top with
+// gorilla, a giant gummy bear, two dragons, a big wave, a lava flow, a comet, a shark, a
+// flying saucer and a stampeding bison. Game pixels (the size of the buddies, a head taller), shaded from the top with
 // a dark outline, like the rest of the 16-bit art. Every chaser faces RIGHT (it runs after the
 // buddy, down the hill).
 //
@@ -375,11 +375,76 @@ BODIES.ufo = function ufo(b, pal, frame) {
   return { feet: G, mid: cx };
 };
 
+/**
+ * The bison stampede (the west): a huge shaggy bison, dark cape over the hump and front legs,
+ * paler hindquarters, a beard and short curved horns. It gallops (legs reaching, then
+ * gathered), paws the ground and snorts for the tell, charges head-down in a cloud of dust,
+ * and rears up laughing when it gets you.
+ */
+BODIES.bison = function bison(b, pal, frame) {
+  const cheer = frame.startsWith('cheer'); const tell = frame === 'tell'; const dash = frame === 'dash';
+  const ph = frame === 'run1' || frame === 'cheer1' ? 1 : 0;
+  // rearing up for the cheer: the whole bison turns up about its hind feet
+  const piv = [16, G]; const ang = cheer ? -0.3 - ph * 0.05 : 0; const ca = Math.cos(ang); const sa = Math.sin(ang);
+  const low = dash ? 2 : 0;
+  // a third bigger than the buddies, like the other chasers
+  const k = 1.25; const S = (x, y) => [6 + (x - 2) * k, G + (y + low - G) * k];
+  const T = (x, y) => { const [sx, sy] = S(x, y); const [qx, qy] = S(...piv); return [qx + (sx - qx) * ca - (sy - qy) * sa, qy + (sx - qx) * sa + (sy - qy) * ca]; };
+  const E = (x, y, rx, ry, tag) => { const [px, py] = T(x, y); ell(b, px, py, rx * k, ry * k, tag); };
+  const L = (x0, y0, x1, y1, w, tag) => { const [a0, b0] = T(x0, y0); const [a1, b1] = T(x1, y1); thick(b, a0, b0, a1, b1, Math.round(w * k), tag); };
+  const D = (x, y, col, tag = 'fx') => { const [px, py] = T(x, y); dot(b, px, py, col, tag); };
+  // legs: [hip x, hip y, knee dx, foot x, foot y, tag]; feet on the ground except when rearing or pawing
+  const legs = dash ? { hf: [12, -14, -5, 2, 0], hn: [16, -13, -3, 8, 0], ff: [31, -14, 5, 42, 0], fn: [34, -13, 6, 47, -1] }
+    : tell ? { hf: [12, -14, 1, 12, 0], hn: [16, -13, 1, 17, 0], ff: [30, -14, 2, 31, 0], fn: [34, -13, 6, 38, -6] }
+      : cheer ? { hf: [12, -14, 1, 11, 0], hn: [16, -13, 1, 18, 0], ff: [30, -14, 6, 33, -6 + ph], fn: [34, -13, 7, 38, -5 - ph] }
+        : ph ? { hf: [12, -14, 2, 15, 0], hn: [16, -13, 2, 21, 0], ff: [30, -14, -2, 27, 0], fn: [34, -13, -2, 31, 0] }
+          : { hf: [12, -14, -4, 4, 0], hn: [16, -13, -3, 9, 0], ff: [30, -14, 4, 39, 0], fn: [34, -13, 5, 43, 0] };
+  const leg = ([hx, hy, kd, fx, fy], tag, w) => {
+    const kx = (hx + fx) / 2 + kd * 0.5; const ky = G + hy / 2 + fy / 2 - 1;
+    L(hx, G + hy, kx, ky, w, tag); L(kx, ky, fx, G - 1 + fy, w - 1, tag);
+    const [px, py] = T(fx, G - 1 + fy); b.rect(Math.round(px) - 1, Math.round(py), 3, 2, 'hoof', 'hoof');
+  };
+  // dust kicked up behind (and a cloud when it charges)
+  const dust = dash ? [[-2, -3, 4], [-6, -6, 3], [-9, -2, 3], [-12, -7, 2], [0, -9, 2], [-4, -11, 2]] : cheer ? [] : [[2 - ph * 3, -2, 2], [-2 - ph, -4, 2], [-5 + ph, -1, 1]];
+  for (const [dx, dy, r] of dust) { const [cx0, cy0] = T(6 + dx, G + dy); for (let y = -r; y <= r; y += 1) for (let x = -r - 1; x <= r + 1; x += 1) if (inEll(x, y, 0, 0, r + 0.5, r * 0.8 + 0.5)) dot(b, cx0 + x, cy0 + y, y < 0 ? '#f4d6a4' : '#d8a068'); }
+  // the far legs, the tail
+  leg(legs.hf, 'dark', 4); leg(legs.ff, 'dark', 4);
+  if (dash || frame === 'run1') { L(6, G - 23, 1, G - 29, 2, 'silver'); D(0, G - 30, '#3c2720', 'dark'); D(1, G - 31, '#3c2720', 'dark'); }
+  else { L(6, G - 23, 3, G - 16, 2, 'silver'); D(3, G - 15, '#3c2720', 'dark'); D(2, G - 15, '#3c2720', 'dark'); }
+  // hindquarters and belly (the paler coat), then the near hind leg
+  E(13, G - 20, 8.5, 7, 'silver'); E(22, G - 19, 9, 8, 'silver');
+  leg(legs.hn, 'silver', 5);
+  // the hump and the shaggy cape, hanging in a fringe over the front legs
+  E(29, G - 23, 9.5, 11, 'fur'); E(24, G - 27, 6, 5, 'fur');
+  for (let x = 24; x <= 36; x += 2) L(x, G - 16, x + (dash ? -1 : 0), G - 11 + ((x / 2) % 2), 2, 'fur');
+  leg(legs.fn, 'fur', 5);
+  // the big head, low and forward (lower still for the tell and the charge), the beard
+  const hd = dash ? [44, G - 13] : tell ? [40, G - 12] : cheer ? [41, G - 18] : [39, G - 16];
+  const [hx, hy] = hd;
+  E(hx, hy, 6, 6.5, 'fur'); E(hx - 3, hy - 4, 4, 4, 'fur');
+  L(hx - 1, hy + 5, hx - 1, hy + 9, 3, 'fur'); L(hx + 1, hy + 5, hx + 1, hy + 8, 2, 'fur');
+  E(hx + 4.5, hy + 2.5, 3.6, 3.4, 'face');
+  // short horns, curving up and in
+  // short horns on top of the head: out, then hooking up (the far one a step behind)
+  for (const ox of [-4, 1]) { L(hx + ox, hy - 5, hx + ox - 2, hy - 8, 1, 'horn'); L(hx + ox - 2, hy - 8, hx + ox - 1, hy - 11, 1, 'horn'); }
+  const [ex, ey] = T(hx - 2, hy - 1);
+  eyes(b, Math.round(ex), Math.round(ey), cheer ? 'shut' : 'cross', 5, '#ffffff', true);
+  const [mx, my] = T(hx + 2, hy + 4);
+  mouth(b, Math.round(mx), Math.round(my), cheer ? 'laugh' : tell ? 'roar' : 'grin', cheer || tell ? 6 : 5, pal.mouth, cheer || tell ? 4 : null);
+  D(hx + 7, hy + 1, '#2a1a26', 'dark');
+  // snorts: puffs from the nose for the tell, a burst of dust and speed lines for the charge
+  if (tell) for (const [dx, dy] of [[10, 1], [12, -1], [13, 2], [15, 0]]) D(hx + dx, hy + dy - ph, '#ffffff');
+  if (dash) for (let i = 0; i < 4; i += 1) for (let j = 0; j < 5 + i; j += 1) dot(b, 2 - j * 2, G - 30 + i * 6, j % 2 ? '#ffffff' : '#f4d6a4', 'fx');
+  if (cheer) for (const [dx, dy] of [[8, -12], [14, -8], [2, -16]]) { const [px, py] = T(hx + dx, hy + dy - ph * 2); dot(b, px, py, '#fff3bf', 'fx'); dot(b, px + 1, py + 1, '#ffd43b', 'fx'); }
+  const [mid] = T(24, G - 20);
+  return { feet: G, mid: Math.round(mid) };
+};
+
 // ---------- shading ----------
-const SHADED = ['tummy', 'bellyb', 'crust', 'stick', 'bone', 'antenna', 'fur', 'dark', 'face', 'sole', 'silver', 'scale', 'scaleb', 'belly', 'wing', 'wingb', 'horn', 'main', 'fin', 'hull', 'rim', 'dome', 'alien', 'smoke'];
+const SHADED = ['hoof', 'tummy', 'bellyb', 'crust', 'stick', 'bone', 'antenna', 'fur', 'dark', 'face', 'sole', 'silver', 'scale', 'scaleb', 'belly', 'wing', 'wingb', 'horn', 'main', 'fin', 'hull', 'rim', 'dome', 'alien', 'smoke'];
 function finish(b, pal) {
   const base = {
-    fur: pal.fur, dark: pal.dark, face: pal.face, sole: pal.face && mix(pal.face, '#1b1430', 0.25), silver: pal.silver,
+    hoof: pal.hoof, fur: pal.fur, dark: pal.dark, face: pal.face, sole: pal.face && mix(pal.face, '#1b1430', 0.25), silver: pal.silver,
     tummy: pal.face, bellyb: pal.belly && mix(pal.belly, '#1b1430', 0.18), crust: pal.top, stick: '#6e4520', bone: pal.wing && mix(pal.wing, '#1b1430', 0.45), antenna: '#ffe066',
     scale: pal.scale, scaleb: pal.scale && mix(pal.scale, '#1b1430', 0.3), belly: pal.belly, wing: pal.wing, wingb: pal.wing && mix(pal.wing, '#1b1430', 0.35), horn: pal.horn,
     main: pal.main, light: pal.light, top: pal.top, fire: pal.fire, fin: pal.fin, hull: pal.hull, rim: pal.rim, dome: pal.dome, alien: pal.alien,

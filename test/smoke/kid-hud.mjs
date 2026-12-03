@@ -194,8 +194,8 @@ try {
     const week = page.locator('.status-pop .p-body');
     assert.match(await week.innerText(), /Streak \d+ days?/);
     assert.match(await week.innerText(), /Best \d+ days?/);
-    // (the month line shows from the 3rd day of a month: app.js monthLine)
-    if (Number(DAY.slice(8, 10)) >= 3) assert.match(await week.innerText(), /This month/);
+    // (the month line shows once 3 days of the month count: app.js monthLine; today counts only when all done, so from the 4th here)
+    if (Number(DAY.slice(8, 10)) >= 4) assert.match(await week.innerText(), /This month/);
     else assert.doesNotMatch(await week.innerText(), /This month/);
     assert.match(await week.innerText(), /Bonus exercise/);
     assert.match(await week.innerText(), /streak freeze/);

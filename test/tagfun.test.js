@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { personalityFor, PERSONALITIES, levelTricks, ventState, waveAt, trickFor, MAP_TRICKS, POWERUPS } from '../js/tagfun.js';
 import { rng } from '../js/play.js';
 
-const MAPS = ['bg-meadow', 'bg-sunset', 'bg-ocean', 'bg-space', 'bg-castle', 'bg-volcano', 'bg-rainforest', 'bg-fjord', 'bg-rainbow', 'bg-galaxy'];
+const MAPS = ['bg-meadow', 'bg-sunset', 'bg-ocean', 'bg-space', 'bg-castle', 'bg-volcano', 'bg-rainforest', 'bg-fjord', 'bg-west', 'bg-rainbow', 'bg-galaxy'];
 
 test('each visiting buddy kind has one personality, so kids can learn them', () => {
   assert.equal(personalityFor('fox'), 'sneaky');

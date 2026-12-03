@@ -29,6 +29,8 @@ test('every map has a chaser all year, its own in winter where it snows', () => 
   assert.equal(chaserFor('bg-castle', 'winter').id, 'icedragon');
   assert.equal(chaserFor('bg-volcano', 'summer').id, 'lava');
   assert.equal(chaserFor('bg-sunset', 'summer').id, 'wave');
+  assert.equal(chaserFor('bg-west', 'winter').id, 'bison', 'a bison stampede in the west, all year');
+  assert.equal(CHASERS.bison.body, 'bison');
   assert.equal(chaserFor('bg-nowhere', 'summer').id, 'bigfoot');
   assert.deepEqual(Object.keys(MAP_CHASERS).sort(), [...HILL_IDS].sort());
   // every chaser is used on some map

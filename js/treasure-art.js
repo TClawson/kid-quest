@@ -646,6 +646,35 @@ export const SECRETS = {
       ], pal]];
     },
   },
+  'bg-west': {
+    name: 'The red rock arch',
+    lines: ['A coyote pops up and howls: AWOOO!', 'The sun sets right through the arch!', 'The lizard does push-ups. Can you?'],
+    w: 22, h: 18,
+    // a little red arch on its slickrock: still, then with the sunset in it and the coyote on top
+    frames: (i) => {
+      const pal = { R: '#c4644a', S: '#da8456', s: '#82343a', c: '#eca870', L: '#e4a87c', l: '#b86c58', o: '#e0607a', O: '#f88a5a', Y: '#ffd060', P: '#7a3c8c', h: '#b08a62', n: '#1a1010' };
+      const sky = i ? ['PPPPP', 'ooooo', 'oOYOo', 'OYYYO', 'OOYOO', 'OOOOO'] : Array(6).fill('.....');
+      const layers = [[0, 4, [
+        '....cccccc......',
+        '..ccRRRRRRcc....',
+        '.SRRRRRRRRRRs...',
+        '.SRRR...RRRRs...',
+        `.SRR${sky[0]}RRs....`,
+        `.SRR${sky[1]}RRs....`,
+        `.SRR${sky[2]}.Rs....`,
+        `.SRR${sky[3]}.Rs....`,
+        `.SRR${sky[4]}.s.....`,
+        `.SRR${sky[5]}.Rs....`,
+        'SSRRR.....RRs...',
+        'LLLLLLLLLLLLLLL.',
+        '.lllllllllllll..',
+      ], pal]];
+      // the coyote pops up on top and howls
+      if (i) layers.push([4, i === 1 ? 1 : 0, ['...n', 'd.hh', '.hhh', '.h.h'], pal]);
+      if (i === 2) layers.push([10, 0, ['W.W', '.W.'], { W: '#fffbe6' }, false]);
+      return layers;
+    },
+  },
   'bg-galaxy': {
     name: 'The star whale',
     lines: ['A space whale! It spouts stars. WHOOSH!', 'The whale sings a long, low song.', 'The whale winks. Splash!'],

@@ -51,6 +51,7 @@ export const CRITTER_CHANCE = 0.33;
 export const TWISTS = {
   'bg-meadow': 'molehills', 'bg-castle': 'cellar', 'bg-sunset': 'tide', 'bg-ocean': 'current', 'bg-volcano': 'hot',
   'bg-rainforest': 'rain', 'bg-fjord': 'ice', 'bg-space': 'meteor', 'bg-rainbow': 'bands', 'bg-galaxy': 'stars',
+  'bg-west': 'dust',
 };
 const TIDE_OUT = 16; // pixels the sea goes out over a round
 const HOT_STROKES = 3; const HOT_COOL = 2;
@@ -394,7 +395,7 @@ export class Dig {
       if (kid) this.lift = null;
       this.critter(h, c, who);
     } else if (before === h.d || h.d - before < 1) {
-      if (kid) this.pop(this.twist === 'ice' ? 'Crack!' : 'Hard ground!', c.x, c.y - 16, '#a5d8ff');
+      if (kid) this.pop(this.twist === 'ice' ? 'Crack!' : this.twist === 'dust' ? 'Caliche! Rock-hard!' : 'Hard ground!', c.x, c.y - 16, '#a5d8ff');
     }
   }
 
@@ -552,6 +553,27 @@ export class Dig {
         this.sound = 'meteor';
       }
     }
+    if (this.twist === 'dust' && !this.dusted && done >= 40) {
+      // a dust devil whirls in from the side of the screen
+      this.dusted = { at: this.t, x: this.kid.x + (this.r() < 0.5 ? -1 : 1) * this.fieldW * 0.5, y: this.kid.y };
+      this.pop('Dust devil!', this.kid.x, this.kid.y - 32, '#ffd8a8', true);
+      this.sound = 'whoosh';
+    }
+    if (this.twist === 'dust' && this.dusted && !this.blown && this.t - this.dusted.at > 3.5) {
+      this.blown = true;
+      // it blew the loose dirt away: three things near the kid show
+      const cands = this.items.filter((it) => !it.taken && !this.holes.get(it.cell));
+      cands.sort((a, b) => this.dist(a) - this.dist(b));
+      for (const it of cands.slice(0, 3)) { it.depth = 1; it.blown = true; }
+    }
+  }
+
+  /** Where the dust devil is now (it heads for the kid, then spins away). */
+  devilAt() {
+    const d = this.dusted; const k = (this.t - d.at) / 4.5;
+    const home = Math.min(1, k * 1.4);
+    const x = d.x + (this.kid.x - d.x) * home + (k > 0.72 ? (k - 0.72) * (d.x < this.kid.x ? 1 : -1) * this.fieldW * 1.6 : 0);
+    return { k, x: x + Math.sin(this.t * 5) * 6, y: d.y + (this.kid.y - d.y) * home + 4 };
   }
 
   dist(it) { const c = this.cells[it.cell]; return Math.hypot(c.x - this.kid.x, c.y - this.kid.y); }
@@ -731,6 +753,7 @@ export class Dig {
       if (it.taken || this.holes.get(it.cell)) continue;
       const c = this.cells[it.cell];
       if (it.tip) { ctx.fillStyle = INK; ctx.fillRect(c.x - 2, c.y - 1, 5, 2); ctx.fillStyle = '#f1e6c8'; ctx.fillRect(c.x - 1.5, c.y - 1, 4, 1); ctx.fillRect(c.x + 2, c.y - 1.5, 1, 1); }
+      if (it.blown) { const g = (this.t * 1.3 + it.cell * 0.41) % 1; ctx.fillStyle = '#b05a44'; ctx.fillRect(c.x - 3, c.y - 1, 6, 1); if (g < 0.4) { ctx.fillStyle = '#fff4c2'; ctx.fillRect(c.x - 0.5, c.y - 3, 1, 3); ctx.fillRect(c.x - 1.5, c.y - 2, 3, 1); } }
       if (it.ripple) for (let k = 0; k < 3; k += 1) { ctx.fillStyle = k % 2 ? '#fff4e6' : '#cdb88a'; ctx.fillRect(c.x - 5 + k, c.y - 2 + k * 1.5, 10 - k * 2, 1 / Z * 2); }
     }
     // where the kid tapped
@@ -802,6 +825,24 @@ export class Dig {
         const x = this.camX + ((k * 37.3 + this.t * 30) % this.fieldW); const y = this.camY + ((k * 23.7 + this.t * 220) % this.fieldH);
         ctx.fillRect(Math.round(x), Math.round(y), 1 / Z, 3);
       }
+    }
+    // the dust devil in the west: a leaning, swirling column of red dust
+    if (this.twist === 'dust' && this.dusted && this.t - this.dusted.at < 4.5) {
+      const d = this.devilAt(); const fade = Math.min(1, (1 - d.k) * 4, d.k * 6);
+      ctx.globalAlpha = Math.max(0, fade);
+      for (let q = 0; q < 30; q += 1) {
+        const h = q * 1.7; const wd = 2 + q * 0.5; const lean = Math.sin(q * 0.15 + this.t * 2) * q * 0.22;
+        const cx0 = d.x + lean;
+        // a dusty core, then streaks spinning round it
+        ctx.fillStyle = 'rgba(176,90,68,0.45)'; ctx.fillRect(Math.round(cx0 - wd * 0.7), Math.round(d.y - h), Math.round(wd * 1.4), 2);
+        for (let s = 0; s < 7; s += 1) {
+          const a = this.t * 9 + q * 0.55 + s * 0.9; const px = cx0 + Math.cos(a) * wd; const front = Math.sin(a) > 0;
+          ctx.fillStyle = front ? (s % 2 ? '#fde6c4' : '#f0b880') : '#8a4232';
+          ctx.fillRect(Math.round(px), Math.round(d.y - h), 2, 1);
+        }
+      }
+      for (let s = 0; s < 14; s += 1) { const a = this.t * 4 + s * 0.45; ctx.fillStyle = s % 2 ? '#b05a44' : '#f0b880'; ctx.fillRect(Math.round(d.x + Math.cos(a) * 10), Math.round(d.y + Math.sin(a) * 2.5), 2, 1); }
+      ctx.globalAlpha = 1;
     }
     // the sea on the beach (it goes out)
     if (this.twist === 'tide') drawTwistDecals(ctx, this, Z, 'sea');

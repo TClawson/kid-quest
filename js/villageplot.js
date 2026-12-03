@@ -81,6 +81,7 @@ const RAMP = {
   steel: ['#3a3450', '#5a6080', '#8090b0', '#aec0d8', '#dce8f4'], bamboo: ['#5a5a1e', '#86862a', '#b0a83a', '#d4c860', '#ece49a'],
   brass: ['#6a4a1a', '#9a6a1a', '#d89a2a', '#f0c040', '#ffe27a'], lava: ['#2a1e26', '#3e2a30', '#5a3a3a', '#7a4e44', '#9a6a52'],
   candy: ['#a01e3a', '#e03a5a', '#ff8fa8', '#fff0f4', '#ffffff'], coral: ['#7a3a4a', '#c0506a', '#f07a90', '#ffb0c0', '#ffe0e8'],
+  adobe: ['#6e3a36', '#9a5a46', '#bc7a56', '#d89a6a', '#f0c290'],
 };
 const SOILS = {
   dirt: ['#5a3438', '#7a4a3e', '#94603e', '#aa7450', '#c48c60'], sand: ['#8a6a4e', '#a8845e', '#c4a072', '#dcbc8a', '#ecd4a4'],
@@ -98,8 +99,10 @@ const THEMES = {
   'bg-rainbow': { bed: 'candy', rim: 'stripe', soil: 'choc', crops: ['gumdrop', 'lollipop', 'gumdrop'], fence: 'candy', fwood: 'candy', deco: 'sprinkles' },
   'bg-galaxy': { bed: 'brass', rim: 'gem', soil: 'moon', crops: ['star', 'moonleaf', 'crystal'], fence: 'brass', fwood: 'brass', deco: 'sparkles' },
   'bg-fjord': { bed: 'log', rim: 'log', soil: 'peat', crops: ['cabbage', 'carrot', 'lettuce'], fence: 'rail', fwood: 'log' },
+  // an adobe-brick bed of chiles, squash and melons, behind a weathered rail fence like the corral's
+  'bg-west': { bed: 'adobe', rim: 'stone', soil: 'dirt', crops: ['pepper', 'pumpkin', 'melon'], fence: 'rail', fwood: 'drift' },
 };
-const TAG = { wood: 'wood', drift: 'wood', log: 'wood', bamboo: 'wood', stone: 'stone', lava: 'stone', steel: 'metal', brass: 'gold', candy: 'red', coral: 'pot' };
+const TAG = { wood: 'wood', drift: 'wood', log: 'wood', bamboo: 'wood', stone: 'stone', lava: 'stone', adobe: 'brick', steel: 'metal', brass: 'gold', candy: 'red', coral: 'pot' };
 
 /** One crop at (x, y), its foot on the ridge (put is the bed's pixel setter). Returns its width. */
 function crop(put, kind, x, ry, i) {

@@ -81,7 +81,7 @@ try {
   assert.ok(r.night.nightA >= 8, `night animals come on night rides (${r.night.nightA} of 30)`);
   assert.ok(r.day.secret <= 6, `very rare animals are rare (${r.day.secret} of 30)`);
   const maps = new Set(r.secrets.map(([m]) => m));
-  assert.equal(maps.size, 10, 'secret animals on every map');
+  assert.equal(maps.size, 11, 'secret animals on every map');
   for (const m of maps) assert.deepEqual(r.secrets.filter(([x]) => x === m).map(([, n]) => n).sort(), [false, true], `${m}: one night animal and one very rare`);
   assert.deepEqual(errors, []);
   await page.close();

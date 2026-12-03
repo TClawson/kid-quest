@@ -247,6 +247,44 @@ export const REAL_FISH = {
     eats: 'In the ocean they eat herring, squid and other fish. Babies in the river eat insects.',
     wow: 'Kings are the biggest salmon in the world, and Alaska\'s state fish. Some kings in Alaska\'s Yukon River swim almost 2,000 miles upstream, farther than from Alaska to California, without eating along the way.',
   },
+  rainbowtrout: {
+    name: 'Rainbow trout', w: [0.3, 0.8, 2, 6, 25],
+    where: 'Rainbow trout first lived in the cold rivers of the American West, from Mexico up to Alaska. Today they swim in cool streams and lakes all over the world.',
+    eats: 'Insects that fall on the water or crawl along the bottom, little crayfish, and small fish.',
+    wow: 'A rainbow trout has a pink stripe down its side that shines like a rainbow. Some rainbow trout swim out to the ocean, grow huge and silver, and come back up the river: those are called steelhead. Trout can leap up small waterfalls to get upstream.',
+  },
+  roundtail: {
+    name: 'Roundtail chub', w: [0.2, 0.5, 1, 2, 5],
+    where: 'Roundtail chubs live in the rocky, fast rivers of the Colorado River country: Arizona, Utah, Colorado, New Mexico and Wyoming.',
+    eats: 'Insects, snails, algae and small fish. They hunt in the swirling water behind big rocks.',
+    wow: 'Roundtail chubs are minnows, but big ones are as long as your arm. In spring the males turn orange-red on their fins and bellies. They have lived in the canyons for millions of years, long before trout came to the West.',
+  },
+  cutthroat: {
+    name: 'Cutthroat trout', w: [0.3, 0.8, 2, 5, 41],
+    biggest: '41 lb, Pyramid Lake, Nevada, 1925',
+    where: 'Cutthroat trout live in cold, clear streams and lakes of the Rocky Mountains and the American West. There are many kinds, each from its own river.',
+    eats: 'Insects, freshwater shrimp and small fish.',
+    wow: 'Cutthroat trout are named for the bright red-orange slash under their jaw. They are the state fish of six western states, more than any other fish! The Lewis and Clark explorers wrote about them in 1805.',
+  },
+  longnosegar: {
+    name: 'Longnose gar', w: [0.5, 2, 5, 15, 50],
+    where: 'Longnose gar live in slow rivers and lakes across much of North America, from Canada down to the Rio Grande in Texas.',
+    eats: 'Small fish. A gar floats very still like a stick, then snaps sideways with its long, toothy snout.',
+    wow: 'Gar are living fossils: fish like them swam with the dinosaurs! Their scales are so hard that people once used them as arrowheads. A gar can gulp air from the top of the water, so it can live in warm, muddy water other fish can\'t.',
+  },
+  pikeminnow: {
+    name: 'Colorado pikeminnow', w: [1, 3, 8, 20, 80],
+    where: 'Colorado pikeminnows live only in the Colorado River and its big canyon rivers, like the Green River and the San Juan, in the American Southwest.',
+    eats: 'Other fish. It is the top hunter of its river.',
+    wow: 'The Colorado pikeminnow is the biggest minnow in North America. Long ago they grew as long as a person and swam hundreds of miles up the canyons to lay eggs. They are endangered now, so people who catch one let it go right away.',
+  },
+  flathead: {
+    name: 'Flathead catfish', w: [3, 10, 25, 60, 123],
+    biggest: '123 lb, Elk City Reservoir, Kansas, 1998',
+    where: 'Flathead catfish live in big rivers in the middle of North America, from the Great Lakes down to Mexico. By day they hide in deep holes, under logs and in caves in the riverbank.',
+    eats: 'Live fish, crayfish and frogs. Flatheads like their food alive, not old.',
+    wow: 'A flathead has a wide, flat head like a shovel, and a big one can weigh more than a grown-up! Some people catch them by hand: they reach into a hole in the riverbank and let the catfish bite their arm. That\'s called noodling.',
+  },
   opah: {
     name: 'Opah (moonfish)', w: [20, 40, 100, 150, 220],
     where: 'Opah live in the open ocean all around the world, in cool water hundreds of feet down. They are round and flat like a big dinner plate.',
@@ -337,16 +375,17 @@ const REAL_OF = {
   'sunset-bluegill': 'sergeantmajor', 'sunset-smallmouth': 'snapper', 'sunset-largemouth': 'bonefish', 'sunset-pike': 'barracuda', 'sunset-catfish': 'grouper', 'sunset-puffer': 'puffer',
   'ocean-bluegill': 'bluetang', 'ocean-smallmouth': 'parrotfish', 'ocean-largemouth': 'angelfish', 'ocean-pike': 'moray', 'ocean-catfish': 'nurseshark', 'ocean-sword': 'swordfish',
   'rainforest-bluegill': 'piranha', 'rainforest-smallmouth': 'pacu', 'rainforest-largemouth': 'oscar', 'rainforest-pike': 'payara', 'rainforest-catfish': 'redtail', 'rainforest-peacock': 'peacockbass',
+  'west-bluegill': 'rainbowtrout', 'west-smallmouth': 'roundtail', 'west-largemouth': 'cutthroat', 'west-pike': 'longnosegar', 'west-catfish': 'channelcat', 'west-pikeminnow': 'pikeminnow',
   'fjord-bluegill': 'herring', 'fjord-smallmouth': 'dollyvarden', 'fjord-largemouth': 'sockeye', 'fjord-pike': 'lingcod', 'fjord-catfish': 'halibut', 'fjord-king': 'kingsalmon',
   // the deep water's giants
-  'meadow-sturgeon': 'sturgeon', 'castle-wels': 'wels', 'sunset-tarpon': 'tarpon', 'ocean-hammerhead': 'hammerhead', 'rainforest-arapaima': 'arapaima', 'fjord-greenland': 'greenlandshark',
+  'meadow-sturgeon': 'sturgeon', 'castle-wels': 'wels', 'sunset-tarpon': 'tarpon', 'ocean-hammerhead': 'hammerhead', 'rainforest-arapaima': 'arapaima', 'fjord-greenland': 'greenlandshark', 'west-flathead': 'flathead',
 };
 /** The pretend maps' fish take after a real cousin: the same kind of fish at Forest Lake, but for these. */
 const COUSIN_OF = {
   'space-moon': 'opah', 'rainbow-unicorn': 'unicornfish',
   // the December fish (fishing.js HOLIDAY_FISH) are all pretend, each with a real cousin
   'meadow-globe': 'bluegill', 'sunset-cane': 'moray', 'ocean-present': 'puffer', 'space-lights': 'midshipman', 'castle-jester': 'pike',
-  'volcano-cocoa': 'carp', 'rainforest-poinsettia': 'piranha', 'fjord-aurora': 'dollyvarden', 'rainbow-mint': 'puffer', 'galaxy-tree': 'angelfish',
+  'volcano-cocoa': 'carp', 'rainforest-poinsettia': 'piranha', 'fjord-aurora': 'dollyvarden', 'west-lantern': 'rainbowtrout', 'rainbow-mint': 'puffer', 'galaxy-tree': 'angelfish',
   // the pretend lakes' deep water giants
   'space-serpent': 'oarfish', 'volcano-magma': 'coelacanth', 'rainbow-mallow': 'mola', 'galaxy-constellation': 'whaleshark',
 };
@@ -371,6 +410,7 @@ export const DECEMBER_FACTS = {
   'castle-jester': 'The jester pike jingles when it swims, so the moat\'s fish always hear it coming. It does a somersault when it is caught, just to make the king laugh.',
   'volcano-cocoa': 'Lava Lake keeps it just the right warmth: not too hot, not too cold. Its marshmallows never melt, and it shares them with the ember minnows.',
   'rainforest-poinsettia': 'Its flower opens a little more each day of December and is all the way open on Christmas morning. It has piranha teeth, but it only nibbles fruit in December.',
+  'west-lantern': 'It glows like a ranch lantern on the darkest December nights, so the cowboys camped by the gorge always know where the river bends.',
   'fjord-aurora': 'On the longest nights its stripes glow just like the northern lights above the fjord. Eagles swoop down to look, thinking the sky fell into the water.',
   'rainbow-mint': 'When it puffs up, Candy Pond smells like peppermint for a whole day. Its tail is the twist of its own wrapper.',
   'galaxy-tree': 'It decorates itself! Every year it picks up a new bauble from the stars at Star Lake, and its star topper shines brightest on Christmas Eve.',
