@@ -204,6 +204,37 @@ export const FIELD_LOOKS = {
       x.fillStyle = '#ffffff'; x.fillRect(0, h - 1, W, 1);
     },
   },
+  'bg-west': {
+    edge: '#8a4428', // around the field on a tall or wide screen
+    name: 'Wild West',
+    ground: ['#dcae74', '#d3a268', '#a8703e'], tex: 'desert', line: '#fff4e0', end: ['#b8643a', '#9a5430'],
+    rink: { ice: '#f4eee2', scuff: '#e3d8c4', board: '#b8643a', boardHi: '#e09a68', rim: '#8a4428', line: '#c92a2a', blue: '#1c7ed6', salt: true, name: 'the salt flat' },
+    shade: 'rgba(110,50,30,0.3)',
+    back(x, W, h) {
+      band(x, 0, h, W, '#7cc3e8', '#ffe2b4');
+      // red rock mesas and buttes along the skyline: flat tops, steep striped cliffs, a sloping skirt
+      const per = 150;
+      for (let i = 0; i < W; i += 1) {
+        const cell = Math.floor(i / per); const u = i - cell * per;
+        const w = 34 + Math.round(h2(cell, 1, 21) * 70); const x0 = 6 + Math.round(h2(cell, 2, 21) * (per - w - 12));
+        const tall = Math.round(h * (0.45 + h2(cell, 3, 21) * 0.4));
+        const d = Math.min(u - x0, x0 + w - u);
+        const base = h - 6;
+        const hgt = d < 0 ? 0 : d < 5 ? Math.round(tall * 0.25 + d * 2.2) : tall;
+        if (hgt <= 0) continue;
+        const top = base - Math.min(hgt, tall);
+        for (let y = top; y < base; y += 1) {
+          const k = y - top;
+          x.fillStyle = k === 0 ? '#f0b088' : k < 2 ? '#e0956a' : d < 5 ? '#a04a2c' : Math.floor((k + Math.round(vnoise(i, 0, 9, 4) * 2)) / 3) % 3 === 1 ? '#b0532f' : u > x0 + w * 0.7 ? '#9a4a2a' : '#c4643a';
+          x.fillRect(i, y, 1, 1);
+        }
+      }
+      // a low sandy ridge in front, then sagebrush and cactus
+      ridge(x, W, h - 3, 4, 10, 23, '#c89058', '#e0b47a');
+      x.fillStyle = '#d8a86a'; x.fillRect(0, h - 3, W, 3);
+      row(x, W, h, 18, 25, (cx, by, i) => (i % 3 === 1 ? sprite(x, S.CACTUS, S.CACTUS_PAL, cx, by + 1, i % 2 === 0) : sprite(x, S.BUSH, { G: '#8a9a6a', g: '#aab88a', d: '#5a6a4a' }, cx, by)));
+    },
+  },
   'bg-rainbow': {
     edge: '#fcc2d7', // around the field on a tall or wide screen
     name: 'Rainbow Land',
@@ -262,6 +293,13 @@ export function groundAt(look, gx, gy) {
     case 'ash': { const c = vnoise(gx, gy, 22, 6); return Math.abs(c - 0.5) < 0.006 ? '#ff6b1a' : n < 0.05 ? speck : vnoise(gx, gy, 9, 2) > 0.6 ? b : a; }
     case 'leaves': return n < 0.05 ? '#51cf66' : n > 0.96 ? speck : vnoise(gx, gy, 8, 4) > 0.6 ? b : a;
     case 'snow': return n < 0.05 ? speck : n > 0.985 ? '#d0ebff' : vnoise(gx, gy, 12, 3) > 0.62 ? b : a;
+    case 'desert': { // packed red dirt: pebbles, a few dry grass tufts, darker patches where it is harder
+      if (n < 0.025) return speck;
+      if (n > 0.992) return '#f6e0b4';
+      const g = h2(Math.floor(gx / 3), Math.floor(gy / 2), 37);
+      if (g > 0.985 && (gx % 3) !== 1) return '#9aa06a'; // a little tuft of dry grass
+      return vnoise(gx, gy, 11, 5) > 0.63 ? b : a;
+    }
     case 'candy': return look.stripes[Math.floor(gx / 16) % look.stripes.length];
     case 'starry': return n < 0.006 ? '#ffd43b' : n > 0.996 ? '#fff3bf' : vnoise(gx, gy, 16, 8) > 0.6 ? b : a;
     default: return a;
@@ -283,6 +321,11 @@ export function iceAt(look, gx, gy) {
   if (r.starry) return n < 0.01 ? '#ffd43b' : n > 0.993 ? '#ffffff' : r.ice;
   if (r.marble) { const v = vnoise(gx, gy, 11, 9); return Math.abs(v - 0.5) < 0.012 ? '#ced4da' : (Math.floor(gx / 24) + Math.floor(gy / 24)) % 2 ? r.ice : r.scuff; }
   if (r.candy) return Math.floor((gx + gy) / 6) % 4 === 0 ? r.scuff : r.ice;
+  if (r.salt) { // a salt flat: the crust dries into a honeycomb of low ridges
+    const row = Math.floor((gy + vnoise(gx, gy, 7, 2) * 2) / 9); const sx = gx + (row % 2) * 7 + Math.round(vnoise(gx, gy, 6, 3) * 3);
+    const edge = (gy + Math.round(vnoise(gx, gy, 7, 2) * 2)) % 9 === 0 || sx % 14 === 0;
+    return edge ? r.scuff : n < 0.012 ? '#ffffff' : r.ice;
+  }
   return n < 0.02 ? r.scuff : r.ice;
 }
 

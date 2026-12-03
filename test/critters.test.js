@@ -36,14 +36,14 @@ test('winter brings its own animals: the snowshoe hare and the snowy owl only in
 
 test('every map has its own animals, its own ride, and a page in the album', () => {
   assert.deepEqual([...CRITTER_MAPS].sort(), [...TRAIN_MAPS].sort());
-  assert.equal(CRITTER_MAPS.length, 10);
+  assert.equal(CRITTER_MAPS.length, 11);
   for (const map of CRITTER_MAPS) {
     const list = mapCritters(map);
     assert.ok(list.every((c) => c.map === map), map);
     assert.ok(list.filter((c) => c.how.includes('far')).length >= 1, `${map}: something for the zoom lens`);
   }
   // the seven new maps (Fable's roster rule): two far animals, a tunnel animal, two rares
-  for (const map of ['bg-castle', 'bg-sunset', 'bg-ocean', 'bg-volcano', 'bg-rainforest', 'bg-rainbow', 'bg-galaxy']) {
+  for (const map of ['bg-castle', 'bg-sunset', 'bg-ocean', 'bg-volcano', 'bg-rainforest', 'bg-rainbow', 'bg-galaxy', 'bg-west']) {
     const list = mapCritters(map);
     assert.ok(list.filter((c) => c.how.includes('far')).length >= 2, `${map}: two far animals`);
     assert.equal(list.filter((c) => c.tunnel).length, 1, `${map}: a tunnel animal`);

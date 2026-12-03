@@ -675,6 +675,10 @@ export class Fishing {
     const t = this.t;
     if (!on) {
       // the warning: a little sign of what is coming
+      if (look === 'geyser') { // the river bubbles and steams where the geyser will blow
+        for (let i = 0; i < 5; i += 1) { const ph = (t * 1.3 + i * 0.21) % 1; P('#ffffff', e.x - 6 + ((i * 5) % 13), S - Math.round(ph * 2), 1, 1 / Z); P('rgba(255,255,255,0.4)', e.x - 4 + i * 2, S - 3 - ph * 8, 2, 2); }
+        return;
+      }
       if (look === 'shake' || this.ev.kind === 'burst' || this.ev.kind === 'tide') return;
       if (Math.floor(t * 4) % 2) P('#ffd43b', e.x - 0.5, S - 8, 1, 3);
       return;
@@ -694,6 +698,32 @@ export class Fishing {
       const x0 = this.leftLimit; const x1 = this.W;
       P('rgba(21,170,191,0.8)', x0, S - up, x1 - x0, up);
       for (let x = Math.floor(x0); x < x1; x += 1) if ((x + Math.floor(t * 12)) % 6 < 4) P('#ffffff', x, S - up - (Math.sin(x * 0.4 + t * 5) > 0.3 ? 1 : 0), 1, 1);
+    }
+    if (look === 'geyser') {
+      // the geyser: a column of hot water shoots up out of the river, spray falling all round
+      // it, then it sinks back to a steaming bubble
+      const d = t - e.on; const up = Math.min(1, d / 0.35) * Math.max(0, Math.min(1, (4 - d) / 1.5));
+      const hgt = Math.round(up * 46 + Math.sin(t * 9) * 2 * up); const x0 = Math.round(e.x);
+      for (let j = 0; j < hgt; j += 1) {
+        const w = 2 + Math.round((j / Math.max(1, hgt)) * 3) + (Math.sin(j * 0.7 + t * 14) > 0.6 ? 1 : 0);
+        P('rgba(27,20,48,0.35)', x0 - w - 1, S - j, w * 2 + 3, 1);
+        P(j % 5 < 2 ? '#e7f5ff' : '#a5d8ff', x0 - w, S - j, w * 2 + 1, 1);
+        P('#ffffff', x0 - w + 1, S - j, 1, 1);
+      }
+      // spray: drops arcing out from the top and falling back into the river
+      for (let i = 0; i < 16 && hgt > 6; i += 1) {
+        const ph = (t * 1.1 + i / 16) % 1; const side = i % 2 ? 1 : -1; const sp = 6 + (i % 5) * 3;
+        const dx = side * sp * ph * 1.6; const dy = -hgt + ph * ph * (hgt + 4) - ph * 8;
+        if (S + dy < S + 1) P(i % 3 ? '#ffffff' : '#d0ebff', x0 + dx, S + dy, 1, 1);
+      }
+      // a cloud of steam over it, drifting off
+      for (let i = 0; i < 6; i += 1) {
+        const ph = (t * 0.25 + i / 6) % 1; const rr = 3 + ph * 7; const cx = x0 + ph * 14 + Math.sin(i * 2) * 4; const cy = S - hgt - 2 - ph * 16;
+        ctx.fillStyle = `rgba(255,255,255,${0.55 * (1 - ph) * Math.max(0.3, up)})`;
+        for (let j = -rr; j <= rr; j += 1) { const half = Math.sqrt(Math.max(0, rr * rr - j * j)); ctx.fillRect(Math.round(cx - half), Math.round(cy + j * 0.6), Math.round(half * 2), 1); }
+      }
+      // rings spreading on the water round its foot
+      for (let k = 0; k < 2; k += 1) { const rad = 3 + ((t * 10 + k * 7) % 14); for (let a = 0; a < 28; a += 1) if (a % 3) P('rgba(255,255,255,0.7)', x0 + Math.cos(a / 28 * 6.283) * rad, S + 1 + Math.sin(a / 28 * 6.283) * rad * 0.25, 1, 1 / Z); }
     }
     if (look === 'shake') {
       // the rumble: the sky flashes red and glowing rocks splash into the lake

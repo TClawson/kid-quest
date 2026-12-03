@@ -1131,10 +1131,11 @@ const CATCHES = {
   'bg-volcano': [['lava fish', FISH, fishPal('#ff6b1a', '#ffe066', '#c92a2a')], ['fire dragon fish', FISH, fishPal('#e03131', '#ffd43b', '#862e9c')]],
   'bg-rainforest': [['piranha', FISH, fishPal('#868e96', '#ff8787', '#495057')], ['peacock bass', FISH, fishPal('#fcc419', '#94d82d', '#e8590c')]],
   'bg-fjord': [['herring', FISH, fishPal('#c8d4dc', '#f8f9fa', '#2a5a8a')], ['king salmon', FISH, fishPal('#c8ced8', '#f8f9fa', '#3a4a5a')]],
+  'bg-west': [['rainbow trout', FISH, fishPal('#b8c49a', '#f4a8b8', '#4a6a3a')], ['Colorado pikeminnow', FISH, fishPal('#a8b48a', '#f0ecd8', '#4a5a3a')]],
   'bg-rainbow': [['rainbow trout', FISH, { F: SH('#ff8787', '#ffe066', '#748ffc'), E: OUT }], ['unicorn fish', FISH, fishPal('#f3d9fa', '#ffffff', '#da77f2')]],
   'bg-galaxy': [['star fish', STAR, { Y: SH('#ffd43b', '#fff9db', '#f08c00') }], ['comet fish', FISH, fishPal('#b197fc', '#e5dbff', '#5f3dc4')]],
 };
-const CATCH_ICON = { 'bg-volcano': '🔥', 'bg-space': '🚀', 'bg-castle': '🏰', 'bg-galaxy': '✨', 'bg-ocean': '🫧', 'bg-rainbow': '🌈', 'bg-sunset': '🏖️', 'bg-meadow': '🎣', 'bg-rainforest': '🌿', 'bg-fjord': '🏔️' };
+const CATCH_ICON = { 'bg-volcano': '🔥', 'bg-space': '🚀', 'bg-castle': '🏰', 'bg-galaxy': '✨', 'bg-ocean': '🫧', 'bg-rainbow': '🌈', 'bg-sunset': '🏖️', 'bg-meadow': '🎣', 'bg-rainforest': '🌿', 'bg-fjord': '🏔️', 'bg-west': '🌵' };
 
 /**
  * A catch for a fishing visitor on this map theme. rod: 1-3, better rods land
@@ -1241,6 +1242,21 @@ const BACKGROUNDS = {
     for (let x = 1; x < 24; x += 3) { px.rect(x - 1, 14, 3, 1, '#1f3d2b'); px.rect(x, 13, 1, 1, '#1f3d2b'); }
     // teal water with a little shine
     dots(px, '#c5f6fa', [[3, 19], [4, 19], [12, 20], [13, 20], [19, 19]]);
+  },
+  'bg-west': (px) => {
+    bands(px, [[0, '#7cc3e8'], [7, '#a8d4ec'], [12, '#ffe2b4'], [19, '#dcae74'], [22, '#c8945a']]);
+    // a flat-topped red mesa on the left, a tall butte on the right, striped with darker rock
+    for (let y = 9; y < 19; y += 1) px.rect(0, y, 11 - (y < 10 ? 1 : 0), 1, y === 9 ? '#f2b48a' : y % 3 === 0 ? '#b0532f' : '#c4643a');
+    px.rect(11, 15, 2, 4, '#c4643a'); px.rect(13, 17, 1, 2, '#c4643a');
+    for (let y = 6; y < 19; y += 1) px.rect(18, y, 4, 1, y === 6 ? '#f2b48a' : y % 3 === 0 ? '#b0532f' : '#c4643a');
+    px.rect(21, 7, 1, 12, '#9a4a2a'); px.rect(17, 16, 1, 3, '#c4643a'); px.rect(22, 17, 2, 2, '#c4643a');
+    // a saguaro with two arms
+    px.rect(14, 12, 2, 10, '#3e7a42'); px.rect(14, 12, 1, 10, '#6aa858');
+    px.rect(12, 15, 2, 1, '#3e7a42'); px.rect(12, 13, 1, 3, '#3e7a42'); px.rect(16, 16, 2, 1, '#3e7a42'); px.rect(17, 14, 1, 3, '#3e7a42');
+    // the sun, sagebrush and pebbles
+    px.rect(4, 2, 3, 3, '#ffe066'); dots(px, '#fff3bf', [[5, 1], [3, 3], [7, 3], [5, 5]]);
+    dots(px, '#8a9a6a', [[2, 20], [3, 20], [2, 19], [8, 21], [9, 21], [20, 20], [21, 20], [21, 19]]);
+    dots(px, '#9a6a3a', [[5, 22], [11, 23], [18, 22], [23, 23]]);
   },
   'bg-rainbow': (px) => {
     bands(px, [[0, '#d0ebff'], [20, '#74d474'], [21, '#5cc45c']]);

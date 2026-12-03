@@ -14,7 +14,7 @@ import { sounds, confetti } from './fx.js';
 const MAP_NAMES = {
   'bg-meadow': 'Forest Village', 'bg-fjord': 'Alaskan Fjord', 'bg-space': 'Moon Base', 'bg-castle': 'Castle',
   'bg-sunset': 'Sunset Beach', 'bg-ocean': 'Under the Sea', 'bg-volcano': 'Volcano Island', 'bg-rainforest': 'Rainforest',
-  'bg-rainbow': 'Rainbow Land', 'bg-galaxy': 'Golden Galaxy',
+  'bg-rainbow': 'Rainbow Land', 'bg-galaxy': 'Golden Galaxy', 'bg-west': 'Wild West',
 };
 const dateOf = (key) => (key ? new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 const urls = new Map();

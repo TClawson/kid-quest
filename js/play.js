@@ -298,6 +298,7 @@ export class Play {
       // the map's twist: streaks, acorns, the candy bounce, gravity waves, rain
       this.streak = 0; this.acorn = null; this.acornAt = 4 + this.r() * 3; this.bounceAt = this.tw.bounce || 0;
       this.grav = 1; this.gravNext = null; this.playT = 0; this.bubbles = [];
+      this.devilAt = this.tw.devil ? this.tw.devil.every : Infinity; this.devil = null;
       this.ball = { state: 'held', owner: this.vis, x: this.vis.home[0], y: this.vis.home[1] + 1, h: FOOT };
     } else {
       this.it = null; this.tags = 0; this.free = 0; this.frozen = 0; this.wander = 0; this.itSince = 0;
@@ -440,6 +441,18 @@ export class Play {
       if (tx < bd.x0 + 4 || tx > bd.x1 - 4) tx = to.home[0] - side;
       tx = clamp(tx, bd.x0 + 4, bd.x1 - 4); ty = clamp(ty, bd.y0 + 8, bd.y1 - 2);
     }
+    // Wild West: every so many kicks a dust devil whirls in and carries the ball sideways
+    // (floating it a little longer, so the buddy can run under it)
+    const devil = Boolean(tw.devil) && !wild && q !== 'start' && q !== 'bounce' && this.count >= this.devilAt;
+    if (devil) {
+      this.devilAt = this.count + tw.devil.every;
+      let dir = this.r() < 0.5 ? -1 : 1;
+      if (tx + dir * tw.devil.push < bd.x0 + 4 || tx + dir * tw.devil.push > bd.x1 - 4) dir = -dir;
+      tx = clamp(tx + dir * tw.devil.push, bd.x0 + 4, bd.x1 - 4);
+      T *= tw.devil.beat;
+      this.devil = { dir, x: b.x, y: b.y, t0: this.t, spin: this.r() * 6 };
+      this.pop('Dust devil!', this.W / 2, this.top + 26, '#ffd8a8', true);
+    }
     // Moon Base: every so many kicks a moon kick, way up and slow, in low gravity
     const moon = tw.moon && q !== 'start' && q !== 'off' && this.count > 0 && this.count % tw.moon === 0;
     const g = moon ? GRAV * 0.4 : GRAV;
@@ -449,7 +462,7 @@ export class Play {
     if (wild) this.pop('Whoa!', from.x, from.y - 28, '#ffa8a8');
     Object.assign(b, {
       state: 'air', owner: from, to, fx: b.x, fy: b.y, fh: b.h, tx, ty,
-      t0: this.t, T, contact: this.t + T, apex: (g * T * T) / 8, moon,
+      t0: this.t, T, contact: this.t + T, apex: (g * T * T) / 8, moon, devil,
     });
     if (q !== 'start') this.maybeAcorn(T);
     // the ball comes down beside the receiving buddy, on the side facing the other buddy
@@ -464,6 +477,14 @@ export class Play {
     if (this.phase === 'play') this.playT += dt;
     this.fans?.step(dt, this.phase === 'play');
     if (this.acorn && this.t - this.acorn.land > 0.6) this.acorn = null;
+    // the dust devil rides along under the ball, then whirls off the way it was going
+    const dv = this.devil;
+    if (dv) {
+      if (b.devil && b.state === 'air') { dv.x = b.x - dv.dir * 3; dv.y = b.y; dv.left = null; } else {
+        dv.left ??= this.t; dv.x += dv.dir * 46 * dt;
+        if (this.t - dv.left > 0.9) this.devil = null;
+      }
+    }
     this.bubbles = this.bubbles.filter((u) => this.t - u.at < 1.4);
     if (b.state === 'held') {
       b.x = b.owner.x + b.owner.face * 4; b.y = b.owner.y + 1;
@@ -503,6 +524,7 @@ export class Play {
     this.streak = q === 'perfect' ? this.streak + 1 : 0;
     if (q === 'perfect') { const w = this.fans?.great(); if (w) this.pop(w, this.W * this.fans.seat, this.top + 10, '#ff8fa3', true); }
     if (q === 'perfect' && this.raining()) { n += 1; this.pop('Double!', who.x, who.y - 40, '#74c0fc'); }
+    if (q === 'perfect' && this.ball?.devil) { n += 1; this.pop('Twister! +1', who.x, who.y - 46, '#ffd8a8', true); }
     if (tw.fanfare && this.streak >= tw.fanfare) { n += 1; this.streak = 0; this.pop('Fanfare! +1', who.x, who.y - 46, '#ffd43b', true); this.sound = 'goal'; }
     if (tw.hot && q !== 'off' && who !== keeper && this.holderKicks >= tw.hot) { n += 1; this.pop('Hot pass! +1', who.x, who.y - 46, '#ff922b', true); }
     if (tw.waves) {
@@ -852,6 +874,7 @@ export class Play {
         ctx.fillStyle = '#5c3a1e'; ctx.fillRect(Math.round(a.x) - 1, ay - 4, 3, 1);
       }
     }
+    if (this.devil) this.drawDevil(ctx, this.devil);
     for (const u of this.bubbles) {
       const age = this.t - u.at; if (age < 0) continue;
       ctx.fillStyle = 'rgba(208,235,255,0.85)';
@@ -864,6 +887,31 @@ export class Play {
         ctx.fillRect(Math.round(rx), Math.round(ry), 1, 3);
       }
     }
+  }
+
+  /** Wild West: a dust devil, a spinning funnel of sandy dust standing on the field. */
+  drawDevil(ctx, dv) {
+    const fade = dv.left == null ? Math.min(1, (this.t - dv.t0) / 0.25) : Math.max(0, 1 - (this.t - dv.left) / 0.9);
+    if (fade <= 0) return;
+    const H = 30; const x0 = dv.x; const y0 = dv.y; const spin = this.t * 13 + dv.spin;
+    const cols = ['#7a4a26', '#a8703e', '#e8c088', '#f6e0b4'];
+    ctx.globalAlpha = 0.8 * fade;
+    for (let k = 0; k < H; k += 1) {
+      const w = 1.5 + k * 0.32; const lean = Math.sin(k / 9 + this.t * 2) * 2 + dv.dir * k * 0.12;
+      // the body of the funnel: a hazy band, darker at its edges
+      const L = Math.round(x0 + lean - w); const R = Math.round(x0 + lean + w);
+      ctx.fillStyle = '#b07a46'; ctx.fillRect(L, Math.round(y0 - k), R - L + 1, 1);
+      ctx.fillStyle = '#6a3e1e'; ctx.fillRect(L - 1, Math.round(y0 - k), 1, 1); ctx.fillRect(R + 1, Math.round(y0 - k), 1, 1);
+      for (let s = 0; s < 3; s += 1) {
+        const a = spin - k * 0.5 + s * 2.1; const cx = x0 + lean + Math.cos(a) * w;
+        if (Math.sin(a) < -0.3 && s) continue; // the back of the funnel is thinner
+        ctx.fillStyle = cols[(k + s * 2 + (Math.sin(a) > 0 ? 1 : 0)) % 4];
+        ctx.fillRect(Math.round(cx), Math.round(y0 - k), 1, 1);
+      }
+    }
+    // dust kicked up round its foot
+    for (let i = 0; i < 8; i += 1) { const a = spin * 0.6 + i * 0.785; ctx.fillStyle = cols[i % 3]; ctx.fillRect(Math.round(x0 + Math.cos(a) * (4 + (i % 3))), Math.round(y0 + Math.sin(a) * 1.5), 1, 1); }
+    ctx.globalAlpha = 1;
   }
 
   drawObstacle(ctx, o) {

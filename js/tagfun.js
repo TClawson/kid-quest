@@ -61,13 +61,14 @@ export const MAP_TRICKS = {
   'bg-volcano': { name: 'Lava vents', tip: 'Lava vents glow, then blow. Keep clear!', field: ['#5a4a48', '#62514f', '#3e3230'] },
   'bg-rainforest': { name: 'Lily pads', tip: 'Ponds are slow, but lily pads bounce you across!', field: ['#3f9a4a', '#47a352', '#2f7d38'] },
   'bg-fjord': { name: 'Slippery ice', tip: 'Ice is slippery: you slide!', field: ['#e9f1f7', '#f1f6fa', '#c9d8e4'], line: '#9fb8cc' },
+  'bg-west': { name: 'Cactus patches', tip: 'Prickly cactus patches slow you down. Ouch!', field: ['#dcae74', '#d6a66a', '#a8703e'], line: '#b8643a' },
   'bg-rainbow': { name: 'Rainbow strips', tip: 'Rainbow strips make you zoom!', field: ['#c3f0ca', '#d7f5dc', '#a5e3b0'], stripes: ['#ffd6e0', '#ffe8cc', '#fff3bf', '#d3f9d8', '#d0ebff', '#e5dbff'] },
   'bg-galaxy': { name: 'Gravity well', tip: 'The gravity well pulls you in and flings you out!', field: ['#3b2a6b', '#43307a', '#ffd43b'], line: '#9775fa' },
 };
 export const trickFor = (map) => (MAP_TRICKS[map] ? map : 'bg-meadow');
 
 /** How much faster or slower each patch of ground makes a buddy. */
-export const GROUND = { mud: 0.55, pond: 0.5, ice: 1.15, rainbow: 1.7, wet: 0.6, space: 1.05 };
+export const GROUND = { mud: 0.55, pond: 0.5, ice: 1.15, rainbow: 1.7, wet: 0.6, space: 1.05, cactus: 0.6 };
 const GRIP = { ice: 1.6, space: 6 }; // how quickly a buddy can change direction (lower = slides more)
 const VENT = { period: 5.5, warn: 3.5, blow: 4.7 }; // seconds: quiet, then glowing, then blowing
 const WAVE = { every: 9, in: 1.2, stay: 1.4, out: 1.4, reach: 0.38 }; // reach: of the field's height
@@ -98,6 +99,7 @@ export function levelTricks(map, level, x0, W, y0, y1, r, avoid = []) {
   const n = level >= 3 ? 3 : 2;
   if (id === 'bg-meadow') for (let i = 0; i < n; i += 1) add({ kind: 'mud' }, 13 + Math.floor(r() * 5), 6 + Math.floor(r() * 2));
   else if (id === 'bg-fjord') for (let i = 0; i < n; i += 1) add({ kind: 'ice' }, 20 + Math.floor(r() * 8), 9 + Math.floor(r() * 3));
+  else if (id === 'bg-west') for (let i = 0; i < n; i += 1) add({ kind: 'cactus', seed: Math.floor(r() * 1e6) }, 15 + Math.floor(r() * 5), 7 + Math.floor(r() * 2));
   else if (id === 'bg-rainbow') for (let i = 0; i < n; i += 1) add({ kind: 'rainbow' }, 22 + Math.floor(r() * 6), 4);
   else if (id === 'bg-space') for (let i = 0; i < 4; i += 1) add({ kind: 'crater' }, 5 + Math.floor(r() * 4), 3, 2);
   else if (id === 'bg-rainforest') {
@@ -331,6 +333,7 @@ export class TagFun {
         if (f.kind === 'current' || !GROUND[f.kind] || !inside(p, f)) continue;
         mul *= GROUND[f.kind];
         if (GRIP[f.kind]) grip = GRIP[f.kind];
+        if (f.kind === 'cactus' && g.phase === 'play' && !(t < p.ouch)) { p.ouch = t + 1.5; g.pop('Ouch!', p.x, p.y - 26, '#ff8787'); }
       }
       if (this.map === 'bg-sunset' && this.wet(p)) mul *= GROUND.wet;
       if (this.map === 'bg-space') { mul *= GROUND.space; grip = GRIP.space; }
@@ -464,6 +467,26 @@ export class TagFun {
       } else if (f.kind === 'pad') {
         ellipse(ctx, x, y, 3.5, 2.2, '#2b8a3e'); ellipse(ctx, x, y - 0.5, 3, 1.8, '#51cf66');
         ctx.fillStyle = '#3d9be9'; ctx.fillRect(x + 1, y - 1, 2, 1);
+      } else if (f.kind === 'cactus') {
+        // a patch of gravel with little cacti: prickly pear pads and baby saguaros, spines catching the light
+        ellipse(ctx, x, y, f.rx, f.ry, '#b8783e'); ellipse(ctx, x, y, f.rx - 1, f.ry - 1, '#c8915a');
+        const h = (i) => { let v = (f.seed + i * 7919) >>> 0; v = Math.imul(v ^ (v >>> 15), 2246822507) >>> 0; return (v % 1000) / 1000; };
+        for (let i = 0; i < 10; i += 1) { ctx.fillStyle = i % 2 ? '#e0b47a' : '#8a5a30'; ctx.fillRect(Math.round(x - f.rx * 0.8 + h(i) * f.rx * 1.6), Math.round(y - f.ry * 0.6 + h(i + 20) * f.ry * 1.2), 1, 1); }
+        const n = 4;
+        for (let i = 0; i < n; i += 1) {
+          const cx = Math.round(x - f.rx * 0.6 + ((i + 0.5) / n) * f.rx * 1.2 + (h(i + 40) - 0.5) * 4); const cy = Math.round(y - f.ry * 0.3 + h(i + 60) * f.ry * 0.9);
+          if (i % 2) { // a baby saguaro with one arm
+            ctx.fillStyle = '#1b1430'; ctx.fillRect(cx - 2, cy - 7, 4, 8); ctx.fillRect(cx + 1, cy - 5, 3, 4);
+            ctx.fillStyle = '#4a8a4a'; ctx.fillRect(cx - 1, cy - 6, 2, 6); ctx.fillRect(cx + 2, cy - 4, 1, 2);
+            ctx.fillStyle = '#7ab868'; ctx.fillRect(cx - 1, cy - 6, 1, 5);
+            ctx.fillStyle = '#fff3bf'; ctx.fillRect(cx - 2, cy - 4, 1, 1); ctx.fillRect(cx + 1, cy - 6, 1, 1);
+          } else { // prickly pear: two round pads, a pink flower
+            ctx.fillStyle = '#1b1430'; ctx.fillRect(cx - 3, cy - 4, 4, 5); ctx.fillRect(cx, cy - 7, 4, 5);
+            ctx.fillStyle = '#5c9a4a'; ctx.fillRect(cx - 2, cy - 3, 2, 3); ctx.fillRect(cx + 1, cy - 6, 2, 3);
+            ctx.fillStyle = '#8cc46a'; ctx.fillRect(cx - 2, cy - 3, 1, 1); ctx.fillRect(cx + 1, cy - 6, 1, 1);
+            ctx.fillStyle = '#f783ac'; ctx.fillRect(cx + 2, cy - 8, 1, 1);
+          }
+        }
       } else if (f.kind === 'ice') {
         ellipse(ctx, x, y, f.rx, f.ry, '#8cc4e0'); ellipse(ctx, x, y, f.rx - 1, f.ry - 1, '#cfeefc');
         ctx.fillStyle = '#ffffff';

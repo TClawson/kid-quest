@@ -4,7 +4,7 @@ import { SOCCER_TWISTS, HOCKEY_TWISTS, FOOTBALL_TWISTS, FISHING_EVENTS, twistFor
 import { FANS, fansOn, pickFan, recordFan, fanCount, FAN_PITY, FanWatch, FAN_STAY } from '../js/fans.js';
 import { rng } from '../js/play.js';
 
-const MAPS = ['bg-meadow', 'bg-sunset', 'bg-ocean', 'bg-space', 'bg-castle', 'bg-volcano', 'bg-rainforest', 'bg-fjord', 'bg-rainbow', 'bg-galaxy'];
+const MAPS = ['bg-meadow', 'bg-sunset', 'bg-ocean', 'bg-space', 'bg-castle', 'bg-volcano', 'bg-rainforest', 'bg-fjord', 'bg-west', 'bg-rainbow', 'bg-galaxy'];
 
 test('every map has its own twist in keepy-uppy, hockey and football, and a lake event', () => {
   for (const table of [SOCCER_TWISTS, HOCKEY_TWISTS, FOOTBALL_TWISTS, FISHING_EVENTS]) {
@@ -26,8 +26,8 @@ test('twists stay small: no map makes a game much easier or harder', () => {
 });
 
 test('three fans on every map: one common, one uncommon, one rare, each with a fact', () => {
-  assert.equal(FANS.length, 30);
-  assert.equal(new Set(FANS.map((f) => f.id)).size, 30);
+  assert.equal(FANS.length, 33);
+  assert.equal(new Set(FANS.map((f) => f.id)).size, 33);
   for (const m of MAPS) {
     const list = fansOn(m);
     assert.deepEqual(list.map((f) => f.rarity).sort(), ['common', 'rare', 'uncommon']);
@@ -48,7 +48,7 @@ test('a cheer adds a fan, then counts', () => {
   got = recordFan(got.fans, 'fan-otter', '2026-11-23');
   assert.equal(got.first, false);
   assert.deepEqual(got.fans['fan-otter'], { n: 2, first: '2026-11-22', last: '2026-11-23' });
-  assert.deepEqual(fanCount(got.fans), { got: 1, total: 30 });
+  assert.deepEqual(fanCount(got.fans), { got: 1, total: 33 });
 });
 
 test('a fan comes during play, cheers once for something great, then leaves', () => {

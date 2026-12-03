@@ -2,12 +2,15 @@
 // The looks are in fieldlooks.js. A twist changes how the map plays, never by much (about 20%
 // at most), and the start screen says it in one short line. The same map feels the same in every
 // game: the fjord is slippery, the moon is floaty, Rainbow Land bounces, the galaxy has its
-// gravity well, Under the Sea floats, Volcano Island puffs steam. The numbers here are read by
+// gravity well, Under the Sea floats, Volcano Island puffs steam, the Wild West blows things
+// about (dust devils, tumbleweeds, a geyser) and its prairie dogs pop up. The numbers here are read by
 // play.js (keepy-uppy), hockey.js, football.js and fishing.js.
 
 /**
  * Keepy-uppy. beat: air time times this; wob: how much an off kick wobbles it, times this;
  * step: pass calls build this much faster; plus one special rule (the key the game looks for).
+ * devil: every so many kicks a dust devil carries the ball `push` px sideways, its air time
+ * times `beat` (so the buddy can run under it), and a Perfect on that ball is +1.
  */
 export const SOCCER_TWISTS = {
   'bg-meadow': { name: 'Acorn drop', tip: 'Acorns fall from the oaks. Tap one as it lands: +2!', acorn: true },
@@ -18,6 +21,7 @@ export const SOCCER_TWISTS = {
   'bg-volcano': { name: 'Hot potato', tip: 'The ball heats up! Pass it while it glows: +1!', step: 2, hot: 2, ball: 'lava' },
   'bg-rainforest': { name: 'Rain showers', tip: 'In the rain it goes quicker, but Perfects count double!', rain: { every: 22, last: 9, beat: 0.9 } },
   'bg-fjord': { name: 'Slippery ice', tip: 'Ice wobbles fast. One Perfect steadies it all!', wob: 1.4, clear: true },
+  'bg-west': { name: 'Dust devils', tip: 'A dust devil blows the ball sideways. Perfect on it: +1!', devil: { every: 7, push: 22, beat: 1.12 } },
   'bg-rainbow': { name: 'Bouncy candy', tip: 'Drop it? The candy grass bounces it back, once every 10 kicks!', bounce: 10 },
   'bg-galaxy': { name: 'Gravity waves', tip: 'Gravity changes every 10 kicks. Watch the stars!', waves: 10 },
 };
@@ -25,6 +29,8 @@ export const SOCCER_TWISTS = {
 /**
  * Hockey. mouth: the goals' half width; keep: how much speed a loose puck keeps each second;
  * glide: how fast skating follows where you steer (lower = slidier); plus one special thing.
+ * tumble: a tumbleweed rolls across the rink about every `every` s at `speed` px/s and knocks
+ * the puck (loose or on a stick) along at up to `push` px/s.
  */
 export const HOCKEY_TWISTS = {
   'bg-meadow': { name: 'Big pond goals', tip: 'Pond hockey: the goals are extra wide!', mouth: 12 },
@@ -35,6 +41,7 @@ export const HOCKEY_TWISTS = {
   'bg-volcano': { name: 'Lava vents', tip: 'Vents glow, then puff. A puff tosses the puck!', vents: 3, puck: 'ember' },
   'bg-rainforest': { name: 'Mud puddles', tip: 'Mud puddles slow skaters down!', mud: 3 },
   'bg-fjord': { name: 'Glacier ice', tip: 'Super slick ice! And watch out for the seal.', keep: 0.75, glide: 2.4, seal: { every: 11, warn: 1, up: 2 } },
+  'bg-west': { name: 'Tumbleweeds', tip: 'Tumbleweeds roll over the salt flat and bump the puck!', tumble: { every: 5, speed: 34, push: 95 } },
   'bg-rainbow': { name: 'Candy bumpers', tip: 'Candy bumpers boing the puck away fast!', bumpers: 2 },
   'bg-galaxy': { name: 'Gravity well', tip: 'The gravity well bends the puck around it!', well: 5200 },
 };
@@ -42,6 +49,8 @@ export const HOCKEY_TWISTS = {
 /**
  * Football. hang: flight time times this; deep: points for a deep catch; plus one special
  * thing. slow: the most a twist slows the catcher (so the thrower waits long enough).
+ * dogs: prairie dog holes on the field; a dog pops up to look when the ball comes down near
+ * its hole, and a dropped ball that hits it bounces up once more, a little toward the catcher.
  */
 export const FOOTBALL_TWISTS = {
   'bg-meadow': { name: 'Fetch!', tip: 'Drop it and the village dog fetches it: +2!', dog: 2 },
@@ -52,6 +61,7 @@ export const FOOTBALL_TWISTS = {
   'bg-volcano': { name: 'Steam vents', tip: 'Run over a steam vent for a speed boost!', vents: 2, boost: 1.5 },
   'bg-rainforest': { name: 'Mud puddles', tip: 'Mud puddles slow you down. Run around them!', mud: 3, mudSlow: 0.6, slow: 0.82 },
   'bg-fjord': { name: 'Ice patches', tip: 'Ice patches are slippery: you slide!', ice: 3, slow: 0.85 },
+  'bg-west': { name: 'Prairie dogs', tip: 'Prairie dogs pop up! A drop that hits one bounces: catch it!', dogs: 3 },
   'bg-rainbow': { name: 'Bouncy catch', tip: 'Fumble it? It bounces up. Tap CATCH again!', bouncy: true },
   'bg-galaxy': { name: 'Gravity well', tip: 'The gravity well pulls the ball toward it!', well: 14 },
 };
@@ -61,6 +71,7 @@ export const FOOTBALL_TWISTS = {
  * seconds, and doubles the odds of the map's own rare fish while it lasts. kind:
  *   spot: a hot spot (fish swim to it and bite more), drift: px/s it moves along;
  *   rise: fish swim up toward the surface; burst: a school swims in; special: the map's rare fish comes.
+ * look: what the lake shows (a burst with look 'geyser': the river's geyser spouts as the fish come).
  */
 export const FISHING_EVENTS = {
   'bg-meadow': { name: 'Mayfly hatch', warn: 'Mayflies are hatching!', tip: 'Cast into the rings!', kind: 'spot', look: 'rings' },
@@ -71,6 +82,7 @@ export const FISHING_EVENTS = {
   'bg-volcano': { name: 'Rumble', warn: 'The volcano rumbles...', tip: 'The fire dragon fish is out!', kind: 'special', look: 'shake' },
   'bg-rainforest': { name: 'Fruit raft', warn: 'Fruit is floating down the river!', tip: 'Fish follow the fruit!', kind: 'spot', look: 'fruit', drift: 7 },
   'bg-fjord': { name: 'Salmon run', warn: 'Salmon are coming in!', tip: 'A school swims through the harbor!', kind: 'burst' },
+  'bg-west': { name: 'Geyser burst', warn: 'The river is bubbling...', tip: 'Whoosh! The geyser sends fish your way!', kind: 'burst', look: 'geyser' },
   'bg-rainbow': { name: 'Sprinkle shower', warn: 'Sprinkles are falling!', tip: 'Fish love sprinkles: they bite more!', kind: 'spot', look: 'sprinkles', wide: true },
   'bg-galaxy': { name: 'Shooting star', warn: 'A shooting star!', tip: 'The comet fish swims to the splash!', kind: 'special', look: 'star', spot: true },
 };
