@@ -355,6 +355,35 @@ export function nightLand(land, L, probe, lights = [], key = '') {
   return c;
 }
 
+const beyondCache = new WeakMap();
+/**
+ * The land beyond the village's top edge at night (village.js paints it along with the land and
+ * shows it where the view goes past the top): the same night colors as the land below it, and
+ * lava kept bright; nothing up there is lit.
+ */
+export function nightBeyond(strip, L) {
+  const kept = beyondCache.get(strip);
+  if (kept && !lostCanvas(kept)) return kept;
+  const W = strip.width; const H = strip.height;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true }); // kept in memory, not on the GPU (pixelkit.js lostCanvas)
+  if (W && H) {
+    const M = nightSpec(L.id).m;
+    const lava = L.water.some((wa) => wa.kind === 'lava') || L.id === 'bg-volcano';
+    const img = strip.getContext('2d').getImageData(0, 0, W, H); const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const r = d[i]; const g = d[i + 1]; const b = d[i + 2];
+      if (lava && r > 190 && g > 60 && b < 90 && r - b > 130) { d[i] = Math.min(255, r * 1.02 + 6); d[i + 2] = b * 0.92; continue; }
+      const n = nightRgb(r, g, b, M);
+      d[i] = n[0]; d[i + 1] = n[1]; d[i + 2] = n[2];
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  beyondCache.set(strip, c);
+  return c;
+}
+
 // ---------- twinkles ----------
 
 const FRAMES = 3;

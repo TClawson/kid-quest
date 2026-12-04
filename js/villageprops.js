@@ -14,10 +14,10 @@ import { paintVolcano, spaV, totemV, dodoV, crystalsV, campfireV, geyserV, drago
 import { paintRainforest, dartfrogR, bromeliadR, orchidsR, mushlogR, antsR, maskR, morphoR } from './rainforestart.js';
 import { paintRainbow, gumdropsRB, campfireRB, cloudsheepRB, lamppostRB, snailRB, cupcakeRB, starnetRB } from './rainbowart.js';
 import { paintGalaxy, scopeGX, moongardenGX, starpupGX, cometvaneGX, planetswingGX, starjarGX, meteorGX } from './galaxyart.js';
-import { paintCastle, dummyK, rackK, targetK, anvilK, houndK, cartK, bellK } from './castleart.js';
-import { paintSpace, roverB, solarB, satelliteB, telescopeB, cheeseB, robotB, greenhouseB, printsB } from './spaceart.js';
+import { paintCastle, skyOfCastle, dummyK, rackK, targetK, anvilK, houndK, cartK, bellK } from './castleart.js';
+import { paintSpace, skyOfSpace, roverB, solarB, satelliteB, telescopeB, cheeseB, robotB, greenhouseB, printsB } from './spaceart.js';
 import { paintSunset, hammockB, rowboatB, gullB, tidepoolB, driftwoodB, tikiB, coconutsB } from './sunsetart.js';
-import { paintWest } from './westart.js';
+import { paintWest, skyOfWest } from './westart.js';
 import { paintFjord, spruceF, cratesF, barrelsF, ropecoilF, trawlerF, skiffF, boulderF, crabpotsF, fishrackF, netrackF, kayaksF, woodpileF, huskyF, firepitF, buoypostF, lampF, benchF, driftlogF, snowmanF, beachboatF, fjordSeason } from './fjordart.js';
 
 // ---------- a lit shape ----------
@@ -825,6 +825,18 @@ function castleWall(px, L) {
 }
 
 // ---------- the whole village ----------
+
+/**
+ * On a map with a sky: what stands behind the land at each pixel, (x, y) => 1 the sky, 2 the far
+ * land under it (hills, a far rim, mountain ranges), 0 the village itself; rows above the map's
+ * top edge are below zero. null for a map with no sky. (The seasons ask: seasonfx.js.)
+ */
+export function skyline(L) {
+  if (L.id === 'bg-castle') return skyOfCastle(L);
+  if (L.id === 'bg-space') return skyOfSpace(L);
+  if (L.id === 'bg-west') return skyOfWest(L);
+  return null;
+}
 
 /**
  * Paints the village for a layout from villagemaps.js onto a canvas, one canvas pixel per

@@ -7,7 +7,7 @@
 // One canvas pixel per village pixel, painted into one ImageData and shown with a single
 // putImageData. villageprops.js calls paintCastle() for 'bg-castle' only.
 
-import { ramp, mix, rng, h2, vnoise, bayer, grid, inEll, pathField, pixelBuffer, bbox, cobble } from './pixelkit.js';
+import { ramp, mix, rng, h2, vnoise, bayer, grid, inEll, pathField, landBuffer, bbox, cobble } from './pixelkit.js';
 import { kidGardenB } from './villageplot.js';
 import { PB, propB, groundShadow, grassB, flowerB, treeB, bushB, gardenB, flowersB, lilyPad, reeds, laundryB, wellB, smokeB, stoneB, tuft } from './meadowart.js';
 
@@ -276,6 +276,74 @@ function drawbridgeK(px, c) {
       px(x, y, i % 3 === 0 ? '#3a3448' : i % 3 === 1 ? '#a8a2b8' : '#6a6478');
     }
   }
+}
+
+// ---------- the sky over the far wall ----------
+
+const SKYK = ['#cfe8f6', '#bcdcf0', '#a6cfec', '#90c2e8', '#7bb4e2', '#6aa6dc'];
+/**
+ * Beyond the top edge (rows y < 0, painted along with the village): the sky the far wall's
+ * battlements stand against, deepening upward, with hazy hills, a far-off watchtower, puffy
+ * clouds and a few birds.
+ */
+const hillsK = (seed) => (x) => -11 - Math.sin(x / 43 + 1) * 4.5 - Math.sin(x / 17) * 1.8 - vnoise(x, 0, 9, seed) * 2.5; // the far hills' crest
+/**
+ * What stands behind the castle at (x, y), rows above the top edge below zero: 1 the sky (over the
+ * hills, and between the top wall's merlons), 2 the far hills, 0 the castle itself. The seasons ask
+ * (seasonfx.js): no snow settles on the sky.
+ */
+export function skyOfCastle(L) {
+  const far = hillsK((L.seed || 5501) + 110);
+  const crest = Float32Array.from({ length: L.W }, (_, x) => far(x));
+  return (x, y) => (y < 0 ? (y < crest[x] ? 1 : 2) : y < 3 && (x + 3) % 12 >= 7 ? 1 : 0);
+}
+function skyK(px, L, seed, up) {
+  const W = L.W;
+  const far = hillsK(seed);
+  const near = (x) => -4.5 - Math.sin(x / 31 + 2.2) * 3 - Math.sin(x / 12 + 0.6) * 1.2 - vnoise(x, 3, 7, seed + 1) * 2;
+  for (let y = -up; y < 0; y += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const b = bayer(x, y);
+      let c;
+      if (y >= near(x)) c = y - near(x) < 1 ? '#a4d0a8' : b < 0.35 + vnoise(x, y, 6, seed + 2) * 0.4 ? '#86bc98' : '#94c6a0';
+      else if (y >= far(x)) c = y - far(x) < 1 ? '#bcdcd8' : b < 0.4 ? '#a2cccc' : '#aed4d0';
+      else {
+        const v = 0.5 + Math.max(0, -y - 8) / up * 4.6 + (vnoise(x, y, 40, seed + 3) - 0.5) * 0.5;
+        const i = Math.max(0, Math.min(SKYK.length - 2, Math.floor(v))); const f = Math.min(1, v - i);
+        c = b < 1 - f ? SKYK[i] : SKYK[i + 1];
+      }
+      px(x, y, c);
+    }
+  }
+  // little woods on the near hills
+  for (let x = 6; x < W; x += 1) {
+    const k = h2(x, 5, seed + 4);
+    if (k > 0.2) continue;
+    const y = Math.round(near(x));
+    px(x - 1, y - 1, '#6aa888', 3, 2); px(x, y - 3, '#6aa888', 1, 2); px(x - 1, y - 2, '#7cb694');
+  }
+  // a watchtower far off on the hills
+  const tx = 312; const ty = Math.round(far(tx));
+  px(tx, ty - 9, '#93b4c6', 5, 10); px(tx - 1, ty - 10, '#a4c2d0', 7, 2); px(tx + 4, ty - 8, '#84a6ba', 1, 9);
+  px(tx + 1, ty - 13, '#84a6ba', 3, 3); px(tx + 2, ty - 15, '#84a6ba', 1, 2); px(tx + 3, ty - 17, '#e8909c', 3, 2); px(tx + 2, ty - 18, '#84a6ba', 1, 3);
+  px(tx + 2, ty - 5, '#6e90a8', 1, 2);
+  // clouds: lit on top, a soft blue shade underneath
+  const cloud = (cx, cy, w) => {
+    const h = Math.max(4, Math.round(w * 0.3));
+    for (let y = -h; y <= 2; y += 1) for (let x = -w; x <= w; x += 1) {
+      const lump = Math.max(
+        1 - ((x + w * 0.45) / (w * 0.5)) ** 2 - ((y + h * 0.3) / (h * 0.7)) ** 2,
+        1 - ((x - w * 0.1) / (w * 0.6)) ** 2 - ((y + h * 0.45) / (h * 0.9)) ** 2,
+        1 - ((x - w * 0.55) / (w * 0.42)) ** 2 - ((y + h * 0.2) / (h * 0.6)) ** 2,
+      );
+      if (lump <= 0 || y > 1) continue;
+      const yy = cy + y; const xx = cx + x;
+      px(xx, yy, y >= 0 ? '#c4dcf0' : y >= -1 && bayer(xx, yy) < 0.5 ? '#dcecf8' : lump < 0.18 && y > -h * 0.5 ? '#e6f2fa' : '#ffffff');
+    }
+  };
+  cloud(70, -34, 22); cloud(214, -58, 28); cloud(382, -40, 18); cloud(140, -80, 14); cloud(330, -84, 20);
+  // birds
+  [[176, -30], [186, -34], [260, -24], [412, -66]].forEach(([x, y]) => { px(x, y, '#5a6e96', 2, 1); px(x + 2, y + 1, '#5a6e96'); px(x + 3, y, '#5a6e96', 2, 1); });
 }
 
 // ---------- the castle wall ----------
@@ -1096,10 +1164,11 @@ function scatterK(px, L, areas, seed) {
  * villageprops.js (passed in so the two files don't import each other).
  */
 export function paintCastle(canvas, L, opts = {}, lib = {}) {
+  const up = opts.above || 0; // rows of the land beyond the top edge, painted along with it (pixelkit.js landBuffer)
   canvas.width = L.W;
-  canvas.height = L.H;
+  canvas.height = L.H + up;
   const ctx = canvas.getContext('2d');
-  const out = pixelBuffer(L.W, L.H);
+  const out = landBuffer(L.W, L.H, up);
   const { px } = out;
   const seed = L.seed || 5501;
   const PROPS = lib.PROPS || {};
@@ -1119,6 +1188,7 @@ export function paintCastle(canvas, L, opts = {}, lib = {}) {
   });
   L.crossings.forEach((c) => drawbridgeK(px, c));
   scatterK(px, L, areas, seed + 90);
+  if (up) skyK(px, L, seed + 110, up);
   wallsK(px, L, seed + 100);
 
   const DRAW = {

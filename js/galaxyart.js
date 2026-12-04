@@ -12,7 +12,7 @@
 // One canvas pixel per village pixel, painted into one ImageData and shown with a single
 // putImageData. villageprops.js calls paintGalaxy() for 'bg-galaxy' only.
 
-import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, pathField, pixelBuffer, clamp, line, roundRect } from './pixelkit.js';
+import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, pathField, landBuffer, clamp, line, roundRect } from './pixelkit.js';
 import { propB, groundShadow, laundryB } from './meadowart.js';
 import { sel, tg } from './castleart.js';
 
@@ -52,9 +52,9 @@ const twinkle = (px, x, y, c = '#ffffff', big = false) => {
 
 // ---------- the night ground ----------
 
-function groundGX(px, L, seed) {
+function groundGX(px, L, seed, top = 0) {
   const { W, H } = L;
-  for (let y = 0; y < H; y += 1) {
+  for (let y = top; y < H; y += 1) {
     for (let x = 0; x < W; x += 1) {
       const t = (bayer(x, y) - 0.5) * 0.2;
       const n = vnoise(x, y, 34, seed) * 0.6 + vnoise(x, y, 11, seed + 1) * 0.4;
@@ -116,7 +116,7 @@ function shardInto(set, cx0, base, w, h, P, lean) {
 }
 
 /** The crystal ridge: clusters of glowing shards, gold and lilac, in rows round the edge. */
-function wallGX(px, L, seed, skip) {
+function wallGX(px, L, seed, skip, up = 0) {
   const { W, H } = L;
   const cl = [];
   const add = (x, base, s, k) => { if (!skip(x, base)) cl.push({ x, base, s, k }); };
@@ -132,6 +132,28 @@ function wallGX(px, L, seed, skip) {
     add(W - 6 - (i % 2) * 5, y, 0.75 + ((i + 1) % 3) * 0.12, i + 2);
   }
   cl.sort((a, b) => a.base - b.base);
+  if (up) {
+    // beyond the top edge: the ridge's own shards are whole (in their own picture, so the village's
+    // is as it was), with smaller, dimmer ones behind them, and open space past those
+    const bb = new Buf(W, up + 36, 0);
+    const cluster = (c, P, r) => {
+      const set = (x, y, col) => bb.set(x, y + up, col, tg('crys', P[1]));
+      shardInto(set, c.x - 6 * c.s, c.base, 6 * c.s, (14 + r * 6) * c.s, P, -1);
+      shardInto(set, c.x + 6 * c.s, c.base, 6 * c.s, (12 + r * 8) * c.s, P, 1);
+      shardInto(set, c.x, c.base + 1, 8 * c.s, (22 + r * 10) * c.s, P, 0);
+    };
+    const dim = (P, t) => P.map((c) => mix(c, '#2a2468', t));
+    let j = 0;
+    for (const [base, s, t] of [[-11, 0.7, 0.5], [-1, 0.8, 0.3]]) {
+      for (let x = -8 + (j % 2) * 9; x < W + 8; x += 15 + (j % 3) * 4, j += 1) {
+        if (h2(j, base, seed + 3) < 0.22) continue;
+        cluster({ x, base: base + Math.round((h2(j, 2, seed + 4) - 0.5) * 6), s: s + (j % 3) * 0.08 }, dim(j % 3 === 0 ? CRYS.gold : CRYS.lilac, t), h2(j, 5, seed + 5));
+      }
+    }
+    cl.forEach((c, n) => { if (c.base < 40) cluster(c, (c.k + n) % 3 === 0 ? CRYS.gold : CRYS.lilac, h2(c.k, n, seed)); });
+    bb.outline((t, side) => (side === 'top' || side === 'left' ? null : mix(LIL[0], INK, 0.4)));
+    bb.each((x, y) => { const c = bb.get(x, y); if (c && y < up) px(x, y - up, c); });
+  }
   const b = new Buf(W, H + 30, 0);
   cl.forEach((c, n) => {
     const P = (c.k + n) % 3 === 0 ? CRYS.gold : (c.k + n) % 3 === 1 ? CRYS.lilac : CRYS.lilac;
@@ -801,10 +823,11 @@ export function meteorGX(px, X, Y) {
 
 /** Paints the Golden Galaxy's village. lib: { PROPS } from villageprops.js. */
 export function paintGalaxy(canvas, L, opts = {}, lib = {}) {
+  const up = opts.above || 0; // rows of the land beyond the top edge, painted along with it (pixelkit.js landBuffer)
   canvas.width = L.W;
-  canvas.height = L.H;
+  canvas.height = L.H + up;
   const ctx = canvas.getContext('2d');
-  const out = pixelBuffer(L.W, L.H);
+  const out = landBuffer(L.W, L.H, up);
   const { px } = out;
   const seed = L.seed || 9901;
   const PROPS = lib.PROPS || {};
@@ -814,7 +837,7 @@ export function paintGalaxy(canvas, L, opts = {}, lib = {}) {
   const inArea = (x, y, pad) => areas.some((a) => x > a.x - pad && x < a.x + a.w + pad && y > a.y - pad && y < a.y + a.h + pad);
   const inLandmark = (x, y) => lm && lm.w && x > lm.x - 4 && x < lm.x + lm.w + 4 && y > lm.y + lm.h * 0.6 && y < lm.y + lm.h;
 
-  groundGX(px, L, seed);
+  groundGX(px, L, seed, -up);
   const busy = (x, y) => L.blocked(x, y, 4) || L.onPath(x, y, 9) || L.inWater(x, y, 8) || inArea(x, y, 8) || inLandmark(x, y);
   scatterGX(px, L, seed + 1, busy);
   pathsGX(px, L, seed + 2);
@@ -828,7 +851,7 @@ export function paintGalaxy(canvas, L, opts = {}, lib = {}) {
     else dustFieldGX(px, a, a.kind, seed + 70 + i);
   });
   L.crossings.forEach((c) => bridgeGX(px, c));
-  wallGX(px, L, seed + 100, (x, y) => riverF(x, y).d < 20);
+  wallGX(px, L, seed + 100, (x, y) => riverF(x, y).d < 20, up);
 
   // the border spires are the crystal ridge itself: only the ones inside it are drawn
   const border = (p) => (p.kind === 'spire' || p.kind === 'crystal') && (p.x < 0 || p.x + PROPS[p.kind].w > L.W || p.y < 12 || p.y + PROPS[p.kind].h > L.H);

@@ -13,7 +13,7 @@
 // Everything is one canvas pixel per village pixel, painted into one ImageData and shown with a
 // single putImageData. villageprops.js calls paintFjord() for the fjord map.
 
-import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, pixelBuffer, clamp, oval, grow, inRound, pathField } from './pixelkit.js';
+import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, landBuffer, deepPx, clamp, oval, grow, inRound, pathField } from './pixelkit.js';
 import { propB, groundShadow, laundryB, smokeB, PB } from './meadowart.js';
 
 // ---------- the palette ----------
@@ -287,9 +287,9 @@ function fallsF(px, f, se, seed) {
 const SNOWG = ['#b9c8ea', '#cfdcf2', '#e2ebf8', '#f0f5fc', '#fafcff', '#ffffff'];
 
 /** Cool meadow grass with mossy patches; deep drifted snow in winter; old snow in the hollows in early spring. */
-function groundF(px, L, se, seed) {
+function groundF(px, L, se, seed, top = 0) {
   const { W, H } = L;
-  for (let y = 0; y < H; y += 1) {
+  for (let y = top; y < H; y += 1) {
     for (let x = 0; x < W; x += 1) {
       const n = vnoise(x, y, 26, seed) * 0.7 + vnoise(x, y, 9, seed + 1) * 0.3;
       const b = bayer(x, y); const t = (b - 0.5) * 0.16;
@@ -459,10 +459,10 @@ function bayF(px, L, D, se, seed) {
 }
 
 /** The creek: stones along its banks, clear quick water; in winter, snowed over with a dark thread of open water. */
-function creekF(px, L, wa, depth, se, seed, bayD) {
+function creekF(px, L, wa, depth, se, seed, bayD, top = 0) {
   const xs = wa.pts.map((p) => p[0]); const ys = wa.pts.map((p) => p[1]);
   const C = FJ.creek;
-  for (let y = Math.max(0, Math.min(...ys) - 12); y < Math.min(L.H, Math.max(...ys) + 12); y += 1) {
+  for (let y = Math.max(top, Math.min(...ys) - 12); y < Math.min(L.H, Math.max(...ys) + 12); y += 1) {
     for (let x = Math.max(0, Math.min(...xs) - 14); x < Math.min(L.W, Math.max(...xs) + 14); x += 1) {
       const d = depth(wa, x, y);
       if (d < -4.5 || bayD(x, y) > 0.5) continue;
@@ -614,6 +614,18 @@ function forestF(L, se, seed, open) {
     for (let y = 30; y < H - 6; y += 10 + Math.floor(rnd() * 7)) {
       add([2, 11][col] + Math.floor(rnd() * 4), y + col * 5, col ? 'l' : 'xl');
       add(W - [3, 12][col] - Math.floor(rnd() * 4), y + col * 5, col ? 'l' : 'xl');
+    }
+  }
+  return out;
+}
+
+/** Rows of spruce for the land beyond the top edge (their feet at y < 0), each with how deep in shade it stands. */
+function farSpruce(up, seed, open) {
+  const out = [];
+  for (let row = 0, y = -1; y > -up - 8; row += 1, y -= 8) {
+    for (let i = 0, x = -6 + (row % 2) * 6; x < 456; i += 1, x += 10 + Math.floor(h2(i, row, seed) * 6)) {
+      const yy = y - Math.floor(h2(row, i, seed + 1) * 4);
+      if (open(x, yy)) out.push({ x, y: yy, size: h2(i, row, seed + 2) < 0.6 ? 'xl' : 'l', v: Math.floor(h2(i, row, seed + 3) * 3), deep: Math.min(0.4, 0.05 + row * 0.035) });
     }
   }
   return out;
@@ -1390,10 +1402,11 @@ function pitchF(px, Z, kind, se, seed) {
  * patches, season, progress }. lib: { waterDepth, PROPS } from villageprops.js.
  */
 export function paintFjord(canvas, L, opts = {}, lib = {}) {
+  const up = opts.above || 0; // rows of the land beyond the top edge, painted along with it (pixelkit.js landBuffer)
   canvas.width = L.W;
-  canvas.height = L.H;
+  canvas.height = L.H + up;
   const ctx = canvas.getContext('2d');
-  const out = pixelBuffer(L.W, L.H);
+  const out = landBuffer(L.W, L.H, up);
   const { px } = out;
   const seed = L.seed || 4907;
   const { W, H } = L;
@@ -1421,7 +1434,7 @@ export function paintFjord(canvas, L, opts = {}, lib = {}) {
   const onDeck = (x, y, pad = 0) => decks.some((c) => x >= c.x - pad && x < c.x + c.w + pad && y >= c.y - pad && y < c.y + c.h + pad);
   const inCreek = (x, y, pad) => creeks.some((wa) => depth(wa, x, y) > -pad);
 
-  groundF(px, L, se, seed);
+  groundF(px, L, se, seed, -up);
   const spots = [...L.slots.morning, ...L.slots.afternoon, L.shop, L.chest, L.start, L.coach].filter(Boolean);
   const free = (x, y, pad = 4) => x > 22 && y > 24 && x < W - 22 && y < H - 20 && D(x, y) < -10 - pad && !inCreek(x, y, 5 + pad) && !inPeak(x, y, pad) &&
     !L.blockedHard(x, y, pad) && !L.onPath(x, y, pad + 6) && !inArea(x, y, pad + 4) && !onDeck(x, y, pad + 2) && !spots.some((s) => Math.hypot(s.x - x, s.y - 4 - y) < 7 + pad);
@@ -1429,6 +1442,11 @@ export function paintFjord(canvas, L, opts = {}, lib = {}) {
   pathsF(px, L, se, seed + 30, (x, y) => D(x, y) > -1 || inCreek(x, y, 0));
   L.plazas.forEach(([x, y, r], i) => plazaF(px, x, y, r, se, seed + 40 + i));
   bayF(px, L, D, se, seed + 2);
+  // beyond the top edge the creek comes down through the spruce (painted only above the edge:
+  // the village's own rows stay as they were)
+  const upstream = up ? creeks.filter((wa) => wa.pts[0][1] < 0).map((wa) => ({ ...wa, pts: [[wa.pts[0][0] + 16, -up - 40], [wa.pts[0][0] - 6, -62], ...wa.pts] })) : [];
+  const pxUp = (x, y, c, w = 1, h = 1) => { y = Math.round(y); if (y < 0) px(x, y, c, w, Math.min(h, -y)); };
+  upstream.forEach((wa, i) => creekF(pxUp, { W, H: 0 }, wa, depth, se, seed + 3 + i, () => -99, -up));
   creeks.forEach((wa, i) => creekF(px, L, wa, depth, se, seed + 3 + i, D));
   (L.islets || []).forEach((it, i) => isletF(px, it, se, seed + 8 + i));
   areas.forEach((a, i) => {
@@ -1470,6 +1488,8 @@ export function paintFjord(canvas, L, opts = {}, lib = {}) {
     // (a tree whose foot is past the bottom edge is judged by the last row: none stand in the channel's mouth)
     ...forestF(L, se, seed + 12, (x, y) => !inPeak(x, y - 4, 6) && D(x, Math.min(y, H - 1)) < -8 && D(x, Math.min(y, H - 1) - 12) < -4 && !inCreek(x, y, 7) && !onDeck(x, y, 6)),
     ...peaks.map((pk) => ({ y: pk.base, draw: () => peakF(out, pk, se, seed + 20 + (pk.seed || 0) * 7, wetAt, W, H) })),
+    // beyond the top edge the spruce forest goes on, row behind row, bluer and darker the deeper in
+    ...(up ? farSpruce(up, seed + 14, (x, y) => !upstream.some((wa) => depth(wa, x, y) > -7)) : []).map((t) => ({ y: t.y, draw: () => spruceAt(deepPx(pxUp, '#14323e', t.deep), t.x, t.y, t.size, se, t.v) })),
   ].sort((a, b) => a.y - b.y);
   back.forEach((t) => t.draw(px));
 

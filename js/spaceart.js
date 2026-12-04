@@ -11,7 +11,7 @@
 // a single putImageData. villageprops.js calls paintSpace() for the space map; every other map
 // keeps its own painter.
 
-import { ramp, mix, rng, h2, vnoise, bayer, grid, inEll, pixelBuffer, pathField, clamp, oval, grow, inRound } from './pixelkit.js';
+import { ramp, mix, rng, h2, vnoise, bayer, grid, inEll, landBuffer, pathField, clamp, oval, grow, inRound } from './pixelkit.js';
 import { propB, groundShadow } from './meadowart.js';
 
 // ---------- the palette ----------
@@ -91,16 +91,32 @@ function pitsS(px, L, seed) {
 // ---------- the sky over the far rim ----------
 
 /** The black sky above the far rim: stars, a faint band of the Milky Way, and the Earth hanging in it. */
-function skyS(px, L, seed) {
-  const hz = (x) => 22 + Math.sin(x / 37) * 2.6 + Math.sin(x / 13 + 1) * 1.4 + (vnoise(x, 0, 6, seed) - 0.5) * 2 - 3 * Math.exp(-(((x - 268) / 30) ** 2));
+const rimS = (seed) => (x) => 22 + Math.sin(x / 37) * 2.6 + Math.sin(x / 13 + 1) * 1.4 + (vnoise(x, 0, 6, seed) - 0.5) * 2 - 3 * Math.exp(-(((x - 268) / 30) ** 2)); // the far rim's crest
+/**
+ * What stands behind the base at (x, y), rows above the top edge below zero: 1 the sky (the Earth
+ * and the stars in it too), 2 the far rim, 0 the moon's own ground. The seasons ask (seasonfx.js):
+ * no frost settles on the sky.
+ */
+export function skyOfSpace(L) {
+  const hz = rimS((L.seed || 4409) + 50);
+  const top = Float32Array.from({ length: L.W }, (_, x) => hz(x));
+  return (x, y) => (y < top[x] ? 1 : y < top[x] + 5 ? 2 : 0);
+}
+function skyS(px, L, seed, up = 0) {
+  const hz = rimS(seed);
   for (let x = 0; x < L.W; x += 1) {
     const top = hz(x);
-    for (let y = 0; y < top + 7; y += 1) {
+    for (let y = -up; y < top + 7; y += 1) {
       const b = bayer(x, y);
       if (y < top) {
         let c = y < 7 ? SKY[0] : y < 13 ? (b < 0.5 ? SKY[0] : SKY[1]) : y < top - 3 ? SKY[1] : SKY[2];
         const band = vnoise(x, y, 18, seed + 2) * (1 - Math.abs(y - 8) / 14);
         if (band > 0.42 && b < (band - 0.42) * 3) c = SKY[3];
+        // beyond the top edge: open space, with a second, fainter river of stars high up
+        if (y < 0) {
+          const hi = vnoise(x, y, 22, seed + 31) * (1 - Math.abs(y + 56 + Math.sin(x / 58) * 12) / 24);
+          if (hi > 0.34 && b < (hi - 0.34) * 2.6) c = hi > 0.52 && b < 0.3 ? SKY[3] : SKY[1];
+        }
         const g = h2(x, y, seed + 5);
         if (g > 0.982) c = g > 0.997 ? '#ffffff' : g > 0.99 ? '#c8d8ff' : '#7a86b8';
         px(x, y, c);
@@ -115,13 +131,13 @@ function skyS(px, L, seed) {
     }
   }
   // a few big stars, twinkling as crosses
-  [[34, 6], [118, 4], [196, 10], [330, 5], [402, 9], [430, 3]].forEach(([x, y]) => {
+  [[34, 6], [118, 4], [196, 10], [330, 5], [402, 9], [430, 3], ...(up ? [[66, -18], [154, -40], [300, -27], [236, -66], [384, -52], [22, -62], [108, -84], [424, -80], [340, -90]] : [])].forEach(([x, y]) => {
     if (y >= hz(x) - 2) return;
     px(x, y, '#ffffff'); px(x - 1, y, '#8a9ad8'); px(x + 1, y, '#8a9ad8'); px(x, y - 1, '#8a9ad8'); px(x, y + 1, '#8a9ad8');
   });
   // the Earth: blue seas, green and sandy lands, white clouds, lit from the left, a soft blue halo
   const E = { x: 268, y: 14, r: 12.5 };
-  for (let y = 0; y < 30; y += 1) for (let x = E.x - 17; x <= E.x + 17; x += 1) {
+  for (let y = up ? -4 : 0; y < 30; y += 1) for (let x = E.x - 17; x <= E.x + 17; x += 1) {
     const dx = (x + 0.5 - E.x) / E.r; const dy = (y + 0.5 - E.y) / E.r; const d = Math.hypot(dx, dy);
     if (y >= hz(x)) continue;
     if (d > 1) { if (d < 1.25 && bayer(x, y) < (1.25 - d) * 3) px(x, y, 'rgba(110,170,255,0.45)'); continue; }
@@ -816,10 +832,11 @@ export function printsB(px, X, Y) {
  * files don't import each other).
  */
 export function paintSpace(canvas, L, opts = {}, lib = {}) {
+  const up = opts.above || 0; // rows of the land beyond the top edge, painted along with it (pixelkit.js landBuffer)
   canvas.width = L.W;
-  canvas.height = L.H;
+  canvas.height = L.H + up;
   const ctx = canvas.getContext('2d');
-  const out = pixelBuffer(L.W, L.H);
+  const out = landBuffer(L.W, L.H, up);
   const { px } = out;
   const seed = L.seed || 4409;
   const PROPS = lib.PROPS || {};
@@ -827,7 +844,7 @@ export function paintSpace(canvas, L, opts = {}, lib = {}) {
 
   floorS(px, L, seed);
   pitsS(px, L, seed + 30);
-  skyS(px, L, seed + 50);
+  skyS(px, L, seed + 50, up);
   L.water.forEach((wa) => riftS(px, L, wa, depth, seed + 60));
   pathsS(px, L, seed + 2);
   L.plazas.forEach(([x, y, r], i) => plateS(px, x, y, r, seed + 40 + i));

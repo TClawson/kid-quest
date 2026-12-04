@@ -256,6 +256,33 @@ export function pixelBuffer(W, H) {
 }
 
 /**
+ * A village painter's picture: W x (H + above), with px() in the village's own coordinates. Row 0
+ * is still the village's top edge; the `above` rows over it (y < 0) are the land beyond the top,
+ * painted in the same go so nothing is cut off at the edge (village.js shows them where the view
+ * goes past the top). With above 0 it is a plain pixelBuffer.
+ */
+export function landBuffer(W, H, above = 0) {
+  const out = pixelBuffer(W, H + above);
+  if (!above) return out;
+  // (data is the village's own rows, so a painter that reads its pixels back finds them where it put them)
+  return { ...out, px: (x, y, c, w, h) => out.px(x, Math.round(y) + above, c, w, h), data: out.data.subarray(above * W * 4) };
+}
+
+/**
+ * A px() that paints deeper in shade: every solid color it is given goes a share `t` of the way to
+ * `shade` first (the rows of forest beyond a village's top edge, darker row by row).
+ */
+export function deepPx(px, shade, t) {
+  const memo = new Map();
+  return (x, y, c, w, h) => {
+    if (!c) return;
+    let d = memo.get(c);
+    if (!d) { d = c.length === 7 && c[0] === '#' ? mix(c, shade, t) : c; memo.set(c, d); }
+    px(x, y, d, w, h);
+  };
+}
+
+/**
  * Has a kept picture been wiped? Chrome on the family's Android tablet can drop a canvas kept on
  * the GPU when memory runs short (2026-11-28: at night, with the village's night colors baked,
  * every kept animal picture went blank in the photo train and Little Bakery while freshly drawn

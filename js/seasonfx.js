@@ -29,7 +29,7 @@
 
 import { h2, vnoise, bayer, rng } from './pixelkit.js';
 import { villageLayout } from './villagemaps.js';
-import { PROPS, waterDepth } from './villageprops.js';
+import { PROPS, waterDepth, skyline } from './villageprops.js';
 
 export const SEASON_KINDS = ['spring', 'summer', 'autumn', 'winter'];
 
@@ -187,7 +187,8 @@ const above = (f, c) => (c <= 0 ? 2 : c >= 1 ? -1 : f.sample[Math.min(f.sample.l
 
 // ---------- where things are on each map ----------
 
-const Z_OPEN = 0; const Z_TREE = 1; const Z_PROP = 2; const Z_HOUSE = 3; const Z_KEEP = 4;
+const Z_OPEN = 0; const Z_TREE = 1; const Z_PROP = 2; const Z_HOUSE = 3; const Z_KEEP = 4; const Z_AIR = 5; const Z_FAR = 6; // the last two: the sky, and far land under it (villageprops.js skyline)
+const SKY_ROWS = 64; // no map's sky comes further down its picture than this
 const F_WATER = 1; const F_LAVA = 2; const F_PATH = 4; const F_BRIDGE = 8; const F_NOICE = 16; const F_ROOF = 32; const F_SOLID = 64;
 const TREEISH = new Set(['tree', 'bush', 'palm', 'jungletree', 'fern', 'candytree', 'kelp', 'garden', 'bigflower', 'dragonfruit', 'bromeliad', 'orchids']);
 
@@ -205,10 +206,33 @@ function gardenPlan(W, H, zone, flag, roof) {
 }
 
 const plans = new Map();
-function planFor(mapId, W, H) {
-  const key = `${mapId}|${W}x${H}`;
+/**
+ * Where things are on a map's picture. top: rows of the picture above the map's own top edge (the
+ * land beyond it, painted along with the village: village.js); they carry on what stands at the
+ * edge (the wall of trees, a waterfall's cliff), and are open ground otherwise.
+ */
+function planFor(mapId, W, H, top = 0) {
+  const key = `${mapId}|${W}x${H}|${top}`;
   let P = plans.get(key);
   if (P) return P;
+  if (top) {
+    const M = planFor(mapId, W, H - top);
+    const n = top * W;
+    const zone = new Uint8Array(W * H); const flag = new Uint8Array(W * H); const roof = new Uint8Array(W * H);
+    zone.set(M.zone, n); flag.set(M.flag, n); roof.set(M.roof, n);
+    if (M.layout) {
+      const L = villageLayout(mapId);
+      const sides = L.border?.sides || ['top', 'bottom', 'left', 'right'];
+      if (cfgOf(mapId).band && sides.includes('top')) zone.fill(Z_TREE, 0, n);
+      if (L.falls) for (let y = 0; y < top; y += 1) for (let x = Math.max(0, L.falls.cliff[0] - 8); x < Math.min(W, L.falls.cliff[1] + 8); x += 1) zone[y * W + x] = Z_PROP;
+      const sky = skyline(L);
+      if (sky) for (let y = 0; y < top; y += 1) for (let x = 0; x < W; x += 1) { const s = sky(x, y - top); if (s) zone[y * W + x] = s === 1 ? Z_AIR : Z_FAR; }
+    }
+    P = { zone, flag, roof, W, H, top, nearV: null, layout: M.layout };
+    if (plans.size > 12) plans.delete(plans.keys().next().value);
+    plans.set(key, P);
+    return P;
+  }
   const zone = new Uint8Array(W * H); const flag = new Uint8Array(W * H); const roof = new Uint8Array(W * H);
   const box = (x, y, w, h, z, only) => {
     x = Math.round(x); y = Math.round(y);
@@ -290,6 +314,17 @@ function planFor(mapId, W, H) {
     for (const [px, py, r] of L.plazas) {
       for (let y = Math.max(0, py - r - 2); y < Math.min(H, py + r + 2); y += 1) for (let x = Math.max(0, px - r - 2); x < Math.min(W, px + r + 2); x += 1) if (Math.hypot(x + 0.5 - px, y + 0.5 - py) < r + 1) flag[y * W + x] |= F_PATH;
     }
+    // the sky behind the land, and the far land under it: nothing settles on the one, and the
+    // other is too far off for drifts and fallen leaves
+    const sky = skyline(L);
+    if (sky) {
+      for (let y = 0; y < Math.min(H, SKY_ROWS); y += 1) for (let x = 0; x < W; x += 1) {
+        const i = y * W + x;
+        if (zone[i] !== Z_OPEN) continue;
+        const s = sky(x, y);
+        if (s) zone[i] = s === 1 ? Z_AIR : Z_FAR;
+      }
+    }
   }
   P = { zone, flag, roof, W, H, nearV: null, layout: !!L || mapId === 'garden' || mapId === 'garden-dome' };
   if (plans.size > 12) plans.delete(plans.keys().next().value);
@@ -350,7 +385,7 @@ function heatField(W, H, hot) {
 
 // ---------- the recolouring ----------
 
-const M_OUT = 0; const M_GROUND = 1; const M_THING = 2; const M_PROP = 3; const M_HOUSE = 4; const M_WATER = 5; const M_LAVA = 6;
+const M_OUT = 0; const M_GROUND = 1; const M_THING = 2; const M_PROP = 3; const M_HOUSE = 4; const M_WATER = 5; const M_LAVA = 6; const M_FAR = 7; // M_OUT: nothing there, or the open sky
 
 /**
  * Recolours RGBA pixels (W x H) in place for the season. plan: where things are (null for a
@@ -386,7 +421,26 @@ function recolour(data, W, H, season, mapId, p, plan, seed) {
   if (sprite && H > 26 && H <= 90 && !cfg.candy && !cfg.sea && !cfg.frost && (season === 'autumn' || season === 'winter')) {
     for (const e of pal) if ((e.h >= 290 || e.h <= 14) && e.s > 0.3 && e.l > 0.55 && e.l < 0.97) e.blossom = true;
   }
-  const zone = plan ? plan.zone : null; const flag = plan ? plan.flag : null;
+  const zone = plan ? plan.zone : null; let flag = plan ? plan.flag : null;
+  // above the map's top edge nothing says where the water runs: there it is whatever has the
+  // colours the map's own water (or lava) is painted in
+  if (plan && plan.top) {
+    const n0 = plan.top * W;
+    const wet = new Int32Array(pal.length); const hot = new Int32Array(pal.length); const all = new Int32Array(pal.length);
+    for (let i = n0; i < N; i += 1) { const k = idx[i]; if (k < 0) continue; all[k] += 1; if (flag[i] & F_LAVA) hot[k] += 1; else if (flag[i] & F_WATER) wet[k] += 1; }
+    let any = false;
+    const bits = new Uint8Array(pal.length);
+    for (let k = 0; k < pal.length; k += 1) {
+      if (all[k] < 12) continue;
+      if (hot[k] > all[k] * 0.8) bits[k] = F_WATER | F_LAVA | F_NOICE;
+      else if (wet[k] > all[k] * 0.8) bits[k] = F_WATER | F_NOICE;
+      if (bits[k]) any = true;
+    }
+    if (any) {
+      flag = flag.slice();
+      for (let i = 0; i < n0; i += 1) { const k = idx[i]; if (k >= 0 && bits[k]) flag[i] |= bits[k]; }
+    }
+  }
   // the ground's own colours: the common ones out in the open
   const ground = new Uint8Array(pal.length);
   if (plan) {
@@ -452,8 +506,10 @@ function recolour(data, W, H, season, mapId, p, plan, seed) {
     if (k < 0) { mat[i] = M_OUT; continue; }
     if (sprite) { mat[i] = M_THING; continue; }
     const f = flag[i]; const z = zone[i];
-    if (f & F_LAVA) mat[i] = M_LAVA;
+    if (z === Z_AIR) mat[i] = M_OUT;
+    else if (f & F_LAVA) mat[i] = M_LAVA;
     else if (f & F_WATER) mat[i] = pal[k].cls === C_DARK ? M_THING : M_WATER;
+    else if (z === Z_FAR) mat[i] = M_FAR;
     else if (ground[k] && (z === Z_OPEN || (z === Z_HOUSE ? joined[i] === 1 && !(f & F_SOLID) : z !== Z_TREE || !cfg.wall) && crowd(i % W, (i / W) | 0) >= 0.5)) mat[i] = M_GROUND;
     else if (z === Z_HOUSE) mat[i] = M_HOUSE;
     else if (z === Z_PROP) mat[i] = M_PROP;
@@ -522,10 +578,11 @@ function capEdge(X, i, x, y) {
   if (a < 0) return 2;
   const q = pal[a];
   const m = mat[i]; const ma = mat[i - W];
+  if (ma === M_OUT) return 2; // the sky above it
   // on a house only its outer edge counts, not the ink between rows of tiles or thatch
   if (!sprite && m === M_HOUSE && ma === M_HOUSE && (y < 2 || mat[i - 2 * W] === M_HOUSE)) return 0;
   if (q.cls === C_DARK) return e.y - q.y > 0.06 ? 2 : 0;
-  if (!sprite && ma !== m && (ma === M_GROUND || ma === M_WATER)) return e.y > q.y - 0.12 ? 2 : 0;
+  if (!sprite && ma !== m && (ma === M_GROUND || ma === M_WATER || ma === M_FAR)) return e.y > q.y - 0.12 ? 2 : 0;
   if (!sprite && m === M_HOUSE) return 0;
   if (q.y < e.y - 0.07) {
     // a one-pixel line above (an outline): what is above it is lighter, see-through or another thing
@@ -563,6 +620,7 @@ function winter(X) {
     }
     if (m === M_LAVA) return e.c;
     if (m === M_WATER) return e.cls === C_BLUE ? fromHsl(hueTo(h, 212, 0.3), s * 0.8, l * 0.92) : chill(e.c, 0.6);
+    if (m === M_FAR) return mixc(chill(e.c, 0.6), snowPal[1], 0.5 * cfg.snow); // far hills and ranges, white all over
     if (e.cls === C_GREEN) {
       if (m === M_GROUND) return fromHsl(hueTo(h, 150, 0.45), s * 0.42, l + (0.82 - l) * 0.28);
       return fromHsl(hueTo(h, 162, 0.5), s * 0.55, l * 0.94);
@@ -625,7 +683,7 @@ function winter(X) {
     for (let y = 0; y < H; y += 1) {
       for (let x = 0; x < W; x += 1) {
         const i = y * W + x; const m = mat[i];
-        if (m === M_OUT || m === M_WATER || m === M_LAVA || m === M_GROUND || snow[i]) continue;
+        if (m === M_OUT || m === M_WATER || m === M_LAVA || m === M_GROUND || m === M_FAR || snow[i]) continue;
         if (!sprite && (flag[i] & F_PATH)) continue; // trodden paths stay clear
         const edge = capEdge(X, i, x, y);
         if (!edge) continue;
@@ -708,7 +766,7 @@ function winter(X) {
     for (let y = 0; y < H; y += 1) {
       for (let x = 0; x < W; x += 1) {
         const i = y * W + x; const m = mat[i];
-        if (m === M_OUT || m === M_WATER || m === M_LAVA) continue;
+        if (m === M_OUT || m === M_WATER || m === M_LAVA || m === M_FAR) continue;
         if (!sprite && m === M_GROUND) continue;
         const edge = capEdge(X, i, x, y);
         if (!edge || (sea && edge < 2)) continue;
@@ -797,6 +855,7 @@ function autumn(X) {
       const k = X.crown ? strength : strength * 0.45; // palms and ferns only tinge
       return k >= 0.6 ? F[t] : mixc(fromHsl(hueTo(h, 60, 0.3), s, l), F[t], k * 1.4);
     }
+    if (m === M_FAR && e.cls === C_GREEN) return fromHsl(hueTo(h, 46, (0.25 + 0.35 * p) * strength), s * 0.9, l); // far hills gone gold
     if (leaf && e.cls === C_GREEN) {
       if (m === M_GROUND) {
         // grass goes olive and golden as autumn goes on
@@ -939,13 +998,15 @@ const tintKept = new WeakMap();
  * The painted village (or the garden yard: mapId 'garden') recoloured for the season, progress
  * 0..1 through it (seasons.js seasonProgress). Returns a new canvas the same size; the same
  * source, season and progress (to the nearest fifth) give back the same canvas.
+ * o: { top: rows of the picture above the map's top edge (the land beyond it, painted along) }.
  */
-export function seasonTint(canvas, season, mapId = 'bg-meadow', progress = 0.5) {
+export function seasonTint(canvas, season, mapId = 'bg-meadow', progress = 0.5, o = {}) {
   if (!SEASON_KINDS.includes(season)) season = 'summer';
   const b = bucket(progress);
+  const top = o.top || 0;
   let per = tintKept.get(canvas);
   if (!per) { per = new Map(); tintKept.set(canvas, per); }
-  const key = `${mapId}|${season}|${b}`;
+  const key = `${mapId}|${season}|${b}|${top}`;
   const hit = per.get(key);
   if (hit) return hit;
   const W = canvas.width; const H = canvas.height;
@@ -953,7 +1014,7 @@ export function seasonTint(canvas, season, mapId = 'bg-meadow', progress = 0.5) 
   const ctx = out.getContext('2d');
   ctx.drawImage(canvas, 0, 0);
   const img = ctx.getImageData(0, 0, W, H);
-  recolour(img.data, W, H, season, mapId, b, planFor(mapId, W, H), 0);
+  recolour(img.data, W, H, season, mapId, b, planFor(mapId, W, H, top), 0);
   ctx.putImageData(img, 0, 0);
   if (per.size > 10) per.delete(per.keys().next().value);
   per.set(key, out);

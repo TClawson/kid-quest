@@ -15,7 +15,7 @@ import { drawVillager, VILLAGER_KINDS, villagerGrid, headRows, bowlCanvas, BOWL_
 import { paintVillage } from './villageprops.js';
 import { domeB, domeKind } from './villageplot.js';
 import { SHIELDS } from './gardenart.js';
-import { villageLayout } from './villagemaps.js';
+import { villageLayout, BEYOND } from './villagemaps.js';
 import { MAP_THEMES } from './maparts.js';
 import { startMapLife } from './maplife.js';
 import { mountBloom, bloomHint } from './villagebloom.js';
@@ -559,8 +559,7 @@ function riverFalls(L) {
 
 const CELL = 8;
 const SPEED = 100; // village pixels a second
-const FRINGE = 96; // village pixels of border drawn over the top edge
-const FRINGE_BAND = 32; // the village's top rows that are drawn again there
+const FRINGE = BEYOND; // village pixels of the land beyond the top edge, painted along with the village
 const inRect = (x, y, [rx, ry, rw, rh], pad = 0) => x > rx - pad && x < rx + rw + pad && y > ry - pad && y < ry + rh + pad;
 
 /**
@@ -867,6 +866,9 @@ function spriteUrl(kind, happy) {
 
 // The painted land is kept for the next redraw; the season is part of the key, and the
 // season's tint is done here, once per paint (never per frame).
+// The land is painted FRINGE rows taller than the village: the rows above its top edge are the
+// land beyond it (more forest, the sky, the moat...), painted and tinted as one picture so
+// nothing is cut at the edge, then kept apart (beyond) to show where the view goes past the top.
 let landCache = { key: '', canvas: null };
 function land(L, color, areas = [], se = null) {
   const key = `${L.id}|${color}|${areas.map((a) => `${a.side}:${a.kind}`).join(',')}|${se ? `${se.season}${Math.round(se.progress * 20)}` : ''}`;
@@ -874,11 +876,14 @@ function land(L, color, areas = [], se = null) {
     // a map that paints its own seasons (the fjord) is told the season; the others are tinted
     const own = L.ownSeasons && se;
     // noted as it is painted (nightfx.js): where the windows, roofs and doors went, for the night and December
-    const { result: base, cells } = nightProbe(() => paintVillage(document.createElement('canvas'), L, { homeRoof: color, areas, ...(own ? { season: se.season, progress: se.progress } : {}) }));
+    const { result: tall, cells } = nightProbe(() => paintVillage(document.createElement('canvas'), L, { homeRoof: color, areas, above: FRINGE, ...(own ? { season: se.season, progress: se.progress } : {}) }));
     // the dome over the kid's garden on the maps where the garden needs one (villageplot.js)
     const dome = L.plot && domeKind(L.id, SHIELDS[L.id]);
-    if (dome) domeB(painter(base.getContext('2d')), L.plot, dome);
-    landCache = { key, canvas: se && !own ? tintLand(base, se, L.id) : base, base, probe: { cells } };
+    if (dome) { const tc = tall.getContext('2d'); tc.save(); tc.translate(0, FRINGE); domeB(painter(tc), L.plot, dome); tc.restore(); }
+    const cut = (src, y, h) => { const c = document.createElement('canvas'); c.width = L.W; c.height = h; c.getContext('2d').drawImage(src, 0, -y); return c; };
+    const shown = se && !own ? tintLand(tall, se, L.id, FRINGE) : tall;
+    const base = cut(tall, FRINGE, L.H);
+    landCache = { key, canvas: shown === tall ? base : cut(shown, FRINGE, L.H), base, beyond: cut(shown, 0, FRINGE), probe: { cells } };
   }
   return landCache.canvas;
 }
@@ -927,26 +932,15 @@ function mount(section, handlers) {
   const dressed = dressLand(L, landCache, { today: data.today, snow: se.season === 'winter' });
   se.night = dressed.night;
   canvas.getContext('2d').drawImage(dressed.land, 0, 0);
-  // over the top edge (where the view goes past it on a phone, to bring the house's name out from
-  // under the HUD), the map's own border carries on: its top rows again, drawn once
+  // over the top edge (where the view goes past it, to bring the house's name out from under the
+  // HUD) the land carries on: the strip painted along with it (land() above), in the night's
+  // colors when it is dark
   const fringe = document.createElement('canvas');
   fringe.className = 'v-fringe';
   fringe.setAttribute('aria-hidden', 'true');
   fringe.width = W; fringe.height = FRINGE;
   fringe.style.cssText = `top:${-FRINGE}px;width:${W}px;height:${FRINGE}px`;
-  const fc = fringe.getContext('2d');
-  // a house whose roof (or chimney, or spire) reaches into those rows is left out: its columns are
-  // filled from the border beside it, so the copy is only the trees, the wall, the stars...
-  const roofs = [L.home, ...L.houses].filter((h) => h.y - 40 < FRINGE_BAND).map((h) => [Math.max(0, h.x - 8), Math.min(W, h.x + h.w + 8)]);
-  const clear = (a, b) => a >= 0 && b <= W && roofs.every(([ra, rb]) => b <= ra || a >= rb);
-  for (let y = FRINGE - FRINGE_BAND; y > -FRINGE_BAND; y -= FRINGE_BAND) {
-    fc.drawImage(canvas, 0, 0, W, FRINGE_BAND, 0, y, W, FRINGE_BAND);
-    for (const [a, b] of roofs) {
-      const w = b - a;
-      const from = [a - w, b, a - 2 * w, b + w].find((x) => clear(x, x + w));
-      if (from !== undefined) fc.drawImage(canvas, from, 0, w, FRINGE_BAND, a, y, w, FRINGE_BAND);
-    }
-  }
+  if (dressed.beyond) fringe.getContext('2d').drawImage(dressed.beyond, 0, 0);
   canvas.after(fringe);
   dressed.mount(section, world, { xmas: handlers.xmas }); // handlers.xmas: Santa and the advent house (advent-ui.js)
   const paintSprite = (el, kind, happy) => {

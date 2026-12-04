@@ -2,7 +2,8 @@
 // and the pages that show them (the village, the backyard).
 //
 //   seasonNow(day)        -> { season, progress, tried } for a day, honouring a parent's try-out
-//   tintLand(canvas, se, mapId)  a painted background recoloured for the season (once per paint)
+//   tintLand(canvas, se, mapId, top)  a painted background recoloured for the season (once per paint);
+//                         top: rows of it above the map's top edge (the village's land beyond the edge)
 //   spriteFor(canvas, se, mapId) a standing sprite or layer recoloured (cached by seasonfx.js)
 //   mountWeather(host, opts)     one overlay canvas with the season's weather, one cheap loop (30 frames a second at most, paused while the page is hidden)
 //
@@ -19,7 +20,7 @@ export function seasonNow(day) {
   return { season, tried, progress: tried ? 0.5 : seasonProgress(key) };
 }
 
-export const tintLand = (canvas, se, mapId) => (se.season === 'summer' ? canvas : seasonTint(canvas, se.season, mapId, se.progress));
+export const tintLand = (canvas, se, mapId, top = 0) => (se.season === 'summer' ? canvas : seasonTint(canvas, se.season, mapId, se.progress, { top }));
 export const spriteFor = (canvas, se, mapId) => (se.season === 'summer' ? canvas : seasonSprite(canvas, se.season, se.progress, mapId));
 
 const TICK_MS = 1000 / 30; // weather does not need more than 30 frames a second

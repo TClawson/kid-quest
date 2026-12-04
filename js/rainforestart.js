@@ -10,7 +10,7 @@
 // One canvas pixel per village pixel, painted into one ImageData and shown with a single
 // putImageData. villageprops.js calls paintRainforest() for 'bg-rainforest' only.
 
-import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, stones, pathField, pixelBuffer, clamp, line, roundRect } from './pixelkit.js';
+import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, stones, pathField, landBuffer, clamp, line, roundRect } from './pixelkit.js';
 import { PB, propB, groundShadow, laundryB } from './meadowart.js';
 import { sel, tg } from './castleart.js';
 
@@ -39,8 +39,10 @@ const FLOWERS = [['#c8203a', '#ff5a6a', '#ffd23f'], ['#d0408a', '#ff8ac0', '#fff
 
 // ---------- the jungle floor ----------
 
-function groundR(px, L, seed) {
+function groundR(px, L, seed, up = 0) {
   const { W, H } = L;
+  // (beyond the top edge: the forest floor in the jungle's deep shade)
+  for (let y = -up; y < 0; y += 1) for (let x = 0; x < W; x += 1) px(x, y, bayer(x, y) < 0.3 + vnoise(x, y, 9, seed + 7) * 0.4 ? F[2] : F[1]);
   for (let y = 0; y < H; y += 1) {
     for (let x = 0; x < W; x += 1) {
       const t = (bayer(x, y) - 0.5) * 0.18;
@@ -126,8 +128,12 @@ function shaftsR(px, L, seed) {
 
 // ---------- the dense jungle round the edge ----------
 
-/** A wall of jungle round the village: round leafy clumps (the front ones over the back ones), flowers, and its shadow on the floor. */
-function jungleR(px, L, seed, skip) {
+/**
+ * A wall of jungle round the village: round leafy clumps (the front ones over the back ones), flowers, and its shadow on the floor.
+ * up: paint only the jungle beyond the top edge (rows -up to -1) instead: the same clumps carried on,
+ * clumps over the falls and the river too where they sit wholly above the edge, deeper in shade the further back.
+ */
+function jungleR(px, L, seed, skip, up = 0) {
   const { W, H } = L; const C = 12;
   const cells = new Map();
   const cell = (i, j) => {
@@ -135,14 +141,23 @@ function jungleR(px, L, seed, skip) {
     if (cells.has(k)) return cells.get(k);
     const cx = i * C + 6 + (h2(i, j, seed) - 0.5) * 7; const cy = j * C + 6 + (h2(j, i, seed + 1) - 0.5) * 7;
     const e = Math.min(cx, cy, W - cx, H - cy);
+    const r = 8 + h2(i, j, seed + 2) * 5.5;
     let v = null;
-    if (e < 18 + h2(i, j, seed + 3) * 13 && !skip(cx, cy)) v = { cx, cy, r: 8 + h2(i, j, seed + 2) * 5.5, P: CANOPY[Math.floor(h2(i, j, seed + 4) * 3.6) % 4], deep: e < 8 };
+    if (e < 18 + h2(i, j, seed + 3) * 13 && (!skip(cx, cy) || (up && cy + r < -0.5))) v = { cx, cy, r, P: CANOPY[Math.floor(h2(i, j, seed + 4) * 3.6) % 4], deep: e < 8 };
     cells.set(k, v);
     return v;
   };
   const mask = new Uint8Array(W * H);
   const top = new Map();
-  for (let y = 0; y < H; y += 1) {
+  const far = new Map();
+  const shade = (c, cy) => {
+    const t = Math.min(4, Math.floor(-cy / 20));
+    if (t <= 0) return c;
+    const k = c + t;
+    if (!far.has(k)) far.set(k, mix(c, '#0c2a2a', t * 0.11));
+    return far.get(k);
+  };
+  for (let y = up ? -up : 0; y < (up ? 0 : H); y += 1) {
     const band = y < 52 || y > H - 52;
     for (let x = 0; x < W; x += 1) {
       if (!band && x === 52) x = W - 52;
@@ -158,7 +173,7 @@ function jungleR(px, L, seed, skip) {
         }
       }
       if (!best) continue;
-      mask[y * W + x] = 1;
+      if (y >= 0) mask[y * W + x] = 1;
       top.set(y * W + x, best);
       const dx = (x + 0.5 - best.cx) / best.r; const dy = (y + 0.5 - best.cy) / best.r;
       const l = -(dx * 0.6 + dy * 0.8);
@@ -168,8 +183,20 @@ function jungleR(px, L, seed, skip) {
       else if (hk > 0.93) i += 1;
       if (best.deep) i -= 1;
       if (bd > best.r - 1.2) i = l > 0.35 ? 4 : 1;
-      px(x, y, best.P[clamp(i, 1, 7)]);
+      px(x, y, y < 0 ? shade(best.P[clamp(i, 1, 7)], best.cy) : best.P[clamp(i, 1, 7)]);
     }
+  }
+  if (up) {
+    // a few flowers in the jungle beyond the edge, and that is all of it
+    const rnd2 = rng(seed + 19);
+    for (let n = 0; n < up * 0.5; n += 1) {
+      const x = Math.floor(rnd2() * W); const y = -2 - Math.floor(rnd2() * (up - 3)); const c = FLOWERS[Math.floor(rnd2() * FLOWERS.length)];
+      const t = top.get(y * W + x);
+      if (!t || top.get(y * W + x - 1) !== t || top.get(y * W + x + 1) !== t || (x + 0.5 - t.cx) + (y + 0.5 - t.cy) > 2) continue;
+      const q = (k) => shade(k, t.cy);
+      px(x - 1, y, q(c[0])); px(x + 1, y, q(c[0])); px(x, y - 1, q(c[1])); px(x, y + 1, q(c[0])); px(x, y, q(c[2])); px(x + 1, y + 1, q(t.P[1]));
+    }
+    return null;
   }
   const on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && mask[y * W + x];
   for (let y = 0; y < H; y += 1) {
@@ -495,7 +522,7 @@ function riverEdgeR(px, L, depth, seed, clear) {
 }
 
 /** The mossy cliff at the top of the village with the river pouring over it, a plunge pool and mist (maplife.js animates the water). */
-function fallsR(px, f, seed) {
+function fallsR(px, f, seed, up = 0) {
   const [c0, c1] = f.cliff; const base = f.base; const cx = (f.x0 + f.x1) / 2;
   const spread = (y) => Math.round(clamp((y - f.lip) / (base - f.lip), 0, 1) * 2);
   const wl = (y) => f.x0 - 1 - spread(y); const wr = (y) => f.x1 + 1 + spread(y);
@@ -556,12 +583,13 @@ function fallsR(px, f, seed) {
       clumpInto(b, x + (h2(k, 1, seed) - 0.5) * 3, 1 + h2(k, 2, seed) * 4, 6.5 + h2(k, 3, seed) * 3, CANOPY[k % 3], seed + 20 + k);
       k += 1;
     }
+    if (up) clumpInto(b, cx + 0.5, -7.5, 6.5, CANOPY[0], seed + 32); // (beyond the top edge: the leaves the water comes out from under)
     clumpInto(b, f.x0 - 5, -2, 6, RB.teal, seed + 30); clumpInto(b, f.x1 + 6, -2, 6, RB.lime, seed + 31);
     // ferns and flowers growing out of the rock
     const fern = (x, y, dir) => { for (let q = 0; q < 7; q += 1) { b.set(x + dir * q, y - Math.round(Math.sin((q / 6) * Math.PI) * 2), RB.lime[4 + (q % 2)], tg('leaf', RB.lime[3])); if (q % 2) b.set(x + dir * q, y + 1 - Math.round(Math.sin((q / 6) * Math.PI) * 2), RB.lime[3], tg('leaf', RB.lime[3])); } };
     fern(c0 - 4, 26, -1); fern(c0 + 10, 40, 1); fern(c1 - 8, 32, 1); fern(c1 + 3, 18, 1); fern(f.x0 - 9, 24, -1); fern(f.x1 + 7, 40, 1);
     [[c0 + 6, 16, 0], [c1 - 10, 24, 1], [f.x0 - 13, 36, 4], [f.x1 + 14, 14, 3], [c0 + 20, 30, 2]].forEach(([x, y, q]) => grid((xx, yy, c) => b.set(xx, yy, c, tg('fl', FLOWERS[q][0])), x - 1, y - 1, ['.a.', 'aYa', '.a.'], { a: FLOWERS[q][1], Y: FLOWERS[q][2] }));
-  }, { outline: sel, pad: 2 });
+  }, { outline: sel, pad: up ? 16 : 2 }); // (room above the edge for the clumps on the cliff's top, when the land beyond is painted too)
   // foam where the water lands
   for (const [fx, fy, rx, ry] of [[cx, base + 1, 9, 2.6], [cx - 7, base + 3, 5, 2.2], [cx + 7, base + 3, 5, 2.2], [cx - 14, base + 5, 3, 1.5], [cx + 14, base + 5, 3, 1.5], [cx, base + 6, 4, 1.6]]) {
     for (let y = Math.floor(fy - ry); y <= fy + ry; y += 1) for (let x = Math.floor(fx - rx); x <= fx + rx; x += 1) {
@@ -1190,10 +1218,11 @@ export function morphoR(px, X, Y) {
 
 /** Paints the rainforest village (see villageprops.js paintVillage). */
 export function paintRainforest(canvas, L, opts = {}, lib = {}) {
+  const up = opts.above || 0; // rows of the land beyond the top edge, painted along with it (pixelkit.js landBuffer)
   canvas.width = L.W;
-  canvas.height = L.H;
+  canvas.height = L.H + up;
   const ctx = canvas.getContext('2d');
-  const out = pixelBuffer(L.W, L.H);
+  const out = landBuffer(L.W, L.H, up);
   const { px } = out;
   const seed = L.seed || 7703;
   const PROPS = lib.PROPS || {};
@@ -1205,7 +1234,7 @@ export function paintRainforest(canvas, L, opts = {}, lib = {}) {
   const inLandmark = (x, y) => lm && lm.w && x > lm.x - 4 && x < lm.x + lm.w + 4 && y > lm.y && y < lm.y + lm.h;
   const atFalls = (x, y, pad = 0) => f && y < f.base + 10 + pad && x > f.cliff[0] - 14 - pad && x < f.cliff[1] + 14 + pad;
 
-  groundR(px, L, seed);
+  groundR(px, L, seed, up);
   const busy = (x, y) => L.blocked(x, y, 4) || L.onPath(x, y, 9) || L.inWater(x, y, 8) || inArea(x, y, 8) || inLandmark(x, y) || atFalls(x, y);
   scatterR(px, L, seed + 1, busy, L.scatter?.colors || ['#ff6b6b', '#ffd43b', '#f783ac', '#ff922b']);
   pathsR(px, L, seed + 2);
@@ -1218,10 +1247,12 @@ export function paintRainforest(canvas, L, opts = {}, lib = {}) {
     else if (a.kind === 'hockey') mossRinkR(px, a, seed + 70 + i);
     else mudClearingR(px, a, a.kind, seed + 70 + i);
   });
-  if (f) fallsR(px, f, seed + 80);
+  const noJungle = (x, y) => atFalls(x, y, 2) || riverF(x, y).d < 22;
+  if (up) jungleR(px, L, seed + 100, noJungle, up); // the jungle beyond the top edge, behind the cliff's own leaves
+  if (f) fallsR(px, f, seed + 80, up);
   L.crossings.forEach((c) => ropeBridgeR(px, c));
   shaftsR(px, L, seed + 90);
-  jungleR(px, L, seed + 100, (x, y) => atFalls(x, y, 2) || riverF(x, y).d < 22);
+  jungleR(px, L, seed + 100, noJungle);
 
   // big leaves and vines over the floor from the jungle's edge, where nothing important stands
   const spots = [...L.slots.morning, ...L.slots.afternoon, L.shop, L.chest, L.start, lm?.stand].filter(Boolean);

@@ -10,7 +10,7 @@
 // a single putImageData. villageprops.js calls paintOcean() for the ocean map; every other map
 // keeps its own painter.
 
-import { ramp, mix, rng, h2, vnoise, bayer, grid, inEll, pixelBuffer, pathField, clamp, oval, grow, inRound } from './pixelkit.js';
+import { ramp, mix, rng, h2, vnoise, bayer, grid, inEll, landBuffer, deepPx, pathField, clamp, oval, grow, inRound } from './pixelkit.js';
 import { propB, groundShadow, laundryB } from './meadowart.js';
 
 // ---------- the palette ----------
@@ -38,9 +38,9 @@ const KP = OB.kelp; const BR = OB.brass; const GW = OB.glow; const INK = OB.ink;
  * the bright net of caustic light, still shafts of light slanting down from the surface, a few
  * darker grains, and the floor dimming towards the kelp at the edges.
  */
-function floorB(px, L, seed) {
+function floorB(px, L, seed, top = 0) {
   const { W, H } = L;
-  for (let y = 0; y < H; y += 1) {
+  for (let y = top; y < H; y += 1) {
     for (let x = 0; x < W; x += 1) {
       const b = bayer(x, y);
       const n = vnoise(x, y, 34, seed) * 0.75 + vnoise(x, y, 10, seed + 1) * 0.25;
@@ -68,6 +68,8 @@ function floorB(px, L, seed) {
       // dimmer towards the edges, under the kelp
       const e = Math.min(x, y, W - 1 - x, H - 1 - y);
       if (e < 22) { const d = e + (vnoise(x, y, 9, seed + 9) - 0.5) * 7; if (d < 16 && b < (16 - d) / 11) c = d < 7 ? SF[2] : SF[3]; }
+      // beyond the top edge the floor falls away into deeper, darker water
+      if (y < 0) { const far = -y + (vnoise(x, y, 12, seed + 21) - 0.5) * 18; if (far > 58) c = b < (far - 58) / 34 ? SF[0] : SF[1]; else if (far > 16) c = b < (far - 16) / 42 ? SF[1] : SF[2]; }
       px(x, y, c);
     }
   }
@@ -738,16 +740,17 @@ export function seaventB(px, X, Y) {
  * files don't import each other).
  */
 export function paintOcean(canvas, L, opts = {}, lib = {}) {
+  const up = opts.above || 0; // rows of the land beyond the top edge, painted along with it (pixelkit.js landBuffer)
   canvas.width = L.W;
-  canvas.height = L.H;
+  canvas.height = L.H + up;
   const ctx = canvas.getContext('2d');
-  const out = pixelBuffer(L.W, L.H);
+  const out = landBuffer(L.W, L.H, up);
   const { px } = out;
   const seed = L.seed || 3307;
   const PROPS = lib.PROPS || {};
   const depth = lib.waterDepth;
 
-  floorB(px, L, seed);
+  floorB(px, L, seed, -up);
   L.water.forEach((wa) => canyonB(px, L, wa, depth, seed + 60));
   pathsB(px, L, seed + 2);
   L.plazas.forEach(([x, y, r], i) => plazaB(px, x, y, r, seed + 40 + i));
@@ -772,6 +775,8 @@ export function paintOcean(canvas, L, opts = {}, lib = {}) {
     { y: home.y + home.h, draw: () => domeB(px, home.x, home.y, home.w, home.h, { home: true, glass: opts.homeRoof || '#e03131', door: opts.homeRoof || '#e03131', seed: 11 }) },
     ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => domeB(px, hs.x, hs.y, hs.w, hs.h, { glass: hs.roof, sign: hs.sign, ...looks[i % looks.length] }) })),
     ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => draw(p) })),
+    // beyond the top edge: the kelp forest and the coral go on into the deep, dimmer row by row
+    ...(up ? L.beyond : []).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => { const q = deepPx(px, '#143258', Math.min(0.6, 0.08 + p.row * 0.1)); if (p.kind === 'kelp') kelpB(q, p.x, p.y); else coralB(q, p.x, p.y, p.c); } })),
   ].sort((a, b) => a.y - b.y);
   things.forEach((t) => t.draw());
   out.put(ctx);
