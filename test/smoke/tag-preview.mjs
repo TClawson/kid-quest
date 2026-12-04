@@ -31,10 +31,11 @@ function bot(g) {
 function make(parent, { map, visitor = 'bear', name = 'Max', S = 4, W = 213, H = 133, seed = 3 }) {
   const stage = document.createElement('div'); stage.className = 'stage';
   stage.style.width = W * S + 'px'; stage.style.height = H * S + 'px';
-  const f = document.createElement('canvas'); f.width = W; f.height = H; f.style.width = W * S + 'px'; f.style.height = H * S + 'px';
+  const g = new Play({ W, H, kind: 'tag', seed, map, kid: { buddy: BUDDY.fox, name: 'Sam', gear: { shoes: 1 } }, visitor: { buddy: BUDDY[visitor], name, gear: {} } });
+  // (the field is painted in fine pixels: g.Z of them to a game pixel)
+  const f = document.createElement('canvas'); f.width = W * g.Z; f.height = H * g.Z; f.style.width = W * S + 'px'; f.style.height = H * S + 'px';
   const h = document.createElement('canvas'); h.width = W * S; h.height = H * S;
   stage.append(f, h); parent.append(stage);
-  const g = new Play({ W, H, kind: 'tag', seed, map, kid: { buddy: BUDDY.fox, name: 'Sam', gear: { shoes: 1 } }, visitor: { buddy: BUDDY[visitor], name, gear: {} } });
   const draw = () => { g.draw(f.getContext('2d')); g.drawHud(h.getContext('2d'), S); };
   return { g, draw };
 }

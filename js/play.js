@@ -30,7 +30,8 @@ import { ballCells, SPRITE_Y } from './avatar.js';
 import { clamp } from './pixelkit.js';
 import { addPop } from './meter.js';
 import { TagFun, personalityFor, MAP_TRICKS, trickFor } from './tagfun.js';
-import { paintBackdrop, paintGround, fieldLook, mapBallCells, shadeFor } from './fieldlooks.js';
+import { fieldLook, mapBallCells, shadeFor } from './fieldlooks.js';
+import { FZ, paintBack, drawSky, drawFront, drawFrontLoop, easeCam, paintGround, oval } from './fieldart.js';
 import { SOCCER_TWISTS, twistFor } from './mapplay.js';
 import { FanWatch } from './fans.js';
 
@@ -80,6 +81,7 @@ export const GAME_NAMES = { soccer: 'Keepy-uppy', tag: 'Tag', hockey: 'Hockey', 
 // on while it scrolls: the buddies ride along with the screen, and the new
 // level's obstacles slide in from the right (and bump anyone in their way). Level n has n obstacles; from level 4 on, n - 3 of them move.
 const LEVEL_HOLD = 10;
+const TAG_SCREENS = 6; // how many levels' worth of far land is painted (after that it comes back mirrored)
 const LEVEL_SCROLL = 2.5;
 const MAX_OBSTACLES = 7;
 
@@ -281,6 +283,7 @@ export class Play {
       // the map's critters come to watch (fans.js)
       this.fans = new FanWatch({ map: this.map, r: this.r, dry: opts.fanDry || 0, onFan: opts.onFan, onSeen: opts.onFanSeen });
     }
+    this.Z = FZ; // the field is painted in fine pixels: the canvas is W * Z by H * Z (js/fieldart.js)
     this.field = this.paintField();
     if (this.kind === 'soccer') {
       this.tier = Math.max(this.kid.gear.soccer || 0, this.vis.gear.soccer || 0, 1);
@@ -761,59 +764,59 @@ export class Play {
   }
 
   // ---------- drawing ----------
+  /**
+   * Tag's field, in fine pixels: the kid's map's own ground, which joins itself left to right
+   * (the field scrolls on, level after level), and behind it what stands along its far edge
+   * (this.back: TAG_SCREENS levels of it, then the same again mirrored).
+   */
   paintField() {
     if (this.kind === 'soccer') return this.paintPitch();
-    const c = canvas(this.W, this.H); const x = c.getContext('2d');
-    const r = rng(7);
-    // tag is played on the kid's map's own ground (grass, sand, the moon, snow...)
-    const look = this.kind === 'tag' ? MAP_TRICKS[this.map] : MAP_TRICKS['bg-meadow'];
-    const [c0, c1, speck] = look.field;
-    for (let i = 0; i * 16 < this.W; i += 1) {
-      x.fillStyle = look.stripes ? look.stripes[i % look.stripes.length] : i % 2 ? c0 : c1;
-      x.fillRect(i * 16, 0, 16, this.H);
-    }
-    x.fillStyle = speck;
-    for (let i = 0; i < (this.W * this.H) / (this.map === 'bg-galaxy' && this.kind === 'tag' ? 400 : 90); i += 1) {
-      const gx = Math.floor(r() * this.W); const gy = Math.floor(r() * this.H);
-      x.fillRect(gx, gy, 1, 1); x.fillRect(gx + 1, gy - 1, 1, 1);
-    }
-    x.fillStyle = (this.kind === 'tag' && look.line) || '#f1f3f5';
-    const b = { x0: 4, y0: this.top + 6, x1: this.W - 5, y1: this.H - 2 };
-    if (this.kind !== 'tag') { x.fillRect(b.x0, b.y0, b.x1 - b.x0, 1); x.fillRect(b.x0, b.y1, b.x1 - b.x0 + 1, 1); } else x.fillRect(0, b.y1, this.W, 1);
-    if (this.kind !== 'tag') { x.fillRect(b.x0, b.y0, 1, b.y1 - b.y0); x.fillRect(b.x1, b.y0, 1, b.y1 - b.y0); } else x.fillRect(0, b.y0, this.W, 1);
-    if (this.kind === 'soccer') {
-      const cx = Math.round(this.W / 2); const cy = Math.round((b.y0 + b.y1) / 2);
-      x.fillRect(cx, b.y0, 1, b.y1 - b.y0);
-      for (let a = 0; a < 64; a += 1) x.fillRect(Math.round(cx + Math.cos((a / 64) * Math.PI * 2) * 16), Math.round(cy + Math.sin((a / 64) * Math.PI * 2) * 10), 1, 1);
-    }
+    const Z = this.Z; const c = canvas(this.W * Z, this.H * Z); const x = c.getContext('2d');
+    const back = this.top + 4;
+    this.back = paintBack(this.map, { W: this.W, wide: this.W * TAG_SCREENS, h: back, loop: true });
+    x.drawImage(paintGround(this.map, this.W, this.H - back, { loop: true, calm: true }), 0, back * Z);
+    x.fillStyle = MAP_TRICKS[this.map].line || '#f1f3f5';
+    x.fillRect(0, (this.top + 6) * Z, c.width, Z); x.fillRect(0, (this.H - 2) * Z, c.width, Z);
     return c;
   }
 
-  /** Keepy-uppy's field: the kid's map's own ground, with its backdrop along the top. */
+  /**
+   * Keepy-uppy's field, in fine pixels: the kid's map's own ground, and along the top what
+   * stands behind it (this.back: its sky moves, so it is drawn each frame under the field).
+   */
   paintPitch() {
-    const c = canvas(this.W, this.H); const x = c.getContext('2d');
+    const Z = this.Z; const c = canvas(this.W * Z, this.H * Z); const x = c.getContext('2d');
     const look = fieldLook(this.map);
     const back = this.top + 4;
-    paintGround(x, this.map, 0, back, this.W, this.H - back);
-    paintBackdrop(x, this.map, this.W, back);
-    x.fillStyle = look.line;
+    this.back = paintBack(this.map, { W: this.W, h: back });
+    x.drawImage(paintGround(this.map, this.W, this.H - back), 0, back * Z);
+    x.drawImage(this.back.front, 0, 0);
     const b = { x0: 4, y0: this.top + 6, x1: this.W - 5, y1: this.H - 2 };
+    const cx = Math.round(this.W / 2); const cy = Math.round((b.y0 + b.y1) / 2);
+    x.save(); x.scale(Z, Z);
+    x.fillStyle = look.line;
     x.fillRect(b.x0, b.y0, b.x1 - b.x0, 1); x.fillRect(b.x0, b.y1, b.x1 - b.x0 + 1, 1);
     x.fillRect(b.x0, b.y0, 1, b.y1 - b.y0); x.fillRect(b.x1, b.y0, 1, b.y1 - b.y0);
-    const cx = Math.round(this.W / 2); const cy = Math.round((b.y0 + b.y1) / 2);
     x.fillRect(cx, b.y0, 1, b.y1 - b.y0);
-    for (let a = 0; a < 64; a += 1) x.fillRect(Math.round(cx + Math.cos((a / 64) * Math.PI * 2) * 16), Math.round(cy + Math.sin((a / 64) * Math.PI * 2) * 10), 1, 1);
+    x.restore();
+    oval(x, cx * Z + 1, cy * Z + 1, 16 * Z, 10 * Z, look.line);
     return c;
   }
 
-  /** Draws the field, buddies and ball on a W x H canvas. */
+  /** Draws the field, buddies and ball on a canvas of W x H game pixels, Z fine pixels each. */
   draw(ctx) {
     ctx.imageSmoothingEnabled = false;
-    const cam = Math.round(this.camX || 0);
-    const off = ((cam % this.W) + this.W) % this.W;
-    ctx.drawImage(this.field, -off, 0);
-    if (off) ctx.drawImage(this.field, this.W - off, 0);
+    const Z = this.Z; const cam = Math.round((this.camX || 0) * Z) / Z;
+    if (this.kind === 'soccer') { drawSky(ctx, this.back, this.t); ctx.drawImage(this.field, 0, 0); drawFront(ctx, this.back, this.t); } else {
+      // tag: the sky follows a little, the ground comes round again, the far edge goes on
+      drawSky(ctx, this.back, this.t, easeCam(cam, this.back.reach));
+      const P = this.field.width; const off = (((cam * Z) % P) + P) % P;
+      ctx.drawImage(this.field, -off, 0);
+      if (off) ctx.drawImage(this.field, P - off, 0);
+      drawFrontLoop(ctx, this.back, this.t, cam);
+    }
     ctx.save();
+    ctx.scale(Z, Z);
     ctx.translate(-cam, 0);
     this.fun?.drawUnder(ctx);
     const things = [this.kid, this.vis].map((p) => ({ y: p.y, draw: () => (this.fun ? this.fun.drawPlayer(ctx, p) : p.draw(ctx)) }));

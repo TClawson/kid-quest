@@ -52,18 +52,20 @@ export const POWERUPS = ['mushroom', 'snow', 'bush'];
 export const POWER = { first: 2.5, gap: [5, 7], life: 7, zoom: 4, zoomBy: 1.45, freezeKid: 2, freezeVis: 1.4, hide: 5, reach: 8 };
 
 // ---------- map tricks ----------
+// (line: the color of the field's two lines, where white would not show. The ground itself is
+// the map's own, the same as in the ball games: js/fieldlooks.js, js/fieldart.js.)
 export const MAP_TRICKS = {
-  'bg-meadow': { name: 'Mud puddles', tip: 'Mud puddles slow you down!', field: ['#5fbf5a', '#69c964', '#4fa84b'] },
-  'bg-sunset': { name: 'Waves', tip: 'Waves wash in. Stay dry to run fast!', field: ['#f2d49b', '#ecca8a', '#d9b26f'] },
-  'bg-ocean': { name: 'Sea currents', tip: 'Currents carry you along!', field: ['#4fb3c8', '#47a8bd', '#3c8fa3'] },
-  'bg-space': { name: 'Low gravity', tip: 'Low gravity: floaty, bouncy running!', field: ['#9aa0ad', '#a3a9b5', '#7d8391'] },
-  'bg-castle': { name: 'Magic doors', tip: 'Run into a magic door to pop out of its twin!', field: ['#b8b2a6', '#c2bcb0', '#8f897e'] },
-  'bg-volcano': { name: 'Lava vents', tip: 'Lava vents glow, then blow. Keep clear!', field: ['#5a4a48', '#62514f', '#3e3230'] },
-  'bg-rainforest': { name: 'Lily pads', tip: 'Ponds are slow, but lily pads bounce you across!', field: ['#3f9a4a', '#47a352', '#2f7d38'] },
-  'bg-fjord': { name: 'Slippery ice', tip: 'Ice is slippery: you slide!', field: ['#e9f1f7', '#f1f6fa', '#c9d8e4'], line: '#9fb8cc' },
-  'bg-west': { name: 'Cactus patches', tip: 'Prickly cactus patches slow you down. Ouch!', field: ['#dcae74', '#d6a66a', '#a8703e'], line: '#b8643a' },
-  'bg-rainbow': { name: 'Rainbow strips', tip: 'Rainbow strips make you zoom!', field: ['#c3f0ca', '#d7f5dc', '#a5e3b0'], stripes: ['#ffd6e0', '#ffe8cc', '#fff3bf', '#d3f9d8', '#d0ebff', '#e5dbff'] },
-  'bg-galaxy': { name: 'Gravity well', tip: 'The gravity well pulls you in and flings you out!', field: ['#3b2a6b', '#43307a', '#ffd43b'], line: '#9775fa' },
+  'bg-meadow': { name: 'Mud puddles', tip: 'Mud puddles slow you down!' },
+  'bg-sunset': { name: 'Waves', tip: 'Waves wash in. Stay dry to run fast!' },
+  'bg-ocean': { name: 'Sea currents', tip: 'Currents carry you along!' },
+  'bg-space': { name: 'Low gravity', tip: 'Low gravity: floaty, bouncy running!' },
+  'bg-castle': { name: 'Magic doors', tip: 'Run into a magic door to pop out of its twin!' },
+  'bg-volcano': { name: 'Lava vents', tip: 'Lava vents glow, then blow. Keep clear!' },
+  'bg-rainforest': { name: 'Lily pads', tip: 'Ponds are slow, but lily pads bounce you across!' },
+  'bg-fjord': { name: 'Slippery ice', tip: 'Ice is slippery: you slide!', line: '#9fb8cc' },
+  'bg-west': { name: 'Cactus patches', tip: 'Prickly cactus patches slow you down. Ouch!', line: '#b8643a' },
+  'bg-rainbow': { name: 'Rainbow strips', tip: 'Rainbow strips make you zoom!' },
+  'bg-galaxy': { name: 'Gravity well', tip: 'The gravity well pulls you in and flings you out!', line: '#9775fa' },
 };
 export const trickFor = (map) => (MAP_TRICKS[map] ? map : 'bg-meadow');
 
@@ -511,7 +513,7 @@ export class TagFun {
           ctx.fillRect(Math.round(xx) + (f.drift > 0 ? 3 : 0), yy - 1, 1, 3);
         }
       } else if (f.kind === 'crater') {
-        ellipse(ctx, x, y, f.rx, f.ry, '#c1c6cf'); ellipse(ctx, x, y + 0.5, f.rx - 1, f.ry - 1, '#6d7380');
+        ellipse(ctx, x, y, f.rx, f.ry, '#c8cce4'); ellipse(ctx, x, y + 0.5, f.rx - 1, f.ry - 1, '#6a6e98');
       } else if (f.kind === 'vent') {
         const st = ventState(f, t);
         ellipse(ctx, x, y, f.rx, f.ry, '#2b1d1b');
@@ -537,10 +539,11 @@ export class TagFun {
     if (this.map === 'bg-sunset') {
       const top = b.y1 - waveAt(t) * WAVE.reach * (b.y1 - b.y0);
       if (top < b.y1 + 1) {
-        const x0 = Math.floor(b.x0 - 12); const w = Math.ceil(b.x1 - b.x0 + 24);
+        // (a pixel wider than the view each side: while the field scrolls the view lies between pixels)
+        const x0 = Math.floor(b.x0 - 13); const w = Math.ceil(b.x1 - b.x0 + 26);
         ctx.fillStyle = 'rgba(77,171,247,0.5)'; ctx.fillRect(x0, Math.round(top), w, Math.ceil(b.y1 + 4 - top));
         ctx.fillStyle = '#ffffff';
-        for (let xx = 0; xx < w; xx += 1) if ((xx + Math.floor(t * 6)) % 7 < 4) ctx.fillRect(x0 + xx, Math.round(top + Math.sin((xx + t * 20) / 4)), 1, 1);
+        for (let xx = x0; xx < x0 + w; xx += 1) if ((xx + Math.floor(t * 6)) % 7 < 4) ctx.fillRect(xx, Math.round(top + Math.sin((xx + t * 20) / 4)), 1, 1);
       }
     }
   }

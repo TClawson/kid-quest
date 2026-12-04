@@ -188,6 +188,8 @@ const SHELL = [
   'js/fishart.js',
   'js/football.js',
   'js/fieldlooks.js',
+  'js/fieldart.js',
+  'js/fieldground.js',
   'js/mapplay.js',
   'js/fans.js',
   'js/fansbook-ui.js',

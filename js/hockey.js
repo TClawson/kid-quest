@@ -22,7 +22,8 @@
 import { Player, playLook, rng, canvas, cellsCanvas, clamp, HAPPY } from './play.js';
 import { ballCells } from './avatar.js';
 import { ZONE_COLORS, needle as sweepAt, zoneAt as zoneOf, pickZone, drawMeter, addPop } from './meter.js';
-import { paintBackdrop, fieldLook, iceAt, mapBallCells, shadeFor, sprite } from './fieldlooks.js';
+import { fieldLook, mapBallCells, shadeFor, sprite } from './fieldlooks.js';
+import { FZ, paintBack, drawSky, drawFront, paintGround, paintIce, oval } from './fieldart.js';
 import { HOCKEY_TWISTS, twistFor } from './mapplay.js';
 import { FanWatch } from './fans.js';
 import { SPRITES } from './maparts.js';
@@ -93,7 +94,8 @@ function gauss(r) {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
-const mixDark = (c) => c; // the color under the rink: the rim color
+/** A lighter shade of a hex color: the top edge of a board. */
+const lighter = (hex) => { const n = parseInt(hex.slice(1), 16); const up = (v) => Math.round(v + (255 - v) * 0.35); return `rgb(${up(n >> 16)},${up((n >> 8) & 255)},${up(n & 255)})`; };
 
 export class Hockey {
   constructor(opts) {
@@ -103,6 +105,7 @@ export class Hockey {
     this.r = rng(opts.seed || 1);
     this.t = 0; this.pops = [];
     this.top = 26;
+    this.Z = FZ; // the rink is painted in fine pixels: the canvas is W * Z by H * Z (js/fieldart.js)
     this.RW = Math.round(this.W * RINK_LENGTH);
     this.rink = { x0: 5, x1: this.RW - 6, y0: this.top + 8, y1: this.H - 4 };
     const rk = this.rink;
@@ -627,55 +630,64 @@ export class Hockey {
   }
 
   // ---------- drawing ----------
+  /**
+   * The rink, in fine pixels and two screens long: the map's own ground round it, the boards,
+   * the ice. Above it stands the map's backdrop (this.back): its sky slides past slower than
+   * the rink does, so it is drawn each frame, under this picture.
+   */
   paintRink() {
-    const c = canvas(this.RW, this.H); const x = c.getContext('2d');
-    const rk = this.rink; const r = rng(5); const R = this.look.rink;
-    // the map's backdrop above the rink, two screens of it side by side
-    paintBackdrop(x, this.map, this.RW, rk.y0 - 2);
-    x.fillStyle = mixDark(R.rim); x.fillRect(0, rk.y0 - 2, this.RW, this.H - rk.y0 + 2);
-    const round = (fill, inset) => {
-      x.fillStyle = fill;
-      const x0 = rk.x0 + inset; const x1 = rk.x1 - inset; const y0 = rk.y0 + inset; const y1 = rk.y1 - inset; const rad = 10 - inset;
+    const Z = this.Z; const c = canvas(this.RW * Z, this.H * Z); const x = c.getContext('2d');
+    const rk = this.rink; const R = this.look.rink; const top = rk.y0 - 2;
+    this.back = paintBack(this.map, { W: this.W, wide: this.RW, h: top });
+    x.drawImage(paintGround(this.map, this.RW, this.H - top, { dim: 0.45, shade: 0 }), 0, top * Z);
+    x.drawImage(this.back.front, 0, 0);
+    // the rink's shape: a box with round corners, `out` fine pixels bigger than the ice all round
+    const X0 = rk.x0 * Z; const X1 = rk.x1 * Z + Z - 1; const Y0 = rk.y0 * Z; const Y1 = rk.y1 * Z + Z - 1;
+    const rows = (out) => {
+      const list = []; const x0 = X0 - out; const x1 = X1 + out; const y0 = Y0 - out; const y1 = Y1 + out; const rad = 10 * Z + out;
       for (let yy = y0; yy <= y1; yy += 1) {
-        let cut = 0;
         const dy = yy < y0 + rad ? y0 + rad - yy : yy > y1 - rad ? yy - (y1 - rad) : 0;
-        if (dy) cut = Math.round(rad - Math.sqrt(Math.max(0, rad * rad - dy * dy)));
-        x.fillRect(x0 + cut, yy, x1 - x0 - 2 * cut + 1, 1);
+        const cut = dy ? Math.round(rad - Math.sqrt(Math.max(0, rad * rad - dy * dy))) : 0;
+        list.push([x0 + cut, yy, x1 - x0 - 2 * cut + 1]);
       }
+      return list;
     };
-    round('#1b1430', -2); round(R.board, -1);
-    // the boards: candy-cane stripes, driftwood, logs, gold, stone...
-    if (R.candy) { x.fillStyle = R.boardHi; for (let i = rk.x0; i < rk.x1; i += 4) { x.fillRect(i, rk.y0 - 1, 2, 1); x.fillRect(i + 1, rk.y1 + 1, 2, 1); } }
-    round(R.ice, 0);
+    const fill = (out, col) => { x.fillStyle = col; for (const [sx, sy, w] of rows(out)) x.fillRect(sx, sy, w, 1); };
+    // the boards: an ink line, a light top edge, the board itself (candy-cane stripes, driftwood, logs, gold, stone...)
+    fill(4, '#1b1430'); fill(3, lighter(R.board)); fill(2, R.board);
+    if (R.candy) { x.fillStyle = R.boardHi; for (const [sx, sy, w] of rows(3)) for (let i = sx; i < sx + w; i += 1) if (((i + sy) >> 2) % 2 && (i < X0 || i > X1 || sy < Y0 || sy > Y1)) x.fillRect(i, sy, 1, 1); }
+    // the ice itself (mud, stars, candy swirls, marble, salt...), cut to the rink's shape
+    const ice = paintIce(this.map, this.RW, this.H);
+    for (const [sx, sy, w] of rows(0)) x.drawImage(ice, sx, sy, w, 1, sx, sy, w, 1);
+    // the far boards' shade lies along the top of the ice
+    for (const [sx, sy, w] of rows(0)) { const k = sy - Y0; if (k > 4) break; x.fillStyle = `rgba(27,20,48,${[0.3, 0.2, 0.13, 0.08, 0.04][k]})`; x.fillRect(sx, sy, w, 1); }
     // the village pond: a grassy bank with cattails, so it can't be mistaken for the frozen fjord
-    if (R.bank) for (let i = rk.x0 + 4; i < rk.x1 - 4; i += 7 + (i % 3)) {
-      for (const [yb, up] of [[rk.y0 - 2, 5], [rk.y1 + 3, 4]]) {
-        x.fillStyle = '#2b8a3e'; x.fillRect(i, yb - up, 1, up); x.fillRect(i + 2, yb - up + 2, 1, up - 2);
-        x.fillStyle = '#6e4b2a'; x.fillRect(i, yb - up - 1, 1, 2);
+    if (R.bank) for (let i = X0 + 14; i < X1 - 12; i += 20 + ((i * 7) % 34)) {
+      for (const [yb, up] of [[Y0 - 3, 9], [Y1 + 6, 12]]) for (let k = 0; k < 2 + (i % 3); k += 1) {
+        const rx = i + k * 4 + ((i + k) % 2); const tall = up - ((i + k * 5) % 5);
+        x.fillStyle = k % 2 ? '#2b8a3e' : '#37a34a'; x.fillRect(rx, yb - tall, 1, tall);
+        x.fillStyle = '#51cf66'; x.fillRect(rx - 1, yb - 3 - (k % 2), 1, 3); x.fillRect(rx + 1, yb - tall + 4, 1, 2);
+        if ((i + k) % 3) { x.fillStyle = '#6e4b2a'; x.fillRect(rx, yb - tall - 3, 2, 4); x.fillStyle = '#8a6238'; x.fillRect(rx, yb - tall - 3, 1, 3); }
       }
     }
-    // the ice itself, pixel by pixel (mud, stars, candy swirls, scuffs)
-    for (let yy = rk.y0 + 1; yy < rk.y1; yy += 1) for (let xx = rk.x0 + 1; xx < rk.x1; xx += 1) {
-      const col = iceAt(this.look, xx, yy);
-      if (col !== R.ice) { x.fillStyle = col; x.fillRect(xx, yy, 1, 1); }
-    }
-    for (let i = 0; i < (this.RW * this.H) / 50; i += 1) {
-      const gx = rk.x0 + 3 + Math.floor(r() * (rk.x1 - rk.x0 - 6)); const gy = rk.y0 + 3 + Math.floor(r() * (rk.y1 - rk.y0 - 6));
-      x.fillStyle = R.scuff; x.fillRect(gx, gy, 2, 1);
-    }
+    // what is painted on the ice shows the ice through it
+    x.save(); x.scale(Z, Z); x.globalAlpha = 0.9;
     const vline = (lx, col) => { x.fillStyle = col; x.fillRect(lx, rk.y0 + 1, 2, rk.y1 - rk.y0 - 1); };
     vline(this.cx - 1, R.line);
     vline(Math.round(this.cx - (this.cx - rk.x0) * 0.42), R.blue);
     vline(Math.round(this.cx + (rk.x1 - this.cx) * 0.42), R.blue);
     vline(this.goalL, R.line); vline(this.goalR - 1, R.line);
-    const ring = (cx, cy, rad, col) => { x.fillStyle = col; for (let a = 0; a < 80; a += 1) x.fillRect(Math.round(cx + Math.cos((a / 80) * Math.PI * 2) * rad), Math.round(cy + Math.sin((a / 80) * Math.PI * 2) * rad * 0.6), 1, 1); };
-    if (!this.tw.well) { ring(this.cx, this.cy, 15, R.blue); x.fillStyle = R.blue; x.fillRect(this.cx - 1, this.cy - 1, 3, 2); }
+    x.restore();
+    if (!this.tw.well) { oval(x, this.cx * Z + 1, this.cy * Z + 1, 15 * Z, 9 * Z, R.blue); x.fillStyle = R.blue; x.fillRect((this.cx - 1) * Z, (this.cy - 1) * Z, 3 * Z, 2 * Z); }
     // goal creases
-    x.fillStyle = R.dark ? '#5f3dc4' : '#a5d8ff';
-    for (let yy = -this.mouth; yy <= this.mouth; yy += 1) {
-      const w = Math.round(Math.sqrt(this.mouth * this.mouth - yy * yy) * 0.9);
-      x.fillRect(this.goalL + 2, this.cy + yy, w, 1); x.fillRect(this.goalR - 2 - w, this.cy + yy, w, 1);
+    x.fillStyle = R.dark ? '#5f3dc4' : '#a5d8ff'; x.globalAlpha = 0.85;
+    const m = this.mouth * Z;
+    for (let yy = -m; yy <= m + 1; yy += 1) {
+      const w = Math.round(Math.sqrt(Math.max(0, m * m - yy * yy)) * 0.9);
+      x.fillRect((this.goalL + 2) * Z, this.cy * Z + yy, w, 1); x.fillRect((this.goalR - 2) * Z - w, this.cy * Z + yy, w, 1);
     }
+    x.globalAlpha = 1;
+    x.scale(Z, Z);
     // nets: red posts, white mesh (a clam shell under the sea)
     const clam = this.tw.goal === 'clam';
     for (const [gx, dir] of [[this.goalL, -1], [this.goalR, 1]]) {
@@ -693,9 +705,13 @@ export class Hockey {
 
   draw(ctx) {
     ctx.imageSmoothingEnabled = false;
+    const Z = this.Z; const cam = Math.round(this.camX * Z) / Z; // (the view slides by fine pixels)
+    drawSky(ctx, this.back, this.t, cam);
+    ctx.drawImage(this.field, -cam * Z, 0);
+    drawFront(ctx, this.back, this.t, cam);
     ctx.save();
-    ctx.translate(-Math.round(this.camX), 0);
-    ctx.drawImage(this.field, 0, 0);
+    ctx.scale(Z, Z);
+    ctx.translate(-cam, 0);
     this.drawThings(ctx);
     for (const p of [this.kid, this.vis]) p.paint(this.t);
     const pk = this.puck;
