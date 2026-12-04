@@ -160,23 +160,25 @@ export function ridge(p, base, top, tone, x0 = 0, x1 = p.w) {
 
 /** Wooded hills: a bumpy line of tree tops, lighter along the top, with clumps of light and dark. */
 export function woodedHills(p, base, o) {
-  const { amp, low = 0.35, scale, seed, cols, bump = 2 } = o; // cols: [rim, light, mid, dark]
-  const top = (x) => amp * (low + (1 - low) * vnoise(x, 0, scale, seed)) + bump * Math.abs(Math.sin(x * 0.37 + 5 * vnoise(x, 9, 11, seed)));
+  const { amp, low = 0.35, scale, seed, cols, bump = 2, N = vnoise, P = 0 } = o; // cols: [rim, light, mid, dark]
+  // (N, P: a noise that comes round again every P pixels, for a row of hills that joins itself)
+  const f = P ? (TAU * Math.round((P * 0.37) / TAU)) / P : 0.37; const kx = P ? 1 : 1.1;
+  const top = (x) => amp * (low + (1 - low) * N(x, 0, scale, seed)) + bump * Math.abs(Math.sin(x * f + 5 * N(x, 9, 11, seed)));
   ridge(p, base, top, (x, y, k, hgt) => {
     if (k === 0) return cols[0];
-    const n = vnoise(x * 1.1, y * 2.2, 5, seed + 3) + (k < 4 ? 0.22 : 0) - 0.25 * (k / hgt);
+    const n = N(x * kx, y * 2.2, 5, seed + 3) + (k < 4 ? 0.22 : 0) - 0.25 * (k / hgt);
     return n > 0.62 ? cols[1] : n < 0.34 ? cols[3] : cols[2];
   });
 }
 
 /** Smooth bare hills (dunes, candy hills, crater rims): light on the left of each rise. */
 export function softHills(p, base, o) {
-  const { amp, low = 0.3, scale, seed, cols } = o; // cols: [rim, light, mid, dark]
-  const top = (x) => amp * (low + (1 - low) * vnoise(x, 0, scale, seed));
+  const { amp, low = 0.3, scale, seed, cols, N = vnoise } = o; // cols: [rim, light, mid, dark]; N: as for woodedHills
+  const top = (x) => amp * (low + (1 - low) * N(x, 0, scale, seed));
   ridge(p, base, top, (x, y, k, hgt) => {
     if (k === 0) return cols[0];
     const rise = top(x + 3) - top(x - 3); // rising to the right: this side faces the light
-    const v = 1.6 - rise * 0.9 + (k / Math.max(1, hgt)) * 0.9 + (vnoise(x, y, 6, seed + 5) - 0.5) * 0.5;
+    const v = 1.6 - rise * 0.9 + (k / Math.max(1, hgt)) * 0.9 + (N(x, y, 6, seed + 5) - 0.5) * 0.5;
     return dith(cols.slice(1), clamp(v - 0.6, 0, 2), x, y);
   });
 }

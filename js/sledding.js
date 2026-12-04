@@ -30,6 +30,8 @@ import { findCells } from './findart.js';
 import { seasonOf } from './seasons.js';
 import { chaserFor, rollChase, Chase, SPEED_UP, SLED_SCORE, DASH } from './chasers.js';
 import { chaserPic } from './chaserart.js';
+import { FZ } from './fieldart.js';
+import { paintHill, paintSlope, drawHill, drawHillProp } from './hillart.js';
 
 const HAPPY = { ...CALM, valence: 0.7, arousal: 0.6 };
 const INK = '#1b1430';
@@ -117,7 +119,7 @@ export class Sledding {
     this.speed = clamp(hillSpeed(this.hill, this.snow), ...SPEED_CAP);
     this.grav = GRAVITY * this.hill.gravity;
     this.dry = opts.dry || 0;
-    this.Z = 1;
+    this.Z = FZ; // (fine pixels for the sky and the land behind the hill: js/hillart.js)
     this.vW = opts.W; this.vH = opts.H;
     this.zoom = SLED_ZOOM[this.tier - 1];
     this.fieldW = Math.round(this.vW * this.zoom); this.fieldH = Math.round(this.vH * this.zoom);
@@ -797,21 +799,18 @@ export class Sledding {
   draw(ctx) {
     ctx.imageSmoothingEnabled = false;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const W = this.fieldW; const H = this.fieldH;
+    const W = this.fieldW; const H = this.fieldH; const Z = this.Z;
     const cx = Math.round(this.camX); const cy = Math.round(this.camY);
-    const pal = this.hill.pal;
     const P = (col, x, y, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
-    // sky: bands from top to bottom
-    if (!this.skyPic || this.skyPic.height !== H) this.skyPic = skyCanvas(W, H, pal.sky, this.hill.id);
-    ctx.drawImage(this.skyPic, 0, 0);
-    // far hills, two layers
-    this.drawFar(ctx, cx, cy, W, H, P);
-    // props along the back of the hill
-    this.drawProps(ctx, cx, cy, W, H, P);
-    // the ground, column by column
-    const g = GROUND_FIX[this.hill.id] || pal.ground;
-    this.deep = [shade(g[2], -0.22), shade(g[2], 0.18)];
-    const snowy = this.hill.snowy;
+    // the sky, the far land and the next hill over, in fine pixels
+    if (!this.back) this.back = paintHill(this.hill, { W, H, season: this.season });
+    drawHill(ctx, this.back, this.t, this.camX, this.camY);
+    // what grows along the back of the hill (the ground covers its foot)
+    this.drawProps(ctx, cx, cy, W);
+    ctx.setTransform(Z, 0, 0, Z, 0, 0);
+    // the ground, column by column: each column of the hill's picture hangs from its top line
+    const sl = this.soil || (this.soil = paintSlope(this.hill, { cols: GROUND_FIX[this.hill.id] }));
+    const glitter = this.hill.snowy || this.hill.surface === 'stardust';
     for (let sx = 0; sx < W; sx += 1) {
       const wx = cx + sx;
       const gy = Math.round(this.groundAt(wx)) - cy;
@@ -824,28 +823,11 @@ export class Sledding {
         if (gap.kind === 'moat' && (wx + Math.floor(this.t * 6)) % 7 === 0) P('#91a7ff', sx, gy + 12);
         continue;
       }
-      P(g[1], sx, gy, 1, H - gy);
-      P(g[0], sx, gy, 1, 2);
-      // dithered into the deep color further down
-      for (let y = gy + 10; y < Math.min(H, gy + 22); y += 1) if (((wx + y) & 3) === 0 || y > gy + 16 && ((wx + y) & 1) === 0) P(g[2], sx, y);
-      if (gy + 22 < H) P(g[2], sx, gy + 22, 1, H - gy - 22);
-      // strata and stones down in the ground
-      for (let k = 1; k < 6; k += 1) {
-        const yy = gy + 22 + k * 11 + Math.round(Math.sin(wx / 23 + k) * 2);
-        if (yy >= H) break;
-        if (hash1(Math.floor(wx / 5) * 3.7 + k) > 0.3) P(this.deep[0], sx, yy);
-        if (hash1(wx * 1.3 + k * 17) < 0.06) { P(this.deep[1], sx, yy + 3, 2, 2); P(this.deep[0], sx, yy + 5, 2, 1); }
-      }
-      // sparkle on snow and stardust; specks on sand, mud and ash
-      const h = hash1(wx);
-      if (snowy || this.hill.surface === 'stardust') { if (h < 0.04 && ((Math.floor(this.t * 3) + wx) % 5 === 0)) P('#ffffff', sx, gy + 3); }
-      else if (h < 0.08) P(g[2], sx, gy + 3 + Math.floor(h * 60));
-      if (this.hill.surface === 'leaves' && h > 0.9) P(h > 0.95 ? '#d9480f' : '#ffd43b', sx, gy);
-      if (this.hill.surface === 'rainbow') P(RAINBOW[Math.floor((gy + 200) / 2) % RAINBOW.length], sx, gy + 4, 1, 1);
-    }
-    // the rainbow slide has stripes
-    if (this.hill.surface === 'rainbow') {
-      for (let sx = 0; sx < W; sx += 1) { const gy = Math.round(this.groundAt(cx + sx)) - cy; RAINBOW.forEach((c, i) => P(c, sx, gy + 2 + i, 1, 1)); }
+      const top = gy - sl.up;
+      ctx.drawImage(sl.pic, (((wx % sl.P) + sl.P) % sl.P) * Z, 0, Z, sl.H * Z, sx, top, 1, sl.H);
+      if (top + sl.H < H) P(sl.deep, sx, top + sl.H, 1, H - top - sl.H);
+      // snow and stardust glitter
+      if (glitter && hash1(wx) < 0.04 && ((Math.floor(this.t * 3) + wx) % 5 === 0)) P('#ffffff', sx, gy + 3);
     }
     // ramp lips: a bright cap and chevrons, so the jump can be seen coming
     for (const p of this.ramps) {
@@ -919,74 +901,18 @@ export class Sledding {
     if (fx > -4 && fx < W + 4) { const fy = Math.round(this.groundAt(RUN_LEN)) - cy; for (let y = 0; y < 26; y += 1) P(y % 4 < 2 ? '#ffffff' : INK, fx, fy - y); for (let i = 0; i < 6; i += 1) for (let j = 0; j < 4; j += 1) P((i + j) % 2 ? '#ffffff' : INK, fx + 1 + i, fy - 26 + j); }
     // weather: snow falls on snowy hills, bubbles rise in the sea
     this.drawWeather(P, W, H);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
-  /** Two layers of far hills, each map with its own colors and its own crest (trees, peaks, a castle...). */
-  drawFar(ctx, cx, cy, W, H, P) {
-    const look = FAR_LOOK[this.hill.id] || FAR_LOOK['bg-meadow'];
-    const [c0, c1] = farColors(this.hill.id, this.season);
-    const t = this.t;
-    // the back layer
-    const k0 = 0.15; const base0 = H * 0.42 - cy * k0 * 0.15;
-    const y0 = (wx) => (look.back === 'peaks'
-      ? base0 + 6 - Math.abs(((wx / 34) % 2 + 2) % 2 - 1) * 26 + Math.sin(wx / 9) * 2
-      : base0 + Math.sin(wx / 53) * 9 + Math.sin(wx / 22) * 3);
-    for (let sx = 0; sx < W; sx += 1) {
-      const wx = cx * k0 + sx; let y = y0(wx);
-      // a volcano cone, or a castle, now and then along the back
-      const m = ((wx % 420) + 420) % 420;
-      if (look.back === 'cone' && m < 120) y = Math.min(y, base0 - 34 + Math.abs(m - 60) * 0.9);
-      if (look.back === 'castle' && m > 150 && m < 196) { const q = m - 150; y = Math.min(y, base0 - (q < 8 || q > 38 ? 26 + (q % 3 === 0 ? 0 : 3) : q % 4 < 2 ? 16 : 18)); }
-      if (look.back === 'craters' && m > 200 && m < 260) y += 3 - Math.abs(m - 230) / 10;
-      // the west: a long flat-topped mesa, a tall butte and a thin spire, with steep cliffs
-      let rock = 0;
-      if (look.back === 'mesas') {
-        const q = ((wx % 360) + 360) % 360;
-        if (q > 30 && q < 170) rock = Math.min(26, Math.min(q - 30, 170 - q) * 2.4);
-        else if (q > 226 && q < 266) rock = Math.min(38, Math.min(q - 226, 266 - q) * 3.2);
-        else if (q > 300 && q < 308) rock = Math.min(30, Math.min(q - 300, 308 - q) * 9);
-        if (rock) y = Math.min(y, base0 + 4 - rock + (q % 11 === 0 && rock > 20 ? 1 : 0));
-      }
-      y = Math.round(y);
-      P(c0, sx, y, 1, H - y);
-      if (rock > 8) { P('#d99478', sx, y, 1, 1); P('#9a5446', sx, y + 5, 1, 2); P('#c98068', sx, y + 11, 1, 1); P('#9a5446', sx, y + 16, 1, 1); }
-      if (look.back === 'peaks' || this.hill.snowy) P('#ffffff', sx, y, 1, look.back === 'peaks' ? 3 : 1);
-      if (look.back === 'cone' && m > 52 && m < 68) P(m % 4 < 2 ? '#ff6b1a' : '#e03131', sx, y, 1, 4 + Math.round(Math.abs(m - 60) / 2));
-      if (look.back === 'cone' && m > 54 && m < 66 && Math.floor(t * 2 + m) % 5 === 0) P('#adb5bd', sx, y - 3 - Math.floor((t * 6) % 6), 1, 1);
-    }
-    // a band of sea between the layers (the fjord)
-    if (look.water) for (let sx = 0; sx < W; sx += 1) P((sx + Math.floor(t * 3)) % 9 ? look.water : '#4dabf7', sx, Math.round(H * 0.5 - cy * 0.02), 1, 2);
-    // the front layer, with its crest
-    const k1 = 0.3; const base1 = H * 0.52 - cy * k1 * 0.15;
-    for (let sx = 0; sx < W; sx += 1) {
-      const wx = cx * k1 + sx;
-      let y = Math.round(base1 + Math.sin(wx / 66) * 7 + Math.sin(wx / 27) * 2.5);
-      const n = Math.floor(wx / 7); const in7 = ((wx % 7) + 7) % 7; const hh = hash1(n * 3.1);
-      if (look.front === 'trees') y -= Math.max(0, Math.round((3 + hh * 4) - Math.abs(in7 - 3) * (1.5 + hh)));
-      if (look.front === 'canopy') { const r = 5 + hh * 3; y -= Math.round(Math.sqrt(Math.max(0, r * r - (in7 - 3) ** 2 * 2.2)) * 0.8); }
-      if (look.front === 'reef' && hh > 0.55 && in7 === 3) P(c1, sx, y - 6 - Math.round(hh * 8), 1, 8 + Math.round(hh * 8));
-      if (look.front === 'dunes') y += Math.round(Math.sin(wx / 15) * 2);
-      P(c1, sx, y, 1, H - y);
-      if (look.front === 'canopy' && hh > 0.7 && in7 === 1) P(shade(c1, -0.25), sx, y + 2, 1, 9 + Math.round(hh * 6)); // hanging vines
-    }
-    // light through the water (the reef)
-    if (this.hill.id === 'bg-ocean') for (let i = 0; i < 4; i += 1) { const x0 = Math.round(((i * 61 - cx * 0.1) % W + W) % W); for (let y = 0; y < H * 0.5; y += 1) if (((x0 + y) & 1) === 0) P('rgba(165,216,255,0.35)', x0 + Math.round(y * 0.3), y, 3, 1); }
-  }
-
-  drawProps(ctx, cx, cy, W, H, P) {
-    const props = this.hill.props.map((k) => PROP_SWAP[k] || k);
-    const [, c1] = farColors(this.hill.id, this.season);
-    // scenery takes on 40% of the far hills' color, so it sits back behind the things that matter
-    const cols = this.hill.pal.props.map((c) => mix(c, c1, 0.4));
-    const step = 46;
+  drawProps(ctx, cx, cy, W) {
+    const Z = this.Z; const props = this.hill.props; const step = 46;
     const first = Math.floor(cx / step) - 1;
     for (let i = first; i < first + W / step + 3; i += 1) {
       const h = hash1(i * 7.3 + 1);
       if (h < 0.25) continue;
       const wx = Math.round(i * step + h * 20);
       if (this.gapAt(wx) || this.onRamp(wx)) continue;
-      const gy = Math.round(this.groundAt(wx) - cy) + 2; // planted: the ground covers its foot
-      drawProp(P, props[i % props.length], wx - cx, gy, cols, this.t, this.hill);
+      drawHillProp(ctx, this.back, props[((i % props.length) + props.length) % props.length], i, (wx - cx) * Z, Math.round(this.groundAt(wx) - cy) * Z, this.t);
     }
   }
 
@@ -1035,7 +961,6 @@ export class Sledding {
     // the west: wisps of sand blowing up the dunes
     if (this.hill.id === 'bg-west') for (let i = 0; i < 10; i += 1) { const x = Math.round(((i * 89 - this.t * (50 + (i % 3) * 14) - this.camX * 0.8) % W + W) % W); const y = Math.round(H * 0.45 + ((i * 47) % Math.round(H * 0.5))); P('rgba(248,220,180,0.5)', x, y, 3 + (i % 3) * 2, 1); }
     if (this.hill.id === 'bg-ocean') for (let i = 0; i < 14; i += 1) P('rgba(165,216,255,0.5)', Math.round(((i * 71 - this.camX * 0.4) % W + W) % W), Math.round(((i * 29 - this.t * 16) % H + H) % H), 1, 1);
-    if (this.hill.id === 'bg-space' || this.hill.id === 'bg-galaxy') for (let i = 0; i < 30; i += 1) { const x = Math.round(((i * 97 - this.camX * 0.05) % W + W) % W); const y = (i * 41) % Math.round(H * 0.45); if ((Math.floor(this.t * 2) + i) % 7) P(i % 5 ? '#ffffff' : '#ffe066', x, y); }
   }
 
   drawRider(ctx, p, x, y, tier, spin, P, swing = null) {
@@ -1170,7 +1095,6 @@ export class Sledding {
 }
 
 const SNOWGRIP = { icy: 0.6, powder: 1, slushy: 1.3 };
-const RAINBOW = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#9775fa'];
 const LEDGE = {
   'bg-meadow': ['#c98a4b', '#8b5a2b', '#5c3a1e'], 'bg-castle': ['#ced4da', '#868e96', '#495057'], 'bg-sunset': ['#e9d2b4', '#c9a27a', '#8d6e63'],
   'bg-ocean': ['#ff8787', '#f06595', '#a61e4d'], 'bg-volcano': ['#495057', '#343a40', '#212529'], 'bg-rainforest': ['#8ce99a', '#6e4b2a', '#4a3220'],
@@ -1178,45 +1102,11 @@ const LEDGE = {
 };
 
 // ---------- art helpers ----------
-/** Far hill colors per map ([back, front]; seasons where they change) and what tops them. */
-const FAR = {
-  'bg-meadow': { all: ['#8fcf8a', '#3f9a45'], autumn: ['#e8a33d', '#a8612a'], winter: ['#c3d3e8', '#9db4d6'] },
-  'bg-castle': { all: ['#8c9bb8', '#6f7fa3'], winter: ['#a9b6cf', '#8392b3'] },
-  'bg-sunset': { all: ['#f4c27a', '#c98a4b'] },
-  'bg-ocean': { all: ['#1971c2', '#0b4f8a'] },
-  'bg-volcano': { all: ['#5a3a30', '#2e1f1b'] },
-  'bg-rainforest': { all: ['#2f9e44', '#1b5e20'] },
-  'bg-fjord': { all: ['#5c7cab', '#3b5a87'] },
-  'bg-west': { all: ['#b8705e', '#d98c60'] },
-  'bg-space': { all: ['#5c5f8a', '#3d4070'] },
-  'bg-rainbow': { all: ['#ffc9e9', '#b197fc'] },
-  'bg-galaxy': { all: ['#5f3dc4', '#3b2470'] },
-};
-const farColors = (id, season) => (FAR[id] || FAR['bg-meadow'])[season] || (FAR[id] || FAR['bg-meadow']).all;
-const FAR_LOOK = {
-  'bg-meadow': { back: 'hills', front: 'trees' }, 'bg-castle': { back: 'castle', front: 'trees' }, 'bg-sunset': { back: 'hills', front: 'dunes' },
-  'bg-ocean': { back: 'hills', front: 'reef' }, 'bg-volcano': { back: 'cone', front: 'none' }, 'bg-rainforest': { back: 'hills', front: 'canopy' },
-  'bg-fjord': { back: 'peaks', front: 'trees', water: '#1b4f8a' }, 'bg-west': { back: 'mesas', front: 'none' }, 'bg-space': { back: 'craters', front: 'none' }, 'bg-rainbow': { back: 'hills', front: 'none' },
-  'bg-galaxy': { back: 'craters', front: 'none' },
-};
-/** Scenery that looked too much like something in the way gets something else instead. */
-const PROP_SWAP = { hay: 'pine', rock: 'bush', steam: 'deadtree', iceblock: 'spruce' };
 /** Ground colors where the hill's own ones are hard to read (the galaxy's gold finds on gold). */
 const GROUND_FIX = { 'bg-galaxy': ['#ffe066', '#d4a017', '#7a5b00'] };
 /** Dark maps: finds get a light rim so they show. */
 const DARK = new Set(['bg-volcano', 'bg-space', 'bg-galaxy', 'bg-ocean']);
 
-/** A color a little darker (k < 0) or lighter (k > 0). */
-function shade(col, k) {
-  const c = hex(col);
-  const f = (v) => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k);
-  return `rgb(${f(c[0])},${f(c[1])},${f(c[2])})`;
-}
-/** a, k of the way to b. */
-function mix(a, b, k) {
-  const x = hex(a); const y = hex(b);
-  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',')})`;
-}
 /** Draws something with a dark outline around it: draw(Q) paints with Q like P, then the outline goes on. */
 function outlined(P, draw) {
   const px = new Map();
@@ -1234,29 +1124,6 @@ function outlined(P, draw) {
 
 function hash1(n) { const h = Math.sin(n * 127.1 + 311.7) * 43758.5453; return h - Math.floor(h); }
 
-function skyCanvas(W, H, [top, bottom], id) {
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d');
-  const a = hex(top); const b = hex(bottom);
-  // eight bands, dithered at each edge
-  const bands = 8;
-  for (let y = 0; y < H; y += 1) {
-    const k = Math.min(1, y / (H * 0.7));
-    const band = Math.min(bands - 1, Math.floor(k * bands));
-    const frac = k * bands - band;
-    for (let i = 0; i < W; i += 1) {
-      const up = frac > 0.75 && ((i + y) & 1) === 0 ? 1 : 0;
-      const kk = Math.min(1, (band + up) / (bands - 1));
-      x.fillStyle = `rgb(${Math.round(a[0] + (b[0] - a[0]) * kk)},${Math.round(a[1] + (b[1] - a[1]) * kk)},${Math.round(a[2] + (b[2] - a[2]) * kk)})`;
-      x.fillRect(i, y, 1, 1);
-    }
-  }
-  if (id === 'bg-sunset') { x.fillStyle = '#fff3bf'; x.beginPath(); x.arc(W * 0.78, H * 0.3, 9, 0, Math.PI * 2); x.fill(); }
-  if (id === 'bg-west') { x.fillStyle = '#fff9db'; x.beginPath(); x.arc(W * 0.2, H * 0.14, 6, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(255,249,219,0.35)'; x.beginPath(); x.arc(W * 0.2, H * 0.14, 9, 0, Math.PI * 2); x.fill(); }
-  if (id === 'bg-space') { x.fillStyle = '#4dabf7'; x.beginPath(); x.arc(W * 0.8, H * 0.18, 8, 0, Math.PI * 2); x.fill(); x.fillStyle = '#51cf66'; x.fillRect(Math.round(W * 0.8) - 3, Math.round(H * 0.18) - 2, 4, 3); }
-  return c;
-}
-function hex(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
 
 /** A find's picture, 12x12: its 10x10 cells in the middle, with a light rim around them on dark maps. */
 function cellsPic(cells, rim = null) {
@@ -1381,45 +1248,4 @@ function drawHazard(P, z, x, y, t, hill) {
   if (ty === 'boulder') { blob('#a8a29e', '#78716c', '#57534e', 11, 9); P('#ff6b1a', x + 2, y - 3); return; }
   // rock and anything else
   blob('#ced4da', '#868e96', '#495057');
-}
-
-/** Scenery along the back of the hill. */
-function drawProp(P, kind, x, y, [c1, c2, c3], t, hill) {
-  const snowy = hill.snowy;
-  if (kind === 'pine' || kind === 'spruce') {
-    P(c3, x, y - 3, 2, 4);
-    for (let j = 0; j < 16; j += 1) { const w = 1 + Math.floor(((j % 6) + j / 3) / 1.6); P(j % 6 < 2 ? c1 : c2, x + 1 - w, y - 19 + j, w * 2, 1); if (snowy && j % 6 === 0) P('#ffffff', x + 1 - w, y - 19 + j, w * 2, 1); }
-    return;
-  }
-  if (kind === 'saguaro') {
-    // a tall saguaro with two arms (scenery: it takes the far hills' haze like the rest)
-    const h = 22;
-    P(c1, x - 1, y - h, 3, h); P(shade(c1, 0.18), x, y - h, 1, h - 1);
-    P(c1, x - 4, y - 9, 3, 2); P(c1, x - 4, y - 15, 2, 6); P(c1, x + 2, y - 12, 3, 2); P(c1, x + 3, y - 18, 2, 6);
-    return;
-  }
-  if (kind === 'sagebrush') { for (let i = -4; i <= 4; i += 1) { const k = Math.round(3 - Math.abs(i) * 0.6); P(i % 2 ? c2 : shade(c2, -0.15), x + i, y - 2 - k, 1, 3 + k); } return; }
-  if (kind === 'oak' || kind === 'kapok') { P(c3, x, y - 8, 2, 9); for (let j = 0; j < 9; j += 1) { const w = Math.round(6 * Math.sin(((j + 1) / 10) * Math.PI)); P(j < 3 ? c1 : c2, x + 1 - w, y - 17 + j, w * 2, 1); } if (snowy) P('#ffffff', x - 3, y - 17, 8, 1); return; }
-  if (kind === 'bush' || kind === 'fern' || kind === 'grass' || kind === 'kelp') { for (let i = -3; i <= 3; i += 1) P(i % 2 ? c1 : c2, x + i, y - 3 - Math.abs(3 - Math.abs(i)) - (kind === 'kelp' ? Math.round(Math.sin(t * 2 + i) * 1) + 4 : 0), 1, 4 + Math.abs(3 - Math.abs(i)) + (kind === 'kelp' ? 4 : 0)); if (snowy) P('#ffffff', x - 2, y - 5, 5, 1); return; }
-  if (kind === 'palm') { P(c3, x, y - 14, 2, 15); for (let i = 0; i < 7; i += 1) { P(c1, x - 6 + i, y - 15 + Math.abs(3 - i) / 2, 1, 1); P(c1, x + 1 + i, y - 15 + Math.abs(3 - i) / 2, 1, 1); } P(c1, x - 1, y - 16, 4, 2); return; }
-  if (kind === 'banner' || kind === 'flag') { P('#495057', x, y - 16, 1, 17); P(kind === 'flag' ? '#fa5252' : '#c92a2a', x + 1, y - 16, 6, 4); P('#ffd43b', x + 3, y - 15, 1, 2); return; }
-  if (kind === 'wall') { P(c1, x - 8, y - 9, 17, 10); for (let i = 0; i < 4; i += 1) P(c1, x - 8 + i * 5, y - 12, 3, 3); P(c2, x - 8, y - 5, 17, 1); P(c2, x - 2, y - 9, 1, 4); return; }
-  if (kind === 'hay') { P('#e9c46a', x - 4, y - 6, 9, 6); P('#c9a227', x - 4, y - 3, 9, 1); return; }
-  if (kind === 'shell') { P('#ffd8a8', x - 2, y - 2, 5, 2); P('#ff922b', x, y - 3); return; }
-  if (kind === 'coral') { P(c1, x, y - 10, 2, 10); P(c1, x - 3, y - 7, 2, 5); P(c1, x + 3, y - 8, 2, 6); P(c1, x - 3, y - 3, 8, 2); return; }
-  if (kind === 'anemone') { for (let i = -3; i <= 3; i += 1) P(c2, x + i + Math.round(Math.sin(t * 3 + i)), y - 6, 1, 5); P(c1, x - 3, y - 2, 7, 2); return; }
-  if (kind === 'steam') { const k = Math.floor(t * 2) % 3; P('#495057', x - 2, y - 1, 5, 2); P('#f1f3f5', x - 1 + k, y - 5 - k, 2, 2); P('#ced4da', x - k, y - 9 - k, 2, 2); return; }
-  if (kind === 'rock') { P('#868e96', x - 4, y - 5, 9, 5); P('#ced4da', x - 3, y - 5, 4, 1); if (snowy) P('#ffffff', x - 4, y - 6, 9, 1); return; }
-  if (kind === 'vine') { for (let j = 0; j < 14; j += 1) P(j % 4 ? c2 : c1, x + Math.round(Math.sin(j / 3 + t) * 1), y - 30 + j); return; }
-  if (kind === 'iceblock') { P('#d0ebff', x - 5, y - 7, 11, 7); P('#ffffff', x - 4, y - 7, 4, 1); P('#74c0fc', x + 3, y - 6, 1, 5); return; }
-  if (kind === 'crystal') { P(c1, x, y - 9, 2, 9); P(c1, x - 3, y - 6, 2, 6); P(c1, x + 3, y - 5, 2, 5); P('#e3fafc', x, y - 9, 1, 3); return; }
-  if (kind === 'dish') { P('#adb5bd', x, y - 6, 1, 6); P('#e9ecef', x - 4, y - 10, 9, 2); P('#ced4da', x - 3, y - 8, 7, 1); return; }
-  if (kind === 'cloud') { P('#ffffff', x - 6, y - 26, 13, 3); P('#ffffff', x - 3, y - 28, 7, 2); return; }
-  if (kind === 'lollipop') { P('#ffffff', x, y - 10, 1, 10); P('#ff8cc6', x - 3, y - 15, 7, 6); P('#ffffff', x - 1, y - 13, 3, 1); return; }
-  if (kind === 'deadtree') { P(c3, x, y - 12, 2, 13); P(c3, x - 3, y - 10, 3, 1); P(c3, x - 4, y - 12, 1, 2); P(c3, x + 2, y - 8, 3, 1); P(c3, x + 4, y - 10, 1, 2); P(c3, x + 1, y - 14, 1, 2); return; }
-  if (kind === 'mushroom') { P('#fff5f5', x - 1, y - 5, 3, 5); P('#ffc9c9', x - 4, y - 8, 9, 3); P('#ff8787', x - 2, y - 8); P('#ff8787', x + 2, y - 7); return; }
-  if (kind === 'star') { const c = Math.floor(t * 2 + x) % 2 ? '#ffd43b' : '#fff3bf'; P(c, x, y - 30, 1, 5); P(c, x - 2, y - 28, 5, 1); return; }
-  if (kind === 'planet') { P('#9775fa', x - 3, y - 34, 7, 7); P('#ffd43b', x - 6, y - 31, 13, 1); return; }
-  if (kind === 'comet') { P('#ffffff', x, y - 32, 2, 2); for (let i = 1; i < 6; i += 1) P(i < 3 ? '#fff3bf' : '#d0bfff', x - i * 2, y - 32 + i, 2, 1); return; }
-  P(c1, x - 2, y - 4, 5, 4);
 }

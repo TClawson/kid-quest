@@ -20,7 +20,7 @@ const patch = (v, at, x, y) => v > at + (bayer(x, y) - 0.5) * 0.09;
  * Smooth noise like vnoise, but the same again every P pixels across: for a ground that goes
  * on forever (tag). Its features are about `scale` across, fitted so that a whole number fill P.
  */
-const loopNoise = (P) => (x, y, scale, s = 0) => {
+export const loopNoise = (P) => (x, y, scale, s = 0) => {
   const n = Math.max(1, Math.round(P / scale)); const fx = (x / P) * n; const fy = y / scale;
   const ix = Math.floor(fx); const iy = Math.floor(fy);
   const tx = fx - ix; const ty = fy - iy; const sx = tx * tx * (3 - 2 * tx); const sy = ty * ty * (3 - 2 * ty);

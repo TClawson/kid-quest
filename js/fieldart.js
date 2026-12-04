@@ -119,7 +119,7 @@ const OWN = {
   // Sunset Beach: the sun going down into the sea, palms along the top of the beach
   palms: {
     back(A) {
-      const { sky, FS, VW } = A; const hz = FS - 15; // the horizon's row
+      const { sky, FS, VW } = A; const hz = FS - (A.water || 15); // the horizon's row
       const band = pal('#b8607a', '#e0785e', '#f0a060', '#5cc4d0', '#3bc9db', '#7fdce4');
       for (let sx = Math.round(VW * 0.68); sx < sky.w + 80; sx += Math.round(VW * 1.3)) {
         glow(sky, sx, hz - 2, 44, C('#ffc060'), 0.42, 0.62); glow(sky, sx, hz - 2, 28, C('#ffe090'), 0.7, 0.8);
@@ -216,10 +216,10 @@ const OWN = {
   fjord: {
     back(A) {
       LOOKS.fjord.back(A);
-      const { sky, FS } = A; const top = FS - 11; const water = pal('#2f7f96', '#3d93a8', '#5fb0c0');
+      const { sky, FS } = A; const top = FS - (A.water || 11); const water = A.snowy ? pal('#1c2c5c', '#2a3f7a', '#4a5c98') : pal('#2f7f96', '#3d93a8', '#5fb0c0');
       for (let y = top; y < FS; y += 1) for (let x = 0; x < sky.w; x += 1) {
         const k = y - top;
-        if (k === 0) { sky.set(x, y, C('#f4f9fc')); continue; } // snow along the far shore
+        if (k === 0) { sky.set(x, y, A.snowy ? C('#c8d0f0') : C('#f4f9fc')); continue; } // snow along the far shore
         // the mountains lie on the water upside down, broken by ripples
         const up = sky.get(x + Math.round(Math.sin(k * 1.3 + x * 0.06) * (k / 4)), top - 1 - k * 2);
         let c = mixc(up, water[Math.min(2, Math.floor(k / 4))], 0.62);
@@ -265,42 +265,48 @@ function school(cols, n, seed) {
 /**
  * Paints what stands behind a field. o: { W: the view's width, wide: the whole field's width
  * when the view moves over it (hockey, tag), h: the backdrop's height }, all in game pixels;
- * o.loop: the field goes on forever (tag: see drawFrontLoop).
- * Returns { sky, front, clouds, span, live, VW, FS }: sky is the sky and the far land (it moves
- * at PAR of the view's way), front what stands along the field's edge (clear where the sky
- * shows; as wide as the field); a cloud is drawn at ((x + t * v) mod span) - its width.
+ * o.loop: the field goes on forever (tag: see drawFrontLoop). For a hill (js/hillart.js):
+ * o.front false: only the sky is wanted; o.tall: a sky with room for a lake's big clouds;
+ * o.snowy / o.autumn: the season's sky and far land; o.water: rows of sea or fjord at its foot.
+ * Returns { sky, front, clouds, span, live, VW, FS, low }: sky is the sky and the far land (it
+ * moves at PAR of the view's way), front what stands along the field's edge (clear where the
+ * sky shows; as wide as the field); a cloud is drawn at ((x + t * v) mod span) - its width;
+ * low is the sky's color at its foot.
  */
 export function paintBack(map, o) {
   const Z = FZ; const kind = KIND[map] || 'trees'; const look = LOOKS[kind]; const own = OWN[kind] || {};
   const VW = o.W * Z; const FW = (o.wide || o.W) * Z; const FS = o.h * Z;
   const SW = VW + Math.ceil((FW - VW) * PAR) + 2;
-  const sky = new Pic(SW, FS); const fld = new Pic(FW, FS);
-  const A = { Z, FW, FS, BX: 0, VW, SW, sky, fld, look, r: rng(o.seed || 207), snowy: false, dry: true, live: {} };
+  const row = o.front !== false;
+  const sky = new Pic(SW, FS); const fld = row ? new Pic(FW, FS) : null;
+  const A = { Z, FW, FS, BX: 0, VW, SW, sky, fld, look, r: rng(o.seed || 207), snowy: Boolean(o.snowy), autumn: Boolean(o.autumn), water: o.water, dry: true, live: {} };
   // (when the row comes back mirrored, nothing stands across its end: it would be two of itself)
   const end = FW - (o.loop ? 70 : 20);
   A.along = (first, fn) => { const r = rng(Math.round(first * 1000) + 5); for (let x = VW * first; x < end; x += VW * (0.9 + r() * 0.5)) fn(Math.round(x), r); };
-  const tones = own.sky || look.sky;
+  const tones = own.sky || (A.snowy && look.wintersky) || look.sky;
   skyFill(sky, tones);
   if (own.back) own.back(A); else look.back?.(A);
-  // clouds: smaller than a lake's, the sky here is a narrow one
+  // clouds: smaller than a lake's where the sky is a narrow one
   const clouds = []; const span = SW + 160;
-  const cl = own.clouds === undefined ? look.clouds : own.clouds;
+  const cl = own.clouds === undefined ? (A.snowy && look.winterclouds) || look.clouds : own.clouds;
   if (cl) {
-    const cr = rng(47); const band = pal(...cl.tones);
-    const count = Math.max(3, Math.round((cl.n * span) / 560));
+    const cr = rng(47); const band = pal(...cl.tones); const big = o.tall ? 1.5 : 1;
+    const count = Math.max(3, Math.round((cl.n * span) / (o.tall ? 640 : 560)));
     for (let i = 0; i < count; i += 1) {
-      const far = i % 3 === 2; const w = Math.round((far ? 18 + cr() * 14 : 28 + cr() * 30) * (cl.wide ?? 1)); const h = Math.max(4, Math.round(w * (far ? 0.26 : 0.34) * (cl.thick ?? 1)));
-      const y = Math.round(FS * (far ? 0.26 + cr() * 0.16 : 0.02 + cr() * 0.2));
+      const far = i % 3 === 2; const w = Math.round((far ? 18 + cr() * 14 : 28 + cr() * 30) * big * (cl.wide ?? 1)); const h = Math.max(4, Math.round(w * (far ? 0.26 : 0.34) * (cl.thick ?? 1)));
+      const at = cr(); const y = Math.round(FS * (o.tall ? (far ? 0.36 + at * 0.2 : 0.05 + at * 0.3) : far ? 0.26 + at * 0.16 : 0.02 + at * 0.2));
       const tn = far ? fade(band, tones[Math.min(tones.length - 1, 3)], 0.35) : band;
       clouds.push({ pic: cloudPic(w, h, 300 + i * 7, tn, cl.flat ?? 0.5).canvas(), x: Math.round(((i + cr() * 0.7) / count) * span), y, v: (far ? 1 : 1.8 + cr() * 1.1) * (cl.speed ?? 1) });
     }
     clouds.sort((a, b) => a.v - b.v);
   }
-  const F = own.snowFar ? { ...A, snowy: true } : A;
-  if (own.far) own.far(F); else look.far(F);
-  own.edge?.(F);
+  if (row) {
+    const F = own.snowFar ? { ...A, snowy: true } : A;
+    if (own.far) own.far(F); else look.far(F);
+    own.edge?.(F);
+  }
   for (const d of A.drifters || []) clouds.push(d);
-  return { sky: sky.canvas(), front: fld.canvas(), clouds, span, live: A.live, VW, FS, reach: (FW - VW) / Z };
+  return { sky: sky.canvas(), front: row ? fld.canvas() : null, clouds, span, live: A.live, VW, FS, reach: (FW - VW) / Z, low: tones[tones.length - 1] };
 }
 
 /**

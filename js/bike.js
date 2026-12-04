@@ -34,6 +34,7 @@ import { rng, canvas, clamp, HAPPY } from './play.js';
 import { buildRig, render, Brain } from './rig.js';
 import { addPop } from './meter.js';
 import { hillFor, snowOfDay, snowWords, SURFACES, SNOW_KINDS, makeGround, hash } from './slopes.js';
+import { paintHill, paintSlope, drawHill, drawHillProp } from './hillart.js';
 
 export const GAME_SECONDS = 90;
 /** Gravity in field pixels per second squared, times the hill's own gravity. */
@@ -357,7 +358,8 @@ export class Bike {
     this.r = rng(this.seed);
     this.map = opts.map || 'bg-meadow';
     this.day = opts.day || 'today';
-    this.hill = hillFor(this.map, opts.season || 'summer');
+    this.season = opts.season || 'summer';
+    this.hill = hillFor(this.map, this.season);
     this.twist = TWISTS[this.hill.id] || TWISTS['bg-meadow'];
     this.snow = opts.snow || snowOfDay(this.day);
     this.snowName = snowWords(this.snow, this.hill.surface);
@@ -388,7 +390,6 @@ export class Bike {
     this.got = []; // cards landed this run, in order: { id, first, record }
     this.landed = 0; this.crashes = 0; this.bestAir = { h: 0, d: 0 };
     this.sound = null; this.buzz = null;
-    this.sky = this.paintSky();
   }
 
   get score() { return this.points.kid; }
@@ -980,32 +981,19 @@ export class Bike {
   }
 
   // ---------- drawing ----------
-  paintSky() {
-    const c = canvas(this.W * this.Z, this.H * this.Z);
-    const x = c.getContext('2d');
-    const [top, bottom] = this.hill.pal.sky;
-    const g = x.createLinearGradient(0, 0, 0, c.height);
-    g.addColorStop(0, top); g.addColorStop(1, bottom);
-    x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
-    if (['bg-space', 'bg-galaxy', 'bg-volcano'].includes(this.hill.id)) {
-      const r = rng(5);
-      for (let i = 0; i < 70; i += 1) { x.fillStyle = r() < 0.2 ? '#ffe066' : '#ffffff'; x.globalAlpha = 0.4 + r() * 0.6; x.fillRect(Math.floor(r() * c.width), Math.floor(r() * c.height * 0.7), this.Z, this.Z); }
-      x.globalAlpha = 1;
-    }
-    return c;
-  }
-
   draw(ctx) {
     const Z = this.Z;
     ctx.imageSmoothingEnabled = false;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(this.sky, 0, 0);
+    // the sky, the far land and the next hill over (they do not shake with the ground)
+    if (!this.back) this.back = paintHill(this.hill, { W: this.W, H: this.H, season: this.season });
+    drawHill(ctx, this.back, this.t, this.camX, this.camY);
     const amp = this.shake > 0 ? Math.min(2, this.shake * 16) : 0;
     const sx = Math.round((this.r() - 0.5) * 2 * amp);
     const sy = Math.round((this.r() - 0.5) * 2 * amp);
     const cx = Math.round(this.camX) - sx; const cy = Math.round(this.camY) - sy;
+    this.drawProps(ctx, cx, cy);
     ctx.setTransform(Z, 0, 0, Z, 0, 0);
-    this.drawFar(ctx, cx, cy);
     this.drawGround(ctx, cx, cy);
     for (const f of this.features) if (f.x + (f.w || 60) > cx - 10 && f.x < cx + this.W + 40) this.drawFeature(ctx, f, cx, cy);
     for (const d of this.dust) { const sz = d.life > 0.4 ? 3 : d.life > 0.2 ? 2 : 1; ctx.fillStyle = d.col; ctx.fillRect(Math.round(d.x - cx), Math.round(d.y - cy), sz, sz); }
@@ -1037,151 +1025,36 @@ export class Bike {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
-  drawFar(ctx, cx, cy) {
-    const [back, front] = this.hill.pal.far;
-    const H = this.H;
-    const lift = Math.round(clamp(-cy * 0.05, -20, 20)) % 20;
-    this.drawLandmark(ctx, cx, lift);
-    for (const [col, par, amp, len, base] of [[back, 0.15, 10, 70, 0.45], [front, 0.35, 8, 46, 0.6]]) {
-      ctx.fillStyle = col;
-      for (let i = 0; i < this.W; i += 1) {
-        const wx = i + cx * par;
-        let y = Math.round(H * base + Math.sin(wx / len) * amp + Math.sin(wx / (len * 0.37)) * amp * 0.4 + lift);
-        // the west: flat-topped mesas along the back hills
-        if (this.hill.id === 'bg-west' && par < 0.2) { const q = ((wx % 260) + 260) % 260; if (q > 40 && q < 150) y = Math.min(y, Math.round(H * base - 14 - Math.max(0, 6 - Math.min(q - 40, 150 - q)) * 3 + lift)); }
-        ctx.fillRect(i, y, 1, H - y);
-      }
-    }
-  }
-
-  /** One far-off landmark per map, drifting slowly (a quarter of the speed), so each hill feels like its own place. */
-  drawLandmark(ctx, cx, lift) {
-    const W = this.W; const H = this.H; const id = this.hill.id; const t = this.t;
-    const f = (col, x, y, w, h) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
-    const span = W + 140;
-    const lx = ((((W * 0.7 - cx * 0.25) % span) + span) % span) - 70; // repeats as you ride
-    const base = H * 0.5 + lift;
-    if (id === 'bg-castle') {
-      f('#7c8a96', lx - 30, base - 34, 60, 34);
-      for (const tx of [-34, -6, 22]) { f('#6c7a86', lx + tx, base - 48, 12, 48); for (let c = 0; c < 12; c += 4) f('#6c7a86', lx + tx + c, base - 51, 2, 3); }
-      for (const [wx, wy] of [[-30, -40], [-2, -42], [26, -40], [-14, -24], [12, -24]]) f(Math.floor(t * 1.5 + wx) % 7 ? '#ffe066' : '#fff3bf', lx + wx, base + wy, 3, 4);
-      f('#e03131', lx - 1, base - 60, 6, 4); f('#495057', lx - 1, base - 60, 1, 12);
-    } else if (id === 'bg-volcano') {
-      for (let y = 0; y < 56; y += 1) { const w = 16 + y * 1.6; f(y < 3 ? '#ff6b1a' : '#4a3530', lx - w / 2, base - 56 + y, w, 1); }
-      f('#ffd43b', lx - 6, base - 57, 12, 2);
-      for (let e = 0; e < 6; e += 1) { const ph = (t * 0.4 + e * 0.17) % 1; f(e % 2 ? '#ff922b' : '#ffd43b', lx - 6 + ((e * 7) % 14) + Math.sin(t * 2 + e) * 3, base - 58 - ph * 40, 1, 1); }
-    } else if (id === 'bg-ocean') {
-      ctx.globalAlpha = 0.18;
-      for (let r = 0; r < 4; r += 1) { const rx = ((r * 61 - cx * 0.1) % (W + 40) + W + 40) % (W + 40) - 20; for (let y = 0; y < H * 0.7; y += 1) f('#e7f5ff', rx + y * 0.35, y, 4, 1); }
-      ctx.globalAlpha = 1;
-      f('#74c0fc', 0, 0, W, 2); f('#a5d8ff', 0, 2, W, 1);
-      for (let b = 0; b < 8; b += 1) { const ph = (t * 0.25 + b * 0.13) % 1; f('#d0ebff', ((b * 37 - cx * 0.4) % W + W) % W, H * 0.8 - ph * H * 0.8, 1, 1); }
-    } else if (id === 'bg-fjord') {
-      for (const [ox, h, w] of [[-60, 50, 50], [-20, 66, 60], [30, 44, 46]]) {
-        for (let y = 0; y < h; y += 1) { const ww = (y / h) * w; f(y < h * 0.3 ? '#ffffff' : '#8fa8bf', lx + ox - ww / 2, base - h + y, ww, 1); }
-      }
-    } else if (id === 'bg-west') {
-      // two red rock buttes, like mittens, with layered cliffs and talus slopes at their feet
-      for (const [ox, w, h] of [[-34, 18, 46], [22, 14, 40]]) {
-        for (let y = 0; y < 16; y += 1) { const tw = Math.round(w + 4 + y * 1.6); f(y % 5 === 0 ? '#c98068' : '#b8705e', lx + ox - tw / 2, base - 16 + y, tw, 1); }
-        for (let y = 0; y < h; y += 1) f(y < 2 ? '#e8a07a' : y % 9 < 2 ? '#a65a4a' : '#c4704e', lx + ox - w / 2, base - 16 - h + y, w, 1);
-        f('#e8a07a', lx + ox - w / 2, base - 16 - h, 2, h);
-      }
-      f('#c4704e', lx + 10, base - 52, 3, 24); f('#e8a07a', lx + 10, base - 52, 1, 24);
-    } else if (id === 'bg-space') {
-      pixelRing(ctx, lx, base - 52, 11, 11, '#9775fa', 1);
-      for (let y = -10; y <= 10; y += 1) { const ww = Math.sqrt(100 - y * y) * 2; f(y < -3 ? '#b197fc' : '#845ef7', lx - ww / 2, base - 52 + y, ww, 1); }
-      for (let i = -20; i <= 20; i += 1) f('#ffd8a8', lx + i, base - 52 + Math.round(i * 0.18), 1, 1);
-      f('#6741d9', lx - 4, base - 56, 3, 2); f('#6741d9', lx + 3, base - 49, 2, 2);
-    } else if (id === 'bg-galaxy') {
-      for (let i = 0; i < 70; i += 1) { const a = i * 0.32 + t * 0.15; const r = i * 0.45; f(i % 5 ? '#d0bfff' : '#ffe066', lx + Math.cos(a) * r, base - 46 + Math.sin(a) * r * 0.55, 1, 1); f('#b197fc', lx + Math.cos(a + Math.PI) * r, base - 46 + Math.sin(a + Math.PI) * r * 0.55, 1, 1); }
-      f('#ffffff', lx - 1, base - 47, 3, 3);
-    } else if (id === 'bg-rainbow') {
-      ['#ff8787', '#ffc078', '#ffe066', '#8ce99a', '#74c0fc', '#b197fc'].forEach((col, i) => pixelRing(ctx, lx, base + 6, 54 - i * 3, 46 - i * 3, col, 2));
-      f(this.hill.pal.sky[1], lx - 70, base + 6, 140, 60);
-    } else if (id === 'bg-rainforest') {
-      for (let v = 0; v < 7; v += 1) { const vx = ((v * 43 - cx * 0.5) % (W + 20) + W + 20) % (W + 20) - 10; const len = 10 + ((v * 13) % 18); for (let y = 0; y < len; y += 1) f(y % 4 === 3 ? '#69db7c' : '#2b8a3e', vx + Math.sin(y / 3 + v) , y, 1, 1); }
-    } else if (id === 'bg-sunset') {
-      for (let y = -12; y <= 12; y += 1) { const ww = Math.sqrt(144 - y * y) * 2; f(y < 4 ? '#ffd43b' : '#ffa94d', lx - ww / 2, base - 40 + y, ww, 1); }
-    } else {
-      // the meadow: a big old oak on a far hill
-      f('#8b5a2b', lx - 2, base - 30, 4, 30); f('#2f7d32', lx - 14, base - 44, 28, 16); f('#40a046', lx - 10, base - 48, 20, 6);
-    }
-  }
-
   drawGround(ctx, cx, cy) {
-    const [edge, fill, deep] = this.hill.pal.ground;
+    const [edge] = this.hill.pal.ground; const Z = this.Z;
+    const sl = this.soil || (this.soil = paintSlope(this.hill));
     const snow = this.snow;
     for (let i = 0; i < this.W; i += 1) {
       const wx = i + cx;
       const y = Math.round(this.base.at(wx) - cy);
-      if (y >= this.H) continue;
-      ctx.fillStyle = deep; ctx.fillRect(i, y, 1, this.H - y);
-      ctx.fillStyle = fill; ctx.fillRect(i, y, 1, Math.min(this.H - y, 12 + ((wx * 7) % 5)));
-      ctx.fillStyle = edge; ctx.fillRect(i, y, 1, 2);
+      if (y >= this.H + sl.up) continue;
+      // the hill's picture, a column at a time, hung from its top line
+      const top = y - sl.up;
+      ctx.drawImage(sl.pic, (((wx % sl.P) + sl.P) % sl.P) * Z, 0, Z, sl.H * Z, i, top, 1, sl.H);
+      if (top + sl.H < this.H) { ctx.fillStyle = sl.deep; ctx.fillRect(i, top + sl.H, 1, this.H - top - sl.H); }
       // today's snow kind on the ground: icy shines, powder piles up, slush puddles
       const hsh = (wx * 2654435761) >>> 0;
       if (snow === 'icy' && hsh % 9 === 0) { ctx.fillStyle = '#ffffff'; ctx.fillRect(i, y, 1, 1); }
       if (snow === 'powder' && hsh % 5 < 2) { ctx.fillStyle = this.hill.snowy ? '#ffffff' : edge; ctx.fillRect(i, y - 1, 1, 1); }
       if (snow === 'slushy' && hsh % 7 === 0) { ctx.fillStyle = 'rgba(116,192,252,0.6)'; ctx.fillRect(i, y + 1, 1, 2); }
-      if ((wx % 23) === 0 && hsh % 3 === 0) { ctx.fillStyle = deep; ctx.fillRect(i, y + 5, 2, 1); }
-    }
-    // props along the hill behind the riders
-    const [p1, p2, p3] = this.hill.pal.props;
-    for (let wx = Math.floor(cx / 60) * 60; wx < cx + this.W + 60; wx += 60) {
-      const h = (wx * 2246822519) >>> 0;
-      if (h % 3 === 0) continue;
-      const px = wx + (h % 30) - cx;
-      const py = Math.round(this.base.at(wx + (h % 30)) - cy);
-      this.drawProp(ctx, this.hill.props[h % this.hill.props.length], px, py, p1, p2, p3);
     }
   }
 
-  drawProp(ctx, kind, x, y, a, b, c) {
-    const f = (col, i, j, w, h) => { ctx.fillStyle = col; ctx.fillRect(x + i, y + j, w, h); };
-    const ink = (w) => f(INK, -Math.ceil(w / 2), 0, w, 1);
-    if (kind === 'fern') {
-      for (const [dx, h] of [[-5, 7], [-2, 10], [1, 11], [4, 8]]) { f(INK, dx - 1, -h - 1, 3, h + 1); f('#2f9e44', dx, -h, 1, h); f('#69db7c', dx, -h, 1, 2); }
-      ink(10);
-      return;
+  /** What grows along the hill behind the riders (js/hillart.js): drawn before the ground, which covers its foot. */
+  drawProps(ctx, cx, cy) {
+    const Z = this.Z; const kinds = this.hill.props;
+    for (let wx = Math.floor(cx / 60) * 60 - 60; wx < cx + this.W + 60; wx += 60) {
+      const h = (wx * 2246822519) >>> 0;
+      if (h % 3 === 0) continue;
+      const at = wx + (h % 30);
+      if (this.features.some((f) => f.kind === 'gorge' && at > f.x - 10 && at < f.x + f.w + 10)) continue; // (nothing grows on the trestle)
+      drawHillProp(ctx, this.back, kinds[h % kinds.length], h % 1000, (at - cx) * Z, Math.round(this.base.at(at) - cy) * Z, this.t);
     }
-    if (['pine', 'spruce', 'oak', 'palm', 'kapok', 'bush'].includes(kind)) {
-      f(INK, -2, -12, 4, 12); f(c, -1, -12, 2, 12);
-      if (kind === 'palm') { f(INK, -11, -17, 22, 4); f(a, -10, -16, 20, 2); f(b, -7, -18, 14, 2); f('#8d6e63', -2, -14, 4, 2); }
-      else if (kind === 'pine' || kind === 'spruce') { for (let j = 0; j < 5; j += 1) { f(INK, -9 + j * 1.5 - 1, -13 - j * 4, 18 - j * 3 + 2, 5); f(j % 2 ? b : a, -9 + j * 1.5, -13 - j * 4, 18 - j * 3, 4); } }
-      else { f(INK, -10, -27, 20, 15); f(a, -9, -26, 18, 13); f(b, -6, -28, 12, 3); f(b, -8, -18, 6, 3); }
-      ink(8);
-      return;
-    }
-    if (kind === 'saguaro') {
-      f(INK, -2, -24, 5, 24); f(a, -1, -23, 3, 23); f('#6aae68', 0, -23, 1, 22);
-      f(INK, -7, -12, 6, 4); f(INK, -7, -18, 4, 8); f(a, -6, -11, 5, 2); f(a, -6, -17, 2, 7);
-      f(INK, 2, -15, 6, 4); f(INK, 5, -22, 4, 9); f(a, 2, -14, 5, 2); f(a, 6, -21, 2, 8);
-      f('#ffd8e8', 0, -25, 1, 1); ink(6);
-      return;
-    }
-    if (kind === 'sagebrush') {
-      // a round, silvery sage bush
-      const rows = [4, 8, 10, 12, 12, 10];
-      rows.forEach((w, j) => f(INK, -w / 2 - 1, -7 + j, w + 2, 1)); f(INK, -2, -8, 4, 1);
-      rows.forEach((w, j) => f(j < 2 ? '#c0cca0' : j < 4 ? '#9aac80' : '#7a9068', -w / 2, -7 + j, w, 1));
-      f('#e2e8c4', -3, -6, 2, 1); f('#5e7658', 1, -3, 1, 1); f('#5e7658', -4, -2, 1, 1);
-      return;
-    }
-    if (kind === 'rock' && this.hill.id === 'bg-west') { f(INK, -7, -8, 14, 8); f('#c4644a', -6, -7, 12, 7); f('#eca870', -5, -8, 7, 2); f('#82343a', -6, -3, 12, 1); return; }
-    if (['crystal', 'iceblock', 'star'].includes(kind)) { f(INK, -4, -13, 8, 13); f(a, -3, -12, 6, 12); f(b, -1, -15, 2, 3); f('#ffffff', -2, -10, 1, 4); ink(10); return; }
-    if (['coral', 'anemone', 'kelp'].includes(kind)) { f(a, -6, -10, 3, 10); f(b, -1, -16, 3, 16); f(a, 4, -9, 3, 9); f(b, -6, -12, 3, 2); ink(14); return; }
-    if (['cloud', 'cloudpuff'].includes(kind)) { f('#ffffff', -10, -30, 20, 6); f('#ffffff', -5, -33, 10, 3); f('#e7f5ff', -10, -25, 20, 1); return; }
-    if (kind === 'lollipop') { f('#ffffff', 0, -18, 2, 18); f(INK, -5, -27, 11, 11); f(a, -4, -26, 9, 9); f('#ffffff', -2, -24, 2, 2); ink(6); return; }
-    if (kind === 'mushroom') { f('#ffffff', -2, -7, 4, 7); f(INK, -8, -13, 16, 7); f(a, -7, -12, 14, 5); f('#ffffff', -4, -11, 2, 2); f('#ffffff', 2, -10, 2, 2); ink(8); return; }
-    if (['planet', 'comet'].includes(kind)) { f(a, -4, -40, 8, 8); f(b, -7, -36, 14, 1); return; }
-    if (['banner', 'flag'].includes(kind)) { f(INK, -1, -22, 2, 22); f(a, 1, -22, 9, 6); f(b, 1, -16, 9, 1); ink(6); return; }
-    if (['wall'].includes(kind)) { f(INK, -11, -11, 22, 11); f(a, -10, -10, 20, 10); f(b, -10, -13, 5, 3); f(b, 5, -13, 5, 3); for (let i = -8; i < 10; i += 6) f(b, i, -6, 3, 1); return; }
-    if (kind === 'steam') { ctx.globalAlpha = 0.5; f('#ffffff', -2, -18 - Math.floor(this.t * 6) % 3, 4, 14); ctx.globalAlpha = 1; f(INK, -4, -2, 8, 2); return; }
-    if (kind === 'dish') { f(INK, -1, -10, 2, 10); f('#dee2e6', -6, -14, 12, 4); f('#adb5bd', -5, -11, 10, 1); ink(6); return; }
-    if (kind === 'hay') { f(INK, -7, -9, 14, 9); f('#fcc419', -6, -8, 12, 8); f('#e67700', -6, -5, 12, 1); return; }
-    // rocks, shells and the like
-    f(INK, -6, -6, 12, 6); f(b, -5, -5, 10, 5); f(a, -3, -6, 6, 1); f('#ffffff', -3, -4, 1, 1);
   }
 
   drawFeature(ctx, f, cx, cy) {

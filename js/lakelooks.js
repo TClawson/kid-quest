@@ -405,9 +405,9 @@ export const LOOKS = {
     flowers: ['#ffffff', '#ffd43b', '#f783ac'],
     moss: '#4c9a3c',
     back(A) {
-      const { sky, FS, snowy } = A; const hz = C(snowy ? '#e6ecf4' : this.haze);
-      const far = snowy ? pal('#f4f8fc', '#dfe8f2', '#c2d0e2', '#a4b6ce') : pal('#8cc88a', '#6eb47c', '#5aa070', '#4c8e68');
-      const near = snowy ? pal('#ffffff', '#e6eef8', '#b8c8dc', '#8a9cb8') : pal('#84cc66', '#58ac58', '#42944e', '#327c46');
+      const { sky, FS, snowy, autumn } = A; const hz = C(snowy ? '#e6ecf4' : this.haze); // (autumn: the sled and bike hills, js/hillart.js)
+      const far = snowy ? pal('#f4f8fc', '#dfe8f2', '#c2d0e2', '#a4b6ce') : autumn ? pal('#f0c878', '#e0a658', '#c88a48', '#a87040') : pal('#8cc88a', '#6eb47c', '#5aa070', '#4c8e68');
+      const near = snowy ? pal('#ffffff', '#e6eef8', '#b8c8dc', '#8a9cb8') : autumn ? pal('#ffc868', '#ee9c3c', '#d0782a', '#a85a24') : pal('#84cc66', '#58ac58', '#42944e', '#327c46');
       woodedHills(sky, FS, { amp: 46, low: 0.5, scale: 120, seed: 11, cols: fade(far, hz, 0.5), bump: 1.5 });
       woodedHills(sky, FS, { amp: 30, low: 0.45, scale: 70, seed: 23, cols: fade(near, hz, 0.22) });
     },
@@ -463,9 +463,9 @@ export const LOOKS = {
     flowers: ['#ffffff', '#ff8787', '#b197fc'],
     stone: ['#c4cad2', '#9aa0aa', '#5e646e'],
     back(A) {
-      const { sky, FS, VW, snowy } = A; const hz = C(this.haze);
-      softHills(sky, FS, { amp: 40, low: 0.4, scale: 130, seed: 4, cols: fade(snowy ? pal('#ffffff', '#f0f4fa', '#d8e2f0', '#bccadf') : pal('#b8e0a0', '#98cc8c', '#7ab880', '#64a474'), hz, 0.45) });
-      woodedHills(sky, FS, { amp: 24, low: 0.4, scale: 60, seed: 9, cols: fade(snowy ? pal('#ffffff', '#e6eef8', '#b8c8dc', '#8a9cb8') : pal('#84cc66', '#58ac58', '#42944e', '#327c46'), hz, 0.25) });
+      const { sky, FS, VW, snowy, autumn } = A; const hz = C(this.haze);
+      softHills(sky, FS, { amp: 40, low: 0.4, scale: 130, seed: 4, cols: fade(snowy ? pal('#ffffff', '#f0f4fa', '#d8e2f0', '#bccadf') : autumn ? pal('#f0dc98', '#e0c47c', '#ccaa68', '#b08e58') : pal('#b8e0a0', '#98cc8c', '#7ab880', '#64a474'), hz, 0.45) });
+      woodedHills(sky, FS, { amp: 24, low: 0.4, scale: 60, seed: 9, cols: fade(snowy ? pal('#ffffff', '#e6eef8', '#b8c8dc', '#8a9cb8') : autumn ? pal('#ffc868', '#ee9c3c', '#d0782a', '#a85a24') : pal('#84cc66', '#58ac58', '#42944e', '#327c46'), hz, 0.25) });
       // the keep, far behind the wall
       const st = fade(pal('#e4e8f0', '#c2c8d4', '#989eb0', '#6c7288'), hz, 0.3); const roof = fade(snowy ? pal('#ffffff', '#e4ecf8', '#c0cce0') : pal('#9a7af0', '#7048e8', '#4c2cb0'), hz, 0.25);
       const k = Math.min(1, (FS - 22) / 74); const s = (v) => Math.round(v * k); // (a low sky: a lower keep)
