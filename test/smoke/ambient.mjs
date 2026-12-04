@@ -104,6 +104,16 @@ try {
     const a = await look(page, 100); const b = await look(page, 103);
     assert.ok(a.plan[what] > 5, `${map}: ${what} (${a.plan[what]})`);
     assert.notEqual(a.sum, b.sum, `${map}: it moves`);
+    if (map === 'bg-fjord') {
+      // its mountains stand in the band of the bay: the water's glints keep off them
+      const on = await page.evaluate(async () => {
+        const { villageLayout } = await import('./js/villagemaps.js');
+        const { peakBlocks } = await import('./js/fjordart.js');
+        const slabs = peakBlocks(villageLayout('bg-fjord').peaks);
+        return document.querySelector('section.village .v-ambient').kqPlan.glints.filter(([x, y]) => slabs.some(([rx, ry, rw, rh]) => x >= rx && x < rx + rw && y >= ry && y < ry + rh)).length;
+      });
+      assert.equal(on, 0, 'no glints on the fjord\'s mountains');
+    }
     await ctx.close();
   }
   {

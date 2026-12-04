@@ -5,6 +5,7 @@ import { ambientPlan } from '../js/ambient.js';
 import { liveSmoke, smokeAt } from '../js/pixelkit.js';
 import { villageLayout } from '../js/villagemaps.js';
 import { waterDepth } from '../js/villageprops.js';
+import { peakBlocks } from '../js/fjordart.js';
 
 const rgb = (r, g, b) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
 const GRASS = rgb(96, 190, 90); const WATER = [rgb(40, 90, 200), rgb(60, 120, 220)]; const PAD = rgb(70, 160, 70); const WOOD = rgb(150, 100, 60);
@@ -81,6 +82,19 @@ test('stars: bright pixels alone in the dark flare, on the star maps only', () =
     assert.ok(P.stars.some((s) => s[1] < 0), 'above the top edge too');
     assert.ok(!P.stars.some((s) => s[1] === 5 && (s[0] === 3 || s[0] === 4)), 'two side by side are not a lone star');
     assert.ok(!P.stars.some((s) => s[1] >= 0 && L.covered(s[0], s[1])), 'none on a house');
+  }
+});
+
+test("the fjord's mountains stand in the band of its bay, and never glint", () => {
+  const L = villageLayout('bg-fjord');
+  // the mountains' feet in a color of their own, all of it inside the band of the bay (which is
+  // what made them pass for water)
+  const slabs = peakBlocks(L.peaks);
+  const onPeak = (x, y) => slabs.some(([rx, ry, rw, rh]) => x >= rx && x < rx + rw && y >= ry && y < ry + rh);
+  const P = ambientPlan(L, picture(L, 0, (x, y, c) => (c && onPeak(x, y) ? rgb(140, 140, 164) : 0)), 0);
+  assert.ok(P.glints.length > 200, `the bay glints (${P.glints.length})`);
+  for (const [x, y] of P.glints) {
+    assert.ok(!onPeak(x, y) && !onPeak(x + 2, y), `no glint on a mountain (${x},${y})`);
   }
 });
 

@@ -18,7 +18,7 @@ import { paintCastle, skyOfCastle, dummyK, rackK, targetK, anvilK, houndK, cartK
 import { paintSpace, skyOfSpace, roverB, solarB, satelliteB, telescopeB, cheeseB, robotB, greenhouseB, printsB } from './spaceart.js';
 import { paintSunset, hammockB, rowboatB, gullB, tidepoolB, driftwoodB, tikiB, coconutsB } from './sunsetart.js';
 import { paintWest, skyOfWest } from './westart.js';
-import { paintFjord, spruceF, cratesF, barrelsF, ropecoilF, trawlerF, skiffF, boulderF, crabpotsF, fishrackF, netrackF, kayaksF, woodpileF, huskyF, firepitF, buoypostF, lampF, benchF, driftlogF, snowmanF, beachboatF, fjordSeason } from './fjordart.js';
+import { paintFjord, peakBlocks, spruceF, cratesF, barrelsF, ropecoilF, trawlerF, skiffF, boulderF, crabpotsF, fishrackF, netrackF, kayaksF, woodpileF, huskyF, firepitF, buoypostF, lampF, benchF, driftlogF, snowmanF, beachboatF, fjordSeason } from './fjordart.js';
 
 // ---------- a lit shape ----------
 
@@ -711,6 +711,64 @@ export const waterDist = lineDist;
 export function waterDepth(wa, x, y) {
   const wob = Math.sin(x / 13 + y / 17) * 1.5 + Math.sin(x / 5.3 - y / 7.1) * 0.7;
   return wa.w / 2 + wob - lineDist(x, y, wa.pts);
+}
+
+/** A water band as a body for openWater: its kind, its box on the map and its depth. */
+export function waterBody(L, wa) {
+  const xs = wa.pts.map((p) => p[0]); const ys = wa.pts.map((p) => p[1]); const pad = wa.w / 2 + 3;
+  return {
+    kind: wa.kind, wa,
+    box: [Math.max(0, Math.floor(Math.min(...xs) - pad)), Math.max(0, Math.floor(Math.min(...ys) - pad)), Math.min(L.W, Math.ceil(Math.max(...xs) + pad)), Math.min(L.H, Math.ceil(Math.max(...ys) + pad))],
+    depth: (x, y) => waterDepth(wa, x, y),
+  };
+}
+
+/**
+ * The water as it was painted: where a picture still shows a body's own water colors (the ones
+ * nearly all found in the water, and common there), so not a lily pad, a rock, a boat, the ice,
+ * or the cliff that stands over the fjord's bay. px: Uint32 pixels of the picture (L.W wide, rows
+ * from -up), bodies: [{ kind, box, depth(x, y) }] (each gets n, its pixels, and open, its
+ * colors). Returns { mask (body + 1 per pixel), isOpen(body, x, y) }.
+ */
+export function openWater(L, px, up, bodies) {
+  const { W, H } = L;
+  const all = new Map(); const wet = new Map();
+  const mask = new Uint8Array(W * H);
+  // the fjord's mountains stand in the band of its bay: never water, whatever their colors
+  for (const [rx, ry, rw, rh] of L.peaks ? peakBlocks(L.peaks) : []) {
+    for (let y = Math.max(0, ry); y < Math.min(H, ry + rh); y += 1) mask.fill(255, y * W + Math.max(0, rx), y * W + Math.max(0, Math.min(W, rx + rw)));
+  }
+  bodies.forEach((b, k) => {
+    const [x0, y0, x1, y1] = b.box;
+    b.n = 0; b.cols = new Map();
+    let lastC = -1; let lastN = 0;
+    const count = () => { if (lastN) { b.cols.set(lastC, (b.cols.get(lastC) || 0) + lastN); wet.set(lastC, (wet.get(lastC) || 0) + lastN); } };
+    // (asked of every other pixel each way: a big bay is a lot of water)
+    for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
+      if (b.depth(x + 0.5, y + 0.5) < 2 || L.onBridge(x, y)) continue;
+      for (let q = 0; q < 4; q += 1) {
+        const xx = x + (q & 1); const yy = y + (q >> 1);
+        if (xx >= x1 || yy >= y1 || mask[yy * W + xx]) continue;
+        mask[yy * W + xx] = k + 1; b.n += 1;
+        const c = px[(yy + up) * W + xx];
+        if (c === lastC) { lastN += 1; continue; }
+        count();
+        lastC = c; lastN = 1;
+      }
+    }
+    count();
+  });
+  {
+    let last = -1; let n = 0;
+    const flush = () => { if (n && wet.has(last)) all.set(last, (all.get(last) || 0) + n); };
+    for (let i = up * W, e = (up + H) * W; i < e; i += 1) { const c = px[i]; if (c === last) n += 1; else { flush(); last = c; n = 1; } }
+    flush();
+  }
+  bodies.forEach((b) => {
+    b.open = new Set();
+    for (const [c, n] of b.cols) if (n >= Math.max(10, b.n * 0.012) && wet.get(c) >= all.get(c) * 0.75) b.open.add(c);
+  });
+  return { mask, isOpen: (k, x, y) => k < bodies.length && x >= 0 && x < W && y >= 0 && y < H && mask[y * W + x] === k + 1 && bodies[k].open.has(px[(y + up) * W + x]) };
 }
 
 function water(px, L, wa, rnd) {

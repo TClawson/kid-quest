@@ -14,7 +14,7 @@
 // lostCanvas).
 
 import { h2 } from './pixelkit.js';
-import { waterDepth } from './villageprops.js';
+import { waterBody, openWater } from './villageprops.js';
 import { nightColor } from './nightfx.js';
 
 export const AMBIENT_MS = 160;
@@ -90,14 +90,7 @@ export function ambientPlan(L, px, up, o = {}) {
   const night = Boolean(o.night);
   const glints = []; const stars = []; const bubbles = [];
   const bodies = [
-    ...L.water.filter((wa) => WATERS[wa.kind]).map((wa) => {
-      const xs = wa.pts.map((p) => p[0]); const ys = wa.pts.map((p) => p[1]); const pad = wa.w / 2 + 3;
-      return {
-        kind: wa.kind, wa,
-        box: [Math.max(0, Math.floor(Math.min(...xs) - pad)), Math.max(0, Math.floor(Math.min(...ys) - pad)), Math.min(W, Math.ceil(Math.max(...xs) + pad)), Math.min(H, Math.ceil(Math.max(...ys) + pad))],
-        depth: (x, y) => waterDepth(wa, x, y),
-      };
-    }),
+    ...L.water.filter((wa) => WATERS[wa.kind]).map((wa) => waterBody(L, wa)),
     ...(o.areas || []).filter((a) => a.kind === 'pond').map((a) => ({
       kind: 'pond', box: [Math.max(0, a.x), Math.max(0, a.y), Math.min(W, a.x + a.w), Math.min(H, a.y + a.h)],
       // an oval in its box (meadowart.js pondB), in pixels in from the rim, near enough
@@ -105,41 +98,11 @@ export function ambientPlan(L, px, up, o = {}) {
     })),
   ];
   if (bodies.length) {
-    // the map's own water colors: the ones nearly all found in the water, and common there
-    const all = new Map(); const wet = new Map();
-    const mask = new Uint8Array(W * H);
-    bodies.forEach((b, k) => {
-      const [x0, y0, x1, y1] = b.box;
-      b.n = 0; b.cols = new Map();
-      let lastC = -1; let lastN = 0;
-      const count = () => { if (lastN) { b.cols.set(lastC, (b.cols.get(lastC) || 0) + lastN); wet.set(lastC, (wet.get(lastC) || 0) + lastN); } };
-      // (asked of every other pixel each way: a big bay is a lot of water)
-      for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
-        if (b.depth(x + 0.5, y + 0.5) < 2 || L.onBridge(x, y)) continue;
-        for (let q = 0; q < 4; q += 1) {
-          const xx = x + (q & 1); const yy = y + (q >> 1);
-          if (xx >= x1 || yy >= y1 || mask[yy * W + xx]) continue;
-          mask[yy * W + xx] = k + 1; b.n += 1;
-          const c = px[(yy + up) * W + xx];
-          if (c === lastC) { lastN += 1; continue; }
-          count();
-          lastC = c; lastN = 1;
-        }
-      }
-      count();
-    });
-    {
-      let last = -1; let n = 0;
-      const flush = () => { if (n && wet.has(last)) all.set(last, (all.get(last) || 0) + n); };
-      for (let i = up * W, e = (up + H) * W; i < e; i += 1) { const c = px[i]; if (c === last) n += 1; else { flush(); last = c; n = 1; } }
-      flush();
-    }
+    const { isOpen: openAt } = openWater(L, px, up, bodies);
     bodies.forEach((b, k) => {
       const K = WATERS[b.kind];
-      const open = new Set();
-      for (const [c, n] of b.cols) if (n >= Math.max(10, b.n * 0.012) && wet.get(c) >= all.get(c) * 0.75) open.add(c);
-      if (!open.size) return;
-      const isOpen = (x, y) => x >= 0 && x < W && y >= 0 && y < H && mask[y * W + x] === k + 1 && open.has(px[(y + up) * W + x]);
+      if (!b.open.size) return;
+      const isOpen = (x, y) => openAt(k, x, y);
       const [x0, y0, x1, y1] = b.box; const [cw, ch] = K.cell;
       const [light, hi, lo] = night ? K.night : K.day;
       for (let cy = y0; cy < y1; cy += ch) for (let cx = x0; cx < x1; cx += cw) {
