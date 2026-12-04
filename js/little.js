@@ -5,8 +5,11 @@
 // One full-screen overlay with a 16:10 stage. Its screens:
 //   hub     the star jar, the buddy (tap it for a hop), a door to each game and the sticker book
 //   bakery  an animal comes in its map's way and shows the cookie it wants; the kid picks a cutter
-//           and a frosting, taps or drags on the cookie for sprinkles, taps candies on and rings
-//           the bell; the cookie bakes and the animal eats it in three bites
+//           and a frosting (the wished one sparkles right away), taps or drags on the cookie for
+//           sprinkles, taps candies on and rings the bell; the cookie bakes and the animal eats it
+//           in three bites. The last round of a visit is a free cookie for her buddy, no wish.
+// Now and then the animal is a visitor from a sibling's map (its own cutter, frosting and page
+// in the sticker book). How each round went is kept (opts.onResult) for the levels to come.
 //   puzzle  a picture of a map animal cut into 2, 4 or 6 pieces: drag a piece near its spot, or
 //           tap a piece and then the spot it goes in (a wrong spot sends it back to the tray)
 //   book    the map's six stickers (shadows until met), hearts for repeat visits, gold ones
@@ -15,7 +18,7 @@
 
 import { critterById } from './critters.js';
 import { critterPic } from './critterart.js';
-import { littleMap, voiceOf, nextAnimal, puzzleSize, VISIT_ROUNDS, GOLD_CHANCE, JAR_MAX } from './littlerules.js';
+import { LITTLE_MAPS, littleMap, voiceOf, roundAnimal, mapOf, cleanPuzzle, puzzleSize, VISIT_ROUNDS, GOLD_CHANCE, JAR_MAX } from './littlerules.js';
 
 const INK = '#2a1838';
 const N = 48; // the cookie's pixels
@@ -122,6 +125,7 @@ function animalPic(id, frame = 'pose') {
   picCache.set(key, p);
   return p;
 }
+const ARROW = '<svg viewBox="0 0 8 10" shape-rendering="crispEdges"><path fill="#2a1838" d="M1 0h2v1h1v1h1v1h1v1h1v2H6v1H5v1H4v1H3v1H1v-1H0V9h1V1H0V0z"/><path fill="#ffd43b" d="M2 2h1v1h1v1h1v2H4v1H3v1H2z"/></svg>';
 const HAND = '<svg viewBox="0 0 12 14" shape-rendering="crispEdges"><path fill="#2a1838" d="M4 0h2v1h1v4h2v1h2v1h1v5h-1v2H4v-1H3v-1H2v-1H1V8H0V6h2v1h1V1h1z"/><path fill="#fff" d="M4 1h2v5h1V6h2v1h2v5h-1v1H5v-1H4v-1H3v-1H2V8H1V7h1v1h2z"/></svg>';
 const HOUSE = '<svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#2a1838" d="M8 1 1 8h2v7h4v-4h2v4h4V8h2z"/><path fill="#ffd43b" d="M8 3 4 7v7h2v-4h4v4h2V7z"/></svg>';
 const BOOK = '<svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#2a1838" d="M2 2h12v12H2z"/><path fill="#d9467a" d="M3 3h10v10H3z"/><path fill="#ffd43b" d="M8 5l1 2h2l-2 1 1 2-2-1-2 1 1-2-2-1h2z"/></svg>';
@@ -272,8 +276,12 @@ let openOne = null;
  *   kid, theme: the kid's map, start: 'bakery' | 'puzzle' | 'hub', buddy: the buddy's svg markup,
  *   sound: whether to play sounds, newStars: stars that came in since the jar was last seen (they fly in),
  *   stars(): the stars in the jar now, spend(): takes one out for a visit (false when empty),
+ *   free(): whether visits cost nothing today (a family vacation day: the doors take no star),
  *   stickers(): kid.little.stickers, puzzles(): puzzles finished so far,
  *   onRound({ kind, animal, gold }): a round was won (save the sticker; a puzzle counts too),
+ *   onResult({ kind, ok, left, pieces }): how a round went (a matched wish, a clean puzzle, or left
+ *     in the middle); the buddy's free cookie isn't counted,
+ *   visitors: the maps of her siblings (now and then an animal visits from one of them),
  *   onClose(),
  * }
  * Returns a function that closes it.
@@ -285,6 +293,8 @@ export function openLittle(opts) {
   // a map whose animals aren't in the photo train yet uses the meadow's
   const theme = littleMap(opts.theme).animals.every((a) => critterById(a)) ? opts.theme : 'bg-meadow';
   const LM = littleMap(theme);
+  const ready = (t) => Boolean(LITTLE_MAPS[t]) && LITTLE_MAPS[t].animals.every((a) => critterById(a));
+  const visitors = [...new Set(opts.visitors || [])].filter((t) => t !== theme && ready(t));
   const root = document.createElement('div');
   root.className = 'little';
   root.setAttribute('role', 'dialog');
@@ -305,6 +315,7 @@ export function openLittle(opts) {
   const clearIntervals = () => { intervals.forEach(clearInterval); intervals = []; };
   let cur = 'hub';
   let visit = null;
+  let live = null; // the game of a counted round that's still going (for "left in the middle")
 
   // the stage fills the screen at 16:10
   const fit = () => {
@@ -357,7 +368,11 @@ export function openLittle(opts) {
   const backBtn = (hold = true) => {
     const b = document.createElement('button'); b.className = 'lt-btn lt-home'; b.innerHTML = HOUSE;
     b.setAttribute('aria-label', hold ? 'Hold to go back' : 'Go back');
-    const leave = () => { SFX.pop(); if (cur === 'hub') close(); else showHub(); };
+    const leave = () => {
+      SFX.pop();
+      if (live) { opts.onResult?.({ kind: live, ok: false, left: true }); live = null; }
+      if (cur === 'hub') close(); else showHub();
+    };
     if (!hold) { b.onclick = leave; return b; }
     let t = null;
     b.addEventListener('pointerdown', () => { b.classList.add('holding'); t = setTimeout(leave, 900); });
@@ -420,10 +435,13 @@ export function openLittle(opts) {
     drawScene(sceneCv, theme);
     const bud = document.createElement('div'); bud.className = 'lt-buddy'; bud.innerHTML = opts.buddy || ''; screen.appendChild(bud);
     bud.onclick = () => { bud.classList.remove('jump'); void bud.offsetWidth; bud.classList.add('jump'); VOICES.squeak(); popUp(A.heart, 47, 30); };
+    const free = Boolean(opts.free?.());
     const stars = opts.stars();
     const door = (left, icon, label, kind) => {
-      const d = document.createElement('button'); d.className = `lt-btn lt-door${stars ? '' : ' empty'}`; d.style.left = left; d.dataset.kind = kind; d.setAttribute('aria-label', label);
-      d.appendChild(icon); const c = img(A.star); c.className = 'lt-pix lt-cost'; d.appendChild(c);
+      const d = document.createElement('button'); d.className = `lt-btn lt-door${stars || free ? '' : ' empty'}${free ? ' free' : ''}`; d.style.left = left; d.dataset.kind = kind; d.setAttribute('aria-label', label);
+      d.appendChild(icon);
+      // a vacation day's doors are free: no star on the door
+      if (!free) { const c = img(A.star); c.className = 'lt-pix lt-cost'; d.appendChild(c); }
       d.onclick = () => startVisit(kind);
       screen.appendChild(d);
     };
@@ -432,7 +450,7 @@ export function openLittle(opts) {
     const bk = document.createElement('button'); bk.className = 'lt-btn lt-bookbtn'; bk.setAttribute('aria-label', 'Sticker book'); bk.innerHTML = BOOK;
     bk.onclick = () => { SFX.pop(); showBook(); }; screen.appendChild(bk);
     screen.appendChild(backBtn(false));
-    hint(() => (opts.stars() ? $('.lt-door') : bud));
+    hint(() => (opts.stars() || free ? $('.lt-door') : bud));
   }
   function puzzleIcon() {
     const pi = mk(40, 28); const tmp = mk(40, 28); drawScene(tmp, theme, { plain: true });
@@ -455,24 +473,46 @@ export function openLittle(opts) {
     drawKitchen(sceneCv, theme);
     screen.appendChild(backBtn()); screen.appendChild(visitBar());
     const counter = document.createElement('div'); counter.className = 'lt-counter'; screen.appendChild(counter);
-    const id = nextFor();
-    const gold = Math.random() < GOLD_CHANCE;
-    const pic = animalPic(id);
-    const cust = document.createElement('div'); cust.className = `lt-customer enter-${LM.enter}${gold ? ' shiny' : ''}`;
-    cust.style.height = `${Math.max(26, Math.min(40, pic.h / 1.3))}%`;
-    const cimg = img(pic.url); cust.appendChild(cimg); screen.appendChild(cust);
-    later(() => { cust.classList.remove(`enter-${LM.enter}`); if (['swim', 'float', 'beam'].includes(LM.enter)) cust.classList.add('floaty'); call(id); }, 1600);
-    if (LM.enter === 'swim') {
+    // the last round of a visit: a free cookie for her own buddy, no wish and not counted
+    const free = Boolean(visit) && visit.done === VISIT_ROUNDS - 1;
+    const pickd = free ? { id: null, theme } : nextFor();
+    const { id } = pickd;
+    const RM = littleMap(pickd.theme); // the map the customer comes from (a visitor brings its own)
+    const enter = free ? 'hop' : RM.enter;
+    const gold = !free && Math.random() < GOLD_CHANCE;
+    const cust = document.createElement('div'); cust.className = `lt-customer enter-${enter}${gold ? ' shiny' : ''}${free ? ' lt-buddycust' : ''}`;
+    let cimg;
+    if (free) { cust.innerHTML = opts.buddy || ''; cimg = cust; } else {
+      const pic = animalPic(id);
+      cust.style.height = `${Math.max(26, Math.min(40, pic.h / 1.3))}%`;
+      cimg = img(pic.url); cust.appendChild(cimg);
+    }
+    screen.appendChild(cust);
+    const voice = () => (free ? VOICES.squeak() : call(id));
+    live = free ? null : 'bakery';
+    later(() => { cust.classList.remove(`enter-${enter}`); if (['swim', 'float', 'beam'].includes(enter)) cust.classList.add('floaty'); voice(); }, 1600);
+    if (enter === 'swim') {
       const bubbles = () => { for (let i = 0; i < 3; i += 1) { const b = document.createElement('div'); b.className = 'lt-bub'; b.style.left = `${4 + rnd(90)}cqw`; b.style.top = `${40 + rnd(20)}cqw`; screen.appendChild(b); later(() => b.remove(), 2100); } };
       bubbles(); every(bubbles, 1400);
     }
-    if (LM.enter === 'drop') { const vine = document.createElement('div'); vine.className = 'lt-vine'; screen.appendChild(vine); }
-    if (LM.enter === 'slide' || LM.enter === 'beam') SFX.whoosh();
-    const shapes = [...SHAPES, LM.cutter]; const frosts = [...BASE_FROST, LM.frost];
-    const wish = { shape: pick(shapes), frost: pick(frosts) };
-    const bub = document.createElement('div'); bub.className = 'lt-bubble'; const bc = mk(N, N);
-    drawCookie(bc, { ...wish, sprinkles: [{ x: 20, y: 20, c: '#fff' }, { x: 27, y: 24, c: '#fff', h: 1 }, { x: 23, y: 29, c: '#fff' }] });
-    bub.appendChild(bc); bub.style.opacity = 0; screen.appendChild(bub); later(() => { bub.style.opacity = 1; SFX.pop(); }, 1700);
+    if (enter === 'drop') { const vine = document.createElement('div'); vine.className = 'lt-vine'; screen.appendChild(vine); }
+    if (enter === 'slide' || enter === 'beam') SFX.whoosh();
+    const shapes = [...SHAPES, RM.cutter]; const frosts = [...BASE_FROST, RM.frost];
+    const wish = free ? null : { shape: pick(shapes), frost: pick(frosts) };
+    const bub = document.createElement('div'); bub.className = 'lt-bubble';
+    if (free) { const h = img(A.heart); h.className = 'lt-pix lt-wishheart'; bub.appendChild(h); } else {
+      const bc = mk(N, N);
+      drawCookie(bc, { ...wish, sprinkles: [{ x: 20, y: 20, c: '#fff' }, { x: 27, y: 24, c: '#fff', h: 1 }, { x: 23, y: 29, c: '#fff' }] });
+      bub.appendChild(bc);
+    }
+    bub.style.opacity = 0; screen.appendChild(bub); later(() => { bub.style.opacity = 1; SFX.pop(); }, 1700);
+    // the wished cutter or frosting: a sparkle on the wish and a happy hop, right away
+    const yes = () => {
+      SFX.star();
+      const r = bub.getBoundingClientRect(); const st = stage.getBoundingClientRect(); const cq = st.width / 100;
+      for (let i = 0; i < 3; i += 1) later(() => popUp(A.sparkle, (r.left - st.left) / cq + rnd(Math.max(1, Math.round(r.width / cq) - 4)), (r.top - st.top) / cq + rnd(6)), i * 120);
+      cust.animate([{ translate: '0 0' }, { translate: '0 -3cqw' }, { translate: '0 0' }], 380);
+    };
     const plate = document.createElement('div'); plate.className = 'lt-plate'; screen.appendChild(plate);
     const ck = { shape: null, frost: null, sprinkles: [], candies: [], bites: [] };
     const cw = document.createElement('div'); cw.className = 'lt-cookie'; const cv = mk(N, N); cw.appendChild(cv); screen.appendChild(cw);
@@ -481,19 +521,21 @@ export function openLittle(opts) {
     const redraw = () => drawCookie(cv, ck);
     redraw();
     let step = 'shape';
-    const btn = (drawFn, onTap, label) => { const b = document.createElement('button'); b.className = 'lt-btn'; b.setAttribute('aria-label', label); const c = mk(N, N); drawFn(c); b.appendChild(c); b.onclick = () => onTap(b); tray.appendChild(b); return b; };
+    const btn = (drawFn, onTap, label, key) => { const b = document.createElement('button'); b.className = 'lt-btn'; b.setAttribute('aria-label', label); if (key) b.dataset.k = key; const c = mk(N, N); drawFn(c); b.appendChild(c); b.onclick = () => onTap(b); tray.appendChild(b); return b; };
+    // the hand points at the wished one (any one for the buddy's free cookie)
+    const wished = (k) => (wish ? [...tray.querySelectorAll('.lt-btn')].find((b) => b.dataset.k === k) : tray.querySelector('.lt-btn'));
     const stepShapes = () => {
       step = 'shape'; tray.innerHTML = '';
-      shapes.forEach((s) => btn((c) => drawCookie(c, { shape: s }), () => { ck.shape = s; SFX.pop(); redraw(); stepFrost(); }, `${s} cutter`));
-      hint(() => tray.querySelector('.lt-btn'));
+      shapes.forEach((s) => btn((c) => drawCookie(c, { shape: s }), () => { ck.shape = s; SFX.pop(); if (wish && s === wish.shape) yes(); redraw(); stepFrost(); }, `${s} cutter`, s));
+      hint(() => wished(wish?.shape));
     };
     const stepFrost = () => {
       step = 'frost'; tray.innerHTML = '';
       frosts.forEach((f) => btn((c) => {
         const x = c.getContext('2d'); const mm = mask('circle', 0.75);
         for (let yy = 0; yy < N; yy += 1) for (let xx = 0; xx < N; xx += 1) if (mm[yy * N + xx]) { const e = !mm[(yy + 1) * N + xx + 1] || !mm[(yy - 1) * N + xx - 1]; x.fillStyle = e ? INK : (f === 'rainbow' ? RAINBOW[Math.floor(yy / 6) % 6] : f); x.fillRect(xx, yy, 1, 1); }
-      }, () => { ck.frost = f; SFX.squish(); redraw(); stepDecorate(); }, 'frosting'));
-      hint(() => tray.querySelector('.lt-btn'));
+      }, () => { ck.frost = f; SFX.squish(); if (wish && f === wish.frost) yes(); redraw(); stepDecorate(); }, 'frosting', f));
+      hint(() => wished(wish?.frost));
     };
     const stepDecorate = () => {
       step = 'decorate'; tray.innerHTML = '';
@@ -519,11 +561,11 @@ export function openLittle(opts) {
     const sprinkleAt = (e) => {
       const r = cv.getBoundingClientRect();
       const px = Math.floor((e.clientX - r.left) / r.width * N); const py = Math.floor((e.clientY - r.top) / r.height * N);
-      for (let i = 0; i < 6; i += 1) { const rb = Math.random() < 0.35; ck.sprinkles.push({ x: px + rnd(11) - 5, y: py + rnd(11) - 5, c: rb ? pick(RAINBOW) : pick(LM.sprinkle), h: rnd(2), k: rb ? 'dots' : LM.bits }); }
+      for (let i = 0; i < 6; i += 1) { const rb = Math.random() < 0.35; ck.sprinkles.push({ x: px + rnd(11) - 5, y: py + rnd(11) - 5, c: rb ? pick(RAINBOW) : pick(RM.sprinkle), h: rnd(2), k: rb ? 'dots' : RM.bits }); }
       if (ck.sprinkles.length > 600) ck.sprinkles.splice(0, ck.sprinkles.length - 600);
       const now = performance.now(); if (now - last > 90) { SFX.shake(); last = now; }
       if (ck.sprinkles.length > 30) $('.lt-bell')?.classList.add('ready');
-      if (LM.enter === 'swim') { const b = document.createElement('div'); b.className = 'lt-bub'; const s = stage.getBoundingClientRect(); b.style.left = `${e.clientX - s.left}px`; b.style.top = `${e.clientY - s.top}px`; screen.appendChild(b); later(() => b.remove(), 2100); }
+      if (enter === 'swim') { const b = document.createElement('div'); b.className = 'lt-bub'; const s = stage.getBoundingClientRect(); b.style.left = `${e.clientX - s.left}px`; b.style.top = `${e.clientY - s.top}px`; screen.appendChild(b); later(() => b.remove(), 2100); }
       redraw();
     };
     cw.addEventListener('pointerdown', (e) => {
@@ -547,7 +589,8 @@ export function openLittle(opts) {
         cw.classList.add('to-mouth');
         cw.style.transform = `translate(${cr.right - wr.left - wr.width * 0.25}px, ${cr.top + cr.height * 0.25 - wr.top - wr.height * 0.3}px) scale(.55)`;
         bub.remove();
-        const match = ck.shape === wish.shape && ck.frost === wish.frost;
+        const match = Boolean(wish) && ck.shape === wish.shape && ck.frost === wish.frost;
+        if (wish) { live = null; opts.onResult?.({ kind: 'bakery', ok: match }); }
         [0, 1, 2].forEach((n) => later(() => {
           ck.bites.push([4 + n * 9 + rnd(3), 18 + rnd(12), 9 + n * 2]); if (n === 2) ck.bites.push([30, 24, 30]);
           redraw(); SFX.crunch();
@@ -555,30 +598,30 @@ export function openLittle(opts) {
           for (let i = 0; i < 5; i += 1) { const c = document.createElement('div'); c.className = 'lt-crumb'; c.style.left = `${cr.right - s.left + rnd(30)}px`; c.style.top = `${cr.top - s.top + cr.height * 0.4}px`; c.style.setProperty('--dx', `${rnd(10) - 5}cqw`); screen.appendChild(c); later(() => c.remove(), 800); }
         }, 1000 + n * 550));
         later(() => {
-          cw.remove(); cust.classList.remove('floaty'); cust.classList.add('hop'); call(id);
-          if (theme === 'bg-rainbow') { const g = ck.frost === 'rainbow' ? ['#ff8ad8', '#74c0fc'] : [ck.frost, ck.frost]; cimg.style.filter = `drop-shadow(0 0 1.4cqw ${g[0]}) drop-shadow(0 0 1.4cqw ${g[1]})`; }
+          cw.remove(); cust.classList.remove('floaty'); cust.classList.add('hop'); voice();
+          if (!free && pickd.theme === 'bg-rainbow') { const g = ck.frost === 'rainbow' ? ['#ff8ad8', '#74c0fc'] : [ck.frost, ck.frost]; cimg.style.filter = `drop-shadow(0 0 1.4cqw ${g[0]}) drop-shadow(0 0 1.4cqw ${g[1]})`; }
           for (let i = 0; i < (match ? 8 : 4); i += 1) later(() => popUp(match && i % 2 ? A.sparkle : A.heart, 8 + rnd(18), 16 + rnd(10)), i * 150);
           if (match) confetti(18);
-          win('bakery', id, gold);
-          later(() => showSticker(id), 1000);
+          if (!free) { win('bakery', id, gold); later(() => showSticker(id), 1000); }
           later(() => { if (cur === 'bakery') roundDone(); }, 2600);
         }, 2800);
       }, 2800);
     };
     stepShapes();
   }
-  const nextFor = () => nextAnimal({ little: { stickers: opts.stickers() } }, theme);
+  const nextFor = () => roundAnimal({ little: { stickers: opts.stickers() } }, theme, visitors);
 
   // ---- the puzzles ----
   function showPuzzle() {
     reset(); cur = 'puzzle'; jar.hidden = true;
     drawScene(sceneCv, theme); screen.appendChild(backBtn()); screen.appendChild(visitBar());
-    const id = nextFor();
+    const { id, theme: from } = nextFor(); // a visitor's picture is of its own map
     const gold = Math.random() < GOLD_CHANCE;
     const level = puzzleSize(opts.puzzles());
+    live = 'puzzle';
     const PW = 120; const PH = 80;
-    const pic = mk(PW, PH); drawScene(pic, theme, { groundAt: 0.7, plain: true });
-    const bare = mk(PW, PH); drawScene(bare, theme, { groundAt: 0.7, plain: true });
+    const pic = mk(PW, PH); drawScene(pic, from, { groundAt: 0.7, plain: true });
+    const bare = mk(PW, PH); drawScene(bare, from, { groundAt: 0.7, plain: true });
     const a = new Image();
     a.onload = () => {
       if (cur !== 'puzzle') return;
@@ -603,6 +646,8 @@ export function openLittle(opts) {
       slotsEl.style.gridTemplate = `repeat(${rows}, 1fr) / repeat(${cols}, 1fr)`; slotsEl.style.inset = `${bd}px`;
       board.appendChild(slotsEl); screen.appendChild(board);
       const pieces = []; let done = 0;
+      // how it went: wrong = a piece put on another piece's spot, helped = placed after its spot glowed
+      let wrong = 0; let helped = 0;
       // loose pieces wait a bit smaller in the tray, two columns, never past the edge
       const pk = Math.min(1, (sw * 0.16) / (pw * k), (sh * 0.27) / (ph * k));
       let picked = null; let helpTimer = null;
@@ -614,6 +659,7 @@ export function openLittle(opts) {
         const cell = slotsEl.children[i].getBoundingClientRect(); const sr = screen.getBoundingClientRect();
         c.style.setProperty('--s', 1); c.classList.add('flying'); c.style.left = `${cell.left - sr.left}px`; c.style.top = `${cell.top - sr.top}px`;
         if (Number(c.dataset.idx) === i) { setTimeout(c.snap, 460); return; }
+        wrong += 1;
         // the wrong spot: a little wiggle, then it hops back to the tray to try again
         setTimeout(() => { c.animate([{ rotate: '0deg' }, { rotate: '-8deg' }, { rotate: '8deg' }, { rotate: '0deg' }], 350); SFX.soft(); }, 460);
         setTimeout(() => home(c), 900);
@@ -634,6 +680,7 @@ export function openLittle(opts) {
         let ox = 0; let oy = 0; let drag = false; let sx = 0; let sy = 0;
         c.snap = () => {
           c.classList.remove('flying'); c.classList.add('done'); c.style.left = `${tx}px`; c.style.top = `${ty}px`; SFX.snap();
+          if (c.dataset.helped) helped += 1;
           done += 1; if (done === pieces.length) finish();
         };
         c.addEventListener('pointerdown', (e) => {
@@ -651,19 +698,27 @@ export function openLittle(opts) {
             // a tap picks the piece up; then she taps the spot where it goes
             const was = picked === c; unpick();
             c.style.left = `${c.dataset.hx}px`; c.style.top = `${c.dataset.hy}px`; c.style.setProperty('--s', pk);
-            if (!was) { picked = c; c.classList.add('picked'); helpTimer = setTimeout(() => slotsEl.children[Number(c.dataset.idx)].classList.add('pulse'), 8000); }
+            if (!was) { picked = c; c.classList.add('picked'); helpTimer = setTimeout(() => { slotsEl.children[Number(c.dataset.idx)].classList.add('pulse'); c.dataset.helped = '1'; }, 8000); }
             return;
           }
           unpick();
           // a drag lands if it's dropped anywhere near its own spot
           if (Math.hypot(c.offsetLeft - tx, c.offsetTop - ty) < Math.max(pw, ph) * k * 0.6) c.snap();
-          else home(c);
+          else {
+            // let go over another piece's spot: that's a wrong drop (anywhere else is just putting it down)
+            const sr = screen.getBoundingClientRect(); const cx = c.offsetLeft + pw * k / 2 + sr.left; const cy = c.offsetTop + ph * k / 2 + sr.top;
+            const over = [...slotsEl.children].findIndex((d) => { const r = d.getBoundingClientRect(); return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom; });
+            if (over >= 0 && over !== Number(c.dataset.idx)) wrong += 1;
+            home(c);
+          }
         };
         c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
       });
       hint(() => pieces.find((p) => !p.classList.contains('done')));
       function finish() {
         hint(null); clearTimeout(helpTimer);
+        live = null;
+        opts.onResult?.({ kind: 'puzzle', ok: cleanPuzzle({ pieces: pieces.length, wrong, helped }), pieces: pieces.length });
         later(() => {
           call(id); confetti(26);
           win('puzzle', id, gold);
@@ -682,17 +737,27 @@ export function openLittle(opts) {
     }
   }
 
-  // ---- the sticker book: this map's six ----
-  function showBook() {
+  // ---- the sticker book: her map's six first, then a page for each map a visitor came from ----
+  const bookPages = () => {
+    const met = new Set(Object.keys(opts.stickers()).map(mapOf));
+    return [theme, ...Object.keys(LITTLE_MAPS).filter((t) => t !== theme && met.has(t) && ready(t))];
+  };
+  function showBook(page = 0) {
     reset(); cur = 'book'; jar.hidden = true;
-    drawScene(sceneCv, theme);
-    const b = document.createElement('div'); b.className = 'lt-book';
-    LM.animals.forEach((a) => {
+    const pages = bookPages(); const at = Math.max(0, Math.min(pages.length - 1, page)); const pt = pages[at];
+    drawScene(sceneCv, pt);
+    const b = document.createElement('div'); b.className = 'lt-book'; b.dataset.map = pt;
+    // a visitor's page has its map's sky along the top, so each page looks like where they live
+    if (pt !== theme) { const sky = mk(160, 20); drawScene(sky, pt, { groundAt: 0.8, plain: true }); sky.className = 'lt-booksky'; b.appendChild(sky); }
+    littleMap(pt).animals.forEach((a) => {
       const s = stickerEl(a);
       s.onclick = () => { if (!opts.stickers()[a]) { SFX.soft(); return; } call(a); s.classList.remove('wiggle'); void s.offsetWidth; s.classList.add('wiggle'); };
       b.appendChild(s);
     });
     screen.appendChild(b);
+    const turn = (dir, n) => { const t = document.createElement('button'); t.className = `lt-btn lt-turn ${dir}`; t.setAttribute('aria-label', dir === 'next' ? 'Next page' : 'Page before'); t.innerHTML = ARROW; t.onclick = () => { SFX.pop(); showBook(n); }; screen.appendChild(t); };
+    if (at > 0) turn('prev', at - 1);
+    if (at < pages.length - 1) turn('next', at + 1);
     const back = backBtn(false); back.onclick = () => { SFX.pop(); showHub(); }; screen.appendChild(back);
   }
 

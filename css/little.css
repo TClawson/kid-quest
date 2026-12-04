@@ -50,6 +50,10 @@
 .lt-customer { position: absolute; left: 6cqw; bottom: 28%; display: flex; align-items: flex-end; z-index: 3; }
 .lt-customer img { height: 100%; width: auto; transform: scaleX(-1); }
 .lt-customer.hop { animation: lt-hop 0.45s 3; }
+/* the buddy's free cookie: her own buddy is the customer */
+.lt-customer.lt-buddycust { width: 17cqw; height: auto; }
+.lt-customer.lt-buddycust svg { width: 100%; height: auto; display: block; }
+.lt-bubble .lt-wishheart { width: 7cqw; height: auto; }
 @keyframes lt-hop { 50% { transform: translateY(-4cqw); } }
 .enter-hop { animation: lt-enter-hop 1.2s ease-out; }
 @keyframes lt-enter-hop { 0% { transform: translate(-30cqw, 0); } 20% { transform: translate(-24cqw, -5cqw); } 40% { transform: translate(-16cqw, 0); } 60% { transform: translate(-9cqw, -5cqw); } 80% { transform: translate(-3cqw, 0); } 90% { transform: translate(0, -2cqw); } }
@@ -119,6 +123,11 @@
 
 /* the sticker book */
 .lt-book { position: absolute; inset: 0; background: #fff8e7; z-index: 30; padding: 4cqw 12cqw; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.4cqw; align-content: center; }
+.lt-booksky { position: absolute; left: 0; top: 0; width: 100%; height: 10cqw; image-rendering: pixelated; }
+.lt-turn { position: absolute; top: 50%; translate: 0 -50%; width: 9cqw; height: 12cqw; z-index: 31; }
+.lt-turn svg { width: 60%; }
+.lt-turn.prev { left: 1.2cqw; } .lt-turn.prev svg { transform: scaleX(-1); }
+.lt-turn.next { right: 1.2cqw; }
 .lt-sticker { aspect-ratio: 3 / 2; border-radius: 1.6cqw; background: #fff; border: 0.5cqw dashed #cbb99a; display: grid; place-items: center; position: relative; cursor: pointer; }
 .lt-sticker img { height: 72%; width: auto; max-width: 86%; object-fit: contain; }
 .lt-sticker.got { border: 0.5cqw solid #2a1838; }

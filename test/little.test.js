@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyState, defaultTasks, addDays } from '../js/logic.js';
 import { CRITTERS } from '../js/critters.js';
-import { LITTLE_MAPS, JAR_MAX, newLittle, playsLittle, starsEarned, jarStars, spendStar, nextAnimal, earnSticker, puzzleSize, voiceOf } from '../js/littlerules.js';
+import { LITTLE_MAPS, JAR_MAX, newLittle, playsLittle, starsEarned, jarStars, spendStar, littleFreeOn, guestMaps, isGuestMap, toggleGuestMap, leaveGuestMap, GUEST_MAX, roundAnimal, mapOf, cleanPuzzle, recordRound, roundStats, ROUNDS_KEPT, nextAnimal, earnSticker, puzzleSize, voiceOf } from '../js/littlerules.js';
 
 const day = '2026-11-25';
 function family({ since = addDays(day, -2), on = true } = {}) {
@@ -99,4 +99,78 @@ test('puzzles grow from 2 to 4 to 6 pieces', () => {
   assert.deepEqual(puzzleSize(0), [2, 1]);
   assert.deepEqual(puzzleSize(3), [2, 2]);
   assert.deepEqual(puzzleSize(8), [3, 2]);
+});
+
+test('on a family vacation day the little games are free: no star used, no limit', () => {
+  const { s, kid, tasks } = family();
+  done(s, day, tasks.slice(0, 1).map((t) => t.id)); // one star in the jar
+  s.settings.vacation = { on: true, days: { [day]: true } };
+  assert.equal(littleFreeOn(s, day), true);
+  assert.equal(littleFreeOn(s, addDays(day, 1)), false);
+  for (let i = 0; i < 5; i += 1) assert.equal(spendStar(s, kid, day), true);
+  assert.equal(jarStars(s, kid, day), 1, 'the jar keeps its star for after the vacation');
+  assert.equal(kid.little.visits, 5);
+  // the day after, visits cost a star again
+  assert.equal(spendStar(s, kid, addDays(day, 1)), true);
+  assert.equal(spendStar(s, kid, addDays(day, 1)), false);
+});
+
+test('now and then an animal visits from a sibling\'s map', () => {
+  const kid = { little: newLittle(day) };
+  // a low roll brings a visitor, a high one keeps her own map
+  const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
+  const visit = roundAnimal(kid, 'bg-meadow', ['bg-fjord', 'bg-meadow'], seq(0.05, 0, 0));
+  assert.equal(visit.theme, 'bg-fjord');
+  assert.equal(mapOf(visit.id), 'bg-fjord');
+  const home = roundAnimal(kid, 'bg-meadow', ['bg-fjord'], seq(0.9, 0));
+  assert.equal(home.theme, 'bg-meadow');
+  // no siblings (or only her own map): always her own animals
+  assert.equal(roundAnimal(kid, 'bg-ocean', [], seq(0)).theme, 'bg-ocean');
+  assert.equal(roundAnimal(kid, 'bg-ocean', ['bg-ocean'], seq(0)).theme, 'bg-ocean');
+});
+
+test('a clean puzzle: few wrong drops and little help', () => {
+  assert.equal(cleanPuzzle({ pieces: 6, wrong: 2, helped: 1 }), true);
+  assert.equal(cleanPuzzle({ pieces: 6, wrong: 3 }), false);
+  assert.equal(cleanPuzzle({ pieces: 2, wrong: 1 }), false);
+  assert.equal(cleanPuzzle({ pieces: 4, wrong: 0, helped: 2 }), false);
+});
+
+test('rounds are kept (the last twenty) and counted for the parent', () => {
+  const kid = { little: newLittle(day) };
+  for (let i = 0; i < 25; i += 1) recordRound(kid, 'bakery', { day: addDays(day, i % 3), ok: i % 2 === 0 });
+  recordRound(kid, 'bakery', { day, ok: false, left: true });
+  assert.equal(kid.little.rounds.bakery.length, ROUNDS_KEPT);
+  const st = roundStats(kid, 'bakery');
+  assert.equal(st.played, 10);
+  assert.equal(st.left, 1);
+  assert.equal(st.ok, 5); // rounds 16, 18, 20, 22 and 24
+  assert.equal(st.days, 3);
+  assert.deepEqual(roundStats(kid, 'puzzle'), { played: 0, ok: 0, left: 0, days: 0 });
+});
+
+test('guest maps: up to two, only while she plays the little games, never hers to keep', () => {
+  const { kid } = family();
+  kid.buddy.outfit = { background: 'bg-ocean' };
+  const own = ['bg-meadow', 'bg-ocean'];
+  assert.equal(toggleGuestMap(kid, 'bg-rainbow'), true);
+  assert.equal(toggleGuestMap(kid, 'bg-castle'), true);
+  assert.equal(toggleGuestMap(kid, 'bg-fjord'), false, `no more than ${GUEST_MAX}`);
+  assert.deepEqual(guestMaps(kid), ['bg-rainbow', 'bg-castle']);
+  // she goes to visit rainbow land
+  kid.homeMap = 'bg-ocean'; kid.buddy.outfit.background = 'bg-rainbow';
+  assert.equal(leaveGuestMap(kid, own), false, 'a guest map she may visit stays');
+  // little games off: no guest maps, and she's back home
+  delete kid.littleGames;
+  assert.deepEqual(guestMaps(kid), []);
+  assert.equal(isGuestMap(kid, 'bg-rainbow'), false);
+  assert.equal(leaveGuestMap(kid, own), true);
+  assert.equal(kid.buddy.outfit.background, 'bg-ocean');
+  // back on, and a parent takes rainbow land away while she's there
+  kid.littleGames = true; kid.buddy.outfit.background = 'bg-rainbow';
+  toggleGuestMap(kid, 'bg-rainbow');
+  assert.equal(leaveGuestMap(kid, own), true);
+  assert.equal(kid.buddy.outfit.background, 'bg-ocean');
+  // a map of her own never moves
+  assert.equal(leaveGuestMap(kid, own), false);
 });

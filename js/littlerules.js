@@ -9,18 +9,25 @@
 // on, and kid.little.spent counts the stars used. So a star syncs like everything else, and a
 // chore that's undone takes its star back out of the jar.
 //
-// kid.little: { since: dateKey, spent, stickers: { [critterId]: { gold, hearts } }, puzzles, visits }
+// kid.little: { since: dateKey, spent, stickers: { [critterId]: { gold, hearts } }, puzzles, visits,
+//   rounds: { bakery: [round], puzzle: [round] } }   (the last ROUNDS_KEPT of each, oldest first)
+// A round: { day, ok } where ok is a matched wish (bakery) or a clean puzzle, plus left: true when
+// she held the house button to leave in the middle, and pieces for a puzzle.
 //
 // Every animal the kid meets (baked for or puzzled) goes in the sticker book: six per map, new
 // ones first. Meeting one again fills a heart on its sticker (up to three), and about one animal
 // in ten comes glowing and leaves a gold sticker.
 
-import { questTasks, tasksForDay } from './logic.js';
+import { questTasks, tasksForDay, isVacation } from './logic.js';
 
 export const JAR_MAX = 10;
 export const VISIT_ROUNDS = 3;
 export const GOLD_CHANCE = 0.1;
 export const MAX_HEARTS = 3;
+// about one round in five, an animal from a sibling's map visits instead (with its own page in the book)
+export const VISITOR_CHANCE = 0.2;
+// the last rounds of each game kept to see how she's doing (the levels plan: 8 of the last 10)
+export const ROUNDS_KEPT = 20;
 
 // Each map's six animals (the photo train's art, critters.js), how they come into the bakery,
 // and its own cutter, frosting and sprinkles. voice: the little call each one makes.
@@ -124,14 +131,18 @@ export function jarStars(state, kid, today) {
   return Math.max(0, Math.min(JAR_MAX, starsEarned(state, kid, today) - (kid.little.spent || 0)));
 }
 
+/** On a family vacation day (logic.js isVacation) the little games are free: no star, no limit. */
+export const littleFreeOn = (state, day) => isVacation(state, day);
+
 /**
- * Takes one star out of the jar for a visit. Stars past a full jar are let go first, so a full
+ * Takes one star out of the jar for a visit (on a vacation day none: the visit is free). Stars past a full jar are let go first, so a full
  * jar that's used goes down to nine (not back up to all the extra stars). Returns false when empty.
  */
 export function spendStar(state, kid, today) {
   if (!playsLittle(kid)) return false;
-  const earned = starsEarned(state, kid, today);
   const L = kid.little;
+  if (littleFreeOn(state, today)) { L.visits = (L.visits || 0) + 1; return true; }
+  const earned = starsEarned(state, kid, today);
   L.spent = Math.max(L.spent || 0, earned - JAR_MAX);
   if (earned - L.spent <= 0) return false;
   L.spent += 1;
@@ -146,6 +157,45 @@ export function nextAnimal(kid, theme, rnd = Math.random) {
   const fresh = list.filter((a) => !met[a]);
   const from = fresh.length ? fresh : list;
   return from[Math.floor(rnd() * from.length) % from.length];
+}
+
+/** The map of an animal, or null. */
+export function mapOf(id) {
+  for (const [theme, m] of Object.entries(LITTLE_MAPS)) if (m.animals.includes(id)) return theme;
+  return null;
+}
+
+/**
+ * The animal for the next round and the map it comes from: usually one of the kid's own map's,
+ * now and then (VISITOR_CHANCE) one from a sibling's map in `visitors` (map ids). New ones first.
+ */
+export function roundAnimal(kid, theme, visitors = [], rnd = Math.random) {
+  const away = visitors.filter((t) => t !== theme && LITTLE_MAPS[t]);
+  const from = away.length && rnd() < VISITOR_CHANCE ? away[Math.floor(rnd() * away.length) % away.length] : theme;
+  return { id: nextAnimal(kid, from, rnd), theme: from };
+}
+
+/** A clean puzzle: few wrong drops (one per three pieces) and at most one piece placed after its spot glowed. */
+export const cleanPuzzle = ({ pieces, wrong = 0, helped = 0 }) => wrong <= Math.floor(pieces / 3) && helped <= 1;
+
+/** Keeps how a round went (the last ROUNDS_KEPT of each game). */
+export function recordRound(kid, kind, round) {
+  const L = kid.little || (kid.little = newLittle(null));
+  L.rounds = L.rounds || {};
+  const list = [...(L.rounds[kind] || []), round];
+  L.rounds[kind] = list.slice(-ROUNDS_KEPT);
+  return L.rounds[kind];
+}
+
+/** How the last `n` rounds of a game went: { played, ok, left, days } (for the parent's view). */
+export function roundStats(kid, kind, n = 10) {
+  const list = (kid?.little?.rounds?.[kind] || []).slice(-n);
+  return {
+    played: list.length,
+    ok: list.filter((r) => r.ok).length,
+    left: list.filter((r) => r.left).length,
+    days: new Set(list.map((r) => r.day)).size,
+  };
 }
 
 /** Puts an animal in the sticker book (or fills a heart on its sticker). Returns the sticker. */
@@ -163,6 +213,41 @@ export function earnSticker(kid, id, gold = false) {
 /** How many pieces the next puzzle has, [cols, rows]: 2, then 4, then 6 as the kid finishes more. */
 export function puzzleSize(done = 0) {
   return done < 3 ? [2, 1] : done < 8 ? [2, 2] : [3, 2];
+}
+
+// ---- guest maps ----
+// A parent can pick up to GUEST_MAX maps (Places backgrounds) a little-games kid may visit without
+// owning them (kid.guestMaps). They go on and off like her own maps, but never count as hers: when
+// "Little games" goes off (or a parent takes a guest map away) she's back on a map of her own, and
+// when she's older she earns them the usual way.
+export const GUEST_MAX = 2;
+
+/** The guest maps a kid may visit now (only while they play the little games). */
+export const guestMaps = (kid) => (playsLittle(kid) ? (kid.guestMaps || []).slice(0, GUEST_MAX) : []);
+export const isGuestMap = (kid, id) => guestMaps(kid).includes(id);
+
+/** A parent adds or takes away a guest map. Returns false when there are already GUEST_MAX. */
+export function toggleGuestMap(kid, id) {
+  const list = kid.guestMaps || [];
+  if (list.includes(id)) kid.guestMaps = list.filter((m) => m !== id);
+  else if (list.length >= GUEST_MAX) return false;
+  else kid.guestMaps = [...list, id];
+  if (!kid.guestMaps.length) delete kid.guestMaps;
+  return true;
+}
+
+/**
+ * When a kid is on a map that's neither theirs (`own`: the maps they unlocked) nor a guest map
+ * any more, they go back to the map of their own they were on before (kid.homeMap), or the meadow.
+ * Returns true when it moved them.
+ */
+export function leaveGuestMap(kid, own) {
+  const outfit = kid.buddy?.outfit;
+  const on = outfit?.background;
+  if (!on || own.includes(on) || isGuestMap(kid, on)) return false;
+  if (!(kid.guestMaps || []).includes(on) && !kid.homeMap) return false; // not a guest map at all
+  outfit.background = own.includes(kid.homeMap) ? kid.homeMap : 'bg-meadow';
+  return true;
 }
 
 /** The voice (a little call) of an animal. */

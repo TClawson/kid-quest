@@ -19,7 +19,7 @@ import { mapParty } from './maplife.js';
 import { dailySummaries } from './familygarden.js';
 import { bloomData, gardenLine } from './villagebloom.js';
 import { openLittle } from './little.js';
-import { playsLittle, jarStars, spendStar, earnSticker, newLittle } from './littlerules.js';
+import { playsLittle, jarStars, spendStar, earnSticker, newLittle, recordRound, roundStats, guestMaps, isGuestMap, toggleGuestMap, leaveGuestMap, GUEST_MAX } from './littlerules.js';
 import { villageHtml, mountVillages, markRedrawn, cameOut, cameOutOfMusic, cameOutOfGarden, placeVillagers, villagerName, villageGoal } from './village.js';
 import { villageLayout } from './villagemaps.js';
 import { houseHtml, mountHouses, cameIn, houseGoal } from './house.js';
@@ -1865,6 +1865,26 @@ function littleSeen(kidId, n) {
   return n;
 }
 
+// For the parent, under the Little games switch: how her last ten rounds of each game went
+// (a dot each: filled = a matched wish or a clean puzzle), and how often she left in the middle.
+function littleStatsLine(kid) {
+  const dots = (kind) => (kid.little?.rounds?.[kind] || []).slice(-10).map((r) => (r.left ? '✕' : r.ok ? '●' : '○')).join('');
+  const b = roundStats(kid, 'bakery'); const p = roundStats(kid, 'puzzle');
+  if (!b.played && !p.played) return '<small class="muted little-stats">How the little games go will show here once they play.</small>';
+  const line = (name, st, kind, good) => (st.played ? `${name} <span class="little-dots">${dots(kind)}</span> ${st.ok} of the last ${st.played} ${good}${st.left ? `, left ${st.left} early` : ''}` : `${name}: not played yet`);
+  return `<small class="muted little-stats">${line('Bakery', b, 'bakery', 'wishes matched')}<br>${line('Puzzles', p, 'puzzle', 'clean')}</small>`;
+}
+
+// For the parent, under the Little games switch: up to GUEST_MAX maps the kid may visit without owning.
+function guestMapsPicker(kid) {
+  const own = unlockedMaps(kid);
+  const maps = ITEMS.filter((i) => i.slot === 'background' && !own.includes(i.id) && !comingSoon(i));
+  if (!maps.length) return '';
+  const on = guestMaps(kid);
+  return `<div class="block guest-maps">🧳 Guest maps (up to ${GUEST_MAX}): ${esc(kid.name)} can visit these in Places but doesn't own them. They go away when Little games is off.
+    <div class="row wrap">${maps.map((i) => `<button class="btn ${on.includes(i.id) ? '' : 'ghost'} small-btn" data-action="kid-guestmap" data-id="${i.id}" aria-pressed="${on.includes(i.id)}">${esc(i.name)}</button>`).join('')}</div></div>`;
+}
+
 function openLittleGames(start) {
   const id = ui.kidId;
   const kid = kidById(id);
@@ -1881,6 +1901,7 @@ function openLittleGames(start) {
     sound: state.settings.sound !== false,
     newStars: seen === undefined ? 0 : Math.max(0, now - seen),
     stars,
+    free: () => isVacation(state, today()),
     spend: () => {
       const k = kidById(id);
       if (!k || !spendStar(state, k, today())) return false;
@@ -1897,6 +1918,14 @@ function openLittleGames(start) {
       if (kind === 'puzzle') k.little.puzzles = (k.little.puzzles || 0) + 1;
       save();
     },
+    onResult: ({ kind, ok, left, pieces }) => {
+      const k = kidById(id);
+      if (!k?.little) return;
+      recordRound(k, kind, { day: today(), ok: Boolean(ok), ...(left ? { left: true } : {}), ...(pieces ? { pieces } : {}) });
+      save();
+    },
+    // her siblings' maps: now and then an animal from one of them visits
+    visitors: state.kids.filter((k) => k.id !== id).map((k) => kidTheme(k)),
     onClose: () => { littleSeen(id, stars()); render(); },
   });
 }
@@ -2311,7 +2340,9 @@ function viewWardrobe() {
       ${shopTabs()}
       <div class="items">
         ${items.map((item) => {
-    const open = isUnlocked(item, prog);
+    // a guest map (little games): hers to visit, not to own
+    const guest = item.slot === 'background' && !isUnlocked(item, prog) && isGuestMap(kid, item.id);
+    const open = isUnlocked(item, prog) || guest;
     const shut = !open && needsMusicHouse(item) && !musicTier(prog); // sold once the music house opens
     const soon = !open && comingSoon(item);
     const needs = !open && needsGear(item, prog.owned); // the boat waits for a fishing rod
@@ -2323,6 +2354,7 @@ function viewWardrobe() {
       : item.price ? `<span class="price ${prog.coins >= item.price ? 'can' : ''}">🪙 ${item.price}</span>` : '';
     return `<button class="item ${open ? '' : 'locked'} ${item.price || item.gems ? 'shop' : ''} ${item.species ? 'special' : ''} ${on ? 'on' : ''}" data-action="wardrobe-item" data-id="${item.id}">
             ${item.species ? `<span class="special-tag">⭐ ${esc(speciesName(item.species))} only</span>` : ''}
+            ${guest ? '<span class="special-tag guest-tag">🧳 Visiting</span>' : ''}
             ${item.home ? `<span class="spot-tag">${spotById(item.spot).icon} ${esc(spotById(item.spot).name)}</span>` : ''}
             <span class="item-art">${item.home ? `<img class="home-thumb" src="${homeThumb(item.id)}" alt="">` : item.noHold ? `<img class="home-thumb" src="${boatThumb()}" alt="">` : buddySvg(preview, 'happy', { background: item.slot === 'background' })}</span>
             <span class="item-name">${esc(item.name)}${fresh.has(item.id) ? ' <span class="badge">new</span>' : ''}</span>
@@ -2875,6 +2907,7 @@ function parentEditKid() {
         <small class="muted">${esc(choreSetById(kid.choreSet)?.note || 'Pick a starter set for their age, then change anything below. Switching adds the set\'s chores and takes off the ones it replaces; piano and your own chores stay.')}</small></div>
       <label class="row"><input type="checkbox" data-kidflag="starsOnly" ${kid.starsOnly ? 'checked' : ''}> Stars only: chores earn XP and cheers, no coins (for the littlest)</label>
       <label class="row"><input type="checkbox" data-kidflag="littleGames" ${kid.littleGames ? 'checked' : ''}> Little games: a bakery and animal puzzles with pictures only. Each chore they finish also drops a star in their jar (coins stay the same); a star opens a game.</label>
+      ${playsLittle(kid) ? littleStatsLine(kid) + guestMapsPicker(kid) : ''}
       <label class="row"><input type="checkbox" data-kidflag="planWithGrownUp" ${kid.planWithGrownUp ? 'checked' : ''}> Plans with a grown-up: bigger pictures in Plan my week</label>
       <button class="btn ghost small-btn" data-action="charts" data-kid="${kid.id}">🖨️ Print ${esc(kid.name)}'s chart${chartOutdated(kid) ? ' (plan changed)' : ''}</button>
       ${kid.plan?.signed ? `<small class="muted">📝 ${esc(kid.name)} signed a plan for the week of ${esc(shortDate(kid.plan.signed))}. Change it together with them in Plan my week, so it stays theirs.</small>` : ''}
@@ -3513,6 +3546,16 @@ const actions = {
     const item = itemById(el.dataset.id);
     if (!item || !fitsSpecies(item, kid.buddy.species)) return;
     const prog = progressFor(kid);
+    if (item.slot === 'background' && !isUnlocked(item, prog) && isGuestMap(kid, item.id)) {
+      // a guest map: off she goes to visit (her own map is kept to come back to)
+      const on = kid.buddy.outfit.background;
+      if (on && isUnlocked(itemById(on) || {}, prog)) kid.homeMap = on;
+      kid.buddy.outfit.background = item.id;
+      sounds.task(); save(); render();
+      toast(`🧳 Visiting ${item.name}!`);
+      return;
+    }
+    if (item.slot === 'background' && isUnlocked(item, prog)) kid.homeMap = item.id;
     if (!isUnlocked(item, prog) && needsMusicHouse(item) && !musicTier(prog)) { sounds.error(); toast('🔒 This opens with your music house. Keep up your piano streak to earn your first piano!'); return; }
     if (!isUnlocked(item, prog) && comingSoon(item)) { sounds.error(); toast(releaseDay(item) ? `🔒 ${item.name} comes to the shop on ${releaseLabel(releaseDay(item))}!` : `🔒 ${item.name} is coming soon. Its song is still being written!`); return; }
     if (!isUnlocked(item, prog) && !inSeason(item, today())) { sounds.error(); toast(`🎄 ${item.name} is back in the shop next December!`); return; }
@@ -3618,6 +3661,13 @@ const actions = {
   },
   'move-locked': (el) => { sounds.error(); toast(`🔒 ${el.dataset.need}`); },
   'unlock-try': (el) => { closeModal(); ui.slot = el.dataset.slot; actions.wardrobe(); },
+  'kid-guestmap': (el) => {
+    const kid = kidById(ui.editKidId);
+    if (!kid) return;
+    if (!toggleGuestMap(kid, el.dataset.id)) { sounds.error(); toast(`Up to ${GUEST_MAX} guest maps. Tap one to take it away first.`); return; }
+    leaveGuestMap(kid, unlockedMaps(kid));
+    save(); render();
+  },
   'kid-color': (el) => { kidById(ui.editKidId).color = el.dataset.val; save(); render(); },
   'toggle-day': (el) => {
     const task = kidById(ui.editKidId).tasks.find((t) => t.id === el.dataset.task);
@@ -3842,6 +3892,8 @@ document.addEventListener('change', (e) => {
     if (el.checked) kid[el.dataset.kidflag] = true; else delete kid[el.dataset.kidflag];
     // the little games' stars count from the day they're turned on (turning them off and on keeps the stickers)
     if (el.dataset.kidflag === 'littleGames' && el.checked && !kid.little?.since) kid.little = { ...newLittle(today()), ...(kid.little || {}), since: today() };
+    // little games off: a guest map goes away, back to a map of their own
+    if (el.dataset.kidflag === 'littleGames') leaveGuestMap(kid, unlockedMaps(kid));
     save(); render(); return;
   }
   if (el.dataset.kidfield) { kidById(ui.editKidId)[el.dataset.kidfield] = el.value.trim() || 'Kid'; save(); render(); return; }
