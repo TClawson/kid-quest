@@ -352,7 +352,7 @@ export function nightLand(land, L, probe, lights = [], key = '') {
       const [cr, cg, cb] = hexRgb(e.c[k]);
       if (Math.min(cr, cg, cb) < 215) continue; // a spot is white or nearly; the cap around it is not
       const j = (y * W + x) * 4;
-      if (Math.abs(d[j] - cr) + Math.abs(d[j + 1] - cg) + Math.abs(d[j + 2] - cb) > 6) continue; // painted over since (snow)
+      if (Math.min(d[j], d[j + 1], d[j + 2]) < 170) continue; // something darker stands in front of it now (the season's tint and its snow leave a spot light)
       em[y * W + x] = 5;
     }
   }
