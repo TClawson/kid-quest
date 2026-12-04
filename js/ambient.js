@@ -1,0 +1,338 @@
+// The land's own small motions, so a village is never a still picture: glints that slide along
+// the rivers, the moat, the sea and the bay; lava that glows; sparkles on the rainbow river;
+// chimney smoke that rises and thins; stars that flare over the moon and in the galaxy; bubbles
+// rising from the sea floor.
+//
+//   startAmbient(o)       the moving layer for a village on the screen (village.js mount)
+//   ambientPlan(...)      what moves, worked out from the painted land (for tests and previews)
+//
+// Never a critter (maplife.js) and never weather (seasonfx.js). Everything is found on the painted
+// picture itself (the water is where the map's own water colors are, a star is a bright pixel in
+// the dark) and drawn in colors taken from it, so the season's tint and the night's colors are
+// already in them: no filter, no second pass. A few hundred pixels are drawn six times a second
+// on one canvas over the land; no pictures are kept (the tablet can drop a kept canvas: pixelkit.js
+// lostCanvas).
+
+import { h2 } from './pixelkit.js';
+import { waterDepth } from './villageprops.js';
+import { nightColor } from './nightfx.js';
+
+export const AMBIENT_MS = 160;
+
+// ---------- chimney smoke (where it rises: pixelkit.js liveSmoke, noted while the land is painted) ----------
+
+const SMOKE = ['#ffffff', '#f2eef6', '#d6d0e4']; // lit, body, the cool shade on the bottom-right (meadowart.js smokeB)
+const PUFF_LIFE = 34; // frames a puff lives
+const PUFF_EVERY = 7; // frames between puffs
+
+/** One round puff, no outline: rows of lit, body and shade. thin: every other pixel (it is going). */
+function puff(ctx, cx, cy, r, cols, thin) {
+  for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y += 1) {
+    const dy = y + 0.5 - cy;
+    let run = 0; let last = '';
+    for (let x = Math.floor(cx - r), end = Math.ceil(cx + r) + 1; x <= end; x += 1) {
+      const dx = x + 0.5 - cx;
+      let c = '';
+      if (x < end && dx * dx + (dy / 0.9) * (dy / 0.9) < r * r && !(thin && ((x + y) & 1))) c = dx + dy > r * 0.5 ? cols[2] : dx + dy < -r * 0.6 ? cols[0] : cols[1];
+      if (c === last) continue;
+      if (last) { ctx.fillStyle = last; ctx.fillRect(run, y, x - run, 1); }
+      run = x; last = c;
+    }
+  }
+}
+
+function drawSmoke(ctx, spots, n, cols) {
+  for (let s = 0; s < spots.length; s += 1) {
+    const sp = spots[s];
+    const k = sp.small ? 0.62 : 1;
+    const off = (s * 3) % PUFF_EVERY;
+    // the puffs in the air now, the oldest (highest) first
+    for (let born = Math.floor((n - off) / PUFF_EVERY) * PUFF_EVERY + off; n - born < PUFF_LIFE; born -= PUFF_EVERY) {
+      const age = n - born; const t = age / PUFF_LIFE;
+      const id = born / PUFF_EVERY | 0;
+      const rise = (age * 0.95 - age * age * 0.008) * k; // quick off the chimney, slowing as it cools
+      const lean = (t * t * 13 + Math.sin(age / 5 + h2(id, s, 3) * 6) * 1.1 * t) * k; // the breeze takes it to the right
+      const r = (t < 0.45 ? 1.7 + t * 3.6 : t < 0.8 ? 3.3 : 3.3 - (t - 0.8) * 7) * k * (0.9 + h2(id, s, 5) * 0.2);
+      if (r < 0.7) continue;
+      puff(ctx, sp.x + 0.5 + lean, sp.y - 2 - rise, r, cols, t > 0.72);
+    }
+  }
+}
+
+// ---------- what moves on a painted land ----------
+
+const lum = (c) => ((c & 255) * 0.299 + ((c >> 8) & 255) * 0.587 + ((c >> 16) & 255) * 0.114) / 255; // c: 0xAABBGGRR, as a Uint32 view reads it
+const css = (c) => `rgb(${c & 255},${(c >> 8) & 255},${(c >> 16) & 255})`;
+/** A color of the picture pulled toward a light (r, g, b), as CSS. */
+const lit = (c, [r, g, b], t) => `rgb(${Math.round((c & 255) + (r - (c & 255)) * t)},${Math.round(((c >> 8) & 255) + (g - ((c >> 8) & 255)) * t)},${Math.round(((c >> 16) & 255) + (b - ((c >> 16) & 255)) * t)})`;
+
+// how each kind of water moves: cell (one glint tried per cell this size), the light it catches
+// by day and by night, how far in from the bank, and its beat
+const WATERS = {
+  river: { cell: [7, 5], day: [[255, 255, 255], 0.82, 0.42], night: [[190, 214, 255], 0.5, 0.24], in: 3.5, span: [15, 14] },
+  sea: { cell: [12, 7], day: [[255, 255, 255], 0.78, 0.4], night: [[190, 214, 255], 0.46, 0.22], in: 4, span: [17, 16], sway: true },
+  pond: { cell: [7, 5], day: [[255, 255, 255], 0.8, 0.42], night: [[190, 214, 255], 0.48, 0.24], in: 0, span: [17, 16], sway: true },
+  lava: { cell: [8, 5], day: [[255, 255, 232], 0.92, 0.6], night: [[255, 255, 232], 0.92, 0.6], in: 4, span: [10, 10], slow: true, sparks: true },
+  rainbow: { cell: [9, 7], day: [[255, 255, 255], 0.9, 0.55], night: [[236, 240, 255], 0.6, 0.35], in: 3, span: [18, 22], star: true },
+};
+const STAR_MAPS = new Set(['bg-space', 'bg-galaxy']);
+const BUBBLE_MAPS = new Set(['bg-ocean']);
+
+/**
+ * What moves on a village: { glints, stars, bubbles } found on its picture. px: Uint32 pixels of
+ * the picture as shown (W wide, rows from -up: the strip above the top edge first), o: { night,
+ * areas: the green's ponds }. Glints are [x, y, dx, dy, bright, dim, span, at, kind: 0 a glint, 1 a sparkle, 2 a slow glint, 3 a spark]; stars
+ * [x, y, flare, arm, off, span, at]; bubbles [x, y, span, at].
+ */
+export function ambientPlan(L, px, up, o = {}) {
+  const { W, H } = L;
+  const at = (x, y) => (x < 0 || x >= W || y < -up || y >= H ? 0 : px[(y + up) * W + x]);
+  const night = Boolean(o.night);
+  const glints = []; const stars = []; const bubbles = [];
+  const bodies = [
+    ...L.water.filter((wa) => WATERS[wa.kind]).map((wa) => {
+      const xs = wa.pts.map((p) => p[0]); const ys = wa.pts.map((p) => p[1]); const pad = wa.w / 2 + 3;
+      return {
+        kind: wa.kind, wa,
+        box: [Math.max(0, Math.floor(Math.min(...xs) - pad)), Math.max(0, Math.floor(Math.min(...ys) - pad)), Math.min(W, Math.ceil(Math.max(...xs) + pad)), Math.min(H, Math.ceil(Math.max(...ys) + pad))],
+        depth: (x, y) => waterDepth(wa, x, y),
+      };
+    }),
+    ...(o.areas || []).filter((a) => a.kind === 'pond').map((a) => ({
+      kind: 'pond', box: [Math.max(0, a.x), Math.max(0, a.y), Math.min(W, a.x + a.w), Math.min(H, a.y + a.h)],
+      // an oval in its box (meadowart.js pondB), in pixels in from the rim, near enough
+      depth: (x, y) => (1 - Math.hypot((x + 0.5 - a.x - a.w / 2) / (a.w / 2), (y + 0.5 - a.y - a.h / 2) / (a.h / 2))) * Math.min(a.w, a.h) * 0.5,
+    })),
+  ];
+  if (bodies.length) {
+    // the map's own water colors: the ones nearly all found in the water, and common there
+    const all = new Map(); const wet = new Map();
+    const mask = new Uint8Array(W * H);
+    bodies.forEach((b, k) => {
+      const [x0, y0, x1, y1] = b.box;
+      b.n = 0; b.cols = new Map();
+      let lastC = -1; let lastN = 0;
+      const count = () => { if (lastN) { b.cols.set(lastC, (b.cols.get(lastC) || 0) + lastN); wet.set(lastC, (wet.get(lastC) || 0) + lastN); } };
+      // (asked of every other pixel each way: a big bay is a lot of water)
+      for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
+        if (b.depth(x + 0.5, y + 0.5) < 2 || L.onBridge(x, y)) continue;
+        for (let q = 0; q < 4; q += 1) {
+          const xx = x + (q & 1); const yy = y + (q >> 1);
+          if (xx >= x1 || yy >= y1 || mask[yy * W + xx]) continue;
+          mask[yy * W + xx] = k + 1; b.n += 1;
+          const c = px[(yy + up) * W + xx];
+          if (c === lastC) { lastN += 1; continue; }
+          count();
+          lastC = c; lastN = 1;
+        }
+      }
+      count();
+    });
+    {
+      let last = -1; let n = 0;
+      const flush = () => { if (n && wet.has(last)) all.set(last, (all.get(last) || 0) + n); };
+      for (let i = up * W, e = (up + H) * W; i < e; i += 1) { const c = px[i]; if (c === last) n += 1; else { flush(); last = c; n = 1; } }
+      flush();
+    }
+    bodies.forEach((b, k) => {
+      const K = WATERS[b.kind];
+      const open = new Set();
+      for (const [c, n] of b.cols) if (n >= Math.max(10, b.n * 0.012) && wet.get(c) >= all.get(c) * 0.75) open.add(c);
+      if (!open.size) return;
+      const isOpen = (x, y) => x >= 0 && x < W && y >= 0 && y < H && mask[y * W + x] === k + 1 && open.has(px[(y + up) * W + x]);
+      const [x0, y0, x1, y1] = b.box; const [cw, ch] = K.cell;
+      const [light, hi, lo] = night ? K.night : K.day;
+      for (let cy = y0; cy < y1; cy += ch) for (let cx = x0; cx < x1; cx += cw) {
+        const x = cx + Math.floor(h2(cx, cy, 211) * cw); const y = cy + Math.floor(h2(cx, cy, 223) * ch);
+        if (x >= x1 - 2 || y >= y1 || b.depth(x + 1, y) < K.in) continue;
+        // which way the water runs here: along its line (a sea or a pond sways side to side, row by row)
+        let dx = 1; let dy = 0;
+        if (K.star) { dx = 0; } else if (K.sway || !b.wa) { dx = (y >> 2) & 1 ? 1 : -1; } else {
+          let best = Infinity;
+          const pts = b.wa.pts;
+          for (let s = 1; s < pts.length; s += 1) {
+            const [ax, ay] = pts[s - 1]; const [bx, by] = pts[s];
+            const vx = bx - ax; const vy = by - ay; const l = vx * vx + vy * vy || 1;
+            const t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / l));
+            const d = Math.hypot(x - ax - t * vx, y - ay - t * vy);
+            if (d < best) { best = d; const m = Math.sqrt(l); dx = Math.round(vx / m); dy = Math.round(vy / m); }
+          }
+          if (!dx && !dy) dx = 1;
+        }
+        // the whole of its little slide must be open water (not a lily pad, a rock, ice, a boat)
+        const reach = K.star ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] : [[0, 0], [1, 0], [2, 0], [dx, dy], [2 + dx, dy], [2 * dx, 2 * dy], [1 + 2 * dx, 2 * dy]];
+        if (!reach.every(([ax, ay]) => isOpen(x + ax, y + ay))) continue;
+        const c = px[(y + up) * W + x];
+        const span = K.span[0] + Math.floor(h2(x, y, 227) * K.span[1]);
+        glints.push([x, y, dx, dy, lit(c, light, hi), lit(c, light, lo), span, Math.floor(h2(x, y, 229) * span), K.star ? 1 : K.slow ? 2 : 0]);
+        // lava spits: now and then a spark jumps up from it and dies
+        if (K.sparks && h2(x, y, 271) < 0.3) { const sp = 34 + Math.floor(h2(x, y, 277) * 50); glints.push([x + 1, y, h2(x, y, 281) < 0.5 ? -1 : 1, 0, '#fff3a0', '#ff8a2a', sp, Math.floor(h2(x, y, 283) * sp), 3]); }
+      }
+    });
+  }
+  // stars: bright pixels alone in the dark (the moon's sky and its rift, the galaxy's ground and
+  // its river of stars), a share of them flaring in turn
+  if (STAR_MAPS.has(L.id)) {
+    for (let y = -up + 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x += 1) {
+      const c = at(x, y);
+      if (lum(c) < (night ? 0.5 : 0.7)) continue;
+      const dark = night ? 0.3 : 0.42;
+      const around = [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)];
+      if (around.some((a) => lum(a) > dark) || h2(x, y, 233) > 0.3) continue;
+      if (y >= 0 && (L.covered(x, y) || L.blockedHard(x, y, 1))) continue;
+      const span = 22 + Math.floor(h2(x, y, 239) * 46);
+      stars.push([x, y, night ? 'rgb(236,240,255)' : '#ffffff', lit(around[0], [150, 166, 232], night ? 0.5 : 0.7), css(around[0]), span, Math.floor(h2(x, y, 241) * span)]);
+    }
+  }
+  // bubbles from the sea floor: a few spots on the open sand, each letting one go now and then
+  if (BUBBLE_MAPS.has(L.id)) {
+    for (let tries = 0; bubbles.length < 12 && tries < 300; tries += 1) {
+      const x = 30 + Math.floor(h2(tries, 5, 251) * (W - 60)); const y = 70 + Math.floor(h2(tries, 7, 257) * (H - 110));
+      if (L.covered(x, y) || L.covered(x, y - 30) || L.blockedHard(x, y, 6) || L.inWater(x, y, 8)) continue;
+      if (bubbles.some((b) => Math.hypot(b[0] - x, b[1] - y) < 64)) continue;
+      const span = 44 + Math.floor(h2(x, y, 263) * 26);
+      bubbles.push([x, y, span, Math.floor(h2(x, y, 269) * span * 2)]);
+    }
+  }
+  return { glints, stars, bubbles };
+}
+
+// ---------- drawing ----------
+
+const BUBBLE = ['#e6fbff', '#9fd8ee'];
+
+/** Draws frame n of the plan. view: { top, bottom } in village rows, to skip what can't be seen. */
+function drawPlan(ctx, P, n, view, cols) {
+  const { glints, stars, bubbles } = P;
+  const top = view ? view.top - 6 : -Infinity; const bottom = view ? view.bottom + 6 : Infinity;
+  for (let i = 0; i < glints.length; i += 1) {
+    const g = glints[i];
+    if (g[1] < top || g[1] > bottom) continue;
+    const kind = g[8];
+    const p = ((kind === 2 ? n >> 1 : n) + g[7]) % g[6];
+    const x = g[0]; const y = g[1];
+    if (kind === 3) {
+      // a spark: up fast, slowing, drifting to one side, yellow then orange, gone
+      if (p > 6) continue;
+      ctx.fillStyle = p < 3 ? g[4] : g[5];
+      ctx.fillRect(x + (p > 3 ? g[2] : 0), y - [1, 3, 5, 6, 7, 7, 6][p], 1, 1);
+      continue;
+    }
+    if (p > 3) continue;
+    if (kind === 1) {
+      // a sparkle: a point, a little cross, a point
+      if (p === 3) continue;
+      ctx.fillStyle = g[4];
+      ctx.fillRect(x, y, 1, 1);
+      if (p === 1) { ctx.fillStyle = g[5]; ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 1, y, 1, 1); ctx.fillRect(x, y - 1, 1, 1); ctx.fillRect(x, y + 1, 1, 1); }
+      continue;
+    }
+    // a glint: it comes up, slides a pixel or two the way the water runs, and goes
+    if (p === 0) { ctx.fillStyle = g[5]; ctx.fillRect(x, y, 2, 1); }
+    else if (p === 1) { ctx.fillStyle = g[4]; ctx.fillRect(x, y, 3, 1); }
+    else if (p === 2) { ctx.fillStyle = g[4]; ctx.fillRect(x + g[2], y + g[3], 3, 1); }
+    else { ctx.fillStyle = g[5]; ctx.fillRect(x + 2 * g[2], y + 2 * g[3], 2, 1); }
+  }
+  for (let i = 0; i < stars.length; i += 1) {
+    const s = stars[i];
+    if (s[1] < top || s[1] > bottom) continue;
+    const p = (n + s[6]) % s[5];
+    if (p > 3) continue;
+    const x = s[0]; const y = s[1];
+    // it dims for a moment, flares into a little cross, and settles
+    if (p === 0) { ctx.fillStyle = s[4]; ctx.fillRect(x, y, 1, 1); }
+    else if (p < 3) { ctx.fillStyle = s[2]; ctx.fillRect(x, y, 1, 1); ctx.fillStyle = s[3]; ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 1, y, 1, 1); ctx.fillRect(x, y - 1, 1, 1); ctx.fillRect(x, y + 1, 1, 1); }
+  }
+  for (let i = 0; i < bubbles.length; i += 1) {
+    const b = bubbles[i];
+    // a little string of bubbles on the way up from each spot (a big one, then smaller ones after
+    // it), wobbling as they go; then the spot rests
+    for (let j = 0; j < 3; j += 1) {
+      const age = (n + b[3]) % (b[2] * 2) - j * 5;
+      if (age < 0 || age >= b[2] - j * 6) continue;
+      const y = b[1] - Math.round(age * 0.8); const x = b[0] + [0, 2, -1][j] + Math.round(Math.sin((age + j * 4 + b[3]) / 3.4) * 1.3);
+      if (y < top || y > bottom) continue;
+      const size = age < 4 ? 0 : j === 0 ? 2 : j === 1 ? 1 : 0;
+      if (size === 2) {
+        // a ring with a glint
+        ctx.fillStyle = cols.bubble[1];
+        ctx.fillRect(x, y - 1, 1, 1); ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 1, y, 1, 1); ctx.fillRect(x, y + 1, 1, 1);
+        ctx.fillStyle = cols.bubble[0];
+        ctx.fillRect(x - 1, y - 1, 1, 1);
+      } else if (size === 1) { ctx.fillStyle = cols.bubble[1]; ctx.fillRect(x, y, 2, 2); ctx.fillStyle = cols.bubble[0]; ctx.fillRect(x, y, 1, 1); }
+      else { ctx.fillStyle = cols.bubble[0]; ctx.fillRect(x, y, 1, 1); }
+    }
+  }
+}
+
+const plans = new WeakMap(); // the plan for a shown land, kept while that picture is
+
+/**
+ * Starts the moving layer of a village. o: { L, land: the land as shown (tinted, at night in the
+ * night's colors), beyond: the strip above its top edge, as shown, night, smoke: [{ x, y, small }]
+ * (liveSmoke), areas: the green's ponds, after: the element to put the canvas after, view(): the
+ * rows on the screen, now: work out what moves at once (tests) }. Returns the canvas (its kqAmbient(n) draws frame n, for previews and tests).
+ */
+export function startAmbient(o) {
+  const { L, land, beyond } = o;
+  const { W, H } = L;
+  const up = beyond ? beyond.height : 0;
+  const canvas = document.createElement('canvas');
+  canvas.className = 'v-ambient';
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.width = W; canvas.height = H + up;
+  canvas.style.cssText = `top:${-up}px;width:${W}px;height:${H + up}px`;
+  o.after.after(canvas);
+  const ctx = canvas.getContext('2d');
+  const smoke = o.smoke || [];
+  const key = `${o.night ? 'n' : 'd'}|${(o.areas || []).map((a) => `${a.kind}${a.x},${a.y}`).join(';')}`;
+  const reduce = Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  let P = plans.get(land);
+  if (!P || P.key !== key) {
+    P = { glints: [], stars: [], bubbles: [], key, ready: false };
+    plans.set(land, P);
+  }
+  // what moves is worked out from the picture a moment after the village is up (a big bay takes a
+  // while on the tablet), once for each picture; the smoke needs no working out and starts at once
+  const plan = P;
+  const work = () => {
+    if (plan.ready) return;
+    plan.ready = true;
+    try {
+      const px = new Uint32Array(W * (H + up));
+      if (up) px.set(new Uint32Array(beyond.getContext('2d').getImageData(0, 0, W, up).data.buffer), 0);
+      px.set(new Uint32Array(land.getContext('2d').getImageData(0, 0, W, H).data.buffer), up * W);
+      Object.assign(plan, ambientPlan(L, px, up, { night: o.night, areas: o.areas }));
+    } catch { /* a picture that can't be read: the land just stays still */ }
+  };
+  if (!reduce && !P.ready) { if (o.now) work(); else setTimeout(() => { if (canvas.isConnected) work(); }, 250); }
+  const mapId = L.id;
+  const cols = {
+    smoke: o.night ? SMOKE.map((c) => nightColor(c, mapId)) : SMOKE,
+    bubble: o.night ? BUBBLE.map((c) => nightColor(c, mapId)) : BUBBLE,
+  };
+  const draw = (n) => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H + up);
+    ctx.translate(0, up);
+    drawPlan(ctx, P, n, o.view?.(), cols);
+    if (smoke.length) drawSmoke(ctx, smoke, n, cols.smoke);
+  };
+  canvas.kqAmbient = (n) => { canvas.kqHeld = true; draw(n); };
+  canvas.kqPlan = P;
+  // the frame is the clock's, so a village drawn again (family sync) carries on where it was
+  let last = Math.floor(performance.now() / AMBIENT_MS);
+  draw(reduce ? 0 : last);
+  // with reduced motion: one still frame (the chimneys keep their smoke), nothing ticking
+  if (!reduce) {
+    const timer = setInterval(() => {
+      if (!canvas.isConnected) { clearInterval(timer); return; }
+      if (canvas.kqHeld || document.visibilityState === 'hidden') return;
+      const n = Math.floor(performance.now() / AMBIENT_MS);
+      if (n === last) return;
+      last = n;
+      draw(n);
+    }, AMBIENT_MS);
+  }
+  return canvas;
+}

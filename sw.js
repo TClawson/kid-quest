@@ -51,6 +51,7 @@ const SHELL = [
   'js/songs.js',
   'js/maploops.js',
   'js/maplife.js',
+  'js/ambient.js',
   'js/upscale.js',
   'js/village.js',
   'js/today.js',

@@ -8,7 +8,7 @@
 // a single putImageData. villageprops.js calls paintMeadow() for the meadow; every other map
 // keeps its own painter.
 
-import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, stones, pathField, landBuffer, deepPx, oval, grow, bbox } from './pixelkit.js';
+import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, stones, pathField, landBuffer, deepPx, oval, grow, bbox, smokeAt } from './pixelkit.js';
 import { bigTree, bush } from './villageart.js';
 
 export const PB = {
@@ -554,6 +554,7 @@ function stoneRow(b, x0, y0, w, h, rnd, tag = 'stone') {
 
 /** A curl of chimney smoke: round puffs, no outline, a cool shade on the bottom-right. */
 export function smokeB(px, x, y) {
+  if (smokeAt(x, y)) return; // the village on the screen puffs its own (ambient.js)
   const puffs = [[3.5, 26, 2.2], [6, 20, 3], [4, 13, 3.3], [8, 6.5, 2.7], [12, 1.8, 1.8]];
   const b = new Buf(18, 30, 3);
   puffs.forEach(([cx, cy, rr]) => b.fill(-2, -2, 22, 34, (xx, yy) => (inEll(xx, yy, cx, cy, rr, rr * 0.9) ? ((xx + 0.5 - cx) + (yy + 0.5 - cy) > rr * 0.5 ? '#d6d0e4' : (xx + 0.5 - cx) + (yy + 0.5 - cy) < -rr * 0.6 ? '#ffffff' : '#f2eef6') : null)));

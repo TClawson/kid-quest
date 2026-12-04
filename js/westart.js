@@ -10,7 +10,7 @@
 // Everything is one canvas pixel per village pixel, painted into one ImageData and shown with a
 // single putImageData. villageprops.js calls paintWest() for the west map.
 
-import { mix, rng, h2, vnoise, bayer, Buf, inEll, landBuffer, clamp, oval, grow, inRound, pathField } from './pixelkit.js';
+import { mix, rng, h2, vnoise, bayer, Buf, inEll, landBuffer, clamp, oval, grow, inRound, pathField, smokeAt } from './pixelkit.js';
 
 // ---------- the palette ----------
 
@@ -896,8 +896,8 @@ function ranchF(px, X, Y, w, h, o) {
     b.rect(cx, cy + 6, 7, 1, WD[6], 'wood'); b.rect(cx, cy + 7, 7, 1, WD[2], 'wood'); b.rect(cx + 6, cy + 4, 1, 6, WD[1], 'wood'); b.rect(cx, cy + 8, 1, 2, WD[1], 'wood');
     b.rect(cx - 1, cy + 10, 9, 1, WD[1], 'wood'); b.set(cx - 2, cy + 9, WD[1], 'wood'); b.set(cx + 8, cy + 9, WD[1], 'wood');
   });
-  // smoke from the chimney
-  for (const [dx, dy, r] of [[0, -9, 2], [3, -14, 2], [1, -19, 1], [4, -23, 1]]) for (let y = -r; y <= r; y += 1) for (let x = -r; x <= r; x += 1) if (x * x + y * y <= r * r + 0.5) px(X + w - 18 + dx + x, Y + dy + y, x + y < 0 ? 'rgba(255,255,255,0.8)' : 'rgba(236,226,220,0.7)');
+  // smoke from the chimney (the village on the screen puffs its own: ambient.js)
+  if (!smokeAt(X + w - 17, Y - 6, { small: true })) for (const [dx, dy, r] of [[0, -9, 2], [3, -14, 2], [1, -19, 1], [4, -23, 1]]) for (let y = -r; y <= r; y += 1) for (let x = -r; x <= r; x += 1) if (x * x + y * y <= r * r + 0.5) px(X + w - 18 + dx + x, Y + dy + y, x + y < 0 ? 'rgba(255,255,255,0.8)' : 'rgba(236,226,220,0.7)');
 }
 
 /** A false-fronted building: a tall square face with a sign, a porch roof, a boardwalk. */

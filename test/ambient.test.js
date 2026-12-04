@@ -1,0 +1,104 @@
+// The land's small motions (js/ambient.js): what moves is found on the painted picture itself.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ambientPlan } from '../js/ambient.js';
+import { liveSmoke, smokeAt } from '../js/pixelkit.js';
+import { villageLayout } from '../js/villagemaps.js';
+import { waterDepth } from '../js/villageprops.js';
+
+const rgb = (r, g, b) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+const GRASS = rgb(96, 190, 90); const WATER = [rgb(40, 90, 200), rgb(60, 120, 220)]; const PAD = rgb(70, 160, 70); const WOOD = rgb(150, 100, 60);
+
+/** A picture of a map: its ground one color, its water two, with a strip of `up` rows above. */
+function picture(L, up, extra = () => 0) {
+  const px = new Uint32Array(L.W * (L.H + up)).fill(GRASS);
+  for (let y = 0; y < L.H; y += 1) for (let x = 0; x < L.W; x += 1) {
+    let c = 0;
+    if (L.water.some((wa) => waterDepth(wa, x, y) > 0)) c = L.onBridge(x, y) ? WOOD : WATER[((x >> 3) + (y >> 2)) & 1];
+    c = extra(x, y, c) || c;
+    if (c) px[(y + up) * L.W + x] = c;
+  }
+  return px;
+}
+
+test('glints lie on open water only, and slide the way the river runs', () => {
+  const L = villageLayout('bg-meadow');
+  const up = 8;
+  // a lily pad in the river
+  const pad = (x, y, c) => (c && Math.hypot(x - 120, y - 329) < 6 ? PAD : 0);
+  const px = picture(L, up, pad);
+  const P = ambientPlan(L, px, up);
+  assert.ok(P.glints.length > 60, `plenty of glints on the river (${P.glints.length})`);
+  assert.equal(P.stars.length, 0);
+  assert.equal(P.bubbles.length, 0);
+  const at = (x, y) => px[(y + up) * L.W + x];
+  for (const [x, y, dx, dy] of P.glints) {
+    assert.equal(dy, 0, 'the meadow river runs across');
+    assert.equal(dx, 1);
+    for (const [ax, ay] of [[0, 0], [2, 0], [dx, dy], [2 + dx, dy], [1 + 2 * dx, 2 * dy]]) {
+      assert.ok(WATER.includes(at(x + ax, y + ay)), `open water under the glint at ${x},${y}`);
+    }
+    assert.ok(!L.onBridge(x, y), 'none under the bridge');
+    assert.ok(waterDepth(L.water[0], x, y) >= 3, 'in from the bank');
+  }
+});
+
+test('a color the land shares with the water is not water', () => {
+  const L = villageLayout('bg-meadow');
+  // the whole ground painted in one of the water's two colors: only the other still glints
+  const px = picture(L, 0);
+  for (let i = 0; i < px.length; i += 1) if (px[i] === GRASS) px[i] = WATER[0];
+  const P = ambientPlan(L, px, 0);
+  const at = (x, y) => px[y * L.W + x];
+  assert.ok(P.glints.length > 5, `some glints still (${P.glints.length})`);
+  for (const [x, y] of P.glints) assert.equal(at(x, y), WATER[1]);
+});
+
+test('a fishing pond on the green glints too', () => {
+  const L = villageLayout('bg-meadow');
+  const a = { ...L.green.left, kind: 'pond' };
+  const inPond = (x, y) => Math.hypot((x + 0.5 - a.x - a.w / 2) / (a.w / 2), (y + 0.5 - a.y - a.h / 2) / (a.h / 2)) < 1;
+  const px = picture(L, 0, (x, y) => (inPond(x, y) ? WATER[((x >> 3) + (y >> 2)) & 1] : 0));
+  const none = ambientPlan(L, px, 0);
+  const some = ambientPlan(L, px, 0, { areas: [a] });
+  const inBox = (g) => g[0] >= a.x && g[0] < a.x + a.w && g[1] >= a.y && g[1] < a.y + a.h;
+  assert.equal(none.glints.filter(inBox).length, 0);
+  assert.ok(some.glints.filter(inBox).length > 3, 'glints on the pond');
+});
+
+test('stars: bright pixels alone in the dark flare, on the star maps only', () => {
+  const DARK = rgb(10, 10, 40); const STAR = rgb(255, 255, 255);
+  for (const id of ['bg-space', 'bg-meadow']) {
+    const L = villageLayout(id);
+    const up = 20;
+    const px = new Uint32Array(L.W * (L.H + up)).fill(DARK);
+    // a field of lone stars above the top edge and over the land, and one pair side by side
+    for (let y = -up + 2; y < L.H - 2; y += 4) for (let x = 3; x < L.W - 3; x += 5) px[(y + up) * L.W + x] = STAR;
+    px[(5 + up) * L.W + 4] = STAR;
+    const P = ambientPlan(L, px, up);
+    if (id === 'bg-meadow') { assert.equal(P.stars.length, 0); continue; }
+    assert.ok(P.stars.length > 100, `stars flare (${P.stars.length})`);
+    assert.ok(P.stars.some((s) => s[1] < 0), 'above the top edge too');
+    assert.ok(!P.stars.some((s) => s[1] === 5 && (s[0] === 3 || s[0] === 4)), 'two side by side are not a lone star');
+    assert.ok(!P.stars.some((s) => s[1] >= 0 && L.covered(s[0], s[1])), 'none on a house');
+  }
+});
+
+test('bubbles rise from open sea floor', () => {
+  const L = villageLayout('bg-ocean');
+  const px = new Uint32Array(L.W * L.H).fill(rgb(40, 110, 150));
+  const P = ambientPlan(L, px, 0);
+  assert.ok(P.bubbles.length >= 8 && P.bubbles.length <= 12, `a handful of spots (${P.bubbles.length})`);
+  for (const [x, y] of P.bubbles) assert.ok(!L.covered(x, y) && !L.blockedHard(x, y, 6) && !L.inWater(x, y, 8));
+  assert.equal(ambientPlan(villageLayout('bg-meadow'), new Uint32Array(448 * 556).fill(GRASS), 0).bubbles.length, 0);
+});
+
+test('chimney smoke: painted still unless a live village listens for it', () => {
+  assert.equal(smokeAt(10, 20), false, 'no one listening: the painter paints its curl');
+  const { result, smoke } = liveSmoke(() => { assert.equal(smokeAt(10.4, 20), true); assert.equal(smokeAt(30, 40, { small: true }), true); return 'land'; });
+  assert.equal(result, 'land');
+  assert.deepEqual(smoke, [{ x: 10, y: 20, small: false }, { x: 30, y: 40, small: true }]);
+  assert.equal(smokeAt(10, 20), false, 'and not after');
+  assert.throws(() => liveSmoke(() => { throw new Error('paint failed'); }));
+  assert.equal(smokeAt(1, 1), false, 'a failed paint stops the listening too');
+});

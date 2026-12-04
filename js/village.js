@@ -18,6 +18,8 @@ import { SHIELDS } from './gardenart.js';
 import { villageLayout, BEYOND } from './villagemaps.js';
 import { MAP_THEMES } from './maparts.js';
 import { startMapLife } from './maplife.js';
+import { startAmbient } from './ambient.js';
+import { liveSmoke } from './pixelkit.js';
 import { mountBloom, bloomHint } from './villagebloom.js';
 import { OAK, startOak } from './oakart.js';
 import { WRECK, startWreck } from './wreckart.js';
@@ -876,14 +878,15 @@ function land(L, color, areas = [], se = null) {
     // a map that paints its own seasons (the fjord) is told the season; the others are tinted
     const own = L.ownSeasons && se;
     // noted as it is painted (nightfx.js): where the windows, roofs and doors went, for the night and December
-    const { result: tall, cells } = nightProbe(() => paintVillage(document.createElement('canvas'), L, { homeRoof: color, areas, above: FRINGE, ...(own ? { season: se.season, progress: se.progress } : {}) }));
+    // ...and where the chimneys smoke, which is left off the picture: it rises for real (ambient.js)
+    const { result: { result: tall, smoke }, cells } = nightProbe(() => liveSmoke(() => paintVillage(document.createElement('canvas'), L, { homeRoof: color, areas, above: FRINGE, ...(own ? { season: se.season, progress: se.progress } : {}) })));
     // the dome over the kid's garden on the maps where the garden needs one (villageplot.js)
     const dome = L.plot && domeKind(L.id, SHIELDS[L.id]);
     if (dome) { const tc = tall.getContext('2d'); tc.save(); tc.translate(0, FRINGE); domeB(painter(tc), L.plot, dome); tc.restore(); }
     const cut = (src, y, h) => { const c = document.createElement('canvas'); c.width = L.W; c.height = h; c.getContext('2d').drawImage(src, 0, -y); return c; };
     const shown = se && !own ? tintLand(tall, se, L.id, FRINGE) : tall;
     const base = cut(tall, FRINGE, L.H);
-    landCache = { key, canvas: shown === tall ? base : cut(shown, FRINGE, L.H), base, beyond: cut(shown, 0, FRINGE), probe: { cells } };
+    landCache = { key, canvas: shown === tall ? base : cut(shown, FRINGE, L.H), base, beyond: cut(shown, 0, FRINGE), probe: { cells }, smoke };
   }
   return landCache.canvas;
 }
@@ -1668,6 +1671,8 @@ function mount(section, handlers) {
     view: () => ({ top: cam.y, bottom: cam.y + vh / S }),
     toMap: (e) => { const r = world.getBoundingClientRect(); return { x: (e.clientX - r.left) / S, y: (e.clientY - r.top) / S }; },
   });
+  // the land's own small motions: glints on the water, smoke from the chimneys, stars that flare
+  startAmbient({ L, land: dressed.land, beyond: dressed.beyond, night: dressed.night, smoke: landCache.smoke, areas: data.areas, after: fringe, view: () => ({ top: cam.y, bottom: cam.y + vh / S }) });
   // the family's trees and flowers, and the critters they bring
   mountBloom(section, L, data, canvas, se, { host: view, toMap: (e) => { const r = world.getBoundingClientRect(); return { x: (e.clientX - r.left) / S, y: (e.clientY - r.top) / S }; } });
   // the season's weather, above everything in the world

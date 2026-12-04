@@ -282,6 +282,26 @@ export function deepPx(px, shade, t) {
   };
 }
 
+let smokeNote = null;
+/**
+ * Runs a village painter with its chimney smoke left out: returns { result, smoke: [{ x, y, small }] },
+ * where each curl would have risen from, for the village on the screen to puff for real
+ * (ambient.js). With no one listening a painter paints its still curl, as the previews and the
+ * games' backdrops want.
+ */
+export function liveSmoke(paint) {
+  const smoke = [];
+  const was = smokeNote;
+  smokeNote = smoke;
+  try { return { result: paint(), smoke }; } finally { smokeNote = was; }
+}
+/** For a painter: is live smoke wanted instead of a painted curl at this chimney top? Notes the spot if so. */
+export function smokeAt(x, y, o = {}) {
+  if (!smokeNote) return false;
+  smokeNote.push({ x: Math.round(x), y: Math.round(y), small: Boolean(o.small) });
+  return true;
+}
+
 /**
  * Has a kept picture been wiped? Chrome on the family's Android tablet can drop a canvas kept on
  * the GPU when memory runs short (2026-11-28: at night, with the village's night colors baked,
