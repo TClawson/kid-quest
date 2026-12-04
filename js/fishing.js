@@ -37,10 +37,11 @@
 // release() for every finger that comes up.
 import { Player, rng, canvas, clamp, HAPPY } from './play.js';
 import { weightFor, sizeClass, fmtWeight, CLASSES } from './fishfacts.js';
-import { fishPic, baitArt, shade, mix } from './fishart.js';
+import { fishPic, baitArt, shade } from './fishart.js';
 import { needle, drawMeter, addPop, ZONE_COLORS } from './meter.js';
 import { FISHING_EVENTS, EVENT, twistFor } from './mapplay.js';
 import { inDecember } from './seasons.js';
+import { paintLake, skyLife, fieldLife, PAR } from './lakeart.js';
 
 export { fishPic };
 
@@ -194,71 +195,72 @@ function hash(s) {
 }
 
 // ---------- one fishing spot per map ----------
-// odds: how often each kind turns up; special: the map's own fish (moves like `as`).
+// odds: how often each kind turns up; special: the map's own fish (moves like `as`). far: the
+// lake's look (its sky, far shore, bank and what is hidden in it: js/lakelooks.js).
 export const SPOTS = {
   'bg-meadow': {
-    name: 'Forest Lake', sky: ['#7cc7ff', '#b9e3ff'], water: ['#3d9be9', '#2679c9', '#185a9d'], bed: ['#7a6040', '#5c4630'],
+    name: 'Forest Lake', water: ['#3d9be9', '#2679c9', '#185a9d'], bed: ['#7a6040', '#5c4630'],
     land: ['#5cbd52', '#3c9a3c', '#8b5a2b'], weed: ['#2f9e44', '#51cf66'], log: ['#8b5a2b', '#5c3a1e', '#c98a4b'], far: 'trees', top: 'lily',
     odds: { bluegill: 35, smallmouth: 15, largemouth: 22, pike: 10, catfish: 18 },
     special: { id: 'trout', name: 'Golden trout', as: 'largemouth', look: { back: '#e67700', side: '#fcc419', belly: '#fff3bf', mark: 'spots', depth: 0.26, fin: '#e67700' }, like: { worm: 0.4, jig: 0.5, spoon: 0.9 }, odds: 4 },
   },
   'bg-castle': {
-    name: 'Castle Moat', sky: ['#8fb8ff', '#d0e1ff'], water: ['#3b5bdb', '#2f46b0', '#202f80'], bed: ['#6c727a', '#495057'],
+    name: 'Castle Moat', water: ['#3b5bdb', '#2f46b0', '#202f80'], bed: ['#6c727a', '#495057'],
     land: ['#5cbd52', '#3c9a3c', '#868e96'], weed: ['#2b8a3e', '#40c057'], log: ['#6e3d1a', '#4a2810', '#a0612f'], far: 'castle', top: 'lily', bedKind: 'bricks',
     odds: { bluegill: 22, smallmouth: 10, largemouth: 15, pike: 33, catfish: 20 },
     special: { id: 'crown', name: 'Royal carp', as: 'catfish', look: { back: '#c92a2a', side: '#ff8787', belly: '#fff5f5', mark: 'crown', depth: 0.34, fin: '#c92a2a' }, like: { worm: 0.9, jig: 0.3, spoon: 0.1 }, odds: 4 },
   },
   'bg-sunset': {
-    name: 'Sunset Lagoon', sky: ['#ff922b', '#ffd8a8'], water: ['#3bc9db', '#1098ad', '#0b7285'], bed: ['#e5b574', '#c9965a'],
+    name: 'Sunset Lagoon', water: ['#3bc9db', '#1098ad', '#0b7285'], bed: ['#e5b574', '#c9965a'],
     land: ['#f3c98b', '#d9a35f', '#c08a3e'], weed: ['#5c940d', '#94d82d'], log: ['#c9a27a', '#8d6e63', '#e9d2b4'], far: 'palms', top: 'shine',
     odds: { bluegill: 28, smallmouth: 26, largemouth: 26, pike: 5, catfish: 15 },
     special: { id: 'puffer', name: 'Pufferfish', as: 'largemouth', look: { back: '#e67700', side: '#ffd43b', belly: '#fff9db', mark: 'puff', depth: 0.7, fin: '#f08c00' }, like: { worm: 0.8, jig: 0.6, spoon: 0.3 }, odds: 5 },
   },
   'bg-ocean': {
-    name: 'Coral Reef', sky: ['#4dabf7', '#a5d8ff'], water: ['#1c7ed6', '#1864ab', '#0f2d57'], bed: ['#f0d9a0', '#c9a35d'],
-    land: ['#f0d9a0', '#c9a35d', '#a07a3c'], weed: ['#0ca678', '#63e6be'], log: ['#8d6e63', '#5d4037', '#bcaaa4'], far: 'sea', top: 'bubbles', coral: true,
+    name: 'Coral Reef', water: ['#1c7ed6', '#1864ab', '#0f2d57'], bed: ['#f0d9a0', '#c9a35d'],
+    land: ['#f0d9a0', '#c9a35d', '#a07a3c'], weed: ['#0ca678', '#63e6be'], log: ['#8d6e63', '#5d4037', '#bcaaa4'], far: 'sea', top: 'bubbles',
     odds: { bluegill: 42, smallmouth: 16, largemouth: 16, pike: 12, catfish: 14 },
     special: { id: 'sword', name: 'Swordfish', as: 'pike', look: { back: '#1c3d6e', side: '#4c7fbf', belly: '#e7f5ff', mark: 'sword', depth: 0.2, fin: '#1c3d6e' }, like: { worm: 0, jig: 0.6, spoon: 0.9 }, odds: 4 },
   },
   'bg-space': {
-    name: 'Goo Crater', sky: ['#0b1026', '#1b1f4b'], water: ['#37b24d', '#2b8a3e', '#1b5e20'], bed: ['#7d82a8', '#5c5f8a'],
-    land: ['#9a9fc4', '#7d82a8', '#5c5f8a'], weed: ['#3bc9db', '#99e9f2'], log: ['#adb5bd', '#495057', '#e9ecef'], far: 'moon', top: 'goo', stars: true, logKind: 'pipe', weedKind: 'crystal',
+    name: 'Goo Crater', water: ['#37b24d', '#2b8a3e', '#1b5e20'], bed: ['#7d82a8', '#5c5f8a'],
+    land: ['#9a9fc4', '#7d82a8', '#5c5f8a'], weed: ['#3bc9db', '#99e9f2'], log: ['#adb5bd', '#495057', '#e9ecef'], far: 'moon', top: 'goo', logKind: 'pipe', weedKind: 'crystal',
     odds: { bluegill: 20, smallmouth: 10, largemouth: 10, pike: 20, catfish: 40 },
     special: { id: 'moon', name: 'Moon fish', as: 'largemouth', look: { back: '#adb5bd', side: '#f1f3f5', belly: '#ffffff', mark: 'glow', depth: 0.45, fin: '#ced4da' }, like: { worm: 0.5, jig: 0.5, spoon: 0.8 }, odds: 5 },
   },
   'bg-volcano': {
-    name: 'Lava Lake', sky: ['#3d1a12', '#8a3a1a'], water: ['#ff6b1a', '#e03131', '#a61e1e'], bed: ['#3d3330', '#2b211d'],
+    name: 'Lava Lake', water: ['#ff6b1a', '#e03131', '#a61e1e'], bed: ['#3d3330', '#2b211d'],
     land: ['#5b4b45', '#3d3330', '#2b211d'], weed: ['#212529', '#495057'], log: ['#343a40', '#1a1210', '#ff6b1a'], far: 'volcano', top: 'lava', logKind: 'charred', weedKind: 'rock',
     odds: { bluegill: 18, smallmouth: 20, largemouth: 24, pike: 26, catfish: 12 },
     special: { id: 'dragon', name: 'Fire dragon fish', as: 'pike', look: { back: '#862e9c', side: '#e03131', belly: '#ffd43b', mark: 'flame', depth: 0.22, fin: '#ffd43b' }, like: { worm: 0.2, jig: 0.7, spoon: 0.9 }, odds: 4 },
   },
   'bg-rainforest': {
-    name: 'Jungle River', sky: ['#b2f2bb', '#e6fcf5'], water: ['#1c9c8c', '#127a6e', '#0b5a50'], bed: ['#6e4b2a', '#4a3220'],
+    name: 'Jungle River', water: ['#1c9c8c', '#127a6e', '#0b5a50'], bed: ['#6e4b2a', '#4a3220'],
     land: ['#2f9e44', '#237032', '#6e4b2a'], weed: ['#2b8a3e', '#69db7c'], log: ['#6e4b2a', '#4a3220', '#5c940d'], far: 'jungle', top: 'lily', logKind: 'mossy',
     odds: { bluegill: 22, smallmouth: 14, largemouth: 20, pike: 12, catfish: 32 },
     special: { id: 'peacock', name: 'Peacock bass', as: 'largemouth', look: { back: '#5c940d', side: '#fcc419', belly: '#ff922b', mark: 'peacock', depth: 0.38, fin: '#e8590c' }, like: { worm: 0.3, jig: 0.8, spoon: 0.9 }, odds: 4 },
   },
   'bg-fjord': {
-    name: 'Fjord Harbor', sky: ['#b8d4e3', '#e7f5ff'], water: ['#1c8a9c', '#12586e', '#0b3a4c'], bed: ['#adb5bd', '#868e96'],
+    name: 'Fjord Harbor', water: ['#1c8a9c', '#12586e', '#0b3a4c'], bed: ['#adb5bd', '#868e96'],
     land: ['#4a6a52', '#2b4a36', '#6c757d'], weed: ['#5c6b2a', '#94a03a'], log: ['#9a8a78', '#6c5c4c', '#c8bca8'], far: 'fjord', top: 'shine',
     odds: { bluegill: 36, smallmouth: 18, largemouth: 20, pike: 12, catfish: 14 },
     special: { id: 'king', name: 'King salmon', as: 'largemouth', look: { back: '#3a4a5a', side: '#c8ced8', belly: '#f8f9fa', fin: '#5c6670', depth: 0.34, mark: 'spots', spot: '#2a3040', mouth: 'big' }, like: { worm: 0.3, jig: 0.8, spoon: 0.9 }, odds: 4 },
   },
   'bg-west': {
-    name: 'Gorge River', sky: ['#f4a261', '#ffe8c2'], water: ['#3a8ab0', '#24607e', '#163e54'], bed: ['#c8945a', '#9a6a3a'],
+    name: 'Gorge River', water: ['#3a8ab0', '#24607e', '#163e54'], bed: ['#c8945a', '#9a6a3a'],
     land: ['#d8a86a', '#b8643a', '#8a4428'], weed: ['#6a7a3a', '#9aaa5a'], log: ['#b8a088', '#7a6450', '#e0d0b8'], far: 'canyon', top: 'shine',
     odds: { bluegill: 34, smallmouth: 22, largemouth: 16, pike: 10, catfish: 18 },
     special: { id: 'pikeminnow', name: 'Colorado pikeminnow', as: 'pike', look: { back: '#4a5a3a', side: '#a8b48a', belly: '#f0ecd8', fin: '#8a7a50', depth: 0.22, snout: true, mouth: 'big' }, like: { worm: 0.3, jig: 0.8, spoon: 0.9 }, odds: 4 },
   },
   'bg-rainbow': {
-    name: 'Candy Pond', sky: ['#c3fae8', '#fff0f6'], water: ['#f783ac', '#e64980', '#a61e4d'], bed: ['#ffffff', '#ffdeeb'],
+    name: 'Candy Pond', water: ['#f783ac', '#e64980', '#a61e4d'], bed: ['#ffffff', '#ffdeeb'],
     land: ['#69db7c', '#40c057', '#fcc2d7'], weed: ['#845ef7', '#b197fc'], log: ['#ffffff', '#e03131', '#ffffff'], far: 'rainbow', top: 'sparkle', logKind: 'cane',
     odds: { bluegill: 40, smallmouth: 15, largemouth: 15, pike: 15, catfish: 15 },
     special: { id: 'unicorn', name: 'Unicorn fish', as: 'largemouth', look: { back: '#da77f2', side: '#f3d9fa', belly: '#ffffff', mark: 'horn', depth: 0.34, fin: '#74c0fc' }, like: { worm: 0.7, jig: 0.7, spoon: 0.7 }, odds: 5 },
   },
   'bg-galaxy': {
-    name: 'Star Lake', sky: ['#1a0f40', '#3a2878'], water: ['#7950f2', '#5f3dc4', '#3b2694'], bed: ['#fcc419', '#e67700'],
-    land: ['#fcc419', '#e67700', '#4527a0'], weed: ['#fab005', '#ffe066'], log: ['#5f3dc4', '#3b2694', '#b197fc'], far: 'spires', top: 'stars', stars: true, weedKind: 'crystal', logKind: 'rock',
+    name: 'Star Lake', water: ['#7950f2', '#5f3dc4', '#3b2694'], bed: ['#fcc419', '#e67700'],
+    land: ['#fcc419', '#e67700', '#4527a0'], weed: ['#fab005', '#ffe066'], log: ['#5f3dc4', '#3b2694', '#b197fc'], far: 'spires', top: 'stars', weedKind: 'crystal', logKind: 'rock',
     odds: { bluegill: 20, smallmouth: 15, largemouth: 15, pike: 25, catfish: 25 },
     special: { id: 'comet', name: 'Comet fish', as: 'pike', look: { back: '#5f3dc4', side: '#b197fc', belly: '#fff3bf', mark: 'comet', depth: 0.24, fin: '#ffd43b' }, like: { worm: 0.3, jig: 0.8, spoon: 0.8 }, odds: 5 },
   },
@@ -803,107 +805,15 @@ export class Fishing {
     }
   }
 
+  /** The lake's picture (js/lakeart.js), with the things that matter in the game painted on it. */
   paint() {
-    const { W, H, Z } = this; const sp = this.spot; const r = rng(77);
-    const FW = W * Z; const FH = H * Z; const S = this.surface; const FS = S * Z;
-    const c = canvas(FW, FH); const x = c.getContext('2d');
-    const P = (col, a, b, w = 1, h = 1) => { x.fillStyle = col; x.fillRect(a, b, w, h); }; // fine pixels
-    // sky and water as one image: smooth bands of color with an ordered dither
-    const img = x.createImageData(FW, FH); const d = img.data;
-    const hex = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
-    const put = (i, j, col) => { const o = (j * FW + i) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255; };
-    const ramp = (cols, n) => { const out = []; for (let k = 0; k < cols.length - 1; k += 1) for (let s = 0; s < n; s += 1) out.push(hex(mix(cols[k], cols[k + 1], s / n))); out.push(hex(cols[cols.length - 1])); return out; };
-    const sky = ramp([sp.sky[0], sp.sky[0], sp.sky[1], shade(sp.sky[1], 0.12)], 3);
-    const water = ramp([shade(sp.water[0], 0.08), sp.water[0], sp.water[1], sp.water[2], shade(sp.water[2], -0.12)], 3);
-    for (let j = 0; j < FH; j += 1) {
-      for (let i = 0; i < FW; i += 1) {
-        const th = (BAYER[j % 4][i % 4] + 0.5) / 16;
-        if (j < FS) { const p = (j / FS) * (sky.length - 1); put(i, j, sky[Math.min(sky.length - 1, Math.floor(p) + (p % 1 > th ? 1 : 0))]); continue; }
-        const k = (j - FS) / (FH - FS);
-        let p = k * (water.length - 1);
-        // sun rays slanting down from the surface
-        if (k < 0.7 && Math.sin((i + j * 0.45) / (9 * Z)) > 0.8 && th < 0.5 * (1 - k / 0.7)) p -= 1.2;
-        put(i, j, water[clamp(Math.floor(p) + (p - Math.floor(p) > th ? 1 : 0), 0, water.length - 1)]);
-      }
-    }
-    x.putImageData(img, 0, 0);
-    if (sp.stars) for (let i = 0; i < W / 2; i += 1) { const sx = Math.floor(r() * FW); const sy = Math.floor(r() * (FS - 8)); const col = ['#ffffff', '#ffd43b', '#b197fc'][i % 3]; P(col, sx, sy); if (i % 5 === 0) { P(col, sx - 1, sy); P(col, sx + 1, sy); P(col, sx, sy - 1); P(col, sx, sy + 1); } }
-    // the far shore, drawn in game pixels, then given light edges and a little texture
-    const before = x.getImageData(0, 0, FW, FS);
-    x.save(); x.scale(Z, Z); this.paintFar(x, sp.far, r); x.restore();
-    const after = x.getImageData(0, 0, FW, FS); const a = after.data; const b0 = before.data;
-    const isSky = (i, j) => i < 0 || i >= FW || j < 0 || j >= FS || (a[(j * FW + i) * 4] === b0[(j * FW + i) * 4] && a[(j * FW + i) * 4 + 1] === b0[(j * FW + i) * 4 + 1] && a[(j * FW + i) * 4 + 2] === b0[(j * FW + i) * 4 + 2]);
-    if (this.snowy) {
-      // December: snow lying on top of every tree, wall and roof along the far shore (in game pixels)
-      const snow = [];
-      for (let gx = 0; gx < W; gx += 1) for (let gy = 1; gy < S; gy += 1) {
-        if (isSky(gx * Z, gy * Z) || !isSky(gx * Z, (gy - 1) * Z)) continue;
-        snow.push([gx, gy, [255, 255, 255]]);
-        if (hashXY(gx, gy + 5) < 0.55 && gy + 1 < S && !isSky(gx * Z, (gy + 1) * Z)) snow.push([gx, gy + 1, [222, 233, 246]]);
-      }
-      for (const [gx, gy, col] of snow) for (let dj = 0; dj < Z; dj += 1) for (let di = 0; di < Z; di += 1) { const o = ((gy * Z + dj) * FW + gx * Z + di) * 4; a[o] = col[0]; a[o + 1] = col[1]; a[o + 2] = col[2]; }
-    }
-    const out = new Uint8ClampedArray(a);
-    for (let j = 0; j < FS; j += 1) for (let i = 0; i < FW; i += 1) {
-      if (isSky(i, j)) continue;
-      let k = 0;
-      if (isSky(i, j - 1)) k = 0.28; else if (isSky(i - 1, j)) k = 0.12; else if (isSky(i + 1, j) || isSky(i, j + 1)) k = -0.16;
-      else { const hsh = hashXY(i, j); if (hsh < 0.1) k = -0.12; else if (hsh > 0.94) k = 0.1; }
-      if (!k) continue;
-      const o = (j * FW + i) * 4; const t = k > 0 ? 255 : 27;
-      for (let q = 0; q < 3; q += 1) out[o + q] = a[o + q] + (t - a[o + q]) * Math.abs(k);
-    }
-    x.putImageData(new ImageData(out, FW, FS), 0, 0);
-    // light flecks in the water
-    for (let i = 0; i < W / 5; i += 1) P(shade(sp.water[0], 0.2), Math.floor(r() * FW), FS + 6 + Math.floor(r() * (FH - FS) * 0.7), 3 + Math.floor(r() * 8), 1);
-    // the surface: little white wavelets on a bright line
-    P(shade(sp.water[0], 0.3), 0, FS, FW, 1);
-    for (let i = 0; i < FW; i += 11) { P('#ffffff', i, FS, 5, 1); P('#ffffff', i + 1, FS - 1, 3, 1); }
-    // lake bed: a light top, sand or mud, darker further down, pebbles and specks
-    const bedF = (i) => { const gx = i / Z; const g0 = Math.floor(gx); const t = gx - g0; return Math.round((this.bedAt(g0) * (1 - t) + this.bedAt(g0 + 1) * t) * Z); };
-    const [b1, b2] = sp.bed; const b3 = shade(b2, -0.18);
-    for (let i = 0; i < FW; i += 1) {
-      const top = bedF(i);
-      for (let j = top; j < FH; j += 1) {
-        const k = j - top; const th = (BAYER[j % 4][i % 4] + 0.5) / 16;
-        let col = k < 5 + th * 3 ? b1 : k < 18 + th * 6 ? b2 : b3;
-        if (k === 0) col = shade(b1, 0.2);
-        if (sp.bedKind === 'bricks' && k > 0) {
-          const row = Math.floor(k / (3 * Z)); const off = row % 2 ? 3 * Z : 0;
-          if (k % (3 * Z) === 0 || (i + off) % (6 * Z) === 0) col = shade(b2, -0.25);
-          else if (k % (3 * Z) === 1) col = shade(col, 0.1);
-        } else if (k > 1) { const hsh = hashXY(i, j); if (hsh < 0.06) col = shade(col, -0.2); else if (hsh > 0.96) col = shade(col, 0.2); }
-        P(col, i, j);
-      }
-      if (sp.bedKind !== 'bricks' && r() < 0.05 && i > this.bankX * Z) {
-        const py = top + 2 + Math.floor(r() * 8); const pw = 2 + Math.floor(r() * 3);
-        P(shade(b2, -0.3), i, py + 1, pw, 2); P(shade(b1, 0.15), i, py, pw, 1); P(shade(b1, 0.35), i, py, 1, 1);
-      }
-    }
-    if (sp.coral) for (let i = 0; i < W / 24; i += 1) { const cx = Math.floor(this.bankX + 20 + r() * (Math.min(W, this.deepX - 8) - this.bankX - 20)); this.paintCoral(x, cx, r); }
+    const sp = this.spot; const r = rng(77);
+    const art = paintLake(this);
+    this.sky = art.sky; this.clouds = art.clouds; this.cloudSpan = art.span; this.live = art.live;
+    this.crest = shade(sp.water[0], 0.78); // the color of the little waves' tops
+    const c = art.field; const x = c.getContext('2d');
     if (Number.isFinite(this.deepX)) this.paintDeep(x);
-    // the shore: grass on top, then soil, with stones
-    const L = sp.land; const top = (S - 3) * Z; const BX = this.bankX * Z;
-    for (let i = 0; i < BX; i += 1) {
-      for (let j = top; j < FH; j += 1) {
-        const k = j - top; const th = (BAYER[j % 4][i % 4] + 0.5) / 16;
-        let col = k < 3 + th * 2 ? L[0] : k < 7 + th * 3 ? L[1] : L[2];
-        if (k === 0) col = shade(L[0], 0.2);
-        if (this.snowy && k < 8 + th * 2) col = k < 2 ? '#ffffff' : k < 5 + th * 2 ? '#eef3fa' : '#d3deee'; // a blanket of snow
-        if (k > 8) { const hsh = hashXY(i, j); if (hsh < 0.05) col = shade(L[2], -0.2); else if (hsh > 0.97) col = shade(L[2], 0.18); }
-        P(col, i, j);
-      }
-      // blades of grass along the top (in December, soft drifts of snow)
-      const bh = Math.floor(hashXY(i, 7) * 4);
-      if (this.snowy) { const dh = Math.round(1.5 + 1.5 * Math.sin(i / (6 * Z) + 1)); if (dh > 0) P('#ffffff', i, top - dh, 1, dh); }
-      else if (bh > 1) P(i % 3 ? L[0] : shade(L[0], 0.25), i, top - bh + 1, 1, bh - 1);
-    }
     if (this.snowy) this.paintIce(x, r);
-    for (let i = 0; i < 6 + W / 40; i += 1) {
-      const sx = Math.floor(r() * (BX - 10)); const sy = top + 14 + Math.floor(r() * (FH - top - 24)); const sw = 4 + Math.floor(r() * 5); const sh = 3 + Math.floor(r() * 2);
-      const stone = mix(L[2], '#adb5bd', 0.4);
-      P(INK, sx - 1, sy, sw + 2, sh); P(INK, sx, sy - 1, sw, sh + 2); P(stone, sx, sy, sw, sh); P(shade(stone, 0.3), sx, sy, sw - 1, 1); P(shade(stone, -0.2), sx + 1, sy + sh - 1, sw - 1, 1);
-    }
     // logs on the bottom
     for (const g of this.logs) this.paintLog(x, g, sp);
     return c;
@@ -952,102 +862,6 @@ export class Fishing {
     for (const f of [0.5, 0.74]) slab(Math.round((this.bankX + (this.W - this.bankX) * f + r() * 10) * Z), Math.round((5 + r() * 4) * Z), 2 * Z, 2 * Z);
   }
 
-  paintFar(x, kind, r) {
-    const { W } = this; const S = this.surface;
-    const rect = (col, a, b, w, h) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
-    const disc = (col, cx, cy, rr) => { for (let j = -rr; j <= rr; j += 1) { const half = Math.round(Math.sqrt(rr * rr - j * j + rr * 0.6)); rect(col, cx - half, cy + j, half * 2 + 1, 1); } };
-    if (kind === 'trees' || kind === 'palms') {
-      for (let i = this.bankX; i < W; i += 7 + Math.floor(r() * 5)) {
-        const h = 6 + Math.floor(r() * 6);
-        if (kind === 'trees') { rect('#2f7d32', i, S - h + 1, 7, h - 3); rect('#2f7d32', i + 1, S - h, 5, 1); rect('#3c9a3c', i + 1, S - h + 1, 3, 2); rect('#1e5e22', i + 4, S - 4, 3, 2); rect('#5c3a1e', i + 3, S - 2, 1, 2); }
-        else { rect('#8d6e63', i + 2, S - h, 1, h); rect('#2b8a3e', i - 1, S - h - 1, 7, 2); rect('#2b8a3e', i, S - h - 2, 5, 1); }
-      }
-      rect(kind === 'trees' ? '#3c9a3c' : '#e5b574', this.bankX, S - 2, W, 2);
-      if (kind === 'palms') { disc('#fff3bf', W - 26, 10, 6); disc('#ffe066', W - 26, 10, 4); }
-    } else if (kind === 'castle') {
-      const x0 = Math.round(W * 0.55);
-      rect('#868e96', this.bankX, S - 6, W, 6);
-      for (let i = this.bankX; i < W; i += 4) rect('#868e96', i, S - 8, 2, 2);
-      rect('#adb5bd', x0, S - 22, 34, 16); for (let i = 0; i < 34; i += 4) rect('#adb5bd', x0 + i, S - 24, 2, 2);
-      rect('#adb5bd', x0 - 6, S - 30, 8, 24); rect('#7048e8', x0 - 7, S - 34, 10, 4); rect('#7048e8', x0 - 5, S - 37, 6, 3); rect('#7048e8', x0 - 3, S - 39, 2, 2);
-      rect('#adb5bd', x0 + 32, S - 30, 8, 24); rect('#7048e8', x0 + 31, S - 34, 10, 4); rect('#7048e8', x0 + 33, S - 37, 6, 3); rect('#7048e8', x0 + 35, S - 39, 2, 2);
-      rect('#495057', x0 + 13, S - 14, 8, 8); rect('#495057', x0 + 14, S - 15, 6, 1);
-      rect('#f783ac', x0 + 36, S - 44, 1, 5); rect('#f783ac', x0 + 37, S - 44, 4, 2);
-    } else if (kind === 'sea') {
-      rect('#74c0fc', this.bankX, S - 3, W, 3);
-      rect('#ffffff', W - 50, 6, 14, 3); rect('#ffffff', W - 47, 4, 8, 2); rect('#ffffff', W - 100, 10, 10, 2);
-      // a little sailboat
-      rect('#8d6e63', W - 70, S - 5, 12, 2); rect('#ffffff', W - 65, S - 14, 1, 9); rect('#ffffff', W - 64, S - 13, 5, 7);
-    } else if (kind === 'moon') {
-      rect('#5c5f8a', this.bankX, S - 4, W, 4);
-      for (let i = this.bankX; i < W; i += 23) { rect('#7d82a8', i, S - 8, 12, 4); rect('#9a9fc4', i + 2, S - 9, 8, 1); }
-      // the earth
-      disc('#4dabf7', W - 29, 10, 5); rect('#40c057', W - 32, 7, 4, 3); rect('#40c057', W - 28, 11, 3, 2); rect('#ffffff', W - 30, 6, 3, 1);
-    } else if (kind === 'volcano') {
-      const cx = Math.round(W * 0.68);
-      for (let k = 0; k < 28; k += 1) rect('#2b211d', cx - 36 + k, S - k, 72 - 2 * k, 1);
-      rect('#ff6b1a', cx - 8, S - 28, 16, 2); rect('#ffd43b', cx - 5, S - 29, 10, 1);
-      rect('#ff6b1a', cx - 2, S - 26, 2, 10); rect('#ff6b1a', cx + 3, S - 26, 1, 14);
-      rect('#495057', cx - 6, S - 34, 5, 3); rect('#495057', cx - 3, S - 38, 6, 4); rect('#343a40', cx + 1, S - 42, 5, 4);
-      rect('#2b211d', this.bankX, S - 2, W, 2);
-    } else if (kind === 'jungle') {
-      // tall trees with big round tops, vines hanging down, and mist
-      for (let i = this.bankX - 6; i < W; i += 13 + Math.floor(r() * 8)) {
-        const h = 16 + Math.floor(r() * 16); const top = S - h;
-        rect('#5c3a1e', i + 4, top + 4, 2, h - 4);
-        disc(r() < 0.5 ? '#1b5e20' : '#237032', i + 5, top + 2, 5);
-        rect('#2f9e44', i + 2, top - 1, 4, 2);
-        if (r() < 0.6) rect('#5c940d', i + 1 + Math.floor(r() * 8), top + 5, 1, 4 + Math.floor(r() * 8));
-      }
-      rect('#237032', this.bankX, S - 3, W, 3);
-      for (let i = this.bankX; i < W; i += 5) rect('#d3f9d8', i + Math.floor(r() * 3), S - 6 - Math.floor(r() * 3), 3, 1);
-    } else if (kind === 'rainbow') {
-      const cols = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#b197fc'];
-      const cx = Math.round(W * 0.66); const R = Math.round(Math.min(W * 0.3, S * 0.95));
-      cols.forEach((col, k) => {
-        for (let a = 0; a <= 180; a += 1) {
-          const rr = R - k * 2;
-          const px = Math.round(cx + Math.cos((a * Math.PI) / 180) * rr * 1.5); const py = Math.round(S - Math.sin((a * Math.PI) / 180) * rr);
-          rect(col, px, py, 2, 2);
-        }
-      });
-      for (let i = this.bankX; i < W; i += 9) { rect('#ffffff', i, S - 4, 8, 4); rect('#ffffff', i + 2, S - 6, 4, 2); }
-    } else if (kind === 'spires') {
-      for (let i = this.bankX + 4; i < W; i += 14 + Math.floor(r() * 10)) {
-        const h = 8 + Math.floor(r() * 14); const gold = r() < 0.5;
-        for (let k = 0; k < h; k += 1) rect(gold ? '#fcc419' : '#9775fa', i + Math.floor(k / 4), S - k, Math.max(1, 4 - Math.floor(k / 3)), 1);
-      }
-      rect('#5f3dc4', this.bankX, S - 2, W, 2);
-      disc('#ffd43b', W - 36, 10, 4); rect('#fff3bf', W - 38, 8, 2, 2);
-    } else if (kind === 'canyon') {
-      // flat-topped red mesas, one far and pale, one near, with a saguaro on the far bank
-      for (const [f, hw, hh, col, top] of [[0.48, 30, 20, '#c88a6a', '#dca486'], [0.78, 22, 28, '#a85a3a', '#c8784e']]) {
-        const cx = Math.round(W * f);
-        for (let k = 0; k < hh; k += 1) { const w = k < hh - 4 ? hw + Math.round((hh - 4 - k) * 0.5) : hw; rect(col, cx - w, S - k, 2 * w, 1); }
-        rect(top, cx - hw, S - hh, 2 * hw, 2);
-        for (let k = 3; k < hh - 3; k += 5) rect(top, cx - hw + 2, S - k, 2 * hw - 4, 1);
-      }
-      for (let i = this.bankX + 6; i < W; i += 31 + Math.floor(r() * 16)) {
-        const h = 7 + Math.floor(r() * 4);
-        rect('#3a6a3a', i, S - h, 2, h); if (r() < 0.8) { rect('#3a6a3a', i - 2, S - h + 3, 1, 3); rect('#3a6a3a', i - 2, S - h + 5, 2, 1); }
-        if (r() < 0.6) { rect('#3a6a3a', i + 3, S - h + 2, 1, 3); rect('#3a6a3a', i + 2, S - h + 4, 2, 1); }
-      }
-      rect('#b8643a', this.bankX, S - 2, W, 2);
-      disc('#fff3bf', W - 22, 9, 5);
-    } else if (kind === 'fjord') {
-      // two grey peaks with snow on top, and dark spruce along the far shore
-      for (const [f, hh] of [[0.5, 34], [0.8, 26]]) {
-        const cx = Math.round(W * f);
-        for (let k = 0; k < hh; k += 1) rect(k > hh - 9 ? '#f1f3f5' : '#868e96', cx - (hh - k), S - k, 2 * (hh - k), 1);
-      }
-      for (let i = this.bankX - 2; i < W; i += 4 + Math.floor(r() * 3)) {
-        const h = 5 + Math.floor(r() * 5);
-        for (let k = 0; k < h; k += 1) { const w = Math.max(1, Math.round(((h - k) / h) * 5)); rect('#1f3d2b', i + 2 - Math.floor(w / 2), S - k, w, 1); }
-      }
-      rect('#2b4a36', this.bankX, S - 2, W, 2);
-    }
-  }
-
   paintLog(x, g, sp) {
     const Z = this.Z;
     const P = (col, a, b, w = 1, h = 1) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
@@ -1089,21 +903,6 @@ export class Fishing {
     P(INK, bx - 1, Y0 - 6, 6, 6); P(mid, bx, Y0 - 6, 4, 6); P(light, bx, Y0 - 6, 4, 1); P(dark, bx + 3, Y0 - 5, 1, 5);
   }
 
-  paintCoral(x, cx, r) {
-    const Z = this.Z; const b = this.bedAt(cx) * Z; const X = cx * Z;
-    const col = ['#ff8787', '#f783ac', '#ffa94d', '#b197fc'][Math.floor(r() * 4)];
-    const P = (c, a, bb) => { x.fillStyle = c; x.fillRect(a, bb, 1, 1); };
-    const n = 12 + Math.floor(r() * 6);
-    for (const arm of [-1, 0, 1]) {
-      let px = X + arm * 2;
-      for (let k = 0; k < n - Math.abs(arm) * 3; k += 1) {
-        if (k % 4 === 3) px += arm || (r() < 0.5 ? -1 : 1);
-        P(col, px, b - k); P(shade(col, -0.25), px + 1, b - k);
-        if (k === n - Math.abs(arm) * 3 - 1) P(shade(col, 0.35), px, b - k - 1);
-      }
-    }
-  }
-
   drawWeeds(ctx) {
     const sp = this.spot; const Z = this.Z;
     const P = (col, a, b, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(a / Z, b / Z, w / Z, h / Z); };
@@ -1137,6 +936,13 @@ export class Fishing {
     const sp = this.spot; const S = this.surface; const t = this.t; const Z = this.Z;
     const P = (col, a, b, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(a / Z, b / Z, w / Z, h / Z); };
     const FS = S * Z;
+    // the water's top: little crests that rise and settle
+    const x0 = Math.floor((this.camX * Z) / 13) * 13; const from = (this.bankX + (this.snowy ? 28 : 1)) * Z;
+    for (let i = x0; i < x0 + this.fieldW * Z + 13; i += 13) {
+      const n = i / 13; const a = i + ((n * 5) % 7); if (a < from) continue;
+      const ph = Math.sin(t * 1.5 + n * 2.3); const len = 3 + ((n * 3) % 4);
+      if (ph > 0.25) { P(this.crest, a, FS, len + 2, 1); P(this.crest, a + 1, FS - 1, len, 1); } else if (ph > -0.5) P(this.crest, a + 1, FS, len, 1);
+    }
     if (this.snowy) {
       // snow falling, drifting a little from side to side
       for (let i = 0; i < 26; i += 1) {
@@ -1756,7 +1562,14 @@ export class Fishing {
     // Lava Lake's rumble shakes the view a little
     const shake = this.eventOn && this.ev.look === 'shake' && this.t - this.event.on < 2.5 ? Math.round(Math.sin(this.t * 60) * 2) : 0;
     const cam = Math.round(this.camX * Z); // the view follows the boat, in whole fine pixels
+    // the sky and the far hills move less than the lake does, and the clouds drift across them
+    const far = Math.round(this.camX * Z * PAR);
+    const FWv = this.fieldW * Z; const span = this.cloudSpan;
+    ctx.drawImage(this.sky, -far + shake, 0);
+    skyLife(ctx, this.live, this.t, -far + shake, FWv, this.surface * Z);
+    for (const c of this.clouds) ctx.drawImage(c.pic, Math.round(((((c.x + this.t * c.v) % span) + span) % span) - c.pic.width - far) + shake, c.y);
     ctx.drawImage(this.field, -cam + shake, 0);
+    fieldLife(ctx, this.live, this.t, -cam + shake, FWv);
     ctx.setTransform(Z, 0, 0, Z, -cam + shake, 0); // game pixels from here on
     const P = (col, a, b, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(a / Z, b / Z, w / Z, h / Z); };
     // fish
