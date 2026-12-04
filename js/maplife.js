@@ -1,5 +1,6 @@
 // Things that move in the village: fish, aliens and a rocket, an erupting volcano, a dragon
-// and a knight, a unicorn, flying saucers, the rainforest's sloth, toucan, monkey and jaguar. Drawn
+// and a knight, a unicorn, flying saucers, the rainforest's sloth, toucan, monkey and jaguar, the
+// Forest Village's ducks, birds, butterflies and deer (meadowlife.js). Drawn
 // on a canvas of their own over the land, with the same pixel size as the map. Events
 // happen where the kid is looking.
 
@@ -8,6 +9,7 @@ import { duckMusic } from './music.js';
 import { upscale, thinOutline } from './upscale.js';
 import { fjordLife } from './fjordlife.js';
 import { westLife } from './westlife.js';
+import { meadowLife } from './meadowlife.js';
 import { nightPixels } from './nightfx.js';
 
 const OUT = '#2a1838';
@@ -1578,7 +1580,7 @@ function jungleLife(m) {
   };
 }
 
-const LIVES = { jungle: jungleLife, crab: crabLife, fish: fishLife, space: spaceLife, volcano: volcanoLife, castle: castleLife, unicorn: unicornLife, saucer: saucerLife, fjord: fjordLife, west: westLife };
+const LIVES = { jungle: jungleLife, crab: crabLife, fish: fishLife, space: spaceLife, volcano: volcanoLife, castle: castleLife, unicorn: unicornLife, saucer: saucerLife, fjord: fjordLife, west: westLife, meadow: meadowLife };
 const running = new WeakMap();
 // The screen is redrawn whenever family sync brings news, which makes a new map each time.
 // Keep each kid's moving things (and their clock) across redraws, so a fish that is halfway

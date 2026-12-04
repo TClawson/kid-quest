@@ -70,7 +70,8 @@ try {
       if (!f.lit) assert.ok(f.r < d.r && f.g < d.g && f.b - f.r > d.b - d.r - 1, `${map}: villager ${i} is moonlit (darker, bluer)`);
       else assert.ok(f.r + f.g + f.b < d.r + d.g + d.b + 30, `${map}: villager ${i} is warm in the light`);
     }
-    if (byDay.drawn) assert.ok(at.drawn > byDay.drawn * 0.5, `${map}: the map's critters are drawn at night (${at.drawn} vs ${byDay.drawn} by day)`);
+    // (the Forest Village's butterflies, birds and ducks are away by night: meadowlife.mjs has that)
+    if (byDay.drawn && map !== 'bg-meadow') assert.ok(at.drawn > byDay.drawn * 0.5, `${map}: the map's critters are drawn at night (${at.drawn} vs ${byDay.drawn} by day)`);
     await nt.ctx.close();
   }
   assert.deepEqual(errors, []);

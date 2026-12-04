@@ -1668,7 +1668,7 @@ function mount(section, handlers) {
       },
       look: (cls, on) => { if (buddyEl.classList.contains(cls) !== !!on) buddyEl.classList.toggle(cls, !!on); },
     },
-    view: () => ({ top: cam.y, bottom: cam.y + vh / S }),
+    view: () => ({ top: cam.y, bottom: cam.y + vh / S, left: cam.x, right: cam.x + vw / S }),
     toMap: (e) => { const r = world.getBoundingClientRect(); return { x: (e.clientX - r.left) / S, y: (e.clientY - r.top) / S }; },
   });
   // the land's own small motions: glints on the water, smoke from the chimneys, stars that flare

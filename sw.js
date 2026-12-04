@@ -83,6 +83,7 @@ const SHELL = [
   'js/westsprites.js',
   'js/westlife.js',
   'js/fjordlife.js',
+  'js/meadowlife.js',
   'js/lighthouseart.js',
   'js/archart.js',
   'js/kapokart.js',
