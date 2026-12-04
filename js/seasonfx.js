@@ -7,8 +7,10 @@
 //   summer: as painted, a touch warmer;
 //   autumn: the trees turn gold, orange and red a little more each week, leaves on the grass and
 //     drifting down;
-//   winter: a light dusting of snow on everything that faces up (roof tops, tree crowns, fence
-//     rails, the ground in drifts), frosted grass, ice at the edge of ponds, snow falling.
+//   winter: a dusting of snow: low soft drifts on the frosted ground (more at the foot of trees
+//     and along the forest's edge, none on the trodden paths), a blanket along the top of each
+//     roof and a hood on each spire, snow on the lit tops of the tree crowns, thin caps on rails
+//     and sills, ice at the edge of ponds, snow falling.
 // Maps where snow doesn't fit get their own: under the sea the water turns cooler and bluer and
 // marine snow drifts down and settles; on the moon and in the galaxy, frost on the rims and
 // sparkles (and a meteor shower in autumn); on the volcano, snow on the cool rock but none near
@@ -18,6 +20,8 @@
 //   seasonTint(canvas, season, mapId, progress)   the painted village (or the garden yard, mapId
 //       'garden') for the season: a NEW canvas, the same size. Cached per source canvas, season and
 //       progress (in fifths), so call it as often as you like; the source must not change after.
+//       A map's painter says on its canvas (kqMarks, pixelkit.js MARKS) which pixels are a house,
+//       leaves, or a built or rocky thing, so no drift lies on a wall and no roof is taken for grass.
 //   seasonSprite(canvas, season, progress, mapId) the same for a standing piece (a tree, a flower,
 //       a house piece, a decoration): a NEW canvas with the same anchor (ax, ay). Cached per
 //       source canvas, season and progress.
@@ -168,7 +172,7 @@ function field(W, H, kind) {
   const key = `${W}x${H}:${kind}`;
   let f = fields.get(key);
   if (f) return f;
-  const [a, b, c, s] = { drift: [22, 9, 4, 11], cluster: [16, 7, 0, 23], turn: [20, 8, 0, 37], fine: [5, 2, 0, 41], roof: [9, 4, 2, 53], small: [11, 5, 2, 61] }[kind];
+  const [a, b, c, s] = { drift: [22, 9, 4, 11], cluster: [16, 7, 0, 23], turn: [20, 8, 0, 37], fine: [5, 2, 0, 41], roof: [9, 4, 2, 53] }[kind];
   const acc = new Float64Array(W * H);
   octave(acc, W, H, a, s, 0.58); octave(acc, W, H, b, s + 1, 0.3);
   if (c) octave(acc, W, H, c, s + 2, 0.12);
@@ -182,14 +186,59 @@ function field(W, H, kind) {
   fields.set(key, f);
   return f;
 }
+/**
+ * The drifts on a map's ground: low mounds of two to four soft lobes, wider than they are tall
+ * (as a drift looks from a little above), scattered from fixed seeds. Each pixel gets how far
+ * inside a mound it is: above 0 inside, 1 at a lobe's middle, falling below 0 outside. The same
+ * mounds are there all winter: few and small at first, more and fuller as it deepens (amt).
+ * more: [x, y, rx, ry] of the map's own lobes (snow at the foot of a tree, along a wall of them).
+ */
+function moundField(W, H, seed, amt, more) {
+  const key = `${W}x${H}:mounds:${seed}:${amt.toFixed(2)}`;
+  let v = fields.get(key);
+  if (v) return v;
+  v = new Float32Array(W * H).fill(-9);
+  const lobe = (mx, my, rx, ry) => {
+    const x0 = Math.max(0, Math.floor(mx - rx * 1.6)); const x1 = Math.min(W - 1, Math.ceil(mx + rx * 1.6));
+    const y0 = Math.max(0, Math.floor(my - ry * 1.6)); const y1 = Math.min(H - 1, Math.ceil(my + ry * 1.6));
+    for (let y = y0; y <= y1; y += 1) {
+      const dy = (y + 0.5 - my) / ry;
+      for (let x = x0; x <= x1; x += 1) {
+        const dx = (x + 0.5 - mx) / rx; const e = 1 - dx * dx - dy * dy;
+        if (e > v[y * W + x]) v[y * W + x] = e;
+      }
+    }
+  };
+  const CW = 40; const CH = 28;
+  const grow = 0.5 + 0.5 * amt; const many = 0.7 * amt - 0.08;
+  for (let cy = -1; cy <= H / CH; cy += 1) {
+    for (let cx = -1; cx <= W / CW; cx += 1) {
+      // (they come in loose groups, with bare ground between)
+      if (h2(cx, cy, seed) > many * (0.3 + 1.4 * vnoise(cx, cy, 2.6, seed + 17))) continue;
+      const mx = (cx + 0.15 + 0.7 * h2(cx, cy, seed + 1)) * CW; const my = (cy + 0.15 + 0.7 * h2(cx, cy, seed + 2)) * CH;
+      const lobes = 2 + Math.floor(h2(cx, cy, seed + 3) * 2.6);
+      const big = grow * (0.7 + 0.75 * h2(cx, cy, seed + 16) ** 2); // most are small, a few are broad
+      for (let l = 0; l < lobes; l += 1) {
+        const q = cx * 7 + l;
+        lobe(mx + (h2(q, cy, seed + 4) - 0.5) * 24 * big, my + (h2(q, cy, seed + 5) - 0.5) * 7 * big, (5.5 + 6 * h2(q, cy, seed + 6)) * big, (3 + 3 * h2(q, cy, seed + 7)) * big);
+      }
+    }
+  }
+  for (const [mx, my, rx, ry] of more || []) lobe(mx, my, rx * grow, ry * grow);
+  if (fields.size > 24) fields.delete(fields.keys().next().value);
+  fields.set(key, v);
+  return v;
+}
 /** The value a share `c` of the field lies above. */
 const above = (f, c) => (c <= 0 ? 2 : c >= 1 ? -1 : f.sample[Math.min(f.sample.length - 1, Math.floor((1 - c) * f.sample.length))]);
 
 // ---------- where things are on each map ----------
 
 const Z_OPEN = 0; const Z_TREE = 1; const Z_PROP = 2; const Z_HOUSE = 3; const Z_KEEP = 4; const Z_AIR = 5; const Z_FAR = 6; // the last two: the sky, and far land under it (villageprops.js skyline)
+const Z_CROWN = 7; const Z_BUILT = 8; // what the map's painter itself says is leaves, or a built or rocky thing (pixelkit.js MARKS), every pixel of it
+const MARK_ZONE = [0, Z_HOUSE, Z_CROWN, Z_BUILT];
 const SKY_ROWS = 64; // no map's sky comes further down its picture than this
-const F_WATER = 1; const F_LAVA = 2; const F_PATH = 4; const F_BRIDGE = 8; const F_NOICE = 16; const F_ROOF = 32; const F_SOLID = 64;
+const F_WATER = 1; const F_LAVA = 2; const F_PATH = 4; const F_BRIDGE = 8; const F_NOICE = 16; const F_ROOF = 32; const F_SOLID = 64; const F_BED = 128; // F_BED: a garden's beds (what grows there is not a tree's crown)
 const TREEISH = new Set(['tree', 'bush', 'palm', 'jungletree', 'fern', 'candytree', 'kelp', 'garden', 'bigflower', 'dragonfruit', 'bromeliad', 'orchids']);
 
 // the garden behind the buddy's house (gardenart.js YARD: 320 x 184, the house's back wall down
@@ -209,14 +258,18 @@ const plans = new Map();
 /**
  * Where things are on a map's picture. top: rows of the picture above the map's own top edge (the
  * land beyond it, painted along with the village: village.js); they carry on what stands at the
- * edge (the wall of trees, a waterfall's cliff), and are open ground otherwise.
+ * edge (the wall of trees, a waterfall's cliff), and are open ground otherwise. marks: what the
+ * painter itself said stands where (pixelkit.js pixelBuffer mark(): one byte a pixel of the
+ * whole picture); without them a house is taken to fill the box round it. all: take the
+ * painter's word for its leaves and built things too (winter does), not only for its houses.
  */
-function planFor(mapId, W, H, top = 0) {
-  const key = `${mapId}|${W}x${H}|${top}`;
+function planFor(mapId, W, H, top = 0, marks = null, all = false) {
+  const key = `${mapId}|${W}x${H}|${top}|${marks ? (all ? 'a' : 'h') : ''}`;
   let P = plans.get(key);
   if (P) return P;
+  const zoneOf = (v) => (v === 1 || all ? MARK_ZONE[v] || 0 : 0);
   if (top) {
-    const M = planFor(mapId, W, H - top);
+    const M = planFor(mapId, W, H - top, 0, marks ? marks.subarray(top * W) : null, all);
     const n = top * W;
     const zone = new Uint8Array(W * H); const flag = new Uint8Array(W * H); const roof = new Uint8Array(W * H);
     zone.set(M.zone, n); flag.set(M.flag, n); roof.set(M.roof, n);
@@ -227,8 +280,9 @@ function planFor(mapId, W, H, top = 0) {
       if (L.falls) for (let y = 0; y < top; y += 1) for (let x = Math.max(0, L.falls.cliff[0] - 8); x < Math.min(W, L.falls.cliff[1] + 8); x += 1) zone[y * W + x] = Z_PROP;
       const sky = skyline(L);
       if (sky) for (let y = 0; y < top; y += 1) for (let x = 0; x < W; x += 1) { const s = sky(x, y - top); if (s) zone[y * W + x] = s === 1 ? Z_AIR : Z_FAR; }
+      if (marks) for (let i = 0; i < n; i += 1) { const z = zoneOf(marks[i]); if (z) zone[i] = z; } // a chimney that reaches past the top edge, the forest beyond it
     }
-    P = { zone, flag, roof, W, H, top, nearV: null, layout: M.layout };
+    P = { zone, flag, roof, W, H, top, nearV: null, exact: !!marks, layout: M.layout, drifts: M.drifts.map(([x, y, rx, ry]) => [x, y + top, rx, ry]), seed: M.seed };
     if (plans.size > 12) plans.delete(plans.keys().next().value);
     plans.set(key, P);
     return P;
@@ -254,6 +308,7 @@ function planFor(mapId, W, H, top = 0) {
       const sz = PROPS[q.kind];
       if (!sz || sz.flat) continue;
       box(q.x - 1, q.y - 1, (q.w || sz.w) + 2, (q.h || sz.h) + 2, TREEISH.has(q.kind) ? Z_TREE : Z_PROP);
+      if (q.kind === 'garden') for (let y = Math.max(0, q.y - 1); y < Math.min(H, q.y + (q.h || sz.h) + 1); y += 1) for (let x = Math.max(0, q.x - 1); x < Math.min(W, q.x + (q.w || sz.w) + 1); x += 1) flag[y * W + x] |= F_BED;
     }
     // a wall of trees round the edge, drawn by the map's own painter
     const band = cfgOf(mapId).band || 0;
@@ -268,11 +323,24 @@ function planFor(mapId, W, H, top = 0) {
       box(b.x - 1, b.y - 1, b.w + 2, b.h + 2, Z_PROP);
       for (let y = Math.max(0, Math.round(b.y)); y < Math.min(H, b.y + b.h); y += 1) for (let x = Math.max(0, Math.round(b.x)); x < Math.min(W, b.x + b.w); x += 1) flag[y * W + x] |= F_BRIDGE;
     }
+    if (marks) { for (let i = 0; i < W * H; i += 1) { const z = zoneOf(marks[i]); if (z) zone[i] = z; } }
     for (const h of [L.home, ...L.houses]) {
-      box(h.x - 4, h.y - 16, h.w + 8, h.h + 20, Z_HOUSE);
+      if (!marks) box(h.x - 4, h.y - 16, h.w + 8, h.h + 20, Z_HOUSE);
       const top = h.y - 16; const roofBottom = h.y + h.h * (h.style === 'stilts' ? 0.42 : h.style === 'keep' ? 0.3 : 0.5);
       for (let y = Math.max(0, top); y < Math.min(H, roofBottom); y += 1) {
         for (let x = Math.max(0, h.x - 4); x < Math.min(W, h.x + h.w + 4); x += 1) { flag[y * W + x] |= F_ROOF; roof[y * W + x] = 1 + Math.round(((y - top) / (roofBottom - top)) * 254); }
+      }
+    }
+    // a building that is not one of the map's houses (a barn, a depot): its top part is roof
+    if (marks) {
+      for (let x = 0; x < W; x += 1) {
+        for (let y = 0; y < H; y += 1) {
+          if (marks[y * W + x] !== 1 || roof[y * W + x]) continue;
+          let end = y; while (end < H && marks[end * W + x] === 1 && !roof[end * W + x]) end += 1;
+          const rows = Math.min(24, Math.round((end - y) * 0.45));
+          for (let yy = y; yy < y + rows; yy += 1) { flag[yy * W + x] |= F_ROOF; roof[yy * W + x] = 1 + Math.round(((yy - y) / rows) * 254); }
+          y = end;
+        }
       }
     }
     if (L.falls) box(L.falls.cliff[0] - 8, 0, L.falls.cliff[1] - L.falls.cliff[0] + 16, L.falls.base, Z_PROP);
@@ -326,7 +394,36 @@ function planFor(mapId, W, H, top = 0) {
       }
     }
   }
-  P = { zone, flag, roof, W, H, nearV: null, layout: !!L || mapId === 'garden' || mapId === 'garden-dome' };
+  // where snow gathers, as lobes [x, y, rx, ry] (moundField): at the foot of the things that
+  // stand up, and in drifts against the wall of trees round the map
+  let seed = 0; for (let k = 0; k < mapId.length; k += 1) seed = (seed * 31 + mapId.charCodeAt(k)) % 9973;
+  const drifts = [];
+  if (L) {
+    for (const q of L.props) {
+      const sz = PROPS[q.kind];
+      if (!sz || sz.flat || !sz.foot || q.kind === 'garden') continue;
+      const [fx, fy, fw, fh] = sz.foot;
+      if (h2(q.x, q.y, seed + 9) < 0.25) continue;
+      drifts.push([q.x + fx + fw / 2, q.y + fy + fh - 1, Math.min(fw / 2, 8) + 2, 3 + h2(q.x, q.y, seed + 10) * 1.4]);
+    }
+    const band = cfgOf(mapId).band || 0;
+    if (band) {
+      const sides = L.border?.sides || ['top', 'bottom', 'left', 'right'];
+      for (const side of sides) {
+        const flat = side === 'top' || side === 'bottom'; const len = flat ? W : H;
+        for (let a = 6 + h2(side.length, 1, seed) * 10, k = 0; a < len - 6; k += 1) {
+          // (down the sides a drift is a rounder heap that pokes out from under the trees)
+          const long = flat ? 8 + h2(k, side.length, seed + 11) * 6 : 5 + h2(k, side.length, seed + 11) * 3.5; const thick = 3.4 + h2(k, side.length, seed + 12) * 2.6;
+          if (h2(k, side.length, seed + 13) < (flat ? 0.62 : 0.5)) {
+            const off = band + (flat ? 1 : -1.5) + h2(k, side.length, seed + 14) * 2.5;
+            drifts.push(flat ? [a + long, side === 'top' ? off : H - off, long, thick] : [side === 'left' ? off : W - off, a + long, long * 1.25, thick]);
+          }
+          a += long * (flat ? 1.2 + h2(k, side.length, seed + 15) * 1.6 : 1.6 + h2(k, side.length, seed + 15) * 3.4);
+        }
+      }
+    }
+  }
+  P = { zone, flag, roof, W, H, nearV: null, exact: !!marks, layout: !!L || mapId === 'garden' || mapId === 'garden-dome', drifts, seed };
   if (plans.size > 12) plans.delete(plans.keys().next().value);
   plans.set(key, P);
   return P;
@@ -358,6 +455,32 @@ function nearOf(P) {
   }
   P.nearV = near;
   return near;
+}
+
+/** How trodden each pixel is, 0..1: 1 on a path or a plaza, fading out over a few pixels beside it (snow thins toward a path). */
+function trodOf(P) {
+  if (P.trodV) return P.trodV;
+  const { flag, W, H } = P;
+  const r = 4; const n = 2 * r + 1;
+  const tmp = new Float32Array(W * H); const trod = new Float32Array(W * H);
+  for (let y = 0; y < H; y += 1) {
+    let s = 0;
+    for (let x = -r; x < W; x += 1) {
+      if (x + r < W && (flag[y * W + x + r] & (F_PATH | F_BRIDGE))) s += 1;
+      if (x - r - 1 >= 0 && (flag[y * W + x - r - 1] & (F_PATH | F_BRIDGE))) s -= 1;
+      if (x >= 0) tmp[y * W + x] = s;
+    }
+  }
+  for (let x = 0; x < W; x += 1) {
+    let s = 0;
+    for (let y = -r; y < H; y += 1) {
+      if (y + r < H) s += tmp[(y + r) * W + x];
+      if (y - r - 1 >= 0) s -= tmp[(y - r - 1) * W + x];
+      if (y >= 0) trod[y * W + x] = Math.min(1, (s / (n * n)) * 1.6);
+    }
+  }
+  P.trodV = trod;
+  return trod;
 }
 
 /** Distance (in px, roughly) from each pixel to the nearest hot one (lava, fire), capped. */
@@ -507,6 +630,8 @@ function recolour(data, W, H, season, mapId, p, plan, seed) {
     if (sprite) { mat[i] = M_THING; continue; }
     const f = flag[i]; const z = zone[i];
     if (z === Z_AIR) mat[i] = M_OUT;
+    else if (z === Z_CROWN) mat[i] = M_THING;
+    else if (z === Z_BUILT) mat[i] = M_PROP;
     else if (f & F_LAVA) mat[i] = M_LAVA;
     else if (f & F_WATER) mat[i] = pal[k].cls === C_DARK ? M_THING : M_WATER;
     else if (z === Z_FAR) mat[i] = M_FAR;
@@ -590,7 +715,7 @@ function capEdge(X, i, x, y) {
     const b = idx[i - 2 * W];
     if (b < 0 || (!sprite && (mat[i - 2 * W] === M_GROUND || mat[i - 2 * W] === M_WATER))) return 2;
     // a clump's top inside a tree crown (not texture in soil, stone or wood)
-    if (pal[b].y > q.y + 0.07 && e.y - q.y > 0.16 && (sprite || X.zone[i] === Z_TREE)) return 1;
+    if (pal[b].y > q.y + 0.07 && e.y - q.y > 0.16 && (sprite || X.zone[i] === Z_TREE || X.zone[i] === Z_CROWN)) return 1;
   }
   return 0;
 }
@@ -598,6 +723,7 @@ function capEdge(X, i, x, y) {
 // ---------- winter ----------
 
 const RIM = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [2, 0, 2], [-2, 0, 2], [0, 2, 2], [0, -2, 2]];
+const VEIL = 0.5; // how far the thin snow round a drift reaches (in the drift field's own measure: 1 from a lobe's edge to its middle)
 
 function winter(X) {
   const { data, W, H, N, idx, pal, mat, flag, zone, cfg, p, sprite, mapId } = X;
@@ -656,57 +782,65 @@ function winter(X) {
   const cool = (i) => (heat ? smooth(9, 26, heat[i]) : 1);
 
   if (!sea && !frost) {
-    // the ground: frosted, with only small soft drifts here and there; the paths stay clear
+    // the ground: frosted, with low soft drifts here and there. Each drift is solid snow with a
+    // thin veil round it where the grass still shows through; it gathers at the foot of trees
+    // and along the wall of them round the map, and thins out toward the trodden paths
     if (!sprite) {
-      const f = field(W, H, 'small');
-      const base = cfg.snow * (0.045 + 0.065 * amt) * (cfg.ground === 'ash' ? 0.7 : 1);
-      const rim = cfg.ground === 'ash' ? 0.35 : 0.7;
-      let lastQ = -1; let t = 0; let tLo = 0;
+      const P = X.plan;
+      const f = moundField(W, H, P.seed || 0, amt, P.drifts);
+      const trod = trodOf(P);
+      const scant = cfg.snow < 1 ? (1 - cfg.snow) * 1.6 : 0;
       for (let i = 0; i < N; i += 1) {
         const m = mat[i];
         if (m !== M_GROUND && !(m === M_THING && zone[i] === Z_OPEN)) continue;
-        const k = idx[i]; if (pal[k].cls === C_DARK) continue;
-        const fl = flag[i];
-        let c = base * cool(i);
-        if (fl & F_PATH) c *= 0.25;
-        if (fl & F_BRIDGE) c *= 0.4;
-        if (c <= 0.005) continue;
-        const q = Math.round(c * 100);
-        if (q !== lastQ) { lastQ = q; t = above(f, q / 100); tLo = above(f, Math.min(1, (q / 100) * 2 + 0.02)); }
-        const v = f.v[i];
-        if (v > t) { snow[i] = 1; continue; }
-        if (v > tLo) { const x = i % W; const y = (i / W) | 0; const r = (v - tLo) / (t - tLo); if (bayer(x, y) < r * r * rim) snow[i] = 1; }
+        if (pal[idx[i]].cls === C_DARK) continue;
+        const x = i % W; const y = (i / W) | 0;
+        let e = f[i];
+        if (e < -1) continue;
+        e += (vnoise(x, y, 9, 63) - 0.5) * 0.55 + (vnoise(x, y, 3.5, 64) - 0.5) * 0.3 - 1.6 * trod[i] - (1 - cool(i)) * 3 - scant;
+        if (e > 0) snow[i] = 1;
+        else if (e > -VEIL) snow[i] = 4;
       }
     }
     // thin crisp caps on everything's upward edges: roof ridges, crowns, rails, sills, signs
     const capP = Math.min(1, cfg.snow * (0.7 + 0.3 * amt));
+    const big = sprite && W * H >= 8000;
     for (let y = 0; y < H; y += 1) {
       for (let x = 0; x < W; x += 1) {
         const i = y * W + x; const m = mat[i];
         if (m === M_OUT || m === M_WATER || m === M_LAVA || m === M_GROUND || m === M_FAR || snow[i]) continue;
         if (!sprite && (flag[i] & F_PATH)) continue; // trodden paths stay clear
+        if (!sprite && m === M_HOUSE && (flag[i] & F_ROOF)) continue; // a roof has its own blanket, below
         const edge = capEdge(X, i, x, y);
         if (!edge) continue;
         const e = pal[idx[i]];
         if (e.y > 0.9 && !sprite) continue; // already white (whitewash under the eaves)
         const small = sprite && H <= 26;
         if (small && (edge < 2 || h2(x, y, 75) > 0.5)) continue;
-        if (vnoise(x, y, 4, 71) > capP * cool(i) * (edge === 2 ? 1.25 : 0.7)) continue;
+        if (edge < 2 && !small) continue; // the tops of the leaf clumps inside a crown: see the crowns, below
+        // on a big thing (a landmark) snow lies only where its top is flat enough to hold it, not down a
+        // slanting side, and not on a rope or a twig one pixel thin
+        if (big && (y + 1 >= H || idx[i + W] < 0)) continue;
+        if (big && !((x > 0 && capEdge(X, i - 1, x - 1, y) === 2 && ((x > 1 && capEdge(X, i - 2, x - 2, y) === 2) || (x + 1 < W && capEdge(X, i + 1, x + 1, y) === 2))) || (x + 2 < W && capEdge(X, i + 1, x + 1, y) === 2 && capEdge(X, i + 2, x + 2, y) === 2))) continue;
+        if (vnoise(x, y, 4, 71) > capP * cool(i) * 1.25) continue;
         snow[i] = 1;
         // a second row where the top is wide and flat enough to hold it
         const j = i + W;
         if (edge === 2 && !small && y + 1 < H && idx[j] >= 0 && mat[j] === m && pal[idx[j]].cls !== C_DARK && Math.abs(pal[idx[j]].y - e.y) < 0.2 && vnoise(x, y, 6, 73) < 0.25 + 0.3 * amt) snow[j] = 1;
       }
     }
-    // roofs: a crisp cap along the ridge and down the slopes, two to four pixels deep
+    // roofs: a blanket of snow over the top of each, thick along the ridge and thinner where
+    // the roof falls away steeply, its lower edge in soft scallops
     if (!sprite) {
-      const roof = X.plan.roof;
+      const roof = X.plan.roof; const exact = !!X.plan.exact;
+      // the roof's top in each column: up from the walls through the house to where it ends
+      const tops = new Int16Array(N); // for every pixel of a column's run of roof: its top row + 1
+      const runs = [];
       for (let x = 1; x < W - 1; x += 1) {
         let y = 0;
         while (y < H) {
           if (!roof[y * W + x]) { y += 1; continue; }
           let end = y; while (end < H && roof[end * W + x]) end += 1;
-          // the roof's top in this column: up from the walls through the house to where it meets the ground
           let top = -1;
           if (mat[(end - 1) * W + x] === M_HOUSE) {
             top = end - 1; let line = -1;
@@ -714,39 +848,73 @@ function winter(X) {
               if (pal[idx[top * W + x]].y < pal[idx[(top - 1) * W + x]].y - 0.2) line = top;
               top -= 1;
             }
-            // a shadow on the ground above the roof isn't the roof: the roof starts at its outline
-            // (unless the roof runs on off the top of the picture, as the garden's does)
-            if (line >= 0 && line - top <= 6 && top > 0) top = line;
+            // where a house is only known by the box round it, a shadow on the ground above the
+            // roof isn't the roof: the roof starts at its outline (unless it runs on off the top
+            // of the picture, as the garden's does)
+            if (!exact && line >= 0 && line - top <= 6 && top > 0) top = line;
           }
-          if (top >= 0) {
-            const depth = Math.round((2 + 2.4 * vnoise(x, top, 6, 59)) * cfg.snow * (0.75 + 0.25 * amt));
-            let got = 0;
-            // the roof's own outline stays: start under it
-            let yy = top;
-            const t0 = idx[top * W + x]; const t1 = top + 1 < H ? idx[(top + 1) * W + x] : -1;
-            if (pal[t0].cls === C_DARK || pal[t0].y < 0.3 || (t1 >= 0 && pal[t1].y - pal[t0].y > 0.06)) yy += 1;
-            for (; yy < end && got < depth; yy += 1) {
-              const i = yy * W + x;
-              if (mat[i] !== M_HOUSE) break;
-              const e = pal[idx[i]];
-              if (e.y > 0.93) break;
-              // and so does the outline down the sides
-              if (mat[i - 1] !== M_HOUSE || mat[i + 1] !== M_HOUSE) continue;
-              snow[i] = 1; got += 1;
-            }
-          }
+          if (top >= 0) { runs.push([x, top, end]); for (let yy = top; yy < end; yy += 1) tops[yy * W + x] = top + 1; }
           y = end;
         }
       }
+      const topNear = (x, top, reach = 9) => { // the top of the same roof a little to the side, or -1 where the roof has ended
+        if (x < 0 || x >= W) return -1;
+        for (let yy = top; yy < Math.min(H, top + reach); yy += 1) { const t = tops[yy * W + x]; if (t) return t - 1; }
+        return -1;
+      };
+      const deep = cfg.snow * (2.4 + 5 * amt);
+      for (const [x, top, end] of runs) {
+        const l = topNear(x - 2, top); const r = topNear(x + 2, top);
+        const steep = l < 0 && r < 0 ? 0 : l < 0 ? Math.abs(r - top) / 2 + 0.6 : r < 0 ? Math.abs(l - top) / 2 + 0.6 : Math.abs(l - r) / 4;
+        // snow slides off a steep slope, and caps a peak: everything near as high as the highest point close by
+        let peak = top;
+        for (let dx = -4; dx <= 4; dx += 1) { const t = topNear(x + dx, Math.max(0, top - 9)); if (t >= 0 && t < peak) peak = t; }
+        const lie = steep > 1.9 ? 0 : Math.max(0, Math.min(1, 1.6 - 0.6 * steep));
+        const wave = (vnoise(x, 0, 4, 60) - 0.5) * 3.2;
+        // a spire wears a hood: deep at its tip, hanging a little way down its sides
+        let hood = 0;
+        if (steep > 1.3) {
+          let tip = top;
+          for (let dx = -8; dx <= 8; dx += 1) { const t = topNear(x + dx, Math.max(0, top - 20), 29); if (t >= 0 && t < tip) tip = t; }
+          hood = deep * 1.6 + wave * 0.6 - 0.85 * (top - tip);
+        }
+        const depth = Math.round(Math.max((deep * (0.74 + 0.26 * vnoise(x, top, 11, 59)) + wave) * lie, deep * 0.8 + wave * 0.5 - (top - peak), hood) * cool(top * W + x));
+        if (depth < 1) continue;
+        // the roof's own outline stays down its sides; along the top the snow covers it
+        let yy = top;
+        const t0 = idx[top * W + x]; const t1 = top + 1 < H ? idx[(top + 1) * W + x] : -1;
+        const lined = pal[t0].cls === C_DARK || pal[t0].y < 0.3 || (t1 >= 0 && pal[t1].y - pal[t0].y > 0.06);
+        if ((lined && !exact) || steep > 1.3) yy += 1;
+        let got = 0;
+        for (; yy < end && got < depth; yy += 1) {
+          const i = yy * W + x;
+          if (mat[i] !== M_HOUSE) break;
+          if (pal[idx[i]].y > 0.93 && yy > top + 1) break;
+          if (yy > top && (mat[i - 1] !== M_HOUSE || mat[i + 1] !== M_HOUSE)) continue;
+          snow[i] = 5; got += 1;
+        }
+      }
     }
-    // a very few flakes caught in the leaves
-    for (let i = 0; i < N; i += 1) {
-      const m = mat[i];
-      if (snow[i] || (m !== M_THING && m !== M_PROP)) continue;
-      if (!sprite && zone[i] === Z_OPEN) continue;
-      const e = pal[idx[i]]; if (e.cls !== C_GREEN && !(cfg.candy && isLeaf(e, cfg, X))) continue;
-      const x = i % W; const y = (i / W) | 0;
-      if ((e.y - X.fLo) / (X.fHi - X.fLo) > 0.5 && h2(x, y, 79) < 0.035 * amt * cool(i)) snow[i] = 1;
+    // tree crowns: snow lies where the light falls, on the top of each clump of leaves
+    {
+      const span = X.fHi - X.fLo;
+      const cut = cfg.candy ? 1.02 - 0.2 * amt : 0.9 - 0.34 * amt * cfg.snow; // (cotton candy is pale all over: only its very lightest is snow)
+      const mark = new Uint8Array(N);
+      for (let i = 0; i < N; i += 1) {
+        const m = mat[i];
+        if (snow[i] || (m !== M_THING && m !== M_PROP)) continue;
+        if (!sprite && (zone[i] === Z_OPEN || zone[i] === Z_BUILT || (flag[i] & F_BED))) continue; // (a green shirt on the line, a painted cart: not leaves)
+        const e = pal[idx[i]]; if (e.cls !== C_GREEN && !(cfg.candy && isLeaf(e, cfg, X))) continue;
+        const x = i % W; const y = (i / W) | 0;
+        if ((e.y - X.fLo) / span > cut + (vnoise(x, y, 7, 79) - 0.5) * 0.24 + (1 - cool(i))) mark[i] = 1;
+      }
+      // lone flakes don't read as snow: a cap is a few pixels together
+      for (let i = 0; i < N; i += 1) {
+        if (!mark[i]) continue;
+        const x = i % W; let n = 0;
+        for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) { const j = i + dy * W + dx; if ((dx || dy) && j >= 0 && j < N && x + dx >= 0 && x + dx < W && (mark[j] || snow[j] === 1)) n += 1; }
+        if (n >= 2) snow[i] = 6;
+      }
     }
     // ice at the edges of ponds and rivers
     if (cfg.ice && !sprite) {
@@ -789,8 +957,11 @@ function winter(X) {
     }
   }
 
-  // shade the snow: bright on top, a cool shadow on the bottom edge
+  // shade the snow. A drift on the ground is lit from the upper left: white, then two steps of
+  // cool shade toward its lower right edge; the veil round it lets the ground show through.
+  // Everything else (caps, roofs) is bright on top with a cool shadow on the bottom edge
   const S = snowPal;
+  const drift = (j) => snow[j] === 1 && (mat[j] === M_GROUND || (mat[j] === M_THING && !sprite && zone[j] === Z_OPEN));
   for (let i = 0; i < N; i += 1) {
     const s = snow[i]; if (!s) continue;
     const x = i % W; const y = (i / W) | 0;
@@ -800,17 +971,35 @@ function winter(X) {
       put(data, i, mixc(base, S[1], 0.5));
       continue;
     }
-    const top = y === 0 || !snow[i - W] || snow[i - W] === 3;
-    const bot = y === H - 1 || !snow[i + W] || snow[i + W] === 3;
+    if (s === 4) {
+      // the veil; in the lee of the drift (below it, to its right) its shadow falls on it
+      const lee = (x > 0 && snow[i - 1] === 1) || (y > 0 && snow[i - W] === 1);
+      put(data, i, lee ? mixc(grade(idx[i], mat[i]), S[3], 0.5) : mixc(grade(idx[i], mat[i]), S[1], 0.55));
+      continue;
+    }
+    if (!sprite && drift(i)) {
+      const in1 = (dx, dy) => x + dx < W && y + dy < H && snow[i + dy * W + dx] === 1;
+      put(data, i, !in1(1, 0) || !in1(0, 1) ? S[2] : !in1(2, 0) || !in1(0, 2) || !in1(1, 1) ? S[1] : S[0]);
+      continue;
+    }
+    const on = (j) => j >= 0 && j < N && snow[j] && snow[j] !== 3 && snow[j] !== 4;
+    if (s === 5) {
+      // a roof's blanket: white, its lower edge in two steps of shade
+      put(data, i, !on(i + W) ? S[2] : !on(i + 2 * W) && on(i - W) ? S[1] : S[0]);
+      continue;
+    }
+    const top = !on(i - W); const bot = !on(i + W);
     let c = top ? S[0] : bot ? S[2] : S[1];
-    if (!top && !bot && fineAt(x, y) < 0.32) c = S[2];
-    if (top && !bot && mat[i] === M_GROUND && fineAt(x, y) > 0.7) c = S[1];
+    if (s === 6) c = bot && !top ? S[2] : S[0];
+    else if (!top && !bot && fineAt(x, y) < 0.32) c = S[2];
     put(data, i, c);
   }
   // a soft shadow under drifts and caps where they meet what is below
   if (!sea && !frost) {
     for (let i = W; i < N - W; i += 1) {
-      if (snow[i] || !snow[i - W] || snow[i - W] === 3 || idx[i] < 0) continue;
+      if (snow[i] || idx[i] < 0) continue;
+      if (snow[i - W] === 5 && mat[i] === M_HOUSE) { put(data, i, mixc(dim(grade(idx[i], M_HOUSE), 0.86), S[3], 0.12)); continue; } // a roof in the shade of its snow
+      if (!snow[i - W] || snow[i - W] >= 3) continue;
       const m = mat[i]; if (m === M_WATER || m === M_LAVA) continue;
       if (m === M_GROUND && h2(i % W, (i / W) | 0, 91) < 0.5) put(data, i, mixc(grade(idx[i], m), S[3], 0.22));
     }
@@ -821,7 +1010,7 @@ function winter(X) {
         const x = i % W; const y = (i / W) | 0;
         const dark = pal[idx[i]].y < 0.4;
         const up = !(flag[i] & F_PATH) && y > 0 && idx[i - W] >= 0 && pal[idx[i]].y - pal[idx[i - W]].y > 0.05;
-        if ((up && h2(x, y, 95) < (dark ? 0.2 : 0.55) * cool(i)) || h2(x, y, 97) < (dark ? 0.012 : 0.03) * cfg.snow * cool(i)) put(data, i, mixc(grade(idx[i], M_GROUND), S[1], dark ? 0.35 : 0.55));
+        if ((up && h2(x, y, 95) < (dark ? 0.08 : 0.22) * cool(i)) || h2(x, y, 97) < (dark ? 0.004 : 0.008) * cfg.snow * cool(i)) put(data, i, mixc(grade(idx[i], M_GROUND), S[1], dark ? 0.35 : 0.55));
       }
     }
   }
@@ -1014,7 +1203,8 @@ export function seasonTint(canvas, season, mapId = 'bg-meadow', progress = 0.5, 
   const ctx = out.getContext('2d');
   ctx.drawImage(canvas, 0, 0);
   const img = ctx.getImageData(0, 0, W, H);
-  recolour(img.data, W, H, season, mapId, b, planFor(mapId, W, H, top), 0);
+  const marks = canvas.kqMarks && canvas.kqMarks.length === W * H ? canvas.kqMarks : null;
+  recolour(img.data, W, H, season, mapId, b, planFor(mapId, W, H, top, marks, season === 'winter'), 0);
   ctx.putImageData(img, 0, 0);
   if (per.size > 10) per.delete(per.keys().next().value);
   per.set(key, out);

@@ -9,7 +9,7 @@
 // tail. Tapped, it lifts its head, opens its wings, sneezes a spark and counts its coins; the
 // portcullis creaks up a little. While the map's show plays it stays awake to watch.
 
-import { mix, h2, bayer, Buf, grid, inEll, pixelBuffer, clamp } from './pixelkit.js';
+import { mix, h2, vnoise, bayer, Buf, grid, inEll, pixelBuffer, clamp } from './pixelkit.js';
 import { CB, sel, tg, masonry, coneRoof } from './castleart.js';
 import { PB } from './meadowart.js';
 
@@ -21,6 +21,7 @@ const LF = PB.leaf; const Wd = PB.wood;
 // ---------- where things are (art pixels) ----------
 
 const TOWERS = [24, 132]; // the towers' middles; each 40 wide
+const SNOW = ['#ffffff', '#eef3fa', '#d6e0f0']; // the snow on its roofs in winter: light, body, shade
 const TR = 20;
 const BLOCK = [40, 116]; // the gate block between them
 const ARCH = { x: 78, r: 18, spring: 112, floor: 150 }; // the archway: round top centered at spring
@@ -77,7 +78,7 @@ function tailPuffs(b) {
   grid((x, y, c) => b.set(x, y, c, tg('wing', DR.wing[2])), tx - 1, ty - 4, ['.ww.ww', 'wWWwWw', 'wWwwww', '.wwwd.', '..wd..'], { w: DR.wing[2], W: DR.wing[3], d: DR.wing[1] });
 }
 
-function paintGate() {
+function paintGate(snowy = false) {
   const out = pixelBuffer(W, H);
   const { px } = out;
   // soft shadows on the grass
@@ -195,6 +196,20 @@ function paintGate() {
     return sel(t, side);
   });
   b.blit(px, 0, 0);
+  // winter: each roof wears a hood of snow, deep at its tip and hanging a little lower down its sides
+  if (snowy) {
+    TOWERS.forEach((cx, k) => {
+      const tip = 10; const r = TR + 5;
+      for (let x = cx - 16; x <= cx + 16; x += 1) {
+        const top = Math.round(tip + 50 * (Math.abs(x + 0.5 - cx) / r) ** (1 / 0.9)) - 1;
+        const end = Math.round(tip + 21 + (top - tip) * 0.25 + (vnoise(x, k * 40, 4, 60) - 0.5) * 6);
+        for (let y = Math.max(0, top); y < end; y += 1) {
+          if (y > top && (b.tag(x - 1, y) !== b.tag(x, y) || b.tag(x + 1, y) !== b.tag(x, y))) continue; // the roof's outline stays down its sides
+          px(x, y, y === end - 1 ? SNOW[2] : y === end - 2 || x > cx + 4 ? SNOW[1] : SNOW[0]);
+        }
+      }
+    });
+  }
   // the glow of the gold spilling onto the step and the stones round the arch
   for (let y = ARCH.spring - 2; y < H; y += 1) for (let x = ARCH.x - 30; x < ARCH.x + 30; x += 1) {
     const d = Math.hypot((x + 0.5 - ARCH.x) / 30, (y + 0.5 - ARCH.floor) / 26);
@@ -205,8 +220,8 @@ function paintGate() {
   return new ImageData(out.data, W, H);
 }
 
-let base = null;
-const gateBase = () => (base ||= paintGate());
+const bases = {};
+const gateBase = (snowy) => (bases[snowy] ||= paintGate(snowy));
 
 // ---------- sprites for the overlay, each outlined once and kept as a small canvas ----------
 
@@ -328,11 +343,12 @@ function foldedWing() {
 /**
  * Starts the gatehouse on its canvas. Returns step(now), to call every animation frame; it redraws
  * about ten times a second. host.dataset.wake (a performance.now() time) wakes the dragon for a
- * while. While the map's show plays (the village has .show-on) it stays up to watch.
+ * while. While the map's show plays (the village has .show-on) it stays up to watch. se: the
+ * village's season ({ season }), for the snow on its roofs.
  */
-export function startGate(canvas, host) {
+export function startGate(canvas, host, se = null) {
   const ctx = canvas.getContext('2d');
-  const img = gateBase();
+  const img = gateBase(se?.season === 'winter');
   const SP = {
     sleep: headSprite(), awake: headSprite({ awake: true }), up: wingSprite(true), down: wingSprite(false), folded: foldedWing(),
   };

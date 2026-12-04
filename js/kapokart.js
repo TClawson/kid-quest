@@ -356,7 +356,7 @@ const NOTE = ['.ss.', '.s.s', '.s..', '.s..', 'ss..', 'ss..'];
 const FLUFF = ['.w.', 'wWw', '.w.'];
 
 let cache = null;
-const art = () => (cache ||= { back: paintBack(), drum: drumSprite(), front: frontSprite() });
+const art = () => (cache ||= { back: paintBack(), drum: drumSprite(), front: Object.assign(frontSprite(), { kqSeason: true }) }); // kqSeason: the ferns at its foot follow the seasons with it (seasonlife.js seasonArt)
 
 /**
  * Starts the kapok on its canvas. Returns step(now), to call every animation frame; it redraws

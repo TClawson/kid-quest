@@ -288,7 +288,7 @@ const TOUCAN = [
 const TOUCAN_PAL = { k: '#1e1a2a', K: '#4a4660', e: '#5ac0f0', o: '#ff9a2a', O: '#ffb83a', r: '#e83a3a', W: '#fff4c0', y: '#ffd23f', f: '#5a8ae8' };
 
 let cache = null;
-const art = () => (cache ||= { back: paintBack(), head: headSprite(), front: frontSprite(), cracks: crackPixels() });
+const art = () => (cache ||= { back: paintBack(), head: headSprite(), front: Object.assign(frontSprite(), { kqSeason: true }), cracks: crackPixels() }); // kqSeason: the platform and its bushes follow the seasons with the rest (seasonlife.js seasonArt)
 
 /**
  * Starts the stone face on its canvas. Returns step(now), to call every animation frame; it

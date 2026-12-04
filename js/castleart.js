@@ -1219,7 +1219,7 @@ export function paintCastle(canvas, L, opts = {}, lib = {}) {
   L.crossings.forEach((c) => drawbridgeK(px, c));
   scatterK(px, L, areas, seed + 90);
   if (up) skyK(px, L, seed + 110, up);
-  wallsK(px, L, seed + 100);
+  out.mark('built', () => wallsK(px, L, seed + 100));
 
   const DRAW = {
     tree: (p) => treeB(px, p, L),
@@ -1239,9 +1239,9 @@ export function paintCastle(canvas, L, opts = {}, lib = {}) {
 
   const home = L.home;
   const things = [
-    { y: home.y + home.h, draw: () => keepK(px, home.x, home.y, home.w, home.h, opts.homeRoof || '#e03131') },
-    ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => townK(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, shutter: hs.shutter, sign: hs.sign }) })),
-    ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => draw(p) })),
+    { y: home.y + home.h, draw: () => out.house(() => keepK(px, home.x, home.y, home.w, home.h, opts.homeRoof || '#e03131')) },
+    ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => out.house(() => townK(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, shutter: hs.shutter, sign: hs.sign })) })),
+    ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
   ].sort((a, b) => a.y - b.y);
   things.forEach((t) => t.draw());
   out.put(ctx);

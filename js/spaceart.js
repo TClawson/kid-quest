@@ -870,9 +870,9 @@ export function paintSpace(canvas, L, opts = {}, lib = {}) {
   const home = L.home;
   const doors = ['#e8803a', '#7a5ad8', '#3a9a8a'];
   const things = [
-    { y: home.y + home.h, draw: () => habitatS(px, home.x, home.y, home.w, home.h, { home: true, glass: opts.homeRoof || '#e03131', door: opts.homeRoof || '#e03131' }) },
-    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => habitatS(px, hs.x, hs.y, hs.w, hs.h, { glass: hs.roof, sign: hs.sign, door: doors[i % doors.length] }) })),
-    ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => draw(p) })),
+    { y: home.y + home.h, draw: () => out.house(() => habitatS(px, home.x, home.y, home.w, home.h, { home: true, glass: opts.homeRoof || '#e03131', door: opts.homeRoof || '#e03131' })) },
+    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => habitatS(px, hs.x, hs.y, hs.w, hs.h, { glass: hs.roof, sign: hs.sign, door: doors[i % doors.length] })) })),
+    ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
   ].sort((a, b) => a.y - b.y);
   things.forEach((t) => t.draw());
   out.put(ctx);
