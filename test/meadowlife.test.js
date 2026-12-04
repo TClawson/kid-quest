@@ -1,7 +1,7 @@
-// The Forest Village's wild things (js/meadowlife.js): ducks, songbirds, butterflies and a shy deer.
+// The Forest Village's wild things (js/meadowlife.js): ducks, songbirds, butterflies, a shy deer, and the night's owl.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { meadowLife, DUCK, DUCKLING, BIRD, BIRD_PECK, BIRD_FLY, BUTTERFLY, DEER, DEER_GRAZE, DEER_RUN } from '../js/meadowlife.js';
+import { meadowLife, DUCK, DUCKLING, BIRD, BIRD_PECK, BIRD_FLY, BUTTERFLY, DEER, DEER_GRAZE, DEER_RUN, OWL, OWL_BLINK, OWL_FLY } from '../js/meadowlife.js';
 import { villageLayout } from '../js/villagemaps.js';
 
 const L = villageLayout('bg-meadow');
@@ -35,13 +35,16 @@ function world(o = {}) {
 }
 
 test('the sprites are whole: every row of a sprite is as wide as the rest', () => {
-  for (const [name, s] of Object.entries({ DUCK, DUCKLING, BIRD, BIRD_PECK, fly0: BIRD_FLY[0], fly1: BIRD_FLY[1], b0: BUTTERFLY[0], b1: BUTTERFLY[1], b2: BUTTERFLY[2], DEER, DEER_GRAZE, run0: DEER_RUN[0], run1: DEER_RUN[1] })) {
+  for (const [name, s] of Object.entries({ DUCK, DUCKLING, BIRD, BIRD_PECK, fly0: BIRD_FLY[0], fly1: BIRD_FLY[1], b0: BUTTERFLY[0], b1: BUTTERFLY[1], b2: BUTTERFLY[2], DEER, DEER_GRAZE, run0: DEER_RUN[0], run1: DEER_RUN[1], OWL, OWL_BLINK, owl0: OWL_FLY[0], owl1: OWL_FLY[1] })) {
     assert.ok(s.length > 2, name);
     assert.ok(s.every((r) => r.length === s[0].length), `${name}: rows of one width`);
   }
   // the grazing deer stands on the same feet as the standing one (it is drawn in the same place)
   assert.equal(DEER_GRAZE.length, DEER.length);
   assert.equal(DEER_GRAZE.at(-2).slice(0, 16), DEER.at(-2).slice(0, 16));
+  // the owl blinks in place: the same shape, only her eyes change
+  assert.equal(OWL_BLINK.length, OWL.length);
+  assert.deepEqual(OWL_BLINK.filter((r, y) => r !== OWL[y]).length, 2);
 });
 
 test('the ducks paddle across the river, the mother in front, and come again later', () => {
@@ -129,4 +132,38 @@ test('a tap on the deer sends her off too', () => {
   const d = w.life.about().deer;
   assert.equal(w.life.poke(d.x + 8, d.y + 8), true);
   assert.equal(w.life.about().deer.state, 'run');
+});
+
+test('the owl: by night she glides to a tree the kid can see, watches the buddy, and hoots when tapped', () => {
+  const w = world({ night: true });
+  w.life.hurry();
+  w.steps(2);
+  assert.equal(w.life.about().owl?.state, 'fly', 'she is on her way');
+  assert.ok(w.until((s) => s.owl?.state === 'sit', 400), 'and lands');
+  const home = w.life.about().owl;
+  assert.deepEqual([home.x, home.y], [156, 388], 'on the one tree in the view');
+  // the buddy walks by on her left, then on her right: she looks at it
+  Object.assign(w.buddy, { x: 110, y: 420 }); w.steps(2);
+  assert.equal(w.life.about().owl.look, -1);
+  Object.assign(w.buddy, { x: 200, y: 420 }); w.steps(2);
+  assert.equal(w.life.about().owl.look, 1);
+  // a tap on her: she hoots (a tap on the grass is not hers)
+  assert.equal(w.run(() => w.life.poke(300, 300)), false);
+  assert.equal(w.run(() => w.life.poke(156, 380)), true);
+  assert.ok(w.life.about().owl.hoot > 0, 'a hoot');
+  // a second tap while she hoots: off to another tree
+  assert.equal(w.run(() => w.life.poke(156, 380)), true);
+  assert.equal(w.life.about().owl.state, 'fly');
+  assert.ok(w.until((s) => s.owl?.state === 'sit', 400));
+  const far = w.life.about().owl;
+  assert.ok(far.x !== 156 || far.y !== 388, 'another tree');
+  // ...which the kid can't see: before long she is back in the one they can
+  assert.ok(w.until((s) => s.owl?.state === 'sit' && s.owl.x === 156 && s.owl.y === 388, 600), 'she comes back into sight');
+  // at first light she is away, and by day there is no owl
+  w.m.night = null;
+  assert.ok(w.until((s) => !s.owl, 600), 'gone at daybreak');
+  const day = world();
+  day.life.hurry();
+  day.steps(200);
+  assert.equal(day.life.about().owl, null, 'never by day');
 });

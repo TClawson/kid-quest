@@ -4,6 +4,7 @@
 //   - they are really drawn (the life canvas has their pixels where they say they are)
 //   - a tap on the mother duck makes her quack
 //   - by night and in winter there are no butterflies; the canvas never has a CSS filter
+//   - by night an owl comes to a tree: her eyes glow (their own color, not the night's), a tap makes her hoot
 // Run: node test/smoke/meadowlife.mjs
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -82,6 +83,27 @@ try {
     assert.ok(await page.evaluate(() => document.querySelector('section.village').classList.contains('night')), 'it is night');
     assert.equal((await about(page)).flies.length, 0, 'no butterflies by night');
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('section.village .v-life')).filter), 'none', 'never a CSS filter on a canvas');
+    // the owl glides in to a tree the kid can see
+    await page.evaluate(() => document.querySelector('section.village').mapLife.hurry());
+    await page.clock.runFor(9000);
+    assert.equal((await about(page)).owl?.state, 'sit', 'the owl has come to a tree');
+    for (let i = 0; i < 30 && (await about(page)).owl.shut; i += 1) await page.clock.runFor(80); // (not in the middle of a blink)
+    const owl = await page.evaluate(() => {
+      const sec = document.querySelector('section.village');
+      const o = sec.mapLife.about().owl;
+      const c = sec.querySelector('.v-life').getContext('2d');
+      // her left eye: two pixels wide, one of them the pupil
+      const eye = [...c.getImageData(Math.round(o.x - 6.5) + 3, o.y - 7, 2, 1).data];
+      const body = [...c.getImageData(Math.round(o.x - 6.5) + 6, o.y - 3, 1, 1).data];
+      const view = sec.querySelector('.village-view').getBoundingClientRect(); const land = sec.querySelector('.village-land').getBoundingClientRect(); const S = land.width / sec.querySelector('.village-land').width;
+      return { o, eye, body, seen: land.top + o.y * S > view.top && land.top + o.y * S < view.bottom && land.left + o.x * S > view.left && land.left + o.x * S < view.right };
+    });
+    assert.ok(owl.seen, 'where the kid can see her');
+    const amber = (r, g, b) => r > 235 && g > 190 && b < 110;
+    assert.ok(amber(...owl.eye.slice(0, 3)) || amber(...owl.eye.slice(4, 7)), `her eye glows in its own color (${owl.eye})`);
+    assert.ok(owl.body[3] === 255 && owl.body[2] > owl.body[0], `her feathers are in the night's colors (${owl.body})`);
+    const hooted = await page.evaluate(() => { const sec = document.querySelector('section.village'); const o = sec.mapLife.about().owl; return sec.mapLife.poke(o.x, o.y - 6) === true && sec.mapLife.about().owl.hoot > 0; });
+    assert.ok(hooted, 'a tapped owl hoots');
     await ctx.close();
   }
   {

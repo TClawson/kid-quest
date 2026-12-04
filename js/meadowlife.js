@@ -1,11 +1,12 @@
 // The Forest Village's wild things: a mother duck and her ducklings paddling down the river,
-// songbirds hopping and pecking in the grass, butterflies going from flower to flower, and now
-// and then a shy deer that steps out of the trees to graze. Sprites and how they behave;
-// maplife.js moves them (LIVES.meadow), on the same canvas and the same clock as every other map's.
+// songbirds hopping and pecking in the grass, butterflies going from flower to flower, now and
+// then a shy deer that steps out of the trees to graze, and by night an owl in one of the trees,
+// her eyes aglow. Sprites and how they behave; maplife.js moves them (LIVES.meadow), on the same
+// canvas and the same clock as every other map's.
 //
 // Each sprite is rows of letters ('.' is see-through); sprite() wraps the shape in a dark outline.
 
-import { draw } from './maplife.js';
+import { draw, partying } from './maplife.js';
 import { sounds } from './fx.js';
 
 const FPS = 12.5;
@@ -189,6 +190,50 @@ function lifted(rows, cols) {
 }
 const DEER_STEP = [sprite(lifted(DEER_ROWS, [1, 10])), sprite(lifted(DEER_ROWS, [4, 14]))];
 
+// The owl, facing us on her perch: b feathers, d the dark of her tufts and wings, f her face,
+// E eyes, o beak, w breast, s its speckles, c claws. Her last row is the perch she holds.
+const OWL_ROWS = [
+  'd.........d',
+  'bd.......db',
+  'bbbbbbbbbbb',
+  'bffffbffffb',
+  'bfEEfbfEEfb',
+  'bfEEfofEEfb',
+  'bbfffofffbb',
+  '.bwwwwwwwb.',
+  'dbwswwwswbd',
+  'dbwwswswwbd',
+  'ddbwwwwwbdd',
+  '..bcc.ccb..',
+];
+export const OWL = sprite(OWL_ROWS);
+// ...her eyes shut (a blink, or a long slow one)
+export const OWL_BLINK = sprite(OWL_ROWS.map((r, y) => (y === 4 ? 'bfffffffffb'.replace(/^(.{5})./, '$1b') : y === 5 ? 'bfddfofddfb' : r)));
+// ...and on the wing, seen from the front: wings up, wings down
+export const OWL_FLY = [
+  sprite([
+    'dd.................dd',
+    'bbdd.....d.d.....ddbb',
+    '.bbbdd..bbbbb..ddbbb.',
+    '..bbbbbbfEfEfbbbbbb..',
+    '....bbbbbfofbbbbb....',
+    '.......bwwwwwb.......',
+    '........bwswb........',
+    '.........c.c.........',
+  ]),
+  sprite([
+    '.........d.d.........',
+    '........bbbbb........',
+    '.bbbbbbbfEfEfbbbbbbb.',
+    'bbddbbbbbfofbbbbbddbb',
+    'dd..ddbbwwwwwbbdd..dd',
+    '........bwswb........',
+    '.........c.c.........',
+  ]),
+];
+const OWL_PAL = { b: '#8e6c48', d: '#5a4230', f: '#ecd8b4', E: '#ffd23c', o: '#f09a3a', w: '#dcc8a2', s: '#8e6c48', c: '#f0b040' };
+const OWL_EYE = ['#ffd84a', '#3a2418']; // by night her eyes give their own light (glow()): the eye, its pupil
+
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -197,7 +242,7 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 /**
  * The Forest Village's life. m: maplife.js's map (aw, ah, layout, buddy(), openSpot(), canStand(),
  * season, night). By night and in the cold the butterflies are away; by night the birds roost
- * and the ducks sleep, so only the deer may still come.
+ * and the ducks sleep: the deer may still come, and the owl is out.
  */
 export function meadowLife(m) {
   const L = m.layout;
@@ -254,12 +299,26 @@ export function meadowLife(m) {
   const deerFeet = () => ({ x: deer.x + DEER_W / 2, y: deer.y + DEER_H - 2 });
   const bolt = () => { if (deer && deer.state !== 'run') { deer.state = 'run'; deer.face = deer.from; deer.t = 0; sounds.rustle?.(); } };
 
+  // --- the owl: by night she sits in one of the village's own trees and watches
+  const perches = (L?.props || []).filter((p) => p.kind === 'tree' && p.x > 20 && p.x + 32 < L.W - 20 && p.y > 20 && p.y + 40 < L.H - 20).map((p) => ({ x: p.x + 16, y: p.y + 4 }));
+  const OWL_W = OWL[0].length; const OWL_H = OWL.length; const FLY_W = OWL_FLY[0][0].length;
+  let owl = null; // { x, y: her claws, at: her perch, state: 'fly' | 'sit' | 'off', ... }
+  let nextOwl = rand(1.5, 5) * FPS;
+  const seenPerch = (view, p) => p.y > view.top + 18 && p.y < view.bottom - 12 && inSight(view, p.x);
+  /** A tree for her: one the kid can see if there is one (not the one she is in). */
+  const perchFor = (view, not) => {
+    const free = perches.filter((p) => p !== not);
+    const seen = free.filter((p) => seenPerch(view, p));
+    return seen.length ? pick(seen) : free.length ? pick(free) : null;
+  };
+  const owlTo = (to) => { owl.from = { x: owl.x, y: owl.y }; owl.at = to; owl.state = 'fly'; owl.t = 0; owl.span = Math.max(10, Math.round(Math.hypot(to.x - owl.x, to.y - owl.y) / 3.2)); owl.hoot = 0; };
+
   let frames = 0;
   return {
     where: () => (ducks.on ? { x: ducks.x, y: riverY } : birds[0] ? { x: birds[0].x, y: birds[0].y } : { x: m.aw / 2, y: riverY }),
     // for previews and tests: everyone comes now, and who is about
-    hurry() { ducks.next = 0; nextBird = 0; nextDeer = 0; },
-    about: () => ({ ducks: ducks.on ? { x: ducks.x, y: riverY, dir: ducks.dir, quack: ducks.quack } : null, birds: birds.map((bd) => ({ x: bd.x, y: bd.y, state: bd.state })), flies: flies.map((f) => ({ x: f.x, y: f.y, rest: f.rest, loop: f.loop })), deer: deer ? { x: deer.x, y: deer.y, state: deer.state, w: DEER_W, h: DEER_H } : null }),
+    hurry() { ducks.next = 0; nextBird = 0; nextDeer = 0; nextOwl = 0; },
+    about: () => ({ ducks: ducks.on ? { x: ducks.x, y: riverY, dir: ducks.dir, quack: ducks.quack } : null, birds: birds.map((bd) => ({ x: bd.x, y: bd.y, state: bd.state })), flies: flies.map((f) => ({ x: f.x, y: f.y, rest: f.rest, loop: f.loop })), deer: deer ? { x: deer.x, y: deer.y, state: deer.state, w: DEER_W, h: DEER_H } : null, owl: owl ? { x: owl.x, y: owl.y, state: owl.state, look: owl.look, shut: owl.blink > 0, hoot: owl.hoot } : null }),
     poke(x, y) {
       const at = { x, y };
       if (ducks.on && duckParts().some((d) => near({ x: d.x + (d.mother ? DUCK_W / 2 : LING_W / 2), y: d.y + 4 }, at, d.mother ? 12 : 8))) {
@@ -272,6 +331,11 @@ export function meadowLife(m) {
       }
       for (const f of flies) {
         if (near({ x: f.x + 2, y: f.y + 1 }, at, 9)) { f.to = null; f.rest = 0; f.loop = Math.round(FPS * 1.6); f.cx = f.x; f.cy = f.y - 6; return true; }
+      }
+      // the owl: a tap and she hoots; a second one soon after and she is off to another tree
+      if (owl && owl.state === 'sit' && Math.abs(x - owl.x) < 10 && y > owl.y - OWL_H - 3 && y < owl.y + 5) {
+        if (owl.hoot > 0 && perches.length > 1) { const to = perchFor(owl.view || { top: 0, bottom: m.ah }, owl.at); if (to) owlTo(to); } else { owl.hoot = Math.round(FPS * 2.2); owl.blink = 0; sounds.hoot?.(); }
+        return true;
       }
       if (deer && deer.state !== 'run' && x > deer.x - 4 && x < deer.x + DEER_W + 4 && y > deer.y - 4 && y < deer.y + DEER_H + 4) { bolt(); return true; }
       return false;
@@ -350,6 +414,45 @@ export function meadowLife(m) {
         f.x += (dx / d) * sp + Math.sin(f.ph / 3.1) * 0.8;
         f.y += (dy / d) * sp + Math.cos(f.ph / 2.3) * 0.9;
       }
+      // the owl: she glides in to a tree the kid can see, looks about (at the buddy when it comes
+      // by), blinks, and moves to another tree when the kid has gone on; at daybreak she is away
+      if (dark && !owl && perches.length && frames > nextOwl) {
+        const to = perchFor(view);
+        const side = to.x < m.aw / 2 ? -1 : 1;
+        owl = { x: to.x + side * rand(60, 110), y: Math.min(to.y - 50, view.top - 16), look: 0, blink: 0, hoot: 0, unseen: 0, wait: 0 };
+        owlTo(to);
+      }
+      if (owl) {
+        owl.t += 1; owl.view = view;
+        if (owl.state === 'sit') {
+          if (owl.blink > 0) owl.blink -= 1;
+          if (owl.hoot > 0) owl.hoot -= 1;
+          const close = b && Math.hypot(b.x - owl.x, b.y - owl.y) < 80;
+          if (close) owl.look = b.x < owl.x - 6 ? -1 : b.x > owl.x + 6 ? 1 : 0;
+          if (owl.wait > 0) owl.wait -= 1;
+          else {
+            // a blink (now and then a long, slow one), or a look the other way
+            if (Math.random() < 0.55) owl.blink = Math.random() < 0.2 ? 9 : 2; else if (!close) owl.look = pick([-1, 0, 0, 1]);
+            owl.wait = rand(1.2, 3.6) * FPS;
+          }
+          // out of the kid's sight for a while: on to a tree they can see
+          owl.unseen = seenPerch(view, owl.at) ? 0 : owl.unseen + 1;
+          if (!dark) { owl.state = 'off'; owl.t = 0; owl.face = owl.x < m.aw / 2 ? -1 : 1; } else if (owl.unseen > FPS * 7 || owl.t > owl.stay) {
+            const to = perchFor(view, owl.at);
+            if (to && (seenPerch(view, to) || owl.t > owl.stay)) owlTo(to); else owl.unseen = 0;
+          }
+        } else if (owl.state === 'fly') {
+          // a low glide between the trees: down off the branch, then up to the next
+          const k = Math.min(1, owl.t / owl.span); const e = k * k * (3 - 2 * k);
+          owl.x = owl.from.x + (owl.at.x - owl.from.x) * e;
+          owl.y = owl.from.y + (owl.at.y - owl.from.y) * e + Math.sin(k * Math.PI) * Math.min(14, owl.span * 0.5);
+          if (k >= 1) { owl.x = owl.at.x; owl.y = owl.at.y; owl.state = 'sit'; owl.t = 0; owl.stay = rand(35, 70) * FPS; owl.unseen = 0; owl.wait = rand(0.6, 1.5) * FPS; owl.blink = 2; }
+        } else {
+          // away over the trees at first light
+          owl.x += owl.face * 2.6; owl.y -= 1.8;
+          if (owl.y < view.top - 30 || owl.x < -30 || owl.x > m.aw + 30) { owl = null; nextOwl = frames + rand(2, 6) * FPS; }
+        }
+      }
       // the deer: now and then she steps out of the trees at the side of what the kid can see
       if (!deer && frames > nextDeer) {
         // an open spot (clear of the villagers, the houses and the water) just inside one side of
@@ -427,6 +530,13 @@ export function meadowLife(m) {
         if (bd.state === 'ground') draw(ctx, bd.x, bd.y - (bd.hop > 0 ? [0, 1, 2, 1][bd.hop % 4] : 0), bd.peck > 0 && bd.peck < 4 ? BIRD_PECK : BIRD, bd.pal, flip);
         else draw(ctx, bd.x, bd.y, BIRD_FLY[Math.floor(frame / 2) % 2], bd.pal, flip);
       }
+      if (owl) {
+        if (owl.state === 'sit') {
+          // a hoot: she swells and bobs with each note
+          const bob = owl.hoot > 0 && Math.floor(owl.hoot / 3) % 2 ? 1 : 0;
+          draw(ctx, owl.x - OWL_W / 2, owl.y - OWL_H + 2 - bob, owl.blink > 0 ? OWL_BLINK : OWL, OWL_PAL);
+        } else draw(ctx, owl.x - FLY_W / 2, owl.y - 7, OWL_FLY[Math.floor(frame / 3) % 2], OWL_PAL);
+      }
       for (const f of flies) {
         const resting = f.rest > 0 && !f.loop;
         // in the air its wings beat fast and a shadow follows on the grass; on a flower they open and close slowly
@@ -434,6 +544,24 @@ export function meadowLife(m) {
         if (!resting) { ctx.fillStyle = 'rgba(30,60,40,0.22)'; ctx.fillRect(Math.round(f.x) + 1, Math.round(f.y) + 7, 3, 1); }
         draw(ctx, f.x, f.y, BUTTERFLY[wing], f.pal);
       }
+    },
+    // what gives its own light by night, drawn after the night's colors (maplife.js): the owl's eyes
+    glow(ctx, frame) {
+      if (!owl || partying()) return;
+      ctx.fillStyle = OWL_EYE[0];
+      if (owl.state !== 'sit') {
+        const x = Math.round(owl.x - FLY_W / 2) + 1; const y = Math.round(owl.y - 7) + 1 + (Math.floor(frame / 3) % 2 ? 2 : 3);
+        ctx.fillRect(x + 9, y, 1, 1); ctx.fillRect(x + 11, y, 1, 1);
+        return;
+      }
+      if (owl.blink > 0) return;
+      const bob = owl.hoot > 0 && Math.floor(owl.hoot / 3) % 2 ? 1 : 0;
+      const x = Math.round(owl.x - OWL_W / 2) + 1; const y = Math.round(owl.y - OWL_H + 2 - bob) + 1 + 4;
+      ctx.fillRect(x + 2, y, 2, 2); ctx.fillRect(x + 7, y, 2, 2);
+      // her pupils: to one side, or straight at us
+      ctx.fillStyle = OWL_EYE[1];
+      const px = owl.look < 0 ? [2, 7] : owl.look > 0 ? [3, 8] : [3, 7];
+      ctx.fillRect(x + px[0], y, 1, 2); ctx.fillRect(x + px[1], y, 1, 2);
     },
   };
 }
