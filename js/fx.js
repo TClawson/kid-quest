@@ -212,6 +212,7 @@ export const sounds = {
   // the Forest Village: the mother duck (quack, quack) and a songbird taking off
   quack: () => { slide(560, 400, 0.09, 'sawtooth', 0.06); setTimeout(() => slide(520, 360, 0.12, 'sawtooth', 0.06), 150); },
   chirp: () => { slide(2500, 3300, 0.05, 'sine', 0.05); setTimeout(() => slide(2900, 3700, 0.06, 'sine', 0.05), 95); },
+  hoot: () => { slide(430, 400, 0.2, 'sine', 0.09); setTimeout(() => slide(410, 350, 0.42, 'sine', 0.09), 300); },
   // trick jumps on the bike (js/bike.js)
   bikeGo: () => play([N.C5, N.G5], 0.1, 0.15, 'square', 0.08),
   bikeRise: () => slide(330, 900, 0.45, 'triangle', 0.06),

@@ -14,10 +14,10 @@ import { paintVolcano, spaV, totemV, dodoV, crystalsV, campfireV, geyserV, drago
 import { paintRainforest, dartfrogR, bromeliadR, orchidsR, mushlogR, antsR, maskR, morphoR } from './rainforestart.js';
 import { paintRainbow, gumdropsRB, campfireRB, cloudsheepRB, lamppostRB, snailRB, cupcakeRB, starnetRB } from './rainbowart.js';
 import { paintGalaxy, scopeGX, moongardenGX, starpupGX, cometvaneGX, planetswingGX, starjarGX, meteorGX } from './galaxyart.js';
-import { paintCastle, skyOfCastle, dummyK, rackK, targetK, anvilK, houndK, cartK, bellK } from './castleart.js';
+import { paintCastle, skyOfCastle, nightSkyOfCastle, dummyK, rackK, targetK, anvilK, houndK, cartK, bellK } from './castleart.js';
 import { paintSpace, skyOfSpace, roverB, solarB, satelliteB, telescopeB, cheeseB, robotB, greenhouseB, printsB } from './spaceart.js';
 import { paintSunset, hammockB, rowboatB, gullB, tidepoolB, driftwoodB, tikiB, coconutsB } from './sunsetart.js';
-import { paintWest, skyOfWest } from './westart.js';
+import { paintWest, skyOfWest, nightSkyOfWest } from './westart.js';
 import { paintFjord, peakBlocks, spruceF, cratesF, barrelsF, ropecoilF, trawlerF, skiffF, boulderF, crabpotsF, fishrackF, netrackF, kayaksF, woodpileF, huskyF, firepitF, buoypostF, lampF, benchF, driftlogF, snowmanF, beachboatF, fjordSeason } from './fjordart.js';
 
 // ---------- a lit shape ----------
@@ -893,6 +893,18 @@ export function skyline(L) {
   if (L.id === 'bg-castle') return skyOfCastle(L);
   if (L.id === 'bg-space') return skyOfSpace(L);
   if (L.id === 'bg-west') return skyOfWest(L);
+  return null;
+}
+
+/**
+ * The sky of a map at night, painted for the night (stars, a moon, thin moonlit clouds): { data:
+ * RGBA rows from `up` above the top edge down to `rows` below it, up, rows }, see-through where
+ * there is no sky; null for a map whose sky needs none (the moon's is black by day already) or
+ * that has no sky. nightfx.js puts it where skyline() says the sky is.
+ */
+export function nightSky(L, up) {
+  if (L.id === 'bg-castle') return nightSkyOfCastle(L, up);
+  if (L.id === 'bg-west') return nightSkyOfWest(L, up);
   return null;
 }
 

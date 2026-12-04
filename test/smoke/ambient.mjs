@@ -48,7 +48,7 @@ const look = (page, hold) => page.evaluate((n) => {
   return {
     drawn, sum, lum: drawn ? lum / drawn : 0,
     after: a.previousElementSibling === fr, w: a.width, h: a.height, landW: land.width, landH: land.height, up: fr.height, top: a.style.top,
-    filter: getComputedStyle(a).filter, plan: { glints: a.kqPlan.glints.length, stars: a.kqPlan.stars.length, bubbles: a.kqPlan.bubbles.length },
+    filter: getComputedStyle(a).filter, plan: { glints: a.kqPlan.glints.length, stars: a.kqPlan.stars.length, bubbles: a.kqPlan.bubbles.length, motes: a.kqPlan.motes.length },
   };
 }, hold ?? null);
 
@@ -96,6 +96,7 @@ try {
     const n = await look(page, 100);
     assert.equal(n.filter, 'none', 'never a CSS filter on a canvas (night-canvas.mjs)');
     assert.ok(n.lum < d.lum - 30, `the layer is darker by night (${Math.round(n.lum)} against ${Math.round(d.lum)})`);
+    assert.ok(n.plan.motes >= 30 && d.plan.motes === 0, `fireflies by night only (${n.plan.motes}, ${d.plan.motes})`);
     await ctx.close();
   }
   // the other kinds of motion

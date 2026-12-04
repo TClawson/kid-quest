@@ -1,7 +1,7 @@
 // The land's small motions (js/ambient.js): what moves is found on the painted picture itself.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ambientPlan } from '../js/ambient.js';
+import { ambientPlan, warmNight } from '../js/ambient.js';
 import { liveSmoke, smokeAt } from '../js/pixelkit.js';
 import { villageLayout } from '../js/villagemaps.js';
 import { waterDepth } from '../js/villageprops.js';
@@ -96,6 +96,33 @@ test("the fjord's mountains stand in the band of its bay, and never glint", () =
   for (const [x, y] of P.glints) {
     assert.ok(!onPeak(x, y) && !onPeak(x + 2, y), `no glint on a mountain (${x},${y})`);
   }
+});
+
+test("the night's small lights: fireflies in the warm months, in the dark, off the roofs", () => {
+  const L = villageLayout('bg-meadow');
+  const DARK = rgb(40, 60, 96); const LAMP = rgb(250, 220, 150);
+  const px = new Uint32Array(L.W * L.H).fill(DARK);
+  // a lamp's pool of light over the middle of the village
+  const lit = (x, y) => Math.hypot(x - 224, y - 200) < 60;
+  for (let y = 0; y < L.H; y += 1) for (let x = 0; x < L.W; x += 1) if (lit(x, y)) px[y * L.W + x] = LAMP;
+  const summer = { season: 'summer', progress: 0.5 };
+  const P = ambientPlan(L, px, 0, { night: true, season: summer });
+  assert.ok(P.motes.length >= 30, `fireflies (${P.motes.length})`);
+  for (const [x, y, dx, dy, span, at, core, glow, on] of P.motes) {
+    assert.ok(!L.covered(x, y), 'none over a house');
+    assert.ok(!lit(x, y), 'none where a lamp lights the ground');
+    assert.ok(dx > 0 && dy > 0 && span > on && at >= 0 && /^#/.test(core) && /^#/.test(glow));
+  }
+  assert.equal(ambientPlan(L, px, 0, { season: summer }).motes.length, 0, 'none by day');
+  assert.equal(ambientPlan(L, px, 0, { night: true, season: { season: 'winter', progress: 0.1 } }).motes.length, 0, 'none in winter');
+  assert.ok(ambientPlan(L, px, 0, { night: true }).motes.length > 0, 'no season given: summer');
+  assert.deepEqual([['spring', 0.2], ['spring', 0.5], ['summer', 0], ['autumn', 0.2], ['autumn', 0.5], ['winter', 0.5]].map(([season, progress]) => warmNight({ season, progress })), [false, true, true, true, false, false]);
+  // under the sea the plankton glows all year, three together; the Wild West has none
+  const sea = villageLayout('bg-ocean');
+  const S = ambientPlan(sea, new Uint32Array(sea.W * sea.H).fill(DARK), 0, { night: true, season: { season: 'winter', progress: 0.5 } });
+  assert.ok(S.motes.length >= 60 && S.motes.length % 3 === 0, `plankton in threes (${S.motes.length})`);
+  const west = villageLayout('bg-west');
+  assert.equal(ambientPlan(west, new Uint32Array(west.W * west.H).fill(DARK), 0, { night: true }).motes.length, 0);
 });
 
 test('bubbles rise from open sea floor', () => {

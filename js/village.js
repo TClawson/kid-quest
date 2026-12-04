@@ -1672,7 +1672,7 @@ function mount(section, handlers) {
     toMap: (e) => { const r = world.getBoundingClientRect(); return { x: (e.clientX - r.left) / S, y: (e.clientY - r.top) / S }; },
   });
   // the land's own small motions: glints on the water, smoke from the chimneys, stars that flare
-  startAmbient({ L, land: dressed.land, beyond: dressed.beyond, night: dressed.night, smoke: landCache.smoke, areas: data.areas, after: fringe, view: () => ({ top: cam.y, bottom: cam.y + vh / S }) });
+  startAmbient({ L, land: dressed.land, beyond: dressed.beyond, night: dressed.night, smoke: landCache.smoke, areas: data.areas, season: se, after: fringe, view: () => ({ top: cam.y, bottom: cam.y + vh / S }) });
   // the family's trees and flowers, and the critters they bring
   mountBloom(section, L, data, canvas, se, { host: view, toMap: (e) => { const r = world.getBoundingClientRect(); return { x: (e.clientX - r.left) / S, y: (e.clientY - r.top) / S }; } });
   // the season's weather, above everything in the world

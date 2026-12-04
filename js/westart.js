@@ -10,7 +10,7 @@
 // Everything is one canvas pixel per village pixel, painted into one ImageData and shown with a
 // single putImageData. villageprops.js calls paintWest() for the west map.
 
-import { mix, rng, h2, vnoise, bayer, Buf, inEll, landBuffer, clamp, oval, grow, inRound, pathField, smokeAt } from './pixelkit.js';
+import { mix, rng, h2, vnoise, bayer, Buf, inEll, landBuffer, clamp, oval, grow, inRound, pathField, smokeAt, pixelBuffer, nightSkyB } from './pixelkit.js';
 
 // ---------- the palette ----------
 
@@ -218,6 +218,50 @@ export function skyOfWest(L) {
   const crest = Float32Array.from({ length: L.W }, (_, x) => far(x));
   return (x, y) => (y < crest[x] ? 1 : y < FAR_EDGE ? 2 : 0);
 }
+// fair-weather clouds, flat underneath. pal: [underside, the row over it, top]
+const CLOUD_DAY_HI = ['#cfe2f4', '#e8f2fb', '#ffffff'];
+const CLOUD_DAY_LOW = ['#dcebf8', '#ffffff', '#ffffff'];
+/** The clouds of the big sky beyond the top edge. */
+function cloudsHighF(px, pal) {
+  for (const [cx, cy, w] of [[118, -20, 34], [262, -46, 46], [386, -28, 26], [36, -58, 30], [340, -80, 38], [176, -78, 22]]) {
+    for (let x = -w / 2; x < w / 2; x += 1) {
+      const u = (x + w / 2) / w;
+      const hgt = Math.max(0, Math.round((w / 6) * Math.max(Math.sin(u * Math.PI) * 0.75, 0.9 * Math.exp(-(((u - 0.36) / 0.16) ** 2)), 0.7 * Math.exp(-(((u - 0.68) / 0.13) ** 2))) - 0.2));
+      for (let k = 0; k < hgt; k += 1) px(cx + x, cy - k, k === 0 ? pal[0] : k === 1 && hgt > 3 ? pal[1] : pal[2]);
+    }
+  }
+}
+/** The small clouds low over the peaks (never in front of them). */
+function cloudsLowF(px, far, pal) {
+  for (const [cx, cy, w] of [[66, 7, 24], [292, 10, 30], [404, 5, 20]]) {
+    for (let x = -w / 2; x < w / 2; x += 1) {
+      const u = (x + w / 2) / w;
+      const hgt = Math.max(0, Math.round(4.2 * Math.max(Math.sin(u * Math.PI) * 0.75, 0.9 * Math.exp(-(((u - 0.36) / 0.16) ** 2)), 0.7 * Math.exp(-(((u - 0.68) / 0.13) ** 2))) - 0.2));
+      for (let k = 0; k < hgt; k += 1) { const yy = cy - k; if (yy < far(cx + x) - 1) px(cx + x, yy, k === 0 ? pal[0] : pal[1]); }
+    }
+  }
+}
+
+// The same sky by night (nightfx.js shows it where the day's sky was): the desert's deep violet
+// blue, thick with stars, a full moon over the range, thin moonlit clouds; the hawks have gone to roost.
+const NIGHTW = ['#0d0b2c', '#14113a', '#1c184a', '#28215c', '#372d70'];
+const CLOUD_NIGHT_W = ['#241f52', '#2e2862', '#3c3478'];
+/**
+ * The Wild West's sky at night: { data: RGBA rows from `up` above the top edge down to `rows`
+ * below it, up, rows } (see-through where there is no sky).
+ */
+export function nightSkyOfWest(L, up) {
+  const seed = (L.seed || 1849) + 90;
+  const rows = 30;
+  const buf = pixelBuffer(L.W, up + rows);
+  const px = (x, y, c, w, h) => buf.px(x, Math.round(y) + up, c, w, h);
+  const far = peaksF(seed);
+  nightSkyB(px, { W: L.W, top: -up, horizon: far, ramp: NIGHTW, seed: seed + 50, moon: { x: 150, y: 6, r: 6 }, depth: 84 });
+  cloudsHighF(px, CLOUD_NIGHT_W);
+  cloudsLowF(px, far, [CLOUD_NIGHT_W[0], CLOUD_NIGHT_W[2], CLOUD_NIGHT_W[2]]);
+  return { data: buf.data, up, rows };
+}
+
 function farF(px, L, seed, up = 0) {
   const { W } = L;
   // the crest of each range, top to bottom of the picture: far snow peaks, mauve foothills, the red rim
@@ -305,23 +349,10 @@ function farF(px, L, seed, up = 0) {
   if (up) {
     const HI = ['#84c0e8', '#74b4e4', '#65a7de', '#5899d6', '#4d8ccc'];
     for (let y = -up; y < 0; y += 1) for (let x = 0; x < W; x += 1) px(x, y, HI[clamp(Math.floor((-y / up) * 4.3 + (bayer(x, y) - 0.5) * 0.9), 0, 4)]);
-    for (const [cx, cy, w] of [[118, -20, 34], [262, -46, 46], [386, -28, 26], [36, -58, 30], [340, -80, 38], [176, -78, 22]]) {
-      for (let x = -w / 2; x < w / 2; x += 1) {
-        const u = (x + w / 2) / w;
-        const hgt = Math.max(0, Math.round((w / 6) * Math.max(Math.sin(u * Math.PI) * 0.75, 0.9 * Math.exp(-(((u - 0.36) / 0.16) ** 2)), 0.7 * Math.exp(-(((u - 0.68) / 0.13) ** 2))) - 0.2));
-        for (let k = 0; k < hgt; k += 1) px(cx + x, cy - k, k === 0 ? '#cfe2f4' : k === 1 && hgt > 3 ? '#e8f2fb' : '#ffffff');
-      }
-    }
+    cloudsHighF(px, CLOUD_DAY_HI);
     for (const [hx, hy] of [[214, -24], [228, -31]]) { px(hx, hy, '#4a3a4e', 3, 1); px(hx + 3, hy + 1, '#4a3a4e'); px(hx + 4, hy, '#4a3a4e', 3, 1); px(hx - 1, hy - 1, '#4a3a4e'); px(hx + 7, hy - 1, '#4a3a4e'); }
   }
-  // small clouds, flat underneath
-  for (const [cx, cy, w] of [[66, 7, 24], [292, 10, 30], [404, 5, 20]]) {
-    for (let x = -w / 2; x < w / 2; x += 1) {
-      const u = (x + w / 2) / w;
-      const hgt = Math.max(0, Math.round(4.2 * Math.max(Math.sin(u * Math.PI) * 0.75, 0.9 * Math.exp(-(((u - 0.36) / 0.16) ** 2)), 0.7 * Math.exp(-(((u - 0.68) / 0.13) ** 2))) - 0.2));
-      for (let k = 0; k < hgt; k += 1) { const yy = cy - k; if (yy < far(cx + x) - 1) px(cx + x, yy, k === 0 ? '#dcebf8' : '#ffffff'); }
-    }
-  }
+  cloudsLowF(px, far, CLOUD_DAY_LOW);
 }
 
 // ---------- the mesas: flat tops, striped cliffs, scree at the foot ----------

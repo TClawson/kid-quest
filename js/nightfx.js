@@ -17,7 +17,8 @@
 // ground under it agree.
 
 import { hexRgb, rgbHex, bayer, h2, Buf, lostCanvas } from './pixelkit.js';
-import { waterDepth } from './villageprops.js';
+import { waterDepth, waterBody, openWater, skyline, nightSky } from './villageprops.js';
+import { BEYOND } from './villagemaps.js';
 
 // ---------- when ----------
 
@@ -74,14 +75,15 @@ const NIGHT = {
   'bg-meadow': BASE,
   // the castle's courtyard is mostly snow and pale stone: a deeper matrix, or its night reads as dusk
   'bg-castle': { m: [[0.22, 0.06, 0.05, 8], [0.05, 0.25, 0.08, 12], [0.07, 0.12, 0.38, 42]], light: [1, 0.86, 0.62] },
-  'bg-sunset': { m: [[0.32, 0.08, 0.06, 20], [0.06, 0.31, 0.10, 17], [0.09, 0.14, 0.46, 58]], light: [1, 0.84, 0.6] },
+  // the beach is nearly all pale sand: little added, so the sand goes a deep dusk blue and the palms darker still
+  'bg-sunset': { m: [[0.24, 0.07, 0.05, 4], [0.06, 0.28, 0.09, 10], [0.09, 0.14, 0.44, 42]], light: [1, 0.84, 0.6] },
   'bg-ocean': { m: [[0.20, 0.05, 0.06, 6], [0.04, 0.33, 0.14, 24], [0.06, 0.16, 0.52, 52]], light: [0.7, 1, 0.95], cool: true },
   'bg-space': { m: [[0.30, 0.06, 0.10, 20], [0.05, 0.27, 0.12, 14], [0.10, 0.12, 0.52, 58]], light: [0.82, 0.92, 1] },
   'bg-volcano': { m: [[0.34, 0.06, 0.06, 24], [0.05, 0.27, 0.08, 12], [0.08, 0.12, 0.40, 44]], light: [1, 0.72, 0.46] },
   'bg-rainforest': { m: [[0.24, 0.08, 0.06, 10], [0.06, 0.36, 0.10, 20], [0.08, 0.16, 0.44, 48]], light: [1, 0.9, 0.6] },
   'bg-fjord': { m: [[0.26, 0.08, 0.06, 12], [0.06, 0.34, 0.12, 20], [0.08, 0.16, 0.50, 58]], light: [1, 0.86, 0.62] },
   // the desert night: the red rock and the sand go a deep violet blue, lamps warm
-  'bg-west': { m: [[0.28, 0.07, 0.05, 12], [0.05, 0.28, 0.10, 16], [0.08, 0.14, 0.48, 56]], light: [1, 0.82, 0.56] },
+  'bg-west': { m: [[0.22, 0.06, 0.04, 2], [0.05, 0.27, 0.09, 10], [0.08, 0.14, 0.46, 42]], light: [1, 0.82, 0.56] },
   'bg-rainbow': { m: [[0.18, 0.05, 0.05, 10], [0.04, 0.16, 0.06, 8], [0.07, 0.09, 0.30, 34]], light: [1, 0.84, 0.7] },
   'bg-galaxy': { m: [[0.50, 0.06, 0.06, 10], [0.05, 0.50, 0.08, 8], [0.06, 0.10, 0.68, 28]], light: [1, 0.9, 0.62] },
 };
@@ -191,6 +193,9 @@ export function probeCells(probe, tags, box, land = null) {
   return out;
 }
 
+// maps whose mushrooms' white spots glow at night, and the light they glow with (lit side, shaded side)
+const GLOW_SPOTS = new Set(['bg-rainbow']);
+const SPOT = ['#d4fff2', '#96dcd8'].map(hexRgb);
 // which tags are a house's windows on each map, and which maps' houses are glass domes lit from inside
 const WINDOW_TAGS = { 'bg-meadow': ['glass'], 'bg-sunset': ['glass'], 'bg-fjord': ['glass'], 'bg-west': ['glass'], 'bg-castle': ['glow'], 'bg-volcano': ['glow'], 'bg-rainforest': ['glow'], 'bg-rainbow': ['glow'], 'bg-galaxy': ['glow'], 'bg-ocean': ['brass'], 'bg-space': ['light'] };
 const DOMES = { 'bg-ocean': ['glass'], 'bg-space': ['glass'] };
@@ -235,6 +240,14 @@ export function landLights(L, probe, land) {
     const tint = c.map((v) => Math.min(1, 0.55 + (0.45 * v) / m));
     out.push({ x: b.x / b.n, y: b.y / b.n + 6, r: Math.min(22, 10 + b.n * 0.6), ry: Math.min(15, 7 + b.n * 0.4), i: Math.min(0.9, 0.45 + b.n * 0.03), tint });
   }
+  // the rainbow river lights its banks softly, in its own pastel
+  for (const wa of L.water) {
+    if (wa.kind !== 'rainbow') continue;
+    for (let i = 1; i < wa.pts.length; i += 1) {
+      const [x0, y0] = wa.pts[i - 1]; const [x1, y1] = wa.pts[i]; const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 12);
+      for (let k = 0; k < n; k += 1) out.push({ x: x0 + ((x1 - x0) * k) / n, y: y0 + ((y1 - y0) * k) / n, r: wa.w * 1.2, ry: wa.w * 1.05, i: 0.34, tint: [0.96, 0.86, 1] });
+    }
+  }
   // a lava river lights its banks orange
   for (const wa of L.water) {
     if (wa.kind !== 'lava') continue;
@@ -244,6 +257,46 @@ export function landLights(L, probe, land) {
     }
   }
   return out;
+}
+
+// ---------- the sky at night ----------
+
+// the far land under a night sky (hills, a far rim) sinks toward this color, so it stands dark
+// against the horizon instead of paler than the sky: [color, how far]
+const FAR_HAZE = { 'bg-castle': [[22, 34, 70], 0.6] };
+const SKY_ROWS = 64; // no map's sky comes further down its picture than this (seasonfx.js)
+const skyKept = new Map();
+/**
+ * The night's own sky for a map that has a sky behind it (villageprops.js nightSky), and where it
+ * goes: { at(x, y): 0 land | 1 sky | 2 far land, data, up, rows, W, haze } or null. Rows above the
+ * top edge are below zero.
+ */
+function nightSkyOf(L, up) {
+  const k = `${L.id}|${L.W}|${up}`;
+  if (!skyKept.has(k)) {
+    const at = skyline(L);
+    const sky = at ? nightSky(L, up) : null;
+    skyKept.set(k, sky ? { ...sky, at, W: L.W, haze: FAR_HAZE[L.id] || null } : null);
+    if (skyKept.size > 4) skyKept.delete(skyKept.keys().next().value);
+  }
+  return skyKept.get(k);
+}
+/**
+ * Writes the night's color for a pixel behind the land into d at i, if (x, y) is sky or far land:
+ * true when it did (the sky's own night pixel; far land in its night color sunk into the haze).
+ */
+function skyPixel(S, x, y, d, i, n) {
+  const z = S.at(x, y);
+  if (!z) return false;
+  if (z === 1) {
+    const j = ((y + S.up) * S.W + x) * 4;
+    if (y >= -S.up && y < S.rows && S.data[j + 3]) { d[i] = S.data[j]; d[i + 1] = S.data[j + 1]; d[i + 2] = S.data[j + 2]; return true; }
+    return false;
+  }
+  if (!S.haze) return false;
+  const [c, t] = S.haze;
+  d[i] = n[0] + (c[0] - n[0]) * t; d[i + 1] = n[1] + (c[1] - n[1]) * t; d[i + 2] = n[2] + (c[2] - n[2]) * t;
+  return true;
 }
 
 // ---------- the land at night ----------
@@ -283,6 +336,26 @@ export function nightLand(land, L, probe, lights = [], key = '') {
     for (let i = 0; i < e.x.length; i += 1) { const x = e.x[i]; const y = e.y[i]; if (x >= 0 && y >= 0 && x < W && y < H && !em[y * W + x] && !houses.some((h) => inBox(x, y, houseBox(h)))) em[y * W + x] = 2; }
   }
   const lava = L.water.some((wa) => wa.kind === 'lava') || L.id === 'bg-volcano';
+  // Rainbow Land glows in the dark: 4 the rainbow river, 5 the white spots on its mushrooms
+  const glowing = L.water.filter((wa) => wa.kind === 'rainbow');
+  for (const wa of glowing) {
+    const xs = wa.pts.map((p) => p[0]); const ys = wa.pts.map((p) => p[1]); const pad = wa.w / 2 + 3;
+    const x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)); const x1 = Math.min(W, Math.ceil(Math.max(...xs) + pad));
+    const y0 = Math.max(0, Math.floor(Math.min(...ys) - pad)); const y1 = Math.min(H, Math.ceil(Math.max(...ys) + pad));
+    for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) if (!em[y * W + x] && waterDepth(wa, x + 0.5, y + 0.5) > 0 && !L.onBridge(x, y)) em[y * W + x] = 4;
+  }
+  if (GLOW_SPOTS.has(L.id)) {
+    const e = probe.cells.get('cap');
+    for (let k = 0; e && k < e.x.length; k += 1) {
+      const x = e.x[k]; const y = e.y[k];
+      if (x < 0 || y < 0 || x >= W || y >= H || em[y * W + x]) continue;
+      const [cr, cg, cb] = hexRgb(e.c[k]);
+      if (Math.min(cr, cg, cb) < 215) continue; // a spot is white or nearly; the cap around it is not
+      const j = (y * W + x) * 4;
+      if (Math.min(d[j], d[j + 1], d[j + 2]) < 170) continue; // something darker stands in front of it now (the season's tint and its snow leave a spot light)
+      em[y * W + x] = 5;
+    }
+  }
   // the light field: how lit each pixel is, and the tint of its light
   const F = new Float32Array(W * H); const TR = new Float32Array(W * H); const TG = new Float32Array(W * H); const TB = new Float32Array(W * H);
   for (const l of lights) {
@@ -301,6 +374,7 @@ export function nightLand(land, L, probe, lights = [], key = '') {
     }
   }
   const STEP = [0, 0.3, 0.56, 0.8];
+  const S = nightSkyOf(L, BEYOND);
   for (let y = 0; y < H; y += 1) {
     for (let x = 0; x < W; x += 1) {
       const j = y * W + x; const i = j * 4;
@@ -320,6 +394,20 @@ export function nightLand(land, L, probe, lights = [], key = '') {
         continue;
       }
       let [nr, ng, nb] = nightRgb(r, g, b, M);
+      if (e === 4) {
+        // the rainbow river: its colors glow, its white banks stay soft
+        const mx = Math.max(r, g, b); const sat = mx ? (mx - Math.min(r, g, b)) / mx : 0;
+        const w = 0.4 + 0.55 * Math.min(1, sat * 1.6);
+        o[i] = nr + (r * 0.94 - nr) * w; o[i + 1] = ng + (g * 0.94 - ng) * w; o[i + 2] = nb + (b - nb) * w;
+        continue;
+      }
+      if (e === 5) {
+        // a mushroom's spots: a soft sea-green light, dimmer on the cap's shaded side
+        [o[i], o[i + 1], o[i + 2]] = lum > 0.95 ? SPOT[0] : SPOT[1];
+        continue;
+      }
+      // the sky behind the land, and the far land under it, in the night's own colors
+      if (S && y < SKY_ROWS && skyPixel(S, x, y, o, i, [nr, ng, nb])) continue;
       // the pool of light: a few dithered steps between night and the warm-lit day color
       const f = Math.min(1.25, F[j]);
       if (e === 3) {
@@ -371,11 +459,13 @@ export function nightBeyond(strip, L) {
     const M = nightSpec(L.id).m;
     const lava = L.water.some((wa) => wa.kind === 'lava') || L.id === 'bg-volcano';
     const img = strip.getContext('2d').getImageData(0, 0, W, H); const d = img.data;
-    for (let i = 0; i < d.length; i += 4) {
+    const S = nightSkyOf(L, H);
+    for (let i = 0, p = 0; i < d.length; i += 4, p += 1) {
       if (!d[i + 3]) continue;
       const r = d[i]; const g = d[i + 1]; const b = d[i + 2];
       if (lava && r > 190 && g > 60 && b < 90 && r - b > 130) { d[i] = Math.min(255, r * 1.02 + 6); d[i + 2] = b * 0.92; continue; }
       const n = nightRgb(r, g, b, M);
+      if (S && skyPixel(S, p % W, Math.floor(p / W) - H, d, i, n)) continue;
       d[i] = n[0]; d[i + 1] = n[1]; d[i + 2] = n[2];
     }
     ctx.putImageData(img, 0, 0);
@@ -398,7 +488,11 @@ export function nightFrames(L, land, o = {}) {
   const frames = [];
   const houses = [L.home, ...L.houses];
   const nearHouse = (x, y) => houses.some((h) => x > h.x - 6 && x < h.x + h.w + 6 && y > h.y - 30 && y < h.y + h.h + 4);
-  const wet = (x, y) => !L.onBridge(x, y) && L.water.some((wa) => wa.kind !== 'lava' && wa.kind !== 'rainbow' && waterDepth(wa, x, y) > 2);
+  // water as it was painted: inside a river, a moat, the sea, and still water-colored there (not a
+  // lily pad, a rock, a boat, or the cliff that stands over the fjord's bay)
+  const bodies = L.water.filter((wa) => wa.kind !== 'lava' && wa.kind !== 'rainbow').map((wa) => waterBody(L, wa));
+  const { mask, isOpen } = openWater(L, new Uint32Array(d.buffer), 0, bodies);
+  const wet = (x, y) => { const k = x >= 0 && y >= 0 && x < W && y < H ? mask[y * W + x] : 0; return k > 0 && isOpen(k - 1, x, y); };
   // the moon's reflection: in the widest open water near the middle of the village
   let moon = null;
   for (let tries = 0, best = -1; tries < 400; tries += 1) {

@@ -347,6 +347,8 @@ export function mapParty(ms) {
   partyUntil = performance.now() + ms;
 }
 const partyOn = () => performance.now() < partyUntil;
+/** Is everyone dancing (their sprites hop and sway: draw())? */
+export const partying = partyOn;
 const HEART = sprite(['r.r', 'rrr', '.r'], false);
 
 export function draw(ctx, x0, y0, rows, pal, flip = false) {
@@ -1643,7 +1645,11 @@ export function startMapLife(m) {
     ctx.clearRect(0, 0, m.aw, m.ah);
     partyFrame = keep.frame;
     actor.draw(ctx, keep.frame);
-    if (off) nightPixels(off, canvas, m.night);
+    if (off) {
+      nightPixels(off, canvas, m.night);
+      // ...and what gives its own light is drawn over them as it is (an owl's eyes)
+      if (actor.glow) { const g = canvas.getContext('2d'); g.setTransform(Z, 0, 0, Z, 0, 0); actor.glow(g, keep.frame); g.setTransform(1, 0, 0, 1, 0, 0); }
+    }
   };
   tick();
   if (!reduce) running.set(m.section, setInterval(tick, FRAME));

@@ -1,7 +1,8 @@
 // The land's own small motions, so a village is never a still picture: glints that slide along
 // the rivers, the moat, the sea and the bay; lava that glows; sparkles on the rainbow river;
 // chimney smoke that rises and thins; stars that flare over the moon and in the galaxy; bubbles
-// rising from the sea floor.
+// rising from the sea floor; and by night a map's own small lights: fireflies in the warm months,
+// glowing plankton under the sea, fairy dust in Rainbow Land.
 //
 //   startAmbient(o)       the moving layer for a village on the screen (village.js mount)
 //   ambientPlan(...)      what moves, worked out from the painted land (for tests and previews)
@@ -14,7 +15,7 @@
 // lostCanvas).
 
 import { h2 } from './pixelkit.js';
-import { waterBody, openWater } from './villageprops.js';
+import { waterBody, openWater, skyline } from './villageprops.js';
 import { nightColor } from './nightfx.js';
 
 export const AMBIENT_MS = 160;
@@ -76,19 +77,35 @@ const WATERS = {
   rainbow: { cell: [9, 7], day: [[255, 255, 255], 0.9, 0.55], night: [[236, 240, 255], 0.6, 0.35], in: 3, span: [18, 22], star: true },
 };
 const STAR_MAPS = new Set(['bg-space', 'bg-galaxy']);
+const SKY_MAPS = new Set(['bg-castle', 'bg-west']); // a sky that is dark only by night
 const BUBBLE_MAPS = new Set(['bg-ocean']);
+// the night's small lights: how many, [core, glow] colors, frames lit, [shortest, spread] of the
+// frames between two lightings, how far one drifts about its spot [x, y]; warm: only in the warm
+// months (fireflies); near: mostly by the trees and bushes; rise: it floats up as it glows;
+// more: so many others close by each one, lighting one after the other (a little wave of light)
+const MOTES = {
+  'bg-meadow': { count: 34, cols: [['#f6ff7a', '#b6ee3c']], on: 12, span: [16, 26], drift: [9, 6], warm: true, near: true },
+  'bg-rainforest': { count: 38, cols: [['#f6ff7a', '#b6ee3c'], ['#d6ff7c', '#86e04c']], on: 12, span: [14, 26], drift: [9, 7], warm: true, near: true },
+  'bg-castle': { count: 24, cols: [['#f6ff7a', '#b6ee3c']], on: 12, span: [18, 28], drift: [8, 6], warm: true, near: true },
+  'bg-sunset': { count: 18, cols: [['#f6ff7a', '#b6ee3c']], on: 12, span: [20, 30], drift: [8, 6], warm: true, near: true },
+  'bg-ocean': { count: 30, cols: [['#e8fffc', '#5cf0e0'], ['#e4f6ff', '#6cc4ff']], on: 16, span: [20, 36], drift: [3, 4], more: 2 },
+  'bg-rainbow': { count: 22, cols: [['#ffe4f8', '#f490dc'], ['#e0fff4', '#7ee8c4'], ['#fffacc', '#f2d45c']], on: 12, span: [16, 26], drift: [4, 3], near: true, rise: true, more: 2 },
+};
+/** Are the fireflies out? From the middle of spring to the first weeks of autumn. se: { season, progress } (none: summer). */
+export const warmNight = (se) => !se || se.season === 'summer' || (se.season === 'spring' && se.progress >= 0.4) || (se.season === 'autumn' && se.progress < 0.34);
 
 /**
- * What moves on a village: { glints, stars, bubbles } found on its picture. px: Uint32 pixels of
+ * What moves on a village: { glints, stars, bubbles, motes } found on its picture. px: Uint32 pixels of
  * the picture as shown (W wide, rows from -up: the strip above the top edge first), o: { night,
- * areas: the green's ponds }. Glints are [x, y, dx, dy, bright, dim, span, at, kind: 0 a glint, 1 a sparkle, 2 a slow glint, 3 a spark]; stars
- * [x, y, flare, arm, off, span, at]; bubbles [x, y, span, at].
+ * areas: the green's ponds, season: { season, progress } }. Glints are [x, y, dx, dy, bright, dim, span, at, kind: 0 a glint, 1 a sparkle, 2 a slow glint, 3 a spark]; stars
+ * [x, y, flare, arm, off, span, at]; bubbles [x, y, span, at]; motes [x, y, driftX, driftY, span,
+ * at, core, glow, lit, rise].
  */
 export function ambientPlan(L, px, up, o = {}) {
   const { W, H } = L;
   const at = (x, y) => (x < 0 || x >= W || y < -up || y >= H ? 0 : px[(y + up) * W + x]);
   const night = Boolean(o.night);
-  const glints = []; const stars = []; const bubbles = [];
+  const glints = []; const stars = []; const bubbles = []; const motes = [];
   const bodies = [
     ...L.water.filter((wa) => WATERS[wa.kind]).map((wa) => waterBody(L, wa)),
     ...(o.areas || []).filter((a) => a.kind === 'pond').map((a) => ({
@@ -135,14 +152,17 @@ export function ambientPlan(L, px, up, o = {}) {
   }
   // stars: bright pixels alone in the dark (the moon's sky and its rift, the galaxy's ground and
   // its river of stars), a share of them flaring in turn
-  if (STAR_MAPS.has(L.id)) {
-    for (let y = -up + 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x += 1) {
+  // ...and by night the stars of a map's own sky (the castle's, the Wild West's: nightfx.js), there only
+  const sky = !STAR_MAPS.has(L.id) && night && SKY_MAPS.has(L.id) ? skyline(L) : null;
+  if (STAR_MAPS.has(L.id) || sky) {
+    for (let y = -up + 1, low = sky ? Math.min(H - 1, 64) : H - 1; y < low; y += 1) for (let x = 1; x < W - 1; x += 1) {
+      if (sky && sky(x, y) !== 1) continue;
       const c = at(x, y);
       if (lum(c) < (night ? 0.5 : 0.7)) continue;
       const dark = night ? 0.3 : 0.42;
       const around = [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)];
       if (around.some((a) => lum(a) > dark) || h2(x, y, 233) > 0.3) continue;
-      if (y >= 0 && (L.covered(x, y) || L.blockedHard(x, y, 1))) continue;
+      if (!sky && y >= 0 && (L.covered(x, y) || L.blockedHard(x, y, 1))) continue;
       const span = 22 + Math.floor(h2(x, y, 239) * 46);
       stars.push([x, y, night ? 'rgb(236,240,255)' : '#ffffff', lit(around[0], [150, 166, 232], night ? 0.5 : 0.7), css(around[0]), span, Math.floor(h2(x, y, 241) * span)]);
     }
@@ -157,7 +177,26 @@ export function ambientPlan(L, px, up, o = {}) {
       bubbles.push([x, y, span, Math.floor(h2(x, y, 269) * span * 2)]);
     }
   }
-  return { glints, stars, bubbles };
+  // the night's small lights: spots in the dark (never on a roof, never where a lamp or a window
+  // lights the ground), most of them by the trees and the bushes
+  const M = night ? MOTES[L.id] : null;
+  if (M && (!M.warm || warmNight(o.season))) {
+    for (let tries = 0, spots = 0; spots < M.count && tries < M.count * 40; tries += 1) {
+      const x = 22 + Math.floor(h2(tries, 11, 307) * (W - 44)); const y = 26 + Math.floor(h2(tries, 13, 311) * (H - 52));
+      if (L.covered(x, y) || lum(at(x, y)) > 0.44) continue;
+      if (M.near && !L.blockedHard(x, y, 16) && h2(tries, 17, 313) > 0.3) continue;
+      if (motes.some((m) => Math.hypot(m[0] - x, m[1] - y) < 12)) continue;
+      spots += 1;
+      const span = M.on + M.span[0] + Math.floor(h2(x, y, 317) * M.span[1]);
+      const first = Math.floor(h2(x, y, 349) * span * 3);
+      for (let k = 0; k <= (M.more || 0); k += 1) {
+        const [core, glow] = M.cols[Math.floor(h2(x, y, 331 + k) * M.cols.length)];
+        const mx = k ? x + Math.round((h2(x, y, 353 + k) - 0.5) * 14) : x; const my = k ? y + Math.round((h2(x, y, 359 + k) - 0.5) * 11) : y;
+        motes.push([mx, my, M.drift[0] * (0.6 + h2(mx, my, 337) * 0.4), M.drift[1] * (0.6 + h2(mx, my, 347) * 0.4), span, first + k * 4, core, glow, M.on, M.rise ? 1 : 0]);
+      }
+    }
+  }
+  return { glints, stars, bubbles, motes };
 }
 
 // ---------- drawing ----------
@@ -166,7 +205,7 @@ const BUBBLE = ['#e6fbff', '#9fd8ee'];
 
 /** Draws frame n of the plan. view: { top, bottom } in village rows, to skip what can't be seen. */
 function drawPlan(ctx, P, n, view, cols) {
-  const { glints, stars, bubbles } = P;
+  const { glints, stars, bubbles, motes = [] } = P;
   const top = view ? view.top - 6 : -Infinity; const bottom = view ? view.bottom + 6 : Infinity;
   for (let i = 0; i < glints.length; i += 1) {
     const g = glints[i];
@@ -206,6 +245,30 @@ function drawPlan(ctx, P, n, view, cols) {
     if (p === 0) { ctx.fillStyle = s[4]; ctx.fillRect(x, y, 1, 1); }
     else if (p < 3) { ctx.fillStyle = s[2]; ctx.fillRect(x, y, 1, 1); ctx.fillStyle = s[3]; ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 1, y, 1, 1); ctx.fillRect(x, y - 1, 1, 1); ctx.fillRect(x, y + 1, 1, 1); }
   }
+  for (let i = 0; i < motes.length; i += 1) {
+    const m = motes[i];
+    const t = n + m[5]; const p = t % m[4]; const on = m[8];
+    if (p >= on) continue;
+    // where it has drifted to: a slow loop about its spot (and up, if it is the rising kind)
+    const x = m[0] + Math.round(Math.sin(t * 0.11 + m[5]) * m[2]);
+    const y = m[1] + Math.round(Math.sin(t * 0.073 + m[5] * 1.7) * m[3]) - (m[9] ? p >> 1 : 0);
+    if (y < top || y > bottom) continue;
+    // it comes up dim, swells (a soft cross of light about it, then a wider glow), and goes again
+    const q = Math.min(p, on - 1 - p);
+    ctx.fillStyle = q < 2 ? m[7] : m[6];
+    ctx.fillRect(x, y, 1, 1);
+    if (q < 2) continue;
+    ctx.fillStyle = m[7];
+    ctx.globalAlpha = q < 4 ? 0.42 : 0.62;
+    ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 1, y, 1, 1); ctx.fillRect(x, y - 1, 1, 1); ctx.fillRect(x, y + 1, 1, 1);
+    if (q >= 4) {
+      ctx.globalAlpha = 0.24;
+      ctx.fillRect(x - 1, y - 1, 1, 1); ctx.fillRect(x + 1, y - 1, 1, 1); ctx.fillRect(x - 1, y + 1, 1, 1); ctx.fillRect(x + 1, y + 1, 1, 1);
+      ctx.globalAlpha = 0.13;
+      ctx.fillRect(x - 2, y, 1, 1); ctx.fillRect(x + 2, y, 1, 1); ctx.fillRect(x, y - 2, 1, 1); ctx.fillRect(x, y + 2, 1, 1);
+    }
+    ctx.globalAlpha = 1;
+  }
   for (let i = 0; i < bubbles.length; i += 1) {
     const b = bubbles[i];
     // a little string of bubbles on the way up from each spot (a big one, then smaller ones after
@@ -233,8 +296,8 @@ const plans = new WeakMap(); // the plan for a shown land, kept while that pictu
 /**
  * Starts the moving layer of a village. o: { L, land: the land as shown (tinted, at night in the
  * night's colors), beyond: the strip above its top edge, as shown, night, smoke: [{ x, y, small }]
- * (liveSmoke), areas: the green's ponds, after: the element to put the canvas after, view(): the
- * rows on the screen, now: work out what moves at once (tests) }. Returns the canvas (its kqAmbient(n) draws frame n, for previews and tests).
+ * (liveSmoke), areas: the green's ponds, season: { season, progress }, after: the element to put
+ * the canvas after, view(): the rows on the screen, now: work out what moves at once (tests) }. Returns the canvas (its kqAmbient(n) draws frame n, for previews and tests).
  */
 export function startAmbient(o) {
   const { L, land, beyond } = o;
@@ -252,7 +315,7 @@ export function startAmbient(o) {
   const reduce = Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   let P = plans.get(land);
   if (!P || P.key !== key) {
-    P = { glints: [], stars: [], bubbles: [], key, ready: false };
+    P = { glints: [], stars: [], bubbles: [], motes: [], key, ready: false };
     plans.set(land, P);
   }
   // what moves is worked out from the picture a moment after the village is up (a big bay takes a
@@ -265,7 +328,7 @@ export function startAmbient(o) {
       const px = new Uint32Array(W * (H + up));
       if (up) px.set(new Uint32Array(beyond.getContext('2d').getImageData(0, 0, W, up).data.buffer), 0);
       px.set(new Uint32Array(land.getContext('2d').getImageData(0, 0, W, H).data.buffer), up * W);
-      Object.assign(plan, ambientPlan(L, px, up, { night: o.night, areas: o.areas }));
+      Object.assign(plan, ambientPlan(L, px, up, { night: o.night, areas: o.areas, season: o.season }));
     } catch { /* a picture that can't be read: the land just stays still */ }
   };
   if (!reduce && !P.ready) { if (o.now) work(); else setTimeout(() => { if (canvas.isConnected) work(); }, 250); }
