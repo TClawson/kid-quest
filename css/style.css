@@ -329,6 +329,7 @@ label { color: var(--ink); }
 .item.special { background: linear-gradient(180deg, #fff9db, var(--card) 45%); box-shadow: 0 0 0 3px #f0c040, 0 4px 0 var(--line); }
 .item.special.on { box-shadow: 0 0 0 4px var(--brand), 0 4px 0 var(--line); }
 .item .special-tag { font-size: 0.75rem; font-weight: 800; color: #8a5a00; background: #ffe066; border-radius: 4px; padding: 0 6px; }
+.item .special-tag.guest-tag { color: #1c5d99; background: #d0ebff; }
 
 /* weekly allowance and parent bonus */
 .week-coins { display: grid; gap: 6px; margin: 12px 0 4px; }

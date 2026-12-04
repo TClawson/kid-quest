@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { serve } from '../helpers/serve.mjs';
 import { emptyState, defaultTasks, addDays, fallbackHash } from '../../js/logic.js';
-import { openKid } from '../helpers/open-kid.mjs';
+import { openKid, openParents } from '../helpers/open-kid.mjs';
 
 const out = process.argv[2]?.replace(/\/$/, '');
 if (out) fs.mkdirSync(out, { recursive: true });
@@ -236,6 +236,59 @@ try {
     assert.ok(await page.locator('.lt-sticker.got').count() >= 1);
     await shot(page, '13-book-visitor-page');
     await c2.close();
+  }
+
+  // guest maps: a parent let her visit Rainbow land; it's open in Places with a Visiting tag
+  {
+    const s = family({ done: 0 });
+    s.kids[0].guestMaps = ['bg-rainbow'];
+    s.log[day] = { kid_ivy: { tasks: {}, excused: true } }; // the shop opens once the day's chores are done
+    const { ctx, page } = await open(s);
+    await page.click('[data-action="wardrobe"]');
+    await page.click('[data-action="wardrobe-slot"][data-slot="background"]');
+    const rb = page.locator('[data-action="wardrobe-item"][data-id="bg-rainbow"]');
+    assert.equal(await rb.locator('.guest-tag').count(), 1, 'a Visiting tag');
+    assert.equal(await rb.evaluate((e) => e.classList.contains('locked')), false, 'open to visit');
+    assert.equal(await page.locator('[data-action="wardrobe-item"][data-id="bg-castle"].locked').count(), 1, 'other maps stay locked');
+    await rb.click();
+    await page.clock.runFor(300);
+    const k = await saved(page);
+    assert.equal(k.buddy.outfit.background, 'bg-rainbow', 'she is visiting Rainbow land');
+    assert.equal(k.homeMap, 'bg-meadow', 'her own map is kept to come back to');
+    assert.ok(!(k.owned || []).includes('bg-rainbow'), 'but she does not own it');
+    await shot(page, '14-guest-map');
+    await ctx.close();
+  }
+
+  // the parent picks guest maps under the Little games switch (two at most), and turning Little
+  // games off takes her back to her own map
+  {
+    const s = family({ done: 0 });
+    s.kids[0].guestMaps = ['bg-rainbow'];
+    s.kids[0].homeMap = 'bg-meadow';
+    s.kids[0].buddy.outfit.background = 'bg-rainbow';
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: out ? 2 : 1 });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.clock.install({ time: new Date(`${day}T16:30:00`) });
+    await page.goto(site.url);
+    await page.evaluate((st) => localStorage.setItem('kidquest.v1', JSON.stringify(st)), s);
+    await page.reload();
+    await openParents(page);
+    for (const d of '1234') await page.click(`[data-pin="${d}"]`);
+    await page.click('[data-action="tab"][data-tab="kids"]');
+    await page.click('[data-action="edit-kid"][data-id="kid_ivy"]');
+    const pick = (id) => page.locator(`[data-action="kid-guestmap"][data-id="${id}"]`);
+    assert.equal(await pick('bg-rainbow').getAttribute('aria-pressed'), 'true');
+    await pick('bg-castle').click();
+    await pick('bg-fjord').click(); // a third: not taken
+    const k = await saved(page);
+    assert.deepEqual(k.guestMaps, ['bg-rainbow', 'bg-castle']);
+    await page.locator('.guest-maps').scrollIntoViewIfNeeded();
+    await shot(page, '15-parent-guest-maps');
+    await page.locator('[data-kidflag="littleGames"]').uncheck();
+    assert.equal((await saved(page)).buddy.outfit.background, 'bg-meadow', 'back on her own map');
+    await ctx.close();
   }
 
   assert.deepEqual(errors, [], 'no page errors');

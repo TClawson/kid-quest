@@ -215,6 +215,41 @@ export function puzzleSize(done = 0) {
   return done < 3 ? [2, 1] : done < 8 ? [2, 2] : [3, 2];
 }
 
+// ---- guest maps ----
+// A parent can pick up to GUEST_MAX maps (Places backgrounds) a little-games kid may visit without
+// owning them (kid.guestMaps). They go on and off like her own maps, but never count as hers: when
+// "Little games" goes off (or a parent takes a guest map away) she's back on a map of her own, and
+// when she's older she earns them the usual way.
+export const GUEST_MAX = 2;
+
+/** The guest maps a kid may visit now (only while they play the little games). */
+export const guestMaps = (kid) => (playsLittle(kid) ? (kid.guestMaps || []).slice(0, GUEST_MAX) : []);
+export const isGuestMap = (kid, id) => guestMaps(kid).includes(id);
+
+/** A parent adds or takes away a guest map. Returns false when there are already GUEST_MAX. */
+export function toggleGuestMap(kid, id) {
+  const list = kid.guestMaps || [];
+  if (list.includes(id)) kid.guestMaps = list.filter((m) => m !== id);
+  else if (list.length >= GUEST_MAX) return false;
+  else kid.guestMaps = [...list, id];
+  if (!kid.guestMaps.length) delete kid.guestMaps;
+  return true;
+}
+
+/**
+ * When a kid is on a map that's neither theirs (`own`: the maps they unlocked) nor a guest map
+ * any more, they go back to the map of their own they were on before (kid.homeMap), or the meadow.
+ * Returns true when it moved them.
+ */
+export function leaveGuestMap(kid, own) {
+  const outfit = kid.buddy?.outfit;
+  const on = outfit?.background;
+  if (!on || own.includes(on) || isGuestMap(kid, on)) return false;
+  if (!(kid.guestMaps || []).includes(on) && !kid.homeMap) return false; // not a guest map at all
+  outfit.background = own.includes(kid.homeMap) ? kid.homeMap : 'bg-meadow';
+  return true;
+}
+
 /** The voice (a little call) of an animal. */
 export function voiceOf(id) {
   for (const m of Object.values(LITTLE_MAPS)) {
