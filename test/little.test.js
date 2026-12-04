@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyState, defaultTasks, addDays } from '../js/logic.js';
 import { CRITTERS } from '../js/critters.js';
-import { LITTLE_MAPS, JAR_MAX, newLittle, playsLittle, starsEarned, jarStars, spendStar, littleFreeOn, nextAnimal, earnSticker, puzzleSize, voiceOf } from '../js/littlerules.js';
+import { LITTLE_MAPS, JAR_MAX, newLittle, playsLittle, starsEarned, jarStars, spendStar, littleFreeOn, roundAnimal, mapOf, cleanPuzzle, recordRound, roundStats, ROUNDS_KEPT, nextAnimal, earnSticker, puzzleSize, voiceOf } from '../js/littlerules.js';
 
 const day = '2026-11-25';
 function family({ since = addDays(day, -2), on = true } = {}) {
@@ -113,4 +113,38 @@ test('on a family vacation day the little games are free: no star used, no limit
   // the day after, visits cost a star again
   assert.equal(spendStar(s, kid, addDays(day, 1)), true);
   assert.equal(spendStar(s, kid, addDays(day, 1)), false);
+});
+
+test('now and then an animal visits from a sibling\'s map', () => {
+  const kid = { little: newLittle(day) };
+  // a low roll brings a visitor, a high one keeps her own map
+  const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
+  const visit = roundAnimal(kid, 'bg-meadow', ['bg-fjord', 'bg-meadow'], seq(0.05, 0, 0));
+  assert.equal(visit.theme, 'bg-fjord');
+  assert.equal(mapOf(visit.id), 'bg-fjord');
+  const home = roundAnimal(kid, 'bg-meadow', ['bg-fjord'], seq(0.9, 0));
+  assert.equal(home.theme, 'bg-meadow');
+  // no siblings (or only her own map): always her own animals
+  assert.equal(roundAnimal(kid, 'bg-ocean', [], seq(0)).theme, 'bg-ocean');
+  assert.equal(roundAnimal(kid, 'bg-ocean', ['bg-ocean'], seq(0)).theme, 'bg-ocean');
+});
+
+test('a clean puzzle: few wrong drops and little help', () => {
+  assert.equal(cleanPuzzle({ pieces: 6, wrong: 2, helped: 1 }), true);
+  assert.equal(cleanPuzzle({ pieces: 6, wrong: 3 }), false);
+  assert.equal(cleanPuzzle({ pieces: 2, wrong: 1 }), false);
+  assert.equal(cleanPuzzle({ pieces: 4, wrong: 0, helped: 2 }), false);
+});
+
+test('rounds are kept (the last twenty) and counted for the parent', () => {
+  const kid = { little: newLittle(day) };
+  for (let i = 0; i < 25; i += 1) recordRound(kid, 'bakery', { day: addDays(day, i % 3), ok: i % 2 === 0 });
+  recordRound(kid, 'bakery', { day, ok: false, left: true });
+  assert.equal(kid.little.rounds.bakery.length, ROUNDS_KEPT);
+  const st = roundStats(kid, 'bakery');
+  assert.equal(st.played, 10);
+  assert.equal(st.left, 1);
+  assert.equal(st.ok, 5); // rounds 16, 18, 20, 22 and 24
+  assert.equal(st.days, 3);
+  assert.deepEqual(roundStats(kid, 'puzzle'), { played: 0, ok: 0, left: 0, days: 0 });
 });

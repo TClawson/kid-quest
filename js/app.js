@@ -19,7 +19,7 @@ import { mapParty } from './maplife.js';
 import { dailySummaries } from './familygarden.js';
 import { bloomData, gardenLine } from './villagebloom.js';
 import { openLittle } from './little.js';
-import { playsLittle, jarStars, spendStar, earnSticker, newLittle } from './littlerules.js';
+import { playsLittle, jarStars, spendStar, earnSticker, newLittle, recordRound, roundStats } from './littlerules.js';
 import { villageHtml, mountVillages, markRedrawn, cameOut, cameOutOfMusic, cameOutOfGarden, placeVillagers, villagerName, villageGoal } from './village.js';
 import { villageLayout } from './villagemaps.js';
 import { houseHtml, mountHouses, cameIn, houseGoal } from './house.js';
@@ -1865,6 +1865,16 @@ function littleSeen(kidId, n) {
   return n;
 }
 
+// For the parent, under the Little games switch: how her last ten rounds of each game went
+// (a dot each: filled = a matched wish or a clean puzzle), and how often she left in the middle.
+function littleStatsLine(kid) {
+  const dots = (kind) => (kid.little?.rounds?.[kind] || []).slice(-10).map((r) => (r.left ? '✕' : r.ok ? '●' : '○')).join('');
+  const b = roundStats(kid, 'bakery'); const p = roundStats(kid, 'puzzle');
+  if (!b.played && !p.played) return '<small class="muted little-stats">How the little games go will show here once they play.</small>';
+  const line = (name, st, kind, good) => (st.played ? `${name} <span class="little-dots">${dots(kind)}</span> ${st.ok} of the last ${st.played} ${good}${st.left ? `, left ${st.left} early` : ''}` : `${name}: not played yet`);
+  return `<small class="muted little-stats">${line('Bakery', b, 'bakery', 'wishes matched')}<br>${line('Puzzles', p, 'puzzle', 'clean')}</small>`;
+}
+
 function openLittleGames(start) {
   const id = ui.kidId;
   const kid = kidById(id);
@@ -1898,6 +1908,14 @@ function openLittleGames(start) {
       if (kind === 'puzzle') k.little.puzzles = (k.little.puzzles || 0) + 1;
       save();
     },
+    onResult: ({ kind, ok, left, pieces }) => {
+      const k = kidById(id);
+      if (!k?.little) return;
+      recordRound(k, kind, { day: today(), ok: Boolean(ok), ...(left ? { left: true } : {}), ...(pieces ? { pieces } : {}) });
+      save();
+    },
+    // her siblings' maps: now and then an animal from one of them visits
+    visitors: state.kids.filter((k) => k.id !== id).map((k) => kidTheme(k)),
     onClose: () => { littleSeen(id, stars()); render(); },
   });
 }
@@ -2876,6 +2894,7 @@ function parentEditKid() {
         <small class="muted">${esc(choreSetById(kid.choreSet)?.note || 'Pick a starter set for their age, then change anything below. Switching adds the set\'s chores and takes off the ones it replaces; piano and your own chores stay.')}</small></div>
       <label class="row"><input type="checkbox" data-kidflag="starsOnly" ${kid.starsOnly ? 'checked' : ''}> Stars only: chores earn XP and cheers, no coins (for the littlest)</label>
       <label class="row"><input type="checkbox" data-kidflag="littleGames" ${kid.littleGames ? 'checked' : ''}> Little games: a bakery and animal puzzles with pictures only. Each chore they finish also drops a star in their jar (coins stay the same); a star opens a game.</label>
+      ${playsLittle(kid) ? littleStatsLine(kid) : ''}
       <label class="row"><input type="checkbox" data-kidflag="planWithGrownUp" ${kid.planWithGrownUp ? 'checked' : ''}> Plans with a grown-up: bigger pictures in Plan my week</label>
       <button class="btn ghost small-btn" data-action="charts" data-kid="${kid.id}">🖨️ Print ${esc(kid.name)}'s chart${chartOutdated(kid) ? ' (plan changed)' : ''}</button>
       ${kid.plan?.signed ? `<small class="muted">📝 ${esc(kid.name)} signed a plan for the week of ${esc(shortDate(kid.plan.signed))}. Change it together with them in Plan my week, so it stays theirs.</small>` : ''}

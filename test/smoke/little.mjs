@@ -34,8 +34,10 @@ const browser = await chromium.launch();
 const errors = [];
 const shot = async (page, name) => { if (out) await page.screenshot({ path: `${out}/${name}.png` }); };
 
-async function open(st, { inside = false, viewport = { width: 1280, height: 800 } } = {}) {
+async function open(st, { inside = false, viewport = { width: 1280, height: 800 }, lowRolls = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: out ? 2 : 1 });
+  // low rolls: every Math.random() in the little games is low (visitors come, the wish is the first of each)
+  if (lowRolls) await ctx.addInitScript(() => { Math.random = () => 0.01; });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.clock.install({ time: new Date(`${day}T16:30:00`) });
@@ -99,6 +101,11 @@ try {
     const home = await page.locator('.lt-home').boundingBox();
     await page.mouse.move(home.x + 10, home.y + 10); await page.mouse.down(); await page.clock.runFor(1000); await page.mouse.up();
     assert.equal(await page.locator('.lt-door').count(), 2, 'back at the hub');
+    {
+      const r = (await saved(page)).little.rounds.bakery;
+      assert.equal(r.length, 2, 'the baked round and the one left in the middle are kept');
+      assert.equal(r[1].left, true, 'leaving in the middle is noted');
+    }
     await page.locator('.lt-bookbtn').click();
     assert.equal(await page.locator('.lt-sticker').count(), 6, 'six stickers on the map\'s page');
     assert.equal(await page.locator('.lt-sticker.got').count(), 1);
@@ -179,6 +186,56 @@ try {
     assert.equal(k.little.spent, 0, 'no star used');
     assert.equal(k.little.visits, 2, 'two visits in a row');
     await ctx.close();
+  }
+
+  // a sibling on the fjord: (with every roll low) the customer visits from there, the wished cutter
+  // sparkles right away, the third cookie is for her buddy, and the book gets a fjord page
+  {
+    const s = family({ done: 3 });
+    s.kids.push({ id: 'kid_bo', name: 'Bo', color: '#4dabf7', tasks: defaultTasks(), startDate: addDays(day, -10), seenUnlocks: [], seenMoves: [], owned: [], spent: 0, buddy: { species: 'fox', outfit: { background: 'bg-fjord' } } });
+    const { ctx: c2, page } = await open(s, { lowRolls: true });
+    await page.locator('.v-bakery').click({ force: true });
+    for (let i = 0; i < 20 && !(await page.locator('.little').count()); i += 1) await page.clock.runFor(300);
+    const bake = async (n) => {
+      await page.clock.runFor(2200);
+      const tray = page.locator('.lt-tray .lt-btn');
+      const before = await page.locator('.lt-float').count();
+      await tray.nth(0).click(); // with low rolls the wish is the first cutter and the first frosting
+      await page.clock.runFor(60);
+      if (n === 0) assert.ok(await page.locator('.lt-float').count() > before, 'the wished cutter sparkles');
+      await page.clock.runFor(200);
+      await tray.nth(0).click();
+      await page.locator('.lt-bell').click({ force: true });
+      await page.clock.runFor(8000);
+    };
+    await bake(0);
+    {
+      const k = await saved(page);
+      assert.ok(Object.keys(k.little.stickers).every((a) => a.startsWith('fjord-')), 'a visitor from the fjord');
+      assert.equal(k.little.rounds.bakery[0].ok, true, 'the matched wish counts');
+    }
+    await shot(page, '11-visitor-round-two');
+    await bake(1);
+    await page.clock.runFor(3500);
+    assert.equal(await page.locator('.lt-buddycust').count(), 1, 'the third cookie is for her buddy');
+    assert.equal(await page.locator('.lt-bubble .lt-wishheart').count(), 1, 'with a heart for a wish');
+    await shot(page, '12-buddy-free-cookie');
+    await page.locator('.lt-tray .lt-btn').nth(2).click();
+    await page.locator('.lt-tray .lt-btn').nth(1).click();
+    await page.locator('.lt-bell').click({ force: true });
+    await page.clock.runFor(8000);
+    {
+      const k = await saved(page);
+      assert.equal(k.little.rounds.bakery.length, 2, 'the buddy\'s free cookie isn\'t counted');
+    }
+    await page.clock.runFor(3000);
+    await page.locator('.lt-bookbtn').click();
+    assert.equal(await page.locator('.lt-book[data-map="bg-meadow"]').count(), 1, 'her own page first');
+    await page.locator('.lt-turn.next').click();
+    assert.equal(await page.locator('.lt-book[data-map="bg-fjord"]').count(), 1, 'then the fjord visitors\' page');
+    assert.ok(await page.locator('.lt-sticker.got').count() >= 1);
+    await shot(page, '13-book-visitor-page');
+    await c2.close();
   }
 
   assert.deepEqual(errors, [], 'no page errors');

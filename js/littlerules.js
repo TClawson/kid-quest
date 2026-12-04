@@ -9,7 +9,10 @@
 // on, and kid.little.spent counts the stars used. So a star syncs like everything else, and a
 // chore that's undone takes its star back out of the jar.
 //
-// kid.little: { since: dateKey, spent, stickers: { [critterId]: { gold, hearts } }, puzzles, visits }
+// kid.little: { since: dateKey, spent, stickers: { [critterId]: { gold, hearts } }, puzzles, visits,
+//   rounds: { bakery: [round], puzzle: [round] } }   (the last ROUNDS_KEPT of each, oldest first)
+// A round: { day, ok } where ok is a matched wish (bakery) or a clean puzzle, plus left: true when
+// she held the house button to leave in the middle, and pieces for a puzzle.
 //
 // Every animal the kid meets (baked for or puzzled) goes in the sticker book: six per map, new
 // ones first. Meeting one again fills a heart on its sticker (up to three), and about one animal
@@ -21,6 +24,10 @@ export const JAR_MAX = 10;
 export const VISIT_ROUNDS = 3;
 export const GOLD_CHANCE = 0.1;
 export const MAX_HEARTS = 3;
+// about one round in five, an animal from a sibling's map visits instead (with its own page in the book)
+export const VISITOR_CHANCE = 0.2;
+// the last rounds of each game kept to see how she's doing (the levels plan: 8 of the last 10)
+export const ROUNDS_KEPT = 20;
 
 // Each map's six animals (the photo train's art, critters.js), how they come into the bakery,
 // and its own cutter, frosting and sprinkles. voice: the little call each one makes.
@@ -150,6 +157,45 @@ export function nextAnimal(kid, theme, rnd = Math.random) {
   const fresh = list.filter((a) => !met[a]);
   const from = fresh.length ? fresh : list;
   return from[Math.floor(rnd() * from.length) % from.length];
+}
+
+/** The map of an animal, or null. */
+export function mapOf(id) {
+  for (const [theme, m] of Object.entries(LITTLE_MAPS)) if (m.animals.includes(id)) return theme;
+  return null;
+}
+
+/**
+ * The animal for the next round and the map it comes from: usually one of the kid's own map's,
+ * now and then (VISITOR_CHANCE) one from a sibling's map in `visitors` (map ids). New ones first.
+ */
+export function roundAnimal(kid, theme, visitors = [], rnd = Math.random) {
+  const away = visitors.filter((t) => t !== theme && LITTLE_MAPS[t]);
+  const from = away.length && rnd() < VISITOR_CHANCE ? away[Math.floor(rnd() * away.length) % away.length] : theme;
+  return { id: nextAnimal(kid, from, rnd), theme: from };
+}
+
+/** A clean puzzle: few wrong drops (one per three pieces) and at most one piece placed after its spot glowed. */
+export const cleanPuzzle = ({ pieces, wrong = 0, helped = 0 }) => wrong <= Math.floor(pieces / 3) && helped <= 1;
+
+/** Keeps how a round went (the last ROUNDS_KEPT of each game). */
+export function recordRound(kid, kind, round) {
+  const L = kid.little || (kid.little = newLittle(null));
+  L.rounds = L.rounds || {};
+  const list = [...(L.rounds[kind] || []), round];
+  L.rounds[kind] = list.slice(-ROUNDS_KEPT);
+  return L.rounds[kind];
+}
+
+/** How the last `n` rounds of a game went: { played, ok, left, days } (for the parent's view). */
+export function roundStats(kid, kind, n = 10) {
+  const list = (kid?.little?.rounds?.[kind] || []).slice(-n);
+  return {
+    played: list.length,
+    ok: list.filter((r) => r.ok).length,
+    left: list.filter((r) => r.left).length,
+    days: new Set(list.map((r) => r.day)).size,
+  };
 }
 
 /** Puts an animal in the sticker book (or fills a heart on its sticker). Returns the sticker. */
