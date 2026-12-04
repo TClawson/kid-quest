@@ -282,6 +282,52 @@ export function deepPx(px, shade, t) {
   };
 }
 
+// ---------- a night sky ----------
+
+const STARS = ['#6f7eb6', '#b9c6ee', '#fff6dc']; // faint, clear, bright
+/**
+ * A night sky, for the maps that have a sky behind them (the castle, the Wild West): deep blue,
+ * paler toward the horizon in dithered bands, stars thinning out low down, and a full moon with a
+ * soft ring round it. o: { W, top: its top row, horizon(x): the first row that is not sky in that
+ * column, ramp: colors from high up down to the horizon, seed, moon: { x, y, r }, depth: rows
+ * from the horizon up to the darkest blue }. A star is one bright pixel alone in the dark, so
+ * the village's moving layer can make it flare (ambient.js).
+ */
+export function nightSkyB(px, o) {
+  const { W, top, horizon, ramp, seed = 0, moon = null, depth = 64 } = o;
+  const n = ramp.length - 1;
+  for (let x = 0; x < W; x += 1) {
+    const hz = Math.ceil(horizon(x));
+    for (let y = top; y < hz; y += 1) {
+      const t = clamp((hz - y) / depth, 0, 1); // 0 at the horizon, 1 high up
+      const md = moon ? Math.hypot(x + 0.5 - moon.x, y + 0.5 - moon.y) : Infinity;
+      let v = (1 - t) ** 1.7 * n + (vnoise(x, y, 46, seed + 1) - 0.5) * 0.7;
+      if (moon && md < moon.r + 9) v += (1 - (md - moon.r) / 9) * 2.2; // the moon's ring: the sky a step or two paler
+      v = clamp(v, 0, n);
+      const i = Math.min(n - 1, Math.floor(v));
+      px(x, y, bayer(x, y) < v - i ? ramp[i + 1] : ramp[i]);
+      if (moon && md < moon.r + 5) continue;
+      if (h2(x, y, seed + 31) < 0.013 * (0.25 + 0.75 * t)) { const b = h2(x, y, seed + 32); px(x, y, STARS[b < 0.5 ? 0 : b < 0.86 ? 1 : 2]); }
+    }
+  }
+  if (!moon) return;
+  // the moon: lit from the upper left, a little shade on its lower right, three pale seas
+  const { x: mx, y: my, r } = moon;
+  for (let dy = -r; dy <= r; dy += 1) {
+    for (let dx = -r; dx <= r; dx += 1) {
+      const d = Math.hypot(dx + 0.5, dy + 0.5);
+      if (d > r) continue;
+      const y = Math.floor(my) + dy; const x = Math.floor(mx) + dx;
+      if (y >= Math.ceil(horizon(clamp(x, 0, W - 1)))) continue; // setting behind the hills
+      px(x, y, dx + dy > r * 0.8 ? '#d2d5e8' : dx + dy < -r * 0.7 ? '#fffdf0' : '#f6f1dc');
+    }
+  }
+  for (const [dx, dy] of [[-0.3, -0.35], [0.3, 0.1], [-0.15, 0.45], [-0.1, -0.3]]) {
+    const x = Math.floor(mx + dx * r); const y = Math.floor(my + dy * r);
+    if (y < Math.ceil(horizon(clamp(x, 0, W - 1)))) px(x, y, '#dcdbd6');
+  }
+}
+
 let smokeNote = null;
 /**
  * Runs a village painter with its chimney smoke left out: returns { result, smoke: [{ x, y, small }] },
