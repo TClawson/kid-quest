@@ -9,7 +9,7 @@
 // One canvas pixel per village pixel, painted into one ImageData and shown with a single
 // putImageData. villageprops.js calls paintVolcano() for 'bg-volcano' only.
 
-import { ramp, mix, rng, h2, vnoise, bayer, grid, inEll, pathField, pixelBuffer, clamp, line, bbox, cobble } from './pixelkit.js';
+import { ramp, mix, rng, h2, vnoise, bayer, grid, inEll, pathField, landBuffer, clamp, line, bbox, cobble } from './pixelkit.js';
 import { PB, propB, groundShadow, flowerB, laundryB } from './meadowart.js';
 import { sel, tg } from './castleart.js';
 
@@ -112,7 +112,7 @@ function scatterV(px, L, seed, mask, busy) {
 // ---------- the jungle round the edge ----------
 
 /** A band of jungle canopy round the island: round leafy clumps, lit top-left, with flowers, and a shadow on the ground at its foot. */
-function jungleV(px, L, seed, lavaF) {
+function jungleV(px, L, seed, lavaF, up = 0) {
   const { W, H } = L; const C = 13;
   const cells = new Map();
   const cell = (i, j) => {
@@ -127,7 +127,16 @@ function jungleV(px, L, seed, lavaF) {
   };
   const mask = new Uint8Array(W * H);
   const top = new Map();
-  for (let y = 0; y < H; y += 1) {
+  // (beyond the top edge, rows y < 0, it is all jungle: each clump deeper in shade the further back it is)
+  const deep = new Map();
+  const shade = (c, cy) => {
+    const t = Math.min(4, Math.floor(-cy / 20));
+    if (t <= 0) return c;
+    const k = c + t;
+    if (!deep.has(k)) deep.set(k, mix(c, '#12302c', t * 0.11));
+    return deep.get(k);
+  };
+  for (let y = -up; y < H; y += 1) {
     const band = y < 37 || y > H - 37;
     for (let x = 0; x < W; x += 1) {
       if (!band && x === 37) x = W - 37;
@@ -143,7 +152,7 @@ function jungleV(px, L, seed, lavaF) {
         }
       }
       if (!best) continue;
-      mask[y * W + x] = 1;
+      if (y >= 0) mask[y * W + x] = 1;
       top.set(y * W + x, best);
       const dx = (x + 0.5 - best.cx) / best.r; const dy = (y + 0.5 - best.cy) / best.r;
       const l = -(dx * 0.6 + dy * 0.8);
@@ -153,7 +162,7 @@ function jungleV(px, L, seed, lavaF) {
       if ((x + y * 2) % 5 === 0 && hk > 0.4) i += l > -0.3 ? 1 : -1;
       else if (hk > 0.93) i += 1;
       if (bd > best.r - 1.2) i = l > 0.35 ? 4 : 1;
-      px(x, y, best.P[clamp(i, 1, 7)]);
+      px(x, y, y < 0 ? shade(best.P[clamp(i, 1, 7)], best.cy) : best.P[clamp(i, 1, 7)]);
     }
   }
   // the canopy's shadow on the ground, down and to the right of it
@@ -173,6 +182,15 @@ function jungleV(px, L, seed, lavaF) {
     if (!t || !on(x - 1, y) || !on(x + 1, y) || !on(x, y - 1) || !on(x, y + 1)) continue;
     if ((x + 0.5 - t.cx) + (y + 0.5 - t.cy) > 2) continue;
     px(x - 1, y, c[0]); px(x + 1, y, c[0]); px(x, y - 1, c[1]); px(x, y + 1, c[0]); px(x, y, c[2]); px(x + 1, y + 1, t.P[1]);
+  }
+  // and a few flowers in the jungle beyond the top edge
+  const rnd2 = rng(seed + 19);
+  for (let n = 0; n < up * 0.5; n += 1) {
+    const x = Math.floor(rnd2() * W); const y = -2 - Math.floor(rnd2() * (up - 3)); const c = cols[Math.floor(rnd2() * cols.length)];
+    const t = top.get(y * W + x);
+    if (!t || !top.has(y * W + x - 1) || !top.has(y * W + x + 1) || (x + 0.5 - t.cx) + (y + 0.5 - t.cy) > 2) continue;
+    const q = (k) => shade(k, t.cy);
+    px(x - 1, y, q(c[0])); px(x + 1, y, q(c[0])); px(x, y - 1, q(c[1])); px(x, y + 1, q(c[0])); px(x, y, q(c[2])); px(x + 1, y + 1, q(t.P[1]));
   }
   return mask;
 }
@@ -989,10 +1007,11 @@ export function dragonfruitV(px, X, Y) {
  * and play patches }. lib: { waterDepth, PROPS } from villageprops.js.
  */
 export function paintVolcano(canvas, L, opts = {}, lib = {}) {
+  const up = opts.above || 0; // rows of the land beyond the top edge, painted along with it (pixelkit.js landBuffer)
   canvas.width = L.W;
-  canvas.height = L.H;
+  canvas.height = L.H + up;
   const ctx = canvas.getContext('2d');
-  const out = pixelBuffer(L.W, L.H);
+  const out = landBuffer(L.W, L.H, up);
   const { px } = out;
   const seed = L.seed || 6607;
   const PROPS = lib.PROPS || {};
@@ -1012,7 +1031,8 @@ export function paintVolcano(canvas, L, opts = {}, lib = {}) {
     else courtV(px, a, a.kind, seed + 70 + i);
   });
   L.crossings.forEach((c) => bridgeV(px, c));
-  jungleV(px, L, seed + 100, lavaF);
+  for (let y = -up; y < 0; y += 1) for (let x = 0; x < L.W; x += 1) px(x, y, bayer(x, y) < 0.5 ? '#1c4a3a' : '#16402f'); // the jungle floor beyond the top edge
+  jungleV(px, L, seed + 100, lavaF, up);
 
   const border = (p) => (p.kind === 'tree' || p.kind === 'boulder') && (p.x < 12 || p.x + PROPS[p.kind].w > L.W - 12 || p.y < 14 || p.y + PROPS[p.kind].h > L.H - 8);
   const DRAW = {

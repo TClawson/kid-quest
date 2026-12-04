@@ -242,8 +242,10 @@
 .v-label, .v-garden { transition: opacity 0.2s; }
 .v-label.v-off, .v-garden.v-off { opacity: 0; }
 /* above the village's top edge (the view may go past it on a phone, to show the house's name
-   from under the HUD): the map's own border, carried on upwards (village.js) */
+   from under the HUD): the land beyond it, painted along with the village (village.js) */
 .v-fringe { position: absolute; left: 0; pointer-events: none; image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+/* the land's own small motions, over the land and the strip above it (ambient.js) */
+.v-ambient { position: absolute; left: 0; pointer-events: none; image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
 @media (prefers-reduced-motion: reduce) {
   .village.show-on .v-visitor .v-vbuddy, .village.show-on .v-buddy .v-flip, .village.party .v-buddy .v-flip { animation: none; }
   .village-view:has(> .v-show.map-quake) > :is(.village-world, .v-show) { animation: none; }

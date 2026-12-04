@@ -11,7 +11,7 @@
 // One canvas pixel per village pixel, painted into one ImageData and shown with a single
 // putImageData. villageprops.js calls paintRainbow() for 'bg-rainbow' only.
 
-import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, pathField, pixelBuffer, clamp, line, roundRect } from './pixelkit.js';
+import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, pathField, landBuffer, clamp, line, roundRect } from './pixelkit.js';
 import { propB, groundShadow, laundryB } from './meadowart.js';
 import { sel, tg } from './castleart.js';
 
@@ -39,9 +39,9 @@ const edgeOf = (t, side) => {
 
 // ---------- the meadow ----------
 
-function groundRB(px, L, seed) {
+function groundRB(px, L, seed, top = 0) {
   const { W, H } = L;
-  for (let y = 0; y < H; y += 1) {
+  for (let y = top; y < H; y += 1) {
     for (let x = 0; x < W; x += 1) {
       const t = (bayer(x, y) - 0.5) * 0.18;
       const n = vnoise(x, y, 30, seed) * 0.6 + vnoise(x, y, 9, seed + 1) * 0.4;
@@ -114,7 +114,7 @@ function crownInto(put, cx, cy, r, P, seed) {
 }
 
 /** The candy-tree wall: puffy crowns in rows round the edge, back ones first, stripy trunks under the top row. */
-function wallRB(px, L, seed, skip) {
+function wallRB(px, L, seed, skip, up = 0) {
   const { W, H } = L;
   const trees = [];
   const add = (x, y, r, k) => { if (!skip(x, y + r * 0.5)) trees.push({ x, y, r, k }); };
@@ -133,6 +133,29 @@ function wallRB(px, L, seed, skip) {
     add(W + 8, y + 10, 13, i + 3);
   }
   trees.sort((a, b) => a.y - b.y);
+  if (up) {
+    // beyond the top edge: the candy forest goes on, row behind row, hazier lilac the further back,
+    // and the wall's own top trees are whole (in their own picture, so the village's is as it was)
+    const bb = new Buf(W, up + 28, 0);
+    const trunk = (x, y, r) => { for (let yy = 0; yy < 8; yy += 1) for (let xx = -2; xx <= 1; xx += 1) bb.set(x + xx, y + r - 3 + yy + up, (yy + xx + 8) % 4 < 2 ? (xx < 0 ? '#ffffff' : '#f0e4f4') : (xx < 0 ? '#ff9ab8' : '#e4709a'), tg('trunk', '#c06090')); };
+    const far = [];
+    for (let k = 1; -4 - k * 15 > -up - 16; k += 1) {
+      let j = 0;
+      for (let x = -6 + (k % 2) * 11; x < W + 10; x += 22 + ((j + k) % 3) * 3, j += 1) far.push({ x: x + Math.round((h2(j, k, seed + 5) - 0.5) * 6), y: -4 - k * 15 + Math.round((h2(k, j, seed + 6) - 0.5) * 6), r: 13 + ((j + k) % 3), q: (j * 3 + k) % 4, k, n: 500 + k * 40 + j });
+    }
+    far.sort((a, c) => a.y - c.y).forEach((t) => {
+      const P = TREE[t.q].map((c) => mix(c, '#9a88dc', Math.min(0.45, 0.06 + t.k * 0.08)));
+      trunk(t.x, t.y, t.r);
+      crownInto((x, y, c) => bb.set(x, y + up, c, tg('floss', P[2])), t.x, t.y, t.r, P, seed + t.n);
+    });
+    trees.forEach((t, n) => {
+      if (t.y - t.r > 2 || t.y > 40) return;
+      trunk(t.x, t.y, t.r);
+      crownInto((x, y, c) => bb.set(x, y + up, c, tg('floss', TREE[t.k % 4][2])), t.x, t.y, t.r, TREE[(t.k + n) % 4], seed + n);
+    });
+    bb.outline((t, side) => (side === 'bottom' || side === 'right' ? mix(TREE[0][1], INK, 0.35) : null));
+    bb.each((x, y) => { const c = bb.get(x, y); if (c && y < up) px(x, y - up, c); });
+  }
   const b = new Buf(W, H + 20, 0);
   trees.forEach((t, n) => {
     // its shadow on the meadow, then a stripy trunk peeking out under the crown, then the crown
@@ -845,10 +868,11 @@ export function starnetRB(px, X, Y) {
 // ---------- the whole village ----------
 
 export function paintRainbow(canvas, L, opts = {}, lib = {}) {
+  const up = opts.above || 0; // rows of the land beyond the top edge, painted along with it (pixelkit.js landBuffer)
   canvas.width = L.W;
-  canvas.height = L.H;
+  canvas.height = L.H + up;
   const ctx = canvas.getContext('2d');
-  const out = pixelBuffer(L.W, L.H);
+  const out = landBuffer(L.W, L.H, up);
   const { px } = out;
   const seed = L.seed || 8807;
   const PROPS = lib.PROPS || {};
@@ -858,7 +882,7 @@ export function paintRainbow(canvas, L, opts = {}, lib = {}) {
   const inArea = (x, y, pad) => areas.some((a) => x > a.x - pad && x < a.x + a.w + pad && y > a.y - pad && y < a.y + a.h + pad);
   const inLandmark = (x, y) => lm && lm.w && x > lm.x - 4 && x < lm.x + lm.w + 4 && y > lm.y + lm.h * 0.6 && y < lm.y + lm.h;
 
-  groundRB(px, L, seed);
+  groundRB(px, L, seed, -up);
   const busy = (x, y) => L.blocked(x, y, 4) || L.onPath(x, y, 9) || L.inWater(x, y, 8) || inArea(x, y, 8) || inLandmark(x, y);
   scatterRB(px, L, seed + 1, busy);
   pathsRB(px, L, seed + 2);
@@ -872,7 +896,7 @@ export function paintRainbow(canvas, L, opts = {}, lib = {}) {
     else sugarFieldRB(px, a, a.kind, seed + 70 + i);
   });
   L.crossings.forEach((c) => bridgeRB(px, c));
-  wallRB(px, L, seed + 100, (x, y) => riverF(x, y).d < 18);
+  wallRB(px, L, seed + 100, (x, y) => riverF(x, y).d < 18, up);
 
   // the border trees are the candy wall itself: only the trees inside it are drawn
   const border = (p) => p.kind === 'candytree' && (p.x < 20 || p.x + PROPS.candytree.w > L.W - 20 || p.y < 20 || p.y + PROPS.candytree.h > L.H - 14);

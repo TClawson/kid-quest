@@ -256,6 +256,53 @@ export function pixelBuffer(W, H) {
 }
 
 /**
+ * A village painter's picture: W x (H + above), with px() in the village's own coordinates. Row 0
+ * is still the village's top edge; the `above` rows over it (y < 0) are the land beyond the top,
+ * painted in the same go so nothing is cut off at the edge (village.js shows them where the view
+ * goes past the top). With above 0 it is a plain pixelBuffer.
+ */
+export function landBuffer(W, H, above = 0) {
+  const out = pixelBuffer(W, H + above);
+  if (!above) return out;
+  // (data is the village's own rows, so a painter that reads its pixels back finds them where it put them)
+  return { ...out, px: (x, y, c, w, h) => out.px(x, Math.round(y) + above, c, w, h), data: out.data.subarray(above * W * 4) };
+}
+
+/**
+ * A px() that paints deeper in shade: every solid color it is given goes a share `t` of the way to
+ * `shade` first (the rows of forest beyond a village's top edge, darker row by row).
+ */
+export function deepPx(px, shade, t) {
+  const memo = new Map();
+  return (x, y, c, w, h) => {
+    if (!c) return;
+    let d = memo.get(c);
+    if (!d) { d = c.length === 7 && c[0] === '#' ? mix(c, shade, t) : c; memo.set(c, d); }
+    px(x, y, d, w, h);
+  };
+}
+
+let smokeNote = null;
+/**
+ * Runs a village painter with its chimney smoke left out: returns { result, smoke: [{ x, y, small }] },
+ * where each curl would have risen from, for the village on the screen to puff for real
+ * (ambient.js). With no one listening a painter paints its still curl, as the previews and the
+ * games' backdrops want.
+ */
+export function liveSmoke(paint) {
+  const smoke = [];
+  const was = smokeNote;
+  smokeNote = smoke;
+  try { return { result: paint(), smoke }; } finally { smokeNote = was; }
+}
+/** For a painter: is live smoke wanted instead of a painted curl at this chimney top? Notes the spot if so. */
+export function smokeAt(x, y, o = {}) {
+  if (!smokeNote) return false;
+  smokeNote.push({ x: Math.round(x), y: Math.round(y), small: Boolean(o.small) });
+  return true;
+}
+
+/**
  * Has a kept picture been wiped? Chrome on the family's Android tablet can drop a canvas kept on
  * the GPU when memory runs short (2026-11-28: at night, with the village's night colors baked,
  * every kept animal picture went blank in the photo train and Little Bakery while freshly drawn

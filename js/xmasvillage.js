@@ -1,14 +1,16 @@
 // December and the night in a live village (village.js calls these): the glue between the art
 // (xmaslights.js, adventart.js, nightfx.js, santaart.js) and the village's world.
 //
-//   dressLand(L, kept, o)   the land to show (night colors when it is dark), and mount() to put up
-//                           the December things and the night's twinkles once the land is in
+//   dressLand(L, kept, o)   the land to show (night colors when it is dark) with the strip beyond its
+//                           top edge, and mount() to put up the December things and the night's
+//                           twinkles once the land is in
 //
 // kept is village.js's land cache: { canvas (the land as shown by day), base (its paint before the
-// season's tint), probe (nightProbe of that paint) }; the scene is kept there too.
+// season's tint), beyond (the land past its top edge, as shown by day), probe (nightProbe of that
+// paint) }; the scene is kept there too.
 
 import { xmasOn, xmasScene, xmasLayer, xmasLights, xmasTreeArt, lanternArt } from './xmaslights.js';
-import { shownNight, nightLand, landLights, nightFrames, nightFilter, folkFilters, lightAt } from './nightfx.js';
+import { shownNight, nightLand, nightBeyond, landLights, nightFrames, nightFilter, folkFilters, lightAt } from './nightfx.js';
 import { adventSpot, adventHouseArt, adventLights, adventWallArt } from './adventart.js';
 import { mountSanta, mailboxArt, PRESENT_SIDE } from './santaart.js';
 
@@ -21,7 +23,7 @@ const TWINKLE_MS = 420;
 export function dressLand(L, kept, o = {}) {
   const xm = xmasOn(o.today);
   const night = shownNight(o.now || new Date());
-  const none = { land: kept.canvas, night: false, xmas: false, blocks: [], mount: () => null };
+  const none = { land: kept.canvas, beyond: kept.beyond, night: false, xmas: false, blocks: [], mount: () => null };
   if ((!xm && !night) || !kept.probe) return none;
   const advent = xm ? (kept.advent !== undefined ? kept.advent : (kept.advent = adventSpot(L))) : null;
   const scene = xm ? (kept.scene || (kept.scene = xmasScene(L, kept.probe, kept.base, advent ? [advent.box] : []))) : null;
@@ -35,7 +37,7 @@ export function dressLand(L, kept, o = {}) {
   if (scene?.tree) blocks.push([scene.tree.x - 9, scene.tree.y - 9, 18, 10]);
   for (const l of scene?.lanterns || []) blocks.push([l.x - 3, l.y - 4, 6, 5]);
   if (advent) blocks.push([advent.x - advent.w / 2 + 4, advent.y - 30, advent.w - 8, 30]);
-  return { land, night, xmas: xm, scene, advent, blocks, mount: (section, world, m = {}) => mountDecor(section, world, L, { ...o, ...m, kept, scene, advent, night, xm, lights }) };
+  return { land, beyond: night && kept.beyond ? nightBeyond(kept.beyond, L) : kept.beyond, night, xmas: xm, scene, advent, blocks, mount: (section, world, m = {}) => mountDecor(section, world, L, { ...o, ...m, kept, scene, advent, night, xm, lights }) };
 }
 
 function mountDecor(section, world, L, o) {

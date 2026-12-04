@@ -10,7 +10,7 @@
 // Everything is one canvas pixel per village pixel, painted into one ImageData and shown with a
 // single putImageData. villageprops.js calls paintWest() for the west map.
 
-import { mix, rng, h2, vnoise, bayer, Buf, inEll, pixelBuffer, clamp, oval, grow, inRound, pathField } from './pixelkit.js';
+import { mix, rng, h2, vnoise, bayer, Buf, inEll, landBuffer, clamp, oval, grow, inRound, pathField, smokeAt } from './pixelkit.js';
 
 // ---------- the palette ----------
 
@@ -205,14 +205,26 @@ function plazaF(px, cx, cy, r, seed) {
 
 // ---------- the far country along the top: sky, snow peaks, a red rim of mesas ----------
 
-function farF(px, L, seed) {
+const ridged = (x, sc, s) => 1 - Math.abs(2 * vnoise(x, 0, sc, s) - 1);
+const peaksF = (seed) => (x) => 27 - 19 * ridged(x, 60, seed) ** 1.25 - 6 * ridged(x + 40, 22, seed + 1) - 1.5 * ridged(x, 7, seed + 2); // the snow peaks' crest
+const FAR_EDGE = 43; // where the plain meets the far ranges
+/**
+ * What stands behind the town at (x, y), rows above the top edge below zero: 1 the sky, 2 the far
+ * ranges (snow peaks, foothills, the red rim), 0 the plain itself. The seasons ask (seasonfx.js):
+ * no snow settles on the sky.
+ */
+export function skyOfWest(L) {
+  const far = peaksF((L.seed || 1849) + 90);
+  const crest = Float32Array.from({ length: L.W }, (_, x) => far(x));
+  return (x, y) => (y < crest[x] ? 1 : y < FAR_EDGE ? 2 : 0);
+}
+function farF(px, L, seed, up = 0) {
   const { W } = L;
-  const ridged = (x, sc, s) => 1 - Math.abs(2 * vnoise(x, 0, sc, s) - 1);
   // the crest of each range, top to bottom of the picture: far snow peaks, mauve foothills, the red rim
-  const far = (x) => 27 - 19 * ridged(x, 60, seed) ** 1.25 - 6 * ridged(x + 40, 22, seed + 1) - 1.5 * ridged(x, 7, seed + 2);
+  const far = peaksF(seed);
   const hill = (x) => 31 - 4 * vnoise(x, 3, 50, seed + 3) - 3 * ridged(x, 19, seed + 4) - vnoise(x, 5, 6, seed + 17);
   // the rim: separate mesas and buttes standing on the plain's far edge (HZ), each a cliff over a talus apron
-  const HZ = 43; const CL = 6;
+  const HZ = FAR_EDGE; const CL = 6;
   const top = new Array(W + 40); const apron = new Array(W + 40);
   for (let i = 0; i < W + 40; i += 1) {
     const x = i - 20;
@@ -288,6 +300,19 @@ function farF(px, L, seed) {
         px(x, y, SKY[Math.max(0, i)]);
       }
     }
+  }
+  // beyond the top edge: the big sky, bluer the higher it goes, with fair-weather clouds and two hawks circling
+  if (up) {
+    const HI = ['#84c0e8', '#74b4e4', '#65a7de', '#5899d6', '#4d8ccc'];
+    for (let y = -up; y < 0; y += 1) for (let x = 0; x < W; x += 1) px(x, y, HI[clamp(Math.floor((-y / up) * 4.3 + (bayer(x, y) - 0.5) * 0.9), 0, 4)]);
+    for (const [cx, cy, w] of [[118, -20, 34], [262, -46, 46], [386, -28, 26], [36, -58, 30], [340, -80, 38], [176, -78, 22]]) {
+      for (let x = -w / 2; x < w / 2; x += 1) {
+        const u = (x + w / 2) / w;
+        const hgt = Math.max(0, Math.round((w / 6) * Math.max(Math.sin(u * Math.PI) * 0.75, 0.9 * Math.exp(-(((u - 0.36) / 0.16) ** 2)), 0.7 * Math.exp(-(((u - 0.68) / 0.13) ** 2))) - 0.2));
+        for (let k = 0; k < hgt; k += 1) px(cx + x, cy - k, k === 0 ? '#cfe2f4' : k === 1 && hgt > 3 ? '#e8f2fb' : '#ffffff');
+      }
+    }
+    for (const [hx, hy] of [[214, -24], [228, -31]]) { px(hx, hy, '#4a3a4e', 3, 1); px(hx + 3, hy + 1, '#4a3a4e'); px(hx + 4, hy, '#4a3a4e', 3, 1); px(hx - 1, hy - 1, '#4a3a4e'); px(hx + 7, hy - 1, '#4a3a4e'); }
   }
   // small clouds, flat underneath
   for (const [cx, cy, w] of [[66, 7, 24], [292, 10, 30], [404, 5, 20]]) {
@@ -871,8 +896,8 @@ function ranchF(px, X, Y, w, h, o) {
     b.rect(cx, cy + 6, 7, 1, WD[6], 'wood'); b.rect(cx, cy + 7, 7, 1, WD[2], 'wood'); b.rect(cx + 6, cy + 4, 1, 6, WD[1], 'wood'); b.rect(cx, cy + 8, 1, 2, WD[1], 'wood');
     b.rect(cx - 1, cy + 10, 9, 1, WD[1], 'wood'); b.set(cx - 2, cy + 9, WD[1], 'wood'); b.set(cx + 8, cy + 9, WD[1], 'wood');
   });
-  // smoke from the chimney
-  for (const [dx, dy, r] of [[0, -9, 2], [3, -14, 2], [1, -19, 1], [4, -23, 1]]) for (let y = -r; y <= r; y += 1) for (let x = -r; x <= r; x += 1) if (x * x + y * y <= r * r + 0.5) px(X + w - 18 + dx + x, Y + dy + y, x + y < 0 ? 'rgba(255,255,255,0.8)' : 'rgba(236,226,220,0.7)');
+  // smoke from the chimney (the village on the screen puffs its own: ambient.js)
+  if (!smokeAt(X + w - 17, Y - 6, { small: true })) for (const [dx, dy, r] of [[0, -9, 2], [3, -14, 2], [1, -19, 1], [4, -23, 1]]) for (let y = -r; y <= r; y += 1) for (let x = -r; x <= r; x += 1) if (x * x + y * y <= r * r + 0.5) px(X + w - 18 + dx + x, Y + dy + y, x + y < 0 ? 'rgba(255,255,255,0.8)' : 'rgba(236,226,220,0.7)');
 }
 
 /** A false-fronted building: a tall square face with a sign, a porch roof, a boardwalk. */
@@ -1527,10 +1552,11 @@ export function vultureF(px, X, Y) {
 // ---------- the painter ----------
 
 export function paintWest(canvas, L, opts = {}, lib = {}) {
+  const up = opts.above || 0; // rows of the land beyond the top edge, painted along with it (pixelkit.js landBuffer)
   canvas.width = L.W;
-  canvas.height = L.H;
+  canvas.height = L.H + up;
   const ctx = canvas.getContext('2d');
-  const out = pixelBuffer(L.W, L.H);
+  const out = landBuffer(L.W, L.H, up);
   const { px } = out;
   const seed = L.seed || 1849;
   const { W, H } = L;
@@ -1546,7 +1572,7 @@ export function paintWest(canvas, L, opts = {}, lib = {}) {
   const spots = [...L.slots.morning, ...L.slots.afternoon, L.shop, L.chest, L.start, L.coach].filter(Boolean);
 
   groundF(px, L, seed);
-  farF(px, L, seed + 90);
+  farF(px, L, seed + 90, up);
   const free = (x, y, pad = 4) => x > 4 && y > 50 && x < W - 4 && y < H - 4 && !inGorge(x, y, 6 + pad) && !inMesa(x, y, pad) && !L.blockedHard(x, y, pad) && !L.onPath(x, y, pad + 6) &&
     !inArea(x, y, pad + 4) && !onRail(x, y, pad) && !spots.some((s) => Math.hypot(s.x - x, s.y - 4 - y) < 7 + pad);
   plantsF(px, L, seed + 1, free);

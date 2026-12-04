@@ -1,0 +1,100 @@
+// Browser test: the Forest Village's own critters (js/meadowlife.js).
+//   - the village has them: butterflies from the start, and when their time comes a duck family on
+//     the river, songbirds on the grass and a deer at the edge of the view
+//   - they are really drawn (the life canvas has their pixels where they say they are)
+//   - a tap on the mother duck makes her quack
+//   - by night and in winter there are no butterflies; the canvas never has a CSS filter
+// Run: node test/smoke/meadowlife.mjs
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { serve } from '../helpers/serve.mjs';
+import { emptyState, defaultTasks, fallbackHash, addDays } from '../../js/logic.js';
+import { closePops } from '../helpers/open-kid.mjs';
+
+const site = await serve('.');
+const browser = await chromium.launch();
+const errors = [];
+
+async function village(o = {}) {
+  const day = o.day || '2026-07-15';
+  const s = emptyState();
+  s.settings.pinHash = fallbackHash('kidquest:1234');
+  s.settings.sound = false;
+  s.kids.push({ id: 'kid_ava', name: 'Ava', color: '#ff6b6b', tasks: defaultTasks(), startDate: addDays(day, -30), seenUnlocks: [], seenMoves: [], spent: 0, buddy: { species: 'fox', outfit: { background: 'bg-meadow' } } });
+  const ctx = await browser.newContext({ viewport: { width: 800, height: 1280 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.clock.install({ time: new Date(`${day}T10:15:00`) });
+  await page.goto(`${site.url}manifest.webmanifest`);
+  await page.evaluate(([st, n]) => { localStorage.clear(); localStorage.setItem('kidquest.v1', JSON.stringify(st)); localStorage.setItem('kidquest.night', n); }, [s, o.night ? 'night' : 'day']);
+  await page.goto(site.url);
+  await page.waitForSelector('section.village');
+  await page.clock.runFor(1200);
+  await closePops(page);
+  await page.clock.runFor(400);
+  return { page, ctx };
+}
+const about = (page) => page.evaluate(() => document.querySelector('section.village').mapLife?.about?.() ?? null);
+/** How many pixels the life canvas has drawn in a box of the map. */
+const drawn = (page, box) => page.evaluate(({ x, y, w, h }) => {
+  const c = document.querySelector('section.village .v-life');
+  const d = c.getContext('2d').getImageData(Math.round(x), Math.round(y), w, h).data;
+  let n = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i]) n += 1;
+  return n;
+}, box);
+
+try {
+  // a summer morning
+  {
+    const { page, ctx } = await village();
+    const a = await about(page);
+    assert.ok(a, 'the Forest Village has its own life');
+    assert.equal(a.flies.length, 3, 'three butterflies');
+    assert.equal(a.ducks, null, 'the ducks take their time');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('section.village .v-life')).filter), 'none');
+    // everyone comes now
+    await page.evaluate(() => document.querySelector('section.village').mapLife.hurry());
+    await page.clock.runFor(6000);
+    const b = await about(page);
+    assert.ok(b.ducks, 'the duck family has set out');
+    assert.ok(b.birds.length >= 1, 'a songbird has come down');
+    assert.ok(b.deer, 'and a deer');
+    // the ducks come in from off the map: a little later they are on the river, and the deer has reached its grass
+    await page.clock.runFor(14000);
+    const c = await about(page);
+    assert.notEqual(c.ducks.x, b.ducks.x, 'the ducks paddle on');
+    assert.ok(await drawn(page, { x: Math.max(0, c.ducks.x - 30), y: c.ducks.y - 12, w: 80, h: 24 }) > 20, 'the duck family is drawn on the river');
+    assert.ok(c.deer, 'the deer is still about');
+    assert.ok(await drawn(page, { x: Math.max(0, c.deer.x), y: c.deer.y, w: c.deer.w, h: c.deer.h }) > 40, 'the deer is drawn where it stands');
+    // a tap on the mother duck: she quacks (and the buddy stays put, the tap was hers)
+    const quacked = await page.evaluate(() => {
+      const sec = document.querySelector('section.village');
+      const d = sec.mapLife.about().ducks;
+      return sec.mapLife.poke(d.x + 6, d.y + 3) === true && sec.mapLife.about().ducks.quack > 0;
+    });
+    assert.ok(quacked, 'a tapped duck quacks');
+    await ctx.close();
+  }
+  // by night the butterflies sleep; in winter there are none
+  {
+    const { page, ctx } = await village({ night: true });
+    assert.ok(await page.evaluate(() => document.querySelector('section.village').classList.contains('night')), 'it is night');
+    assert.equal((await about(page)).flies.length, 0, 'no butterflies by night');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('section.village .v-life')).filter), 'none', 'never a CSS filter on a canvas');
+    await ctx.close();
+  }
+  {
+    const { page, ctx } = await village({ day: '2027-01-20' });
+    assert.equal((await about(page)).flies.length, 0, 'no butterflies in the snow');
+    await page.evaluate(() => document.querySelector('section.village').mapLife.hurry());
+    await page.clock.runFor(6000);
+    assert.ok((await about(page)).deer, 'the deer still comes in winter');
+    await ctx.close();
+  }
+  assert.deepEqual(errors, []);
+  console.log('meadow life test passed');
+} finally {
+  await browser.close();
+  site.close();
+}

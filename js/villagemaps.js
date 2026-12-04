@@ -730,6 +730,35 @@ function borderProps(spec, H) {
   return out.filter((q) => !wet(q) && !atFalls(q));
 }
 
+/** Rows of land beyond a village's top edge that its painter paints along with it (village.js shows them where the view goes past the top). */
+export const BEYOND = 96;
+
+/**
+ * More of the top border for the land beyond the top edge: row behind row of the border's own
+ * kinds (y < 0), every other row shifted half a step across and each one nudged a little, so the
+ * rows read as a forest going on and not as a grid. Each has row: 1 for the first row behind
+ * the border, 2 the next... (the painters shade the deeper rows darker).
+ */
+function beyondProps(spec) {
+  const b = spec.border;
+  if (!b || (b.sides && !b.sides.includes('top'))) return [];
+  const kinds = b.kinds;
+  const out = [];
+  const nudge = (i, r, s) => Math.round((((Math.imul(i + 3, 374761393) ^ Math.imul(r + s, 668265263)) >>> 8) % 1000) / 1000 * 6 - 3);
+  for (let r = 1; r < 12; r += 1) {
+    let any = false; let i = 0;
+    for (let x = -14 - (r % 2 ? 11 : 0); x < W; i += 1) {
+      const kk = kinds[(i + r) % kinds.length]; const s = PROPS[kk.kind];
+      const rise = Math.round(Math.min(s.base, s.h * 0.75) * 0.58);
+      const y = Math.round(22 - Math.min(s.base, s.h * 0.75) + (i % 2 ? 5 : 0)) - r * rise + nudge(i, r, 1);
+      if (y + s.h > -BEYOND - 2) { out.push({ ...kk, x: x + nudge(i, r, 7), y, row: r }); any = true; }
+      x += Math.round(s.w * 0.8);
+    }
+    if (!any) break;
+  }
+  return out;
+}
+
 const inRect = (x, y, [rx, ry, rw, rh], pad = 0) => x > rx - pad && x < rx + rw + pad && y > ry - pad && y < ry + rh + pad;
 function segDist(x, y, [x0, y0], [x1, y1]) {
   const dx = x1 - x0; const dy = y1 - y0; const l = dx * dx + dy * dy || 1;
@@ -840,6 +869,8 @@ export function villageLayout(theme) {
     plazas: spec.plazas,
     plazaStyle: spec.plazaStyle,
     props,
+    border: spec.border || null,
+    beyond: beyondProps(spec), // more of the top border, for the land beyond the top edge
     pond: spec.pond || {},
     clearing: spec.clearing,
     shop: spec.shop,

@@ -152,6 +152,7 @@ export const MAP_THEMES = {
     fence: '#8b5a2b',
     goal: temple({ hi: '#ced4da', roof: '#e9ecef', lo: '#adb5bd', crest: '#fcc419', col: '#f1f3f5', colLo: '#ced4da', step1: '#dee2e6', step2: '#ced4da' }),
     sparkle: { colors: ['#ff8fa3', '#ffd43b', '#ffffff', '#b197fc'], every: 180, flowers: true },
+    life: 'meadow',
   },
 
   'bg-sunset': {

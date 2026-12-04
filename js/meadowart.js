@@ -8,7 +8,7 @@
 // a single putImageData. villageprops.js calls paintMeadow() for the meadow; every other map
 // keeps its own painter.
 
-import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, stones, pathField, pixelBuffer, oval, grow, bbox } from './pixelkit.js';
+import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, stones, pathField, landBuffer, deepPx, oval, grow, bbox, smokeAt } from './pixelkit.js';
 import { bigTree, bush } from './villageart.js';
 
 export const PB = {
@@ -554,6 +554,7 @@ function stoneRow(b, x0, y0, w, h, rnd, tag = 'stone') {
 
 /** A curl of chimney smoke: round puffs, no outline, a cool shade on the bottom-right. */
 export function smokeB(px, x, y) {
+  if (smokeAt(x, y)) return; // the village on the screen puffs its own (ambient.js)
   const puffs = [[3.5, 26, 2.2], [6, 20, 3], [4, 13, 3.3], [8, 6.5, 2.7], [12, 1.8, 1.8]];
   const b = new Buf(18, 30, 3);
   puffs.forEach(([cx, cy, rr]) => b.fill(-2, -2, 22, 34, (xx, yy) => (inEll(xx, yy, cx, cy, rr, rr * 0.9) ? ((xx + 0.5 - cx) + (yy + 0.5 - cy) > rr * 0.5 ? '#d6d0e4' : (xx + 0.5 - cx) + (yy + 0.5 - cy) < -rr * 0.6 ? '#ffffff' : '#f2eef6') : null)));
@@ -1220,10 +1221,11 @@ export function bushB(px, x, y, berries) {
  * villageprops.js (passed in so the two files don't import each other).
  */
 export function paintMeadow(canvas, L, opts = {}, lib = {}) {
+  const up = opts.above || 0; // rows of the land beyond the top edge, painted along with it (pixelkit.js landBuffer)
   canvas.width = L.W;
-  canvas.height = L.H;
+  canvas.height = L.H + up;
   const ctx = canvas.getContext('2d');
-  const out = pixelBuffer(L.W, L.H);
+  const out = landBuffer(L.W, L.H, up);
   const { px } = out;
   const seed = L.seed || 1234;
   const PROPS = lib.PROPS || {};
@@ -1238,6 +1240,8 @@ export function paintMeadow(canvas, L, opts = {}, lib = {}) {
     return null;
   };
   grassB(px, L.W, L.H, seed, { edge, flowers: 1.3 });
+  // beyond the top edge: the forest floor, in deep shade
+  for (let y = -up; y < 0; y += 1) for (let x = 0; x < L.W; x += 1) px(x, y, bayer(x, y) < vnoise(x, y, 7, seed + 9) * 0.5 ? G[1] : G[0]);
 
   const F = pathsB(px, L.paths, seed + 2, { printLine: 0, printAt: 0.36 });
   L.plazas.forEach(([x, y, r], i) => plazaB(px, x, y, r, seed + 40 + i, (xx, yy) => F(xx, yy).d < 8));
@@ -1274,6 +1278,8 @@ export function paintMeadow(canvas, L, opts = {}, lib = {}) {
     { y: home.y + home.h, draw: () => cottageB(px, home.x, home.y, home.w, home.h, { home: true, door: opts.homeRoof || '#e03131', seed: 7, cat: 'left', boxes: ['rose', 'yellow'], holly: [[2, 25, 'pink'], [7, 19, 'rose'], [11, 15, 'white']], bird: true, patchRight: true }) },
     ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => cottageB(px, hs.x, hs.y, hs.w, hs.h, { door: hs.roof, roof: hs.roof, sign: hs.sign, ...houseLook[i % houseLook.length] }) })),
     ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => draw(p) })),
+    // beyond the top edge the forest goes on, row behind row, each one deeper in shade
+    ...(up ? L.beyond : []).map((p) => ({ y: p.y + 36, draw: () => treeB(deepPx(px, '#1c4640', Math.min(0.42, 0.06 + p.row * 0.09)), p, L) })),
   ].sort((a, b) => a.y - b.y);
   things.forEach((t) => t.draw());
   out.put(ctx);

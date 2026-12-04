@@ -8,7 +8,7 @@
 // a single putImageData. villageprops.js calls paintSunset() for the sunset map; every other
 // map keeps its own painter.
 
-import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, pixelBuffer, clamp, oval, grow, inRound } from './pixelkit.js';
+import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, landBuffer, deepPx, clamp, oval, grow, inRound } from './pixelkit.js';
 import { PB, propB, groundShadow, laundryB, stoneB, selective } from './meadowart.js';
 
 // ---------- the palette ----------
@@ -35,9 +35,9 @@ const SD = SB.sand; const WT = SB.wet; const AQ = SB.lagoon; const SEA = SB.sea;
  * Peachy sand: big soft patches blended by ordered dithering, wind ripples in fields, grains,
  * and a band of dune grass along the edges where the palms stand.
  */
-function sandB(px, L, seed) {
+function sandB(px, L, seed, top = 0) {
   const { W, H } = L;
-  for (let y = 0; y < H; y += 1) {
+  for (let y = top; y < H; y += 1) {
     for (let x = 0; x < W; x += 1) {
       const n = vnoise(x, y, 30, seed) * 0.7 + vnoise(x, y, 9, seed + 1) * 0.3;
       const t = (bayer(x, y) - 0.5) * 0.16;
@@ -55,7 +55,7 @@ function sandB(px, L, seed) {
       const g = h2(x, y, seed + 3);
       if (g < 0.018) c = '#dcb084'; else if (g > 0.99) c = '#fff8e8';
       // the edges, under the palms: a little darker
-      const e = Math.min(x, y, W - 1 - x);
+      const e = Math.min(x, y < 0 ? 3 + vnoise(x, y, 26, seed + 11) * 16 : y, W - 1 - x); // (beyond the top edge it is all palm grove: shade in patches)
       if (e < 18) { const d = e + (vnoise(x, y, 9, seed + 9) - 0.5) * 7; if (d < 14 && bayer(x, y) < (14 - d) / 10) c = d < 6 ? '#d8ac84' : '#e2b88c'; }
       px(x, y, c);
     }
@@ -69,11 +69,11 @@ function sandB(px, L, seed) {
  * a deeper channel, light rippling on the bottom, and sparkles. depth(wa, x, y) is how far
  * into the water a point is (the same banks the buddy walks round).
  */
-function lagoonB(px, L, wa, depth, seed, dry) {
+function lagoonB(px, L, wa, depth, seed, dry, top = 0) {
   const half = wa.w / 2;
   const xs = wa.pts.map((p) => p[0]);
   const x0 = Math.max(0, Math.floor(Math.min(...xs) - half - 10)); const x1 = Math.min(L.W, Math.ceil(Math.max(...xs) + half + 10));
-  for (let y = 0; y < L.H; y += 1) {
+  for (let y = top; y < L.H; y += 1) {
     for (let x = x0; x < x1; x += 1) {
       const d = depth(wa, x, y);
       if (d < -7 || dry(x, y)) continue;
@@ -94,7 +94,7 @@ function lagoonB(px, L, wa, depth, seed, dry) {
     }
   }
   // sparkles on the open water
-  for (let y = 0; y < L.H; y += 1) {
+  for (let y = top; y < L.H; y += 1) {
     for (let x = x0; x < x1; x += 1) {
       if (h2(x, y, seed + 3) < 0.994) continue;
       if (depth(wa, x, y) < 4 || depth(wa, x + 4, y) < 4 || dry(x, y)) continue;
@@ -925,17 +925,21 @@ function scatterB(px, L, areas, seed) {
  * (passed in so the two files don't import each other).
  */
 export function paintSunset(canvas, L, opts = {}, lib = {}) {
+  const up = opts.above || 0; // rows of the land beyond the top edge, painted along with it (pixelkit.js landBuffer)
   canvas.width = L.W;
-  canvas.height = L.H;
+  canvas.height = L.H + up;
   const ctx = canvas.getContext('2d');
-  const out = pixelBuffer(L.W, L.H);
+  const out = landBuffer(L.W, L.H, up);
   const { px } = out;
   const seed = L.seed || 2201;
   const PROPS = lib.PROPS || {};
   const depth = lib.waterDepth;
 
-  sandB(px, L, seed);
+  sandB(px, L, seed, -up);
   const lagoon = L.water.find((wa) => wa.kind !== 'sea'); const sea = L.water.find((wa) => wa.kind === 'sea');
+  // beyond the top edge the lagoon's stream winds on up through the palms
+  const upstream = lagoon && up ? { ...lagoon, pts: [[250, -150], [226, -76], ...lagoon.pts] } : null;
+  if (upstream) lagoonB(px, { W: L.W, H: 0 }, upstream, depth, seed + 60, () => false, -up);
   if (lagoon) lagoonB(px, L, lagoon, depth, seed + 60, (x, y) => (sea ? depth(sea, x, y) > 0 : false));
   if (sea) seaB(px, L, sea, depth, seed + 61, (x, y) => (lagoon ? depth(lagoon, x, y) : -1));
   boardwalkB(px, L.paths, seed + 2);
@@ -961,6 +965,9 @@ export function paintSunset(canvas, L, opts = {}, lib = {}) {
     { y: home.y + home.h, draw: () => hutB(px, home.x, home.y, home.w, home.h, { home: true, door: opts.homeRoof || '#e03131', shutter: opts.homeRoof || '#e03131', seed: 11 }) },
     ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => hutB(px, hs.x, hs.y, hs.w, hs.h, { door: hs.sign ? '#7a5ae0' : '#2f9e8e', sign: hs.sign, ...looks[i % looks.length] }) })),
     ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => draw(p) })),
+    // beyond the top edge: the palm grove goes on (none in the stream), a little deeper in shade row by row
+    ...(up ? L.beyond : []).filter((p) => depth(upstream, p.x + 18, p.y + 42) < -9 && h2(p.x, p.y, 3) < 0.82)
+      .map((p) => ({ y: p.y + 42, draw: () => palmB(deepPx(px, '#4a5a4c', Math.min(0.3, p.row * 0.07)), p) })),
   ].sort((a, b) => a.y - b.y);
   things.forEach((t) => t.draw());
   out.put(ctx);
