@@ -15,7 +15,7 @@
 // ones first. Meeting one again fills a heart on its sticker (up to three), and about one animal
 // in ten comes glowing and leaves a gold sticker.
 
-import { questTasks, tasksForDay } from './logic.js';
+import { questTasks, tasksForDay, isVacation } from './logic.js';
 
 export const JAR_MAX = 10;
 export const VISIT_ROUNDS = 3;
@@ -124,14 +124,18 @@ export function jarStars(state, kid, today) {
   return Math.max(0, Math.min(JAR_MAX, starsEarned(state, kid, today) - (kid.little.spent || 0)));
 }
 
+/** On a family vacation day (logic.js isVacation) the little games are free: no star, no limit. */
+export const littleFreeOn = (state, day) => isVacation(state, day);
+
 /**
- * Takes one star out of the jar for a visit. Stars past a full jar are let go first, so a full
+ * Takes one star out of the jar for a visit (on a vacation day none: the visit is free). Stars past a full jar are let go first, so a full
  * jar that's used goes down to nine (not back up to all the extra stars). Returns false when empty.
  */
 export function spendStar(state, kid, today) {
   if (!playsLittle(kid)) return false;
-  const earned = starsEarned(state, kid, today);
   const L = kid.little;
+  if (littleFreeOn(state, today)) { L.visits = (L.visits || 0) + 1; return true; }
+  const earned = starsEarned(state, kid, today);
   L.spent = Math.max(L.spent || 0, earned - JAR_MAX);
   if (earned - L.spent <= 0) return false;
   L.spent += 1;

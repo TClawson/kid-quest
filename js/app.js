@@ -1881,6 +1881,7 @@ function openLittleGames(start) {
     sound: state.settings.sound !== false,
     newStars: seen === undefined ? 0 : Math.max(0, now - seen),
     stars,
+    free: () => isVacation(state, today()),
     spend: () => {
       const k = kidById(id);
       if (!k || !spendStar(state, k, today())) return false;

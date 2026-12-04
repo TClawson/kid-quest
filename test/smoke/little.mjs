@@ -157,6 +157,30 @@ try {
     await ctx.close();
   }
 
+  // a family vacation day: an empty jar, but the doors are free and a visit takes no star
+  {
+    const s = family({ done: 0 });
+    s.settings.vacation = { on: true, days: { [day]: true } };
+    const { ctx, page } = await open(s);
+    await page.locator('.v-bakery').click({ force: true });
+    for (let i = 0; i < 20 && !(await page.locator('.little').count()); i += 1) await page.clock.runFor(300);
+    await page.clock.runFor(2200);
+    assert.equal(await page.locator('.lt-counter').count(), 1, 'the bakery opens with no star on a vacation day');
+    const home = await page.locator('.lt-home').boundingBox();
+    await page.mouse.move(home.x + 10, home.y + 10); await page.mouse.down(); await page.clock.runFor(1000); await page.mouse.up();
+    assert.equal(await page.locator('.lt-door.free').count(), 2, 'free doors at the hub');
+    assert.equal(await page.locator('.lt-door .lt-cost').count(), 0, 'no star on the doors');
+    await shot(page, '10-vacation-free');
+    await page.locator('.lt-door').nth(1).click();
+    await page.clock.runFor(1000);
+    assert.equal(await page.locator('.lt-say').count(), 0, 'no empty-jar hint');
+    await page.waitForSelector('.lt-piece', { timeout: 5000 });
+    const k = await saved(page);
+    assert.equal(k.little.spent, 0, 'no star used');
+    assert.equal(k.little.visits, 2, 'two visits in a row');
+    await ctx.close();
+  }
+
   assert.deepEqual(errors, [], 'no page errors');
   console.log('little games smoke test passed');
 } finally {

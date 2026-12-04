@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyState, defaultTasks, addDays } from '../js/logic.js';
 import { CRITTERS } from '../js/critters.js';
-import { LITTLE_MAPS, JAR_MAX, newLittle, playsLittle, starsEarned, jarStars, spendStar, nextAnimal, earnSticker, puzzleSize, voiceOf } from '../js/littlerules.js';
+import { LITTLE_MAPS, JAR_MAX, newLittle, playsLittle, starsEarned, jarStars, spendStar, littleFreeOn, nextAnimal, earnSticker, puzzleSize, voiceOf } from '../js/littlerules.js';
 
 const day = '2026-11-25';
 function family({ since = addDays(day, -2), on = true } = {}) {
@@ -99,4 +99,18 @@ test('puzzles grow from 2 to 4 to 6 pieces', () => {
   assert.deepEqual(puzzleSize(0), [2, 1]);
   assert.deepEqual(puzzleSize(3), [2, 2]);
   assert.deepEqual(puzzleSize(8), [3, 2]);
+});
+
+test('on a family vacation day the little games are free: no star used, no limit', () => {
+  const { s, kid, tasks } = family();
+  done(s, day, tasks.slice(0, 1).map((t) => t.id)); // one star in the jar
+  s.settings.vacation = { on: true, days: { [day]: true } };
+  assert.equal(littleFreeOn(s, day), true);
+  assert.equal(littleFreeOn(s, addDays(day, 1)), false);
+  for (let i = 0; i < 5; i += 1) assert.equal(spendStar(s, kid, day), true);
+  assert.equal(jarStars(s, kid, day), 1, 'the jar keeps its star for after the vacation');
+  assert.equal(kid.little.visits, 5);
+  // the day after, visits cost a star again
+  assert.equal(spendStar(s, kid, addDays(day, 1)), true);
+  assert.equal(spendStar(s, kid, addDays(day, 1)), false);
 });

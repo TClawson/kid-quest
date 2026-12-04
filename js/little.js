@@ -272,6 +272,7 @@ let openOne = null;
  *   kid, theme: the kid's map, start: 'bakery' | 'puzzle' | 'hub', buddy: the buddy's svg markup,
  *   sound: whether to play sounds, newStars: stars that came in since the jar was last seen (they fly in),
  *   stars(): the stars in the jar now, spend(): takes one out for a visit (false when empty),
+ *   free(): whether visits cost nothing today (a family vacation day: the doors take no star),
  *   stickers(): kid.little.stickers, puzzles(): puzzles finished so far,
  *   onRound({ kind, animal, gold }): a round was won (save the sticker; a puzzle counts too),
  *   onClose(),
@@ -420,10 +421,13 @@ export function openLittle(opts) {
     drawScene(sceneCv, theme);
     const bud = document.createElement('div'); bud.className = 'lt-buddy'; bud.innerHTML = opts.buddy || ''; screen.appendChild(bud);
     bud.onclick = () => { bud.classList.remove('jump'); void bud.offsetWidth; bud.classList.add('jump'); VOICES.squeak(); popUp(A.heart, 47, 30); };
+    const free = Boolean(opts.free?.());
     const stars = opts.stars();
     const door = (left, icon, label, kind) => {
-      const d = document.createElement('button'); d.className = `lt-btn lt-door${stars ? '' : ' empty'}`; d.style.left = left; d.dataset.kind = kind; d.setAttribute('aria-label', label);
-      d.appendChild(icon); const c = img(A.star); c.className = 'lt-pix lt-cost'; d.appendChild(c);
+      const d = document.createElement('button'); d.className = `lt-btn lt-door${stars || free ? '' : ' empty'}${free ? ' free' : ''}`; d.style.left = left; d.dataset.kind = kind; d.setAttribute('aria-label', label);
+      d.appendChild(icon);
+      // a vacation day's doors are free: no star on the door
+      if (!free) { const c = img(A.star); c.className = 'lt-pix lt-cost'; d.appendChild(c); }
       d.onclick = () => startVisit(kind);
       screen.appendChild(d);
     };
@@ -432,7 +436,7 @@ export function openLittle(opts) {
     const bk = document.createElement('button'); bk.className = 'lt-btn lt-bookbtn'; bk.setAttribute('aria-label', 'Sticker book'); bk.innerHTML = BOOK;
     bk.onclick = () => { SFX.pop(); showBook(); }; screen.appendChild(bk);
     screen.appendChild(backBtn(false));
-    hint(() => (opts.stars() ? $('.lt-door') : bud));
+    hint(() => (opts.stars() || free ? $('.lt-door') : bud));
   }
   function puzzleIcon() {
     const pi = mk(40, 28); const tmp = mk(40, 28); drawScene(tmp, theme, { plain: true });
