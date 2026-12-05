@@ -126,6 +126,29 @@ export class Buf {
   blit(px, X, Y) { this.each((x, y) => { const c = this.get(x, y); if (c) px(X + x, Y + y, c); }); }
 }
 
+/**
+ * The same drawing at twice the size with pixels as small as before (the Scale2x rules, as
+ * upscale.js does for letter sprites): each cell becomes four, and where two of its neighbors
+ * match, the corner between them takes their color, so stair steps become smooth slopes. For a
+ * painted sprite before its outline goes on; outline it afterwards for a one-pixel edge.
+ */
+export function scale2x(src) {
+  const w = src.W - src.pad * 2; const h = src.H - src.pad * 2;
+  const b = new Buf(w * 2, h * 2, src.pad * 2);
+  const at = (x, y) => [src.get(x, y), src.tag(x, y)];
+  src.each((x, y) => {
+    const E = at(x, y); const B = at(x, y - 1); const D = at(x - 1, y); const F = at(x + 1, y); const H = at(x, y + 1);
+    if (!E[0] && !B[0] && !D[0] && !F[0] && !H[0]) return;
+    const same = (p, q) => p[0] === q[0];
+    const cells = [
+      same(D, B) && !same(D, H) && !same(B, F) ? D : E, same(B, F) && !same(B, D) && !same(F, H) ? F : E,
+      same(D, H) && !same(D, B) && !same(H, F) ? D : E, same(H, F) && !same(H, D) && !same(F, B) ? F : E,
+    ];
+    cells.forEach(([c, t], k) => { if (c) b.set(x * 2 + (k & 1), y * 2 + (k >> 1), c, t); });
+  });
+  return b;
+}
+
 /** A letter-grid sprite: rows of characters; pal maps a character to a color ('.' is empty). */
 export function grid(put, X, Y, rows, pal, tag) {
   rows.forEach((r, y) => { for (let x = 0; x < r.length; x += 1) { const c = pal[r[x]]; if (c) put(X + x, Y + y, c, tag); } });
