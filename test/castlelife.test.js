@@ -1,9 +1,11 @@
 // The castle's dragon and knight (js/castlelife.js) and Rainbow Land's unicorn (js/rainbowlife.js):
 // their sizes and anchors, the dragon's visit (fire short of the knight, the charge, the chase) and
-// the unicorn's gallop when poked. No canvas: the *Geo functions measure the drawings in buffers.
+// the unicorn's gallop when poked, and the castle show's Dragon King. No canvas: the *Geo functions
+// measure the drawings in buffers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { castleLife, dragonGeo, knightGeo } from '../js/castlelife.js';
+import { castleLife, dragonGeo, knightGeo, kingGeo } from '../js/castlelife.js';
+import { Buf, scale2x } from '../js/pixelkit.js';
 import { unicornLife, unicornGeo, UNICORN_LOOKS } from '../js/rainbowlife.js';
 import { horsePose } from '../js/westart.js';
 
@@ -166,4 +168,37 @@ test('a poke where the unicorn is sends it galloping, a sparkle trail behind, ne
     assert.ok(Math.hypot(u.foot.x - last.foot.x, u.foot.y - last.foot.y) <= 0.51, 'a walk');
     last = u;
   }
+});
+
+test('scale2x: four cells for each, stair steps cut to a slope, a lone pixel a 2 x 2 block', () => {
+  const b = new Buf(3, 3, 2);
+  for (const [x, y] of [[0, 0], [0, 1], [1, 1], [0, 2], [1, 2], [2, 2]]) b.set(x, y, '#000000', 'skin');
+  const s = scale2x(b);
+  const rows = [];
+  for (let y = 0; y < 6; y += 1) { let r = ''; for (let x = 0; x < 6; x += 1) r += s.get(x, y) ? '#' : '.'; rows.push(r); }
+  // the outer corners of each step are cut, so the staircase reads as a slope
+  assert.deepEqual(rows, ['##....', '###...', '###...', '#####.', '######', '.#####']);
+  assert.equal(s.tag(0, 0), 'skin', 'tags come along');
+  const dot = new Buf(1, 1, 2); dot.set(0, 0, '#ffffff');
+  const d = scale2x(dot); let n = 0; d.each((x, y) => { if (d.get(x, y)) n += 1; });
+  assert.equal(n, 4, 'a lone pixel becomes a 2 x 2 block');
+});
+
+test('the Dragon King (the castle show): the same dragon in gold at twice the size, the buddy on its back', () => {
+  const D = dragonGeo(); const K = kingGeo(2); const K1 = kingGeo(1);
+  assert.deepEqual([K1.w, K1.h], [D.w, D.h], 'at scale 1 it is the castle dragon\'s size');
+  assert.ok(Math.abs(K.w - 2 * D.w) <= 2 && Math.abs(K.h - 2 * D.h) <= 2, `twice the size (${K.w} x ${K.h})`);
+  const green = new Set(); D.bufs.forEach((b) => b.each((x, y) => { if (b.tag(x, y) === 'skin') green.add(b.get(x, y)); }));
+  for (const b of K.bufs) b.each((x, y) => assert.ok(!green.has(b.get(x, y)), 'no green left on the king'));
+  // its outline is one pixel: no edge cell has edge cells on both sides across it with nothing inside
+  for (const b of K.bufs) b.each((x, y) => {
+    if (!String(b.tag(x, y)).endsWith(':edge')) return;
+    const filled = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => b.get(x + dx, y + dy) && !String(b.tag(x + dx, y + dy)).endsWith(':edge'));
+    assert.ok(filled, `an edge pixel touches the dragon (${x}, ${y})`);
+  });
+  // the seat is on its gold back (facing left: mirrored), the mouth at its head, on the left
+  const b = K.bufs[4]; const X = K.box.w - 1 - K.seat.x + K.box.x0;
+  assert.ok(['skin', 'belly'].includes(b.tag(X, K.seat.y + K.box.y0)), 'the seat is on its back');
+  assert.ok(!b.get(X, K.seat.y + K.box.y0 - 1) || b.tag(X, K.seat.y + K.box.y0 - 1).endsWith(':edge'), 'nothing above the seat but its outline');
+  assert.ok(K.mouth.x < K.w * 0.1, 'the mouth is at the front');
 });

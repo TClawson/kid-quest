@@ -5,9 +5,12 @@
 // and playShowAudio in music.js (the times in each show's sfx line up with what it draws).
 
 import {
-  DRAGON, DRAGON_ROAR, WING_UP, WING_DOWN, KNIGHT, UNICORN_RUN, TIKI, draw, puff,
-  MONKEY_DANCE, NOTE, TOUCAN, TOUCAN_WING_UP, TOUCAN_WING_DOWN, JAGUAR, SLOTH_WAVE, CAPY_CALM,
+  TIKI, draw, puff,
+  MONKEY_DANCE, NOTE, SLOTH_WAVE, CAPY_CALM,
 } from './maplife.js';
+import { kingFrames, dragonFrames, knightFrames } from './castlelife.js';
+import { jaguarFrames, toucanFrames } from './jungleart.js';
+import { unicornFrames, unicornGeo, MANES } from './rainbowlife.js';
 import { upscale, thinOutline } from './upscale.js';
 import { ORCA_LEAP, FJORD_PAL } from './fjordlife.js';
 import { outlined, SHIP, WHALE, CHEST_CLOSED, CHEST_PALS } from './treasure-art.js';
@@ -141,9 +144,6 @@ const PHOENIX_PAL = { F: '#ff922b', f: '#ffd43b', Y: '#ffe066', e: '#c92a2a', r:
 const OCTO = outlined(['..PPPP..', '.PPPPPP.', 'PWKPPWKP', 'PPPPPPPP', '.PPPPPP.', 'P.P.P.P.', '.P.P.P.P']);
 const OCTO_PAL = { P: '#b197fc', W: '#ffffff' };
 const GHOST_PAL = { M: '#63e6be', F: '#c3fae8', H: '#20c997', h: '#087f5b', w: '#e6fcf5' };
-const GOLD_DRAGON = { G: '#fcc419', L: '#ffe066', D: '#e67700', Y: '#fff3bf', y: '#ffd43b', h: '#ffffff', s: '#e03131', e: '#e03131', t: '#ffffff', n: OUT, r: '#c92a2a', w: '#ffe066' };
-const DRAGON_PAL = { G: '#2f9e44', L: '#8ce99a', D: '#237032', Y: '#ffd43b', y: '#f59f00', h: '#fff3bf', s: '#ff922b', e: '#ffe066', t: '#ffffff', n: OUT, r: '#c92a2a', w: '#ffa94d' };
-const KNIGHT_PAL = { p: '#e03131', S: '#f8f9fa', s: '#ced4da', a: '#868e96', b: '#4c6ef5', c: '#ffd43b', Q: '#364fc7', R: '#c92a2a', W: '#ffffff', w: '#ced4da', m: '#a0612f', n: '#868e96', h: '#495057', g: '#ffd43b', y: '#ffd43b' };
 const TIKI_PAL = { M: '#d9480f', m: '#a0612f', e: '#ffd43b', t: '#ffffff', g: '#40c057', y: '#ffd43b', r: '#e03131', b: '#a0612f', G: '#82c91e' };
 const WHALE_PAL = { B: '#5c7cfa', s: '#fff3bf', w: '#d0bfff', m: '#3b5bdb', T: '#4c6ef5', E: '#1a1028', y: '#ffe066', '-': '#364fc7' };
 const CHEST = outlined(CHEST_CLOSED);
@@ -227,6 +227,22 @@ function stepShells(ctx, t, S, color = '#ffe066') {
 /** The kid's buddy, drawn from its picture (S.buddy is an Image, or null). */
 function buddyAt(ctx, S, x, y, size = 20) {
   if (S.buddy?.complete && S.buddy.naturalWidth) ctx.drawImage(S.buddy, Math.round(x), Math.round(y), size, size);
+}
+
+/**
+ * Where on the galloping unicorn's picture (facing right) its tail ends, for the trail of stars,
+ * and the top of its back over the middle of the horse, for the buddy's ride. lift: how far over
+ * its back the buddy was carried on the old letter unicorn (its back 13 down, the buddy's
+ * spot 2 down).
+ */
+function unicornSpots() {
+  const G = unicornGeo(); const b = G.made.gallop[0][0]; const { box } = G;
+  let tail = null;
+  b.each((x, y) => { if (b.get(x, y) && (!tail || x < tail.x)) tail = { x, y }; });
+  const mid = Math.floor(G.foot[1].x + box.x0);
+  let top = -20;
+  while (top < 40 && b.tag(mid, top) !== 'coat') top += 1;
+  return { tail: { x: tail.x - box.x0 + 1, y: tail.y - box.y0 }, back: { x: mid - box.x0, y: top - box.y0 }, lift: 11 };
 }
 
 // ---------- the shows, one per map ----------
@@ -415,35 +431,37 @@ export const SHOWS = {
     dur: 8,
     sfx: [[0, 'whoosh'], [1.5, 'roar'], [2.1, 'boom'], [2.7, 'boom'], [3.3, 'boom'], [3.9, 'boom'], [4.5, 'boom'], [5.1, 'boom'], [5.7, 'boom'], [6.6, 'whoosh']],
     init(S, V) {
-      S.dragon = big('kingdragon', DRAGON, GOLD_DRAGON, V.big);
-      S.roar = big('kingroar', DRAGON_ROAR, GOLD_DRAGON, V.big);
+      // the Dragon King: the castle's dragon in gold, twice its size (castlelife.js kingFrames)
+      S.king = kingFrames(V.big > 2 ? 2 : 1);
       [1.6, 2.2, 2.8, 3.4, 4, 4.6, 5.2].forEach((t0) => shell(S, t0, { x: 0, y: 0 }, { x: rand(10, V.aw - 10), y: V.top + rand(8, V.h * 0.35) }, 0.5));
     },
     step(ctx, t, V, S, frame) {
-      const d = S.dragon;
-      const hx = V.cx - d.width / 2 + 6;
-      const hy = V.mid - d.height / 2;
+      const K = S.king;
+      const hx = V.cx - K.w / 2 + 6;
+      const hy = V.mid - K.h / 2;
       const inn = span(t, 0, 1.4);
       const out = span(t, 6.4, 8);
       const x = hx + (1 - inn) * (V.aw * 0.8) - out * (V.aw * 0.9);
       const y = hy - (1 - inn) * V.h * 0.4 - out * V.h * 0.5 + Math.sin(t * 4) * 3;
+      // its wings beat up, across and down and back, once every six frames
       const flap = frame % 6 < 3;
-      const wing = big(`kw${flap}`, flap ? WING_UP : WING_DOWN, GOLD_DRAGON, V.big);
-      if (flap) blit(ctx, wing, x + 13 * V.big, y - V.big);
+      const wings = [0, 0, 1, 2, 2, 1][frame % 6];
       const roaring = t > 1.5 && t < 5.6 && frame % 12 < 9;
-      blit(ctx, roaring ? S.roar : d, x, y);
+      blit(ctx, (roaring ? K.roar : K.fly)[wings], x, y);
       // the buddy rides on the Dragon King's back
-      buddyAt(ctx, S, x + 15 * V.big - 10, y + 9 * V.big - 19 + (flap ? -1 : 1));
-      if (!flap) blit(ctx, wing, x + 13 * V.big, y + 10 * V.big);
+      buddyAt(ctx, S, x + K.seat.x - 10, y + K.seat.y - 19 + (flap ? -1 : 1));
       // fireworks out of its mouth
-      for (const sh of S.shells) if (!sh.started) { sh.from = { x: x + 2 * V.big, y: y + 8 * V.big }; if (t >= sh.t0) sh.started = true; }
+      for (const sh of S.shells) if (!sh.started) { sh.from = { x: x + K.mouth.x, y: y + K.mouth.y }; if (t >= sh.t0) sh.started = true; }
       stepShells(ctx, t, S, '#ff922b');
-      if (roaring) for (let i = 0; i < 2; i += 1) S.parts.add({ x: x + V.big, y: y + 9 * V.big, vx: rand(-2.5, -1), vy: rand(-1.5, 0.5), max: 12, size: 2, c: (p) => (p.life < 5 ? '#ffe066' : '#ff922b') });
-      // the knight and the little dragon dance
+      if (roaring) for (let i = 0; i < 2; i += 1) S.parts.add({ x: x + K.mouth.x - K.scale, y: y + K.mouth.y + K.scale, vx: rand(-2.5, -1), vy: rand(-1.5, 0.5), max: 12, size: 2, c: (p) => (p.life < 5 ? '#ffe066' : '#ff922b') });
+      // the knight and the little dragon dance: the knight's horse where the old letter knight's
+      // stood (13.5 in, its hooves 22 down), the dragon's tail and feet where the old one's were
       if (t > 1.6 && t < 7.4) {
         const hop = (k) => (Math.floor(t * 4) + k) % 2 ? 3 : 0;
-        draw(ctx, V.aw * 0.25 - 12, V.bottom - 26 - hop(0), KNIGHT, KNIGHT_PAL);
-        draw(ctx, V.aw * 0.75 - 10, V.bottom - 24 - hop(1), DRAGON, DRAGON_PAL);
+        const N = knightFrames();
+        blit(ctx, N.looks.stand[1][0], V.aw * 0.25 - 12 + 13.5 - N.foot[1].x, V.bottom - 26 + 22 - hop(0) - N.foot[1].y);
+        const D = dragonFrames();
+        blit(ctx, D.fly[0][hop(1) ? 0 : 2], V.aw * 0.75 + 25 - D.w, V.bottom - 24 + 18 - hop(1) - D.feet);
       }
     },
   },
@@ -500,18 +518,19 @@ export const SHOWS = {
         S.parts.add({ x: x + rand(-3, 3), y: y - 2, max: 16, star: true, c: pick(RAINBOW) });
       }
       // flying unicorns; the buddy jumps off the end of the rainbow onto the last one
+      const U = unicornFrames(); const at = S.uni || (S.uni = unicornSpots());
       const ride = {};
       [0, 1, 2].forEach((i) => {
         const t0 = 2.6 + i * 0.6;
         if (t < t0 || t > t0 + 4.2) return;
         const u = (t - t0) / 4.2;
-        const x = -30 + u * (V.aw + 60);
+        const x = -U.w - 6 + u * (V.aw + U.w + 36);
         const y = V.top + V.h * (0.12 + i * 0.13) + Math.sin(u * 10 + i) * 3;
         const c = Math.floor(frame / 3);
-        const manes = ['#f783ac', '#b197fc', '#74c0fc', '#8ce99a', '#ffd43b'];
-        draw(ctx, x, y, UNICORN_RUN[frame % 2], { y: '#ffe066', Y: '#f59f00', M: manes[(c + i) % 5], N: manes[(c + i + 2) % 5], W: '#ffffff', w: '#e5dbff', p: '#f783ac', h: '#9775fa' });
-        if (frame % 2 === 0) S.parts.add({ x, y: y + 12, max: 14, star: true, c: manes[(c + i) % 5] });
-        if (i === 2) { ride.x = x + 10; ride.y = y + 2; }
+        // the map's gallop (12.5 pictures a second), the rainbow running down its hair
+        blit(ctx, U.looks.gallop[1][Math.floor((frame * 5) / 8) % 4][(5 - ((c + i) % 5)) % 5], x, y);
+        if (frame % 2 === 0) S.parts.add({ x: x + at.tail.x, y: y + at.tail.y, max: 14, star: true, c: MANES[(c + i) % 5] });
+        if (i === 2) { ride.x = x + at.back.x; ride.y = y + at.back.y - at.lift; }
       });
       if (t >= 5.2 && ride.x !== undefined) {
         const from = { x: cx + R + 2, y: cy };
@@ -595,27 +614,29 @@ export const SHOWS = {
       ctx.fillStyle = '#2f9e44';
       ctx.fillRect(0, Math.round(V.top + 6), V.aw, 2);
       if (t > 0.8) draw(ctx, V.aw * 0.62, V.top + 7, SLOTH_WAVE[Math.floor(t * 1.2) % 2], { a: '#a68a64', A: '#7f6545', m: '#d8bf94', e: '#4a3220', n: '#3b2a1a', c: '#3b2a1a' });
-      // toucans fly across
+      // toucans fly across (jungleart.js: facing left, wings up, folded, down, folded; as wide as
+      // the old ones were in the middle, 3 px in from each end)
+      const T = toucanFrames();
       [0, 1, 2].forEach((i) => {
         const t0 = 2.2 + i * 0.5;
         if (t < t0 || t > t0 + 3.4) return;
         const x = V.aw + 10 - ((t - t0) / 3.4) * (V.aw + 40);
         const y = V.top + 18 + i * 9 + Math.sin(t * 6 + i) * 2;
-        const pal = { b: '#22223b', B: '#4a4e69', W: '#fff3bf', e: '#4dabf7', O: '#ff922b', o: '#fcc419', y: '#e03131', r: '#e03131' };
-        const up = (frame + i) % 4 < 2;
-        if (up) draw(ctx, x + TOUCAN[0].length - 9, y - 4, TOUCAN_WING_UP, pal, true);
-        draw(ctx, x, y, TOUCAN, pal, true);
-        if (!up) draw(ctx, x + TOUCAN[0].length - 9, y + 5, TOUCAN_WING_DOWN, pal, true);
+        blit(ctx, T.look.calm[[0, 1, 2, 1][(frame + i) % 4]][0], x + 3 - T.body.x, y - T.body.y);
       });
-      // the jaguar pounces across, and the buddy jumps on its back for a ride
-      const jag = big('jaguar', JAGUAR, { y: '#f2a93b', Y: '#c47a1e', s: '#5c3a1e', l: '#fff3d6', e: '#ffe066', n: '#3b2a1a', g: '#8ce99a', G: '#2f9e44', T: '#2f9e44' }, V.big - 1);
-      const JW = jag.width;
+      // the jaguar bounds across, and the buddy jumps on its back for a ride: stretched out in the
+      // air, gathered on its feet where it touches down (jungleart.js, twice the map's size where
+      // the old one was), the two pictures lined up at the seat on its back
+      const J = jaguarFrames(V.big - 1);
+      const JW = J.leap.w;
       const ju = span(t, 4.6, 7.4);
       const jx = -JW - 4 + ju * (V.aw + JW + 30);
-      const jy = my + 14 - jag.height - Math.sin(Math.min(1, Math.max(0, (t - 4.6) / 2.8)) * Math.PI * 3) ** 2 * 14;
-      if (t > 4.6 && t < 7.6) blit(ctx, jag, jx, jy);
-      const onBack = t > 4.6 && jx + JW * 0.45 >= V.cx;
-      if (onBack) buddyAt(ctx, S, jx + JW * 0.45 - 10, jy - 16 + (V.big - 1) * 2);
+      const air = Math.sin(Math.min(1, Math.max(0, (t - 4.6) / 2.8)) * Math.PI * 3) ** 2;
+      const pose = air > 0.2 ? J.leap : J.stand;
+      const jy = my + 14 - pose.h - air * 14;
+      if (t > 4.6 && t < 7.6) blit(ctx, pose.pic, jx + J.leap.seat.x - pose.seat.x, jy);
+      const onBack = t > 4.6 && jx + J.leap.seat.x >= V.cx;
+      if (onBack) buddyAt(ctx, S, jx + J.leap.seat.x - 10, jy + pose.seat.y - 19);
       else if (t > 1.6) buddyAt(ctx, S, V.cx - 10, my - 8 - ((Math.floor(t * 6)) % 2 ? 4 : 0));
       if (t > 6.8 && t < 7.6 && frame % 2 === 0) S.parts.add({ x: rand(0, V.aw), y: V.top + rand(0, V.h * 0.5), max: 16, star: true, c: pick(RAINBOW) });
     },

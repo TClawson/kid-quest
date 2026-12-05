@@ -9,7 +9,7 @@
 // each of the horse's poses before the whole is outlined, so he sits the horse as it moves.
 // Pictures are made once and kept on small canvases (remade if the tablet drops them).
 
-import { Buf, lostCanvas } from './pixelkit.js';
+import { Buf, lostCanvas, scale2x, mix } from './pixelkit.js';
 import { horseBuf, horseEdge, horsePose, HORSE } from './westart.js';
 import { draw, partyAt, puff, sprite } from './maplife.js';
 
@@ -27,6 +27,20 @@ const MOUTH = ['#4a0e1c', '#8e1a2a', '#d0383c', '#ff8a86'];
 const INK = '#1b1430';
 // the outline: a dark shade of what it is round
 const DRAGON_EDGE = { skin: ['#173f2a', '#0e2a1c'], belly: ['#8a4c1a', '#6a3414'], web: ['#6a2616', '#4e1a10'], horn: ['#6a5a46', '#4e4034'], mouth: ['#3a0a16', '#2a0610'], eye: ['#173f2a', '#0e2a1c'] };
+// the eye: a glint, the yellow (two shades on its lower row), the pupil
+const GREEN = { skin: SKIN, belly: BELLY, web: WEB, horn: HORN, mouth: MOUTH, eye: ['#ffffff', '#ffe066', '#ffd43b', '#f5b82e', INK], edge: DRAGON_EDGE };
+// The Dragon King of the castle's secret show (mapshow.js): the same dragon in gold, with ruby
+// wings and spines, a cream belly and a red eye.
+const KING = {
+  skin: ['#4a2a06', '#7a4806', '#a86a08', '#d08e0e', '#eeb422', '#ffd84e', '#fff3a6'],
+  belly: ['#b8863a', '#e2bc6a', '#f8e2a4', '#fff6d6', '#ffffff'],
+  web: ['#5c0f22', '#8e1a2e', '#c42a3a', '#e8505a', '#ff8a8a'],
+  horn: HORN,
+  mouth: MOUTH,
+  eye: ['#ffffff', '#ff8787', '#f03e3e', '#c92a2a', INK],
+  edge: { skin: ['#6a3e08', '#4a2a06'], belly: ['#a0702a', '#7a5018'], web: ['#5a0c1c', '#3e0812'], horn: DRAGON_EDGE.horn, mouth: DRAGON_EDGE.mouth, eye: ['#6a3e08', '#4a2a06'] },
+};
+let C = GREEN; // the colors the dragon is being painted in
 
 const L3 = (() => { const v = [-0.42, -0.86, 0.34]; const n = Math.hypot(...v); return v.map((a) => a / n); })();
 /** How lit a point of a rounded form is, 0..1, from where it is across the form (nx, ny: -1..1). */
@@ -114,7 +128,7 @@ function wing(b, pose, far) {
     let l = 3.4 - fromWrist * 1.5 - (arm > 7 ? 0.5 : 0);
     if (fold < 1.5) l -= 0.7;
     if (pose === 'down') l -= 0.4;
-    put(x, y, WEB[Math.max(0, Math.min(4, Math.round(l) - dk))], 'web');
+    put(x, y, C.web[Math.max(0, Math.min(4, Math.round(l) - dk))], 'web');
   }
   // the bones: the arm (thick, lit along its top) and the fingers (thin and dark against the skin),
   // each poking a little past the edge like a claw
@@ -127,13 +141,13 @@ function wing(b, pose, far) {
       if (w > 1) put(Math.round(x), Math.round(y) + 1, col2, 'skin');
     }
   };
-  for (const f of F) bone(Wr, f, 1, SKIN[1 + (far ? 0 : 1) - dk], null, 0.7);
-  bone(J, E, 2, SKIN[4 - dk], SKIN[2 - dk]); bone(E, Wr, 2, SKIN[4 - dk], SKIN[2 - dk]);
-  put(Wr[0], Wr[1], SKIN[5 - dk], 'skin');
+  for (const f of F) bone(Wr, f, 1, C.skin[1 + (far ? 0 : 1) - dk], null, 0.7);
+  bone(J, E, 2, C.skin[4 - dk], C.skin[2 - dk]); bone(E, Wr, 2, C.skin[4 - dk], C.skin[2 - dk]);
+  put(Wr[0], Wr[1], C.skin[5 - dk], 'skin');
   // the thumb: a little pale claw at the wrist
   if (!far) {
     const up = pose !== 'down';
-    put(Wr[0] + 1, Wr[1] - (up ? 1 : 0), HORN[2], 'horn'); put(Wr[0] + 2, Wr[1] - (up ? 1 : -1), HORN[1], 'horn');
+    put(Wr[0] + 1, Wr[1] - (up ? 1 : 0), C.horn[2], 'horn'); put(Wr[0] + 2, Wr[1] - (up ? 1 : -1), C.horn[1], 'horn');
   }
 }
 
@@ -149,7 +163,7 @@ function tube(pts, r, paint, box) {
     paint(x, y, across, n.t);
   }
 }
-const skinAt = (l, dk = 0) => SKIN[Math.max(0, 1 + level(l, [0.18, 0.38, 0.58, 0.78, 0.93]) - dk)];
+const skinAt = (l, dk = 0) => C.skin[Math.max(0, 1 + level(l, [0.18, 0.38, 0.58, 0.78, 0.93]) - dk)];
 
 /** The dragon facing right: wings 'up' | 'mid' | 'down', mouth open (roar) or shut. A Buf. */
 function dragonBuf(wings, roar) {
@@ -160,7 +174,7 @@ function dragonBuf(wings, roar) {
   // --- the tail: thick at the hips, thin at the tip, the arrowhead on its end
   const tail = curve([[23, 25], [15, 37], [7, 20], [1, 26]], 26);
   tube(tail, (t) => 4.8 - t * 3.6, (x, y, across, t) => {
-    if (across > 0.42 && t < 0.86) { put(x, y, Math.round(t * 46) % 3 === 0 ? BELLY[1] : across > 0.75 ? BELLY[2] : BELLY[3], 'belly'); return; }
+    if (across > 0.42 && t < 0.86) { put(x, y, Math.round(t * 46) % 3 === 0 ? C.belly[1] : across > 0.75 ? C.belly[2] : C.belly[3], 'belly'); return; }
     put(x, y, skinAt(lit(0, Math.max(-1, across * 1.1 - 0.05))), 'skin');
   }, [-4, 18, 26, 38]);
   const end = tail[tail.length - 1];
@@ -171,13 +185,13 @@ function dragonBuf(wings, roar) {
     let best = null;
     for (const e of torso) { const nx = (x + 0.5 - e.cx) / e.rx; const ny = (y + 0.5 - e.cy) / e.ry; const d = nx * nx + ny * ny; if (d <= 1 && (!best || d < best.d)) best = { d, nx, ny }; }
     if (!best) continue;
-    if (best.ny > 0.46) { put(x, y, x % 3 === 1 ? BELLY[1] : best.ny > 0.8 ? BELLY[2] : BELLY[3], 'belly'); continue; }
+    if (best.ny > 0.46) { put(x, y, x % 3 === 1 ? C.belly[1] : best.ny > 0.8 ? C.belly[2] : C.belly[3], 'belly'); continue; }
     put(x, y, skinAt(lit(best.nx * 0.6, best.ny * 1.05)), 'skin');
   }
   // --- the neck, curving up to the head; the throat in plates
   const neck = curve([[40, 20], [47.5, 18.5], [48, 9]], 16);
   tube(neck, (t) => 4.7 - t * 1.4, (x, y, across, t) => {
-    if (across > 0.38) { put(x, y, Math.round(t * 16) % 3 === 0 ? BELLY[1] : BELLY[3], 'belly'); return; }
+    if (across > 0.38) { put(x, y, Math.round(t * 16) % 3 === 0 ? C.belly[1] : C.belly[3], 'belly'); return; }
     put(x, y, skinAt(lit(0.15, -across)), 'skin');
   }, [34, 4, 54, 28]);
   // --- the head
@@ -213,7 +227,7 @@ function despeckle(b, tag) {
 // the spade on the end of the tail, pointing left; its right column joins the tail (v light, o, O shade)
 const SPADE = ['......o.', '...vvoo.', '.vvoooo.', 'vooooooo', '.oOOOOO.', '...OOOO.', '......O.'];
 function spade(b, x, y) {
-  SPADE.forEach((r, j) => { for (let i = 0; i < r.length; i += 1) if (r[i] !== '.') b.set(x - 7 + i, y - 3 + j, WEB[{ v: 4, o: 3, O: 2 }[r[i]]], 'web'); });
+  SPADE.forEach((r, j) => { for (let i = 0; i < r.length; i += 1) if (r[i] !== '.') b.set(x - 7 + i, y - 3 + j, C.web[{ v: 4, o: 3, O: 2 }[r[i]]], 'web'); });
 }
 
 /** A hind leg: thigh, shin, foot along pts, r the thigh's radius; dk 1 for the far one (only where empty). */
@@ -230,15 +244,15 @@ function paintLeg(b, pts, r, dk) {
   tube(leg, (t) => 1.7 - t * 0.6, (x, y, across, t) => set(x, y, skinAt(lit(0, -across) * 0.95 + 0.05, dk), 'skin'), [Math.floor(Math.min(...pts.map((p) => p[0]))) - 3, Math.floor(hy), Math.ceil(Math.max(...pts.map((p) => p[0]))) + 3, Math.ceil(Math.max(...pts.map((p) => p[1]))) + 3]);
   // claws trailing from the foot
   const [fx, fy] = pts[pts.length - 1];
-  for (const [dx, dy] of [[-1, 0], [-1, 1], [0, 1]]) set(Math.round(fx) + dx, Math.round(fy) + dy, dk ? HORN[0] : HORN[1 + (dx === 0 ? 1 : 0)], 'horn');
+  for (const [dx, dy] of [[-1, 0], [-1, 1], [0, 1]]) set(Math.round(fx) + dx, Math.round(fy) + dy, dk ? C.horn[0] : C.horn[1 + (dx === 0 ? 1 : 0)], 'horn');
 }
 /** A foreleg tucked up under the chest, its claws curled. */
 function paintArm(b, pts, r, dk) {
   const set = (x, y, c, t) => { if (dk && b.get(x, y)) return; b.set(x, y, c, t); };
   tube(pts, (t) => r - t * 0.5, (x, y, across) => set(x, y, skinAt(lit(0, -across) * 0.9, dk), 'skin'), [34, 18, 50, 34]);
   const [fx, fy] = pts[pts.length - 1];
-  set(Math.round(fx) + 1, Math.round(fy), dk ? HORN[0] : HORN[2], 'horn');
-  set(Math.round(fx) + 1, Math.round(fy) + 1, dk ? HORN[0] : HORN[1], 'horn');
+  set(Math.round(fx) + 1, Math.round(fy), dk ? C.horn[0] : C.horn[2], 'horn');
+  set(Math.round(fx) + 1, Math.round(fy) + 1, dk ? C.horn[0] : C.horn[1], 'horn');
 }
 
 function paintHead(b, roar) {
@@ -254,14 +268,14 @@ function paintHead(b, roar) {
     const ry = y + 0.5 - jaw.cy - (x + 0.5 - jaw.cx) * jaw.tilt;
     const nx = (x + 0.5 - jaw.cx) / jaw.rx; const ny = ry / jaw.ry;
     if (nx * nx + ny * ny > 1) continue;
-    put(x, y, ny > 0.1 ? BELLY[ny > 0.6 ? 2 : 3] : skinAt(lit(nx * 0.5, 0.3)), ny > 0.1 ? 'belly' : 'skin');
+    put(x, y, ny > 0.1 ? C.belly[ny > 0.6 ? 2 : 3] : skinAt(lit(nx * 0.5, 0.3)), ny > 0.1 ? 'belly' : 'skin');
   }
   // the open mouth: dark inside, a tongue
   if (roar) {
     for (let y = 9; y < 18; y += 1) for (let x = 51; x < 62; x += 1) {
       const top = 10.8; const bot = 12.8 + (x - 51) * 0.3;
       if (y + 0.5 < top || y + 0.5 > bot) continue;
-      put(x, y, y >= 13 && x < 58 ? MOUTH[3] : x < 54 ? MOUTH[0] : MOUTH[1], 'mouth');
+      put(x, y, y >= 13 && x < 58 ? C.mouth[3] : x < 54 ? C.mouth[0] : C.mouth[1], 'mouth');
     }
   }
   for (const e of [skull, snout]) for (let y = 2; y < 16; y += 1) for (let x = 44; x < 63; x += 1) {
@@ -276,24 +290,24 @@ function paintHead(b, roar) {
     put(58, 15, '#f4ecdc', 'horn'); put(55, 14, '#f4ecdc', 'horn');
   } else {
     // the line of the mouth, turned up at the back in a grin, and a fang peeking out
-    for (let x = 53; x < 62; x += 1) put(x, 11, SKIN[0], 'skin');
-    put(52, 10, SKIN[0], 'skin');
+    for (let x = 53; x < 62; x += 1) put(x, 11, C.skin[0], 'skin');
+    put(52, 10, C.skin[0], 'skin');
     put(59, 12, '#ffffff', 'horn');
   }
   // the eye, big and bright, under a heavy brow
   const ey = 7 + lift;
-  put(51, ey, '#ffffff', 'eye'); put(52, ey, '#ffe066', 'eye'); put(53, ey, INK, 'eye');
-  put(51, ey + 1, '#ffd43b', 'eye'); put(52, ey + 1, '#f5b82e', 'eye'); put(53, ey + 1, INK, 'eye');
-  for (let x = 50; x <= 54; x += 1) put(x, ey - 1, SKIN[x < 52 ? 2 : 1], 'skin');
-  put(54, ey, SKIN[1], 'skin');
+  put(51, ey, C.eye[0], 'eye'); put(52, ey, C.eye[1], 'eye'); put(53, ey, C.eye[4], 'eye');
+  put(51, ey + 1, C.eye[2], 'eye'); put(52, ey + 1, C.eye[3], 'eye'); put(53, ey + 1, C.eye[4], 'eye');
+  for (let x = 50; x <= 54; x += 1) put(x, ey - 1, C.skin[x < 52 ? 2 : 1], 'skin');
+  put(54, ey, C.skin[1], 'skin');
   // the nostril, a light along the snout
-  put(61, 8 + lift, SKIN[0], 'skin');
-  for (let x = 56; x <= 58; x += 1) put(x, 7 + lift, SKIN[5], 'skin');
-  put(49, 5 + lift, SKIN[5], 'skin'); put(50, 5 + lift, SKIN[6], 'skin');
+  put(61, 8 + lift, C.skin[0], 'skin');
+  for (let x = 56; x <= 58; x += 1) put(x, 7 + lift, C.skin[5], 'skin');
+  put(49, 5 + lift, C.skin[5], 'skin'); put(50, 5 + lift, C.skin[6], 'skin');
   // the near horn, sweeping back from the top of the head
   horn(b, 49, 4 + lift, 0);
   // the frill behind the jaw: orange, like the wings
-  for (const [x, y, k] of [[46, 9, 3], [45, 10, 3], [46, 10, 2], [44, 11, 2], [45, 11, 2]]) put(x, y + lift, WEB[k], 'web');
+  for (const [x, y, k] of [[46, 9, 3], [45, 10, 3], [46, 10, 2], [44, 11, 2], [45, 11, 2]]) put(x, y + lift, C.web[k], 'web');
 }
 // a horn, from its tip (top left) back to its root on the head (bottom right): h light, H, j shade
 const HORN_ROWS = ['h......', 'Hh.....', '.HHhh..', '..jjHHh', '....jjH'];
@@ -303,7 +317,7 @@ function horn(b, x, y, dk) {
     if (r[i] === '.') continue;
     const X = x - 6 + i; const Y = y - 3 + j;
     if (dk && b.get(X, Y)) continue;
-    b.set(X, Y, HORN[Math.max(0, { h: 3, H: 2, j: 1 }[r[i]] - dk)], 'horn');
+    b.set(X, Y, C.horn[Math.max(0, { h: 3, H: 2, j: 1 }[r[i]] - dk)], 'horn');
   } });
 }
 
@@ -316,15 +330,15 @@ function spines(b) {
     const on = x > 18 ? (x % 4 === 2) : (x % 3 === 0);
     if (!on || x > 45 || x < -1) continue;
     const big = x > 22 && x < 45 ? 2 : 1;
-    b.set(x, top - 1, WEB[3], 'web');
-    if (big > 1) { b.set(x, top - 2, WEB[4], 'web'); b.set(x + 1, top - 1, WEB[2], 'web'); }
+    b.set(x, top - 1, C.web[3], 'web');
+    if (big > 1) { b.set(x, top - 2, C.web[4], 'web'); b.set(x + 1, top - 1, C.web[2], 'web'); }
   }
 }
 
 /** The dragon's outline: a dark shade of each part's own color. */
 function dragonOutline(tag, side) {
   const t = (tag || 'skin').split(':')[0];
-  const e = DRAGON_EDGE[t] || DRAGON_EDGE.skin;
+  const e = C.edge[t] || C.edge.skin;
   return side === 'bottom' || side === 'right' ? e[1] : e[0];
 }
 
@@ -560,6 +574,54 @@ export function dragonFrames() {
   for (const facing of [0, 1]) for (let k = 0; k < 3; k += 1) { out.fly[facing].push(pic(k * 2, facing)); out.roar[facing].push(pic(k * 2 + 1, facing)); }
   dragonKept = out;
   return out;
+}
+
+/** A one-pixel rim of light just inside the outline on the lit side (top, left), and of shade on the other. */
+export function rim(b) {
+  const edge = (x, y) => !b.get(x, y) || String(b.tag(x, y)).endsWith(':edge');
+  const marks = [];
+  b.each((x, y) => {
+    const c = b.get(x, y); const t = b.tag(x, y);
+    if (!c || edge(x, y) || t === 'eye' || t === 'mouth') return;
+    if (edge(x, y - 1) || edge(x - 1, y)) marks.push([x, y, mix(c, '#fffbe6', 0.3)]);
+    else if (edge(x, y + 1) || edge(x + 1, y)) marks.push([x, y, mix(c, '#2a1406', 0.22)]);
+  });
+  for (const [x, y, c] of marks) b.set(x, y, c);
+}
+let kingGeoKept = null;
+/**
+ * The Dragon King of the castle's secret show (mapshow.js): the dragon in gold (KING), worked
+ * out once without any canvas. At scale 2 it is twice the size with pixels as small as the
+ * map's: the painting is smoothed up (scale2x) before its outline goes on, so its edges are fine
+ * and its outline one pixel, and a rim of light and shade one pixel wide runs inside the outline.
+ * In the picture facing left: mouth, where its fireworks come from; seat, the top of its back
+ * behind the wings, where the buddy rides.
+ */
+export function kingGeo(scale = 2) {
+  if (kingGeoKept?.scale === scale) return kingGeoKept;
+  const was = C;
+  C = KING;
+  let bufs;
+  try {
+    bufs = DRAGON_LOOKS.map(([w, r]) => { let b = dragonBuf(w, r); if (scale === 2) b = scale2x(b); b.outline(dragonOutline); if (scale === 2) rim(b); return b; });
+  } finally { C = was; }
+  const box = bounds(bufs);
+  // a cell of the drawing facing right, in the picture facing left
+  const at = (x, y) => ({ x: box.w - 1 - (Math.floor((x + 0.5) * scale) - box.x0), y: Math.floor((y + 0.5) * scale) - box.y0 });
+  const down = bufs[4]; const col = Math.floor(32.5 * scale);
+  let top = 0;
+  while (top < 99 * scale && !['skin', 'belly'].includes(down.tag(col, top))) top += 1;
+  kingGeoKept = { scale, bufs, box, w: box.w, h: box.h, mouth: at(60, 13), seat: { x: box.w - 1 - (col - box.x0), y: top - box.y0 } };
+  return kingGeoKept;
+}
+let kingKept = null;
+/** The Dragon King's pictures, facing left: fly[wings] and roar[wings] (wings 0 up, 1 mid, 2 down), with kingGeo's measures. */
+export function kingFrames(scale = 2) {
+  if (kingKept?.scale === scale && !lostCanvas(kingKept.fly[0])) return kingKept;
+  const G = kingGeo(scale); const { box } = G;
+  const pic = (i) => toCanvas(G.bufs[i], -box.x0, -box.y0, box.w, box.h, true);
+  kingKept = { scale, w: G.w, h: G.h, mouth: G.mouth, seat: G.seat, fly: [0, 2, 4].map(pic), roar: [1, 3, 5].map(pic) };
+  return kingKept;
 }
 
 // ---------- the life ----------
