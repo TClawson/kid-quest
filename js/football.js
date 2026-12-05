@@ -31,7 +31,8 @@
 import { Player, playLook, rng, canvas, cellsCanvas, clamp, HAPPY } from './play.js';
 import { ballCells } from './avatar.js';
 import { ZONE_COLORS, needle, zoneAt as zoneOf, pickZone, drawMeter, addPop } from './meter.js';
-import { paintBackdrop, paintGround, fieldLook, shadeFor, sprite } from './fieldlooks.js';
+import { fieldLook, shadeFor, sprite } from './fieldlooks.js';
+import { FZ, paintBack, drawSky, drawFront, paintGround } from './fieldart.js';
 import { FOOTBALL_TWISTS, twistFor } from './mapplay.js';
 import { FanWatch } from './fans.js';
 
@@ -129,6 +130,7 @@ export class Football {
     this.r = rng(opts.seed || 1);
     this.t = 0; this.pops = [];
     this.top = 26;
+    this.Z = FZ; // the field is painted in fine pixels: the canvas is W * Z by H * Z (js/fieldart.js)
     this.f = { x0: 4, x1: this.W - 4, y0: this.top + 4, y1: this.H - 3 };
     this.cy = Math.round((this.f.y0 + this.f.y1) / 2) + 4;
     this.qbX = Math.round(this.W * 0.1);
@@ -545,25 +547,39 @@ export class Football {
   }
 
   // ---------- drawing ----------
+  /**
+   * The field, in fine pixels: the map's own ground, the end zone, the lines. Along the top
+   * stands the map's backdrop (this.back: its sky moves, so it is drawn each frame under this).
+   */
   paintField() {
-    const W = this.W; const H = this.H; const c = canvas(W, H); const x = c.getContext('2d');
-    const r = rng(7); const f = this.f; const look = this.look;
-    // the map's backdrop along the top, then its ground
-    paintBackdrop(x, this.map, W, f.y0 - 1);
-    paintGround(x, this.map, 0, f.y0, W, H - f.y0);
-    if (look.tex === 'mown') for (let xx = 0; xx < W; xx += 1) { x.fillStyle = Math.floor(xx / 12) % 2 ? '#37b24d' : '#2f9e44'; x.fillRect(xx, f.y0, 1, H - f.y0); }
+    const Z = this.Z; const W = this.W; const H = this.H; const c = canvas(W * Z, H * Z); const x = c.getContext('2d');
+    const f = this.f; const look = this.look;
+    this.back = paintBack(this.map, { W, h: f.y0 });
+    // a football field is mown in darker stripes than the village green
+    x.drawImage(paintGround(this.map, W, H - f.y0, look.tex === 'mown' ? { cols: ['#37b24d', '#2f9e44', '#2b8a3e'] } : undefined), 0, f.y0 * Z);
+    x.drawImage(this.back.front, 0, 0);
     // Sunset Beach: the surf along the bottom, wet sand above it (fast running)
     if (this.tw.sand) {
-      x.fillStyle = '#d9a35f'; x.fillRect(0, f.y1 - 14, W, 12);
-      for (let i = 0; i < W; i += 3) { x.fillStyle = '#c99657'; x.fillRect(i + (i % 2), f.y1 - 14 + ((i * 7) % 11), 1, 1); }
-      x.fillStyle = '#3bc9db'; x.fillRect(0, f.y1 - 2, W, H - f.y1 + 2);
-      x.fillStyle = '#e3fafc'; for (let i = 0; i < W; i += 2) x.fillRect(i, f.y1 - 2 - (Math.floor(i / 5) % 2), 1, 1);
+      const sea = (f.y1 - 2) * Z;
+      for (let i = 0; i < W * Z; i += 1) {
+        const wet = (f.y1 - 14) * Z + Math.round(2.5 * Math.sin(i * 0.05) + 3 * Math.sin(i * 0.017 + 2));
+        const foam = sea - Math.round(1.5 + 1.5 * Math.sin(i * 0.21) + Math.sin(i * 0.063));
+        x.fillStyle = 'rgba(150,92,40,0.38)'; x.fillRect(i, wet, 1, foam - wet);
+        x.fillStyle = 'rgba(255,244,214,0.5)'; x.fillRect(i, wet, 1, 1);
+        if ((i * 7) % 13 < 3) { x.fillStyle = 'rgba(255,240,200,0.45)'; x.fillRect(i, wet + 4 + ((i * 11) % Math.max(1, foam - wet - 6)), 2, 1); }
+        x.fillStyle = '#3bc9db'; x.fillRect(i, foam, 1, H * Z - foam);
+        x.fillStyle = '#22b8cf'; x.fillRect(i, foam + 5 + ((i >> 3) % 2), 1, 1);
+        x.fillStyle = '#ffffff'; x.fillRect(i, foam, 1, 2);
+        x.fillStyle = '#e3fafc'; if ((i >> 1) % 3) x.fillRect(i, foam + 2, 1, 1);
+      }
     }
-    // the end zone
+    // the end zone: painted over the ground, which shows through a little
     const [e0, e1] = look.end === 'surf' ? ['#ffa94d', '#f08c00'] : look.end;
-    x.fillStyle = e0; x.fillRect(this.endX, f.y0, W - this.endX, H - f.y0);
-    x.fillStyle = e1;
-    for (let i = 0; i < 50; i += 1) x.fillRect(this.endX + 2 + Math.floor(r() * (W - this.endX - 4)), f.y0 + 2 + Math.floor(r() * (H - f.y0 - 4)), 2, 1);
+    x.save(); x.scale(Z, Z);
+    x.globalAlpha = 0.84; x.fillStyle = e0; x.fillRect(this.endX, f.y0, W - this.endX, H - f.y0);
+    x.globalAlpha = 0.5; x.fillStyle = e1;
+    for (let k = -(H - f.y0); k < W - this.endX; k += 10) for (let j = 0; j < H - f.y0; j += 1) { const ex = this.endX + k + j; if (ex >= this.endX + 2 && ex < W) x.fillRect(ex, f.y0 + j, 2, 1); }
+    x.globalAlpha = 1;
     const line = look.line;
     x.fillStyle = line; x.globalAlpha = 0.75;
     for (let lx = this.qbX + 12; lx < this.endX - 4; lx += 12) {
@@ -580,6 +596,7 @@ export class Football {
     const gy = this.cy;
     x.fillStyle = '#1b1430'; x.fillRect(W - 7, gy - 13, 4, 27);
     x.fillStyle = '#ffd43b'; x.fillRect(W - 6, gy - 12, 2, 25); x.fillRect(W - 4, gy - 1, 3, 2);
+    x.restore();
     return c;
   }
 
@@ -641,7 +658,11 @@ export class Football {
 
   draw(ctx) {
     ctx.imageSmoothingEnabled = false;
+    drawSky(ctx, this.back, this.t);
     ctx.drawImage(this.field, 0, 0);
+    drawFront(ctx, this.back, this.t);
+    ctx.save();
+    ctx.scale(this.Z, this.Z);
     const d = this.down; const b = this.ball;
     const ring = (cx, cy, rad, col, n = Math.max(10, Math.round(rad * 6)), squash = 0.6) => { ctx.fillStyle = col; for (let a = 0; a < n; a += 1) ctx.fillRect(Math.round(cx + Math.cos((a / n) * Math.PI * 2) * rad), Math.round(cy + Math.sin((a / n) * Math.PI * 2) * rad * squash), 1, 1); };
     const cone = (cx, cy, k) => {
@@ -692,6 +713,7 @@ export class Football {
     }
     things.sort((a, c) => a.y - c.y).forEach((th) => th.draw());
     this.fans.draw(ctx, Math.round(this.W * this.fans.seat), this.f.y0 - 1, this.W);
+    ctx.restore();
   }
 
   drawBall(ctx) {

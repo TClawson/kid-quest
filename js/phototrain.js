@@ -50,7 +50,9 @@ import {
   slotsOf, photoPoints, NEW_BONUS, WEATHERS,
 } from './critters.js';
 import { addPop } from './meter.js';
-import { mix, ramp, h2 } from './pixelkit.js';
+import { mix, ramp, h2, rgbHex } from './pixelkit.js';
+import { C } from './lakekit.js';
+import { skyTone, trainClouds, paintFarCell, paintTrainGround, paintTrainWater, FAR } from './trainart.js';
 import { seasonOf } from './seasons.js';
 
 export const GAME_SECONDS = 110;
@@ -1104,15 +1106,11 @@ export class PhotoTrain {
     // the sun, moon and planets sit where the train's own view sees them (T: its top)
     const T = this.oy * Z; const V = this.VH * Z; const L = this.ox * Z; const U = this.VW * Z;
     const c = canvas(W, H); const x = c.getContext('2d');
-    const top = th.sky[0]; const bot = th.sky[1];
-    for (let j = 0; j < H; j += 1) {
-      const k = j / (this.horizon * Z + 10);
-      for (let i = 0; i < W; i += 4) {
-        const th2 = h2(i >> 2, j, 3) * 0.12;
-        x.fillStyle = mix(top, bot, clamp(Math.round((k + th2) * 7) / 7, 0, 1));
-        x.fillRect(i, j, 4, 1);
-      }
-    }
+    // the sky's two colors run into each other in fine dither (a strip 4 wide, laid side by side)
+    const tone = skyTone(th.sky[0], th.sky[1], this.horizon * Z + 10);
+    const strip = canvas(4, H); const sx4 = strip.getContext('2d');
+    for (let j = 0; j < H; j += 1) for (let i = 0; i < 4; i += 1) { sx4.fillStyle = rgbHex(...tone(i, j)); sx4.fillRect(i, j, 1, 1); }
+    for (let i = 0; i < W; i += 4) x.drawImage(strip, i, 0);
     if (this.night && !th.stars && !th.underwater) { // a night sky: darker, with stars and a moon
       x.fillStyle = 'rgba(10,14,48,0.55)'; x.fillRect(0, 0, W, H);
       for (let i = 0; i < 70; i += 1) { x.fillStyle = i % 5 ? '#ffffff' : '#ffe066'; x.fillRect(Math.floor(h2(i, 21) * W), Math.floor(h2(i, 22) * this.horizon * Z * 0.9), 1, 1); }
@@ -1180,55 +1178,43 @@ export class PhotoTrain {
       const sy00 = this.oy * Z + this.VH * Z * 0.12; const sx0 = Math.round((this.ox + this.VW * 0.66) * Z); const sy0 = Math.round(sy00 + (this.horizon * Z - sy00 + 4) * dusk); const R = 15;
       for (let j = -R; j <= R; j += 1) for (let i = -R; i <= R; i += 1) { const d = i * i + j * j; if (d <= R * R) P(d < (R - 5) ** 2 ? '#fff3bf' : mix('#ffd43b', '#ff6b6b', dusk), sx0 + i, sy0 + j); }
     }
-    if (!th.stars && !th.underwater) for (let i = 0; i < 4; i += 1) {
-      const cx = ((i * 157 - this.dist * 0.03 - this.t * 2) % (W + 120) + W + 120) % (W + 120) - 60; const cy = Math.round(this.oy * Z * 0.6) + 16 + i * 13;
-      const col = this.weather === 'rain' || this.weather === 'snow' ? '#c9d1db' : th.dusk ? mix('#ffffff', '#ffa8a8', dusk) : '#ffffff';
-      P(col, cx, cy, 34, 6); P(col, cx + 6, cy - 4, 18, 4); P(mix(col, '#9aa8b8', 0.4), cx + 2, cy + 6, 30, 2);
+    if (!th.stars && !th.underwater) {
+      const art = this.artOf();
+      const col = this.weather === 'rain' || this.weather === 'snow' ? '#c9d1db' : th.dusk ? mix('#ffffff', '#ffa8a8', Math.round(dusk * 6) / 6) : '#ffffff';
+      let pics = art.clouds.get(col);
+      if (!pics) { pics = trainClouds(col, C(th.sky[0])); art.clouds.set(col, pics); }
+      for (let i = 0; i < 4; i += 1) {
+        const cx = ((i * 157 - this.dist * 0.03 - this.t * 2) % (W + 120) + W + 120) % (W + 120) - 60; const cy = Math.round(this.oy * Z * 0.6) + 16 + i * 13;
+        const pic = pics[i]; ctx.drawImage(pic, Math.round(cx + 17 - pic.width / 2), cy + 8 - pic.height);
+      }
     }
     // far: hills (or peaks, or craters), scrolling slowly
     const far = this.dist * LAYER.far * Z;
     const hz = this.horizon * Z;
     if (th.far === 'islands') { ctx.fillStyle = mix(th.water[0], th.sky[1], 0.35); ctx.fillRect(0, hz - 3, W, 40); }
-    for (let i = 0; i < W && th.far !== 'mesas'; i += 1) {
-      const wx = i + far;
-      let hgt;
-      if (th.far === 'peaks') hgt = 46 + Math.abs(((wx * 0.9) % 180) - 90) * 0.55 + Math.sin(wx / 23) * 6;
-      else if (th.far === 'craters') hgt = 18 + Math.sin(wx / 40) * 6 + Math.sin(wx / 13) * 2;
-      else if (th.far === 'islands') { const isl = Math.sin(wx / 37) * 1.3 + Math.sin(wx / 11) * 0.15 - 0.75; if (isl <= 0) continue; hgt = 3 + isl * 34; ctx.fillStyle = th.hills[0]; ctx.fillRect(i, hz - 3 - Math.round(hgt), 1, Math.round(hgt)); ctx.fillStyle = th.hills[1]; ctx.fillRect(i, hz - 3 - Math.round(hgt * 0.4), 1, Math.round(hgt * 0.4)); continue; }
-      else if (th.far === 'reef') hgt = 24 + Math.abs(Math.sin(wx / 9)) * 7 + Math.sin(wx / 31) * 8;
-      else if (th.far === 'volcano') { const d = Math.abs((((wx % 760) + 760) % 760) - 380); hgt = Math.max(16 + Math.sin(wx / 23) * 5, 112 - d * 0.62); }
-      else if (th.far === 'jungle') hgt = 36 + Math.abs(Math.sin(wx / 11)) * 9 + Math.abs(Math.sin(wx / 29)) * 9;
-      else if (th.far === 'spires') { const cell = Math.floor(wx / 46); const d = Math.abs((((wx % 46) + 46) % 46) - 23); hgt = 14 + Math.sin(wx / 30) * 4 + (h2(cell, 3) > 0.4 ? Math.max(0, 40 + h2(cell, 4) * 60 - d * 5) : 0); }
-      else hgt = 26 + Math.sin(wx / 47) * 10 + Math.sin(wx / 17) * 4;
-      const top = hz - Math.round(hgt);
-      const snowLine = th.far === 'peaks' ? hz - hgt + 14 + Math.sin(wx / 7) * 3 : -1;
-      ctx.fillStyle = th.hills[0]; ctx.fillRect(i, top, 1, hz - top + 80);
-      if (th.far === 'peaks') { ctx.fillStyle = '#f1f3f5'; ctx.fillRect(i, top, 1, Math.max(0, snowLine - top)); }
-      if (th.snow && th.far !== 'peaks') { ctx.fillStyle = '#ffffff'; ctx.fillRect(i, top, 1, 3); }
-      if (th.far === 'candy') { ctx.fillStyle = '#ffffff'; ctx.fillRect(i, top, 1, 2 + Math.round(Math.abs(Math.sin(wx / 5)) * 2)); }
-      const t2 = hz - Math.round(hgt * 0.45 + 6 + Math.sin(wx / 29) * 3);
-      ctx.fillStyle = th.hills[1]; ctx.fillRect(i, t2, 1, hz - t2 + 80);
-    }
-    if (th.far === 'mesas') this.drawMesas(ctx, far, hz);
+    if (th.far === 'mesas') this.drawMesas(ctx, far, hz); else this.drawFar(ctx, far, hz);
     this.drawFarSights(ctx, far, hz);
     // far animals (specks without a zoom lens)
     for (const k of this.critters) if (k.far && !k.gone) this.drawCritter(ctx, k);
     // water (the fjord): a bay between the far shore and the near shore
     if (th.water) {
       const w0 = this.waterTop * Z; const w1 = this.shoreY * Z;
-      for (let j = w0; j < w1 + 30; j += 1) { const k = (j - w0) / (w1 - w0); ctx.fillStyle = th.water[Math.min(2, Math.floor(k * 3))]; ctx.fillRect(0, j, W, 1); }
+      const art = this.artOf();
+      if (!art.water) art.water = paintTrainWater(th.water.map(C), C(th.hills[1]), W, w1 + 30 - w0, w1 - w0).canvas();
+      ctx.drawImage(art.water, 0, w0);
       const mid = this.dist * LAYER.mid * Z;
       for (let i = 0; i < 40; i += 1) { const wx = ((h2(i, 9) * 900 - mid * 0.8) % (W + 40) + W + 40) % (W + 40) - 20; P('#a5d8ff', wx, w0 + 6 + h2(i, 4) * (w1 - w0 - 10), 6, 1); }
     }
     // the middle ground
     const g = th.ground; const gy = (th.water ? this.shoreY : this.groundY) * Z - 4;
-    for (let j = gy; j < H; j += 1) {
-      const k = j - gy;
-      ctx.fillStyle = k < 2 ? mix(g[0], '#ffffff', 0.25) : k < 18 ? g[0] : g[1];
-      ctx.fillRect(0, j, W, 1);
-    }
     // tufts of grass (or snow lumps, or moon dust) on the middle ground, moving with it
     const gm = this.dist * LAYER.mid * Z;
+    {
+      const art = this.artOf();
+      if (!art.ground || art.ground.height !== H - gy) art.ground = paintTrainGround(g, H - gy).canvas();
+      const GP = art.ground.width; const off = ((Math.round(gm) % GP) + GP) % GP;
+      for (let i = -off; i < W; i += GP) ctx.drawImage(art.ground, i, gy);
+    }
     for (let i = 0; i < 60; i += 1) {
       const span = W + 40; const gx = ((h2(i, 7) * 2000 - gm) % span + span) % span - 20; const gyy = gy + 4 + Math.floor(h2(i, 8) * (this.trackY * Z - gy - 30));
       const tuft = th.snow ? '#ffffff' : th.stars ? '#b4b8d8' : mix(g[0], '#ffffff', 0.2); const dk = mix(g[1], INK, 0.15);
@@ -1389,6 +1375,25 @@ export class PhotoTrain {
     }
     // the flash
     if (this.t - this.flash < 0.09) { ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(0, 0, W, H); }
+  }
+
+  /** The pictures painted for the look the ride has now (a side track or a downpour changes it). */
+  artOf() {
+    if (!this.art || this.art.th !== this.theme) this.art = { th: this.theme, far: new Map(), clouds: new Map(), ground: null, water: null };
+    return this.art;
+  }
+
+  /** The far land: hills, peaks, a volcano, each stretch painted once (js/trainart.js) and laid along the horizon. */
+  drawFar(ctx, far, hz) {
+    const art = this.artOf(); const th = this.theme; const W = this.W * Z; const { per, up } = FAR; const f = Math.round(far);
+    for (let cell = Math.floor(f / per); cell * per - f < W; cell += 1) {
+      let c = art.far.get(cell);
+      if (!c) {
+        c = paintFarCell(th, th.far, cell).canvas(); art.far.set(cell, c);
+        if (art.far.size > 8) art.far.delete(art.far.keys().next().value);
+      }
+      ctx.drawImage(c, cell * per - f, hz - up);
+    }
   }
 
   /**

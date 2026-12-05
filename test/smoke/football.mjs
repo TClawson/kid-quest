@@ -128,7 +128,8 @@ try {
     const field = page.locator('.play-field');
     const box = await field.boundingBox();
     assert.ok(box.width <= device.viewport.width + 1 && box.height <= device.viewport.height + 1, 'the field fits the screen');
-    const [fw, fh] = await field.evaluate((c) => [c.width, c.height]);
+    // (the game's own pixels: the field's canvas is painted finer than that)
+    const [fw, fh] = await page.evaluate(() => { const g = document.querySelector('.playground').game; return [g.W, g.H]; });
     const at = (x, y) => [box.x + (x * box.width) / fw, box.y + (y * box.height) / fh];
     assert.equal(await page.locator('.playground').getAttribute('data-phase'), 'ready');
     await page.mouse.click(...at(fw / 2, fh / 2));

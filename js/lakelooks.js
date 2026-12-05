@@ -25,13 +25,13 @@ const seedOf = (r) => 1 + Math.floor(r() * 9999);
 const wrap = (n, m) => ((n % m) + m) % m;
 
 /** The far bank: a low rise along the water, from the near bank to the lake's far end. */
-function strip(A, hgt, tone) {
+export function strip(A, hgt, tone) {
   const { fld, BX, FW, FS } = A;
   for (let x = BX; x < FW; x += 1) { const h = Math.round(hgt(x)); for (let k = 0; k < h; k += 1) fld.set(x, FS - 1 - k, tone(x, k, h)); }
 }
 
 /** A big tree's trunk from row y0 down to the ground at y1: bark in strokes, wider at the foot. cols: [light, mid, dark]. */
-function trunk(p, cx, y0, y1, w0, w1, cols, seed) {
+export function trunk(p, cx, y0, y1, w0, w1, cols, seed) {
   for (let y = y0; y <= y1; y += 1) {
     const t = (y - y0) / Math.max(1, y1 - y0); const flare = Math.max(0, 1 - (y1 - y) / 8) ** 2 * w1 * 0.5;
     const half = (w0 + (w1 - w0) * t) / 2 + flare; const mid = cx + Math.sin(y * 0.05 + seed) * 1.2;
@@ -45,7 +45,7 @@ function trunk(p, cx, y0, y1, w0, w1, cols, seed) {
 }
 
 /** A soft light round a point: dots of color, thinner further out. */
-function glow(p, cx, cy, rad, col, k = 0.7, squash = 1) {
+export function glow(p, cx, cy, rad, col, k = 0.7, squash = 1) {
   for (let y = Math.max(0, Math.floor(cy - rad * squash)); y <= Math.min(p.h - 1, cy + rad * squash); y += 1) for (let x = Math.max(0, Math.floor(cx - rad)); x <= Math.min(p.w - 1, cx + rad); x += 1) {
     const d = Math.hypot(x - cx, (y - cy) / squash) / rad; if (d >= 1) continue;
     if (bayer(x, y) < k * (1 - d) ** 1.4) p.set(x, y, col);
@@ -58,7 +58,7 @@ function hollow(p, cx, cy, rx, ry, dark, floor) {
 }
 
 /** A round tower: stone lit from the left, courses of blocks, a pointed roof or battlements. st: [light, mid, dark, line]. */
-function tower(p, x, base, w, h, st, roof, o = {}) {
+export function tower(p, x, base, w, h, st, roof, o = {}) {
   for (let k = 0; k < h; k += 1) for (let i = 0; i < w; i += 1) {
     const s = i / (w - 1); const stag = (Math.floor(k / 6) % 2) * 3;
     let c = s < 0.28 ? st[0] : s > 0.72 ? st[2] : st[1];
@@ -119,7 +119,7 @@ const CHEST = art([
   'kBbbbbbbbbbBk',
   'kkkkkkkkkkkkk',
 ], { k: '#3a2a1a', B: '#a8743e', b: '#7e5228', g: '#fcc419', G: '#fff3bf' });
-const HUT = art([
+export const HUT = art([
   '.....tttttt......',
   '...tttttttttt....',
   '..tTTTTTTTTTTt...',
@@ -133,7 +133,7 @@ const HUT = art([
   '..p....p....p....',
   '..p....p....p....',
 ], { t: '#a8742e', T: '#dcae52', w: '#c9a27a', k: '#4a3020', y: '#ffe066', p: '#6e5034' });
-const SANDCASTLE = art([
+export const SANDCASTLE = art([
   '.....f.....',
   '.....pf....',
   '.....p.....',
@@ -143,10 +143,10 @@ const SANDCASTLE = art([
   '.ssSSkSSss.',
   'sssSSkSSsss',
 ], { s: '#f8dca0', S: '#e0b870', k: '#a8803e', p: '#8a6a4a', f: '#e03131' });
-const STARFISH = art(['..o..', 'ooOoo', '.oOo.', '.o.o.'], { o: '#ff8a4a', O: '#ffc078' });
-const SHELL = art(['.ww.', 'wWWw', 'wWWw'], { w: '#fff4e6', W: '#f4c8b8' });
-const CRAB = art(['r.....r', '.rkrkr.', 'rrrrrrr', '.r.r.r.'], { r: '#e8503a', k: '#1b1430' });
-const SAILBOAT = art([
+export const STARFISH = art(['..o..', 'ooOoo', '.oOo.', '.o.o.'], { o: '#ff8a4a', O: '#ffc078' });
+export const SHELL = art(['.ww.', 'wWWw', 'wWWw'], { w: '#fff4e6', W: '#f4c8b8' });
+export const CRAB = art(['r.....r', '.rkrkr.', 'rrrrrrr', '.r.r.r.'], { r: '#e8503a', k: '#1b1430' });
+export const SAILBOAT = art([
   '.....w.....',
   '....ww.....',
   '...www.s...',
@@ -157,7 +157,7 @@ const SAILBOAT = art([
   'hhhhhhhhhhh',
   '.hHHHHHHHh.',
 ], { w: '#ffffff', s: '#e3ecf8', m: '#6a4a32', h: '#8a5a3a', H: '#b07a4e' });
-const GULL = art(['..ww..', '.wwwwy', 'gwwww.', '.gww..', '..o...'], { w: '#ffffff', g: '#b8c4d4', y: '#ffb020', o: '#ff922b' });
+export const GULL = art(['..ww..', '.wwwwy', 'gwwww.', '.gww..', '..o...'], { w: '#ffffff', g: '#b8c4d4', y: '#ffb020', o: '#ff922b' });
 const ANCHOR = art([
   '....aaa....',
   '...a...a...',
@@ -185,7 +185,7 @@ const ROCKET = art([
   'rwwwwwr',
   'rr...rr',
 ], { r: '#e8503a', w: '#e9ecf4', b: '#4dabf7' });
-const DISH = art([
+export const DISH = art([
   '......dd.......',
   '....ddDDd......',
   '..ddDDDDDd.r...',
@@ -250,7 +250,7 @@ const IDOL = art([
   '.gGg.gGg.',
   '.ggg.ggg.',
 ], { g: '#d89400', G: '#ffd43b', r: '#e03131' });
-const BOATHOUSE = (snow) => art([
+export const BOATHOUSE = (snow) => art([
   '.........kkk.........',
   '.......kkkkkkk.......',
   '.....kkkkkkkkkkk.....',
@@ -266,7 +266,7 @@ const BOATHOUSE = (snow) => art([
   '..p....p.....p....p..',
   '..p....p.....p....p..',
 ], { k: snow ? '#ffffff' : '#3a4250', R: '#c23a34', r: '#8e2828', w: '#ffffff', y: '#ffd870', d: '#4a2a22', p: '#6a5a4a' });
-const RACK = art([
+export const RACK = art([
   'p.................p',
   'ppppppppppppppppppp',
   'p..s...s...s...s..p',
@@ -325,7 +325,7 @@ const WINDMILL = art([
   '.pp...pp.',
   '.p.....p.',
 ], { b: '#c8ccd4', o: '#6a7078', p: '#6a4a32' });
-const SIGN = art([
+export const SIGN = art([
   '.sssssssssss.',
   'sSSSSSSSSSSSs',
   'sSSffffSfSSSs',
@@ -339,7 +339,7 @@ const SIGN = art([
   '.....pp......',
   '.....pp......',
 ], { s: '#6a4a2e', S: '#c89a62', f: '#4a6a8a', p: '#7a5a3a' });
-const SKULL = art(['h.......h', '.hsssssh.', '..sksks..', '..sssss..', '...s.s...'], { h: '#e8dcc0', s: '#f4ecd8', k: '#3a2a22' });
+export const SKULL = art(['h.......h', '.hsssssh.', '..sksks..', '..sssss..', '...s.s...'], { h: '#e8dcc0', s: '#f4ecd8', k: '#3a2a22' });
 const DINO = art([
   '.bbb...........................',
   'bbobb..........................',
@@ -393,6 +393,8 @@ const STAR = art([
 ], { y: '#f0a800', Y: '#ffe066', k: '#8a5a00', m: '#c87800' });
 
 // ---------- the looks ----------
+export { GREENS, BARK, PALM, JUNGLE, SPRUCE, seedOf };
+
 export const LOOKS = {
   // ----- Forest Lake
   trees: {
@@ -403,9 +405,9 @@ export const LOOKS = {
     flowers: ['#ffffff', '#ffd43b', '#f783ac'],
     moss: '#4c9a3c',
     back(A) {
-      const { sky, FS, snowy } = A; const hz = C(snowy ? '#e6ecf4' : this.haze);
-      const far = snowy ? pal('#f4f8fc', '#dfe8f2', '#c2d0e2', '#a4b6ce') : pal('#8cc88a', '#6eb47c', '#5aa070', '#4c8e68');
-      const near = snowy ? pal('#ffffff', '#e6eef8', '#b8c8dc', '#8a9cb8') : pal('#84cc66', '#58ac58', '#42944e', '#327c46');
+      const { sky, FS, snowy, autumn } = A; const hz = C(snowy ? '#e6ecf4' : this.haze); // (autumn: the sled and bike hills, js/hillart.js)
+      const far = snowy ? pal('#f4f8fc', '#dfe8f2', '#c2d0e2', '#a4b6ce') : autumn ? pal('#f0c878', '#e0a658', '#c88a48', '#a87040') : pal('#8cc88a', '#6eb47c', '#5aa070', '#4c8e68');
+      const near = snowy ? pal('#ffffff', '#e6eef8', '#b8c8dc', '#8a9cb8') : autumn ? pal('#ffc868', '#ee9c3c', '#d0782a', '#a85a24') : pal('#84cc66', '#58ac58', '#42944e', '#327c46');
       woodedHills(sky, FS, { amp: 46, low: 0.5, scale: 120, seed: 11, cols: fade(far, hz, 0.5), bump: 1.5 });
       woodedHills(sky, FS, { amp: 30, low: 0.45, scale: 70, seed: 23, cols: fade(near, hz, 0.22) });
     },
@@ -433,7 +435,7 @@ export const LOOKS = {
       }
       // reeds at the water's edge
       const rc = snowy ? pal('#8a7a5a', '#a89a70', '#c8b88a', '#5a4026') : pal('#4c8a3a', '#6cb04a', '#9cd060', '#6a4426');
-      for (let x = BX + 30 + Math.floor(r() * 30); x < FW; x += 50 + Math.floor(r() * 70)) reeds(fld, x, FS - 1, 3 + Math.floor(r() * 4), 10, x, rc);
+      if (!A.dry) for (let x = BX + 30 + Math.floor(r() * 30); x < FW; x += 50 + Math.floor(r() * 70)) reeds(fld, x, FS - 1, 3 + Math.floor(r() * 4), 10, x, rc);
     },
     frame(A) {
       const { fld, top, snowy, edge: e } = A;
@@ -461,16 +463,17 @@ export const LOOKS = {
     flowers: ['#ffffff', '#ff8787', '#b197fc'],
     stone: ['#c4cad2', '#9aa0aa', '#5e646e'],
     back(A) {
-      const { sky, FS, VW, snowy } = A; const hz = C(this.haze);
-      softHills(sky, FS, { amp: 40, low: 0.4, scale: 130, seed: 4, cols: fade(snowy ? pal('#ffffff', '#f0f4fa', '#d8e2f0', '#bccadf') : pal('#b8e0a0', '#98cc8c', '#7ab880', '#64a474'), hz, 0.45) });
-      woodedHills(sky, FS, { amp: 24, low: 0.4, scale: 60, seed: 9, cols: fade(snowy ? pal('#ffffff', '#e6eef8', '#b8c8dc', '#8a9cb8') : pal('#84cc66', '#58ac58', '#42944e', '#327c46'), hz, 0.25) });
+      const { sky, FS, VW, snowy, autumn } = A; const hz = C(this.haze);
+      softHills(sky, FS, { amp: 40, low: 0.4, scale: 130, seed: 4, cols: fade(snowy ? pal('#ffffff', '#f0f4fa', '#d8e2f0', '#bccadf') : autumn ? pal('#f0dc98', '#e0c47c', '#ccaa68', '#b08e58') : pal('#b8e0a0', '#98cc8c', '#7ab880', '#64a474'), hz, 0.45) });
+      woodedHills(sky, FS, { amp: 24, low: 0.4, scale: 60, seed: 9, cols: fade(snowy ? pal('#ffffff', '#e6eef8', '#b8c8dc', '#8a9cb8') : autumn ? pal('#ffc868', '#ee9c3c', '#d0782a', '#a85a24') : pal('#84cc66', '#58ac58', '#42944e', '#327c46'), hz, 0.25) });
       // the keep, far behind the wall
       const st = fade(pal('#e4e8f0', '#c2c8d4', '#989eb0', '#6c7288'), hz, 0.3); const roof = fade(snowy ? pal('#ffffff', '#e4ecf8', '#c0cce0') : pal('#9a7af0', '#7048e8', '#4c2cb0'), hz, 0.25);
+      const k = Math.min(1, (FS - 22) / 74); const s = (v) => Math.round(v * k); // (a low sky: a lower keep)
       for (let x0 = Math.round(VW * 0.6); x0 < sky.w; x0 += Math.round(VW * 1.1)) {
-        tower(sky, x0, FS, 44, 46, st, null, { windows: [[8, 30, 0], [20, 34, 1], [32, 30, 0], [14, 44, 0], [26, 44, 1]] });
-        tower(sky, x0 - 10, FS, 13, 60, st, roof, { windows: [[5, 50, 1], [5, 36, 0]] });
-        tower(sky, x0 + 41, FS, 13, 54, st, roof, { windows: [[5, 44, 0]], flag: '#f783ac' });
-        tower(sky, x0 + 15, FS, 14, 74, st, roof, { windows: [[6, 64, 1], [6, 52, 0]], flag: '#ffd43b' });
+        tower(sky, x0, FS, 44, s(46), st, null, { windows: [[8, s(30), 0], [20, s(34), 1], [32, s(30), 0], [14, s(44), 0], [26, s(44), 1]] });
+        tower(sky, x0 - 10, FS, 13, s(60), st, roof, { windows: [[5, s(50), 1], [5, s(36), 0]] });
+        tower(sky, x0 + 41, FS, 13, s(54), st, roof, { windows: [[5, s(44), 0]], flag: '#f783ac' });
+        tower(sky, x0 + 15, FS, 14, s(74), st, roof, { windows: [[6, s(64), 1], [6, s(52), 0]], flag: '#ffd43b' });
       }
     },
     far(A) {
@@ -484,7 +487,7 @@ export const LOOKS = {
           let c = k === hgt - 1 ? st[0] : st[1];
           if (k % 5 === 4 && k < 20) c = st[2]; else if ((x + stag) % 10 === 0 && k < 20) c = mixc(st[1], st[2], 0.6);
           else if (h2(Math.floor((x + stag) / 10), Math.floor(k / 5), 3) < 0.25) c = mixc(st[1], st[0], 0.35);
-          if (k < 4 && bayer(x, k) < 0.75 - k * 0.15) c = mixc(c, '#3a5a48', 0.6);
+          if (!A.dry && k < 4 && bayer(x, k) < 0.75 - k * 0.15) c = mixc(c, '#3a5a48', 0.6);
           if (x % 10 === 4 && k >= 20) c = st[2];
           fld.set(x, FS - 1 - k, c);
         }
@@ -492,14 +495,16 @@ export const LOOKS = {
       // ivy hanging over the top here and there
       for (let x = BX + 20 + Math.floor(r() * 60); x < FW; x += 60 + Math.floor(r() * 110)) for (let i = 0; i < 16; i += 1) { const len = 3 + Math.floor(h2(x, i, 2) * 12 * Math.sin((Math.PI * (i + 0.5)) / 16)); for (let k = 0; k < len; k += 1) fld.set(x + i, FS - 20 + k - (h2(x + i, 1, 4) < 0.4 ? 1 : 0), (snowy ? FROST : GREENS)[1 + Math.floor(h2(x + i, k, 6) * 3.4)]); }
       // towers along it, one with a water gate
+      const tk = Math.min(1, (FS - 34) / 40); const ts = (v) => Math.round(v * tk); // (a low sky: lower towers)
       A.along(0.3, (x, rr) => {
-        tower(fld, x, FS, 22, 40, st, roof, { windows: [[6, 30, 1], [14, 30, 0], [10, 18, 0]], flag: rr() < 0.5 ? '#f783ac' : '#ffd43b' });
-        for (let k = 0; k < 4; k += 1) fld.rect(x + 1, FS - 1 - k, 20, 1, mixc(st[2], '#3a5a48', 0.5));
+        tower(fld, x, FS, 22, ts(40), st, roof, { windows: [[6, ts(30), 1], [14, ts(30), 0], [10, ts(18), 0]], flag: rr() < 0.5 ? '#f783ac' : '#ffd43b' });
+        if (!A.dry) for (let k = 0; k < 4; k += 1) fld.rect(x + 1, FS - 1 - k, 20, 1, mixc(st[2], '#3a5a48', 0.5));
       });
       A.along(0.78, (x) => {
-        tower(fld, x, FS, 22, 34, st, roof, { windows: [[10, 26, 1]] });
-        // a low arch where the moat runs in under the wall, with a grating
-        for (let k = 0; k < 9; k += 1) for (let i = 0; i < 12; i += 1) if (k < 6 || Math.hypot(i - 5.5, k - 5) < 5.6) fld.set(x + 5 + i, FS - 1 - k, i % 3 === 1 ? C('#3c4250') : C('#1e2230'));
+        tower(fld, x, FS, 22, ts(34), st, roof, { windows: [[10, ts(26), 1]] });
+        // a low arch where the moat runs in under the wall, with a grating (on dry land: a door)
+        for (let k = 0; k < 9; k += 1) for (let i = 0; i < 12; i += 1) if (k < 6 || Math.hypot(i - 5.5, k - 5) < 5.6) fld.set(x + 5 + i, FS - 1 - k, A.dry ? (i === 0 || i === 11 || k > 7 ? C('#3a2a1e') : i % 4 === 3 ? C('#6a4a2e') : C('#8a6238')) : i % 3 === 1 ? C('#3c4250') : C('#1e2230'));
+        if (A.dry) fld.rect(x + 13, FS - 5, 2, 2, C('#fcc419'));
       });
     },
     frame(A) {
@@ -690,21 +695,7 @@ export const LOOKS = {
       sandBed(A, ['#fff6d8', '#c9a35d']);
       // coral: brains, branches and fans
       const { fld, BX, FW, bedF, g, Z } = A; const r = rng(17);
-      const cols = ['#ff8787', '#f783ac', '#ffa94d', '#b197fc', '#ffd43b', '#ff6b6b'];
-      for (let x = BX + 34 + Math.floor(r() * 30); x < Math.min(FW, (g.deepX - 8) * Z); x += 26 + Math.floor(r() * 50)) {
-        const col = C(cols[Math.floor(r() * cols.length)]); const kind = r(); const y = bedF(x);
-        if (kind < 0.35) { // a brain coral: a dome with wandering grooves
-          const rad = 5 + Math.floor(r() * 5);
-          for (let dy = -rad; dy <= 0; dy += 1) for (let dx = -rad; dx <= rad; dx += 1) { if (dx * dx + dy * dy * 1.6 > rad * rad) continue; const groove = Math.sin(dx * 1.3 + Math.sin(dy * 1.1 + x) * 1.5) > 0.45; fld.set(x + dx, y + dy, groove ? lit(col, -0.3) : dx + dy * 1.2 < -rad * 0.5 ? lit(col, 0.3) : col); }
-        } else if (kind < 0.75) { // a branching coral
-          const grow = (px, py, a, len, d) => { for (let i = 0; i < len; i += 1) { const qx = Math.round(px + Math.cos(a) * i); const qy = Math.round(py + Math.sin(a) * i); fld.set(qx, qy, col); fld.set(qx + 1, qy, lit(col, -0.25)); if (i === len - 1 && d > 1) fld.set(qx, qy - 1, lit(col, 0.45)); } if (d < 3) for (const da of [-0.55, 0.5]) grow(px + Math.cos(a) * len, py + Math.sin(a) * len, a + da + (r() - 0.5) * 0.3, len * 0.72, d + 1); };
-          grow(x, y, -Math.PI / 2, 5 + r() * 4, 0);
-        } else { // a sea fan: a flat lattice
-          const rad = 7 + Math.floor(r() * 5);
-          for (let dy = -rad; dy <= 0; dy += 1) for (let dx = -rad; dx <= rad; dx += 1) { const d = Math.hypot(dx, dy); if (d > rad) continue; const a = Math.atan2(-dy, dx); if (Math.floor(a * 7) % 2 === 0 || Math.round(d) % 3 === 0) fld.set(x + dx, y + dy, Math.round(d) % 3 === 0 ? lit(col, -0.2) : col); }
-          fld.rect(x, y - 1, 1, 2, lit(col, -0.4));
-        }
-      }
+      for (let x = BX + 34 + Math.floor(r() * 30); x < Math.min(FW, (g.deepX - 8) * Z); x += 26 + Math.floor(r() * 50)) coralAt(fld, x, bedF(x), r);
     },
   },
 
@@ -739,7 +730,7 @@ export const LOOKS = {
       // the crater's far rim: broken rock, with the goo's light on its foot
       const { fld, FS, BX, FW, r } = A; const tones = pal('#aeb2d0', '#7d82a8', '#4e5280');
       const hgt = (x) => 5 + 9 * Math.abs(vnoise(x, 0, 16, 3) - 0.5) * 2 + 4 * vnoise(x, 0, 60, 4);
-      strip(A, hgt, (x, k, h) => { const rise = hgt(x + 2) - hgt(x - 2); let c = k === h - 1 ? tones[0] : rise > 0.6 ? tones[0] : rise < -0.6 ? tones[2] : tones[1]; if (h2(x, k, 5) < 0.08) c = tones[2]; if (k < 3 && bayer(x, k) < 0.7 - k * 0.2) c = mixc(c, '#69db7c', 0.55); return c; });
+      strip(A, hgt, (x, k, h) => { const rise = hgt(x + 2) - hgt(x - 2); let c = k === h - 1 ? tones[0] : rise > 0.6 ? tones[0] : rise < -0.6 ? tones[2] : tones[1]; if (h2(x, k, 5) < 0.08) c = tones[2]; if (!A.dry && k < 3 && bayer(x, k) < 0.7 - k * 0.2) c = mixc(c, '#69db7c', 0.55); return c; });
       for (let x = BX + 30; x < FW; x += 40 + Math.floor(r() * 80)) stoneAt(fld, x, FS - Math.round(hgt(x)) - 1, 3 + r() * 4, 2.5 + r() * 3, tones, x);
     },
     frame(A) {
@@ -915,7 +906,7 @@ export const LOOKS = {
         else { const w = 14 + Math.floor(r() * 12); const h = 9 + Math.floor(r() * 6); const b = crownTree(w, h, seedOf(r), front, { crown: 1, trunk: 0 }); const fc = C(['#ff6b6b', '#f783ac', '#ffd43b', '#ffffff'][Math.floor(r() * 4)]); for (let i = 0; i < 3; i += 1) { const fx = 2 + Math.floor(r() * (w - 4)); const fy = 1 + Math.floor(r() * (h - 3)); if (b.on(fx, fy)) { b.set(fx, fy, fc); b.set(fx + 1, fy, fc); } } fld.stamp(b, x, FS - 2 - h); x += w - 3 + Math.floor(r() * 10); }
       }
       // roots arching down into the water
-      for (let x = BX + 12 + Math.floor(r() * 20); x < FW; x += 28 + Math.floor(r() * 50)) for (const dir of [-1, 1]) for (let k = 0; k < 7; k += 1) fld.set(x + dir * Math.round(Math.sqrt(k) * 2.2), FS - 7 + k, C('#3a2c20'));
+      if (!A.dry) for (let x = BX + 12 + Math.floor(r() * 20); x < FW; x += 28 + Math.floor(r() * 50)) for (const dir of [-1, 1]) for (let k = 0; k < 7; k += 1) fld.set(x + dir * Math.round(Math.sqrt(k) * 2.2), FS - 7 + k, C('#3a2c20'));
     },
     frame(A) {
       const { fld, top, edge: e } = A; const bark = pal('#8a6a48', '#6a4e34', '#42301f');
@@ -979,7 +970,7 @@ export const LOOKS = {
       for (let x = BX - 12; x < FW + 6;) { const w = 10 + Math.floor(r() * 5); const h = 22 + Math.floor(r() * 16); fld.stamp(pineTree(w, h, seedOf(r), Pb, { snow: snowy }), x, FS - 9 - h + Math.floor(r() * 4)); x += 4 + Math.floor(r() * 5); }
       for (let x = BX - 6; x < FW + 6;) { const w = 9 + Math.floor(r() * 5); const h = 16 + Math.floor(r() * 12); fld.stamp(pineTree(w, h, seedOf(r), P, { snow: snowy }), x, FS - 4 - h); x += 6 + Math.floor(r() * 12); }
       // the shore: grey rock, dark weed along the water
-      strip(A, hgt, (x, k, h) => (k === h - 1 ? rock[0] : k < 2 ? (bayer(x, k) < 0.6 ? C('#2a3a34') : rock[3]) : h2(x >> 1, k, 3) < 0.3 ? rock[2] : rock[1]));
+      strip(A, hgt, (x, k, h) => (k === h - 1 ? rock[0] : k < 2 ? (!A.dry && bayer(x, k) < 0.6 ? C('#2a3a34') : rock[3]) : h2(x >> 1, k, 3) < 0.3 ? rock[2] : rock[1]));
       // a red boathouse on its posts, and racks of fish drying
       A.along(0.52, (x) => { fld.stamp(BOATHOUSE(snowy), x, FS - 14); });
       A.along(0.2, (x) => { fld.stamp(RACK, x, FS - 4 - 14); });
@@ -1233,4 +1224,21 @@ function sandBed(A, cols) {
     for (let i = 0; i < len; i += 1) { const y = bedF(x + i) + down + Math.round(Math.sin((Math.PI * i) / (len - 1)) * -1); fld.set(x + i, y, lt); fld.set(x + i, y + 1, mixc(dk, fld.get(x + i, y + 1), 0.6)); }
   }
   for (let x = BX + 30 + Math.floor(r() * 40); x < FW - 8; x += 60 + Math.floor(r() * 90)) fld.stamp(r() < 0.5 ? SHELL : STARFISH, x, bedF(x + 2) - 2);
+}
+
+const CORALS = ['#ff8787', '#f783ac', '#ffa94d', '#b197fc', '#ffd43b', '#ff6b6b'];
+/** A coral growing up from (x, y): a brain, a branching one or a sea fan, as r() falls. */
+export function coralAt(fld, x, y, r) {
+  const col = C(CORALS[Math.floor(r() * CORALS.length)]); const kind = r();
+  if (kind < 0.35) { // a brain coral: a dome with wandering grooves
+    const rad = 5 + Math.floor(r() * 5);
+    for (let dy = -rad; dy <= 0; dy += 1) for (let dx = -rad; dx <= rad; dx += 1) { if (dx * dx + dy * dy * 1.6 > rad * rad) continue; const groove = Math.sin(dx * 1.3 + Math.sin(dy * 1.1 + x) * 1.5) > 0.45; fld.set(x + dx, y + dy, groove ? lit(col, -0.3) : dx + dy * 1.2 < -rad * 0.5 ? lit(col, 0.3) : col); }
+  } else if (kind < 0.75) { // a branching coral
+    const grow = (px, py, a, len, d) => { for (let i = 0; i < len; i += 1) { const qx = Math.round(px + Math.cos(a) * i); const qy = Math.round(py + Math.sin(a) * i); fld.set(qx, qy, col); fld.set(qx + 1, qy, lit(col, -0.25)); if (i === len - 1 && d > 1) fld.set(qx, qy - 1, lit(col, 0.45)); } if (d < 3) for (const da of [-0.55, 0.5]) grow(px + Math.cos(a) * len, py + Math.sin(a) * len, a + da + (r() - 0.5) * 0.3, len * 0.72, d + 1); };
+    grow(x, y, -Math.PI / 2, 5 + r() * 4, 0);
+  } else { // a sea fan: a flat lattice
+    const rad = 7 + Math.floor(r() * 5);
+    for (let dy = -rad; dy <= 0; dy += 1) for (let dx = -rad; dx <= rad; dx += 1) { const d = Math.hypot(dx, dy); if (d > rad) continue; const a = Math.atan2(-dy, dx); if (Math.floor(a * 7) % 2 === 0 || Math.round(d) % 3 === 0) fld.set(x + dx, y + dy, Math.round(d) % 3 === 0 ? lit(col, -0.2) : col); }
+    fld.rect(x, y - 1, 1, 2, lit(col, -0.4));
+  }
 }
