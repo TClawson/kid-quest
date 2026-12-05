@@ -191,6 +191,7 @@ const SHELL = [
   'js/fieldart.js',
   'js/fieldground.js',
   'js/hillart.js',
+  'js/trainart.js',
   'js/mapplay.js',
   'js/fans.js',
   'js/fansbook-ui.js',
