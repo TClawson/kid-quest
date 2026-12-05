@@ -300,16 +300,17 @@ const HEART = sprite(['r.r', 'rrr', '.r'], false);
 
 /**
  * Where a w x h sprite at (x0, y0) is drawn now, in whole pixels. At the family party it hops on
- * every beat and sways, and a little heart pops up over the bigger ones (drawn here).
+ * every beat and sways, and a little heart pops up over the bigger ones (drawn here), or over a
+ * small one that asks for it (heart).
  */
-export function partyAt(ctx, x0, y0, w, h) {
+export function partyAt(ctx, x0, y0, w, h, heart = h >= 9 && w >= 9) {
   let x = Math.round(x0);
   let y = Math.round(y0);
   if (partyOn()) {
     const f = partyFrame;
     y -= Math.round(Math.abs(Math.sin((f * Math.PI) / 4)) * 4); // a hop on every beat
     x += f % 8 < 4 ? 1 : -1; // and a sway
-    if (h >= 9 && w >= 9 && f % 6 < 4) {
+    if (heart && f % 6 < 4) {
       const hx = x + Math.floor(w / 2) - 1 + ((f >> 1) % 3) - 1;
       const hy = y - 6 - (f % 6);
       for (const [dy, r] of HEART.entries()) for (let i = 0; i < r.length; i += 1) if (r[i] === 'r') { ctx.fillStyle = '#ff6b9a'; ctx.fillRect(hx + i, hy + dy, 1, 1); }
@@ -318,8 +319,8 @@ export function partyAt(ctx, x0, y0, w, h) {
   return [x, y];
 }
 
-export function draw(ctx, x0, y0, rows, pal, flip = false) {
-  const [x, y] = partyAt(ctx, x0, y0, partyOn() ? Math.max(...rows.map((r) => r.length)) : 0, rows.length);
+export function draw(ctx, x0, y0, rows, pal, flip = false, heart = undefined) {
+  const [x, y] = partyAt(ctx, x0, y0, partyOn() ? Math.max(...rows.map((r) => r.length)) : 0, rows.length, heart);
   // on a fine canvas (see startMapLife) the sprite is smoothed to half-size pixels
   const n = ctx.fine || 1;
   const g = n > 1 ? thinOutline(upscale(rows, n), n - 1) : rows;
@@ -864,7 +865,7 @@ function crabLife(m) {
         const busy = c.rush > 0 || c.chase > 0;
         const legs = c.moving && (busy ? frame % 2 : Math.floor(frame / 2) % 2) ? 1 : 0;
         const snap = busy ? frame % 2 : Math.floor(frame / 8) % 4 === 0 ? 1 : 0;
-        draw(ctx, c.x, c.y - (busy && frame % 2 ? 1 : 0), CRAB[legs][snap], c.pal);
+        draw(ctx, c.x, c.y - (busy && frame % 2 ? 1 : 0), CRAB[legs][snap], c.pal, false, true); // small, but they get the party's heart
         if (c.rush > 0 && !c.moving && frame % 2) {
           // snip snip
           ctx.fillStyle = '#ffffff';
