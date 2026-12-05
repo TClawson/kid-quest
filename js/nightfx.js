@@ -480,6 +480,8 @@ const FRAMES = 3;
 /**
  * Three frames of night sparkle over the land (each W x H, mostly empty): stars and a moon
  * reflected in the water, glints on the snow, and over the fjord the northern lights in the bay.
+ * Under the sea there is no sky to mirror: the points of light down in the trench are the deep's
+ * own (the small glowing things that live there), in sea-greens and blues, and no moon.
  * o: { snow: true when the ground is snowy, extra(ctx, frame): more to draw on each frame }.
  */
 export function nightFrames(L, land, o = {}) {
@@ -493,11 +495,12 @@ export function nightFrames(L, land, o = {}) {
   const bodies = L.water.filter((wa) => wa.kind !== 'lava' && wa.kind !== 'rainbow').map((wa) => waterBody(L, wa));
   const { mask, isOpen } = openWater(L, new Uint32Array(d.buffer), 0, bodies);
   const wet = (x, y) => { const k = x >= 0 && y >= 0 && x < W && y < H ? mask[y * W + x] : 0; return k > 0 && isOpen(k - 1, x, y); };
+  const deep = (x, y) => bodies[mask[y * W + x] - 1]?.kind === 'trench';
   // the moon's reflection: in the widest open water near the middle of the village
   let moon = null;
   for (let tries = 0, best = -1; tries < 400; tries += 1) {
     const x = 60 + (h2(tries, 3, L.seed) * (W - 120)) | 0; const y = 40 + (h2(tries, 7, L.seed) * (H - 80)) | 0;
-    if (!wet(x, y)) continue;
+    if (!wet(x, y) || deep(x, y)) continue;
     let s = 0; for (let k = -16; k <= 16; k += 4) if (wet(x + k, y) && wet(x + k, y - 4) && wet(x + k, y + 4)) s += 1;
     if (s > best) { best = s; moon = { x, y }; }
   }
@@ -505,7 +508,7 @@ export function nightFrames(L, land, o = {}) {
   for (let y = 0; y < H; y += 1) {
     for (let x = 0; x < W; x += 1) {
       const hh = h2(x, y, 911);
-      if (hh < 0.0065 && wet(x, y) && wet(x + 2, y) && wet(x - 2, y) && (!moon || Math.abs(x - moon.x) > 12 || Math.abs(y - moon.y) > 6)) stars.push([x, y, h2(x, y, 3)]);
+      if (hh < 0.0065 && wet(x, y) && wet(x + 2, y) && wet(x - 2, y) && (!moon || Math.abs(x - moon.x) > 12 || Math.abs(y - moon.y) > 6)) stars.push([x, y, h2(x, y, 3), deep(x, y)]);
       else if (o.snow && hh > 0.9965 && !nearHouse(x, y)) {
         const i = (y * W + x) * 4;
         if (d[i] > 225 && d[i + 1] > 228 && d[i + 2] > 232) glints.push([x, y, h2(x, y, 5)]);
@@ -542,13 +545,16 @@ export function nightFrames(L, land, o = {}) {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d');
     const px = (xx, yy, col) => { x.fillStyle = col; x.fillRect(xx, yy, 1, 1); };
-    for (const [sx, sy, k] of stars) {
+    for (const [sx, sy, k, living] of stars) {
       const ph = (Math.floor(k * 3) + f) % 3;
       if (ph === 0) continue;
-      const col = k < 0.5 ? '#fff6d0' : '#d8e6ff';
+      const col = living ? (k < 0.5 ? '#9cf6e8' : '#9ad2ff') : k < 0.5 ? '#fff6d0' : '#d8e6ff';
       px(sx, sy, col);
       // the brightest few are little crosses, flaring in turn
-      if (k > 0.82 && ph === 2) { px(sx - 1, sy, '#8ea8e8'); px(sx + 1, sy, '#8ea8e8'); px(sx, sy - 1, '#a8bcf0'); px(sx, sy + 1, '#6a86d0'); }
+      if (k > 0.82 && ph === 2) {
+        const [side, up, down] = living ? ['#2f9aa8', '#3fb0b8', '#237c94'] : ['#8ea8e8', '#a8bcf0', '#6a86d0'];
+        px(sx - 1, sy, side); px(sx + 1, sy, side); px(sx, sy - 1, up); px(sx, sy + 1, down);
+      }
     }
     if (moon) {
       // a whole pale moon, one brighter ripple row sliding across it, and one ripple below it

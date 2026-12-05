@@ -3,6 +3,7 @@
 //     and stars that the moving layer flares (by day the same strip is light)
 //   - Rainbow Land's river keeps its colors and glows in the dark
 //   - the stars mirrored in the fjord's bay keep off its mountains
+//   - under the sea there is no sky to mirror: the trench has its own living lights, and no moon
 //   - fireflies on a summer night in the Forest Village, none in January; plankton glows under the
 //     sea all year
 // Run: node test/smoke/night-sky.mjs
@@ -120,6 +121,30 @@ try {
     });
     assert.ok(r.all > 150, `stars and the northern lights in the bay (${r.all} pixels)`);
     assert.equal(r.on, 0, 'none of it on a mountain');
+    await ctx.close();
+  }
+  // under the sea: the lights down in the trench are the deep's own, sea-green and blue; no stars, no moon
+  {
+    const { page, ctx } = await village('bg-ocean');
+    const r = await page.evaluate(async () => {
+      const { villageLayout } = await import('./js/villagemaps.js');
+      const { waterDepth } = await import('./js/villageprops.js');
+      const L = villageLayout('bg-ocean');
+      const c = document.querySelector('section.village .v-xmas');
+      const d = c.getContext('2d').getImageData(0, 0, L.W, L.H).data;
+      let living = 0; let warm = 0; let out = 0;
+      for (let y = 0; y < L.H; y += 1) for (let x = 0; x < L.W; x += 1) {
+        const i = (y * L.W + x) * 4;
+        if (!d[i + 3]) continue;
+        if (!L.water.some((wa) => waterDepth(wa, x, y) > 0)) out += 1;
+        if (d[i] > 235 && d[i + 2] < 235) warm += 1; // a warm star (#fff6d0) or the moon's face (#fff8dc, #f0ecd8)
+        else if (d[i] < 170 && d[i + 1] > 200 && d[i + 2] > 220) living += 1;
+      }
+      return { living, warm, out };
+    });
+    assert.ok(r.living > 20, `living lights in the trench (${r.living})`);
+    assert.equal(r.warm, 0, 'no moon and no warm stars mirrored under the sea');
+    assert.equal(r.out, 0, 'all of it in the trench');
     await ctx.close();
   }
   // the night's small lights
