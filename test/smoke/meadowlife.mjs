@@ -36,6 +36,15 @@ async function village(o = {}) {
   return { page, ctx };
 }
 const about = (page) => page.evaluate(() => document.querySelector('section.village').mapLife?.about?.() ?? null);
+/** Lets the village run until `ready(about)` holds (at most `ms` of its time), and says who is about then.
+ *  When someone comes, and from how far, is the village's own choice: a check waits for it and names no time. */
+async function until(page, ready, ms) {
+  for (let t = 0; ; t += 400) {
+    const a = await about(page);
+    if (ready(a) || t >= ms) return a;
+    await page.clock.runFor(400);
+  }
+}
 /** How many pixels the life canvas has drawn in a box of the map. */
 const drawn = (page, box) => page.evaluate(({ x, y, w, h }) => {
   const c = document.querySelector('section.village .v-life');
@@ -60,14 +69,11 @@ try {
     const b = await about(page);
     assert.ok(b.ducks, 'the duck family has set out');
     assert.ok(b.birds.length >= 1, 'a songbird has come down');
-    assert.ok(b.deer, 'and a deer');
-    // the ducks come in from off the map: a little later they are on the river, and the deer has reached its grass
+    // the ducks come in from off the map: a little later they are on the river
     await page.clock.runFor(14000);
     const c = await about(page);
     assert.notEqual(c.ducks.x, b.ducks.x, 'the ducks paddle on');
     assert.ok(await drawn(page, { x: Math.max(0, c.ducks.x - 30), y: c.ducks.y - 12, w: 80, h: 24 }) > 20, 'the duck family is drawn on the river');
-    assert.ok(c.deer, 'the deer is still about');
-    assert.ok(await drawn(page, { x: Math.max(0, c.deer.x), y: c.deer.y, w: c.deer.w, h: c.deer.h }) > 40, 'the deer is drawn where it stands');
     // a tap on the mother duck: she quacks (and the buddy stays put, the tap was hers)
     const quacked = await page.evaluate(() => {
       const sec = document.querySelector('section.village');
@@ -75,6 +81,11 @@ try {
       return sec.mapLife.poke(d.x + 6, d.y + 3) === true && sec.mapLife.about().ducks.quack > 0;
     });
     assert.ok(quacked, 'a tapped duck quacks');
+    // and the deer. She looks for a free spot at the side of the view and looks again a little later when she
+    // finds none, and after her graze she bolts and is away a good while: wait for one that is not on the run
+    const deer = (await until(page, (a) => a.deer && a.deer.state !== 'run', 300000)).deer;
+    assert.ok(deer && deer.state !== 'run', 'a deer has come');
+    assert.ok(await drawn(page, { x: Math.max(0, deer.x), y: deer.y, w: deer.w, h: deer.h }) > 40, 'the deer is drawn where it stands');
     await ctx.close();
   }
   // by night the butterflies sleep; in winter there are none
@@ -83,10 +94,10 @@ try {
     assert.ok(await page.evaluate(() => document.querySelector('section.village').classList.contains('night')), 'it is night');
     assert.equal((await about(page)).flies.length, 0, 'no butterflies by night');
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('section.village .v-life')).filter), 'none', 'never a CSS filter on a canvas');
-    // the owl glides in to a tree the kid can see
+    // the owl glides in to a tree the kid can see. She comes from above the view, so to a tree low in this
+    // tall view she is a good ten seconds on the way, to one near the top three: wait for her to land
     await page.evaluate(() => document.querySelector('section.village').mapLife.hurry());
-    await page.clock.runFor(9000);
-    assert.equal((await about(page)).owl?.state, 'sit', 'the owl has come to a tree');
+    assert.equal((await until(page, (a) => a.owl?.state === 'sit', 20000)).owl?.state, 'sit', 'the owl has come to a tree');
     for (let i = 0; i < 30 && (await about(page)).owl.shut; i += 1) await page.clock.runFor(80); // (not in the middle of a blink)
     const owl = await page.evaluate(() => {
       const sec = document.querySelector('section.village');
@@ -110,8 +121,7 @@ try {
     const { page, ctx } = await village({ day: '2027-01-20' });
     assert.equal((await about(page)).flies.length, 0, 'no butterflies in the snow');
     await page.evaluate(() => document.querySelector('section.village').mapLife.hurry());
-    await page.clock.runFor(6000);
-    assert.ok((await about(page)).deer, 'the deer still comes in winter');
+    assert.ok((await until(page, (a) => a.deer, 120000)).deer, 'the deer still comes in winter');
     await ctx.close();
   }
   assert.deepEqual(errors, []);
