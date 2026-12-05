@@ -27,7 +27,29 @@ jobs:
           node-version: 22
       - run: npm test
 
-  browser:
+  # The browser smoke tests take about 45 minutes one after another, so they
+  # run as eight shares side by side (test/smoke/run.mjs splits them evenly by
+  # how long each took). A failing share does not stop the others.
+  smoke:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3, 4, 5, 6, 7, 8]
+    name: smoke ${{ matrix.share }}/8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Smoke tests, share ${{ matrix.share }} of 8
+        run: node test/smoke/run.mjs --shard ${{ matrix.share }}/8
+
+  # Security rules and family sync need the Firebase emulators (and Java).
+  sync:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,8 +67,6 @@ jobs:
           key: firebase-emulators-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Smoke test (app loads, opens a kid, ticks a task)
-        run: npm run test:smoke
       - name: Security rules tests
         run: npm run test:rules
       - name: Family sync end to end
@@ -54,7 +74,7 @@ jobs:
 
   deploy:
     if: github.event_name != 'pull_request'
-    needs: [test, browser]
+    needs: [test, smoke, sync]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
