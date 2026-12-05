@@ -5,6 +5,7 @@
 //   tintLand(canvas, se, mapId, top)  a painted background recoloured for the season (once per paint);
 //                         top: rows of it above the map's top edge (the village's land beyond the edge)
 //   spriteFor(canvas, se, mapId) a standing sprite or layer recoloured (cached by seasonfx.js)
+//   seasonArt(canvas, se, mapId) a landmark's canvas, so the picture it redraws comes out in the season's colours
 //   mountWeather(host, opts)     one overlay canvas with the season's weather, one cheap loop (30 frames a second at most, paused while the page is hidden)
 //
 // Summer is the colours the art was drawn in, so it is never recoloured.
@@ -22,6 +23,36 @@ export function seasonNow(day) {
 
 export const tintLand = (canvas, se, mapId, top = 0) => (se.season === 'summer' ? canvas : seasonTint(canvas, se.season, mapId, se.progress, { top }));
 export const spriteFor = (canvas, se, mapId) => (se.season === 'summer' ? canvas : seasonSprite(canvas, se.season, se.progress, mapId));
+
+const artKept = new WeakMap(); // a landmark's own picture -> the same in a season's colours
+/**
+ * A landmark (oakart.js and the like) puts its whole picture down afresh for every frame, then
+ * draws what moves over it. This makes its canvas put down the season's version of that picture
+ * instead, worked out once: snow in its crown and on its ledges in winter, turned leaves in
+ * autumn. What moves (an owl's eyes, a dragon's head, fireflies) keeps its own colours. Other
+ * whole layers the landmark draws with drawImage join in when their canvas has kqSeason set.
+ */
+export function seasonArt(canvas, se, mapId) {
+  if (!se || se.season === 'summer') return;
+  const ctx = canvas.getContext('2d');
+  const key = `${mapId}|${se.season}|${Math.round(se.progress * 5)}`;
+  const put = ctx.putImageData; const draw = ctx.drawImage;
+  ctx.putImageData = function putSeason(img, x, y, ...more) {
+    if (more.length || x || y || img.width !== canvas.width || img.height !== canvas.height) return put.call(this, img, x, y, ...more);
+    let per = artKept.get(img);
+    if (!per) { per = new Map(); artKept.set(img, per); }
+    let made = per.get(key);
+    if (!made) {
+      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
+      c.getContext('2d').putImageData(img, 0, 0);
+      made = seasonSprite(c, se.season, se.progress, mapId, { cache: false }).getContext('2d').getImageData(0, 0, img.width, img.height);
+      if (per.size > 3) per.clear();
+      per.set(key, made);
+    }
+    return put.call(this, made, 0, 0);
+  };
+  ctx.drawImage = function drawSeason(src, ...at) { return draw.call(this, src && src.kqSeason ? seasonSprite(src, se.season, se.progress, mapId) : src, ...at); };
+}
 
 const TICK_MS = 1000 / 30; // weather does not need more than 30 frames a second
 

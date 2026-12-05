@@ -1506,9 +1506,9 @@ export function paintFjord(canvas, L, opts = {}, lib = {}) {
   const home = L.home;
   const looks = [{ door: '#f6f2ea', seed: 31 }, { door: '#ffd43b', seed: 47 }];
   const stand = [
-    { y: home.y + home.h, draw: () => cabinF(px, home.x, home.y, home.w, home.h, { home: true, roof: opts.homeRoof || '#e03131', door: opts.homeRoof || '#e03131', seed: 11 }, se) },
-    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => cabinF(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, wall: hs.wall, sign: hs.sign, ...looks[i % looks.length] }, se) })),
-    ...L.props.filter((p) => !flat(p)).map((p) => ({ y: baseOf(p), draw: () => draw(p) })),
+    { y: home.y + home.h, draw: () => out.house(() => cabinF(px, home.x, home.y, home.w, home.h, { home: true, roof: opts.homeRoof || '#e03131', door: opts.homeRoof || '#e03131', seed: 11 }, se)) },
+    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => cabinF(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, wall: hs.wall, sign: hs.sign, ...looks[i % looks.length] }, se)) })),
+    ...L.props.filter((p) => !flat(p)).map((p) => ({ y: baseOf(p), draw: () => out.stand(p.kind, () => draw(p)) })),
     // the spruce stand the moose and the bear come out from behind (fjordlife.js draws it again over them)
     ...(L.life?.shore?.cover || []).map(([x, y, size, v]) => ({ y, draw: () => spruceAt(px, x, y, size, se, v) })),
   ].sort((a, b) => a.y - b.y);

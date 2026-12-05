@@ -1609,10 +1609,9 @@ export function paintWest(canvas, L, opts = {}, lib = {}) {
   plantsF(px, L, seed + 1, free);
   pathsF(px, L, seed + 30, (x, y) => inGorge(x, y, 1));
   L.plazas.forEach(([x, y, r], i) => plazaF(px, x, y, r, seed + 40 + i));
-  gorgeF(px, L, seed + 2);
+  out.mark('built', () => gorgeF(px, L, seed + 2));
   (L.hot || []).forEach((p, i) => hotPoolF(px, p, seed + 60 + i));
-  railF(px, L, seed + 5, (x, y) => inGorge(x, y, 2));
-  if (L.cartRails) cartRailsF(px, L.cartRails);
+  out.mark('built', () => { railF(px, L, seed + 5, (x, y) => inGorge(x, y, 2)); if (L.cartRails) cartRailsF(px, L.cartRails); });
   areas.forEach((a) => {
     if (a.kind === 'pond') waterholeF(px, a, seed + 77);
     else pitchF(px, a, seed + 70);
@@ -1620,7 +1619,7 @@ export function paintWest(canvas, L, opts = {}, lib = {}) {
 
   // the gorge's crossings
   L.crossings.forEach((c) => { if (c.kind === 'rope') ropeBridgeF(px, c, seed + 51); });
-  trestleF(px, L, L.trestle, seed + 52);
+  out.mark('built', () => trestleF(px, L, L.trestle, seed + 52));
 
   const DRAW = {
     saguaro: (p) => saguaroF(px, p.x, p.y, p.s || 1, p.x + p.y),
@@ -1656,14 +1655,17 @@ export function paintWest(canvas, L, opts = {}, lib = {}) {
   const flat = (p) => ['geyser', 'corral', 'mound'].includes(p.kind) || PROPS[p.kind]?.flat;
 
   L.props.filter(flat).forEach(draw);
+  // what each standing thing is, for the seasons (pixelkit.js MARKS): snow lies on a barn's roof
+  // as on a house's and on the sagebrush as on a crown, and doesn't drift over the rest
+  const STANDS = { depot: 'house', barn: 'house', sage: 'trees' };
   const home = L.home;
   const looks = [{ wall: '#4a7ab0', sign: 'bread', door: '#7a4a3a' }, { wall: '#9a5a8a', sign: 'note', lit: true }];
   const stand = [
-    { y: home.y + home.h, draw: () => ranchF(px, home.x, home.y, home.w, home.h, { roof: opts.homeRoof || '#c84a3a', door: opts.homeRoof || '#e03131' }) },
-    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => frontF(px, hs.x, hs.y, hs.w, hs.h, { ...looks[i % looks.length], ...hs }) })),
-    ...L.props.filter((p) => !flat(p)).map((p) => ({ y: baseOf(p), draw: () => draw(p) })),
-    ...mesas.map((m, i) => ({ y: m.base, draw: () => { mesaF(px, m, seed + 200 + i * 17); (m.holes || []).forEach((hh) => portalF(px, hh.x, hh.y, hh.w, hh.h, hh.kind)); } })),
-    ...(L.buttes || []).map((m, i) => ({ y: m.base, draw: () => butte(px, m.x0, m.x1, m.top, m.rim, m.base, seed + 300 + i * 13) })),
+    { y: home.y + home.h, draw: () => out.house(() => ranchF(px, home.x, home.y, home.w, home.h, { roof: opts.homeRoof || '#c84a3a', door: opts.homeRoof || '#e03131' })) },
+    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => frontF(px, hs.x, hs.y, hs.w, hs.h, { ...looks[i % looks.length], ...hs })) })),
+    ...L.props.filter((p) => !flat(p)).map((p) => ({ y: baseOf(p), draw: () => out.mark(STANDS[p.kind] || 'built', () => draw(p)) })),
+    ...mesas.map((m, i) => ({ y: m.base, draw: () => out.mark('built', () => { mesaF(px, m, seed + 200 + i * 17); (m.holes || []).forEach((hh) => portalF(px, hh.x, hh.y, hh.w, hh.h, hh.kind)); }) })),
+    ...(L.buttes || []).map((m, i) => ({ y: m.base, draw: () => out.mark('built', () => butte(px, m.x0, m.x1, m.top, m.rim, m.base, seed + 300 + i * 13)) })),
   ].sort((a, b) => a.y - b.y);
   stand.forEach((t) => t.draw());
 

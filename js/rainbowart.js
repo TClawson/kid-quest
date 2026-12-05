@@ -914,9 +914,9 @@ export function paintRainbow(canvas, L, opts = {}, lib = {}) {
   props.filter((p) => PROPS[p.kind]?.flat && !under(p)).forEach(draw);
   const home = L.home;
   const stand = [
-    { y: home.y + home.h, draw: () => cottageRB(px, home.x, home.y, home.w, home.h, { cap: opts.homeRoof || '#ff6b6b', kid: true }) },
-    ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => cottageRB(px, hs.x, hs.y, hs.w, hs.h, { cap: hs.roof, sign: hs.sign }) })),
-    ...props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => draw(p) })),
+    { y: home.y + home.h, draw: () => out.house(() => cottageRB(px, home.x, home.y, home.w, home.h, { cap: opts.homeRoof || '#ff6b6b', kid: true })) },
+    ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => out.house(() => cottageRB(px, hs.x, hs.y, hs.w, hs.h, { cap: hs.roof, sign: hs.sign })) })),
+    ...props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
   ].sort((a, b) => a.y - b.y);
   stand.forEach((t) => t.draw());
   out.put(ctx);

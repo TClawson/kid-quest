@@ -1248,11 +1248,11 @@ export function paintRainforest(canvas, L, opts = {}, lib = {}) {
     else mudClearingR(px, a, a.kind, seed + 70 + i);
   });
   const noJungle = (x, y) => atFalls(x, y, 2) || riverF(x, y).d < 22;
-  if (up) jungleR(px, L, seed + 100, noJungle, up); // the jungle beyond the top edge, behind the cliff's own leaves
+  if (up) out.mark('trees', () => jungleR(px, L, seed + 100, noJungle, up)); // the jungle beyond the top edge, behind the cliff's own leaves
   if (f) fallsR(px, f, seed + 80, up);
   L.crossings.forEach((c) => ropeBridgeR(px, c));
   shaftsR(px, L, seed + 90);
-  jungleR(px, L, seed + 100, noJungle);
+  out.mark('trees', () => jungleR(px, L, seed + 100, noJungle));
 
   // big leaves and vines over the floor from the jungle's edge, where nothing important stands
   const spots = [...L.slots.morning, ...L.slots.afternoon, L.shop, L.chest, L.start, lm?.stand].filter(Boolean);
@@ -1281,9 +1281,9 @@ export function paintRainforest(canvas, L, opts = {}, lib = {}) {
   props.filter((p) => PROPS[p.kind]?.flat && !under(p)).forEach(draw);
   const home = L.home;
   const stand = [
-    { y: home.y + home.h, draw: () => stiltHutR(px, home.x, home.y, home.w, home.h, { roof: opts.homeRoof || '#e03131', kid: true }) },
-    ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => stiltHutR(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, sign: hs.sign }) })),
-    ...props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => draw(p) })),
+    { y: home.y + home.h, draw: () => out.house(() => stiltHutR(px, home.x, home.y, home.w, home.h, { roof: opts.homeRoof || '#e03131', kid: true })) },
+    ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => out.house(() => stiltHutR(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, sign: hs.sign })) })),
+    ...props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
   ].sort((a, b) => a.y - b.y);
   stand.forEach((t) => t.draw());
   out.put(ctx);

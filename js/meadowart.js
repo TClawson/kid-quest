@@ -1275,9 +1275,9 @@ export function paintMeadow(canvas, L, opts = {}, lib = {}) {
     { boxes: ['pink', 'lilac'], holly: [[4, 20, 'rose']], rose: true, smoke: false, seed: 53 },
   ];
   const things = [
-    { y: home.y + home.h, draw: () => cottageB(px, home.x, home.y, home.w, home.h, { home: true, door: opts.homeRoof || '#e03131', seed: 7, cat: 'left', boxes: ['rose', 'yellow'], holly: [[2, 25, 'pink'], [7, 19, 'rose'], [11, 15, 'white']], bird: true, patchRight: true }) },
-    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => cottageB(px, hs.x, hs.y, hs.w, hs.h, { door: hs.roof, roof: hs.roof, sign: hs.sign, ...houseLook[i % houseLook.length] }) })),
-    ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => draw(p) })),
+    { y: home.y + home.h, draw: () => out.house(() => cottageB(px, home.x, home.y, home.w, home.h, { home: true, door: opts.homeRoof || '#e03131', seed: 7, cat: 'left', boxes: ['rose', 'yellow'], holly: [[2, 25, 'pink'], [7, 19, 'rose'], [11, 15, 'white']], bird: true, patchRight: true })) },
+    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => cottageB(px, hs.x, hs.y, hs.w, hs.h, { door: hs.roof, roof: hs.roof, sign: hs.sign, ...houseLook[i % houseLook.length] })) })),
+    ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
     // beyond the top edge the forest goes on, row behind row, each one deeper in shade
     ...(up ? L.beyond : []).map((p) => ({ y: p.y + 36, draw: () => treeB(deepPx(px, '#1c4640', Math.min(0.42, 0.06 + p.row * 0.09)), p, L) })),
   ].sort((a, b) => a.y - b.y);

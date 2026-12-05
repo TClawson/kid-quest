@@ -1052,9 +1052,9 @@ export function paintVolcano(canvas, L, opts = {}, lib = {}) {
 
   const home = L.home;
   const things = [
-    { y: home.y + home.h, draw: () => hutV(px, home.x, home.y, home.w, home.h, { roof: opts.homeRoof || '#e03131', kid: true }) },
-    ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => hutV(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, sign: hs.sign }) })),
-    ...props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => draw(p) })),
+    { y: home.y + home.h, draw: () => out.house(() => hutV(px, home.x, home.y, home.w, home.h, { roof: opts.homeRoof || '#e03131', kid: true })) },
+    ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => out.house(() => hutV(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, sign: hs.sign })) })),
+    ...props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
   ].sort((a, b) => a.y - b.y);
   things.forEach((t) => t.draw());
   out.put(ctx);

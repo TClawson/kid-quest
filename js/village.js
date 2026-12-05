@@ -34,14 +34,15 @@ import { LIGHTHOUSE, startLighthouse } from './lighthouseart.js';
 import { ARCH, startArch } from './archart.js';
 import { musicSign } from './musicart.js';
 import { cookieIcon } from './little.js';
-import { seasonNow, tintLand, mountWeather } from './seasonlife.js';
+import { seasonNow, tintLand, seasonArt, mountWeather } from './seasonlife.js';
 import { isNewSeason, seasonLine } from './seasonhints.js';
 import { readMs } from './logic.js';
 import { nightProbe, folkSprite, nightPixels, nightSpec } from './nightfx.js';
 import { dressLand } from './xmasvillage.js';
 
 // landmarks drawn for their village (one village pixel per art pixel), and how each one comes alive
-const LANDMARK_ART = { oak: { size: OAK, start: startOak }, wreck: { size: WRECK, start: startWreck }, galleon: { size: GALLEON, start: startGalleon }, cave: { size: CAVE, start: startCave }, gate: { size: GATE, start: startGate }, stone: { size: STONE, start: startStone }, kapok: { size: KAPOK, start: startKapok }, goldpot: { size: GOLDPOT, start: startGoldpot }, starwhale: { size: STARWHALE, start: startStarwhale }, lighthouse: { size: LIGHTHOUSE, start: startLighthouse }, arch: { size: ARCH, start: startArch } };
+// seasons: its picture follows the map's seasons (seasonlife.js seasonArt); the lighthouse paints its own, and under the sea and in space there are none to show
+const LANDMARK_ART = { oak: { size: OAK, start: startOak, seasons: true }, wreck: { size: WRECK, start: startWreck, seasons: true }, galleon: { size: GALLEON, start: startGalleon }, cave: { size: CAVE, start: startCave }, gate: { size: GATE, start: startGate, seasons: true }, stone: { size: STONE, start: startStone, seasons: true }, kapok: { size: KAPOK, start: startKapok, seasons: true }, goldpot: { size: GOLDPOT, start: startGoldpot, seasons: true }, starwhale: { size: STARWHALE, start: startStarwhale }, lighthouse: { size: LIGHTHOUSE, start: startLighthouse }, arch: { size: ARCH, start: startArch, seasons: true } };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -1612,6 +1613,7 @@ function mount(section, handlers) {
   const artEl = section.querySelector('.v-landmark canvas.v-art');
   // at night the landmark draws by day on a canvas of its own, copied over in the night's colors
   const artOff = artEl && lm?.art && se.night ? Object.assign(document.createElement('canvas'), { width: artEl.width, height: artEl.height }) : null;
+  if (artEl && lm?.art && LANDMARK_ART[lm.art].seasons) seasonArt(artOff || artEl, se, L.id);
   const artDraw = artEl && lm?.art ? LANDMARK_ART[lm.art].start(artOff || artEl, artEl.parentElement, se) : null;
   let artDirty = true;
   if (artOff) {

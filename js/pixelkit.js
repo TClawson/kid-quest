@@ -231,6 +231,11 @@ function rgba(c) {
   return v;
 }
 
+/** What a painter can say a pixel is (pixelBuffer mark()). */
+export const MARKS = { house: 1, trees: 2, built: 3 };
+// the kinds of village things that are leaves all over (the rest that stands up is 'built')
+const LEAFY = new Set(['tree', 'bush', 'palm', 'jungletree', 'fern', 'candytree', 'kelp', 'garden', 'bigflower', 'dragonfruit', 'bromeliad', 'orchids']);
+
 /**
  * A W x H picture held as ImageData. px(x, y, color, w, h) fills whole pixels (colors may be
  * #rrggbb, #rrggbbaa or rgba(); see-through colors blend over what is there, like a canvas
@@ -238,6 +243,8 @@ function rgba(c) {
  */
 export function pixelBuffer(W, H) {
   const data = new Uint8ClampedArray(W * H * 4);
+  let marks = null; // what stands where, once something is painted through mark(): one byte a pixel (MARKS)
+  let marking = 0;
   const px = (x, y, c, w = 1, h = 1) => {
     if (!c) return;
     x = Math.round(x); y = Math.round(y);
@@ -245,6 +252,7 @@ export function pixelBuffer(W, H) {
     const x0 = Math.max(0, x); const y0 = Math.max(0, y); const x1 = Math.min(W, x + Math.round(w)); const y1 = Math.min(H, y + Math.round(h));
     for (let yy = y0; yy < y1; yy += 1) {
       let i = (yy * W + x0) * 4;
+      if (marks && a >= 0.5 && x1 > x0) marks.fill(marking, i >> 2, (i >> 2) + x1 - x0); // what is painted over a thing later stands in front of it
       for (let xx = x0; xx < x1; xx += 1, i += 4) {
         if (a >= 1) { data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 255; continue; }
         const da = data[i + 3] / 255; const oa = a + da * (1 - a);
@@ -252,7 +260,24 @@ export function pixelBuffer(W, H) {
       }
     }
   };
-  return { px, data, put: (ctx) => ctx.putImageData(new ImageData(data, W, H), 0, 0) };
+  /**
+   * Paints something (draw() does the painting) and notes which pixels it covers, for the
+   * seasons, which can't always tell a thing from the ground by its colors: a roof from the
+   * grass behind it, a canopy from a forest floor of the same greens, a wall's walk from a yard.
+   * kind: 'house', 'trees' (leaves: snow lies on them as on a crown) or 'built' (walls, cliffs,
+   * rails: nothing drifts over them). put() leaves the notes on the canvas as kqMarks (one byte
+   * a pixel: MARKS, 0 for the rest); soft shadows on the ground don't count.
+   */
+  const mark = (kind, draw) => {
+    if (!marks) marks = new Uint8Array(W * H);
+    const was = marking;
+    marking = MARKS[kind] || 0;
+    try { draw(); } finally { marking = was; }
+  };
+  // a house, and a thing that stands in the village (kind: its prop kind)
+  const house = (draw) => mark('house', draw);
+  const stand = (kind, draw) => mark(LEAFY.has(kind) ? 'trees' : 'built', draw);
+  return { px, data, mark, house, stand, put: (ctx) => { ctx.putImageData(new ImageData(data, W, H), 0, 0); if (marks) ctx.canvas.kqMarks = marks; } };
 }
 
 /**
