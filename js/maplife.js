@@ -10,6 +10,7 @@ import { upscale, thinOutline } from './upscale.js';
 import { fjordLife } from './fjordlife.js';
 import { westLife } from './westlife.js';
 import { meadowLife } from './meadowlife.js';
+import { seaLife } from './sealife.js';
 import { nightPixels } from './nightfx.js';
 
 const OUT = '#2a1838';
@@ -21,7 +22,7 @@ const FRAME = 1000 / FPS;
 // the fill only: `sprite()` pads the rows and wraps the shape in a dark outline (K inside a grid
 // is an outline pixel too, . is see-through).
 
-function sprite(rows, outline = true) {
+export function sprite(rows, outline = true) {
   const w = Math.max(...rows.map((r) => r.length));
   const g = rows.map((r) => r.padEnd(w, '.'));
   if (!outline) return g;
@@ -40,31 +41,6 @@ function sprite(rows, outline = true) {
 }
 /** The same grid with some rows swapped out, starting at row `from`. */
 const swap = (rows, from, repl) => rows.map((r, i) => (i >= from && i < from + repl.length ? repl[i - from] : r));
-
-// A fish facing right: o body, l light, d shade, w stripe, f fins, e eye.
-const FISH_BODY = [
-  '........ff',
-  '.......ffff',
-  '......llwlll',
-  'ff...lllwlllll',
-  'fff.oooowoooooeK',
-  '.ffooooowoooooooo',
-  '..fooooowooooooo',
-  '.ff.ddddwdddddd',
-  'fff..dddwdddd',
-  'ff....ddwdd',
-  '.......ff',
-];
-const FISH = sprite(FISH_BODY);
-const FISH_TAIL = sprite(swap(FISH_BODY, 3, [
-  '.....lllwlllll',
-  '.ff.oooowoooooeK',
-  '.ffooooowoooooooo',
-  '.ffooooowooooooo',
-  'fff.ddddwdddddd',
-  '.ff..dddwdddd',
-  '......ddwdd',
-]));
 
 // A little alien facing right: g green, l light, d shade, y antenna glow, e eye glint.
 const ALIEN_BODY = [
@@ -264,38 +240,7 @@ const SAUCER = sprite([
 ]);
 const PEACE = sprite(['g...g', 'g...g', '.g.g', '.g.g', 'gggg', 'gggg', '.gg']);
 
-// A fish that has just seen the shark: a huge eye looking back and a little open mouth.
-const SCARED_EYE = ['......llwleee', '.....lllwleeeel', '....oooowoeKKeoo', '...ooooowoeeeeooK', '...ooooowooooooKK'];
-const scared = (rows) => rows.map((r, i) => (i >= 2 && i < 2 + SCARED_EYE.length ? r.slice(0, 3) + SCARED_EYE[i - 2].slice(3) : r));
-const FISH_SCARED = [sprite(scared(FISH_BODY)), sprite(scared(swap(FISH_BODY, 3, ['.....lllwlllll', '.ff.oooowoooooeK', 'fffooooowoooooooo', '.ffooooowooooooo', 'fff.ddddwdddddd', '.ff..dddwdddd', '......ddwdd'])))];
-const SWEAT = sprite(['.w', 'www', 'www', '.w']);
-const BANG2 = sprite(['y.y', 'y.y', 'y.y', '...', 'y.y']);
-
-// The shark faces right: S back, s fins, W belly, e eye, b its grumpy brow, t teeth, r mouth.
-const SHARK_BODY = [
-  '..............s',
-  '.............ss',
-  '............sss',
-  's..........ssss',
-  'ss.....SSSSSSSSSSSS',
-  'sss..SSSSSSSSSSSSSSSSS',
-  '.ssSSSSSSSSSSSSSSSSSSSSbbS',
-  '..sSSSSSSSSSSSSKSKSKSSSSeKSS',
-  '..sSSSSSSSSSSSSKSKSKSSSSSSSSS',
-  '.ssSSSSSSSSSSSSSSSSSSSSSSSSSSSS',
-  'sss.WWWWWWWWWWWWWWWWWWWKKKKKKKK',
-  's.....WWWWWWWWWWWWWWWWWWWWWWWW',
-  '..........WWWsWWWWWWWWWWWWW',
-  '............ss',
-];
-const SHARK = sprite(SHARK_BODY);
-const SHARK_CHOMP = sprite(swap(SHARK_BODY, 10, [
-  'sss.WWWWWWWWWWWWWWWWWWWWKtKtKtK',
-  's.....WWWWWWWWWWWWWWWWWWrrrrrr',
-  '..........WWWsWWWWWWWWWWrrrrr',
-  '............ss..........WtWtWK',
-  '.........................WWWW',
-]));
+export const BANG2 = sprite(['y.y', 'y.y', 'y.y', '...', 'y.y']);
 
 // Volcano villagers in tiki masks: M mask, m its shade, e eye, t teeth, g/y/r feathers,
 // b skin, G grass skirt. They wave their arms over their heads when the volcano blows.
@@ -318,20 +263,22 @@ const TIKI_BODY = [
   '...b.b',
   '..bb.bb',
 ];
+// Beach crabs, half a buddy wide: l the light on the shell and claw tips, r shell, d its shade,
+// o a dark line of the shell's own color round it (no ink outline: at this size ink would
+// swallow the eye stalks and the gaps between the claws), e p the eyes on their stalks.
+// Claws open and shut, legs scuttle.
 const CRAB_BODY = [
-  'rr...........rr',
-  'r.r..e...e..r.r',
-  'rrr..K...K..rrr',
-  '.r...r...r...r',
-  '..rrrrrrrrrrr',
-  '...rlllllllr',
-  '...rrrrrrrrr',
-  '..r.r.r.r.r.r',
-  '.r..r.....r..r',
+  'l.l.......l.l',
+  'rrr..e.e..rrr',
+  'odo..p.p..odo',
+  '.od.lllll.do.',
+  '..orrrrrrro..',
+  '..odddddddo..',
+  '.d.ooooooo.d.',
+  'd..d.....d..d',
 ];
-// beach crabs: r shell, l its light top, e eye. Claws open and shut, legs scuttle.
-const CRAB_CLAWS_SHUT = ['rr...........rr', 'rrr..e...e..rrr', 'rr...K...K...rr'];
-const CRAB = [CRAB_BODY, swap(CRAB_BODY, 7, ['.r..r.r.r.r..r', 'r...r.....r...r'])].map((b) => [sprite(b), sprite(swap(b, 0, CRAB_CLAWS_SHUT))]);
+const CRAB_CLAWS_SHUT = ['.l.........l.', 'lrr..e.e..rrl'];
+const CRAB = [CRAB_BODY, swap(CRAB_BODY, 6, ['d..ooooooo..d', '.d.d.....d.d.'])].map((b) => [sprite(b, false), sprite(swap(b, 0, CRAB_CLAWS_SHUT), false)]);
 export const TIKI = sprite(TIKI_BODY);
 const TIKI_RUN = [
   ['..b..b', '.b...b', 'bb...bb'],
@@ -351,20 +298,28 @@ const partyOn = () => performance.now() < partyUntil;
 export const partying = partyOn;
 const HEART = sprite(['r.r', 'rrr', '.r'], false);
 
-export function draw(ctx, x0, y0, rows, pal, flip = false) {
+/**
+ * Where a w x h sprite at (x0, y0) is drawn now, in whole pixels. At the family party it hops on
+ * every beat and sways, and a little heart pops up over the bigger ones (drawn here).
+ */
+export function partyAt(ctx, x0, y0, w, h) {
   let x = Math.round(x0);
   let y = Math.round(y0);
   if (partyOn()) {
     const f = partyFrame;
     y -= Math.round(Math.abs(Math.sin((f * Math.PI) / 4)) * 4); // a hop on every beat
     x += f % 8 < 4 ? 1 : -1; // and a sway
-    const w = Math.max(...rows.map((r) => r.length));
-    if (rows.length >= 9 && w >= 9 && f % 6 < 4) {
+    if (h >= 9 && w >= 9 && f % 6 < 4) {
       const hx = x + Math.floor(w / 2) - 1 + ((f >> 1) % 3) - 1;
       const hy = y - 6 - (f % 6);
       for (const [dy, r] of HEART.entries()) for (let i = 0; i < r.length; i += 1) if (r[i] === 'r') { ctx.fillStyle = '#ff6b9a'; ctx.fillRect(hx + i, hy + dy, 1, 1); }
     }
   }
+  return [x, y];
+}
+
+export function draw(ctx, x0, y0, rows, pal, flip = false) {
+  const [x, y] = partyAt(ctx, x0, y0, partyOn() ? Math.max(...rows.map((r) => r.length)) : 0, rows.length);
   // on a fine canvas (see startMapLife) the sprite is smoothed to half-size pixels
   const n = ctx.fine || 1;
   const g = n > 1 ? thinOutline(upscale(rows, n), n - 1) : rows;
@@ -400,81 +355,6 @@ export function puff(ctx, cx, cy, r, c, edge) {
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // ---------- the actors, one set per theme ----------
-
-/** Fish swim across now and then, in little schools. Now and then a shark chases one off. */
-function fishLife(m) {
-  const fish = [];
-  const colors = [
-    { o: '#ff922b', l: '#ffc078', d: '#e8590c', w: '#ffffff', f: '#d9480f', e: '#ffffff' },
-    { o: '#ffd43b', l: '#fff3bf', d: '#f59f00', w: '#4dabf7', f: '#1c7ed6', e: '#ffffff' },
-    { o: '#f783ac', l: '#fcc2d7', d: '#d6336c', w: '#ffffff', f: '#ae3ec9', e: '#ffffff' },
-    { o: '#63e6be', l: '#c3fae8', d: '#0ca678', w: '#1098ad', f: '#0b7285', e: '#ffffff' },
-  ];
-  const sPal = { S: '#748ffc', s: '#5c7cfa', W: '#edf2ff', e: '#ffffff', b: OUT, t: '#ffffff', r: '#c92a2a' };
-  const SW = SHARK[0].length;
-  const FW = FISH[0].length;
-  let next = 600;
-  let nextChase = 4000;
-  let chase = null; // { prey, shark: { x, y, speed, dir } }
-  return {
-    step(t, view) {
-      if (t > next) {
-        next = t + rand(3000, 7000);
-        const dir = Math.random() < 0.5 ? 1 : -1;
-        const y = rand(view.top + 10, view.bottom - 15);
-        const pal = colors[Math.floor(Math.random() * colors.length)];
-        const n = 1 + Math.floor(Math.random() * 3);
-        for (let i = 0; i < n; i += 1) {
-          fish.push({ x: dir > 0 ? -22 - i * 26 : m.aw + 2 + i * 26, y: y + i * 10 * (i % 2 ? 1 : -1), dir, pal, speed: rand(0.9, 1.4), phase: Math.random() * 6 });
-        }
-      }
-      if (!chase && t > nextChase) {
-        // a lone fish swims in, and a shark comes along behind it
-        const dir = Math.random() < 0.5 ? 1 : -1;
-        const y = rand(view.top + 20, Math.max(view.top + 21, view.bottom - 40));
-        const prey = { x: dir > 0 ? -FW : m.aw, y, base: y, dir, pal: colors[Math.floor(Math.random() * colors.length)], speed: 1, phase: 0, fright: 0, scared: false };
-        fish.push(prey);
-        chase = { prey, shark: { x: dir > 0 ? -FW - SW - 60 : m.aw + FW + 60, y: y - 3, dir, speed: 1.7 } };
-      }
-      if (chase) {
-        const { prey, shark } = chase;
-        const gap = shark.dir > 0 ? prey.x - (shark.x + SW) : shark.x - (prey.x + FW);
-        if (!prey.scared && gap < 34) { prey.scared = true; prey.fright = 9; } // eek!
-        if (prey.scared) {
-          if (prey.fright > 0) { prey.fright -= 1; prey.speed = 0; } else prey.speed = Math.min(3.4, prey.speed + 0.5);
-          prey.zig = (prey.zig || 0) + 1;
-          prey.y = prey.base + Math.sin(prey.zig / 2.2) * 6;
-          shark.speed = Math.min(3, shark.speed + 0.08);
-        }
-        shark.x += shark.dir * shark.speed;
-        shark.y += Math.max(-1, Math.min(1, prey.y - 3 - shark.y));
-        chase.chomp = gap < 16;
-        if ((shark.dir > 0 && shark.x > m.aw + 20) || (shark.dir < 0 && shark.x < -SW - 20)) { chase = null; nextChase = t + rand(15000, 25000); }
-      }
-      for (const f of fish) { f.x += f.dir * f.speed; f.phase += f.scared ? 0.8 : 0.25; }
-      for (let i = fish.length - 1; i >= 0; i -= 1) if (fish[i].x < -60 || fish[i].x > m.aw + 60) fish.splice(i, 1);
-    },
-    draw(ctx, frame) {
-      for (const f of fish) {
-        const tail = (frame + Math.round(f.phase)) % (f.scared ? 2 : 4) < (f.scared ? 1 : 2);
-        if (!f.scared) { draw(ctx, f.x, f.y + Math.round(Math.sin(f.phase) * 1.5), tail ? FISH : FISH_TAIL, f.pal, f.dir < 0); continue; }
-        // shaking with fright, with sweat drops flying and a "!!"
-        const jx = f.fright > 0 ? (frame % 2 ? 1 : -1) : 0;
-        const jy = f.fright > 0 ? -2 : 0;
-        draw(ctx, f.x + jx, f.y + jy, FISH_SCARED[tail ? 0 : 1], f.pal, f.dir < 0);
-        const back = f.dir > 0 ? f.x - 2 : f.x + FW - 3;
-        if (frame % 4 < 3) draw(ctx, back - f.dir * (frame % 4), f.y - 4 + jy - (frame % 4), SWEAT, { w: '#a5d8ff' });
-        if (frame % 4 < 3) draw(ctx, back + 4 - f.dir * (frame % 3), f.y + 9 + (frame % 3), SWEAT, { w: '#a5d8ff' });
-        if (f.fright > 0 || frame % 6 < 4) draw(ctx, f.x + FW / 2 - 2, f.y - 9 + jy, BANG2, { y: '#ffe066' });
-      }
-      if (chase) {
-        const { shark } = chase;
-        const bite = chase.chomp && frame % 4 < 2;
-        draw(ctx, shark.x, shark.y + Math.round(Math.sin(frame / 3)), bite ? SHARK_CHOMP : SHARK, sPal, shark.dir < 0);
-      }
-    },
-  };
-}
 
 /** Little aliens wander the moon, and a rocket lands on its pad, waits, then blasts off. */
 function spaceLife(m) {
@@ -917,11 +797,11 @@ function saucerLife(m) {
  */
 function crabLife(m) {
   const crabs = [];
-  const shells = [{ r: '#fa5252', l: '#ff8787' }, { r: '#fd7e14', l: '#ffa94d' }, { r: '#e64980', l: '#f783ac' }];
+  const shells = [{ r: '#fa5252', l: '#ff8787', d: '#c92a2a', o: '#7a1a2a' }, { r: '#fd7e14', l: '#ffa94d', d: '#d9480f', o: '#7a2e12' }, { r: '#e64980', l: '#f783ac', d: '#a61e4d', o: '#6a1436' }];
   const n = Math.max(4, Math.floor(m.ah / 55));
   for (let i = 0; i < n; i += 1) {
     const spot = m.openSpot({ top: (i * m.ah) / n + 10, bottom: ((i + 1) * m.ah) / n - 10 });
-    if (spot) crabs.push({ x: spot.x, y: spot.y, home: { ...spot }, tx: spot.x, ty: spot.y, rush: 0, rest: Math.floor(rand(0, 40)), pal: { ...shells[i % shells.length], e: '#ffffff' } });
+    if (spot) crabs.push({ x: spot.x, y: spot.y, home: { ...spot }, tx: spot.x, ty: spot.y, rush: 0, rest: Math.floor(rand(0, 40)), pal: { ...shells[i % shells.length], e: '#ffffff', p: OUT } });
   }
   const W = CRAB[0][0][0].length;
   const H = CRAB[0][0].length;
@@ -1582,7 +1462,7 @@ function jungleLife(m) {
   };
 }
 
-const LIVES = { jungle: jungleLife, crab: crabLife, fish: fishLife, space: spaceLife, volcano: volcanoLife, castle: castleLife, unicorn: unicornLife, saucer: saucerLife, fjord: fjordLife, west: westLife, meadow: meadowLife };
+const LIVES = { jungle: jungleLife, crab: crabLife, fish: seaLife, space: spaceLife, volcano: volcanoLife, castle: castleLife, unicorn: unicornLife, saucer: saucerLife, fjord: fjordLife, west: westLife, meadow: meadowLife };
 const running = new WeakMap();
 // The screen is redrawn whenever family sync brings news, which makes a new map each time.
 // Keep each kid's moving things (and their clock) across redraws, so a fish that is halfway
