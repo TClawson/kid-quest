@@ -2,7 +2,7 @@
 // game picker, and starting a game (split out of app.js; shared things come
 // from ctx.js).
 import {
-  entryFor, addDays, dayStatus, gamesLeft, carriedGames, freeGamesOn, earlyGames,
+  entryFor, addDays, questDone, gamesLeft, carriedGames, freeGamesOn, earlyGames,
   logGame, lendLeft as lendLeftOn, logLend, gamesPerDay, GAMES_PER_DAY, OLD_GAMES_PER_DAY, isVacation,
 } from './logic.js';
 import { sounds } from './fx.js';
@@ -59,7 +59,8 @@ export const vacationToday = () => isVacation(state, today());
 const lendLeft = (kid, day, gear) => (isVacation(state, day) ? Infinity : lendLeftOn(kid, day, gear));
 export const gamesLeftFor = (kid) => vacationToday() ? Infinity : gamesLeft(kid, today(), exerciseInfo(kid).weeks, chestGames(kid, today()) + carriedFor(kid));
 // Before today's chores are done, only last night's carried chest games can be played.
-export const playableFor = (kid, complete = dayStatus(state, kid, today(), today()).complete) =>
+// Evening chores don't count, unless one was missed last night (questDone, like the shop).
+export const playableFor = (kid, complete = questDone(state, kid, today()).complete) =>
   complete || vacationToday() ? gamesLeftFor(kid) : Math.min(gamesLeftFor(kid), earlyGames(kid, today(), carriedFor(kid)));
 
 /** The game the kid's buddy is holding a ball or stick for, if any. */

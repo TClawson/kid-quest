@@ -4,7 +4,7 @@
 
 import { itemById, isUnlocked, pianoDaysNeeded } from './items.js';
 import { dayEnd } from './practice.js';
-import { dayStatus } from './logic.js';
+import { questDone } from './logic.js';
 
 // One look per piano, from the little keyboard (2-week piano streak) to the rock star piano.
 export const MUSIC_TIERS = [
@@ -84,8 +84,9 @@ export function watchSplit(run, now) {
  * done but waiting for a parent to check them.
  */
 export function studioOpen(state, kid, today) {
-  const s = dayStatus(state, kid, today, today);
-  return { open: s.excused || s.complete, left: Math.max(0, s.total - s.done - s.pending), waiting: s.pending };
+  // evening chores don't hold it shut, the same as the shop and the visitor games (questDone)
+  const q = questDone(state, kid, today);
+  return { open: q.excused || q.complete, left: q.left, waiting: q.waiting };
 }
 
 /** Whether the Note-o-Matic's own screen waits for today's chores, like the studio. */

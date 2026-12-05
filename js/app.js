@@ -1,6 +1,6 @@
 import {
   DAY_NAMES, defaultTasks, dateKey, addDays, parseKey, newId, entryFor,
-  tasksForDay, snapshotToday, dayStatus, weeklyRewardInfo, rewardsToGive, markRewardGiven, storeOpen, storeLockText, streakInfo, totalXp, totalCoins, levelFor, taskCoins,
+  tasksForDay, snapshotToday, dayStatus, weeklyRewardInfo, rewardsToGive, markRewardGiven, storeOpen, storeLockText, questDone, streakInfo, totalXp, totalCoins, levelFor, taskCoins,
   defaultReward, parseReward, MAX_REWARD, isEvening,
   pendingApprovals, fallbackHash, pianoStreakInfo, kidToday, todayQuests, applyTaskChange, undoTaskChanges,
   isExercise, taskGems, totalGems, exerciseStreakInfo, DEFAULT_GEMS, EXERCISE_DAYS, EXERCISE_KEEP_DAYS,
@@ -1215,8 +1215,9 @@ function visitorInfo(kid, s) {
   const visitors = todaysVisitors(kid);
   if (!visitors.length) return { visitors, lines: [], news: {} };
   const lines = visitorLines(visitors, { name: kid.name, streak: streakInfo(state, kid, today()).streak, complete: s.complete }, today());
-  // once the quest is done, every visitor wants to play (see playWith); on a vacation day, right away
-  if (s.complete || s.vacation) {
+  // once the quest is done (evening chores aside: questDone), every visitor wants to play
+  // (see playWith); on a vacation day, right away
+  if (questDone(state, kid, today()).complete || s.vacation) {
     const left = gamesLeftFor(kid);
     const invite = { soccer: 'Keepy-uppy? Tap me!', hockey: 'Hockey? Tap me!', football: 'Wanna throw the football? Tap me!', fishing: 'Wanna go fishing? Tap me!', sledding: 'Sledding? Tap me!', race: 'Race me down the hill? Tap me!', train: 'Wanna ride the photo train? Tap me!', tricks: 'Trick jumps on our bikes? Tap me!', dig: 'Dino dig? Tap me!', tag: 'Wanna play tag? Tap me!' };
     const plan = visitPlan(kid, visitors);
@@ -1777,7 +1778,8 @@ function villageVisit(kid, s) {
   const plan = visitPlan(kid, visitors);
   const areaOf = (id) => plan.areas.find((a) => a.members.includes(id));
   const version = (tier) => ['regular', 'good', 'super'][tier - 1];
-  const playable = playableFor(kid, s.complete);
+  const ready = questDone(state, kid, today()).complete;
+  const playable = playableFor(kid, ready);
   return {
     host: kid.id,
     visitors: visitors.map((v, i) => {
@@ -1786,7 +1788,7 @@ function villageVisit(kid, s) {
       let look = dressedVisitor(v);
       if (area?.kind === 'pond') look = dressedVisitor(v, { ...v.buddy, outfit: { ...v.buddy.outfit, music: undefined, sport: `sport-rod-${version(gear.rod)}` } });
       else if (area) look = dressedVisitor(v, { ...v.buddy, outfit: { ...v.buddy.outfit, music: undefined, sport: area.kind === 'hockey' ? `sport-hockey-${version(gear.hockey || 1)}` : undefined } });
-      return { id: v.id, name: v.name, color: v.color, rod: gear.rod || 1, line: lines[i], news: news[v.id] || '', html: liveHtml(`visit:${v.id}`, look, { background: false, feel: visitFeel(area, s.complete || s.vacation), label: `${v.name}'s buddy` }) };
+      return { id: v.id, name: v.name, color: v.color, rod: gear.rod || 1, line: lines[i], news: news[v.id] || '', html: liveHtml(`visit:${v.id}`, look, { background: false, feel: visitFeel(area, ready || s.vacation), label: `${v.name}'s buddy` }) };
     }),
     areas: plan.areas.map((a) => {
       const tiers = a.members.map((id) => bestGear(visitors.find((v) => v.id === id).owned)[a.kind] || 1);
@@ -3979,8 +3981,8 @@ actions.visitor = (el) => {
   const kid = kidById(el.closest('.map-visitors')?.dataset.host);
   // once the day's quest is done, visitors want to play
   if (v && kid) {
-    const s = dayStatus(state, kid, today(), today());
-    if (playableFor(kid, s.complete) > 0) {
+    const q = questDone(state, kid, today());
+    if (playableFor(kid, q.complete) > 0) {
       sounds.tap();
       // the kid's own field starts its game; a visitor offers what there is to play
       const games = gamesWith(kid, v, visitPlan(kid, todaysVisitors(kid)));
@@ -3989,10 +3991,10 @@ actions.visitor = (el) => {
       else pickGame(kid, v, games);
       return;
     }
-    if (s.complete) el.querySelector('.visitor-bubble').textContent = "That's all our games today! See you tomorrow";
+    if (q.complete) el.querySelector('.visitor-bubble').textContent = "That's all our games today! See you tomorrow";
     else {
-      const left = s.total - s.done;
-      el.querySelector('.visitor-bubble').textContent = `Finish your quest and let's play! ${left} to go`;
+      const left = q.left + q.waiting;
+      el.querySelector('.visitor-bubble').textContent = left > q.waiting ? `Finish your quest and let's play! ${left} to go` : `Let's play once a parent checks your chores! ${q.waiting} waiting`;
     }
   }
   if (!v || !doMove(el, { ...v, buddy: dressedVisitor(v) })) { sounds.tap(); live(`visit:${el.dataset.id}`).giggle(); }
