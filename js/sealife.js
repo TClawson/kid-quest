@@ -28,7 +28,7 @@ export const REEF = {
   tang: { spot: 'bluegill', len: [10, 13], n: [2, 4], speed: [0.9, 1.3], odds: 16, prey: true },
   yellow: { look: { depth: 0.6, back: '#f5b800', side: '#ffe066', belly: '#fff3bf', fin: '#f5b800', tail: 'fan' }, len: [11, 13], n: [2, 3], speed: [0.9, 1.2], odds: 12, prey: true },
   clown: { look: { depth: 0.46, back: '#e8590c', side: '#ff922b', belly: '#ffa94d', fin: '#e8590c', mark: 'bars', bar: '#ffffff', tail: 'fan' }, len: [12, 14], n: [2, 2], speed: [0.9, 1.2], odds: 12, prey: true },
-  butterfly: { look: { shape: 'angel', depth: 0.7, back: '#f5b800', side: '#fff3bf', belly: '#ffffff', fin: '#f5b800', mark: 'bars', bar: '#1b1430' }, len: [11, 13], n: [2, 2], speed: [0.8, 1.1], odds: 8, prey: true },
+  butterfly: { look: { shape: 'angel', depth: 0.7, back: '#f5b800', side: '#ffffff', belly: '#ffffff', fin: '#f5b800', mark: 'bars', bar: '#f08c00' }, len: [11, 13], n: [2, 2], speed: [0.8, 1.1], odds: 8, prey: true },
   parrot: { spot: 'smallmouth', len: [17, 21], n: [1, 1], speed: [0.7, 1], odds: 8 },
   angel: { spot: 'largemouth', len: [10, 13], n: [1, 2], speed: [0.7, 1], odds: 8 },
   sword: { spot: 'special', len: [34, 38], n: [1, 1], speed: [2.2, 2.6], odds: 2 },
