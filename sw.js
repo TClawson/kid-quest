@@ -86,6 +86,7 @@ const SHELL = [
   'js/meadowlife.js',
   'js/sealife.js',
   'js/castlelife.js',
+  'js/jungleart.js',
   'js/rainbowlife.js',
   'js/lighthouseart.js',
   'js/archart.js',

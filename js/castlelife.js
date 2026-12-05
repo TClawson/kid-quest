@@ -577,7 +577,7 @@ export function dragonFrames() {
 }
 
 /** A one-pixel rim of light just inside the outline on the lit side (top, left), and of shade on the other. */
-function rim(b) {
+export function rim(b) {
   const edge = (x, y) => !b.get(x, y) || String(b.tag(x, y)).endsWith(':edge');
   const marks = [];
   b.each((x, y) => {

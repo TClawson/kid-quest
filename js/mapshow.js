@@ -6,9 +6,10 @@
 
 import {
   TIKI, draw, puff,
-  MONKEY_DANCE, NOTE, TOUCAN, TOUCAN_WING_UP, TOUCAN_WING_DOWN, JAGUAR, SLOTH_WAVE, CAPY_CALM,
+  MONKEY_DANCE, NOTE, SLOTH_WAVE, CAPY_CALM,
 } from './maplife.js';
 import { kingFrames, dragonFrames, knightFrames } from './castlelife.js';
+import { jaguarFrames, toucanFrames } from './jungleart.js';
 import { unicornFrames, unicornGeo, MANES } from './rainbowlife.js';
 import { upscale, thinOutline } from './upscale.js';
 import { ORCA_LEAP, FJORD_PAL } from './fjordlife.js';
@@ -613,27 +614,29 @@ export const SHOWS = {
       ctx.fillStyle = '#2f9e44';
       ctx.fillRect(0, Math.round(V.top + 6), V.aw, 2);
       if (t > 0.8) draw(ctx, V.aw * 0.62, V.top + 7, SLOTH_WAVE[Math.floor(t * 1.2) % 2], { a: '#a68a64', A: '#7f6545', m: '#d8bf94', e: '#4a3220', n: '#3b2a1a', c: '#3b2a1a' });
-      // toucans fly across
+      // toucans fly across (jungleart.js: facing left, wings up, folded, down, folded; as wide as
+      // the old ones were in the middle, 3 px in from each end)
+      const T = toucanFrames();
       [0, 1, 2].forEach((i) => {
         const t0 = 2.2 + i * 0.5;
         if (t < t0 || t > t0 + 3.4) return;
         const x = V.aw + 10 - ((t - t0) / 3.4) * (V.aw + 40);
         const y = V.top + 18 + i * 9 + Math.sin(t * 6 + i) * 2;
-        const pal = { b: '#22223b', B: '#4a4e69', W: '#fff3bf', e: '#4dabf7', O: '#ff922b', o: '#fcc419', y: '#e03131', r: '#e03131' };
-        const up = (frame + i) % 4 < 2;
-        if (up) draw(ctx, x + TOUCAN[0].length - 9, y - 4, TOUCAN_WING_UP, pal, true);
-        draw(ctx, x, y, TOUCAN, pal, true);
-        if (!up) draw(ctx, x + TOUCAN[0].length - 9, y + 5, TOUCAN_WING_DOWN, pal, true);
+        blit(ctx, T.look.calm[[0, 1, 2, 1][(frame + i) % 4]][0], x + 3 - T.body.x, y - T.body.y);
       });
-      // the jaguar pounces across, and the buddy jumps on its back for a ride
-      const jag = big('jaguar', JAGUAR, { y: '#f2a93b', Y: '#c47a1e', s: '#5c3a1e', l: '#fff3d6', e: '#ffe066', n: '#3b2a1a', g: '#8ce99a', G: '#2f9e44', T: '#2f9e44' }, V.big - 1);
-      const JW = jag.width;
+      // the jaguar bounds across, and the buddy jumps on its back for a ride: stretched out in the
+      // air, gathered on its feet where it touches down (jungleart.js, twice the map's size where
+      // the old one was), the two pictures lined up at the seat on its back
+      const J = jaguarFrames(V.big - 1);
+      const JW = J.leap.w;
       const ju = span(t, 4.6, 7.4);
       const jx = -JW - 4 + ju * (V.aw + JW + 30);
-      const jy = my + 14 - jag.height - Math.sin(Math.min(1, Math.max(0, (t - 4.6) / 2.8)) * Math.PI * 3) ** 2 * 14;
-      if (t > 4.6 && t < 7.6) blit(ctx, jag, jx, jy);
-      const onBack = t > 4.6 && jx + JW * 0.45 >= V.cx;
-      if (onBack) buddyAt(ctx, S, jx + JW * 0.45 - 10, jy - 16 + (V.big - 1) * 2);
+      const air = Math.sin(Math.min(1, Math.max(0, (t - 4.6) / 2.8)) * Math.PI * 3) ** 2;
+      const pose = air > 0.2 ? J.leap : J.stand;
+      const jy = my + 14 - pose.h - air * 14;
+      if (t > 4.6 && t < 7.6) blit(ctx, pose.pic, jx + J.leap.seat.x - pose.seat.x, jy);
+      const onBack = t > 4.6 && jx + J.leap.seat.x >= V.cx;
+      if (onBack) buddyAt(ctx, S, jx + J.leap.seat.x - 10, jy + pose.seat.y - 19);
       else if (t > 1.6) buddyAt(ctx, S, V.cx - 10, my - 8 - ((Math.floor(t * 6)) % 2 ? 4 : 0));
       if (t > 6.8 && t < 7.6 && frame % 2 === 0) S.parts.add({ x: rand(0, V.aw), y: V.top + rand(0, V.h * 0.5), max: 16, star: true, c: pick(RAINBOW) });
     },

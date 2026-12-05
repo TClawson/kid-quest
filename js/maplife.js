@@ -13,6 +13,7 @@ import { meadowLife } from './meadowlife.js';
 import { seaLife } from './sealife.js';
 import { castleLife } from './castlelife.js';
 import { unicornLife } from './rainbowlife.js';
+import { jaguarFrames, toucanFrames, toucanGeo } from './jungleart.js';
 import { nightPixels } from './nightfx.js';
 
 const OUT = '#2a1838';
@@ -225,8 +226,6 @@ export function draw(ctx, x0, y0, rows, pal, flip = false, heart = undefined) {
     }
   });
 }
-/** Where a part (wing, sword) goes on a sprite that may be flipped: `ox` is from the sprite's left. */
-const partX = (x, w, ox, part, flip) => (flip ? x + w - ox - part[0].length : x + ox);
 /** A round pixel puff, for smoke and fire. */
 export function puff(ctx, cx, cy, r, c, edge) {
   const x0 = Math.round(cx);
@@ -586,24 +585,6 @@ export const SLOTH_WAVE = [
   sprite(swap(SLOTH_BODY, 0, ['..c....c.....c', '..a....a.....a', '..aa...a.....aa.....ac', '...aa.aa......aa.aaa'])),
 ];
 
-// The toucan flies right: b black, B its shine, W chest, e eye ring, O/o beak, y beak tip, r under the tail.
-const TOUCAN_BODY = [
-  '......bbbb',
-  '....bbbbbbW',
-  '..bbbbbbbWWeKOOOOO',
-  '.bbbbbbbWWWWOOOOOOOy',
-  'bbbBbbbbWWWWooooooy',
-  'bbbbbbbbbWW',
-  '.bbbbbbbbb',
-  '..rr.bbb',
-];
-export const TOUCAN = sprite(TOUCAN_BODY);
-// eyes wide and beak open: EEK
-const TOUCAN_EEK = sprite(swap(TOUCAN_BODY, 1, ['....bbbbbeeW', '..bbbbbbbWeKeOOOOO', '.bbbbbbbWWeeeOOOO...', 'bbbBbbbbWWWWoooo', 'bbbbbbbbbWWooooo']));
-// cross: a frown above the eye
-const TOUCAN_CROSS = sprite(swap(TOUCAN_BODY, 0, ['......bbbbKK', '....bbbbbbbW']));
-export const TOUCAN_WING_UP = sprite(['....bb', '..bbbb', '.bbbBb', 'bbbbb']);
-export const TOUCAN_WING_DOWN = sprite(['bbbbb', '.bbbBb', '..bbbb', '....bb']);
 const ANGRY = sprite(['rr.rr', 'r...r', '.....', 'r...r', 'rr.rr']);
 const BANANA = sprite(['y', 'yy', '.yy', '.yyy', '..yyyg'], true);
 
@@ -644,51 +625,6 @@ export const MONKEY_DANCE = [
 ];
 // a music note: s stem
 export const NOTE = sprite(['.ss', '.s.s', '.s', 'ss', 'ss']);
-
-// The jaguar lies down facing right: y coat, Y shade, s spots, l light belly, e eye, n nose.
-const JAGUAR_BODY = [
-  '.................yy.yy',
-  '................yyyyyyy',
-  '................yyesyyesy',
-  '................yyKyyyKyyy',
-  '.yy..ysyyysyyysyyyyyynnyy',
-  'y.y.yyyyyyyyyyyyyyyyylly',
-  'y..yysyysyyysyyysyyyyyy',
-  '.yyyyyyyyyyyyyyyyyyyy',
-  '....YYllllllllYYlllyyy',
-  '...YYY.......YYY..llll',
-];
-// asleep: eyes shut
-export const JAGUAR = sprite(JAGUAR_BODY);
-const JAGUAR_SLEEP = sprite(swap(JAGUAR_BODY, 2, ['................yyyyyyyyyy', '................yyKKyyKKyy']));
-const JAGUAR_TAIL = sprite(swap(JAGUAR_BODY, 4, ['yyy..ysyyysyyysyyyyyynnyy', '..yyyyyyyyyyyyyyyyyyylly', '...yysyysyyysyyysyyyyyy']));
-// sitting up under a big leaf: g leaf, G its vein, T stem
-const JAGUAR_SIT = sprite([
-  '....yy.yy',
-  '....yyyyyy',
-  '...yyesyyesy',
-  '...yyKyyyKyy',
-  '...yyyynnyyy',
-  '....yyllyyy',
-  '.....yyyyy',
-  '....ysyyysy.y',
-  '...yyyyyyyyyy',
-  '...ysyyllysyy',
-  '..yyyyllllyy',
-  '.yy.yyllllyy',
-  'y...lll..lll',
-]);
-const LEAF = sprite([
-  '.........gggggg',
-  '.....gggggggggggg',
-  '...ggggggGGgggggggg',
-  '.gggGGGGgggGGGGggggg',
-  'ggGGgggggggggggGGggg',
-  'gg.......T.......gg',
-  '.........T',
-  '.........T',
-  '.........T',
-]);
 
 // Things that come over the waterfall: a log, a coconut, a capybara in a rubber ring.
 const LOG = [sprite(['bbbbbbbbbbbB', 'BbBbbbBbbbbB', 'bbbbbbbbbbbB']), sprite(['bbB', 'bbB', 'bBb', 'bbB', 'bbB', 'Bbb', 'bbB'])];
@@ -779,10 +715,28 @@ function jungleLife(m) {
   if (!vines.length) vines.push(Math.round(m.ah / 3));
   const vineY = (v, x) => v + Math.round(Math.sin((Math.PI * Math.max(0, Math.min(m.aw, x))) / m.aw) * 7);
   const SW = SLOTH[0].length;
-  const TW = TOUCAN[0].length;
-  const JW = JAGUAR[0].length;
   const MW = MONKEY[0].length;
   const MH = MONKEY.length;
+  // the toucan (jungleart.js): TW the width of its picture (which has room for its wings); c.x, c.y the top
+  // left of the bird itself (T.body in the picture)
+  const T = toucanGeo();
+  const TW = T.w;
+  const BW = BANANA[0].length;
+  /** Where a banana in the toucan's bill is drawn (it hangs from under the bill, near the tip). */
+  const billBanana = (c) => {
+    const face = c.dir < 0 ? 0 : 1; const b = T.bill[face];
+    return { x: c.x - T.body.x + b.x - (face ? 1 : BW - 2), y: c.y - T.body.y + b.y - 1 };
+  };
+  // the jaguar's spot: the middle of it, and the ground under its paws (as the old lying jaguar's were)
+  const jagMid = () => jag.x + 14;
+  const jagGround = () => jag.y + 16;
+  /** The jaguar's picture this frame (jungleart.js), and where it goes (x, y: its top left). */
+  const jagLook = (frame) => {
+    const J = jaguarFrames();
+    const P = jag.mode === 'leaf' ? J.sit : jag.mode === 'shake' ? J.stand : Math.floor(frame / 10) % 3 === 0 ? J.flick : J.sleep;
+    const shake = jag.mode === 'shake' ? (frame % 2 ? 1 : -1) : 0;
+    return { ...P, x: jagMid() - Math.floor(P.w / 2) + shake, y: jagGround() + 1 - P.h };
+  };
   // the jaguar naps near the top of the map, and the monkey lives nearby
   // between the first vine and the next (clear of the sloth)
   const jag = { ...(m.openSpot({ top: vines[0] + 26, bottom: Math.min(m.ah - 40, vines[0] + 120) }) || { x: m.wall + 4, y: vines[0] + 30 }), mode: 'nap', t: 0 };
@@ -797,10 +751,7 @@ function jungleLife(m) {
   const MONKEY_FURS = [{ f: '#8b5a2b', F: '#e8590c', t: '#f1c27d', b: '#d9a066' }, { f: '#6e4b2a', F: '#e8590c', t: '#e9b97a', b: '#c8935a' }, { f: '#a0612f', F: '#e8590c', t: '#f6d09a', b: '#e2ae72' }];
   const pal = {
     sloth: { a: '#a68a64', A: '#7f6545', m: '#d8bf94', e: '#4a3220', n: '#3b2a1a', c: '#3b2a1a' },
-    toucan: { b: '#22223b', B: '#4a4e69', W: '#fff3bf', e: '#4dabf7', O: '#ff922b', o: '#fcc419', y: '#e03131', r: '#e03131' },
-    angry: { b: '#22223b', B: '#4a4e69', W: '#fff3bf', e: '#ff6b6b', O: '#ff922b', o: '#fcc419', y: '#e03131', r: '#e03131' },
     monkey: { f: '#8b5a2b', F: '#e8590c', t: '#f1c27d', b: '#d9a066' },
-    jaguar: { y: '#f2a93b', Y: '#c47a1e', s: '#5c3a1e', l: '#fff3d6', e: '#ffe066', n: '#3b2a1a', g: '#8ce99a', G: '#2f9e44', T: '#2f9e44' },
     banana: { y: '#ffe066', g: '#5c940d' },
     log: { b: '#8b5a2b', B: '#5c3a1e' },
     coconut: { c: '#7a4a26' },
@@ -842,11 +793,11 @@ function jungleLife(m) {
     const c = s.toucan;
     if (!c) return;
     c.t += 1;
-    const beak = () => ({ x: c.dir > 0 ? c.x + TW - 4 : c.x + 1, y: c.y + 6 });
+    const beak = () => billBanana(c);
     if (c.phase === 'in') {
-      // swoop down to the banana in the monkey's hand
-      const tx = c.dir > 0 ? monkey.x + MW - TW : monkey.x - 1;
-      if (toward(c, tx, monkey.y + 2, 2.4)) {
+      // swoop down to the banana in the monkey's hand: its bill's banana lands on the monkey's
+      const at = billBanana({ x: 0, y: 0, dir: c.dir || 1 });
+      if (toward(c, monkey.x + 9 - at.x, monkey.y + 8 - at.y, 2.4)) {
         c.phase = 'away'; c.banana = true; c.t = 0; c.base = c.y;
         monkey.banana = false; monkeyTo('shock');
       }
@@ -1003,11 +954,23 @@ function jungleLife(m) {
     s, jag, monkey, fall, vines,
     // off the map (or the app hidden): the rain goes quiet; the next step brings it back if it is still raining
     quiet() { setRain(0); duckMusic(0); },
+    /** Who is about (for tests): the jaguar (its picture's box and what it is up to), the toucan (the bird's box, and the banana in its bill), the monkey. */
+    about: () => {
+      const J = jagLook(1);
+      const c = s.toucan;
+      return {
+        jaguar: { x: J.x, y: J.y, w: J.w, h: J.h, mode: jag.mode },
+        toucan: c && { x: c.x, y: c.y, w: TW, h: 8, phase: c.phase, dir: c.dir, banana: c.banana ? billBanana(c) : null },
+        monkey: { x: monkey.x, y: monkey.y, w: MW, h: MH, mode: monkey.mode, banana: monkey.banana },
+        dropped: s.banana && { x: s.banana.x, y: s.banana.y, landed: s.banana.landed },
+        rain: Boolean(s.rain),
+      };
+    },
     where: () => (s.toucan ? { x: s.toucan.x + TW / 2, y: s.toucan.y + 4 } : s.sloth ? { x: s.sloth.x + SW / 2, y: vineY(s.sloth.v, s.sloth.x) + 6 } : { x: monkey.x, y: monkey.y }),
     poke(x, y) {
       const c = s.toucan;
       const pad = 8;
-      if (c && c.banana && c.phase === 'away' && x > c.x - pad && x < c.x + TW + pad && y > c.y - pad && y < c.y + 10 + pad) {
+      if (c && c.banana && c.phase === 'away' && x > c.x - pad && x < c.x + TW + pad && y > c.y - pad && y < c.y + 8 + pad) {
         // EEK! It drops the banana, and the monkey runs to get it
         c.phase = 'eek'; c.t = 0; c.banana = false;
         sounds.squeak?.();
@@ -1057,16 +1020,20 @@ function jungleLife(m) {
           if (eek && frame % 4 < 3) draw(ctx, o.x + 6, o.y - 12 + bob, BANG2, { y: '#ffe066' });
         }
       }
-      // the jaguar: napping, under its leaf in the rain, or shaking itself dry
+      // the jaguar: napping (now and then it flicks its tail), sitting up under its leaf in the
+      // rain, or up on its feet shaking itself dry
+      const J = jagLook(frame);
+      const [jx, jy] = partyAt(ctx, J.x, J.y, J.w, J.h);
+      ctx.drawImage(J.pic, jx, jy);
       if (jag.mode === 'leaf') {
-        draw(ctx, jag.x + 6, jag.y - 4, JAGUAR_SIT, pal.jaguar);
-        draw(ctx, jag.x - 1, jag.y - 14 + (frame % 8 < 4 ? 0 : -1), LEAF, pal.jaguar);
-      } else {
-        const shake = jag.mode === 'shake' ? (frame % 2 ? 1 : -1) : 0;
-        draw(ctx, jag.x + shake, jag.y + 5, jag.mode === 'shake' ? JAGUAR : Math.floor(frame / 10) % 3 === 0 ? JAGUAR_TAIL : JAGUAR_SLEEP, pal.jaguar);
-        if (jag.mode === 'shake') for (let i = 0; i < 6; i += 1) { ctx.fillStyle = '#a5d8ff'; ctx.fillRect(jag.x + 2 + i * 4 + (frame % 3), jag.y + 2 - ((i + frame) % 4), 1, 1); }
-        else if (frame % 30 < 20) { ctx.fillStyle = '#ffffff'; ctx.fillRect(jag.x + JW - 1 + Math.floor((frame % 30) / 7), jag.y - 2 - Math.floor((frame % 30) / 7) * 2, 2, 1); } // z z z
-      }
+        // the leaf over its head, its stem coming down to the middle of its head
+        const L = jaguarFrames().leaf;
+        const [lx, ly] = partyAt(ctx, J.x + J.head.x - L.stem.x, J.y - L.stem.y + (frame % 8 < 4 ? 0 : -1), L.w, L.h, false);
+        ctx.drawImage(L.pic, lx, ly);
+      } else if (jag.mode === 'shake') {
+        // drops fly off its back
+        for (let i = 0; i < 6; i += 1) { ctx.fillStyle = '#a5d8ff'; ctx.fillRect(J.x + 4 + i * 5 + (frame % 3), J.y + 2 - ((i + frame) % 4), 1, 1); }
+      } else if (frame % 30 < 20) { ctx.fillStyle = '#ffffff'; ctx.fillRect(J.x + J.w - 1 + Math.floor((frame % 30) / 7), J.y - 7 - Math.floor((frame % 30) / 7) * 2, 2, 1); } // z z z
       // the monkey
       const mk = monkey;
       const run = mk.moving && Math.hypot(mk.x - mk.home.x, mk.y - mk.home.y) > 0.5;
@@ -1111,20 +1078,23 @@ function jungleLife(m) {
       // the toucan
       const c = s.toucan;
       if (c) {
-        const flip = c.dir < 0;
+        const face = c.dir < 0 ? 0 : 1;
         const fast = c.phase === 'cross' || c.phase === 'in';
-        const up = fast ? frame % 2 : frame % 4 < 2;
-        const p = c.phase === 'cross' ? pal.angry : pal.toucan;
-        const body = c.phase === 'eek' ? TOUCAN_EEK : c.phase === 'cross' ? TOUCAN_CROSS : TOUCAN;
+        // its wings: up and down on every frame in a hurry, or up, folded, down, folded
+        const wing = fast ? (frame % 2 ? 0 : 2) : [0, 1, 2, 1][frame % 4];
+        const mood = c.phase === 'eek' ? 'eek' : c.phase === 'cross' ? 'cross' : 'calm';
         const jx = c.phase === 'eek' ? (frame % 2 ? 1 : -1) : 0;
-        if (up) draw(ctx, partX(c.x + jx, TW, 3, TOUCAN_WING_UP, flip), c.y - 4, TOUCAN_WING_UP, p, flip);
-        draw(ctx, c.x + jx, c.y, body, p, flip);
-        if (!up) draw(ctx, partX(c.x + jx, TW, 3, TOUCAN_WING_DOWN, flip), c.y + 5, TOUCAN_WING_DOWN, p, flip);
-        if (c.banana) draw(ctx, flip ? c.x - 1 : c.x + TW - 6, c.y + 5, BANANA, pal.banana, flip);
-        if (c.phase === 'eek') draw(ctx, c.x + TW / 2, c.y - 9, BANG2, { y: '#ffe066' });
+        const pics = toucanFrames();
+        // a small one: the party's heart only goes over it because it asks
+        const [tx, ty] = partyAt(ctx, c.x + jx - T.body.x, c.y - T.body.y, T.w, T.h, true);
+        ctx.drawImage(pics.look[mood][wing][face], tx, ty);
+        if (c.banana) { const b = billBanana(c); draw(ctx, b.x, b.y, BANANA, pal.banana, face === 0); }
+        const head = c.x + jx - T.body.x + T.head[face].x;
+        const over = c.y - T.body.y + T.head[face].y - 10;
+        if (c.phase === 'eek') draw(ctx, head - 2, over, BANG2, { y: '#ffe066' });
         if (c.phase === 'cross' && c.t < 30) {
           // a cross little mark over its head
-          if (frame % 4 < 3) draw(ctx, c.x + TW / 2 - 2, c.y - 9, ANGRY, { r: '#ff6b6b' });
+          if (frame % 4 < 3) draw(ctx, head - 3, over, ANGRY, { r: '#ff6b6b' });
         }
       }
       // the rain, over everything
