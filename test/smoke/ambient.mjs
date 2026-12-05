@@ -3,7 +3,9 @@
 //   - the Forest Village: glints on the river, smoke rising over the chimneys (and none painted
 //     still on the land), and the picture changes from frame to frame
 //   - by night the smoke is in the night's colors, with no CSS filter on the canvas
-//   - the moon has stars that flare, the sea floor bubbles, the Wild West cabin smokes
+//   - the moon has stars that flare, the sea floor bubbles (the first of each string a round
+//     bubble by the time it is up), the Wild West cabin smokes and the river in its gorge glints
+//   - on Sunset Beach the sea washes up the sand and slides back, by day and by night
 //   - with reduced motion: one still frame (the chimneys still smoke), nothing ticking
 // Run: node test/smoke/ambient.mjs
 import assert from 'node:assert/strict';
@@ -22,7 +24,9 @@ async function village(map, o = {}) {
   s.settings.pinHash = fallbackHash('kidquest:1234');
   s.settings.sound = false;
   s.kids.push({ id: 'kid_ava', name: 'Ava', color: '#ff6b6b', tasks: defaultTasks(), startDate: addDays(DAY, -30), seenUnlocks: [], seenMoves: [], spent: 0, owned: [map], buddy: { species: 'fox', outfit: { background: map } } });
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, reducedMotion: o.reduce ? 'reduce' : 'no-preference' });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: o.whole ? 2000 : 800 }, deviceScaleFactor: 1, reducedMotion: o.reduce ? 'reduce' : 'no-preference' });
+  // whole: a view tall enough for the whole map (the layer draws only the rows on the screen)
+  if (o.whole) await ctx.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '.village-view{height:1900px!important}'; document.head.append(st); }));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`${map}: ${e.message}`));
   await page.clock.install({ time: new Date(`${DAY}T10:15:00`) });
@@ -121,6 +125,61 @@ try {
     const { page, ctx } = await village('bg-west');
     const a = await look(page, 100);
     assert.ok(a.drawn > 10, `the Wild West cabin smokes (${a.drawn})`);
+    // the river at the foot of the gorge glints, on its own water only
+    const g = await page.evaluate(async () => {
+      const { villageLayout } = await import('./js/villagemaps.js');
+      const { gorgeRiver } = await import('./js/westart.js');
+      const river = gorgeRiver(villageLayout('bg-west'));
+      const glints = document.querySelector('section.village .v-ambient').kqPlan.glints;
+      return { n: glints.length, off: glints.filter(([x, y]) => river.depth(x + 1, y) < 2).length };
+    });
+    assert.ok(g.n > 20, `glints on the gorge's river (${g.n})`);
+    assert.equal(g.off, 0, 'all of them on the river');
+    await ctx.close();
+  }
+  // Sunset Beach: the sea washes up the sand and slides back
+  for (const night of [false, true]) {
+    const { page, ctx } = await village('bg-sunset', { night, whole: true });
+    const r = await page.evaluate(() => {
+      const sec = document.querySelector('section.village');
+      const a = sec.querySelector('.v-ambient'); const up = sec.querySelector('.v-fringe').height;
+      const S = a.kqPlan.surf;
+      if (!S) return null;
+      // over one beat of the wash: how many pixels of the layer lie on the sand above the shore in each frame
+      const per = [];
+      for (let n = 200; n < 246; n += 1) {
+        a.kqAmbient(n);
+        const d = a.getContext('2d').getImageData(0, up + S.y0, a.width, S.y1 - S.y0 + 1).data;
+        let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) k += 1;
+        per.push(k);
+      }
+      // ...and nothing of it anywhere else: the layer above the shore's band is the glints and the smoke, as before
+      return { cols: S.cols.length / 4, y0: S.y0, y1: S.y1, min: Math.min(...per), max: Math.max(...per), kinds: new Set(per).size, H: a.height - up };
+    });
+    assert.ok(r, `${night ? 'by night' : 'by day'}: the beach has its wash`);
+    assert.ok(r.cols > 250, `along most of the shore (${r.cols} columns)`);
+    assert.ok(r.y0 > r.H - 70 && r.y1 < r.H, `at the bottom of the map (${r.y0}..${r.y1} of ${r.H})`);
+    assert.ok(r.max > 400, `a sheet of water on the sand at its fullest (${r.max} pixels)`);
+    assert.ok(r.kinds > 20, `it runs up and slides back (${r.kinds} different frames in a beat)`);
+    await ctx.close();
+  }
+  // the sea floor: the first bubble of a string swells into a round one on its way up
+  {
+    const { page, ctx } = await village('bg-ocean', { whole: true });
+    const most = await page.evaluate(() => {
+      const sec = document.querySelector('section.village');
+      const a = sec.querySelector('.v-ambient'); const up = sec.querySelector('.v-fringe').height;
+      const [x, y, span] = a.kqPlan.bubbles[0];
+      let best = 0;
+      for (let n = 0; n < span * 2; n += 1) {
+        a.kqAmbient(n);
+        // the widest row of the layer's pixels in the column of water over the spot
+        const d = a.getContext('2d').getImageData(x - 5, up + y - 70, 11, 74).data;
+        for (let row = 0; row < 74; row += 1) { let k = 0; for (let c = 0; c < 11; c += 1) if (d[(row * 11 + c) * 4 + 3]) k += 1; best = Math.max(best, k); }
+      }
+      return best;
+    });
+    assert.ok(most >= 3, `a round bubble, three pixels across its top (${most})`);
     await ctx.close();
   }
   // reduced motion: one still frame, the chimneys still smoke, nothing ticks

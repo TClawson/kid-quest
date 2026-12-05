@@ -6,6 +6,7 @@ import { liveSmoke, smokeAt } from '../js/pixelkit.js';
 import { villageLayout } from '../js/villagemaps.js';
 import { waterDepth } from '../js/villageprops.js';
 import { peakBlocks } from '../js/fjordart.js';
+import { gorgeRiver } from '../js/westart.js';
 
 const rgb = (r, g, b) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
 const GRASS = rgb(96, 190, 90); const WATER = [rgb(40, 90, 200), rgb(60, 120, 220)]; const PAD = rgb(70, 160, 70); const WOOD = rgb(150, 100, 60);
@@ -132,6 +133,65 @@ test('bubbles rise from open sea floor', () => {
   assert.ok(P.bubbles.length >= 8 && P.bubbles.length <= 12, `a handful of spots (${P.bubbles.length})`);
   for (const [x, y] of P.bubbles) assert.ok(!L.covered(x, y) && !L.blockedHard(x, y, 6) && !L.inWater(x, y, 8));
   assert.equal(ambientPlan(villageLayout('bg-meadow'), new Uint32Array(448 * 556).fill(GRASS), 0).bubbles.length, 0);
+});
+
+test("the Wild West's river glints at the foot of its gorge, and nowhere else", () => {
+  const L = villageLayout('bg-west');
+  const river = gorgeRiver(L);
+  const [x0, y0, x1, y1] = river.box;
+  assert.ok(x0 >= 0 && y0 >= 0 && x1 <= L.W && y1 <= L.H && x1 - x0 > 200, 'its box lies on the map');
+  // the river painted where the gorge says it runs, a boulder in it, the trestle's shadow across it
+  const rock = (x, y) => Math.hypot(x - 300, y - Math.round((y0 + y1) / 2)) < 3;
+  const px = picture(L, 0, (x, y) => { const d = river.depth(x, y); return d <= 0 ? 0 : rock(x, y) ? WOOD : d < 2 ? PAD : WATER[((x >> 3) + (y >> 2)) & 1]; }); // (paler at its edge, as it is painted)
+  const P = ambientPlan(L, px, 0);
+  assert.ok(P.glints.length > 20, `glints on the river (${P.glints.length})`);
+  for (const [x, y, dx] of P.glints) {
+    assert.ok(river.depth(x + 1, y) >= 2.2, `in the water, in from the gravel (${x},${y})`);
+    assert.ok(WATER.includes(px[y * L.W + x]) && !rock(x, y), 'on open water');
+    assert.ok(dx === 1 || dx === -1, 'sliding along the gorge');
+  }
+  // a land with no gorge is as it was
+  assert.equal(ambientPlan(villageLayout('bg-space'), picture(villageLayout('bg-space'), 0), 0).glints.length, 0);
+});
+
+test("the sea washes up Sunset Beach's sand, round whatever stands on the shore", () => {
+  const L = villageLayout('bg-sunset');
+  const sea = L.water.find((wa) => wa.kind === 'sea'); const lagoon = L.water.find((wa) => wa.kind !== 'sea');
+  const SAND = [rgb(240, 208, 162), rgb(178, 140, 128)]; const FOAM = rgb(255, 255, 255); const SHALLOW = rgb(160, 224, 234); const DEEP = rgb(58, 154, 198);
+  const boat = (x, y) => x >= 330 && x < 350 && y > L.H - 60; // something hauled up across the shore
+  const up = 8;
+  const px = new Uint32Array(L.W * (L.H + up));
+  for (let y = 0; y < L.H; y += 1) for (let x = 0; x < L.W; x += 1) {
+    const d = waterDepth(sea, x, y);
+    let c = d >= 8 ? DEEP : d >= 3 ? SHALLOW : d >= 0 ? FOAM : d > -5 ? SAND[1] : SAND[0];
+    if (d < 0 && waterDepth(lagoon, x, y) > 0) c = WATER[(x >> 2) & 1];
+    if (boat(x, y)) c = WOOD;
+    px[(y + up) * L.W + x] = c;
+  }
+  const P = ambientPlan(L, px, up);
+  const S = P.surf;
+  assert.ok(S, 'the beach has its wash');
+  assert.equal(S.water, 'rgb(160,224,234)', 'a sheet of the shallows\' own color');
+  assert.equal(S.foam, 'rgb(255,255,255)', 'edged with the foam\'s');
+  const cols = new Map();
+  for (let i = 0; i < S.cols.length; i += 4) cols.set(S.cols[i], { row: S.cols[i + 1], rows: S.cols[i + 2], lag: S.cols[i + 3] });
+  assert.ok(cols.size > 300, `most of the shore (${cols.size} columns)`);
+  for (const [x, c] of cols) {
+    assert.ok(c.rows >= 1 && c.rows <= 8, `one to eight rows (${c.rows} at ${x})`);
+    assert.ok(waterDepth(sea, x, c.row) < 0 && waterDepth(sea, x, c.row + 1) >= 0, 'it starts on the last row of sand');
+    for (let k = 0; k < c.rows; k += 1) {
+      assert.ok(SAND.includes(px[(c.row - k + up) * L.W + x]), `only over bare sand (${x},${c.row - k})`);
+      assert.ok(waterDepth(lagoon, x, c.row - k) <= -4, 'never in the river\'s mouth');
+    }
+    const next = cols.get(x + 1);
+    if (next) assert.ok(Math.abs(next.rows - c.rows) <= 1, 'its reach changes a row at a time');
+    else assert.equal(c.rows, 1, `and tapers to nothing beside what stands in its way (${x})`);
+  }
+  assert.ok(![...cols.keys()].some((x) => x >= 330 && x < 350), 'none under the boat');
+  assert.ok(cols.get(300).lag > cols.get(40).lag, 'the wash reaches the east end later');
+  assert.ok(S.y1 < L.H && S.y0 > L.H - 60, 'all of it along the bottom of the map');
+  // only this map's sea does it
+  assert.equal(ambientPlan(villageLayout('bg-meadow'), picture(villageLayout('bg-meadow'), 0), 0).surf, null);
 });
 
 test('chimney smoke: painted still unless a live village listens for it', () => {

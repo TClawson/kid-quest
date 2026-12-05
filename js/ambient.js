@@ -1,8 +1,9 @@
 // The land's own small motions, so a village is never a still picture: glints that slide along
 // the rivers, the moat, the sea and the bay; lava that glows; sparkles on the rainbow river;
 // chimney smoke that rises and thins; stars that flare over the moon and in the galaxy; bubbles
-// rising from the sea floor; and by night a map's own small lights: fireflies in the warm months,
-// glowing plankton under the sea, fairy dust in Rainbow Land.
+// rising from the sea floor; the sea washing up the sand of Sunset Beach and sliding back; and by
+// night a map's own small lights: fireflies in the warm months, glowing plankton under the sea,
+// fairy dust in Rainbow Land.
 //
 //   startAmbient(o)       the moving layer for a village on the screen (village.js mount)
 //   ambientPlan(...)      what moves, worked out from the painted land (for tests and previews)
@@ -16,6 +17,7 @@
 
 import { h2 } from './pixelkit.js';
 import { waterBody, openWater, skyline } from './villageprops.js';
+import { gorgeRiver } from './westart.js';
 import { nightColor } from './nightfx.js';
 
 export const AMBIENT_MS = 160;
@@ -75,10 +77,16 @@ const WATERS = {
   pond: { cell: [7, 5], day: [[255, 255, 255], 0.8, 0.42], night: [[190, 214, 255], 0.48, 0.24], in: 0, span: [17, 16], sway: true },
   lava: { cell: [8, 5], day: [[255, 255, 232], 0.92, 0.6], night: [[255, 255, 232], 0.92, 0.6], in: 4, span: [10, 10], slow: true, sparks: true },
   rainbow: { cell: [9, 7], day: [[255, 255, 255], 0.9, 0.55], night: [[236, 240, 255], 0.6, 0.35], in: 3, span: [18, 22], star: true },
+  // the river at the foot of the Wild West's gorge: narrow, quick, deep in the wall's shade
+  gorge: { cell: [6, 4], day: [[236, 255, 244], 0.78, 0.4], night: [[190, 214, 255], 0.46, 0.22], in: 2.2, span: [13, 12] },
 };
 const STAR_MAPS = new Set(['bg-space', 'bg-galaxy']);
 const SKY_MAPS = new Set(['bg-castle', 'bg-west']); // a sky that is dark only by night
 const BUBBLE_MAPS = new Set(['bg-ocean']);
+const SURF_MAPS = new Set(['bg-sunset']); // a sea that washes up its sand
+// the wash, in frames: a beat from one to the next, running up, standing, sliding back, the wet
+// sand drying after it; reach: the most rows of sand it covers
+const SURF = { beat: 46, rise: 8, hold: 3, fall: 15, dry: 12, reach: 8 };
 // the night's small lights: how many, [core, glow] colors, frames lit, [shortest, spread] of the
 // frames between two lightings, how far one drifts about its spot [x, y]; warm: only in the warm
 // months (fireflies); near: mostly by the trees and bushes; rise: it floats up as it glows;
@@ -95,7 +103,76 @@ const MOTES = {
 export const warmNight = (se) => !se || se.season === 'summer' || (se.season === 'spring' && se.progress >= 0.4) || (se.season === 'autumn' && se.progress < 0.34);
 
 /**
- * What moves on a village: { glints, stars, bubbles, motes } found on its picture. px: Uint32 pixels of
+ * Where a sea washes up its sand: for each column of the shore, the row the wash starts from
+ * (just above the painted foam), how many rows of bare sand lie above it there (none by a river's
+ * mouth, a boat or anything else standing on the shore, fewer beside them) and when the wash
+ * reaches it; and the colors of the picture's own shallow water and foam.
+ * Returns { cols: [x, row, rows, lag ...], water, foam, y0, y1 } or null.
+ */
+function surfPlan(L, px, up, body, others) {
+  const { W, H } = L;
+  const at = (x, y) => px[(y + up) * W + x];
+  const [bx0, by0, bx1, by1] = body.box;
+  // the shore: in each column, the first row of the sea going down (the top of its painted line of foam)
+  const shore = new Int16Array(W).fill(-1);
+  for (let x = bx0; x < bx1; x += 1) for (let y = by0; y < by1; y += 1) if (body.depth(x, y) >= 0) { shore[x] = y; break; }
+  const dry = (x) => shore[x] - 1; // the first row of sand above it
+  // what bare sand looks like here: the colors found all along the shore (a boat's or a rock's are
+  // found only where it lies), away from anything standing there
+  const tally = new Map(); const stretches = new Set();
+  const count = (m, c) => m.set(c, (m.get(c) || 0) + 1);
+  const sea = new Map(); const surf = new Map();
+  for (let x = bx0; x < bx1; x += 1) {
+    if (shore[x] < SURF.reach + 6 || shore[x] + 8 >= H) continue;
+    stretches.add(x >> 4);
+    for (let k = 0; k < SURF.reach + 3; k += 1) {
+      const y = dry(x) - k; if (L.blockedHard(x, y, 6)) continue;
+      const c = at(x, y); let where = tally.get(c);
+      if (!where) { where = new Set(); tally.set(c, where); }
+      where.add(x >> 4);
+    }
+    count(sea, at(x, shore[x] + 5)); count(sea, at(x, shore[x] + 6)); count(surf, at(x, shore[x]));
+  }
+  if (!stretches.size) return null;
+  const sand = new Set([...tally].filter(([, where]) => where.size >= stretches.size * 0.4).map(([c]) => c));
+  const most = (m) => [...m].sort((a, b) => b[1] - a[1])[0][0];
+  // the sheet of water is the color of the shallows just behind the line of foam
+  const foam = most(surf);
+  sea.delete(foam);
+  if (!sea.size) return null;
+  const shallow = most(sea);
+  // how many rows of bare sand in each column, tapering off beside whatever stands in the way
+  const rows = new Int8Array(W);
+  for (let x = bx0; x < bx1; x += 1) {
+    if (shore[x] < SURF.reach + 6 || shore[x] + 8 >= H) continue;
+    let m = 0;
+    while (m < SURF.reach) {
+      const y = dry(x) - m;
+      if (!sand.has(at(x, y)) || L.blockedHard(x, y, 1) || others.some((b) => b.depth(x, y) > -4)) break;
+      m += 1;
+    }
+    rows[x] = m;
+  }
+  // (round-shouldered: its reach grows with the root of the way from what stops it, so a short
+  // stretch of open sand between two snow drifts gets a low lobe and not a spike)
+  const gap = new Int16Array(W);
+  for (let x = bx0, d = 0; x < bx1; x += 1) { d = rows[x] ? d + 1 : 0; gap[x] = d; }
+  for (let x = bx1 - 1, d = 0; x >= bx0; x -= 1) { d = rows[x] ? d + 1 : 0; gap[x] = Math.min(gap[x], d); }
+  for (let x = bx0; x < bx1; x += 1) if (rows[x]) rows[x] = Math.max(1, Math.min(rows[x], Math.round(1.5 * Math.sqrt(gap[x]) - 0.5)));
+  for (let x = bx0 + 1; x < bx1; x += 1) rows[x] = Math.min(rows[x], rows[x - 1] + 1);
+  for (let x = bx1 - 2; x >= bx0; x -= 1) rows[x] = Math.min(rows[x], rows[x + 1] + 1);
+  const cols = []; let y0 = Infinity; let y1 = -Infinity;
+  for (let x = bx0; x < bx1; x += 1) {
+    if (rows[x] < 1) continue;
+    // the wash comes in at a slant: it reaches the east end of the beach some seconds after the west
+    cols.push(x, dry(x), rows[x], Math.round(x * 0.07 + 4 * Math.sin(x / 37)));
+    y0 = Math.min(y0, dry(x) - rows[x]); y1 = Math.max(y1, dry(x));
+  }
+  return cols.length ? { cols, water: css(shallow), foam: css(foam), y0, y1 } : null;
+}
+
+/**
+ * What moves on a village: { glints, stars, bubbles, motes, surf } found on its picture. px: Uint32 pixels of
  * the picture as shown (W wide, rows from -up: the strip above the top edge first), o: { night,
  * areas: the green's ponds, season: { season, progress } }. Glints are [x, y, dx, dy, bright, dim, span, at, kind: 0 a glint, 1 a sparkle, 2 a slow glint, 3 a spark]; stars
  * [x, y, flare, arm, off, span, at]; bubbles [x, y, span, at]; motes [x, y, driftX, driftY, span,
@@ -105,9 +182,10 @@ export function ambientPlan(L, px, up, o = {}) {
   const { W, H } = L;
   const at = (x, y) => (x < 0 || x >= W || y < -up || y >= H ? 0 : px[(y + up) * W + x]);
   const night = Boolean(o.night);
-  const glints = []; const stars = []; const bubbles = []; const motes = [];
+  const glints = []; const stars = []; const bubbles = []; const motes = []; let surf = null;
   const bodies = [
     ...L.water.filter((wa) => WATERS[wa.kind]).map((wa) => waterBody(L, wa)),
+    ...(L.gorge ? [{ ...gorgeRiver(L), kind: 'gorge' }] : []),
     ...(o.areas || []).filter((a) => a.kind === 'pond').map((a) => ({
       kind: 'pond', box: [Math.max(0, a.x), Math.max(0, a.y), Math.min(W, a.x + a.w), Math.min(H, a.y + a.h)],
       // an oval in its box (meadowart.js pondB), in pixels in from the rim, near enough
@@ -149,6 +227,11 @@ export function ambientPlan(L, px, up, o = {}) {
         if (K.sparks && h2(x, y, 271) < 0.3) { const sp = 34 + Math.floor(h2(x, y, 277) * 50); glints.push([x + 1, y, h2(x, y, 281) < 0.5 ? -1 : 1, 0, '#fff3a0', '#ff8a2a', sp, Math.floor(h2(x, y, 283) * sp), 3]); }
       }
     });
+    // the sea washing up the sand
+    if (SURF_MAPS.has(L.id)) {
+      const k = bodies.findIndex((b) => b.kind === 'sea');
+      if (k >= 0) surf = surfPlan(L, px, up, bodies[k], bodies.filter((b, j) => j !== k));
+    }
   }
   // stars: bright pixels alone in the dark (the moon's sky and its rift, the galaxy's ground and
   // its river of stars), a share of them flaring in turn
@@ -196,17 +279,61 @@ export function ambientPlan(L, px, up, o = {}) {
       }
     }
   }
-  return { glints, stars, bubbles, motes };
+  return { glints, stars, bubbles, motes, surf };
 }
 
 // ---------- drawing ----------
 
 const BUBBLE = ['#e6fbff', '#9fd8ee'];
 
+/**
+ * The wash at frame n: in each column a thin sheet of water up the sand with foam at its edge,
+ * quick up, a moment still, slower back (the foam breaking up as it goes), and the wet sand it
+ * leaves drying after it. Each wash reaches its own scalloped line.
+ */
+function drawSurf(ctx, S, n, night) {
+  const { beat, rise, hold, fall, dry, reach } = SURF;
+  const c = S.cols; const N = c.length / 4;
+  const wet = new Int8Array(N); const sheet = new Int8Array(N); const foam = new Uint8Array(N);
+  for (let i = 0; i < N; i += 1) {
+    const x = c[i * 4]; const t = n - c[i * 4 + 3];
+    const p = ((t % beat) + beat) % beat; const wave = Math.floor(t / beat);
+    if (p >= rise + hold + fall + dry) continue;
+    const far = Math.min(c[i * 4 + 2], Math.max(1, Math.round(reach * (0.58 + 0.26 * Math.sin(x / 15 + wave * 2.1) + 0.16 * Math.sin(x / 6.1 + wave * 4.7)))));
+    let r = 0; let edge = 1;
+    if (p < rise) { const u = 1 - (p + 1) / rise; r = far * (1 - u * u); edge = 2; }
+    else if (p < rise + hold) r = far;
+    else {
+      const v = (p - rise - hold + 1) / (fall + dry);
+      wet[i] = Math.round(far * (1 - v * v));
+      if (p < rise + hold + fall) { const u = (p - rise - hold + 1) / fall; r = far * (1 - u * u); edge = u < 0.5 ? ((x + wave) % 3 ? 1 : 0) : ((x + wave) & 1); }
+    }
+    sheet[i] = Math.round(r); foam[i] = sheet[i] > 0 ? edge : 0;
+  }
+  // (row k of a column is k - 1 rows above where its wash starts)
+  ctx.fillStyle = night ? 'rgb(8,10,40)' : 'rgb(96,52,60)';
+  ctx.globalAlpha = night ? 0.22 : 0.17;
+  for (let i = 0; i < N; i += 1) if (wet[i] > sheet[i]) ctx.fillRect(c[i * 4], c[i * 4 + 1] - wet[i] + 1, 1, wet[i] - sheet[i]);
+  // the sheet of water: the sea's own shallow color, thinner in its last row under the foam
+  ctx.fillStyle = S.water;
+  ctx.globalAlpha = 0.86;
+  for (let i = 0; i < N; i += 1) if (sheet[i] > 2) ctx.fillRect(c[i * 4], c[i * 4 + 1] - sheet[i] + 3, 1, sheet[i] - 2);
+  ctx.globalAlpha = 0.6;
+  for (let i = 0; i < N; i += 1) if (sheet[i] > 1) ctx.fillRect(c[i * 4], c[i * 4 + 1] - sheet[i] + 2, 1, 1);
+  ctx.fillStyle = S.foam;
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < N; i += 1) {
+    if (!foam[i]) continue;
+    const h = foam[i] === 2 && sheet[i] > 2 && (c[i * 4] + sheet[i]) % 3 ? 2 : 1;
+    ctx.fillRect(c[i * 4], c[i * 4 + 1] - sheet[i] + 1, 1, h);
+  }
+}
+
 /** Draws frame n of the plan. view: { top, bottom } in village rows, to skip what can't be seen. */
 function drawPlan(ctx, P, n, view, cols) {
   const { glints, stars, bubbles, motes = [] } = P;
   const top = view ? view.top - 6 : -Infinity; const bottom = view ? view.bottom + 6 : Infinity;
+  if (P.surf && P.surf.y1 >= top && P.surf.y0 <= bottom) drawSurf(ctx, P.surf, n, cols.night);
   for (let i = 0; i < glints.length; i += 1) {
     const g = glints[i];
     if (g[1] < top || g[1] > bottom) continue;
@@ -278,8 +405,20 @@ function drawPlan(ctx, P, n, view, cols) {
       if (age < 0 || age >= b[2] - j * 6) continue;
       const y = b[1] - Math.round(age * 0.8); const x = b[0] + [0, 2, -1][j] + Math.round(Math.sin((age + j * 4 + b[3]) / 3.4) * 1.3);
       if (y < top || y > bottom) continue;
-      const size = age < 4 ? 0 : j === 0 ? 2 : j === 1 ? 1 : 0;
-      if (size === 2) {
+      // the first one swells as it climbs: a point, a little ring, a round bubble with the light on its shoulder
+      const size = age < 4 ? 0 : j === 0 ? (age < 14 ? 2 : 3) : j === 1 ? 1 : 0;
+      if (size === 3) {
+        if (age >= b[2] - 1) {
+          // it pops: four specks flying apart
+          ctx.fillStyle = cols.bubble[0];
+          ctx.fillRect(x - 2, y - 2, 1, 1); ctx.fillRect(x + 2, y - 2, 1, 1); ctx.fillRect(x - 2, y + 2, 1, 1); ctx.fillRect(x + 2, y + 2, 1, 1);
+          continue;
+        }
+        ctx.fillStyle = cols.bubble[1];
+        ctx.fillRect(x - 1, y - 2, 3, 1); ctx.fillRect(x - 1, y + 2, 3, 1); ctx.fillRect(x - 2, y - 1, 1, 3); ctx.fillRect(x + 2, y - 1, 1, 3);
+        ctx.fillStyle = cols.bubble[0];
+        ctx.fillRect(x - 1, y - 2, 2, 1); ctx.fillRect(x - 2, y - 1, 1, 2); ctx.fillRect(x - 1, y - 1, 1, 1);
+      } else if (size === 2) {
         // a ring with a glint
         ctx.fillStyle = cols.bubble[1];
         ctx.fillRect(x, y - 1, 1, 1); ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 1, y, 1, 1); ctx.fillRect(x, y + 1, 1, 1);
@@ -315,7 +454,7 @@ export function startAmbient(o) {
   const reduce = Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   let P = plans.get(land);
   if (!P || P.key !== key) {
-    P = { glints: [], stars: [], bubbles: [], motes: [], key, ready: false };
+    P = { glints: [], stars: [], bubbles: [], motes: [], surf: null, key, ready: false };
     plans.set(land, P);
   }
   // what moves is worked out from the picture a moment after the village is up (a big bay takes a
@@ -336,6 +475,7 @@ export function startAmbient(o) {
   const cols = {
     smoke: o.night ? SMOKE.map((c) => nightColor(c, mapId)) : SMOKE,
     bubble: o.night ? BUBBLE.map((c) => nightColor(c, mapId)) : BUBBLE,
+    night: Boolean(o.night),
   };
   const draw = (n) => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);

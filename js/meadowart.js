@@ -1181,19 +1181,82 @@ function restyle(px, X, Y, w, h, draw, recolor) {
 
 // leaf colors: the border forest is deeper and cooler, the trees inside the village warmer
 const TREE_PALS = {
-  forest: [{ G: '#3d8a4c', g: '#78bc5c', d: '#2a5e48', T: '#6e4636' }, { G: '#468f4a', g: '#84c45e', d: '#2c6246', T: '#7a4a36' }, { G: '#3a8450', g: '#70b664', d: '#28584a', T: '#6a4438' }],
+  forest: [
+    { G: '#3d8a4c', g: '#78bc5c', d: '#2a5e48', T: '#6e4636' }, { G: '#468f4a', g: '#84c45e', d: '#2c6246', T: '#7a4a36' }, { G: '#3a8450', g: '#70b664', d: '#28584a', T: '#6a4438' },
+    { G: '#347a4c', g: '#68ac5a', d: '#245246', T: '#5e3e36' }, // an old one, deep in shade
+    { G: '#4e9648', g: '#90c85c', d: '#2e6644', T: '#7c5038' }, // a sunny one
+  ],
   village: [{ G: '#4fa04c', g: '#9ad466', d: '#2f6a46', T: '#8a5a3c' }, { G: '#58a64a', g: '#a6da6a', d: '#346e44', T: '#8a5a3c' }],
+  birch: { G: '#5aa24c', g: '#a2d66a', d: '#377048', T: '#e4e0d4' },
 };
 const BUSH_COLORS = new Map([['#6ccf5f', '#94d466'], ['#3c9a3c', '#4f9e4a'], ['#256b2b', '#2f6a46'], ['#c0f2a8', '#d8f4a0']]);
 
-// A tree's look comes from its palette and a few fixed texture variants, so the ~65 trees
-// are drawn from a handful of sprites (kept between paints) instead of one by one.
+// The forest's trees are not all one tree: beside the round one (villageart.js bigTree) there are
+// a tall one, a young one, two that lean and a low wide one, and now and then a birch. Each
+// keeps inside a tree's 32 x 40 box with its foot where the round one's is, so nothing stands
+// anywhere new and the seasons find every leaf where they look for it.
+// clumps: [cx, cy, r] of the crown's bunches of leaves; trunk: [left, width, top].
+const lean = [[13, 8.5, 7.5], [7.5, 15, 7.5], [22.5, 13.5, 6.5], [25.5, 18.5, 5.5], [15, 18.5, 8], [19.5, 8.5, 5.5]];
+const FOREST_SHAPES = [
+  null, // the round one
+  { clumps: [[16, 6.5, 6.5], [10.5, 12, 6.5], [21.5, 12, 6.5], [16, 13.5, 7.5], [11.5, 19.5, 6.5], [20.5, 19.5, 6.5], [16, 22, 6.5]], trunk: [12, 8, 24] }, // tall
+  { clumps: [[16, 12, 6], [10.5, 17.5, 6.5], [21.5, 17.5, 6.5], [16, 20.5, 7]], trunk: [13, 6, 24] }, // young
+  { clumps: lean, trunk: [12, 8, 22] },
+  { clumps: lean.map(([x, y, r]) => [32 - x, y, r]), trunk: [12, 8, 22] },
+  { clumps: [[16, 10.5, 6.5], [7.5, 16.5, 7.5], [24.5, 16.5, 7.5], [16, 19.5, 8], [10.5, 12, 5.5], [21.5, 12, 5.5]], trunk: [11, 10, 23] }, // low and wide
+  { clumps: [[16, 6, 6], [11, 11.5, 6], [21, 11.5, 6], [16, 14, 7], [12, 19, 5.5], [20, 19, 5.5]], trunk: [13, 6, 21], birch: true },
+];
+const SHAPE_ODDS = [0.34, 0.54, 0.65, 0.76, 0.87, 0.93, 1]; // how the forest is mixed
+function shapedTree(px, X, Y, pal, sh) {
+  const { G, g, d, T } = pal;
+  const OUTC = '#2a1838';
+  const { clumps } = sh; const [tx, tw, ty] = sh.trunk;
+  const inside = (x, y) => clumps.findIndex(([cx, cy, r]) => (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r);
+  const tone = (c, k) => mix(c, k > 0 ? '#ffffff' : '#1b1430', Math.abs(k));
+  const hash = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
+  // shadow, then the trunk and its roots
+  for (let x = 5; x < 28; x += 1) px(X + x, Y + 37, 'rgba(27,20,48,0.2)', 1, 2 + (x > 8 && x < 24 ? 1 : 0));
+  px(X + tx - 1, Y + ty, OUTC, tw + 2, 39 - ty);
+  px(X + tx, Y + ty, T, tw, 38 - ty);
+  px(X + tx, Y + ty, tone(T, 0.2), tw > 6 ? 2 : 1, 38 - ty);
+  px(X + tx + tw - (tw > 6 ? 3 : 2), Y + ty, tone(T, -0.25), tw > 6 ? 3 : 2, 38 - ty);
+  if (sh.birch) {
+    // a birch's bark: dark flecks across the pale trunk
+    for (let y = ty + 1; y < 37; y += 1) { const h = hash(X + 3, Y + y); if (h < 0.42) px(X + tx + (h < 0.2 ? 0 : tw - 3), Y + y, '#5a5260', h < 0.1 || h > 0.34 ? 3 : 2, 1); }
+  } else {
+    px(X + tx + 2, Y + 28, tone(T, -0.3), 1, 4); px(X + tx + 3, Y + 33, tone(T, -0.3), 2, 1);
+  }
+  px(X + tx - 3, Y + 37, OUTC, 3, 2); px(X + tx + tw, Y + 37, OUTC, 3, 2); px(X + tx - 2, Y + 37, T, 2, 1); px(X + tx + tw, Y + 37, tone(T, -0.2), 2, 1);
+  for (let y = -1; y <= 30; y += 1) {
+    for (let x = -1; x <= 32; x += 1) {
+      const k = inside(x, y);
+      if (k < 0) {
+        if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => inside(x + dx, y + dy) >= 0)) px(X + x, Y + y, OUTC);
+        continue;
+      }
+      const [cx, cy, r] = clumps[k];
+      const l = ((cx - (x + 0.5)) + (cy - (y + 0.5))) / r;
+      const th = ((x * 3 + y * 7) % 5) / 5 - 0.4;
+      let c = l > 0.6 + th * 0.3 ? g : l < -0.45 + th * 0.3 ? d : G;
+      // a line of shade where clumps overlap, so the leaves look bunched
+      const other = clumps.findIndex(([ox, oy, orr], j) => j !== k && (x + 0.5 - ox) ** 2 + (y - 0.5 - oy) ** 2 <= orr * orr);
+      if (other >= 0 && other < k && !((x + 0.5 - clumps[other][0]) ** 2 + (y + 0.5 - clumps[other][1]) ** 2 <= clumps[other][2] ** 2)) c = d;
+      if (c === G && hash(X + x, Y + y) < 0.14) c = d;
+      if (c === g && hash(X + x, Y + y) > 0.88) c = '#c0f2a8';
+      px(X + x, Y + y, c);
+    }
+  }
+}
+
+// A tree's look comes from its palette, its shape and a few fixed texture variants, so the
+// trees are drawn from a handful of sprites (kept between paints) instead of one by one.
 const treeSprites = new Map();
-function treeSprite(pal, key, v) {
-  const id = `${key}|${v}`;
+function treeSprite(pal, key, v, shape = 0) {
+  const id = `${key}|${v}|${shape}`;
   if (!treeSprites.has(id)) {
     const X0 = 101 + v * 67; const Y0 = 53 + v * 41; const cells = [];
-    restyle((x, y, c, w = 1, h = 1) => cells.push([x - X0, y - Y0, c, w, h]), X0, Y0, 32, 40, (q) => bigTree(q, X0, Y0, pal));
+    const sh = FOREST_SHAPES[shape];
+    restyle((x, y, c, w = 1, h = 1) => cells.push([x - X0, y - Y0, c, w, h]), X0, Y0, 32, 40, (q) => (sh ? shapedTree(q, X0, Y0, pal, sh) : bigTree(q, X0, Y0, pal)));
     treeSprites.set(id, cells);
   }
   return treeSprites.get(id);
@@ -1202,7 +1265,11 @@ export function treeB(px, p, L) {
   const forest = p.x < 0 || p.x + 32 > L.W || p.y < 0 || p.y + 40 > L.H;
   const pals = forest ? TREE_PALS.forest : TREE_PALS.village;
   const k = Math.floor(h2(p.x, p.y, 5) * pals.length); const v = Math.floor(h2(p.y, p.x, 9) * 3);
-  treeSprite(pals[k], `${forest ? 'f' : 'v'}${k}`, v).forEach(([x, y, c, w, h]) => px(p.x + x, p.y + y, c, w, h));
+  // the forest mixes its shapes; the trees in the village are the round ones
+  const pick = forest ? h2(p.x, p.y, 11) : 0;
+  const shape = forest ? SHAPE_ODDS.findIndex((o) => pick < o) : 0;
+  const birch = !!FOREST_SHAPES[shape]?.birch;
+  treeSprite(birch ? TREE_PALS.birch : pals[k], birch ? 'b' : `${forest ? 'f' : 'v'}${k}`, shape ? v % 2 : v, shape).forEach(([x, y, c, w, h]) => px(p.x + x, p.y + y, c, w, h));
   // the trees in the village bear fruit or blossom
   if (!forest) {
     const fruit = h2(p.x, p.y, 7) < 0.5 ? ['#e0404a', '#ff9a8a'] : ['#f6c0d8', '#ffffff'];

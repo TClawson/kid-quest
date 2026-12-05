@@ -499,6 +499,35 @@ export function gorgeAt(G, x) {
   return { cy, hw, yN: cy - hw, yS: cy + hw, face: hw * 1.05 };
 }
 
+/**
+ * The gorge's floor at x and the river on it: fb the floor's top row (the foot of the north wall),
+ * fl how deep the floor is, mid the river's middle as a share of that, rw its half width likewise.
+ */
+function gorgeFloor(G, x, seed) {
+  const g = gorgeAt(G, x); const fb = g.yN + g.face;
+  return { fb, fl: g.yS - fb, mid: 0.53 + 0.13 * Math.sin(x / 23 + 2) + 0.04 * Math.sin(x / 8.3), rw: 0.2 + 0.07 * vnoise(x, 1, 17, seed + 2) };
+}
+/**
+ * The river in the gorge as a body of water (villageprops.js waterBody), for the land's moving
+ * layer (ambient.js): its kind, its box, how far into the water a point is (in pixels, negative
+ * on the gravel) and the line it runs along.
+ */
+export function gorgeRiver(L) {
+  const G = L.gorge; const seed = (L.seed || 1849) + 2; // the seed paintWest gives gorgeF
+  const x0 = Math.max(0, Math.floor(G.pts[0][0]));
+  let y0 = Infinity; let y1 = -Infinity;
+  for (let x = x0; x < L.W; x += 4) { const g = gorgeAt(G, x); if (g.hw >= 1) { y0 = Math.min(y0, g.cy); y1 = Math.max(y1, g.yS); } }
+  return {
+    kind: 'river', wa: { pts: G.pts },
+    box: [x0, Math.max(0, Math.floor(y0) - 2), L.W, Math.min(L.H, Math.ceil(y1) + 2)],
+    depth: (x, y) => {
+      if (gorgeAt(G, x).hw < 1) return -9;
+      const { fb, fl, mid, rw } = gorgeFloor(G, x, seed);
+      return (rw - Math.abs((y - fb) / Math.max(1, fl) - mid)) * fl;
+    },
+  };
+}
+
 function gorgeF(px, L, seed) {
   const G = L.gorge;
   // where the gorge begins: rills cut back into the plain from its head
@@ -514,9 +543,8 @@ function gorgeF(px, L, seed) {
   for (let x = Math.floor(G.pts[0][0]) - 2; x < L.W; x += 1) {
     const g = gorgeAt(G, x);
     if (g.hw < 1) continue;
-    const yN = g.yN; const yS = g.yS; const fb = yN + g.face; // the foot of the north wall
-    const fl = yS - fb; const mid = 0.53 + 0.13 * Math.sin(x / 23 + 2) + 0.04 * Math.sin(x / 8.3);
-    const rw = 0.2 + 0.07 * vnoise(x, 1, 17, seed + 2);
+    const yN = g.yN; const yS = g.yS;
+    const { fb, fl, mid, rw } = gorgeFloor(G, x, seed); // fb: the foot of the north wall
     for (let y = Math.floor(yN - 3); y <= yS + 3; y += 1) {
       const b = bayer(x, y);
       if (y < yN) { if (y >= yN - 2) px(x, y, y < yN - 1 ? '#f7daaa' : '#fdeccb'); continue; }
@@ -566,9 +594,8 @@ function gorgeF(px, L, seed) {
   // willows and tamarisk along the water
   const rnd = rng(seed + 50);
   for (let x = Math.floor(G.pts[0][0]) + 30; x < L.W - 4; x += 5 + Math.floor(rnd() * 16)) {
-    const g = gorgeAt(G, x); const fb = g.yN + g.face; const fl = g.yS - fb;
+    const g = gorgeAt(G, x); const { fb, fl, mid, rw } = gorgeFloor(G, x, seed);
     if (fl < 12 || Math.abs(x - L.trestle) < 22 || L.crossings.some((cr) => x > cr.x - 8 && x < cr.x + cr.w + 6)) continue;
-    const mid = 0.53 + 0.13 * Math.sin(x / 23 + 2) + 0.04 * Math.sin(x / 8.3); const rw = 0.2 + 0.07 * vnoise(x, 1, 17, seed + 2);
     const north = rnd() < 0.6;
     const y = Math.round(fb + (north ? mid - rw : mid + rw) * fl + (north ? -3 : 1));
     if (y > g.yS - 7 || y < fb + 2) continue;
