@@ -1481,9 +1481,15 @@ const H_COATS = {
 export const HORSE_COATS = Object.keys(H_COATS);
 const H_WHITE = ['#fff8ec', '#f0e6d6', '#d4c8ba', '#a89c96'];
 
-/** A horse in a buffer: coat (bay, paint, palomino, gray) and pose (stand, graze, trot1..4, gallop1..4). */
-function horseBuf(coat, pose) {
-  const K = H_COATS[coat] || H_COATS.bay; const P = H_POSES[pose] || H_POSES.stand;
+/**
+ * A horse in a buffer: coat (bay, paint, palomino, gray, or a coat of the same shape) and pose
+ * (stand, graze, trot1..4, gallop1..4, or a pose of the same shape, whose neck and tail may be
+ * rows of their own). raw: no outline yet, for a sprite that adds a rider or a horn first and
+ * outlines the lot (horseEdge).
+ */
+export function horseBuf(coat, pose, raw = false) {
+  const K = typeof coat === 'object' ? coat : (H_COATS[coat] || H_COATS.bay);
+  const P = typeof pose === 'object' ? pose : (H_POSES[pose] || H_POSES.stand);
   const b = new Buf(HORSE.w, HORSE.h, 2);
   const dy = P.dy || 0;
   // a paint's white patches (tobiano: over the withers and the croup), a gray's dapples
@@ -1529,19 +1535,25 @@ function horseBuf(coat, pose) {
   };
   const nSock = K.socks || 0;
   limb(P.ff, true, nSock >= 4); limb(P.fh, true, nSock >= 3);
-  stamp(H_TAIL[P.tail], dy - 2);
+  stamp(Array.isArray(P.tail) ? P.tail : H_TAIL[P.tail], dy - 2);
   stamp(H_TORSO, dy - 2);
   limb(P.nh, false, nSock >= 1); limb(P.nf, false, nSock >= 2);
-  stamp(H_NECK[P.neck], dy - 2);
-  b.outline((tag, side) => {
+  stamp(Array.isArray(P.neck) ? P.neck : H_NECK[P.neck], dy - 2);
+  if (!raw) b.outline(horseEdge(K));
+  return b;
+}
+/** The horse's outline for a coat: a dark shade of the coat, of the mane, ink under the hooves. */
+export function horseEdge(K) {
+  return (tag, side) => {
     const t = (tag || '').split(':')[0];
     if (t === 'white') return side === 'bottom' || side === 'right' ? '#8a7a76' : '#b0a49c';
     if (t === 'mane') return mix(K.M, INK, side === 'bottom' || side === 'right' ? 0.6 : 0.4);
     if (t === 'hoof' || t === 'dark') return INK;
     return side === 'bottom' ? mix(K.edge[1], INK, 0.4) : side === 'right' ? K.edge[1] : K.edge[0];
-  });
-  return b;
+  };
 }
+/** A pose of the rig by name (its legs, neck, tail and lift dy), to build new poses from. */
+export const horsePose = (name) => H_POSES[name];
 
 /** A horse on the village: (X, Y) is the corner of its 40 x 31 box; dir -1 faces west. pose: a name, or 0 standing, 1.. the trot. */
 export function horseF(px, X, Y, coat = 'bay', dir = 1, pose = 'stand') {
