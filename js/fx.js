@@ -1,14 +1,16 @@
 // Sounds (synthesized with Web Audio, no files needed) and confetti.
 
 let ctx = null;
+let out = null; // every sound goes to the speaker through this (see holdSounds)
 let enabled = true;
+let held = false; // a test recording is under way (holdSounds)
 
 export function setSound(on) {
   enabled = on;
 }
 
 function audio() {
-  if (!enabled) return null;
+  if (!enabled || held) return null;
   try {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state === 'suspended') ctx.resume();
@@ -16,6 +18,15 @@ function audio() {
   } catch {
     return null;
   }
+}
+
+/** Where a sound goes: the speaker, through one knob that holdSounds can turn off. */
+function output(ac) {
+  if (out?.context !== ac) {
+    out = ac.createGain();
+    out.connect(ac.destination);
+  }
+  return out;
 }
 
 function tone(ac, freq, start, dur, type = 'triangle', vol = 0.25) {
@@ -26,7 +37,7 @@ function tone(ac, freq, start, dur, type = 'triangle', vol = 0.25) {
   gain.gain.setValueAtTime(0.0001, start);
   gain.gain.exponentialRampToValueAtTime(vol, start + 0.02);
   gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-  osc.connect(gain).connect(ac.destination);
+  osc.connect(gain).connect(output(ac));
   osc.start(start);
   osc.stop(start + dur + 0.05);
 }
@@ -75,7 +86,7 @@ export function setRain(level = 0) {
     const loGain = ac.createGain(); loGain.gain.value = 0.6;
     src.connect(hi).connect(gain);
     src.connect(lo).connect(loGain).connect(gain);
-    gain.connect(ac.destination);
+    gain.connect(output(ac));
     src.start();
     rain = { src, gain, level: 0, stopTimer: 0 };
   }
@@ -97,6 +108,28 @@ export function setRain(level = 0) {
   }
 }
 
+/**
+ * Hold every sound (on), or let them play again (off). While a parent makes a test recording
+ * (testrec.js) nothing of the game's may sound over it: a sound still ringing is cut at once and
+ * stays cut, and one that comes due meanwhile (a celebration's fanfare a second after its pop-up,
+ * a reminder's chime) is skipped, not saved for later.
+ */
+export function holdSounds(on) {
+  held = Boolean(on);
+  if (!held) return;
+  if (rain) {
+    clearTimeout(rain.stopTimer);
+    try { rain.src.stop(); } catch { /* already stopped */ }
+    rain = null;
+  }
+  if (!out) return;
+  // what rings now goes out through this knob: turn it off for good (later sounds get a new one)
+  const old = out;
+  out = null;
+  old.gain.setTargetAtTime(0, old.context.currentTime, 0.01);
+  setTimeout(() => old.disconnect(), 200);
+}
+
 /** A low, rolling rumble of thunder (a few seconds). */
 function thunder() {
   const ac = audio();
@@ -115,7 +148,7 @@ function thunder() {
   g.gain.exponentialRampToValueAtTime(0.08, t + 1.9);
   g.gain.linearRampToValueAtTime(0.14, t + 2.3);
   g.gain.exponentialRampToValueAtTime(0.0001, t + 3.6);
-  src.connect(lo).connect(g).connect(ac.destination);
+  src.connect(lo).connect(g).connect(output(ac));
   src.start(t);
   src.stop(t + 3.8);
 }
@@ -136,7 +169,7 @@ function monkeys() {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(i < 2 ? 0.07 : 0.04, t + 0.03);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-    osc.connect(g).connect(ac.destination);
+    osc.connect(g).connect(output(ac));
     osc.start(t);
     osc.stop(t + 0.25);
   });
@@ -157,7 +190,7 @@ function hiss(from, to, dur, vol, type = 'bandpass') {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + 0.04);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(f).connect(g).connect(ac.destination);
+  src.connect(f).connect(g).connect(output(ac));
   src.start(t);
   src.stop(t + dur + 0.05);
 }
@@ -175,7 +208,7 @@ function slide(from, to, dur, type, vol) {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  osc.connect(g).connect(ac.destination);
+  osc.connect(g).connect(output(ac));
   osc.start(t);
   osc.stop(t + dur + 0.05);
 }

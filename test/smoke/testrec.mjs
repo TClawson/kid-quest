@@ -4,7 +4,8 @@
 // is a plain mono 16-bit WAV at the sound clock's sample rate, about as long as the recording
 // and not silent; "Save it again" downloads the same bytes; a recording stops by itself at the
 // limit (made short here); leaving Settings, putting the app away or a refused microphone
-// stops it with the microphone let go; nothing is played, and nothing is kept in the game.
+// stops it with the microphone let go; nothing is played (a game sound that comes due while
+// recording is held), and nothing is kept in the game.
 // Saves screenshots (recording.png, saved.png).
 // Run: node test/smoke/testrec.mjs [outDir]
 // (needs `ln -s /opt/node-tools/node_modules node_modules` when node_modules is missing)
@@ -23,6 +24,9 @@ const TABLET = { width: 1280, height: 800 };
 const s = emptyState();
 s.settings.pinHash = fallbackHash('kidquest:1234');
 s.kids.push({ id: 'kid_ava', name: 'Ava', color: '#ff6b6b', tasks: defaultTasks(), startDate: null, seenUnlocks: [], seenMoves: [], owned: [], spent: 0, buddy: { species: 'fox', outfit: { background: 'bg-meadow' } } });
+// no reminder chimes: on the real clock one would sound (rightly) between the recordings if the
+// run fell on its minute, and "nothing played" below covers the whole visit to Settings
+s.settings.reminders = [];
 
 const site = await serve('.');
 const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
@@ -46,11 +50,21 @@ await ctx.addInitScript(() => {
     window.kqStreams.push(st);
     return st;
   };
+  // every sound started, and where from (a failure names the code that played)
   window.kqPlayed = 0;
+  window.kqWho = [];
   for (const P of [AudioBufferSourceNode.prototype, OscillatorNode.prototype]) {
     const start = P.start;
-    P.start = function (...a) { window.kqPlayed += 1; return start.apply(this, a); };
+    P.start = function (...a) {
+      window.kqPlayed += 1;
+      window.kqWho.push({ t: new Date().toISOString(), at: new Error().stack.split('\n').slice(2, 10).map((l) => l.trim().replace(/^at /, '').replace(/https?:\/\/[^/\s]+\//g, '')).join(' < ') });
+      return start.apply(this, a);
+    };
   }
+  // how many had started when Record (or Stop) was pressed, taken before the app hears the press:
+  // a sound that plays before the press (a start-of-day fanfare on a delay) isn't over the recording
+  window.kqAtPress = [];
+  window.addEventListener('click', (e) => { if (e.target.closest?.('.rec-test [data-rec="go"]')) window.kqAtPress.push(window.kqPlayed); }, true);
 });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push(e.message));
@@ -80,6 +94,14 @@ function readWav(buf) {
   };
 }
 async function bytesOf(dl) { return fs.readFileSync(await dl.path()); }
+/** Nothing started since the count was n (else the message says what did, when and from where). */
+async function nothingPlayedSince(n, what) {
+  const [now, who] = await page.evaluate((k) => [window.kqPlayed, window.kqWho.slice(k)], n);
+  const seen = new Map(); // the same code playing several notes: one line
+  for (const w of who) { const s = seen.get(w.at); if (s) s.n += 1; else seen.set(w.at, { n: 1, t: w.t }); }
+  const lines = [...seen].map(([at, s]) => `${s.n} x from ${s.t}: ${at}`);
+  assert.equal(now, n, lines.length ? `${what}; played:\n${lines.join('\n')}` : what);
+}
 
 // 1. behind the PIN, right after the piano listening test
 assert.equal(await card.count(), 0, 'not on the start screen');
@@ -98,10 +120,12 @@ const keptBefore = await kept();
 
 // 2. record about 1.5 seconds, then Stop: the download
 await card.locator('[data-rec-label]').fill('C major scale');
-const played = await page.evaluate(() => window.kqPlayed);
 const acsBefore = await page.evaluate(() => window.kqACs.length);
 const began = Date.now();
 await button.click();
+// counted from the press on: on a Saturday the village opened with the free games pop-up, whose
+// fanfare comes a second later, wherever the app is by then (a quick run is already recording)
+const played = await page.evaluate(() => window.kqAtPress[0]);
 await page.waitForFunction(() => /^\d:\d\d of 2:00$/.test(document.querySelector('.rec-test .rec-time')?.textContent || ''));
 assert.equal((await button.textContent()).trim(), '■ Stop');
 assert.deepEqual(await page.evaluate(() => window.kqAsked), { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } }, 'the studio\'s microphone, voice filters off');
@@ -119,6 +143,8 @@ assert.ok(bar > 20, `the loudness bar moves (${bar}%)`);
 assert.ok(warned, 'the too-loud warning shows');
 assert.equal(await card.locator('.rec-warn').textContent(), 'Too loud: move the tablet back a little.');
 assert.equal(await micsOpen(), 1, 'the microphone is open');
+// a game sound that comes due while recording is held: that fanfare, a reminder's chime
+await page.evaluate(async () => { const { sounds } = await import('./js/fx.js'); sounds.day(); sounds.reminder(); });
 await card.scrollIntoViewIfNeeded();
 await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 await page.screenshot({ path: `${out}/recording.png` });
@@ -141,7 +167,7 @@ const peak = wav.samples.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
 assert.ok(peak > 1000, `not silent (loudest sample ${peak})`);
 assert.equal(await micsOpen(), 0, 'the microphone is let go');
 await page.waitForFunction((n) => window.kqACs.slice(n).every((ac) => ac.state === 'closed'), acsBefore, { timeout: 3000 }); // the sound clock is closed
-assert.equal(await page.evaluate(() => window.kqPlayed), played, 'no clicks or music played while recording');
+await nothingPlayedSince(played, 'no clicks or music played while recording');
 assert.equal((await button.textContent()).trim(), '● Record');
 assert.equal(await card.locator('.rec-saved').textContent(), `Saved ${name}. Look in this tablet's Downloads.`);
 await page.screenshot({ path: `${out}/saved.png` });
@@ -209,8 +235,11 @@ await page.evaluate(() => { window.kqRefuse = false; });
 
 // 7. nothing was played, nothing kept in the game, no sideways scrolling
 assert.equal(downloads, 0, 'no file after a stopped recording');
-assert.equal(await page.evaluate(() => window.kqPlayed), played, 'no clicks or music played');
+await nothingPlayedSince(played, 'no clicks or music played');
 assert.equal(await kept(), keptBefore, 'nothing written to the game\'s storage');
+// ...and with no recording under way, the game's sounds play again
+await page.evaluate(async () => (await import('./js/fx.js')).sounds.tap());
+assert.equal(await page.evaluate(() => window.kqPlayed), played + 1, 'the game\'s sounds play again after a recording');
 assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scrolling');
 
 await ctx.close();

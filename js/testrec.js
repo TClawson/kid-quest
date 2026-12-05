@@ -11,6 +11,7 @@
 
 import { esc } from './ctx.js';
 import { stopMusic } from './music.js';
+import { holdSounds } from './fx.js';
 import { openMic, capture } from './mic.js';
 import { joinBlocks, wavBytes, recordingName } from './studio-audio.js';
 
@@ -159,7 +160,11 @@ function contextFor(stream) {
 }
 
 async function start() {
-  stopMusic(); // nothing of the game's plays over a recording
+  // nothing of the game's plays over a recording: the music stops, and every other sound is held
+  // until it ends (one still ringing, or one that comes due meanwhile: a celebration's fanfare
+  // that waits a second after its pop-up, a reminder's chime)
+  stopMusic();
+  holdSounds(true);
   forget(); // a new recording replaces the last file
   const token = ++R.token;
   const run = { token, ac: null, stream: null, cap: null, at: new Date(), frames: 0, peak: 0, loudAt: -1, heardAt: 0, check: 0 };
@@ -241,7 +246,7 @@ function fail(text) {
   paint();
 }
 
-/** End a recording without saving: let the microphone, the sound clock and the screen go. */
+/** End a recording without saving: let the microphone, the sound clock, the game's sounds and the screen go. */
 function stop(text, kind = '') {
   const run = R.run;
   R.token += 1;
@@ -252,6 +257,7 @@ function stop(text, kind = '') {
     else run.stream?.getTracks().forEach((t) => t.stop());
     closeAc(run);
   }
+  holdSounds(false);
   letSleep();
   if (text) say(text, kind);
 }

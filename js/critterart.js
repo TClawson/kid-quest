@@ -4,7 +4,9 @@
 // fishart.js draws every fish from one shape with a look. Pictures are in fine
 // pixels (the game draws them at Z = 2 fine pixels for each game pixel, like the
 // fish), with a dark outline worked out from the silhouette, light from the top
-// left and a darker belly side, so a small animal still reads at a glance.
+// left and a darker belly side, so a small animal still reads at a glance. The
+// four-legged plan goes further: it is modelled in the round and lit, shade by shade,
+// with jointed legs (see "light and form" and "four legs" below).
 //
 // An animal faces LEFT (the way the scenery runs past the train). Frames:
 //   'stand'  side on, head forward
@@ -25,7 +27,7 @@
 //   flamingos), 'swim' (seals, otters, whales: a back out of the water), 'frog', 'lizard',
 //   'bug' (butterflies, dragonflies), 'crab', 'snail'
 import { canvas } from './play.js';
-import { Buf, inEll, line, ramp, mix, lostCanvas } from './pixelkit.js';
+import { Buf, inEll, line, ramp, mix, clamp, lostCanvas } from './pixelkit.js';
 
 const INK = '#1b1430';
 const mixPale = (c) => (c.toLowerCase() === '#ffffff' ? '#eef1f7' : c);
@@ -40,7 +42,7 @@ export function critterPic(look, frame = 'stand') {
   const pad = look.xmas || look.horns === 'palm' ? 16 : 4;
   const b = new Buf(Math.ceil(look.len * 2.4), Math.ceil(look.len * 2.4), pad);
   const draw = PLANS[look.plan] || PLANS.quad;
-  b.hd = null; b.neck = null; b.palms = [];
+  b.hd = null; b.neck = null; b.palms = []; b.lit = null;
   const box = draw(b, look, frame) || {};
   if (look.xmas) dress(b, look, frame, box);
   finish(b, look);
@@ -68,6 +70,8 @@ function finish(b, look) {
   // white animals get a blue-grey underside, so they still show on snow
   const pale = (h) => { const n = parseInt(h.slice(1, 7), 16); return ((n >> 16) + ((n >> 8) & 255) + (n & 255)) / 3 > 225; };
   if (pale(look.fur)) { fur[2] = '#c5cee0'; fur[3] = mixPale(fur[3]); }
+  // a plan that models its animal's form (the four-legged one) has put a light on each pixel: shade by it
+  const soft = b.lit ? shadeByLight(b, look) : null;
   // shade the fur: light along the top edge, darker toward the bottom edge
   const top = (x, y) => !b.get(x, y - 1);
   const bottom = (x, y) => !b.get(x, y + 1);
@@ -82,8 +86,82 @@ function finish(b, look) {
     if (t === 'beak') return look.beak || '#f59f00';
     return c;
   });
-  // December trimmings that stick out get an outline in their own darker color, not ink
-  b.outline((t) => (t === 'palm' ? PALM.edge : look.xmas && t in XOUT ? XOUT[t] : INK));
+  // December trimmings that stick out get an outline in their own darker color, not ink; a shaded coat
+  // its own dark shade (a little lighter on the lit top and left)
+  b.outline((t, side) => (t === 'palm' ? PALM.edge : look.xmas && t in XOUT ? XOUT[t] : soft?.[t] ? soft[t][side === 'top' || side === 'left' ? 0 : 1] : INK));
+}
+
+// ---------- light and form ----------
+// A plan that models its animal in the round (the four-legged one) gives each pixel it paints a light
+// value in b.lit: its surface turned toward a light from the upper left, a little in front (-1 away,
+// 1 full on). finish() turns that into one of the shades of the pixel's own material, so a back is
+// lit and a belly is in shade, a shoulder and a haunch are round, and a far leg is darker than a near one.
+const LIGHT = [-0.55, -0.65, 0.52];
+const lightOf = (nx, ny, nz) => (nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / Math.max(1e-6, Math.hypot(nx, ny, nz));
+const setLit = (b, x, y, v) => { const i = b.i(x, y); if (i >= 0 && b.lit) b.lit[i] = v; };
+const litPx = (b, x, y, tag, v) => { b.set(x, y, tag, tag); setLit(b, x, y, v); };
+const cellXY = (b, i) => [(i % b.W) - b.pad, Math.floor(i / b.W) - b.pad];
+
+/**
+ * Six shades of a color, dark to light (the base at [3]): shadows go toward a deep cool purple and
+ * lights toward a warm cream, so a black bear's sheen stays grey (not olive) and a fox stays orange.
+ * A white coat gets blue-grey shadows and stays white on top.
+ */
+function shadesOf(hex) {
+  const n = parseInt(hex.slice(1, 7), 16); const lum = ((n >> 16) + ((n >> 8) & 255) + (n & 255)) / 3;
+  if (lum > 225) return [mix(hex, '#3e4868', 0.5), mix(hex, '#56608a', 0.38), mix(hex, '#8a94b8', 0.3), mix(hex, '#dfe4ef', 0.55), hex, '#ffffff'];
+  return [mix(hex, '#2b1d44', 0.62), mix(hex, '#2b1d44', 0.44), mix(hex, '#2b1d44', 0.23), hex, mix(hex, '#ffe9a8', 0.2), mix(hex, '#fff2cc', 0.4)];
+}
+
+/** Runs fn and returns the cells it painted (the shared parts, head() and tail(), know nothing of light). */
+function painted(b, fn) {
+  const got = new Set();
+  b.set = function set(x, y, c, t) { Buf.prototype.set.call(this, x, y, c, t); const i = this.i(x, y); if (i >= 0 && c) got.add(i); };
+  try { fn(); } finally { delete b.set; }
+  return got;
+}
+
+/** Light for a small part (an ear, a tail, a beard) from its own shape: rounded off over `depth` pixels from its edge. */
+function partLight(b, cells, depth = 2.5, bias = 0, joined = null) {
+  const W = b.W; const d = new Map(); let front = [];
+  const open = (j) => !cells.has(j) && !joined?.has(j); // where the part ends (not where it grows out of another)
+  for (const i of cells) if ([i - 1, i + 1, i - W, i + W].some(open)) { d.set(i, 1); front.push(i); }
+  for (let k = 2; k <= 5 && front.length; k += 1) { const nx = []; for (const i of front) for (const j of [i - 1, i + 1, i - W, i + W]) if (cells.has(j) && !d.has(j)) { d.set(j, k); nx.push(j); } front = nx; }
+  const h = (i, from) => { if (!cells.has(i)) return open(i) ? 0 : h(from); const t = Math.min(1, (d.get(i) ?? 5) / depth); return Math.sqrt(1 - (1 - t) ** 2) * depth; };
+  for (const i of cells) b.lit[i] = lightOf(-(h(i + 1, i) - h(i - 1, i)) / 2, -(h(i + W, i) - h(i - W, i)) / 2, 1) + bias;
+}
+
+/** finish() for a lit picture: each shaded material's pixels get the shade their light asks for. Returns the outline colors. */
+function shadeByLight(b, look) {
+  const fur = shadesOf(look.fur);
+  const uc = underColors(look);
+  const mats = { fur, belly: shadesOf(look.belly || look.fur), shag: shadesOf(look.shag || look.fur), dark: shadesOf(look.dark || fur[0]), accent: shadesOf(look.accent || '#e03131'), hoof: shadesOf(mix(look.dark || fur[0], '#2a2226', 0.5)), under: shadesOf(uc.under), step: shadesOf(uc.step) };
+  const always = new Set(['fur', 'belly', 'shag', 'under', 'step']); // the rest only where the plan lit them
+  const level = (t, v) => (t === 'dark' || t === 'hoof' ? (v > 0.6 ? 4 : v > 0.15 ? 3 : 2) : v > 0.88 ? 5 : v > 0.68 ? 4 : v > 0.26 ? 3 : v > -0.1 ? 2 : v > -0.45 ? 1 : 0);
+  const lv = new Map();
+  b.each((x, y) => {
+    const t = b.tag(x, y); const i = b.i(x, y);
+    if (!b.get(x, y) || !mats[t]) return;
+    let v = b.lit[i];
+    if (Number.isNaN(v)) {
+      if (!always.has(t)) return;
+      v = !b.get(x, y - 1) ? 0.7 : !b.get(x, y + 1) || !b.get(x + 1, y) ? -0.1 : 0.35; // not modelled: lit on top, shaded underneath
+    }
+    lv.set(i, [t, level(t, v)]);
+  });
+  // a lone pixel of one shade amid another is noise: it takes its neighbors' shade
+  const W = b.W; const fix = [];
+  for (const [i, [t, l]] of lv) {
+    const ns = [i - 1, i + 1, i - W, i + W].map((j) => lv.get(j)).filter((q) => q && q[0] === t);
+    if (ns.length < 3 || ns.some((q) => q[1] === l)) continue;
+    const count = {}; for (const q of ns) count[q[1]] = (count[q[1]] || 0) + 1;
+    fix.push([i, Number(Object.entries(count).sort((a, c) => c[1] - a[1])[0][0])]);
+  }
+  for (const [i, l] of fix) lv.get(i)[1] = l;
+  for (const [i, [t, l]] of lv) { const [x, y] = cellXY(b, i); b.set(x, y, mats[t][l], `${t}~`); }
+  const edge = {};
+  for (const [t, m] of Object.entries(mats)) edge[`${t}~`] = [mix(m[0], INK, 0.45), mix(m[0], INK, 0.7)];
+  return edge;
 }
 
 // ---------- shared parts ----------
@@ -254,83 +332,8 @@ function tail(b, look, tx, ty, r, frame) {
 
 // ---------- body plans ----------
 const PLANS = {
-  /** Four legs: deer, fox, moose, bear, lynx, goat, wolf. */
-  quad(b, look, frame) {
-    const L = look.len; const legs = (look.legs ?? 0.5) * L;
-    const bodyH = L * (look.bulk ?? 0.42);
-    const by = L * 0.3 + legs * 0.0 + bodyH * 0.5 + L * 0.35; // body middle
-    const bx = L * 0.75;
-    const feet = Math.round(by + bodyH * 0.35 + legs);
-    if (frame === 'peek') {
-      const r = L * (look.headR ?? 0.2);
-      ell(b, bx - L * 0.3, by + bodyH * 0.2, L * 0.28, bodyH * 0.45, 'fur');
-      const eye = head(b, look, bx - L * 0.45, by - bodyH * 0.25, r, 'pose');
-      return { feet: Math.round(by + bodyH * 0.55), eye };
-    }
-    // legs (far pair darker), swung apart on 'walk'
-    const sw = frame === 'walk' ? L * 0.12 : 0;
-    const legW = Math.max(2, Math.round(L * (look.legW ?? 0.08)));
-    const top = Math.round(by + bodyH * 0.2);
-    const legAt = [bx - L * 0.32, bx + L * 0.3];
-    if (look.flies && (frame === 'fly' || frame === 'walk')) {
-      // up in the air: front legs folded up under the chest, back legs kicked out behind
-      const ext = frame === 'fly' ? 1 : 0.75;
-      const kx = legAt[0] - L * 0.1 * ext; const ky = top + legs * 0.45;
-      for (const [o, tag] of [[2, 'dark'], [0, 'fur']]) {
-        thick(b, Math.round(legAt[0] + o), top, Math.round(kx + o), Math.round(ky), legW, tag);
-        thick(b, Math.round(kx + o), Math.round(ky), Math.round(kx + o + L * 0.09), Math.round(ky + legs * 0.3), legW, tag);
-        if (look.hooves) b.rect(Math.round(kx + o + L * 0.09) - Math.floor(legW / 2), Math.round(ky + legs * 0.3) + 1, legW, 1, 'dark', 'dark');
-      }
-      for (const [o, tag] of [[-2, 'dark'], [0, 'fur']]) {
-        const ex = legAt[1] + o + L * 0.3 * ext; const ey = top + legs * (0.62 - ext * 0.12);
-        thick(b, Math.round(legAt[1] + o), top, Math.round(ex), Math.round(ey), legW, tag);
-        if (look.hooves) b.rect(Math.round(ex) + 1, Math.round(ey) - 1, 1, legW, 'dark', 'dark');
-      }
-    } else for (const [i, lx] of legAt.entries()) {
-      const s = i === 0 ? sw : -sw;
-      thick(b, Math.round(lx + 1), top, Math.round(lx + 1 - s), feet, legW, 'dark');
-      thick(b, Math.round(lx - 1), top, Math.round(lx - 1 + s), feet, legW, 'fur');
-      if (look.paler) b.rect(Math.round(lx - 1 + s) - Math.floor(legW / 2), feet - Math.round(legs * 0.35), legW, Math.round(legs * 0.35), 'belly', 'belly');
-      if (look.hooves) { b.rect(Math.round(lx - 1 + s) - Math.floor(legW / 2), feet, legW, 1, 'dark', 'dark'); }
-    }
-    // body
-    ell(b, bx, by, L * 0.48, bodyH * 0.5, 'fur');
-    if (look.belly) ell(b, bx, by + bodyH * 0.3, L * 0.36, bodyH * 0.2, 'belly');
-    if (look.extra === 'hump') ell(b, bx - L * 0.2, by - bodyH * 0.45, L * 0.2, bodyH * 0.25, look.shag ? 'shag' : 'fur');
-    if (look.shag) { // a bison: thick shaggy wool over the hump, the shoulders and the front legs
-      ell(b, bx - L * 0.22, by - bodyH * 0.12, L * 0.28, bodyH * 0.6, 'shag');
-      for (const lx of [bx - L * 0.34, bx - L * 0.28]) ell(b, lx, by + bodyH * 0.5, L * 0.06, bodyH * 0.32, 'shag');
-    }
-    if (look.extra === 'mane') for (let t = 0; t < 1; t += 0.12) ell(b, bx - L * 0.38 + t * L * 0.25, by - bodyH * 0.5 - t * 2, 1.6, 2.2, look.rainbow ? 'rb' : 'accent', look.rainbow ? ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#b197fc'][Math.round(t * 8) % 6] : 'accent');
-    if (look.rainbow) { const RB = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#b197fc']; for (let k = 0; k < 6; k += 1) thick(b, Math.round(bx + L * 0.45), Math.round(by - bodyH * 0.25 + k), Math.round(bx + L * 0.75), Math.round(by + bodyH * 0.6 + k * 1.2 + (frame === 'walk' ? -3 : 0)), 1, 'rb'); b.each((x, y) => { if (b.tag(x, y) === 'rb' && b.get(x, y) === 'rb') b.set(x, y, RB[((y % 6) + 6) % 6], 'rb'); }); }
-    if (look.mark === 'spots') for (let k = 0; k < 6; k += 1) px(b, Math.round(bx - L * 0.25 + (k * L * 0.53) % (L * 0.6)), Math.round(by - bodyH * 0.15 + ((k * 7) % 3) * 2 - 1), look.spotTag || 'belly');
-    if (look.mark === 'stripes') for (let k = 0; k < 5; k += 1) thick(b, Math.round(bx - L * 0.25 + k * L * 0.13), Math.round(by - bodyH * 0.45), Math.round(bx - L * 0.28 + k * L * 0.13), Math.round(by + bodyH * 0.2), 1, 'dark');
-    tail(b, look, bx + L * 0.45, by - bodyH * 0.2, L * 0.18, frame);
-    // neck and head, in front (left)
-    const r = L * (look.headR ?? 0.2);
-    const neck = look.neck ?? 0.35;
-    const hx = bx - L * 0.5 - r * 0.2 + (look.headIn ?? 0) * L; const hy = by - bodyH * 0.35 - neck * L * 0.6;
-    thick(b, Math.round(bx - L * 0.36), Math.round(by - bodyH * 0.1), Math.round(hx + r * 0.3), Math.round(hy + r * 0.3), Math.max(2, Math.round(r * 1.2)), 'fur');
-    b.neck = { x0: bx - L * 0.36, y0: by - bodyH * 0.1, x1: hx + r * 0.3, y1: hy + r * 0.3, w: Math.max(2, Math.round(r * 1.2)) };
-    b.body = { x: bx, y: by, rx: L * 0.48, ry: bodyH * 0.5 };
-    if (look.mark === 'chest') ell(b, bx - L * 0.4, by, r * 0.6, bodyH * 0.35, 'belly');
-    if (look.mark === 'collar') thick(b, Math.round(bx - L * 0.36), Math.round(by - bodyH * 0.45), Math.round(bx - L * 0.42), Math.round(by + bodyH * 0.3), 2, 'belly'); // a javelina's pale collar
-    if (look.dewlap) thick(b, Math.round(hx + r * 0.1), Math.round(hy + r * 0.8), Math.round(hx + r * 0.2), Math.round(hy + r * 1.7), 2, 'fur');
-    if (look.lion) { ell(b, hx + r * 0.1, hy + r * 0.1, r * 1.7, r * 1.6, 'accent'); for (let k = 0; k < 10; k += 1) { const a = (k / 10) * Math.PI * 2; px(b, Math.round(hx + Math.cos(a) * r * 1.9), Math.round(hy + Math.sin(a) * r * 1.8), 'accent'); } }
-    if (look.shag) { // the beard under the chin, and wool down over the forehead
-      thick(b, Math.round(hx - r * 0.2), Math.round(hy + r * 0.6), Math.round(hx - r * 0.1), Math.round(hy + r * 1.7), Math.max(2, Math.round(r * 0.6)), 'shag');
-    }
-    const eye = head(b, look, hx, hy, r, frame);
-    if (look.shag && frame !== 'peek') ell(b, hx + r * 0.25, hy - r * 0.35, r * 0.75, r * 0.6, 'shag');
-    if (look.extra === 'wings') {
-      const wl = look.wingL ?? 1; const lift = frame === 'walk' ? 0.4 : frame === 'pose' ? 2.2 : 1.4;
-      const ax = bx - L * 0.1; const ay = by - bodyH * 0.3;
-      const tips = [0, 1, 2, 3].map((t) => [bx + L * (0.05 + t * 0.12) * wl, by - bodyH * lift * wl + t * t * 2.2]);
-      for (let k = 0; k < 3; k += 1) { const [p1, p2] = [tips[k], tips[k + 1]]; for (let u = 0; u <= 1; u += 0.012) for (let v = 0; v <= 1 - u; v += 0.012) { const x = ax + (p1[0] - ax) * u + (p2[0] - ax) * v; const y = ay + (p1[1] - ay) * u + (p2[1] - ay) * v + (k === 2 ? 0 : 0); b.set(Math.round(x), Math.round(y), 'accent', 'accent'); } }
-      for (const [tx, ty2] of tips) thick(b, Math.round(ax), Math.round(ay), Math.round(tx), Math.round(ty2), 1, 'dark');
-    }
-    return { feet, eye };
-  },
+  /** Four legs: deer, fox, moose, bear, lynx, goat, wolf (fourLegs() below). */
+  quad: (b, look, frame) => fourLegs(b, look, frame),
 
   /** Rabbits and hares: round body, big back foot, long ears. */
   hop(b, look, frame) {
@@ -363,45 +366,8 @@ const PLANS = {
     return { feet, eye };
   },
 
-  /** Low and long: squirrels, chipmunks, raccoons, marmots, otters on land, foxes in the snow. */
-  small(b, look, frame) {
-    const L = look.len;
-    const by = L * 0.95; const bx = L * 0.75; const feet = Math.round(by + L * 0.32);
-    if (frame === 'peek') {
-      if (look.quills) { b.body = { x: bx - L * 0.21, y: by - L * 0.15, rx: L * 0.34, ry: L * 0.3, peek: true }; quillCoat(b, look, b.body, frame); }
-      ell(b, bx - L * 0.2, by + L * 0.15, L * 0.22, L * 0.22, 'fur');
-      const eye = head(b, look, bx - L * 0.22, by - L * 0.12, L * 0.2, 'pose');
-      return { feet: Math.round(by + L * 0.3), eye };
-    }
-    const upright = frame === 'pose' && look.sits;
-    if (upright) {
-      b.body = { x: bx - L * 0.1, y: by, rx: L * 0.2, ry: L * 0.34, upright: true };
-      if (look.quills) quillCoat(b, look, b.body, frame);
-      ell(b, bx - L * 0.1, by, L * 0.2, L * 0.34, 'fur');
-      if (look.belly) ell(b, bx - L * 0.15, by + L * 0.05, L * 0.12, L * 0.24, 'belly');
-      tail(b, look, bx + L * 0.05, by + L * 0.15, L * 0.22, frame);
-      b.rect(Math.round(bx - L * 0.22), feet - 1, Math.round(L * 0.3), 1, 'fur', 'fur');
-      const eye = head(b, look, bx - L * 0.12, by - L * 0.42, L * 0.18, 'pose');
-      return { feet, eye };
-    }
-    const sw = frame === 'walk' ? L * 0.08 : 0;
-    for (const [i, lx] of (look.manyLegs ? [bx - L * 0.3, bx - L * 0.1, bx + L * 0.1, bx + L * 0.28] : [bx - L * 0.28, bx + L * 0.22]).entries()) thick(b, Math.round(lx), Math.round(by + L * 0.1), Math.round(lx + (i % 2 ? sw : -sw)), feet, 2, 'dark');
-    b.body = { x: bx, y: by, rx: L * 0.4, ry: L * (look.bodyH ?? 0.2) };
-    if (look.quills) quillCoat(b, look, b.body, frame);
-    ell(b, bx, by, L * 0.4, L * (look.bodyH ?? 0.2), 'fur');
-    if (look.spines) { // a hedgehog: a spiky coat over the back
-      const bh = L * (look.bodyH ?? 0.2);
-      for (let k = -0.32; k <= 0.42; k += 0.09) { const sx = bx + k * L; const sy = by - bh * Math.sqrt(Math.max(0, 1 - (k / 0.42) ** 2)) * 0.95; thick(b, Math.round(sx), Math.round(sy + 2), Math.round(sx + 1), Math.round(sy - 2), 1, 'dark'); }
-      ell(b, bx + L * 0.05, by - bh * 0.15, L * 0.32, bh * 0.7, 'dark');
-      for (let k = 0; k < 7; k += 1) px(b, Math.round(bx - L * 0.2 + k * L * 0.08), Math.round(by - bh * 0.3 + (k % 2) * 2), 'fur');
-    }
-    if (look.belly) ell(b, bx - L * 0.05, by + L * 0.1, L * 0.28, L * 0.09, 'belly');
-    if (look.mark === 'spines') for (let x = -L * 0.34; x <= L * 0.36; x += 2) { const hh = Math.round(L * (look.bodyH ?? 0.2) * Math.sqrt(Math.max(0, 1 - (x / (L * 0.4)) ** 2))); for (let k = 0; k < 3; k += 1) px(b, Math.round(bx + x + k * 0.5), Math.round(by - hh - k + 1), k === 2 ? 'belly' : 'dark'); }
-    if (look.mark === 'stripes') for (let k = 0; k < 3; k += 1) thick(b, Math.round(bx - L * 0.25), Math.round(by - L * 0.12 + k * 3), Math.round(bx + L * 0.3), Math.round(by - L * 0.12 + k * 3), 1, k === 1 ? 'belly' : 'dark');
-    tail(b, look, bx + L * 0.35, by - L * 0.05, L * 0.22, frame);
-    const eye = head(b, look, bx - L * 0.42, by - L * 0.12, L * (look.headR ?? 0.18), frame);
-    return { feet, eye };
-  },
+  /** Low and long: squirrels, chipmunks, raccoons, marmots, otters on land, foxes in the snow (smallLegs() below). */
+  small: (b, look, frame) => smallLegs(b, look, frame),
 
   /** Perching birds: cardinals, jays, puffins, parrots, toucans. Wings out on 'fly'. */
   bird(b, look, frame) {
@@ -1023,6 +989,629 @@ const PLANS = {
     return { feet, eye: [Math.round(hx), Math.round(hy - 1)] };
   },
 };
+
+// ---------- four legs ----------
+// The four-legged plan (deer, foxes, bears, bison, cats...) is modelled in the round. The body is a
+// barrel with the chest and shoulders in front and the rump and haunch behind (and a hump where
+// there is one), melted into each other and into the neck, so the neck grows out of the shoulders.
+// Each leg is jointed for its kind: a deer's knee, hock and hoof, a fox's wrist, hock and paw, a
+// bear's thick pillar and flat foot, a pig's trotter. The far pair is darker and set behind the
+// near pair, so there are four legs to count. Light comes from the upper left (see LIGHT).
+// The picture keeps every size and anchor the games know: the head, ears, horns and tail are drawn
+// where they always were, the body fills the same oval, and the feet stand on the same row.
+
+/** The kind of feet: hooves (deer, goats, bison), trotters (pigs, a tapir, a sheep), a bear's flat paws, or paws. */
+const footOf = (look) => (look.hooves ? 'hoof' : (look.legW ?? 0) >= 0.13 ? 'bear' : look.extra === 'tusks' || (look.bulk ?? 0.42) >= 0.55 || ((look.snout ?? 0) >= 1.6 && look.tail === 'none') ? 'trotter' : 'paw');
+const smax = (a, c, k) => { const h = Math.max(k - Math.abs(a - c), 0) / k; return Math.max(a, c) + h * h * k * 0.25; };
+
+/**
+ * One leg's joints, from inside the body down to the ground: [x, y, width]. c is the leg's column,
+ * yt where it starts inside the body, yb the body's underside, w the leg's width.
+ */
+function legRig(kind, front, c, yt, yb, feet, w) {
+  const H = Math.max(3, feet - yb); const g = (f) => feet - f * H; // so far up the leg (a share of what shows under the body)
+  if (kind === 'hoof') {
+    return front
+      ? [[c + 0.45 * w, yt, 1.9 * w], [c + 0.25 * w, yb + 0.08 * H, 1.5 * w], [c, g(0.47), w], [c, g(0.41), 1.15 * w], [c, g(0.34), 0.8 * w], [c, g(0.15), 0.75 * w], [c - 0.1 * w, g(0.1), 0.95 * w], [c - 0.3 * w, feet - 2, 0.8 * w]]
+      : [[c - 0.45 * w, yt, 2.8 * w], [c - 0.2 * w, yb + 0.06 * H, 2.3 * w], [c + 0.5 * w, g(0.52), 1.25 * w], [c + 0.75 * w, g(0.45), 1.1 * w], [c + 0.55 * w, g(0.37), 0.8 * w], [c + 0.4 * w, g(0.15), 0.75 * w], [c + 0.25 * w, g(0.1), 0.95 * w], [c + 0.05 * w, feet - 2, 0.8 * w]];
+  }
+  if (kind === 'trotter') {
+    return front
+      ? [[c + 0.35 * w, yt, 1.8 * w], [c + 0.15 * w, yb + 0.1 * H, 1.35 * w], [c, g(0.45), 1.0 * w], [c - 0.1 * w, feet - 1, 0.9 * w]]
+      : [[c - 0.4 * w, yt, 2.4 * w], [c - 0.15 * w, yb + 0.1 * H, 1.8 * w], [c + 0.35 * w, g(0.45), 1.0 * w], [c + 0.1 * w, feet - 1, 0.9 * w]];
+  }
+  if (kind === 'bear') {
+    return front
+      ? [[c + 0.2 * w, yt, 1.3 * w], [c + 0.1 * w, yb + 0.25 * H, 1.15 * w], [c, g(0.25), 1.0 * w], [c - 0.05 * w, feet - 2, 1.0 * w]]
+      : [[c - 0.3 * w, yt, 1.6 * w], [c - 0.1 * w, yb + 0.15 * H, 1.3 * w], [c + 0.12 * w, g(0.32), 1.0 * w], [c + 0.1 * w, feet - 2, 0.95 * w]];
+  }
+  return front // paws
+    ? [[c + 0.45 * w, yt, 2.0 * w], [c + 0.25 * w, yb + 0.1 * H, 1.5 * w], [c, g(0.32), 1.0 * w], [c, g(0.2), 1.0 * w], [c - 0.25 * w, feet - 2, 0.9 * w]]
+    : [[c - 0.45 * w, yt, 3.0 * w], [c - 0.15 * w, yb + 0.1 * H, 2.3 * w], [c + 0.6 * w, g(0.42), 1.1 * w], [c + 0.45 * w, g(0.32), 0.9 * w], [c + 0.15 * w, feet - 2, 0.9 * w]];
+}
+
+/** Paints a leg, row by row (column by column where it runs flat), lit as a round limb; darker toward the ground. */
+function limb(b, pts, tag, bias, yb, feet, low = null) {
+  const cells = [];
+  for (let i = 1; i < pts.length; i += 1) {
+    const [x0, y0, w0] = pts[i - 1]; const [x1, y1, w1] = pts[i];
+    const steep = Math.abs(x1 - x0) < 2 || Math.abs(y1 - y0) * 1.4 >= Math.abs(x1 - x0); // painted in rows unless it runs flat
+    const n = Math.max(1, Math.ceil(steep ? Math.abs(y1 - y0) : Math.abs(x1 - x0))); // a step of at most a pixel, so no row is skipped
+    for (let k = 0; k <= n; k += 1) {
+      const t = k / n; const cx = x0 + (x1 - x0) * t; const cy = y0 + (y1 - y0) * t; const w = Math.max(1, Math.round(w0 + (w1 - w0) * t));
+      const down = clamp((cy - yb) / Math.max(1, feet - yb), 0, 1);
+      for (let j = 0; j < w; j += 1) {
+        const u = w === 1 ? -0.2 : (((j + 0.5) / w) * 2 - 1) * (w < 3 ? 0.75 : 0.9); // across the leg: -1 at its left (or top) edge
+        const nz = Math.sqrt(Math.max(0, 1 - u * u * 0.8));
+        const x = steep ? Math.round(cx - w / 2) + j : Math.round(cx); const y = steep ? Math.round(cy) : Math.round(cy - w / 2) + j;
+        const t2 = low && cy >= low ? 'belly' : tag;
+        litPx(b, x, y, t2, (steep ? lightOf(u, 0.15, nz) : lightOf(0.15, u, nz)) + bias - 0.18 * down);
+        cells.push([x, y]);
+      }
+    }
+  }
+  return cells;
+}
+
+/** A hoof: two rows, a little longer at the toe (in front, to the left). */
+function hoofAt(b, x, feet, w, bias, small = false) {
+  const hw = Math.max(2, Math.round(w * (small ? 0.9 : 1.05))); const x0 = Math.round(x - hw / 2);
+  if (small) { for (let j = 0; j < hw; j += 1) litPx(b, x0 + j, feet, 'hoof', (j === 0 ? 0.6 : 0.2) + bias); return; }
+  for (let j = 0; j < hw; j += 1) litPx(b, x0 + j, feet - 1, 'hoof', (j === 0 ? 0.75 : 0.4) + bias);
+  for (let j = hw >= 3 ? -1 : 0; j < hw; j += 1) litPx(b, x0 + j, feet, 'hoof', (j <= 0 ? 0.35 : 0.05) + bias);
+}
+
+/** A paw (or a bear's flat foot): two rows reaching forward from the leg, the toes rounded. */
+function pawAt(b, x, feet, w, tag, bias, long = 1) {
+  const pw = Math.max(3, Math.round(w * 1.45 * long) + 1); const x0 = Math.round(x - pw * 0.62);
+  for (let j = 1; j < pw; j += 1) litPx(b, x0 + j, feet - 1, tag, (j === 1 ? 0.75 : 0.5) + bias);
+  for (let j = 0; j < pw; j += 1) litPx(b, x0 + j, feet, tag, (j === 0 ? 0.3 : -0.05) + bias);
+}
+
+/**
+ * The pale underside: a band along the bottom of the body from x0 to x1, following its curve, widest in
+ * the middle and tapering to a point at each end, with one blended row (coat mixed with belly, the
+ * 'step') along its top edge so it never ends in a straight line. Colors: see underColors().
+ */
+function underside(b, body, x0, x1, deep) {
+  const xc = (x0 + x1) / 2; const half = Math.max(1, (x1 - x0) / 2);
+  const bottom = new Map(); for (const i of body) { const [x, y] = cellXY(b, i); if (!(bottom.get(x) >= y)) bottom.set(x, y); }
+  for (let x = Math.floor(x0); x <= Math.ceil(x1); x += 1) {
+    const d = (x + 0.5 - xc) / half; const bot = bottom.get(x);
+    if (Math.abs(d) >= 1 || bot === undefined) continue;
+    const n = Math.round(deep * (1 - d * d));
+    for (let k = 0; k <= n; k += 1) {
+      const y = bot - k; const i = b.i(x, y);
+      if (!body.has(i) || b.tag(x, y) !== 'fur') continue;
+      if (k === n) { b.set(x, y, 'step', 'step'); continue; } // the blended top edge keeps the coat's own light
+      b.set(x, y, 'under', 'under'); b.lit[i] = k === 0 ? 0.05 : 0.42 + 0.3 * b.lit[i]; // pale, lit from the ground; shaded along the very bottom
+    }
+  }
+}
+
+/** The underside's colors: the belly color, or on a big dark coat a pale belly blended halfway in (a lighter underside, not a patch). */
+function underColors(look) {
+  const belly = look.belly || look.fur; const lum = (h) => { const n = parseInt(h.slice(1, 7), 16); return ((n >> 16) + ((n >> 8) & 255) + (n & 255)) / 3; };
+  const under = look.plan !== 'small' && lum(look.fur) < 90 && lum(belly) - lum(look.fur) > 50 ? mix(belly, look.fur, 0.5) : belly; // a small animal's pale front is who it is (a marten's yellow bib)
+  return { under, step: mix(look.fur, under, 0.5) };
+}
+
+/**
+ * The body: one long round form, its back and belly lines drawn as profiles (the withers and the croup,
+ * a slight saddle between them, the brisket deep in front, a lean animal's belly tucked up toward the
+ * flank), with a hump where it has one, and the neck melted in. Its surface is a barrel with the
+ * shoulder and the haunch swelling out of it, lit by its slope: the back lit along its length, the
+ * belly in shade, the shoulder and haunch round. Returns the cells.
+ */
+function quadBody(b, look, S) {
+  const { L, bx, by, bodyH, N0, N1, r0, r1 } = S;
+  const lean = (look.bulk ?? 0.42) >= 0.55 ? 0 : 1;
+  const xL = bx - L * 0.48; const xR = bx + L * 0.48; const ry = bodyH * 0.5;
+  const bump = (t, c, wd) => Math.exp(-(((t - c) / wd) ** 2));
+  const smooth = (e0, e1, t) => { const q = clamp((t - e0) / (e1 - e0), 0, 1); return q * q * (3 - 2 * q); };
+  // the profile at t (0 the chest, 1 the rump): its top and bottom rows
+  const prof = (t) => {
+    const u = 2 * t - 1; const half = ry * (1 - Math.abs(u) ** 2.25) ** (1 / 2.25);
+    const top = by - half - ry * (0.08 * bump(t, 0.24, 0.12) + 0.04 * bump(t, 0.78, 0.1) - 0.05 * bump(t, 0.52, 0.16));
+    const bot = by + half * (1 - lean * 0.3 * smooth(0.5, 0.86, t)) + ry * 0.07 * bump(t, 0.2, 0.14);
+    return [top, bot];
+  };
+  const hump = look.extra === 'hump' ? { x: bx - L * 0.2, y: by - bodyH * 0.45, rx: L * 0.2, ry: bodyH * 0.25 } : null;
+  const dx = N1[0] - N0[0]; const dy = N1[1] - N0[1]; const len2 = dx * dx + dy * dy || 1;
+  // each part: [field (inside > 0), height of its surface]
+  const parts = (px, py) => {
+    const out = [];
+    const t = (px - xL) / (xR - xL);
+    if (t > -0.05 && t < 1.05) {
+      const [top, bot] = prof(clamp(t, 0, 1)); const mid = (top + bot) / 2; const half = Math.max(0.5, (bot - top) / 2);
+      const v = (py - mid) / half; const u = 2 * t - 1; const f = 1 - v * v - Math.abs(u) ** 8;
+      out.push([f, half * Math.sqrt(Math.max(0, 1 - v * v)) * Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 6))]);
+    }
+    if (hump) { const u = (px - hump.x) / hump.rx; const v = (py - hump.y) / hump.ry; const f = 1 - u * u - v * v; out.push([f, ry * 0.6 * Math.sqrt(Math.max(0, f))]); }
+    const tn = clamp(((px - N0[0]) * dx + (py - N0[1]) * dy) / len2, 0, 1); const qx = px - (N0[0] + dx * tn); const qy = py - (N0[1] + dy * tn);
+    const rad = r0 + (r1 - r0) * tn; const fn = 1 - (qx * qx + qy * qy) / (rad * rad);
+    out.push([fn, rad * Math.sqrt(Math.max(0, fn))]);
+    return out;
+  };
+  const inside = (px, py) => { const ps = parts(px, py); let F = ps[0][0]; for (let i = 1; i < ps.length; i += 1) F = smax(F, ps[i][0], 0.35); return F > 0; };
+  // the shoulder and the haunch (and the thigh under it) swell out of the barrel
+  const sk = lean ? 1 : 0.55; const sw = lean ? 1 : 1.35; // a heavy animal's are broad and low
+  const swell = [
+    [bx - L * 0.29, by - bodyH * 0.08, L * 0.1 * sw, bodyH * 0.34 * sw, 0.22 * sk], // the shoulder
+    [bx + L * 0.3, by - bodyH * 0.12, L * 0.12 * sw, bodyH * 0.32 * sw, 0.24 * sk], // the haunch
+    [bx + L * 0.25, by + bodyH * 0.28, L * 0.08 * sw, bodyH * 0.24 * sw, 0.14 * sk], // the thigh
+  ];
+  const height = (px, py) => {
+    let soft = 0; for (const [, h] of parts(px, py)) soft += Math.exp(h * 1.2);
+    let z = Math.log(soft) / 1.2; // a soft max, so the neck melts into the shoulders
+    for (const [sx, sy, wx, wy, a] of swell) z += a * ry * Math.exp(-(((px - sx) / wx) ** 2) - (((py - sy) / wy) ** 2));
+    return z;
+  };
+  const cells = new Set();
+  const x0 = Math.floor(Math.min(xL, N0[0] - r0, N1[0] - r1)) - 2; const x1 = Math.ceil(Math.max(xR, N0[0] + r0, N1[0] + r1)) + 2;
+  const y0 = Math.floor(Math.min(by - ry * 1.3, N0[1] - r0, N1[1] - r1, hump ? hump.y - hump.ry : Infinity)) - 2; const y1 = Math.ceil(by + ry * 1.3) + 2;
+  for (let y = y0; y <= y1; y += 1) {
+    for (let x = x0; x <= x1; x += 1) {
+      const px = x + 0.5; const py = y + 0.5;
+      if (!inside(px, py)) continue;
+      const e = 0.5; const gx = (height(px + e, py) - height(px - e, py)) / (2 * e); const gy = (height(px, py + e) - height(px, py - e)) / (2 * e);
+      litPx(b, x, y, 'fur', lightOf(-gx, -gy, 1)); cells.add(b.i(x, y));
+    }
+  }
+  return cells;
+}
+
+/**
+ * Head lighting: rounded off from its own outline (lit along the top and the front of the face, in
+ * shade under the jaw), with a gentle fall of light across the skull from the upper left.
+ */
+function headLight(b, cells, look, hx, hy, r, neck = null) {
+  partLight(b, cells, Math.max(2, r * 0.5), 0.02, neck);
+  for (const i of cells) {
+    const [x, y] = cellXY(b, i); const u = (x + 0.5 - hx) / r; const v = (y + 0.5 - hy) / r;
+    if (u * u + v * v < 1.3) b.lit[i] += clamp(-(u * 0.55 + v * 0.65), -0.8, 0.8) * 0.22;
+  }
+}
+
+/** Spots, each kind its own way, only on the coat (not the pale belly): a giraffe's patches, a jaguar's rosettes, a lynx's dots. */
+function quadSpots(b, look, S, body) {
+  const { L } = S; const tag = look.spotTag || 'belly';
+  const onCoat = (x, y) => body.has(b.i(x, y)) && b.tag(x, y) === 'fur';
+  const big = !look.hooves && L >= 40 && tag === 'dark';
+  const sp = Math.max(4, Math.round(L * (look.hooves ? 0.12 : big ? 0.16 : 0.11)));
+  let minX = Infinity; let maxX = -Infinity; let minY = Infinity; let maxY = -Infinity;
+  for (const i of body) { const [x, y] = cellXY(b, i); minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  const seeds = []; // a grid shaken about, every other row shifted half a step
+  for (let gy = minY, row = 0; gy <= maxY + sp; gy += sp, row += 1) for (let gx = minX - sp; gx <= maxX + sp; gx += sp) seeds.push([gx + (row % 2) * sp * 0.5 + (hash(gx, gy, 5) - 0.5) * sp * 0.7, gy + (hash(gx, gy, 6) - 0.5) * sp * 0.6]);
+  if (look.hooves) { // a giraffe: patches, each its own size, round-cornered, the coat showing between
+    for (const [sx, sy] of seeds) {
+      const pw = 2 + Math.floor(hash(sx, sy, 7) * 2.6); const ph = 2 + Math.floor(hash(sx, sy, 8) * 1.8); const x0 = Math.round(sx - pw / 2); const y0 = Math.round(sy - ph / 2);
+      for (let j = 0; j < ph; j += 1) for (let i = 0; i < pw; i += 1) {
+        if (pw >= 3 && ph >= 3 && (i === 0 || i === pw - 1) && (j === 0 || j === ph - 1)) continue; // the corners cut
+        if (onCoat(x0 + i, y0 + j)) b.set(x0 + i, y0 + j, tag, tag);
+      }
+    }
+    return;
+  }
+  for (const [sx, sy] of seeds) {
+    const x = Math.round(sx); const y = Math.round(sy);
+    if (!onCoat(x, y) || !onCoat(x, y - 1) || !onCoat(x, y + 1)) continue;
+    if (big) { // a rosette: a broken ring around a darker middle
+      const ring = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]]; const gap = Math.floor(hash(x, y, 8) * 8);
+      ring.forEach(([ddx, ddy], k) => { if (((k - gap + 8) % 8) > 1 && onCoat(x + ddx, y + ddy)) b.set(x + ddx, y + ddy, tag, tag); });
+      setLit(b, x, y, b.lit[b.i(x, y)] - 0.35);
+    } else { b.set(x, y, tag, tag); if (hash(x, y, 9) < 0.45 && onCoat(x + 1, y)) b.set(x + 1, y, tag, tag); }
+  }
+}
+
+/** Stripes: a tiger's, from the back down the sides; an okapi's (hooved), across the haunch (and its legs, in fourLegs). */
+function quadStripes(b, look, S, body) {
+  const { L, bx, by, bodyH } = S;
+  const onBody = (x, y) => body.has(b.i(x, y)) && (b.tag(x, y) === 'fur' || b.tag(x, y) === 'belly');
+  if (look.hooves) {
+    for (let y = Math.round(by - bodyH * 0.25); y <= by + bodyH; y += 1) {
+      if (Math.floor((y - Math.round(by - bodyH * 0.25)) / 2) % 2) continue;
+      const x0 = Math.round(bx + L * (0.1 + hash(y, 3, 11) * 0.06));
+      for (let x = x0; x <= bx + L * 0.5; x += 1) if (onBody(x, y)) { b.set(x, y, 'dark', 'dark'); setLit(b, x, y, Math.min(0.3, b.lit[b.i(x, y)])); }
+    }
+    return;
+  }
+  const n = 7;
+  for (let k = 0; k < n; k += 1) {
+    const x0 = Math.round(bx - L * 0.24 + k * L * 0.085 + (k % 2 ? 0 : 1));
+    let top = null; for (let y = Math.round(by - bodyH); y < by + bodyH; y += 1) if (onBody(x0, y)) { top = y; break; }
+    if (top === null) continue;
+    let bot = top; while (onBody(x0, bot + 1)) bot += 1;
+    const len = Math.round((bot - top) * (k % 2 ? 0.62 : 0.86));
+    for (let j = 0; j <= len; j += 1) {
+      const x = x0 + Math.round(j * 0.3) - Math.round((j / Math.max(1, len)) ** 2 * 1.5); const y = top + j;
+      if (onBody(x, y)) b.set(x, y, 'dark', 'dark');
+      if (j < len * 0.55 && onBody(x + 1, y)) b.set(x + 1, y, 'dark', 'dark');
+    }
+  }
+}
+
+function fourLegs(b, look, frame) {
+  const L = look.len; const legs = (look.legs ?? 0.5) * L;
+  const bodyH = L * (look.bulk ?? 0.42);
+  const by = L * 0.3 + bodyH * 0.5 + L * 0.35; // body middle
+  const bx = L * 0.75;
+  const feet = Math.round(by + bodyH * 0.35 + legs);
+  const r = L * (look.headR ?? 0.2);
+  b.lit = new Float32Array(b.W * b.H).fill(NaN);
+  if (frame === 'peek') { // head and shoulders over a log
+    const sh = painted(b, () => ell(b, bx - L * 0.3, by + bodyH * 0.2, L * 0.28, bodyH * 0.45, 'fur'));
+    partLight(b, sh, 3);
+    let eye;
+    const hc = painted(b, () => { eye = (look.extra === 'wings' ? dragonHead : head)(b, look, bx - L * 0.45, by - bodyH * 0.25, r, 'pose'); });
+    headLight(b, hc, look, bx - L * 0.45, by - bodyH * 0.25, r, sh);
+    return { feet: Math.round(by + bodyH * 0.55), eye };
+  }
+  const neck = look.neck ?? 0.35;
+  const hx = bx - L * 0.5 - r * 0.2 + (look.headIn ?? 0) * L; const hy = by - bodyH * 0.35 - neck * L * 0.6;
+  const neckW = Math.max(2, Math.round(r * 1.2));
+  const N0 = [bx - L * 0.36, by - bodyH * 0.1]; const N1 = [hx + r * 0.3, hy + r * 0.3];
+  const S = { L, bx, by, bodyH, N0, N1, r0: neckW * 0.78, r1: neckW * 0.5 };
+  // legs: the far pair first (darker, behind the body), the near pair last (in front)
+  const kind = footOf(look);
+  const w = Math.max(2, Math.round(L * (look.legW ?? 0.08)));
+  const yb = by + bodyH * 0.44; // the underside, where the legs come out
+  const yt = by + bodyH * 0.08; // where a leg starts, inside the body
+  const fly = look.flies && (frame === 'fly' || frame === 'walk');
+  const walk = frame === 'walk' && !fly;
+  const stride = L * 0.12; const pivot = by - bodyH * 0.1;
+  const fx = bx - L * 0.31; const hx2 = bx + L * 0.28; const set = w <= 2 ? 2 : Math.round(w * 0.6); // the far legs sit a little behind the near ones
+  const LEGS = [
+    { front: true, far: true, c: fx + set, ph: 1 },
+    { front: false, far: true, c: hx2 - set, ph: -1 },
+    { front: true, far: false, c: fx, ph: -1 },
+    { front: false, far: false, c: hx2, ph: 1 },
+  ];
+  const leg = (q) => {
+    const bias = q.far ? -0.42 : 0.04;
+    let pts = legRig(kind, q.front, q.c, q.far ? yt : by + bodyH * (q.front ? 0.24 : 0.12), yb, feet, w);
+    if (!q.far) pts = [[pts[0][0] + (q.front ? 0.25 : -0.25) * w, pts[0][1] - Math.max(1, w * 0.6), pts[0][2] * 0.6], ...pts]; // a near leg's top rounds into the body
+    let foot = [pts[pts.length - 1][0], feet];
+    if (fly) { // up in the air: the front legs folded under the chest, the hind legs kicked out behind
+      const ext = frame === 'fly' ? 1 : 0.75; const H = feet - yb; const c = q.c;
+      // the tucked front hoof ends where it always did (the picture's bottom row)
+      const low = Math.round(Math.round(by + bodyH * 0.2) + legs * 0.75) + 1;
+      pts = q.front
+        ? [[c + 0.35 * w, yt, 1.7 * w], [c + 0.15 * w, yb + 0.05 * H, 1.35 * w], [c - L * 0.1 * ext - 0.4 * w, yb + 0.3 * H, w], [c - L * 0.02 * ext, low - 2, 0.8 * w]]
+        : [[c - 0.4 * w, yt, 2.5 * w], [c, yb + 0.02 * H, 2.0 * w], [c + L * 0.15 * ext, yb + 0.2 * H, 1.1 * w], [c + L * 0.3 * ext, yb + (0.62 - ext * 0.12) * legs - (yb - yt) * 0.5, 0.8 * w]];
+      foot = pts[pts.length - 1];
+      limb(b, pts, 'fur', bias, yb, feet);
+      if (q.front) hoofAt(b, foot[0], low, w, bias);
+      else { const hy0 = Math.round(foot[1]); for (let k = -1; k <= 0; k += 1) for (let j = 0; j < 2; j += 1) litPx(b, Math.round(foot[0]) + 1 + j, hy0 + k, 'hoof', 0.3 + bias); }
+      return;
+    }
+    if (walk) { // a stride: one diagonal pair reaches forward, the other pushes back; the body stays put
+      const s = q.ph * stride * -1;
+      pts = pts.map(([x, y, ww]) => [x - s * clamp((y - pivot) / (feet - pivot), 0, 1), y, ww]);
+      foot = [foot[0] - s, feet];
+    }
+    const cells = limb(b, pts, 'fur', bias, yb, feet, look.paler ? feet - legs * 0.35 : null);
+    if (look.mark === 'stripes' && look.hooves) for (const [x, y] of cells) if (y > yb - 1 && y < feet - (feet - yb) * 0.45 && Math.floor((y - yb) / 2) % 2 === 0) b.set(x, y, 'dark', 'dark'); // an okapi's striped legs
+    if (kind === 'hoof') hoofAt(b, foot[0], feet, w, bias);
+    else if (kind === 'trotter') hoofAt(b, foot[0], feet, w, bias, true);
+    else pawAt(b, foot[0], feet, w, look.paler ? 'belly' : 'fur', bias, kind === 'bear' ? (q.front ? 1.05 : 1.25) : 1);
+    if (look.shag && q.front && !q.far) { // a bison's woolly chaps
+      const wool = painted(b, () => ell(b, q.c + w * 0.2 - (walk ? q.ph * stride * 0.2 : 0), by + bodyH * 0.5, L * 0.065, bodyH * 0.32, 'shag'));
+      partLight(b, wool, 2, 0.05);
+    }
+  };
+  const others = new Set(); const keep = (cells) => { for (const i of cells) others.add(i); return cells; }; // parts drawn as they always were
+  for (const q of LEGS.filter((l) => l.far)) leg(q);
+  // the body and the neck
+  const body = quadBody(b, look, S);
+  if (look.belly) underside(b, body, fx + w * 1.1, hx2 - w * 1.5, Math.max(2, bodyH * ((look.bulk ?? 0.42) >= 0.55 ? 0.26 : 0.32))); // from behind the elbow to the flank
+  if (look.shag) { // a bison's thick wool over the hump and shoulders, in locks
+    const sx = bx - L * 0.22; const sy = by - bodyH * 0.12; const srx = L * 0.28; const sry = bodyH * 0.6;
+    const wool = new Set();
+    b.fill(Math.floor(sx - srx - 1), Math.floor(sy - sry - 1), Math.ceil(srx * 2 + 3), Math.ceil(sry * 2 + 3), (x, y) => (inEll(x, y, sx, sy, srx, sry) ? 'shag' : null), 'shag');
+    b.each((x, y) => { if (b.tag(x, y) === 'shag' && b.get(x, y)) wool.add(b.i(x, y)); });
+    keep(wool);
+    for (const i of wool) {
+      const [x, y] = cellXY(b, i); const u = (x + 0.5 - sx) / srx; const v = (y + 0.5 - sy) / sry;
+      const lock = hash(x, y >> 1, 21) < 0.3 ? 0.22 : hash(x, (y + 1) >> 1, 22) < 0.2 ? -0.2 : 0;
+      b.lit[i] = lightOf(u * 0.55, v, Math.sqrt(Math.max(0.05, 1 - v * v - 0.3 * u * u))) + lock;
+    }
+  }
+  if (look.extra === 'mane') { // along the crest of the neck to the withers: the top rows of the coat, shaggy at the edge, thinning out behind
+    const RB = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#b197fc'];
+    const xa = Math.round(N1[0]); const xb = Math.round(bx - L * 0.2); const mane = new Set();
+    for (let x = xa; x <= xb; x += 1) {
+      let top = null; for (let y = Math.round(N1[1] - r * 2); y < by; y += 1) if (body.has(b.i(x, y))) { top = y; break; }
+      if (top === null) continue;
+      const f = (x - xa) / Math.max(1, xb - xa);
+      const deep = Math.max(1, Math.round(Math.max(3, r * 0.75) * (1 - f * 0.55)) + (hash(x, 3, 12) < 0.4 ? 1 : 0));
+      const up = f > 0.9 ? 0 : 1 + (hash(x, 4, 13) < 0.5 && f < 0.7 ? 1 : 0); // it stands up off the crest
+      for (let y = top - up; y < top + deep; y += 1) {
+        if (look.rainbow) b.set(x, y, RB[(y - top + 1 + 6) % 6], 'rb'); else b.set(x, y, 'accent', 'accent');
+        mane.add(b.i(x, y));
+      }
+    }
+    partLight(b, mane, 2, 0.1);
+  }
+  if (look.rainbow) keep(painted(b, () => { const RB = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#b197fc']; for (let k = 0; k < 6; k += 1) thick(b, Math.round(bx + L * 0.45), Math.round(by - bodyH * 0.25 + k), Math.round(bx + L * 0.75), Math.round(by + bodyH * 0.6 + k * 1.2 + (frame === 'walk' ? -3 : 0)), 1, 'rb'); b.each((x, y) => { if (b.tag(x, y) === 'rb' && b.get(x, y) === 'rb') b.set(x, y, RB[((y % 6) + 6) % 6], 'rb'); }); }));
+  if (look.mark === 'spots') quadSpots(b, look, S, body);
+  if (look.mark === 'stripes') quadStripes(b, look, S, body);
+  const tl = keep(painted(b, () => (look.extra === 'wings' ? dragonTail : tail)(b, look, bx + L * 0.45, by - bodyH * 0.2, L * 0.18, frame)));
+  if (look.extra === 'wings') backSpines(b, body, bx - L * 0.3, bx + L * 0.4);
+  partLight(b, tl, look.tail === 'bushy' ? 3 : 2, 0.05);
+  // neck and head, in front (left)
+  b.neck = { x0: N0[0], y0: N0[1], x1: hx + r * 0.3, y1: hy + r * 0.3, w: neckW };
+  b.body = { x: bx, y: by, rx: L * 0.48, ry: bodyH * 0.5 };
+  const onBody = (x, y) => body.has(b.i(x, y)) && b.tag(x, y) === 'fur';
+  if (look.mark === 'chest') b.each((x, y) => { if (onBody(x, y) && inEll(x, y, bx - L * 0.4, by, r * 0.6, bodyH * 0.35)) b.set(x, y, 'belly', 'belly'); });
+  if (look.mark === 'collar') line(Math.round(bx - L * 0.36), Math.round(by - bodyH * 0.45), Math.round(bx - L * 0.42), Math.round(by + bodyH * 0.3), (x, y) => { for (const xx of [x - 1, x]) if (onBody(xx, y)) b.set(xx, y, 'belly', 'belly'); }); // a javelina's pale collar
+  if (look.dewlap) partLight(b, keep(painted(b, () => thick(b, Math.round(hx + r * 0.1), Math.round(hy + r * 0.8), Math.round(hx + r * 0.2), Math.round(hy + r * 1.7), 2, 'fur'))), 1.5);
+  if (look.lion) { const mane = painted(b, () => { ell(b, hx + r * 0.1, hy + r * 0.1, r * 1.7, r * 1.6, 'accent'); for (let k = 0; k < 10; k += 1) { const a = (k / 10) * Math.PI * 2; px(b, Math.round(hx + Math.cos(a) * r * 1.9), Math.round(hy + Math.sin(a) * r * 1.8), 'accent'); } }); partLight(b, keep(mane), 4); }
+  if (look.shag) partLight(b, keep(painted(b, () => thick(b, Math.round(hx - r * 0.2), Math.round(hy + r * 0.6), Math.round(hx - r * 0.1), Math.round(hy + r * 1.7), Math.max(2, Math.round(r * 0.6)), 'shag'))), 2);
+  // the near legs, in front of the body
+  for (const q of LEGS.filter((l) => !l.far)) leg(q);
+  let eye;
+  const hc = keep(painted(b, () => { eye = (look.extra === 'wings' ? dragonHead : head)(b, look, hx, hy, r, frame); }));
+  headLight(b, hc, look, hx, hy, r, body);
+  if (look.shag && frame !== 'peek') partLight(b, keep(painted(b, () => ell(b, hx + r * 0.25, hy - r * 0.35, r * 0.75, r * 0.6, 'shag'))), 2, 0.1);
+  if (look.extra === 'wings') { // a bat's wing: a membrane on three fingers, spread from the shoulder (raised on 'pose', low on 'walk')
+    const wl = look.wingL ?? 1; const lift = frame === 'walk' ? 0.4 : frame === 'pose' ? 2.2 : 1.4;
+    const tips = [0, 1, 2, 3].map((t) => [bx + L * (0.05 + t * 0.12) * wl, by - bodyH * lift * wl + t * t * 2.2]); // where the old fan's ribs ended: the wing reaches as far
+    const S = [bx - L * 0.1, by - bodyH * 0.3];
+    if (frame === 'walk') { // folded along the back: the wrist up over the shoulder, the fingers laid back, the membrane draped on the side
+      const wr = [bx - L * 0.02 * wl, by - bodyH * 0.9 * wl];
+      batWing(b, keep, S, wr, [[bx + L * 0.4 * wl, by - bodyH * 0.8 * wl], [bx + L * 0.38 * wl, by - bodyH * 0.3], [bx + L * 0.26 * wl, by + bodyH * 0.02]], [bx + L * 0.05, by - bodyH * 0.1]);
+    } else {
+      const Wr = [S[0] + (tips[0][0] - S[0]) * 0.45 + 1, S[1] + (tips[0][1] - S[1]) * 0.45];
+      const rot = (a) => { const dx = tips[0][0] - Wr[0]; const dy = tips[0][1] - Wr[1]; return [Wr[0] + dx * Math.cos(a) - dy * Math.sin(a), Wr[1] + dx * Math.sin(a) + dy * Math.cos(a)]; };
+      batWing(b, keep, S, Wr, [tips[0], rot(0.8), rot(1.55)], [bx + L * 0.2, by - bodyH * 0.38]); // the first finger to the old fan's top tip, so it reaches as high
+    }
+  }
+  keepEdges(b, look, frame, { L, bx, by, bodyH, w, fly }, others);
+  return { feet, eye };
+}
+
+/**
+ * The picture's edges stay where the game has always had them (the camera's box, where it stands):
+ * where the body or a leg is the animal's outermost part, its edge is moved to the column the old
+ * oval body and straight legs reached (at most a pixel or two: trimmed off, or a hoof drawn on).
+ */
+function keepEdges(b, look, frame, S, others) {
+  const { L, bx, by, bodyH, w, fly } = S;
+  let oL = Infinity; let oR = -Infinity; let oT = Infinity; // the old oval body's extent
+  const rx = L * 0.48; const ry = bodyH * 0.5;
+  for (let y = Math.floor(by - ry - 1); y <= by + ry + 1; y += 1) for (let x = Math.floor(bx - rx - 1); x <= bx + rx + 1; x += 1) if (inEll(x, y, bx, by, rx, ry)) { oL = Math.min(oL, x); oR = Math.max(oR, x); oT = Math.min(oT, y); }
+  if (!fly) { // the old straight legs: the far hind one swung back on 'walk', the far front one forward
+    const sw = frame === 'walk' ? L * 0.12 : 0; const half = Math.floor(w / 2);
+    oR = Math.max(oR, Math.round(bx + L * 0.3 + 1 + sw) - half + w - 1);
+    oL = Math.min(oL, Math.round(bx - L * 0.32 + (sw ? 1 - sw : -1)) - half);
+  }
+  let xMin = Infinity; let xMax = -Infinity; let yMin = Infinity; let aMin = Infinity; let aMax = -Infinity;
+  for (const i of others) { const [x, y] = cellXY(b, i); if (!b.get(x, y)) continue; xMin = Math.min(xMin, x); xMax = Math.max(xMax, x); yMin = Math.min(yMin, y); }
+  b.each((x, y) => { if (b.get(x, y)) { aMin = Math.min(aMin, x); aMax = Math.max(aMax, x); } });
+  const wantR = Math.max(oR, xMax); const wantL = Math.min(oL, xMin); const wantT = Math.min(oT, yMin);
+  b.each((x, y) => { if (b.get(x, y) && (x > wantR || x < wantL || y < wantT)) b.del(x, y); });
+  // short of the old edge: carry the outermost row out to it
+  const grow = (from, to, dir) => {
+    let best = null; b.each((x, y) => { if (x === from && b.get(x, y) && (!best || y > best[1])) best = [x, y]; });
+    if (!best) return;
+    for (let x = from + dir; dir > 0 ? x <= to : x >= to; x += dir) { b.set(x, best[1], b.get(best[0], best[1]), b.tag(best[0], best[1])); setLit(b, x, best[1], b.lit[b.i(best[0], best[1])]); }
+  };
+  if (aMax < wantR) grow(aMax, wantR, 1);
+  if (aMin > wantL) grow(aMin, wantL, -1);
+}
+
+// ---------- the castle dragon ----------
+// The one winged four-legged animal: a long snout with a nostril and a mouth line, two horns swept back,
+// a row of spines down its back, a spade at the end of its tail, and a bat's wing. Each part reaches
+// exactly as far as the part it replaces did (worked out on a scratch buffer), so the picture keeps its size.
+
+/** Where an old drawing reached: drawn on a scratch buffer the size of b. */
+function ghost(b, fn) {
+  const g = new Buf(b.W - 2 * b.pad, b.H - 2 * b.pad, b.pad); g.hd = null; g.palms = [];
+  fn(g);
+  const box = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, cells: [] };
+  g.each((x, y) => { if (!g.get(x, y)) return; box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x); box.y0 = Math.min(box.y0, y); box.y1 = Math.max(box.y1, y); box.cells.push([x, y]); });
+  return box;
+}
+
+/** Fills a polygon (a list of [x, y]): fn(x, y) for each cell whose middle is inside. */
+function fillPoly(pts, fn) {
+  const xs = pts.map((p) => p[0]); const ys = pts.map((p) => p[1]);
+  for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y += 1) {
+    for (let x = Math.floor(Math.min(...xs)); x <= Math.ceil(Math.max(...xs)); x += 1) {
+      let inside = false; const px0 = x + 0.5; const py0 = y + 0.5;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i, i += 1) { const [xi, yi] = pts[i]; const [xj, yj] = pts[j]; if ((yi > py0) !== (yj > py0) && px0 < ((xj - xi) * (py0 - yi)) / (yj - yi) + xi) inside = !inside; }
+      if (inside) fn(x, y);
+    }
+  }
+}
+
+/** A curved horn from base to tip (bowing by `bow`, + is up and back), tapering from 4 wide to a point, bone colored; the far one darker. */
+function horn(b, x0, y0, x1, y1, bow, far = false) {
+  const n = Math.max(4, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2)); const nx = -(y1 - y0); const ny = x1 - x0; const nl = Math.hypot(nx, ny) || 1;
+  for (let i = 0; i <= n; i += 1) {
+    const t = i / n; const k = 4 * t * (1 - t) * bow; const cx = x0 + (x1 - x0) * t + (nx / nl) * k; const cy = y0 + (y1 - y0) * t + (ny / nl) * k;
+    const rad = 1.75 * (1 - t) + 0.45 * t;
+    for (let y = Math.floor(cy - rad); y <= Math.ceil(cy + rad); y += 1) for (let x = Math.floor(cx - rad); x <= Math.ceil(cx + rad); x += 1) {
+      if (Math.hypot(x - cx, y - cy) > rad) continue;
+      if (far) b.set(x, y, '#9a8058', 'hornFar'); else b.set(x, y, 'horn', 'horn');
+    }
+  }
+  if (far) b.set(x1, y1, '#9a8058', 'hornFar'); else b.set(x1, y1, 'horn', 'horn');
+}
+
+/**
+ * The dragon's head (in place of head()): side on, a smaller skull and a long tapering snout that ends
+ * where the old muzzle did, a nostril near its tip, a mouth line, a brow, two horns swept back to where
+ * the old horn's tip was; turned to the camera, the old face with two nostrils and two curved horns.
+ */
+function dragonHead(b, look, hx, hy, r, frame) {
+  const pose = frame === 'pose';
+  const old = ghost(b, (g) => head(g, look, hx, hy, r, frame));
+  const noHorns = { ...look, horns: null };
+  if (pose) {
+    const eye = head(b, noHorns, hx, hy, r, frame);
+    const ny = Math.round(hy + r * 0.3); b.set(Math.round(hx), ny, 'fur', 'fur'); b.set(Math.round(hx) - 1, ny, look.nose || INK, 'nose'); b.set(Math.round(hx) + 1, ny, look.nose || INK, 'nose'); // two nostrils
+    for (const s of [-1, 1]) { // the old daggers' path, curved and in bone
+      const x = Math.round(hx + s * r * 0.5); const y = Math.round(hy - r);
+      const tx = x + s * Math.round(r * 0.7); const ty = y - Math.round(r * 1.05);
+      horn(b, x, y + 1, tx, ty, -s * r * 0.18); b.set(tx - 1, ty, 'horn', 'horn'); // its tip two wide, as the old one's was
+    }
+    return eye;
+  }
+  const xt = old.x0; // the snout's tip: where the old muzzle ended
+  ell(b, hx + r * 0.08, hy - r * 0.04, r * 0.86, r * 0.8, 'fur');
+  const top = (x) => { const t = clamp((x - xt) / (hx - r * 0.2 - xt), 0, 1); return hy - r * 0.08 - t * r * 0.42; }; // the bridge of the nose, rising to the brow
+  const bot = (x) => { const t = clamp((x - xt) / (hx + r * 0.1 - xt), 0, 1); return hy + r * 0.46 + t * r * 0.3; }; // the jaw
+  for (let x = xt; x <= Math.round(hx); x += 1) {
+    const end = x === xt; // a rounded tip
+    for (let y = Math.round(top(x)) + (end ? 1 : 0); y <= Math.round(bot(x)) - (end ? 1 : 0); y += 1) b.set(x, y, 'fur', 'fur');
+  }
+  b.set(xt + 2, Math.round(top(xt + 2)) + 1, look.nose || INK, 'nose'); // the nostril
+  line(xt + 1, Math.round(hy + r * 0.3), Math.round(hx - r * 0.55), Math.round(hy + r * 0.4), (x, y) => b.set(x, y, 'dark', 'dark')); // the mouth
+  const ex = hx - Math.max(1, Math.round(r * 0.4));
+  for (let k = -1; k <= 2; k += 1) b.set(Math.round(ex + k), Math.round(hy - r * 0.42) - (k > 0 ? 1 : 0), 'dark', 'dark'); // the brow
+  // two horns swept back: the near one's tip where the old horn's was, the far one shorter, behind
+  let tip = null; for (const [x, y] of old.cells) if (y === old.y0 && (!tip || x > tip[0])) tip = [x, y];
+  horn(b, Math.round(hx + r * 0.68), Math.round(hy - r * 0.55), tip[0] + Math.round(r * 0.45), tip[1] + Math.round(r * 0.4), r * 0.1, true);
+  horn(b, Math.round(hx + r * 0.15), Math.round(hy - r * 0.7), tip[0], tip[1], r * 0.12);
+  b.hd = { x: hx, y: hy, r, ry: r * 0.92, pose };
+  return eyes(b, look, hx, hy - 0.3, r, frame);
+}
+
+/** The dragon's tail: the old long tail, tapering, ending in a spade whose point is where the old tail's end was. */
+function dragonTail(b, look, tx, ty, r, frame) {
+  const old = ghost(b, (g) => tail(g, look, tx, ty, r, frame));
+  let tip = null; for (const [x, y] of old.cells) if (x === old.x1 && (!tip || y > tip[1])) tip = [x, y];
+  const dx = tip[0] - tx; const dy = tip[1] - ty; const len = Math.hypot(dx, dy) || 1; const ux = dx / len; const uy = dy / len;
+  const w0 = Math.max(1, Math.round(r * 0.35)); const back = Math.max(5, r * 0.8); const half = Math.max(2.5, r * 0.42);
+  const end = [tip[0] - ux * back * 0.75, tip[1] - uy * back * 0.75]; // where the tail goes into the spade
+  const n = Math.ceil(len * 1.5);
+  for (let i = 0; i <= n; i += 1) { const t = i / n; const x = tx + (end[0] - tx) * t; const y = ty + (end[1] - ty) * t; const ww = Math.max(1, Math.round(w0 * (1 - t * 0.55))); b.rect(Math.round(x) - Math.floor(ww / 2), Math.round(y), ww, 1, 'fur', 'fur'); }
+  const px0 = -uy; const py0 = ux; const at = (f, side) => [tip[0] - ux * back * f + px0 * half * side + 0.5, tip[1] - uy * back * f + py0 * half * side + 0.5];
+  fillPoly([[tip[0] + 0.5, tip[1] + 0.5], at(0.55, 1), at(1, 0.55), at(0.72, 0), at(1, -0.55), at(0.55, -1)], (x, y) => b.set(x, y, 'accent', 'accent')); // an arrowhead with two barbs
+  b.set(tip[0], tip[1], 'accent', 'accent');
+}
+
+/** A row of spines down the back, from x0 to x1: little red teeth leaning back, standing on the topline. */
+function backSpines(b, body, x0, x1) {
+  const topAt = new Map(); for (const i of body) { const [x, y] = cellXY(b, i); if (!(topAt.get(x) <= y)) topAt.set(x, y); }
+  const cells = new Set();
+  for (let x = Math.round(x0); x <= x1; x += 4) {
+    const y = topAt.get(x); if (y === undefined) continue;
+    const hgt = 3 - (x > x1 - 6 ? 1 : 0);
+    for (let k = 0; k < hgt; k += 1) for (let j = 0; j < hgt - k; j += 1) { const cx = x + j + Math.floor(k / 2); const cy = y - 1 - k; if (!b.get(cx, cy)) { b.set(cx, cy, 'accent', 'accent'); cells.add(b.i(cx, cy)); } }
+  }
+  for (const i of cells) b.lit[i] = 0.55;
+}
+
+/**
+ * A bat's wing: the forearm from the shoulder S to the wrist Wr, three fingers fanning back from the wrist
+ * to `fingers` (three points), the membrane between them scalloped
+ * along its trailing edge and joined to the back at `root`; a little claw at the wrist. Lit along its top.
+ */
+function batWing(b, keep, S, Wr, fingers, root) {
+  const [T0, M, T3] = fingers;
+  const scallop = (a, c, bowTo) => { const out = []; for (let k = 1; k < 6; k += 1) { const t = k / 6; const q = 4 * t * (1 - t) * 0.22; out.push([a[0] + (c[0] - a[0]) * t + (bowTo[0] - (a[0] + c[0]) / 2) * q, a[1] + (c[1] - a[1]) * t + (bowTo[1] - (a[1] + c[1]) / 2) * q]); } return out; };
+  const poly = [S, Wr, T0, ...scallop(T0, M, Wr), M, ...scallop(M, T3, Wr), T3, ...scallop(T3, root, Wr), root];
+  const wing = keep(painted(b, () => {
+    fillPoly(poly.map(([x, y]) => [x + 0.5, y + 0.5]), (x, y) => b.set(x, y, 'accent', 'accent'));
+    thick(b, Math.round(S[0]), Math.round(S[1]), Math.round(Wr[0]), Math.round(Wr[1]), 2, 'dark'); // the forearm
+    for (const T of [T0, M, T3]) thick(b, Math.round(Wr[0]), Math.round(Wr[1]), Math.round(T[0]), Math.round(T[1]), 1, 'dark'); // the fingers
+    b.set(Math.round(Wr[0]) - 1, Math.round(Wr[1]) - 1, 'horn', 'horn'); b.set(Math.round(Wr[0]) - 2, Math.round(Wr[1]) - 1, 'horn', 'horn'); // the claw
+  }));
+  let y0 = Infinity; let y1 = -Infinity; for (const i of wing) { const y = cellXY(b, i)[1]; y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  // each panel of membrane its own light, as it folds between the fingers: the front one catching the light
+  const ang = (P) => Math.atan2(P[1] - Wr[1], P[0] - Wr[0]); const a0 = ang(T0); const aM = ang(M); const a3 = ang(T3);
+  const turn = (a) => { let d = a - a0; while (d < -Math.PI) d += 2 * Math.PI; while (d > Math.PI) d -= 2 * Math.PI; return d; };
+  for (const i of wing) {
+    const [x, y] = cellXY(b, i); const t = b.tag(x, y); const f = (y - y0) / Math.max(1, y1 - y0);
+    if (t === 'dark') { b.lit[i] = 0.7 - 0.4 * f; continue; }
+    if (t !== 'accent') continue;
+    const d = turn(ang([x + 0.5, y + 0.5]));
+    b.lit[i] = (d < turn(aM) ? 0.75 : d < turn(a3) ? 0.5 : 0.3) - 0.2 * f;
+  }
+}
+
+// ---------- small four-legged animals ----------
+// The 'small' plan (squirrels, chipmunks, the raccoon, the badger, the red panda, martens...) in the same
+// manner as the four-legged one: an egg of a body lit in the round with a shoulder and a haunch, short
+// legs that can be counted (the far pair darker, set behind), a little paw on each, the pale underside
+// as a band, the head joined to the body. Masks, stripes, ringed tails and quills are drawn as they
+// always were, on top, and shaded with the rest. Every size, the feet row, the eye and b.body stay.
+
+/** An oval of coat (exactly ell()'s cells), lit as a rounded egg with swells: [x, y, rx, ry, height] each. */
+function egg(b, cx, cy, rx, ry, swells = []) {
+  const cells = painted(b, () => ell(b, cx, cy, rx, ry, 'fur'));
+  const h = (x, y) => { const u = (x - cx) / rx; const v = (y - cy) / ry; let z = ry * Math.sqrt(Math.max(0, 1 - u * u - v * v)); for (const [sx, sy, wx, wy, a] of swells) z += a * ry * Math.exp(-(((x - sx) / wx) ** 2) - (((y - sy) / wy) ** 2)); return z; };
+  for (const i of cells) { const [x, y] = cellXY(b, i); const px0 = x + 0.5; const py0 = y + 0.5; b.lit[i] = lightOf(-(h(px0 + 0.5, py0) - h(px0 - 0.5, py0)), -(h(px0, py0 + 0.5) - h(px0, py0 - 0.5)), 1); }
+  return cells;
+}
+
+function smallLegs(b, look, frame) {
+  const L = look.len;
+  const by = L * 0.95; const bx = L * 0.75; const feet = Math.round(by + L * 0.32);
+  b.lit = new Float32Array(b.W * b.H).fill(NaN);
+  const quills = () => { const q = painted(b, () => quillCoat(b, look, b.body, frame)); const coat = new Set([...q].filter((i) => b.tag(...cellXY(b, i)) === 'dark')); partLight(b, coat, 3, 0.1); };
+  const headOn = (hx, hy, r, f, joined) => { let eye; const hc = painted(b, () => { eye = head(b, look, hx, hy, r, f); }); headLight(b, hc, look, hx, hy, r, joined); return eye; };
+  if (frame === 'peek') {
+    if (look.quills) { b.body = { x: bx - L * 0.21, y: by - L * 0.15, rx: L * 0.34, ry: L * 0.3, peek: true }; quills(); }
+    const sh = egg(b, bx - L * 0.2, by + L * 0.15, L * 0.22, L * 0.22);
+    const eye = headOn(bx - L * 0.22, by - L * 0.12, L * 0.2, 'pose', sh);
+    return { feet: Math.round(by + L * 0.3), eye };
+  }
+  const w = Math.max(2, Math.round(L * 0.085));
+  if (frame === 'pose' && look.sits) { // sitting up: an upright egg on its hind feet, the forepaws held to the chest
+    const cx = bx - L * 0.1; const rx = L * 0.2; const ry = L * 0.34;
+    b.body = { x: cx, y: by, rx, ry, upright: true };
+    if (look.quills) quills();
+    // the hind feet, flat on the ground row (the far one darker, behind)
+    const x0 = Math.round(bx - L * 0.22); const fw = Math.round(L * 0.3); const half = Math.ceil(fw / 2);
+    for (let j = 0; j < fw; j += 1) litPx(b, x0 + j, feet - 1, 'fur', j < half ? (j === 0 ? 0.6 : 0.3) : -0.25);
+    const body = egg(b, cx, by, rx, ry, [[cx - rx * 0.35, by - ry * 0.35, rx * 0.5, ry * 0.3, 0.12], [cx + rx * 0.2, by + ry * 0.55, rx * 0.6, ry * 0.3, 0.18]]);
+    if (look.belly) { // the pale front, its edge blended into the coat
+      const under = painted(b, () => ell(b, bx - L * 0.15, by + L * 0.05, L * 0.12, L * 0.24, 'under'));
+      for (const i of under) { const [x, y] = cellXY(b, i); if (!body.has(i)) continue; const edge = [[1, 0], [0, -1], [0, 1]].some(([dx, dy]) => b.tag(x + dx, y + dy) === 'fur'); if (edge) b.set(x, y, 'step', 'step'); else b.lit[i] = 0.35 + 0.35 * b.lit[i]; }
+    }
+    // the forepaws, from the shoulder down to the chest
+    limb(b, [[cx - rx * 0.1, by - ry * 0.3, w * 1.2], [cx - rx * 0.55, by - ry * 0.05, w], [cx - rx * 0.75, by + ry * 0.05, w]], 'fur', 0.12, by - ry, by);
+    const tl = painted(b, () => tail(b, look, bx + L * 0.05, by + L * 0.15, L * 0.22, frame)); partLight(b, tl, look.tail === 'bushy' ? 3 : 2, 0.05, body);
+    const eye = headOn(bx - L * 0.12, by - L * 0.42, L * 0.18, 'pose', body);
+    return { feet, eye };
+  }
+  const bh = L * (look.bodyH ?? 0.2);
+  const walk = frame === 'walk'; const sw = walk ? L * 0.08 : 0;
+  const yt = by + bh * 0.2; const yb = by + bh * 0.8; const H = Math.max(2, feet - yb);
+  const set = w + 1; // a gap between the near leg and the far one, so four short legs can be counted
+  const cols = look.manyLegs ? [bx - L * 0.3, bx - L * 0.1, bx + L * 0.1, bx + L * 0.28] : [bx - L * 0.28, bx + L * 0.22];
+  const legs = []; // the far one of each pair behind (toward the middle), then the near one; a walk swings them in diagonal pairs
+  cols.forEach((c, k) => { const front = k < cols.length / 2; const s = front ? 1 : -1; const ph = k % 2 ? 1 : -1; if (!look.manyLegs) legs.push({ c: c + s * set, front, far: true, ph: -ph }); legs.push({ c, front, far: false, ph }); }); // (a water bear's row of legs is enough)
+  const leg = (q) => {
+    const bias = q.far ? -0.42 : 0.3; const c = q.c; // the near legs catch the light (so even black legs show a pair)
+    let pts = q.front ? [[c + 0.3 * w, yt, 1.5 * w], [c + 0.1 * w, yb + 0.3 * H, w], [c - 0.1 * w, feet, w]] : [[c - 0.4 * w, yt, 2.1 * w], [c + 0.2 * w, yb + 0.35 * H, 1.1 * w], [c, feet, w]];
+    const s = q.ph * sw; pts = pts.map(([x, y, ww]) => [x + s * clamp((y - by) / (feet - by), 0, 1), y, ww]);
+    const cells = limb(b, pts, 'dark', bias, yb, feet);
+    let toe = Infinity; for (const [x, y] of cells) if (y === feet) toe = Math.min(toe, x);
+    if (toe < Infinity) litPx(b, toe - 1, feet, 'dark', 0.3 + bias); // a paw: a toe forward
+  };
+  for (const q of legs.filter((l) => l.far)) leg(q);
+  b.body = { x: bx, y: by, rx: L * 0.4, ry: bh };
+  if (look.quills) quills();
+  const body = egg(b, bx, by, L * 0.4, bh, [[bx - L * 0.24, by - bh * 0.1, L * 0.1, bh * 0.6, 0.2], [bx + L * 0.22, by - bh * 0.15, L * 0.12, bh * 0.6, 0.24]]);
+  if (look.spines) { // a hedgehog: a spiky coat over the back
+    for (let k = -0.32; k <= 0.42; k += 0.09) { const sx = bx + k * L; const sy = by - bh * Math.sqrt(Math.max(0, 1 - (k / 0.42) ** 2)) * 0.95; thick(b, Math.round(sx), Math.round(sy + 2), Math.round(sx + 1), Math.round(sy - 2), 1, 'dark'); }
+    ell(b, bx + L * 0.05, by - bh * 0.15, L * 0.32, bh * 0.7, 'dark');
+    for (let k = 0; k < 7; k += 1) px(b, Math.round(bx - L * 0.2 + k * L * 0.08), Math.round(by - bh * 0.3 + (k % 2) * 2), 'fur');
+  }
+  if (look.belly) underside(b, body, cols[0] - w * 0.2, cols[cols.length - 1] + w * 0.2, Math.max(2, bh * 0.85));
+  if (look.mark === 'spines') for (let x = -L * 0.34; x <= L * 0.36; x += 2) { const hh = Math.round(bh * Math.sqrt(Math.max(0, 1 - (x / (L * 0.4)) ** 2))); for (let k = 0; k < 3; k += 1) px(b, Math.round(bx + x + k * 0.5), Math.round(by - hh - k + 1), k === 2 ? 'belly' : 'dark'); }
+  if (look.mark === 'stripes') for (let k = 0; k < 3; k += 1) thick(b, Math.round(bx - L * 0.25), Math.round(by - L * 0.12 + k * 3), Math.round(bx + L * 0.3), Math.round(by - L * 0.12 + k * 3), 1, k === 1 ? 'belly' : 'dark');
+  const tl = painted(b, () => tail(b, look, bx + L * 0.35, by - L * 0.05, L * 0.22, frame)); partLight(b, tl, look.tail === 'bushy' ? 3 : 2, 0.05, body);
+  for (const q of legs.filter((l) => !l.far)) leg(q);
+  const eye = headOn(bx - L * 0.42, by - L * 0.12, L * (look.headR ?? 0.18), frame, body);
+  return { feet, eye };
+}
 
 // ---------- December animals (js/critters.js, december: true) ----------
 // look.xmas lists the trimmings drawn over the body plan, before the shading and the outline.
