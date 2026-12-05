@@ -25,7 +25,7 @@ try {
         const W = Math.floor(vw / S); const H = Math.min(Math.floor(vh / S), Math.round(W * 1.15));
         const g = new Fishing({ W, H, map, seed: 11, day: '2026-11-08', kid: { name: 'Ava', buddy: { species: 'fox', outfit: { hat: 'hat-cap-blue' } }, gear: { rod: 2 } }, visitor: { name: 'Bear', buddy: { species: 'bear', outfit: {} }, gear: { rod: 2 } } });
         const Z = g.Z || 1;
-        const field = document.createElement('canvas'); field.width = W * Z; field.height = H * Z;
+        const field = document.createElement('canvas'); field.width = g.fieldW * Z; field.height = g.fieldH * Z; // the view at the rod's zoom
         const hud = document.createElement('canvas'); hud.width = W * S; hud.height = H * S;
         g.tap(g.button.x, g.button.y);
         for (let i = 0; i < 30 * 9; i += 1) {
