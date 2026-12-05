@@ -24,7 +24,7 @@ const SECONDS = {
   'village-shows': 59, 'village-camera': 22, 'village-sleepwalk': 125,
   'xmas-house': 33, 'xmas-village': 145, 'xmas-carols': 14, 'village-talk': 19,
   vacation: 11, 'night-canvas': 28, ambient: 23, meadowlife: 99, 'night-sky': 24,
-  'winter-snow': 7,
+  'winter-snow': 7, sealife: 15,
 };
 const SECONDS_IF_UNKNOWN = 45;
 

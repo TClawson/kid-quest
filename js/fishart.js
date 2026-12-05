@@ -380,6 +380,8 @@ export function fishPic(look, len, Z = 1) {
   }
   // the December trimmings drawn last (steam over the cocoa)
   for (const [i, j, col] of dec?.after || []) px(i, j, col);
+  // where its eye is and where its tail fin begins, for those who make it look about or swim (sealife.js)
+  c.eye = [ex, ey]; c.tail = X(tailAt);
   return c;
 }
 
