@@ -475,6 +475,11 @@ test('evening chores don\'t keep the store shut, unless one was missed the day b
   let lock = storeOpen(state, kid, MONDAY);
   assert.equal(lock.open, true);
   assert.equal(lock.evening, 1);
+  // the visitor games and the recording studio follow the same rule (questDone)
+  const { questDone } = await import('../js/logic.js');
+  const { studioOpen } = await import('../js/musicrules.js');
+  assert.equal(questDone(state, kid, MONDAY).complete, true);
+  assert.equal(studioOpen(state, kid, MONDAY).open, true);
   // Tuesday after a missed shower: the store waits for every chore, shower included
   finishDay(state, kid, tue, tue);
   const tueEntry = entryFor(state, kid.id, tue);
@@ -482,6 +487,8 @@ test('evening chores don\'t keep the store shut, unless one was missed the day b
   lock = storeOpen(state, kid, tue);
   assert.deepEqual(lock, { open: false, left: 1, waiting: 0, evening: 0, missed: ['Shower'] });
   assert.match(storeLockText(lock), /Shower was missed last night/);
+  assert.equal(questDone(state, kid, tue).complete, false);
+  assert.equal(studioOpen(state, kid, tue).open, false);
   tueEntry.tasks.shower = { status: 'done' };
   assert.equal(storeOpen(state, kid, tue).open, true);
   delete tueEntry.tasks.shower;

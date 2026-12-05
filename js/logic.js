@@ -486,6 +486,20 @@ export function missedEvening(state, kid, today) {
  * - missed: names of yesterday's missed evening chores (non-empty means strict)
  */
 export function storeOpen(state, kid, today) {
+  const q = questDone(state, kid, today);
+  return { open: q.excused || q.complete, left: q.left, waiting: q.waiting, evening: q.evening, missed: q.missed };
+}
+
+/**
+ * Whether today's quest counts as done for the things that wait for it (the shop, the
+ * visitor games, the recording studio): every one of today's chores done and approved,
+ * leaving out evening chores (they happen after dinner) unless one was missed last night.
+ * Unlike storeOpen, an excused day isn't folded in: callers decide what an excused day means.
+ * - complete: every chore that counts is done and approved
+ * - left / waiting: chores that count still to do, and done but waiting for a parent
+ * - evening, missed, excused, vacation: as in storeOpen and dayStatus
+ */
+export function questDone(state, kid, today) {
   const s = dayStatus(state, kid, today, today);
   const missed = missedEvening(state, kid, today).map((t) => t.name);
   const need = missed.length ? s.tasks : s.tasks.filter((t) => !isEvening(t));
@@ -498,11 +512,13 @@ export function storeOpen(state, kid, today) {
     else if (st === 'pending') waiting += 1;
   }
   return {
-    open: s.excused || done >= need.length,
+    complete: done >= need.length,
     left: Math.max(0, need.length - done - waiting),
     waiting,
     evening: s.tasks.length - need.length,
     missed,
+    excused: s.excused,
+    vacation: s.vacation,
   };
 }
 
