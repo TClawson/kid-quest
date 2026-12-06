@@ -40,6 +40,34 @@ const SIZES = { tablet: { width: 1280, height: 800 }, phone: { width: 412, heigh
 const site = await serve('.');
 const browser = await chromium.launch();
 
+// every garden critter's size in CRITTERS (js/bloomart.js) is what is drawn: its solid pixels, the most
+// over its frames and colours; one that walks or sits stands on its bottom row, near its middle
+if (!only) {
+  const page = await browser.newPage();
+  page.on('pageerror', (e) => { failed += 1; console.log('ERR', e.message); });
+  await page.goto(`${site.url}no-page-here`); // any page of the site, to import the art from
+  const bad = await page.evaluate(async () => {
+    const { CRITTERS, critterArt } = await import('/js/bloomart.js');
+    const out = [];
+    for (const [map, list] of Object.entries(CRITTERS)) for (const c of list) {
+      let W = 0; let H = 0;
+      for (let v = 0; v < (c.variants || 1); v += 1) for (let f = 0; f < c.frames; f += 1) {
+        const cv = critterArt(map, c.id, f, v);
+        const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+        let x0 = Infinity; let y0 = Infinity; let x1 = -1; let y1 = -1;
+        for (let y = 0; y < cv.height; y += 1) for (let x = 0; x < cv.width; x += 1) if (d[(y * cv.width + x) * 4 + 3] === 255) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        W = Math.max(W, x1 - x0 + 1); H = Math.max(H, y1 - y0 + 1);
+        if ((c.moves === 'walk' || c.moves === 'sit') && (cv.ay !== y1 || Math.abs(cv.ax - (x0 + x1) / 2) > (x1 - x0 + 1) / 4)) out.push(`${map} ${c.id} frame ${f}: its feet are not at its bottom middle`);
+      }
+      if (W !== c.size[0] || H !== c.size[1]) out.push(`${map} ${c.id}: size ${c.size.join('x')}, drawn ${W}x${H}`);
+    }
+    return out;
+  });
+  bad.forEach((b) => console.log('    ', b));
+  check(!bad.length, 'every garden critter is the size CRITTERS says, its feet at its bottom middle');
+  await page.close();
+}
+
 async function open(theme, c, viewport, tall) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
   if (tall) await ctx.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '.village-view{height:1400px!important}.screen{max-width:none!important}'; document.head.append(st); }));
