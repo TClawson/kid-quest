@@ -18,7 +18,7 @@ import { SHOW_SONGS } from '../../js/songs.js';
 import { hasLevel } from '../../js/arrange.js';
 import { openKid } from '../helpers/open-kid.mjs';
 import { itemById } from '../../js/items.js';
-import { CONCERT, longLevels, longLevel, longBars, longSections, longFacts, longChordLabel } from '../../js/concert.js';
+import { CONCERT, longLevels, longLevel, longBars, longSections, longParts, longFacts, longChordLabel } from '../../js/concert.js';
 
 const out = (process.argv[2] || 'previews/songbook').replace(/\/$/, '');
 fs.mkdirSync(out, { recursive: true });
@@ -414,12 +414,13 @@ for (const piece of CONCERT) for (const [name, viewport] of [['tablet', { width:
     assert.equal(await page.getAttribute('#sheet', 'data-warnings'), '0', `${level}: abcjs had no warnings`);
     assert.equal(await page.getAttribute('#sheet', 'data-per'), name === 'phone' ? '2' : '4');
     const text = await page.locator('#sheet').textContent();
-    for (const s of longSections(id, level)) assert.ok(text.includes(s.name), `${level}: ${s.name} is named`);
-    assert.ok(await page.locator('#sheet .abcjs-chord').count() >= bars, `${level}: a chord name on every bar`);
+    for (const s of longParts(longSections(id, level))) assert.ok(text.includes(s.name), `${level}: ${s.name} is named`);
+    const named = longSections(id, level).reduce((sum, s) => sum + s.chords.filter(Boolean).length, 0);
+    assert.ok(await page.locator('#sheet .abcjs-chord').count() >= named, `${level}: a chord name on every bar that has one`);
     // abcjs counts the bars on through key and meter changes: each part's first bar has its chord
     let n = 0;
     for (const s of longSections(id, level)) {
-      assert.ok((await page.locator(`#sheet .abcjs-chord.abcjs-mm${n}`).allTextContents()).includes(longChordLabel(s.chords[0])), `${level}: ${s.name} starts at bar ${n}`);
+      if (s.chords[0]) assert.ok((await page.locator(`#sheet .abcjs-chord.abcjs-mm${n}`).allTextContents()).includes(longChordLabel(s.chords[0])), `${level}: ${s.name} starts at bar ${n}`);
       n += s.rh.length;
     }
     if (name === 'tablet' && level !== top) await page.screenshot({ path: `${out}/8-concert-${tag}-${level}-${name}.png`, fullPage: true });
@@ -455,7 +456,7 @@ for (const piece of CONCERT) for (const [name, viewport] of [['tablet', { width:
   assert.ok(kid.owned.includes(songItemId(id)), 'kept with the kid');
   // without abcjs: the plain lead sheet, part by part
   const plain = await page.evaluate(async ([i, l]) => (await import('./js/songbook.js')).longLeadSheetHtml(i, l), [id, top]);
-  assert.equal(plain.split('class="lead-part"').length - 1, longSections(id, longLevels(id)[0]).length);
+  assert.equal(plain.split('class="lead-part"').length - 1, longParts(longSections(id, longLevels(id)[0])).length);
   await ctx.close();
 }
 
