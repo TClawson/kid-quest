@@ -5,7 +5,7 @@
 // and playShowAudio in music.js (the times in each show's sfx line up with what it draws).
 
 import {
-  TIKI, draw, puff,
+  draw,
   MONKEY_DANCE, NOTE, SLOTH_WAVE, CAPY_CALM,
 } from './maplife.js';
 import { kingFrames, dragonFrames, knightFrames } from './castlelife.js';
@@ -13,9 +13,9 @@ import { jaguarFrames, toucanFrames } from './jungleart.js';
 import { unicornFrames, unicornGeo, MANES } from './rainbowlife.js';
 import { upscale, thinOutline } from './upscale.js';
 import { ORCA_LEAP, FJORD_PAL } from './fjordlife.js';
-import { outlined, SHIP, WHALE, CHEST_CLOSED, CHEST_PALS } from './treasure-art.js';
+import { outlined, CHEST_CLOSED, CHEST_PALS } from './treasure-art.js';
+import { owlFrames, parrotFrames, ghostShipPic, octoFrames, paintArms, paintWorm, phoenixFrames, showTikis, whaleFrames } from './showart.js';
 
-const OUT = '#2a1838';
 const FPS = 20;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -75,77 +75,6 @@ function fineDetail(x, w, h) {
 }
 const blit = (ctx, img, x, y) => ctx.drawImage(img, Math.round(x), Math.round(y));
 
-const OWL_UP = outlined([
-  'w.........w',
-  'ww..o.o..ww',
-  'www.OOO.www',
-  '.wwOYOYOww.',
-  '..wOKnKOw..',
-  '...OOOOO...',
-  '...OwwwO...',
-  '....OOO....',
-  '....h.h....',
-]);
-const OWL_DOWN = outlined([
-  '....o.o....',
-  '....OOO....',
-  '...OYOYO...',
-  '..wOKnKOw..',
-  '.wwOOOOOww.',
-  'wwwOwwwOwww',
-  'ww..OOO..ww',
-  'w...h.h...w',
-]);
-const OWL_PAL = { O: '#c98a4b', o: '#8a5226', w: '#a0612f', Y: '#ffe066', n: '#fcc419', h: '#fcc419' };
-
-const PARROT = [outlined([
-  'BB...RRR..',
-  '.BB.RRKRy.',
-  '..BBRRRRyy',
-  '...BRRRR..',
-  '....GGRR..',
-  '....GGG...',
-  '.....GG...',
-]), outlined([
-  '.....RRR..',
-  '....RRKRy.',
-  '..BBRRRRyy',
-  '.BBBRRRR..',
-  'BBB.GGRR..',
-  '....GGG...',
-  '.....GG...',
-])];
-const PARROT_PAL = { R: '#e03131', B: '#4dabf7', G: '#40c057', y: '#ffd43b' };
-
-const PHOENIX = [outlined([
-  'F.........F',
-  'FF.......FF',
-  'FfF..Y..FfF',
-  '.FfFYYYFfF.',
-  '..FFYeYFF..',
-  '...FYYYF...',
-  '....YYY....',
-  '...fYrYf...',
-  '..f.rrr.f..',
-  '....r.r....',
-]), outlined([
-  '.....Y.....',
-  '....YYY....',
-  '...FYeYF...',
-  '.FFfYYYfFF.',
-  'FfFFYYYFFfF',
-  'F...YYY...F',
-  '...fYrYf...',
-  '..f.rrr.f..',
-  '....r.r....',
-])];
-const PHOENIX_PAL = { F: '#ff922b', f: '#ffd43b', Y: '#ffe066', e: '#c92a2a', r: '#e03131' };
-
-const OCTO = outlined(['..PPPP..', '.PPPPPP.', 'PWKPPWKP', 'PPPPPPPP', '.PPPPPP.', 'P.P.P.P.', '.P.P.P.P']);
-const OCTO_PAL = { P: '#b197fc', W: '#ffffff' };
-const GHOST_PAL = { M: '#63e6be', F: '#c3fae8', H: '#20c997', h: '#087f5b', w: '#e6fcf5' };
-const TIKI_PAL = { M: '#d9480f', m: '#a0612f', e: '#ffd43b', t: '#ffffff', g: '#40c057', y: '#ffd43b', r: '#e03131', b: '#a0612f', G: '#82c91e' };
-const WHALE_PAL = { B: '#5c7cfa', s: '#fff3bf', w: '#d0bfff', m: '#3b5bdb', T: '#4c6ef5', E: '#1a1028', y: '#ffe066', '-': '#364fc7' };
 const CHEST = outlined(CHEST_CLOSED);
 const RAINBOW = ['#e03131', '#ff922b', '#ffd43b', '#51cf66', '#339af0', '#5c7cfa', '#cc5de8'];
 const FIREWORK = [['#ff6b6b', '#ffe066'], ['#74c0fc', '#ffffff'], ['#b2f2bb', '#ffe066'], ['#f783ac', '#ffffff'], ['#ffd43b', '#ff922b'], ['#d0bfff', '#ffffff']];
@@ -255,6 +184,7 @@ export const SHOWS = {
     dur: 8,
     quake: [[0, 0.8]],
     sfx: [[0, 'rumble'], [0.3, 'hoot'], [1, 'sparkle'], [2, 'whoosh'], [3, 'sparkle'], [4.5, 'hoot'], [6, 'sparkle']],
+    init(S, V) { owlFrames(V.big / 3); }, // painted now, not as she swoops in
     step(ctx, t, V, S, frame) {
       // fireflies pour out of the oak and swirl up the map
       if (t > 0.8 && t < 5.5) {
@@ -271,11 +201,11 @@ export const SHOWS = {
         const u = (t - 2) / 5.5;
         const x = -20 + u * (V.aw + 40);
         const y = V.top + V.h * 0.3 + Math.sin(u * Math.PI * 3) * V.h * 0.12;
-        const owl = big(`owl${frame % 4 < 2}`, frame % 4 < 2 ? OWL_UP : OWL_DOWN, OWL_PAL, V.big);
-        blit(ctx, owl, x - owl.width / 2, y);
-        ctx.fillStyle = OUT;
-        ctx.fillRect(Math.round(x), Math.round(y + owl.height), 1, 4);
-        buddyAt(ctx, S, x - 10, y + owl.height + 3);
+        // (the Forest Village's owl, showart.js: the buddy hangs from her talons, which close over it)
+        const O = owlFrames(V.big / 3);
+        blit(ctx, frame % 4 < 2 ? O.up : O.down, x - O.mid, y + O.top);
+        buddyAt(ctx, S, x - 10, y + O.hang);
+        blit(ctx, O.feet, x - O.mid, y + O.top);
       }
     },
   },
@@ -284,8 +214,11 @@ export const SHOWS = {
     dur: 8,
     sfx: [[0, 'splash'], [0.6, 'rumble'], [2, 'cannon'], [2.7, 'boom'], [2.8, 'cannon'], [3.5, 'boom'], [3.6, 'squawk'], [3.6, 'cannon'], [4.3, 'boom'], [4.4, 'cannon'], [5.1, 'boom'], [5.2, 'cannon'], [5.4, 'squawk'], [5.9, 'boom'], [6.6, 'splash']],
     init(S, V) {
-      S.ship = big('ghostship', outlined(SHIP), GHOST_PAL, V.big);
+      // the ghost ship (showart.js) stands where the old letter ship stood, and its size (78 x 42 at
+      // three map pixels to an art pixel) still places the buddy, the cannons and the wisps
+      S.ship = { width: 26 * V.big, height: 14 * V.big };
       S.sx = V.cx - S.ship.width / 2;
+      ghostShipPic(V.big / 3); parrotFrames(V.big / 3); // painted now, not mid-show
       [2, 2.8, 3.6, 4.4, 5.2].forEach((t0, i) => {
         shell(S, t0, { x: S.sx + 12 + i * 8, y: V.bottom - 30 }, { x: rand(12, V.aw - 12), y: V.top + rand(10, V.h * 0.45) });
       });
@@ -294,8 +227,9 @@ export const SHOWS = {
       const rise = span(t, 0, 1.5) - span(t, 6.5, 8);
       const y = V.bottom + 4 - rise * (S.ship.height + 6) + Math.sin(t * 3) * 1.5;
       // waves the ship rises out of
+      const G = ghostShipPic(V.big / 3);
       ctx.globalAlpha = 0.8;
-      blit(ctx, S.ship, S.sx, y);
+      blit(ctx, G.pic, S.sx + G.x0, y + G.y0);
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#4dabf7';
       for (let x = 0; x < V.aw; x += 4) ctx.fillRect(x, Math.round(V.bottom - 3 + Math.sin(x / 6 + t * 4) * 1.5), 3, 4);
@@ -309,7 +243,8 @@ export const SHOWS = {
       // the parrot
       if (t > 3.2 && t < 7.6) {
         const u = (t - 3.2) / 4.4;
-        blit(ctx, big(`parrot${frame % 4 < 2}`, PARROT[frame % 4 < 2 ? 0 : 1], PARROT_PAL, V.big), V.aw + 10 - u * (V.aw + 40), V.top + 12 + Math.sin(u * 12) * 4);
+        const P = parrotFrames(V.big / 3);
+        blit(ctx, frame % 4 < 2 ? P.up : P.down, V.aw + 10 - u * (V.aw + 40), V.top + 12 + Math.sin(u * 12) * 4);
       }
     },
   },
@@ -320,22 +255,29 @@ export const SHOWS = {
     sfx: [[0, 'rumble'], [0.8, 'splash'], [1.6, 'splash'], [3.4, 'whoosh'], [4.5, 'pop'], [4.55, 'coins'], [4.7, 'pop'], [5, 'pop'], [6.6, 'splash']],
     init(S, V) {
       S.arms = [0.06, 0.2, 0.8, 0.94].map((f, i) => ({ x: f * V.aw, ph: i * 1.7, lean: f < 0.5 ? 1 : -1 }));
+      octoFrames(V.big / 3); // painted now, not mid-show
     },
     step(ctx, t, V, S) {
       const up = span(t, 0, 1.6) - span(t, 6.4, 8);
       const tips = [];
+      const arms = [];
       for (const a of S.arms) {
         const n = Math.floor(up * Math.min(38, V.h * 0.17));
         let tip = { x: a.x, y: V.bottom };
+        const pts = [];
+        const r = [];
         for (let i = 0; i < n; i += 1) {
           const x = a.x + Math.sin(t * 2.5 + i * 0.22 + a.ph) * i * 0.35 + a.lean * i * 0.4;
           const y = V.bottom + 4 - i * 3;
-          puff(ctx, x, y, Math.max(1.5, 5 - i * 0.11), i % 2 ? '#9775fa' : '#b197fc', OUT);
-          if (i % 3 === 1) { ctx.fillStyle = '#e5dbff'; ctx.fillRect(Math.round(x + a.lean * 2), Math.round(y), 2, 2); }
+          pts.push({ x, y });
+          r.push(Math.max(1.5, 5 - i * 0.11));
           tip = { x, y };
         }
+        arms.push({ pts, r, lean: a.lean });
         tips.push(tip);
       }
+      // (the galleon's octopus's arms, showart.js: shaded tubes with suckers along them)
+      paintArms(ctx, arms);
       // the buddy jumps from tentacle to tentacle
       if (t > 1.6 && t < 6.6) {
         const order = [1, 0, 1, 2, 3, 2, 1, 2];
@@ -353,8 +295,10 @@ export const SHOWS = {
       }
       // the octopus pops up and throws a treasure chest, which bursts into bubbles and coins
       const oy = V.bottom - span(t, 1, 2) * 20 + span(t, 6.5, 7.5) * 24;
-      const octo = big('octo', OCTO, OCTO_PAL, V.big);
-      const ox = V.cx - octo.width / 2;
+      // the galleon's octopus (showart.js), where the old letter one was (10 art pixels wide); it
+      // looks up at the chest as it throws it, and laughs when it bursts
+      const O = octoFrames(V.big / 3);
+      const ox = V.cx - 5 * V.big;
       if (t > 3.4 && t < 4.5) {
         const u = (t - 3.4) / 1.1;
         const chest = big('chest', CHEST, CHEST_PALS.gold, V.big - 1);
@@ -366,7 +310,7 @@ export const SHOWS = {
         for (let i = 0; i < 30; i += 1) S.parts.add({ x: V.cx, y, vx: rand(-2, 2), vy: rand(-2.5, 0.5), g: 0.12, max: 50, size: 2, c: (p) => (p.life % 6 < 3 ? '#fcc419' : '#ffe066') });
         for (let i = 0; i < 24; i += 1) S.parts.add({ x: V.cx + rand(-10, 10), y: y + rand(-6, 6), vx: rand(-0.6, 0.6), vy: rand(-1.6, -0.5), max: 50, ring: true, size: Math.floor(rand(1, 4)), c: '#d0ebff' });
       }
-      blit(ctx, octo, ox, oy);
+      blit(ctx, t >= 4.5 ? O.happy : t >= 3.2 ? O.up : O.calm, ox + O.x0, oy + O.y0);
       if (t > 1 && t < 7 && Math.random() < 0.4) S.parts.add({ x: rand(0, V.aw), y: V.bottom, vy: -rand(0.5, 1.2), max: 60, ring: true, size: 1, c: '#d0ebff' });
     },
   },
@@ -412,16 +356,8 @@ export const SHOWS = {
         }
         acc = L - (pos - 4);
       }
-      for (let k = segs.length - 1; k >= 0; k -= 1) puff(ctx, segs[k].x, segs[k].y, 5.5 - k * 0.12, k % 2 ? '#e5dbff' : '#d0bfff', OUT);
-      puff(ctx, hx, hy, 6, '#e5dbff', OUT);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(Math.round(hx) - 3, Math.round(hy) - 2, 2, 2);
-      ctx.fillRect(Math.round(hx) + 2, Math.round(hy) - 2, 2, 2);
-      ctx.fillStyle = OUT;
-      ctx.fillRect(Math.round(hx) - 2, Math.round(hy) - 1, 1, 1);
-      ctx.fillRect(Math.round(hx) + 3, Math.round(hy) - 1, 1, 1);
-      ctx.fillStyle = '#f783ac';
-      ctx.fillRect(Math.round(hx) - 1, Math.round(hy) + 2, 3, 1);
+      // (the moon worm of the Moon Base's cave, showart.js: shaded puffs, its face, antennae and tuft)
+      paintWorm(ctx, segs, hx, hy, t);
       // the buddy rides on its head
       if (t > 1 && t < 7.4) buddyAt(ctx, S, hx - 10, hy - 25);
     },
@@ -470,6 +406,7 @@ export const SHOWS = {
     dur: 8,
     quake: [[0, 1.6]],
     sfx: [[0, 'rumble'], [0.9, 'boom'], [1.5, 'boom'], [2.2, 'whoosh'], [2.6, 'screech'], [4.4, 'whoosh'], [5, 'screech'], [6.5, 'sparkle']],
+    init(S, V) { phoenixFrames(V.big / 3); showTikis(); }, // painted now, not mid-show
     step(ctx, t, V, S, frame) {
       if (t > 0.8 && t < 3) {
         for (let i = 0; i < 6; i += 1) S.parts.add({ x: V.spot.x + rand(-4, 4), y: V.spot.y, vx: rand(-1.6, 1.6), vy: rand(-5, -2.5), g: 0.14, max: 40, size: 2, c: pick(['#e03131', '#ff922b', '#ffd43b']) });
@@ -479,15 +416,21 @@ export const SHOWS = {
         const u = (t - 2) / 5.2;
         const x = V.cx + Math.sin(u * Math.PI * 3) * V.aw * 0.32;
         const y = V.bottom - u * (V.h + 40);
-        const bird = big(`phoenix${frame % 4 < 2}`, PHOENIX[frame % 4 < 2 ? 0 : 1], PHOENIX_PAL, V.big);
-        blit(ctx, bird, x - bird.width / 2, y);
+        // (a phoenix of the volcano's fire, showart.js, where the old letter one flew: 13 art pixels
+        // across, 12 down with its wings up and 11 with them down)
+        const P = phoenixFrames(V.big / 3);
+        blit(ctx, frame % 4 < 2 ? P.up : P.down, x - P.mid + P.x0, y + P.y0);
         buddyAt(ctx, S, x - 10, y - 14 + (frame % 4 < 2 ? 0 : 2));
-        for (let i = 0; i < 3; i += 1) S.parts.add({ x: x + rand(-6, 6), y: y + bird.height - 2, vx: rand(-0.4, 0.4), vy: rand(0.2, 1), max: 22, size: 2, c: (p) => (p.life < 6 ? '#ffe066' : p.life < 14 ? '#ff922b' : '#e03131') });
+        const tail = y + (frame % 4 < 2 ? 12 : 11) * V.big;
+        for (let i = 0; i < 3; i += 1) S.parts.add({ x: x + rand(-6, 6), y: tail - 2, vx: rand(-0.4, 0.4), vy: rand(0.2, 1), max: 22, size: 2, c: (p) => (p.life < 6 ? '#ffe066' : p.life < 14 ? '#ff922b' : '#e03131') });
       }
       // the tikis bow
       if (t > 2.5 && t < 7.6) {
         const bow = Math.floor(t * 2) % 2;
-        [0.2, 0.5, 0.8].forEach((f, i) => draw(ctx, V.aw * f - 5, V.bottom - 20 + (bow ? 3 : 0) + (i === 1 ? -2 : 0), TIKI, TIKI_PAL));
+        // (the island's tiki folk as the village draws them, volcanolife.js, standing where the old
+        // letter ones stood, 10 x 19; they bow their masks)
+        const T = showTikis();
+        [0.2, 0.5, 0.8].forEach((f, i) => blit(ctx, T.pics[i][bow], V.aw * f - T.mid - 0.5, V.bottom - 1 - T.h + (i === 1 ? -2 : 0)));
       }
     },
   },
@@ -545,7 +488,9 @@ export const SHOWS = {
   'bg-galaxy': {
     dur: 8.5,
     sfx: [[0, 'warp'], [1.6, 'whale'], [3, 'sparkle'], [4.2, 'whale'], [5, 'sparkle'], [7, 'warp']],
-    init(S, V) { S.whale = big('whale', outlined(WHALE('E')), WHALE_PAL, V.big, true); },
+    // the star whale (showart.js) swims where the old letter whale swam, and that one's size (32 x 12
+    // art pixels) still places the buddy on its back and its spout
+    init(S, V) { S.whale = { width: 32 * V.big, height: 12 * V.big }; whaleFrames(V.big / 3); },
     step(ctx, t, V, S, frame) {
       const px = V.aw * 0.14;
       const py = V.mid;
@@ -570,7 +515,10 @@ export const SHOWS = {
         const u = (t - 1.2) / 6.6;
         const x = px - w.width + u * (V.aw + w.width * 1.3);
         const y = py - w.height / 2 + Math.sin(t * 2) * 4;
-        blit(ctx, w, x, y);
+        // it sings (its mouth open) through the first long note of each of its songs
+        const N = whaleFrames(V.big / 3);
+        const sing = (t > 1.6 && t < 3.2) || (t > 4.2 && t < 5.8);
+        blit(ctx, sing ? N.sing : N.swim, x + N.x0, y + N.y0);
         buddyAt(ctx, S, x + w.width * 0.42 - 10, y - 15);
         if ((t > 3 && t < 3.8) || (t > 5 && t < 5.8)) {
           for (let i = 0; i < 3; i += 1) S.parts.add({ x: x + w.width - 7 * V.big, y: y + V.big, vx: rand(-1.2, 1.2), vy: rand(-3, -1.5), g: 0.08, max: 30, star: true, c: pick(['#ffe066', '#ffffff', '#fff3bf']) });
