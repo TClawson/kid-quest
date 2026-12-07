@@ -1,5 +1,7 @@
 // Pixel art for the treasure: chests, trophies, map pieces and the hidden spot on each map.
-// Same 16-bit style as the map: letter grids, one letter per color, wrapped in a dark outline.
+// Letter grids, one letter per color. The chests, trophies and map pieces are in the maps' storybook
+// look: three or four tones a part, lit from the upper left, edged in a dark shade of each part's own
+// color, near-black only where they stand and in eyes. The hidden spots keep the old dark outline.
 // Everything comes out as an SVG string, so it works in the app and in tests.
 
 import { LANDMARKS } from './landmarks.js';
@@ -53,6 +55,35 @@ class Pix {
         if (cx >= 0 && cy >= 0 && cx < this.w && cy < this.h) this.cells.set(`${cx},${cy}`, col);
       }
     });
+    return this;
+  }
+  /**
+   * Paint a grid at (x, y) with an edge round it in a dark shade of each part's own color (the
+   * storybook look of the maps' creatures): pal maps a letter to [color, material] (or just a
+   * color), edges maps a material to [lit edge (top, left), shaded edge (bottom, right)]. The edge
+   * under the last row is `ground` when given (near-black where it stands). x/y is where the grid
+   * starts; its edge sits round it. A letter the palette leaves out is see-through.
+   */
+  paint(x, y, rows, pal, edges = {}, ground = null) {
+    const h = rows.length;
+    const w = widthOf(rows);
+    const at = (i, j) => {
+      const ch = rows[j]?.[i];
+      const p = ch && ch !== '.' ? pal[ch] : null;
+      return p ? (Array.isArray(p) ? p : [p, '']) : null;
+    };
+    const set = (cx, cy, c) => { if (c && cx >= 0 && cy >= 0 && cx < this.w && cy < this.h) this.cells.set(`${cx},${cy}`, c); };
+    for (let j = -1; j <= h; j += 1) {
+      for (let i = -1; i <= w; i += 1) {
+        const p = at(i, j);
+        if (p) { set(x + i, y + j, p[0]); continue; }
+        // an empty cell beside the shape: which side of it, and whose edge
+        let n; let lit = false;
+        if ((n = at(i, j - 1))) lit = false; else if ((n = at(i - 1, j))) lit = false; else if ((n = at(i, j + 1))) lit = true; else if ((n = at(i + 1, j))) lit = true; else continue;
+        const e = edges[n[1]];
+        set(x + i, y + j, ground && j === h ? ground : e && (lit ? e[0] : e[1]));
+      }
+    }
     return this;
   }
   /** The picture smoothed up n times (Scale2x / Scale3x, see upscale.js): bigger, but with pixels the same size. */
@@ -113,261 +144,454 @@ class Pix {
 const svgOf = (w, h, scale, cls, body) => `<svg class="pixel ${cls}" viewBox="0 0 ${w} ${h}" width="${w * scale}" height="${h * scale}" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${body}</svg>`;
 
 // ---------- chests ----------
+// Drawn whole, edges and all: a rounded lid of planks, metal bands with rivets over lid and box, a
+// rim round the lid's lip and a lock plate in the middle; open, the lid is thrown back (its dark
+// inside lit warm by the treasure) over a heap of glowing coins and gems. One grid for every tier:
+// each tier's palette turns its letters into wood and iron, silver, or gold.
+// The three tiers tell apart by more than their color: wood is brown with thin iron bands, silver is
+// bright with steel bands and silver caps on its corners, gold has ruby-red straps and stands on feet.
+//   e E  the edge (lit side, shaded side), x the edge of the metal, k near-black (the ground)
+//   a A B C D  the body, its glint then light to dark    z Z  its corners (caps on the silver one)
+//   w m M n  the bands and rim: glint, light, mid, dark   L l j  the lock plate
+//   r R  the lock's middle (a keyhole, or a gem)         p P  the lid's inside (P lit by the treasure)
+//   o O q  coins (light, mid, dark), s a sparkle         u U  a red gem, v V  a blue gem
 
-export const CHEST_CLOSED = [
-  '..hhhhhhhhhhhhhh..',
-  '.hWWWWWWBBWWWWWWh.',
-  'BWWWWWWWBBWWWWWWWB',
-  'BwwwwwwwBBwwwwwwwB',
-  'BBBBBBBLLLLBBBBBBB',
-  'BWWWWWWLllLWWWWWWB',
-  'BWWWWWWLllLWWWWWWB',
-  'BWWWWWWWLLWWWWWWWB',
-  'BWWWWWWWWWWWWWWWWB',
-  'BwwwwwwwwwwwwwwwwB',
-  'BBBBBBBBBBBBBBBBBB',
+const INK = '#1e1424'; // near-black: where a thing meets the ground, eyes, deep gaps
+
+const CHEST_SHUT = [
+  '...xxeeeeeeeeeexx...',
+  '.eemMAaaAAAAAAAmMEE.',
+  'ezzmMaAAAAAAAABmMZZE',
+  'ezBmMBCBBLlBBCBmMBZE',
+  'eCDMnDCCCLlCCCDMnDDE',
+  'xmmmmwmmLLLlmmwmmMMx',
+  'eDDmMDDDLrRjDDDmMDDE',
+  'eABmMBBBLRRjBBBmMBCE',
+  'eBBwMBBBljjjBBBwMBCE',
+  'eCCmMCDCCCCCCDCmMCDE',
+  'ezBmMBBBBBBBBBBmMBZE',
+  'ezzMnCCCCCCCCCCMnZZE',
+  '.kkkkkkkkkkkkkkkkkk.',
 ];
 const CHEST_OPEN = [
-  '.BddddddddddddddB.',
-  '.BddddddddddddddB.',
-  '.BddddddddddddddB.',
-  '.BBBBBBBBBBBBBBBB.',
-  'BgGgGyGgGGgGyGgGgB',
-  'BBBBBBBLLLLBBBBBBB',
-  'BWWWWWWLllLWWWWWWB',
-  'BWWWWWWLllLWWWWWWB',
-  'BWWWWWWWLLWWWWWWWB',
-  'BwwwwwwwwwwwwwwwwB',
-  'BBBBBBBBBBBBBBBBBB',
+  '..xxeeeeeeeeeeeexx..',
+  '.xmmmwmmmmmmmmwmmMx.',
+  '.eAppppppppppppppCE.',
+  '.eApDppppDppppDppCE.',
+  '.eAPPsPPoOsOPPsPPCE.',
+  'xnnnnnoOqoOOoqnnnnnx',
+  'ekkoOquUoOsoqovVqkkE',
+  'eoqOoOqoOsOoOqoOqOqE',
+  'xmmmmwmmLLLlmmwmmMMx',
+  'eDDmMDDDLrRjDDDmMDDE',
+  'eABmMBBBLRRjBBBmMBCE',
+  'eBBwMBBBljjjBBBwMBCE',
+  'eCCmMCDCCCCCCDCmMCDE',
+  'ezBmMBBBBBBBBBBmMBZE',
+  'ezzMnCCCCCCCCCCMnZZE',
+  '.kkkkkkkkkkkkkkkkkk.',
 ];
+// the gold chest stands on four little feet (two show)
+const CHEST_FEET = [
+  '.eWYdEkkkkkkkkeWYdE.',
+  '..kkk..........kkk..',
+];
+const TREASURE = { o: '#ffe266', O: '#f0b020', q: '#a8661a', s: '#ffffff', u: '#ff6b6b', U: '#c41e3a', v: '#8fd4ff', V: '#1c6ed6', k: INK };
 export const CHEST_PALS = {
-  wood: { h: '#d39556', W: '#b5733a', w: '#8a5226', B: '#6c757d', L: '#fcc419', l: '#e67700', d: '#5c3a1e' },
-  silver: { h: '#f8f9fa', W: '#ced4da', w: '#adb5bd', B: '#4c6ef5', L: '#fcc419', l: '#e67700', d: '#495057' },
-  gold: { h: '#fff3bf', W: '#fcc419', w: '#f08c00', B: '#c92a2a', L: '#e64980', l: '#a61e4d', d: '#7a4a10' },
+  wood: {
+    e: '#4a2630', E: '#2e1826', x: '#262838', k: INK,
+    a: '#ecb878', A: '#d89a5c', B: '#b87440', C: '#8e5232', D: '#62342a', z: '#d89a5c', Z: '#b87440',
+    w: '#d8dcea', m: '#8a8ea8', M: '#626680', n: '#434660',
+    L: '#ffe27a', l: '#e0aa30', j: '#9a6418', r: '#4a2630', R: INK,
+    p: '#4e2a26', P: '#8e5434',
+  },
+  silver: {
+    e: '#3c4064', E: '#262a48', x: '#262838', k: INK,
+    a: '#ffffff', A: '#e6eaf6', B: '#c4cae2', C: '#a2a8c6', D: '#6e7498', z: '#e6eaf6', Z: '#8a90b4',
+    w: '#9aa2c4', m: '#4e5880', M: '#394066', n: '#272b48',
+    L: '#e6eaf6', l: '#b4bad4', j: '#6e7498', r: '#8fd4ff', R: '#1c5ab0',
+    p: '#363a60', P: '#6a6888',
+  },
+  gold: {
+    e: '#7a4a10', E: '#4e2c0a', x: '#5a2e0a', k: INK,
+    a: '#fffbe0', A: '#ffe680', B: '#fcc632', C: '#e6a21c', D: '#b87814', z: '#fff6c2', Z: '#bf8216',
+    w: '#ffffff', m: '#c8102e', M: '#9a0c26', n: '#6a0a1e',
+    L: '#fff6c2', l: '#f0b020', j: '#8a5812', r: '#9cf0ff', R: '#1c8ad6',
+    p: '#5e3010', P: '#8a5418',
+    W: '#fff6c2', Y: '#fcc632', d: '#b87814',
+  },
 };
-const GLOW = { g: '#fcc419', G: '#ffe066', y: '#ffffff' };
+/** Only the fill of a chest grid (its edge peeled off): for drawings that put their own outline round it. */
+const fillOf = (rows) => rows.slice(1, -1).map((r) => r.slice(1, -1).replace(/[eExk]/g, '.'));
+/** The shut chest without its edge, for mapshow.js (which outlines and smooths it itself). */
+export const CHEST_CLOSED = fillOf(CHEST_SHUT);
 
-/** A chest: tier 'wood' | 'silver' | 'gold', open or shut. */
+/** A chest: tier 'wood' | 'silver' | 'gold', open or shut. The gold one stands on feet. */
 export function chestSvg(tier = 'wood', open = false, scale = 3) {
-  const rows = open ? CHEST_OPEN : CHEST_CLOSED;
-  const p = new Pix(20, 13).put(1, 1, rows, { ...CHEST_PALS[tier] || CHEST_PALS.wood, ...GLOW });
-  return svgOf(20, 13, scale, `chest-svg chest-${tier}`, p.rects());
+  const rows = open ? CHEST_OPEN : CHEST_SHUT;
+  const pal = { ...TREASURE, ...(CHEST_PALS[tier] || CHEST_PALS.wood) };
+  const feet = tier === 'gold' ? CHEST_FEET : [];
+  const w = widthOf(rows);
+  const h = rows.length + feet.length - (feet.length ? 1 : 0);
+  const p = new Pix(w, h);
+  if (feet.length) p.put(0, rows.length - 1, feet, pal, false);
+  p.put(0, 0, feet.length ? rows.slice(0, -1) : rows, pal, false);
+  return svgOf(w, h, scale, `chest-svg chest-${tier}`, p.rects());
 }
 
 // ---------- trophies ----------
-// Each trophy stands on a little wooden plinth. Most are gold; a few keep their colors.
+// Each trophy stands on a little wooden plinth. Most are gold; a few keep their colors. Each is a
+// letter grid; pal maps a letter to [color, material], and the edge round it is a dark shade of
+// each material (EDGE), with near-black only where it stands on the plinth.
 
-const GOLD = { G: '#ffe066', g: '#f59f00', D: '#e67700', W: '#fff3bf' };
-const FIGURES = {
-  acorn: [[
-    '.....c.....',
-    '...ccccc...',
-    '..cCcCcCc..',
-    '.cCcCcCcCc.',
-    '.ccccccccc.',
-    '..GWGGGGG..',
-    '..GWGGGGg..',
-    '..GGGGGGg..',
-    '...GGGGg...',
-    '....GGg....',
-    '.....g.....',
-  ], { ...GOLD, c: '#b5733a', C: '#d39556' }],
-  crab: [[
-    'rr...........rr',
-    'r.r..e...e..r.r',
-    'rrr..K...K..rrr',
-    '.r...r...r...r',
-    '..rrrrrrrrrrr',
-    '...rlllllllr',
-    '...rrrrrrrrr',
-    '..r.r.r.r.r.r',
-    '.r..r.....r..r',
-  ], { r: '#fcc419', l: '#fff3bf', e: '#ffffff' }],
-  tooth: [[
-    'c............c',
-    '.c..........c.',
-    '..WWWWWWWWWW..',
-    '..WWWWWWWWWw..',
-    '...WWWWWWWw...',
-    '...WWWWWWWw...',
-    '....WWWWWw....',
-    '....WWWWWw....',
-    '.....WWWw.....',
-    '.....WWWw.....',
-    '......Ww......',
-  ], { c: '#a0612f', W: '#f8f9fa', w: '#ced4da' }],
-  rocket: [[
-    '.....rr',
-    '....lrrR',
-    '...lrrrrR',
-    '...wwwwwW',
-    '...wwbbwW',
-    '...wbBbbW',
-    '...wbbbbW',
-    '...wwbbwW',
-    '...wwwwwW',
-    '...rrrrrR',
-    '..rwwwwwWr',
-    '.rrwwwwwWrr',
-    'rrrwwwwwWrrR',
-    'rrR.gggg.rrR',
-  ], { r: '#e03131', R: '#a51d1d', l: '#ff8787', w: '#f8f9fa', W: '#ced4da', b: '#4dabf7', B: '#d0ebff', g: '#868e96' }],
-  alien: [[
-    '.y........y',
-    '..a......a',
-    '...gggggg',
-    '..lllggggg',
-    '.glKKggKKgg',
-    '.glKeggKegg',
-    '.ggggggggdg',
-    '..gggKKggg',
-    '...dggggd',
-    '....dddd',
-    '..gggggggg',
-    '.g.gggggg.g',
-    '...gggggg',
-    '...gg..gg',
-  ], { g: '#69db7c', l: '#b2f2bb', d: '#2f9e44', y: '#ffd43b', a: '#2f9e44', e: '#ffffff' }],
-  egg: [[
-    '....EEEE....',
-    '..EEEEEEEE..',
-    '.EElEEEEsEE.',
-    '.ElEEsEEEEe.',
-    'EElEEEEEEEEe',
-    'EEEEEEEEsEEe',
-    'EEsEEEEEEEEe',
-    'EEEEEEsEEEEe',
-    '.EEEEEEEEEe.',
-    '.eEEEsEEEee.',
-    '..eeeeeeee..',
-  ], { E: '#8ce99a', e: '#40c057', l: '#d3f9d8', s: '#2b8a3e' }],
-  helmet: [[
-    '......pp....',
-    '.....ppp....',
-    '....pp......',
-    '...SSSSSS...',
-    '..SWSSSSSs..',
-    '.SWSSSSSSss.',
-    '.SKKKKKKKKs.',
-    '.SSSSSSSSss.',
-    '.SSaSaSaSss.',
-    '.SSSSSSSSss.',
-    '..SSSSSSss..',
-  ], { p: '#e03131', S: '#dee2e6', W: '#ffffff', s: '#868e96', a: '#495057' }],
-  tiki: [[
-    '..g.y.g.r',
-    '.rgyryg.g',
-    '..MMMMMM',
-    '.MMMMMMMM',
-    '.MeKMMeKM',
-    '.MMMmmMMM',
-    '.MMMmmMMM',
-    '.MtttttMM',
-    '.MKKKKKMM',
-    '..mmmmmm',
-  ], { M: '#c97d3a', m: '#8a5226', e: '#ffd43b', t: '#ffffff', g: '#40c057', y: '#ffd43b', r: '#e03131' }],
-  horn: [[
-    '.....y.....',
-    '.....yY....',
-    '....yyY....',
-    '....YyyY...',
-    '...yyYYy...',
-    '...YYyyY...',
-    '..yyyYYyy..',
-    '..YYYyyyY..',
-    '.yyyyYYYyy.',
-    '.YYYYyyyyY.',
-    'MMNNPPMMNNP',
-  ], { y: '#fff3bf', Y: '#fcc419', M: '#f783ac', N: '#74c0fc', P: '#b197fc' }],
-  saucer: [[
-    '.....dddd.....',
-    '....dAAAAd....',
-    '...dAKAAKAd...',
-    '...dAAAAAAd...',
-    '.SSSSSSSSSSSS.',
-    'SLSSLSSLSSLSSL',
-    '.ssssssssssss.',
-    '...oooooooo...',
-  ], { d: '#a5d8ff', A: '#ffd43b', S: '#ffe066', s: '#f59f00', L: '#ffffff', o: '#e67700' }],
-  fish: [[
-    '........ff',
-    '.......ffff',
-    '......llwlll',
-    'ff...lllwlllll',
-    'fff.oooowoooooeK',
-    '.ffooooowoooooooo',
-    '..fooooowooooooo',
-    '.ff.ddddwdddddd',
-    'fff..dddwdddd',
-    'ff....ddwdd',
-    '.......ff',
-  ], { o: '#fcc419', l: '#fff3bf', d: '#f08c00', w: '#ffffff', f: '#f59f00', e: '#ffffff' }],
-  ball: [[
-    '...GGGGG...',
-    '.GGGGDGGGG.',
-    '.GWGDDDGGG.',
-    'GWGGGDGGGGG',
-    'GDGGGGGGGDG',
-    'DDDGGGGGDDD',
-    'GDGGGGGGGDg',
-    'GGGGGDGGGgg',
-    '.GGGDDDGgg.',
-    '.GGGGDGggg.',
-    '...ggggg...',
-  ], GOLD],
-  puck: [[
-    '..GGGGGGGG..',
-    '.GWWGGGGGGG.',
-    'GGGGGGGGGGGG',
-    'gDDDDDDDDDDg',
-    'gggggggggggg',
-    '.gggggggggg.',
-    '..gggggggg..',
-  ], GOLD],
-  football: [[
-    '....GGGGG....',
-    '..GGWGGGGGG..',
-    '.GWGWGWGWGGG.',
-    'GGGGWWWWWGGGg',
-    '.GGGWGWGWGGg.',
-    '..ggGGGGGgg..',
-    '....ggggg....',
-  ], { ...GOLD, W: '#ffffff' }],
-  piano: [[
-    'BBBBBBBBBBBBBB',
-    'BbbbbbbbbbbbbB',
-    'BbbbYbbbbYbbbB',
-    'BBBBBBBBBBBBBB',
-    'WKWKWWKWKWKWWW',
-    'WKWKWWKWKWKWWW',
-    'WWWWWWWWWWWWWW',
-    'BBBBBBBBBBBBBB',
-    'BbBbbbbbbbbBbB',
-    'B.B........B.B',
-  ], { B: '#343a40', b: '#495057', Y: '#ffd43b', W: '#ffffff' }],
+const GOLD = ['#8a5812', '#bf8216', '#e6a71c', '#fcc632', '#ffe266', '#fff6c2']; // dark to light
+const G = { D: [GOLD[0], 'gold'], d: [GOLD[1], 'gold'], g: [GOLD[2], 'gold'], G: [GOLD[3], 'gold'], Y: [GOLD[4], 'gold'], W: [GOLD[5], 'gold'] };
+const EDGE = {
+  gold: ['#7a4a10', '#4e2c0a'],
+  wood: ['#4a2630', '#2e1826'],
+  ivory: ['#7a6a5a', '#4e4050'],
+  cord: ['#3a2020', '#2a1420'],
+  red: ['#6a1222', '#420818'],
+  hull: ['#4a4f74', '#30344f'],
+  steel: ['#2e3044', '#1c1d2c'],
+  glass: ['#24406e', '#16284a'],
+  brass: ['#6a4410', '#4a2e0a'],
+  skin: ['#1d5236', '#123a26'],
+  suit: ['#2e1f62', '#1e1444'],
+  boot: ['#14141e', '#14141e'],
+  egg: ['#11302a', '#0a221e'],
+  plume: ['#5e0e1c', '#420818'],
+  mask: ['#5a2208', '#3a1404'],
+  fg: ['#1e5a2a', '#123e1c'], fy: ['#9a6a00', '#6a4800'], fr: ['#8a1a20', '#5e0e14'],
+  ribbon: ['#6a2a5e', '#4a1a44'],
+  lacquer: ['#0e0a16', '#0e0a16'],
+  key: ['#3a3450', '#2a2438'],
+  map: ['#a8844e', '#7e5c30'],
+  cap: ['#3e2016', '#2a140e'],
+  rubber: ['#0c0c14', '#08080e'],
+  tape: ['#7a7488', '#4e4860'],
+  none: [null, null],
 };
-const MAP_SCROLL = [
-  'qqPPPPPPPPPPPPqq',
-  'qPPggPPPPPPPPPPq',
-  'qPgggggPPPPPPPPq',
-  'qPPgggPPdPPggPPq',
-  'qPPPPPPdPdPgggPq',
-  'qPPPPPdPPPdPPPPq',
-  'qPPPPdPPPPPrPrPq',
-  'qPPPPPPPPPPPrPPq',
-  'qPPPPPPPPPPrPrPq',
-  'qqPPPPPPPPPPPPqq',
-];
-const PLINTH = ['..PPPPPPPPPPPP..', '.pppppppppppppp.', 'pppppppppppppppp'];
-const PLINTH_PAL = { P: '#b5733a', p: '#8a5226' };
+const SKIN = ['#1d5236', '#2e8048', '#4cb95c', '#8de39a', '#d2f7d6']; // the Moon Base alien, dark to light
+const SUIT = ['#3b2a78', '#5f3dc4', '#8b6cf7', '#bba4ff'];
+const RED = ['#4e0c1c', '#7e1626', '#b0222e', '#dc3438', '#f8615e', '#ffa3a0'];
+const HULL = ['#4a4f74', '#6c7298', '#959bbd', '#c3c7dc', '#e8eaf3', '#ffffff'];
+const STEEL = ['#363b58', '#575f7e', '#848daa', '#b4bcd2', '#dfe4ef', '#ffffff'];
+const BRASS = ['#9a6418', '#d49a28', '#f6c84a', '#fff0a8'];
+const GLASS = ['#1a4a8a', '#2e74c4', '#5aa8ec', '#a8dcff', '#ffffff'];
+const DRAGON = ['#11302a', '#18483a', '#1c5f47', '#207654', '#2a8e63', '#44a87a', '#8ad5ab'];
+const FIRE = ['#e2402a', '#ff6b2a', '#ffa94d', '#ffe066', '#fffbe6'];
+const MASK = ['#5a2208', '#983a0c', '#d6480f', '#f27a34', '#ffb07a'];
+const LACQUER = ['#1a1428', '#2a2440', '#3e3858', '#625c84', '#a09cc8'];
+const CAP = ['#4e2a1c', '#74402a', '#9c5e36', '#c4864c', '#e8b878']; // the acorn's cap, dark to light
+const RUBBER = ['#1a1a24', '#262634', '#363648', '#4a4a62', '#7c7c98']; // the puck, dark to light
 
+const FIGURES = {
+  // an acorn: a scaly brown cap with its stem over a shiny golden nut
+  acorn: [[
+    '.....bn.....',
+    '...bLBBBb...',
+    '..LBbBbBbc..',
+    '.LBbBbBbBbc.',
+    'cLBBBBBBBBcb',
+    '.bnnnnnnnnb.',
+    '.GWWYGGGGGd.',
+    '.GWYGGGGGgd.',
+    '.GYGGGGGGgd.',
+    '..GGGGGGgd..',
+    '...GGGGgd...',
+    '....GGgd....',
+    '.....gd.....',
+  ], { ...G, ...Object.fromEntries(['n', 'b', 'c', 'B', 'L'].map((k, i) => [k, [CAP[i], 'cap']])) }],
+  // a golden crab: claws up, eyes on stalks, legs out
+  crab: [[
+    '.Y.Y.......g.g.',
+    '.YWG.......Ggd.',
+    'YWGG.......Gggd',
+    '.GGd.ww.ww.dgd.',
+    '..Gd.wK.wK.dd..',
+    '...dGYGYYGGGd..',
+    '..GYWYGGGGGGgd.',
+    '.GGYGGGGGGGgdd.',
+    'G..dgggggggd..d',
+    '.G.G.......d.d.',
+  ], { ...G, K: [INK, 'gold'], w: ['#ffffff', 'gold'] }],
+  // a shark tooth on a cord: a gold bail, the root, the white crown with its saw edges
+  tooth: [[
+    '....ccccc....',
+    '...c.....c...',
+    '...c.....c...',
+    '....c...c....',
+    '....cYGgc....',
+    '...rrrrrrR...',
+    '..hWWWWWWWi..',
+    '..hWWWWWWbi..',
+    '...hWWWWbi...',
+    '...hWWWWWi...',
+    '....hWWbi....',
+    '.....hWi.....',
+    '......i......',
+  ], {
+    c: ['#7a4a2a', 'none'], Y: [GOLD[4], 'gold'], G: [GOLD[3], 'gold'], g: [GOLD[1], 'gold'],
+    h: ['#ffffff', 'ivory'], W: ['#f4efe0', 'ivory'], b: ['#d4d8ec', 'ivory'], i: ['#b8b0c8', 'ivory'], r: ['#d8b888', 'ivory'], R: ['#a88458', 'ivory'],
+  }],
+  // the Moon Base rocket as a toy: red nose cone and fins, a round white hull, a brass porthole
+  rocket: [[
+    '......2......',
+    '.....123.....',
+    '....12334....',
+    '...1123344...',
+    '..bbbbbbbBB..',
+    '..hhHbbbiiI..',
+    '..hhbqooBiI..',
+    '..hhbooOBiI..',
+    '..hhbOOOBiI..',
+    '..hhHBBBiiI..',
+    '..213131344..',
+    '.1hhHHHiiiI4.',
+    '12hHHHiiiII34',
+    '12..sSSSs..34',
+  ], {
+    1: [RED[5], 'red'], 2: [RED[4], 'red'], 3: [RED[3], 'red'], 4: [RED[2], 'red'],
+    h: [HULL[5], 'hull'], H: [HULL[4], 'hull'], i: [HULL[3], 'hull'], I: [HULL[2], 'hull'],
+    b: [BRASS[2], 'brass'], B: [BRASS[1], 'brass'], q: [GLASS[4], 'glass'], o: [GLASS[3], 'glass'], O: [GLASS[2], 'glass'],
+    s: [STEEL[3], 'steel'], S: [STEEL[1], 'steel'],
+  }],
+  // a Moon Base alien: a round head, big shiny eyes, glowing antennae, a purple space suit
+  alien: [[
+    '.o.......o.',
+    '..a.....a..',
+    '...HLLLGG..',
+    '..HLLGGGGD.',
+    '.HLWEGGWEDD',
+    '.LGEFGGEFDD',
+    '.GCGGMMGCDD',
+    '..GGGPGGDD.',
+    '...DDDDDD..',
+    '..sSSYSST..',
+    '.GsSSSSSTD.',
+    '..sSSSSST..',
+    '..sT...sT..',
+    '..bB...bB..',
+  ], {
+    o: ['#ffe45c', 'skin'], a: [SKIN[1], 'skin'], H: [SKIN[4], 'skin'], L: [SKIN[3], 'skin'], G: [SKIN[2], 'skin'], D: [SKIN[1], 'skin'],
+    W: ['#ffffff', 'skin'], E: [INK, 'skin'], F: ['#3d3f8e', 'skin'], C: ['#e88aa0', 'skin'], M: ['#5a1a2e', 'skin'], P: ['#ff8a9e', 'skin'],
+    s: [SUIT[3], 'suit'], S: [SUIT[2], 'suit'], T: [SUIT[1], 'suit'], Y: ['#ffd84a', 'suit'], b: ['#424258', 'boot'], B: ['#262634', 'boot'],
+  }],
+  // a dragon egg: green scales, cracked, fire glowing inside
+  egg: [[
+    '....65....',
+    '...6654...',
+    '..665544..',
+    '.66554443.',
+    '.5yF44Fy3.',
+    '5F44FF44F2',
+    '5f44ff44f2',
+    '4444434332',
+    '4434433322',
+    '.43433322.',
+    '..333222..',
+    '...2222...',
+  ], {
+    6: ['#b2ecc4', 'egg'], 5: ['#6cc48e', 'egg'], 4: ['#44a87a', 'egg'], 3: ['#2a8e63', 'egg'], 2: ['#207654', 'egg'],
+    f: [FIRE[1], 'egg'], F: [FIRE[3], 'egg'], y: [FIRE[4], 'egg'],
+  }],
+  // the Royal Castle knight's helmet: a steel great helm, a visor slit, a gold band, a red plume
+  helmet: [[
+    '......rRR...',
+    '.....rRRqq..',
+    '....rRq.....',
+    '...bccccd...',
+    '..baccccde..',
+    '.baccccccde.',
+    '.bccccccdde.',
+    '.kkkkkkkkkk.',
+    '.bcc.cc.cde.',
+    '.ggggggggGe.',
+    '.bccccccdde.',
+    '..cccccdde..',
+  ], {
+    r: [RED[4], 'plume'], R: [RED[3], 'plume'], q: [RED[2], 'plume'],
+    a: [STEEL[5], 'steel'], b: [STEEL[4], 'steel'], c: [STEEL[3], 'steel'], d: [STEEL[2], 'steel'], e: [STEEL[1], 'steel'],
+    k: [INK, 'steel'], g: ['#ffd43b', 'steel'], G: ['#d49a1c', 'steel'],
+  }],
+  // a Volcano Island tiki mask: a crown of feathers, heavy brows, big eyes, a toothy grin
+  tiki: [[
+    '.g.y.r.g.',
+    '.gg.y.rr.',
+    '..gyyyr..',
+    '.HLLLLMm.',
+    '.LnnMnnm.',
+    '.LWPMWPm.',
+    '.LMMLMMm.',
+    '.LLMMMMm.',
+    '.OTTTTTO.',
+    '.MOTTTOm.',
+    '.MMMMMMm.',
+    '..mmmmm..',
+  ], {
+    g: ['#40c057', 'fg'], y: ['#ffd43b', 'fy'], r: ['#ff6b6b', 'fr'],
+    H: [MASK[4], 'mask'], L: [MASK[3], 'mask'], M: [MASK[2], 'mask'], m: [MASK[1], 'mask'], n: [MASK[0], 'mask'],
+    W: ['#fffbf0', 'mask'], P: ['#2a1410', 'mask'], T: ['#fff3c8', 'mask'], O: ['#3a1408', 'mask'],
+  }],
+  // the Rainbow Land unicorn's golden horn: slender and twisted, a rainbow ribbon tied round its foot
+  horn: [[
+    '...W...',
+    '...Y...',
+    '..WGd..',
+    '..YdG..',
+    '..dGg..',
+    '.WYGdg.',
+    '.YGdGd.',
+    '.WdGgd.',
+    'WYGGdgd',
+    'YGGdGgd',
+    'pPbBvVg',
+    'pPbBvVg',
+  ], { ...G, p: ['#f783ac', 'ribbon'], P: ['#e64980', 'ribbon'], b: ['#b197fc', 'ribbon'], B: ['#845ef7', 'ribbon'], v: ['#74c0fc', 'ribbon'], V: ['#339af0', 'ribbon'], g: [GOLD[2], 'gold'] }],
+  // the Golden Galaxy saucer: a glass dome with its little gold alien, running lights round the rim
+  saucer: [[
+    '.....12223.....',
+    '....12AAA34....',
+    '....2AKAKa4....',
+    '..WYYYGGGGGgg..',
+    '.WYYGGGGGGgggd.',
+    'YRYYBYYEYYRggEd',
+    '.ddddddddddddD.',
+    '....DDoOoDD....',
+  ], {
+    ...G, 1: [GLASS[4], 'glass'], 2: [GLASS[3], 'glass'], 3: [GLASS[2], 'glass'], 4: [GLASS[1], 'glass'],
+    A: [GOLD[4], 'gold'], a: [GOLD[3], 'gold'], K: [INK, 'gold'],
+    R: ['#ff6b6b', 'gold'], B: ['#74c0fc', 'gold'], E: ['#69db7c', 'gold'], o: ['#fff2b0', 'gold'], O: ['#ffd85a', 'gold'],
+  }],
+  // a golden fish, leaping
+  fish: [[
+    '........DD.......',
+    '......dGGGd......',
+    '....YYGGGGGdd..dd',
+    '..YWYdGgGGGGgdGgd',
+    '.YKWYdGGGGGGGggd.',
+    'YYYYGdGGGgGGGgdd.',
+    '.gYGGdGGGGGGgdGgd',
+    '..ggGGgGGGGgd..gd',
+    '....dgggggdd.....',
+    '......dDDd.......',
+  ], { ...G, K: [INK, 'gold'] }],
+  // a golden soccer ball: deep amber patches on a shiny ball
+  ball: [[
+    '...WWYYG...',
+    '..WYDDDYG..',
+    '.WYWDDDYGg.',
+    '.DWYYGYYGD.',
+    'DDYYGYYGgDD',
+    'DYYGDDDGGgD',
+    'YYGDDDDDGgg',
+    '.YGGDDDGgg.',
+    '.DGGGGGggD.',
+    '..DDGGgDD..',
+    '...ggggg...',
+  ], G],
+  // a hockey puck in front of two crossed sticks: a flat black disc seen a little from above (its dark
+  // top with a lighter rim, a gold band round its side)
+  puck: [[
+    '.t.........T.',
+    '..t.......T..',
+    '...t.....T...',
+    '....t...T....',
+    '.....t.T.....',
+    '......t......',
+    '...4443333...',
+    '..432222223..',
+    '..155554441..',
+    '.T1YGGGGgd1t.',
+    'wwT1111111tww',
+  ], { ...G, ...Object.fromEntries(['1', '2', '3', '4', '5'].map((k, i) => [k, [RUBBER[i], 'rubber']])), t: ['#e0a060', 'wood'], T: ['#a8683a', 'wood'], w: ['#f8f4ee', 'tape'] }],
+  // a golden football, tilted, with white laces
+  football: [[
+    '......YYGGgd..',
+    '...YWWYsGsGgd.',
+    '..WYYsssssGgdd',
+    '.WYGGsGsGggdd.',
+    'YYGGGGGggddd..',
+    '.GGgggdddd....',
+    '...dddd.......',
+  ], { ...G, s: ['#ffffff', 'gold'] }],
+  // a tiny grand piano: the lid propped open, keys, three legs
+  piano: [[
+    '..........45.',
+    '........4432.',
+    '......44322..',
+    '....443222...',
+    '..4432222....',
+    '.4s422222221.',
+    '13333333322213',
+    'WkWkWkWWkW2221',
+    'WWWWWWWWWW1111',
+    '.1.......1.1..',
+    '.1.......1.1..',
+    '.y........yy..',
+  ], { 1: [LACQUER[0], 'lacquer'], 2: [LACQUER[1], 'lacquer'], 3: [LACQUER[2], 'lacquer'], 4: [LACQUER[3], 'lacquer'], 5: [LACQUER[4], 'lacquer'], s: [LACQUER[4], 'lacquer'], W: ['#f8f4ee', 'key'], k: ['#2a2438', 'key'], y: ['#fcc632', 'gold'] }],
+};
+
+// The treasure map: a sheet of parchment between two rolled ends, a few patches of land in the map's
+// ground color, a dotted path that zigzags from the first patch to a red X (which shows with the last
+// quarter). Most of it stays parchment, so it reads as a map and not as a picture.
+//   q Q  the rolls (the paper, and their rolled-up ends), P p  the parchment (light, worn),
+//   g h  the land (its ground color, and a darker coast), t  a path dot, r  the X
+const MAP_SCROLL = [
+  'Q..............Q',
+  'qPhhPPPPPPPPhggq',
+  'qhgghPPPPPPPPhgq',
+  'qhgghtPPPtPPPPhq',
+  'qPhhPPtPtPtPPPpq',
+  'qPPPPPPtPPPrPrpq',
+  'qPhhhPPPPPPPrPpq',
+  'qhggghPPPPPrPrpq',
+  'qhggghpppppppppq',
+  'Q..............Q',
+];
+function mapPal(ground) {
+  // a pale ground (a beach, a desert) is drawn a little darker, so the land still stands off the parchment
+  const n = /^#[0-9a-f]{6}$/i.test(ground) ? parseInt(ground.slice(1), 16) : 0;
+  const pale = (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255 > 0.66;
+  const land = pale ? tint(ground, -0.2) : ground;
+  return {
+    q: ['#ecd6a6', 'map'], Q: ['#c8a46a', 'map'], P: ['#fff3d6', 'map'], p: ['#f0dcae', 'map'],
+    g: [land, 'map'], h: [tint(land, -0.35), 'map'], t: ['#8a5428', 'map'], r: ['#e03131', 'map'],
+  };
+}
+
+// the plinth: a lit top, a front with a little gold plate, a wider foot
+const PLINTH = [
+  '..TTTTTTTTTTTT..',
+  '.PPPPPPPPPPPPPP.',
+  '.ppppppYYppppppd',
+  'ppppppppppppppdd',
+];
+const PLINTH_PAL = { T: ['#e8b674', 'wood'], P: ['#cc8a50', 'wood'], p: ['#a8663e', 'wood'], d: ['#7a4436', 'wood'], Y: ['#ffe266', 'gold'] };
+
+// a locked trophy: only its shape, a dark silhouette with a little light along its top and left
+const SHADOW = { fill: '#4a3c5e', rim: '#66587e', edge: ['#2c2240', '#20182e'] };
+function silhouette(rows, pal) {
+  const solid = (x, y) => { const ch = rows[y]?.[x]; return ch && ch !== '.' && pal[ch]; };
+  const thin = (ch) => (Array.isArray(pal[ch]) ? pal[ch][1] : '') === 'none';
+  const out = rows.map((r, y) => [...r].map((ch, x) => {
+    if (!solid(x, y)) return '.';
+    if (thin(ch)) return 't';
+    return !solid(x, y - 1) || !solid(x - 1, y) ? 'r' : 'f';
+  }).join(''));
+  return [out, { f: [SHADOW.fill, 's'], r: [SHADOW.rim, 's'], t: [SHADOW.fill, 'none'] }];
+}
+
+/** A figure standing on the plinth: the box is computed from the figure's grid. */
 function standOn(rows, pal) {
   const fw = widthOf(rows);
-  const w = Math.max(fw, 16) + 4;
-  const h = rows.length + PLINTH.length + 4;
+  const w = Math.max(fw, 16) + 2;
+  const h = rows.length + PLINTH.length + 2;
   const p = new Pix(w, h);
-  p.put(Math.floor((w - 16) / 2), h - PLINTH.length - 1, PLINTH, PLINTH_PAL);
-  p.put(Math.floor((w - fw) / 2), h - PLINTH.length - 2 - rows.length, rows, pal);
+  const py = h - PLINTH.length - 1;
+  p.paint(Math.floor((w - 16) / 2), py, PLINTH, PLINTH_PAL, EDGE, INK);
+  p.paint(Math.floor((w - fw) / 2), py - rows.length, rows, pal, { ...EDGE, s: SHADOW.edge }, INK);
   return p;
 }
 
@@ -377,19 +601,19 @@ export function trophySvg(id, { scale = 3, ground = '#69db7c', locked = false } 
   let pal;
   if (id.startsWith('map-')) {
     rows = MAP_SCROLL;
-    pal = { q: '#c9a24a', P: '#fff3d6', g: ground, d: '#a0612f', r: '#e03131' };
+    pal = mapPal(ground);
   } else {
     [rows, pal] = FIGURES[id] || FIGURES.acorn;
   }
-  if (locked) pal = Object.fromEntries([...Object.keys(pal), 'K'].map((k) => [k, '#5c4d6b']));
+  if (locked) [rows, pal] = silhouette(rows, pal);
   const p = standOn(rows, pal);
   return svgOf(p.w, p.h, scale, `trophy-svg ${locked ? 'locked' : ''}`, p.rects());
 }
 
-/** The treasure map for one map: PIECES_PER_MAP quarters, the found ones filled in. */
+/** The treasure map for one map: PIECES_PER_MAP quarters, the found ones filled in, the missing ones dark. */
 export function mapPiecesSvg(found, total = 4, { scale = 3, ground = '#69db7c' } = {}) {
-  const pal = { q: '#c9a24a', P: '#fff3d6', g: ground, d: '#a0612f', r: '#e03131' };
-  const hidden = { q: '#4a3d57', P: '#3a2f45', g: '#3a2f45', d: '#3a2f45', r: '#3a2f45' };
+  const pal = mapPal(ground);
+  const dark = { q: ['#4a3d57', 'dark'], Q: ['#3a2f45', 'dark'], P: ['#3a2f45', 'dark'], p: ['#342a40', 'dark'], g: ['#3a2f45', 'dark'], h: ['#3a2f45', 'dark'], t: ['#3a2f45', 'dark'], r: ['#3a2f45', 'dark'] };
   const w = widthOf(MAP_SCROLL);
   const h = MAP_SCROLL.length;
   // the quarters: top-left, top-right, bottom-left, bottom-right
@@ -398,10 +622,21 @@ export function mapPiecesSvg(found, total = 4, { scale = 3, ground = '#69db7c' }
     return q === i ? ch : '.';
   }).join(''));
   const p = new Pix(w + 2, h + 2);
-  for (let i = 0; i < total; i += 1) p.put(1, 1, quarter(i), i < found ? pal : hidden, false);
-  p.put(1, 1, outlined(MAP_SCROLL).map((r) => r.replace(/[^K]/g, '.')).slice(1, -1).map((r) => r.slice(1, -1)), {}, false);
-  const ring = new Pix(w + 2, h + 2).put(1, 1, MAP_SCROLL.map((r) => r.replace(/[^.]/g, 'x')), { x: 'none' });
-  for (const [k, c] of ring.cells) if (c === OUT && !p.cells.has(k)) p.cells.set(k, OUT);
+  const edges = { map: EDGE.map, dark: ['#2a2036', '#1e1828'] };
+  const flat = (P) => Object.fromEntries(Object.entries(P).map(([k, v]) => [k, v[0]]));
+  for (let i = 0; i < total; i += 1) p.paint(1, 1, quarter(i), i < found ? pal : dark, edges);
+  // the edges are only round the outside: put each quarter's fill back over its neighbours' edges
+  for (let i = 0; i < total; i += 1) p.put(1, 1, quarter(i), flat(i < found ? pal : dark), false);
+  // a fold line where two found quarters meet, so the pieces read as pieces of one map
+  const has = (x, y) => { const q = (y >= h / 2 ? 2 : 0) + (x >= w / 2 ? 1 : 0); return q < total && q < found; };
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const ch = MAP_SCROLL[y][x];
+      if (!'Pp'.includes(ch) || !has(x, y)) continue;
+      const fold = (x === w / 2 - 1 && has(x + 1, y)) || (y === h / 2 - 1 && has(x, y + 1));
+      if (fold) p.cells.set(`${x + 1},${y + 1}`, '#e4cc98');
+    }
+  }
   return svgOf(w + 2, h + 2, scale, 'map-pieces-svg', p.rects());
 }
 

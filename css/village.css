@@ -62,7 +62,8 @@
 
 /* the treasure chest on the south plaza */
 .v-chest { position: absolute; transform: translate(-50%, -100%); padding: 0; border: 0; background: none; cursor: pointer; }
-.v-chest svg { display: block; width: 20px; height: 13px; }
+/* at its own size: 20 wide, a little taller open (the lid stands up) and for the gold one (its feet) */
+.v-chest svg { display: block; width: auto; height: auto; }
 .v-chest.ready svg { animation: v-hop 0.5s steps(2, end) infinite; filter: drop-shadow(0 0 2px #ffe066); }
 
 /* the buddy: feet at (left, top) */
