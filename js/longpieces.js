@@ -7,16 +7,20 @@
 // and levels: { easy, medium, hard }, only the ones written so far. A level is a list of
 // sections, played in order: { name (shown over its first bar), joined (true when the section
 // carries on the part before it with a new speed or key: no name of its own, only its speed,
-// and not counted as a part; never the first section), meter ('4/4' or '6/8'; left out when it
-// is 3/4), key ('C', 'Dm', 'Fm', 'Ddor': its key signature), bpm (quarter notes a minute; in
-// 6/8 dotted quarters), bpmTo and rampBars (when the speed slides: from bpm to bpmTo a bar at a
-// time, over the first rampBars bars, or over the whole section without rampBars), speeds
-// (when the speed moves bar by bar, slowing for a moment and picking up again: one speed for
-// every bar, the first being bpm), marks (words over a bar, by its index in the section from
-// 0: { 0: 'with pedal' }), lhClef (the left hand's clef from a bar on, by its index in the
-// section: { 4: 'treble', 7: 'bass' }; it starts every section in the bass clef), rh, lh (one
-// string per bar), chords (one chord name per bar, shown above it: 'Gm/D', 'Cm6', 'A7',
-// 'Gsus4') }. A section's key and bars can differ between levels; the sections are the same.
+// and not counted as a part; never the first section), free (true when the section is played
+// freely: its speeds still set how it plays, but its printed tempo has no metronome number),
+// meter ('4/4' or '6/8'; left out when it is 3/4), key ('C', 'Dm', 'Fm', 'Ddor': its key
+// signature), bpm (quarter notes a minute; in 6/8 dotted quarters), bpmTo and rampBars (when
+// the speed slides: from bpm to bpmTo a bar at a time, over the first rampBars bars, or over
+// the whole section without rampBars), perLine (at most this many bars on a line, 1 to 4, for
+// busy bars), speeds (when the speed moves bar by bar, slowing for a moment and picking up
+// again: one speed for every bar, the first being bpm), marks (words over a bar, by its index
+// in the section from 0: { 0: 'with pedal' }), tempos (tempo words for a bar, printed in the
+// tempo row before it: { 6: 'rit.' }; on bar 0 only in a joined section, where they join its
+// speed), lhClef (the left hand's clef from a bar on, by its index in the section: { 4:
+// 'treble', 7: 'bass' }; it starts every section in the bass clef), rh, lh (one string per
+// bar), chords (one chord name per bar, shown above it: 'Gm/D', 'Cm6', 'A7', 'Gsus4'; '' for
+// none) }. A section's key and bars can differ between levels; the sections are the same.
 //
 // The bars are in the same ABC notation as arrangements.js (read by arrange.js): L:1/8 (an
 // eighth note is 1: six to a bar in 3/4 and 6/8, eight in 4/4), notes 'c' (C5), 'C' (C4),

@@ -98,7 +98,10 @@ for (const [id, p] of Object.entries(LONG_PIECES)) {
         assert.ok(['3/4', '4/4', '6/8'].includes(sectionMeter(s)), `${level} ${s.name}: meter ${s.meter}`);
         if (s.bpmTo != null) assert.ok(s.bpmTo >= 40 && s.bpmTo <= 200, `${level} ${s.name}: speed to ${s.bpmTo}`);
         for (const [b, words] of Object.entries(s.marks || {})) assert.ok(Number(b) < s.rh.length && words && !/["—]/.test(words), `${level} ${s.name}: words "${words}" over bar ${b}`);
-        for (const c of s.chords) assert.match(c, /^[A-G][#b]?(m|dim|aug|sus)?\d*(\/[A-G][#b]?)?$/, `${level} ${s.name}: chord ${c}`);
+        for (const c of s.chords) assert.match(c, /^([A-G][#b]?(m|dim|aug|sus)?\d*(\/[A-G][#b]?)?)?$/, `${level} ${s.name}: chord ${c}`);
+        for (const [b, words] of Object.entries(s.tempos || {})) assert.ok(Number(b) < s.rh.length && (Number(b) > 0 || s.joined) && words && !/["—%\n]/.test(words), `${level} ${s.name}: tempo words "${words}" on bar ${b}`);
+        assert.ok(s.free === undefined || s.free === true, `${level} ${s.name}: free is true or left out`);
+        assert.ok(s.perLine === undefined || [1, 2, 3, 4].includes(s.perLine), `${level} ${s.name}: perLine ${s.perLine}`);
         for (const hand of ['rh', 'lh']) {
           s[hand].forEach((text, b) => {
             const where = `${level} ${s.name} ${hand} bar ${b + 1} "${text}"`;
@@ -122,14 +125,22 @@ for (const [id, p] of Object.entries(LONG_PIECES)) {
       assert.deepEqual([barsIn('R'), barsIn('L')], [bars, bars], `${level}: every bar in both hands`);
       assert.equal(abc.split('|]').length - 1, 2, `${level}: the final bar line in each hand, once`);
       assert.ok(abc.trimEnd().endsWith('|]'));
-      assert.equal((abc.match(/\[Q:"/g) || []).length, longParts(sections).length, `${level}: each part's name and speed`);
-      assert.equal((abc.match(/\[Q:/g) || []).length, sections.length, `${level}: each section's speed`);
+      // each part's name (and speed, unless it is free); a joined section's speed (and its first
+      // bar's tempo words); every other bar's tempo words
+      const field = (s) => {
+        const tempo = `${sectionMeter(s) === '6/8' ? '3/8' : '1/4'}=${s.bpm}`;
+        const words = s.joined ? s.tempos?.[0] : s.name;
+        if (s.free) return words ? `[Q:"${words}"]` : '';
+        return words ? `[Q:"${words}" ${tempo}]` : `[Q:${tempo}]`;
+      };
+      const barWords = sections.reduce((n, s) => n + Object.keys(s.tempos || {}).filter((b) => Number(b) > 0).length, 0);
+      assert.equal((abc.match(/\[Q:"/g) || []).length, sections.map(field).filter((f) => f.startsWith('[Q:"')).length + barWords, `${level}: each part's name and speed`);
+      assert.equal((abc.match(/\[Q:/g) || []).length, sections.map(field).filter(Boolean).length + barWords, `${level}: each section's speed`);
       assert.match(abc, new RegExp(`^M:${sectionMeter(sections[0])}$`, 'm'), `${level}: the first part's meter`);
       sections.slice(1).forEach((s, k) => {
         const meter = sectionMeter(s) === sectionMeter(sections[k]) ? '' : `[M:${sectionMeter(s)}] `;
-        const tempo = `${sectionMeter(s) === '6/8' ? '3/8' : '1/4'}=${s.bpm}`;
-        const q = s.joined ? `[Q:${tempo}]` : `[Q:"${s.name}" ${tempo}]`;
-        assert.ok(abc.includes(`[K:${s.key}] ${meter}${q}`), `${level}: ${s.name} starts with its key, meter (when it changes) and speed`);
+        const q = field(s);
+        assert.ok(abc.includes(`[K:${s.key}] ${meter}${q ? `${q} ` : ''}`), `${level}: ${s.name} starts with its key, meter (when it changes) and speed`);
       });
       const changes = sections.filter((s, k) => k && sectionMeter(s) !== sectionMeter(sections[k - 1])).length;
       assert.equal((abc.match(/\[M:/g) || []).length, 2 * changes, `${level}: each meter change in both hands`);
@@ -640,6 +651,53 @@ test('the left hand\'s clef: bass at each section\'s start, changed from a bar o
   const plain = sections.map(({ lhClef, ...s }) => s);
   assert.deepEqual(longAbc('x', 'hard', { perLine: 2 }, sections).split('\n').filter((l) => !l.startsWith('[V:L]')), longAbc('x', 'hard', { perLine: 2 }, plain).split('\n').filter((l) => !l.startsWith('[V:L]')));
   assert.deepEqual(longTimeline('x', 'hard', sections), longTimeline('x', 'hard', plain));
+});
+
+test('tempo words: [Q:"rit."] before their bar, in a joined section\'s first bar with its speed; no change to playing', () => {
+  const sections = [
+    { name: 'One', key: 'C', bpm: 100, marks: { 3: 'softly' }, tempos: { 2: 'rit.', 3: 'a tempo' }, rh: ['c6', 'd6', 'e6', 'f6'], lh: Array(4).fill('C,6'), chords: ['C', 'G', 'C', 'F'] },
+    { name: 'One', joined: true, key: 'C', bpm: 112, tempos: { 0: 'in time' }, rh: ['g6'], lh: ['C,6'], chords: ['C'] },
+  ];
+  const abc = longAbc('x', 'hard', { perLine: 2 }, sections);
+  assert.ok(abc.includes('[V:R] [Q:"One" 1/4=100] "C"c6 | "G"d6 |\n'), abc);
+  assert.ok(abc.includes('[V:R] [Q:"rit."] "C"e6 | [Q:"a tempo"] "^softly""F"f6 |\n'), 'at a line start and mid-line, before the words and the chord name');
+  assert.ok(abc.includes('[V:R] [K:C] [Q:"in time" 1/4=112] "C"g6 |]\n'), 'joined: with its speed');
+  assert.ok(!abc.split('\n').some((l) => l.startsWith('[V:L]') && l.includes('[Q:')), 'in the right hand only');
+  const plain = sections.map(({ tempos, ...x }) => x);
+  assert.deepEqual(longTimeline('x', 'hard', sections), longTimeline('x', 'hard', plain));
+});
+
+test('a free section: its name with no metronome number, its speeds still playing', () => {
+  const dock = { name: 'The dock', free: true, key: 'C', bpm: 141, speeds: [141, 70], rh: ['c6', 'd6'], lh: ['C,6', 'C,6'], chords: ['C', 'G'] };
+  const abc = longAbc('x', 'hard', {}, [dock]);
+  assert.ok(abc.includes('[V:R] [Q:"The dock"] "C"c6 | "G"d6 |]'), abc);
+  assert.ok(!abc.includes('141'));
+  const t = longTimeline('x', 'hard', [dock]);
+  [0, 6 / 141 * 60 / 2, 6 / 141 * 60 / 2 + 6 / 70 * 60 / 2].forEach((x, k) => close(t.bars[k], x, `bar ${k}`));
+  // joined and free: no tempo field at all, or only its words
+  const on = { ...dock, name: 'The dock', joined: true, free: true, bpm: 90, speeds: undefined };
+  const two = longAbc('x', 'hard', {}, [{ ...dock, free: undefined }, on]);
+  assert.ok(two.includes('[V:R] [Q:"The dock" 1/4=141] "C"c6 | "G"d6 |\n'));
+  assert.ok(two.includes('[V:R] [K:C] "C"c6 | "G"d6 |]'), two);
+  assert.ok(longAbc('x', 'hard', {}, [dock, { ...on, tempos: { 0: 'freely' } }]).includes('[V:R] [K:C] [Q:"freely"] "C"c6'));
+});
+
+test('a section\'s own perLine: at most that many bars on its lines, the others as before', () => {
+  const part = (name, n, o = {}) => ({ name, key: 'C', bpm: 90, rh: Array(n).fill('c6'), lh: Array(n).fill('C,6'), chords: Array(n).fill('C'), ...o });
+  const abc = longAbc('x', 'hard', { perLine: 4 }, [part('A', 4), part('B', 4, { perLine: 2 }), part('C', 4, { perLine: 9 })]);
+  const right = abc.split('\n').filter((l) => l.startsWith('[V:R]')).map((l) => l.split(/\|\]|\|\||\|/).length - 1);
+  assert.deepEqual(right, [4, 2, 2, 4]);
+  const narrow = longAbc('x', 'hard', { perLine: 1 }, [part('B', 2, { perLine: 3 })]);
+  assert.equal(narrow.split('\n').filter((l) => l.startsWith('[V:R]')).length, 2, 'never more than o.perLine');
+});
+
+test('a bar whose chord name is \'\' gets none: its words still go in', () => {
+  const sections = [{ name: 'P', key: 'C', bpm: 90, marks: { 1: 'softly' }, rh: ['c6', '.d6', 'e6'], lh: Array(3).fill('C,6'), chords: ['C', '', ''] }];
+  const abc = longAbc('x', 'hard', {}, sections);
+  assert.ok(abc.includes('[V:R] [Q:"P" 1/4=90] "C"c6 | "^softly".d6 | e6 |]'), abc);
+  assert.ok(!abc.includes('""'));
+  assert.deepEqual(longLeadSheet('x', 'hard', sections)[0].bars.map((b) => b.chord), ['C', '', '']);
+  assert.deepEqual(longBars('x', 'hard', sections).map((b) => b.chord), ['C', '', '']);
 });
 
 test('which bar is playing, when the bars last different times', () => {

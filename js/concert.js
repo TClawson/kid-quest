@@ -49,8 +49,9 @@ export const isLongPiece = (id) => typeof id === 'string' && Object.hasOwn(LONG_
 export const longLevels = (id) => (isLongPiece(id) ? LEVELS.filter((l) => LONG_PIECES[id].levels?.[l]?.length) : []);
 
 /**
- * A concert piece's sections at a level: [{ name, joined?, meter?, key, bpm, bpmTo?, rampBars?,
- * speeds?, marks?, lhClef?, rh, lh, chords }] (see longpieces.js), or null.
+ * A concert piece's sections at a level: [{ name, joined?, free?, meter?, key, bpm, bpmTo?,
+ * rampBars?, speeds?, marks?, tempos?, lhClef?, perLine?, rh, lh, chords }] (see
+ * longpieces.js), or null.
  */
 export const longSections = (id, level) => (longLevels(id).includes(level) ? LONG_PIECES[id].levels[level] : null);
 
@@ -276,21 +277,37 @@ const noteName = (n) => `${LETTERS[n.letter]}${SIGN[n.alter]}`;
 /** A section's speed for abcjs: '1/4=132', or in 6/8 (a dotted quarter a beat) '3/8=54'. */
 const tempoOf = (s) => `${beatEighths(s) === 3 ? '3/8' : '1/4'}=${s.bpm}`;
 
+/** Text for inside an ABC quoted string: its double quotes made single. */
+const quoted = (text) => String(text).replace(/"/g, "'");
+
+/**
+ * A section's tempo field over its first bar: its name and speed ([Q:"The dock" 1/4=141]); a
+ * free section (free: true, played freely) only its name ([Q:"The dock"]); a joined section no
+ * name, but the words of its first bar if any (tempos[0]): [Q:"in time" 1/4=112] or [Q:1/4=112],
+ * and when it is free too [Q:"freely"], or nothing ('') without words.
+ */
+function tempoField(s) {
+  const words = s.joined ? s.tempos?.[0] : s.name;
+  if (s.free) return words ? `[Q:"${quoted(words)}"]` : '';
+  return words ? `[Q:"${quoted(words)}" ${tempoOf(s)}]` : `[Q:${tempoOf(s)}]`;
+}
+
 /**
  * A concert piece at a level as ABC for abcjs: one score on a grand staff in the first
  * section's meter, every section starting on a new line with its name and speed over its first
  * bar ([Q:"name" 1/4=bpm], in 6/8 3/8=bpm; a joined section, which carries on the part before
- * it, only its speed: [Q:1/4=bpm]), its key signature ([K:...], the left hand back in its bass
+ * it, only its speed: [Q:1/4=bpm]; a free one no speed: see tempoField), its key signature ([K:...], the left hand back in its bass
  * clef and showing the naturals of the key it leaves, see cancels) and, when it changes, its
  * meter ([M:6/8], in both hands); a double bar line where a part ends (a single one before a
  * joined section) and the final one at the very end; each bar's chord name above it (before
  * its first note's own marks: a staccato dot, a roll, a triplet's (3, grace notes), with the
- * section's words for that bar (marks) over them, and (o.names) the name of the right hand's
+ * section's words for that bar (marks) over them (a bar whose chord name is '' has only the
+ * words), a bar's tempo words (tempos: [Q:"rit."]) in the tempo row before it, and (o.names) the name of the right hand's
  * top note (of its first voice) under each note. The left hand is in the bass clef but where
  * its section's lhClef says otherwise: [K:key clef=treble] before the bar it changes on, and
  * again at the start of each line it lasts into (abcjs starts every line in the voice's own
  * clef). o.perLine: bars on a line (each section's last lines shared out evenly, as lineRanges
- * does). sections: as in longBars.
+ * does; a section with its own perLine has at most that many). sections: as in longBars.
  */
 export function longAbc(id, level, o = {}, sections = longSections(id, level)) {
   if (!sections) throw new Error(`no ${level} version of ${id}`);
@@ -307,7 +324,12 @@ export function longAbc(id, level, o = {}, sections = longSections(id, level)) {
       // written before it in the bar, with the section's words for the bar (if any) over it
       const e = events.find((x) => x.voice === 0);
       const words = s.marks?.[b] ? `"^${String(s.marks[b]).replace(/"/g, "'")}"` : '';
-      return (e ? `${text.slice(0, e.from)}${words}"${longChordLabel(s.chords[b])}"${text.slice(e.from)}` : text).trim();
+      // (a bar whose chord name is '' has none)
+      const chord = s.chords[b] ? `"${longChordLabel(s.chords[b])}"` : '';
+      const bar = (e ? `${text.slice(0, e.from)}${words}${chord}${text.slice(e.from)}` : text).trim();
+      // the bar's tempo words in the tempo row, before it (a joined section's first bar has them
+      // in the section's own tempo field)
+      return s.tempos?.[b] && !(b === 0 && s.joined) ? `[Q:"${quoted(s.tempos[b])}"] ${bar}` : bar;
     });
     const words = s.rh.map((text) => {
       const names = [];
@@ -323,7 +345,6 @@ export function longAbc(id, level, o = {}, sections = longSections(id, level)) {
       for (const e of events) if (e.voice > 0 && e.notes.length) names.push('*');
       return names.join(' ');
     });
-    const name = String(s.name).replace(/"/g, "'");
     const lastSection = k === sections.length - 1;
     const meter = k && sectionMeter(s) !== sectionMeter(sections[k - 1]) ? `[M:${sectionMeter(s)}] ` : '';
     // the part ends here: a double bar line, but a single one when the next section carries it on
@@ -331,10 +352,10 @@ export function longAbc(id, level, o = {}, sections = longSections(id, level)) {
     // the left hand's clef in each bar: bass from the section's start, then as lhClef says
     const clefs = [];
     s.lh.forEach((_, b) => clefs.push(s.lhClef?.[b] || clefs[b - 1] || 'bass'));
-    for (const [at, end] of lineRanges(s.rh.length, perLine)) {
+    const tempo = tempoField(s);
+    for (const [at, end] of lineRanges(s.rh.length, Math.max(1, Math.min(perLine, s.perLine || perLine)))) {
       const close = end < s.rh.length ? '|' : ends;
-      const tempo = s.joined ? `[Q:${tempoOf(s)}]` : `[Q:"${name}" ${tempoOf(s)}]`;
-      const top = at === 0 ? `${k ? `[K:${s.key}] ` : ''}${meter}${tempo} ` : '';
+      const top = at === 0 ? `${k ? `[K:${s.key}] ` : ''}${meter}${tempo ? `${tempo} ` : ''}` : '';
       const low = at === 0 && k ? `[K:${[s.key, ...cancels(sections[k - 1].key, s.key)].join(' ')} clef=${clefs[0]}] ${meter}` : '';
       // a clef other than bass at the start of a line (abcjs starts each line in bass again), and
       // a change of clef before its bar

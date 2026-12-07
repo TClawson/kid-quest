@@ -415,11 +415,12 @@ for (const piece of CONCERT) for (const [name, viewport] of [['tablet', { width:
     assert.equal(await page.getAttribute('#sheet', 'data-per'), name === 'phone' ? '2' : '4');
     const text = await page.locator('#sheet').textContent();
     for (const s of longParts(longSections(id, level))) assert.ok(text.includes(s.name), `${level}: ${s.name} is named`);
-    assert.ok(await page.locator('#sheet .abcjs-chord').count() >= bars, `${level}: a chord name on every bar`);
+    const named = longSections(id, level).reduce((sum, s) => sum + s.chords.filter(Boolean).length, 0);
+    assert.ok(await page.locator('#sheet .abcjs-chord').count() >= named, `${level}: a chord name on every bar that has one`);
     // abcjs counts the bars on through key and meter changes: each part's first bar has its chord
     let n = 0;
     for (const s of longSections(id, level)) {
-      assert.ok((await page.locator(`#sheet .abcjs-chord.abcjs-mm${n}`).allTextContents()).includes(longChordLabel(s.chords[0])), `${level}: ${s.name} starts at bar ${n}`);
+      if (s.chords[0]) assert.ok((await page.locator(`#sheet .abcjs-chord.abcjs-mm${n}`).allTextContents()).includes(longChordLabel(s.chords[0])), `${level}: ${s.name} starts at bar ${n}`);
       n += s.rh.length;
     }
     if (name === 'tablet' && level !== top) await page.screenshot({ path: `${out}/8-concert-${tag}-${level}-${name}.png`, fullPage: true });
