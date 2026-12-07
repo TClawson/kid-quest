@@ -66,11 +66,47 @@ test('a pose stays in whole pixels', () => {
   assert.deepEqual(render(rig, pose, 0), render(rig, pose, 0));
 });
 
+// a tail trails on the left: its last column is where it meets the body
+const joinColumn = (t) => t.c[0].reduce((last, _, u) => (t.c.some((r) => r[u]) ? u : last), -1);
+
+test('every tail trails on the left, behind the buddy (the drawing faces right)', () => {
+  const tailed = SPECIES.filter((species) => buildRig({ species, outfit: {} }).tail);
+  assert.deepEqual(tailed, ['fox', 'cat', 'puppy', 'dino', 'arcticfox']);
+  for (const species of tailed) {
+    const t = buildRig({ species, outfit: {} }, { background: false }).tail;
+    t.c.forEach((r, v) => r.forEach((col, u) => { if (col) assert.ok(t.x + u < 12, `${species}: tail pixel at ${t.x + u},${t.y + v} is right of the middle`); }));
+  }
+});
+
+test('every buddy stays in one piece as its tail wags', () => {
+  // pieces of drawn pixels, touching sideways or corner to corner
+  const pieces = (buf) => {
+    const seen = new Set(); let n = 0;
+    buf.forEach((c, i) => {
+      if (!c || seen.has(i)) return;
+      n += 1; const todo = [i]; seen.add(i);
+      while (todo.length) {
+        const j = todo.pop(); const x = j % 24; const y = (j / 24) | 0;
+        for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+          const X = x + dx; const Y = y + dy; const k = Y * 24 + X;
+          if (X >= 0 && Y >= 0 && X < 24 && Y < 24 && buf[k] && !seen.has(k)) { seen.add(k); todo.push(k); }
+        }
+      }
+    });
+    return n;
+  };
+  for (const species of SPECIES) {
+    const rig = buildRig({ species, outfit: {} }, { background: false });
+    const p0 = new Brain(1).pose(0.5, 1 / 12);
+    for (const rot of [-70, -40, -20, 0, 20, 40, 70]) assert.equal(pieces(render(rig, { ...p0, fx: [], tail: { rot } })), 1, `${species}, tail turned ${rot}`);
+  }
+});
+
 test('the dino tail stays joined to its body as it wags', () => {
   const rig = buildRig({ species: 'dino', outfit: {} }, { background: false });
   const t = rig.tail;
-  // the tail's first column, where it meets the body, never moves
-  const u0 = t.c[0].findIndex((_, u) => t.c.some((r) => r[u]));
+  // the column where the tail meets the body never moves
+  const u0 = joinColumn(t);
   const join = (buf) => t.c.map((_, v) => buf[(t.y + v) * 24 + t.x + u0]);
   const b = new Brain(5);
   const rest = join(render(rig, { ...b.pose(0, 1 / 12), tail: { rot: 0 }, fx: [] }));
@@ -80,15 +116,17 @@ test('the dino tail stays joined to its body as it wags', () => {
   }
 });
 
-test('the arctic fox tail stays joined to its body as it wags', () => {
-  const rig = buildRig({ species: 'arcticfox', outfit: {} }, { background: false });
-  const t = rig.tail;
-  assert.equal(t.bend, true, 'the bushy tail bends instead of turning');
-  const u0 = t.c[0].findIndex((_, u) => t.c.some((r) => r[u]));
-  const join = (buf) => t.c.map((_, v) => buf[(t.y + v) * 24 + t.x + u0]);
-  const b = new Brain(5);
-  const rest = join(render(rig, { ...b.pose(0, 1 / 12), tail: { rot: 0 }, fx: [] }));
-  for (const rot of [-70, -40, -20, 20, 40, 70]) {
-    assert.deepEqual(join(render(rig, { ...b.pose(0, 1 / 12), tail: { rot }, fx: [] })), rest, `tail turned ${rot}: comes loose`);
+test('the foxes’ tails stay joined to their bodies as they wag', () => {
+  for (const species of ['arcticfox', 'fox']) {
+    const rig = buildRig({ species, outfit: {} }, { background: false });
+    const t = rig.tail;
+    assert.equal(t.bend, true, `the ${species}'s bushy tail bends instead of turning`);
+    const u0 = joinColumn(t);
+    const join = (buf) => t.c.map((_, v) => buf[(t.y + v) * 24 + t.x + u0]);
+    const b = new Brain(5);
+    const rest = join(render(rig, { ...b.pose(0, 1 / 12), tail: { rot: 0 }, fx: [] }));
+    for (const rot of [-70, -40, -20, 20, 40, 70]) {
+      assert.deepEqual(join(render(rig, { ...b.pose(0, 1 / 12), tail: { rot }, fx: [] })), rest, `${species} tail turned ${rot}: comes loose`);
+    }
   }
 });
