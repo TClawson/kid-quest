@@ -32,6 +32,8 @@ const TOWER = { top: 46, foot: 123 };
 const towerHw = (y) => 8.5 + ((y - TOWER.top) / (TOWER.foot - TOWER.top)) * 4.5;
 const band = (y) => (y >= 60 && y < 74) || (y >= 92 && y < 106);
 const LANTERN = { top: 26, bottom: 42, hw: 6, cy: 34 };
+/** The lamp's middle on the lighthouse's canvas (linger.js sweeps the lasting beam from here). */
+export const LAMP_AT = { x: CX, y: LANTERN.cy };
 const DOME = { top: 16, base: 26, hw: 8.5 };
 // the skerry: its top edge and where the sea meets it
 const rockU = (x) => (x + 0.5 - CX) / 46;
@@ -202,8 +204,13 @@ export function startLighthouse(canvas, host, se = null) {
     last = f;
     const t = now / 1000;
     const since = now - Number(host?.dataset.wake || -1e9);
-    const show = !!host?.closest?.('.village')?.classList.contains('show-on');
-    const awake = show || (since > -100 && since < 5200);
+    const village = host?.closest?.('.village');
+    const show = !!village?.classList.contains('show-on');
+    // after the show the lamp stays lit while its lasting beam goes round (linger.js draws the beam)
+    const lasting = !show && !!village?.classList.contains('linger-on');
+    const woke = since > -100 && since < 5200;
+    const awake = show || woke;
+    const lit = awake || lasting;
     ctx.clearRect(0, 0, W, H);
     ctx.putImageData(A, 0, 0);
 
@@ -216,7 +223,7 @@ export function startLighthouse(canvas, host, se = null) {
     }
 
     // the lamp: its glass glows and the beam goes round
-    if (awake) {
+    if (lit) {
       const turn = t * 2.3;
       const side = Math.cos(turn); // -1 .. 1: where the beam points, left to right
       const flash = Math.abs(side) < 0.22; // straight at us (or away)
@@ -228,7 +235,7 @@ export function startLighthouse(canvas, host, se = null) {
       }
       // the beam: a wedge of light out to one side, long when it points sideways (the show draws
       // its own, right across the bay)
-      const len = show ? 0 : Math.abs(side) * 54;
+      const len = show || lasting ? 0 : Math.abs(side) * 54;
       const dir = side > 0 ? 1 : -1;
       for (let i = 7; i < len; i += 1) {
         const hw = 1.5 + i * 0.16;
@@ -236,7 +243,7 @@ export function startLighthouse(canvas, host, se = null) {
         ctx.fillStyle = `rgba(255, 240, 170, ${a.toFixed(3)})`;
         ctx.fillRect(CX + dir * i - (dir < 0 ? 1 : 0), Math.round(LANTERN.cy - hw), 1, Math.round(hw * 2));
       }
-      if (flash && toUs && !show) {
+      if (flash && toUs && !show && !lasting) {
         // a star of light when it swings past
         ctx.fillStyle = 'rgba(255, 250, 210, 0.85)';
         ctx.fillRect(CX - 10, LANTERN.cy, 20, 1); ctx.fillRect(CX, LANTERN.cy - 9, 1, 18);
