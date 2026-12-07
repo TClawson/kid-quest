@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readAbcBar, arrangementNotes, arrangementAbc, hasLevel, LEVELS } from '../js/arrange.js';
 import { ARRANGEMENTS } from '../js/arrangements.js';
-import { SONGBOOK, signature, songById, SWING_MARK } from '../js/sheetmusic.js';
+import { SONGBOOK, signature, songById, SWING_MARK, songAbc, meterOf } from '../js/sheetmusic.js';
+import { SONGS, songTempo } from '../js/songs.js';
+import { printAbc } from '../js/printsheets.js';
 import { swingAt, stepChords } from '../js/music.js';
 import { checkArrangement, easyDensity } from './helpers/arrangement-check.mjs';
 
@@ -119,4 +121,39 @@ test('swing: every second eighth comes late, and the beats stay put', () => {
   // a note keeps its place between its neighbours, and a bar keeps its length
   for (let x = 0; x < 8; x += 0.25) assert.ok(swingAt(x + 0.25, 0.28) > swingAt(x, 0.28));
   close(swingAt(8, 0.28), 8);
+});
+
+test('Alaskan Fjord: the concert piece\'s sixteen-bar tune in 4/4 at 112, the triplet bar in quarters, home on a long D', () => {
+  const song = SONGS['bg-fjord'];
+  assert.deepEqual([song.name, song.key, song.bpm, song.beat, song.meter, song.lead.length], ['Alaskan Fjord', 'D', 112, undefined, undefined, 16]);
+  assert.deepEqual(meterOf(song), { steps: 8, meter: '4/4', beat: 2, middle: 4 });
+  assert.deepEqual(songTempo(song), { unit: '1/4', bpm: 112 });
+  assert.deepEqual(song.chords, ['D', 'Bm', 'Em', 'A', 'F#m', 'A', 'C', 'Bm', 'G', 'Em', 'C', 'A', 'D', 'Bm', 'C', 'D']);
+  const abc = songAbc('bg-fjord', { hands: 'melody', perLine: 4 });
+  assert.match(abc, /^M:4\/4$/m);
+  assert.match(abc, /^K:D$/m);
+  const bars = abc.split('\n').slice(4).join(' ').split('|').map((b) => b.trim());
+  // the tune's first two bars, the borrowed C in bar 7, the long B of bar 8
+  assert.deepEqual(bars.slice(0, 2), ['"D"f3 c\' d\'2 a2', '"Bm"d2 f2 b4']);
+  assert.equal(bars[6], '"C"B=c d2 =c\'b g2');
+  assert.equal(bars[7], '"Bm"a2 b6');
+  // the triplet bar (12) in quarter notes on the easy sheet, and the tune again an octave down from bar 13
+  assert.equal(bars[11], '"A"g2 e2 c2 AE');
+  assert.equal(bars[12], '"D"F3 c d2 A2');
+  // on paper a seventeenth bar brings it home on a long D; the game's sixteen go round
+  assert.deepEqual(song.ending, { lead: 'D5 - - - - - - -', chord: 'D' });
+  assert.equal(songById('bg-fjord').lead.length, 17);
+  assert.equal(bars[16], '!fermata!"D"d8');
+  assert.match(printAbc({ id: 'bg-fjord', level: 'easy', name: 'Alaskan Fjord', kind: 'map' }), /^Q:1\/4=112$/m);
+  // the piano versions: sixteen bars and the closing one, in 4/4, both checked against the tune
+  for (const level of ['medium', 'hard']) {
+    assert.equal(ARRANGEMENTS['bg-fjord'][level].rh.length, 17, level);
+    assert.equal(ARRANGEMENTS['bg-fjord'][level].lh.length, 17, level);
+    assert.equal(Math.max(...arrangementNotes('bg-fjord', level).map((n) => n.start + n.len)), 17 * 8, `${level}: seventeen bars of eight eighths`);
+    const page = arrangementAbc('bg-fjord', level, { perLine: 4 });
+    assert.match(page, /^M:4\/4$/m);
+    assert.match(page, /!fermata!(!arpeggio!)?"D"\[DFAd?\]8 \|\]/, `${level}: the long D chord at the end`);
+    assert.deepEqual(checkArrangement('bg-fjord', level, ARRANGEMENTS['bg-fjord'][level], easyDensity('bg-fjord')).errors, [], level);
+    assert.match(printAbc({ id: 'bg-fjord', level, name: 'Alaskan Fjord', kind: 'map' }), /^Q:1\/4=112$/m);
+  }
 });

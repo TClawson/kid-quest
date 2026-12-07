@@ -301,38 +301,40 @@ export const ARRANGEMENTS = {
       ],
     },
   },
-  // Northern Lights, D major (the dance from the concert piece "Alaskan Fjord/Northern Lights")
+  // Alaskan Fjord, D major: the sixteen-bar tune of the concert piece "Alaskan Fjord/Northern
+  // Lights" (its "Setting out"), with the triplet bar (12) in quarter notes. Hard has the snow
+  // over the tune as a first voice, and its left hand leaves the C# of bar 12 to the right hand.
   'bg-fjord': {
     medium: {
       rh: [
-        '!mf! [Af]2 c\' d\'af', '[Bd]3 [db]3', '[eg]2 g [gb]2 d\'', '[eac\']6',
-        '[FA]2 A fed', '[ca]3 [Ac]2 c', 'B=cd =c\'bg', 'a[Fd]2- [Fd]3',
-        '!mp! .d.a.f .ez.f', '.gz.f .g.b.e', '.f.c\'.a .gz.a', '.g.d\'.b .az.b',
-        '.d.a.f .ez.f', '.e.b.g .fz.g', '.f.c\'.a .gz.a', '.bz.a .b.d\'.g',
-        '!fermata![FAd]6',
+        '!mp![df]3c\' [fd\']2 [fa]2', 'x4 z f\'d\'a & [Bd]2 [df]2 [fb]4', '[eg]3g [gb]2 [bd\']2', '[ac\']3[gb] [fa][df][ce][Bd]',
+        '!mf!A3A fe d2', 'a4 c2 c2', 'B=c d2 =c\'b g2', 'a2 b6',
+        '!p!GBdb aged', 'x4 z e\'d\'a & [Ge]2 [Bg]2 [gb]4', '=c\'b [eg]2 ag [=ce]2', 'g2 e2 c2 AE',
+        '!mf![A,DF]3c [FAd]2 [DFA]2', '[B,D]2 [DF]2 [DFB]4', 'B,=C D2 [EG=c]B [EG]2', 'x4 !arpeggio![ad\']4 & [DFA]2 D6',
+        '!fermata![DFA]8',
       ],
       lh: [
-        'D,F,A, DA,F,', 'B,,D,F, B,F,D,', 'E,G,B, EB,G,', 'A,,C,E, A,E,C,',
-        'F,,A,,C, F,C,A,,', 'A,,C,E, A,E,C,', '=C,E,G, =CG,E,', 'D,F,A, [F,A,D]3',
-        'D,2 .[F,A,] A,,2 .[F,A,]', 'E,2 .[G,B,] B,,2 .[G,B,]', 'F,2 .[A,C] C,2 .[A,C]', 'G,2 .[B,D] D,2 .[B,D]',
-        'D,2 .[F,A,] A,,2 .[F,A,]', 'E,2 .[G,B,] B,,2 .[G,B,]', 'F,2 .[A,C] C,2 .[A,C]', 'G,2 .[B,D] D,2 .[B,D]',
-        '!fermata![D,A,]6',
+        'D,,2 [A,,D,F,]2 [D,F,A,]2 F,2', 'B,,2 [B,,D,F,]2 [F,B,]2 [B,,F,]2', 'E,,2 [B,,E,G,]2 [G,B,]2 [B,,E,]2', 'A,,2 [C,A,]2 [E,A,]2 [C,A,]2',
+        'F,,C,F,C, F,,C,F,C,', 'A,,E,A,E, A,,E,A,E,', '=C,G,=CG, =C,G,=CG,', 'B,,F,B,F, B,z z2',
+        'G,,4 [D,B,]4', 'E,,4 [B,,G,]4', '=C,4 [G,E]4', 'A,,4 [G,C]4',
+        'D,E,F,E, A,,E,F,C,', 'B,,C,D,C, F,,C,D,B,,', '=C,D,E,D, G,,D,E,C,', 'D,A,F,E, !arpeggio![D,,A,,D,]4',
+        '!fermata![D,A,]8',
       ],
     },
     hard: {
       rh: [
-        '!mf! [Af]2 c\' d\'af', '[FBd]3 [dfb]3', '[Beg]2 g [egb]2 d\'', '[eac\']6',
-        '[FA]2 A fed', '[cea]3 [EAc]2 c', 'B=cd [e=c\']bg', 'a[FAd]2- [FAd]3',
-        '!mp! .[Fd].a.f .ez.f', '.[Bg]z.f .g.b.e', '.[Af].c\'.a .gz.a', '.[Bg].d\'.b .az.b',
-        '.[Fd].a.f .ez.f', '.[Ge].b.g .fz.g', '.[Af].c\'.a .gz.a', '.[db]z.a .b.d\'.g',
-        '!fermata![DFAd]6',
+        '!mp![df]3c\' [fd\']2 [fa]2', 'x4 z f\'d\'a & [Bd]2 [df]2 [fb]4', 'z e\'b x x4 & [eg]3g [gb]2 [bd\']2', 'c\'8 & a3[gb] [fa][df][ce][Bd]',
+        '!mf![A,A]3[A,A] [Ff][Ee] [Dd]2', 'z [bd\'][c\'e\'] x x4 & [Aa]4 [Cc]2 [Cc]2', '[B,B][=C=c] [Dd]2 [=c=c\'][Bb] [Gg]2', 'x2 z [d\'f\'] [c\'e\'][fa] z [df] & [Aa]2 [Bb]6',
+        '!p!GBdb aged', 'x4 z e\'d\'a & [Ge]2 [Bg]2 [gb]4', '=c\'b [eg]2 ag [=ce]2', '[Bg]2 [Ae]2 [Ec]2 [CA]E',
+        '!mf![A,DF]3c [FAd]2 [DFA]2', 'x4 z [bd\'][gb][fa] & [B,D]2 [DF]2 [DFB]4', 'B,=C D2 [EG=c]B [EG]2', 'x4 !arpeggio![ad\']4 & [DFA]2 D6',
+        '!fermata!!arpeggio![DFAd]8',
       ],
       lh: [
-        'D,,A,,F, A,F,A,,', 'B,,,F,,D, F,D,F,,', 'E,,B,,G, B,G,B,,', 'A,,,E,,A,, C,E,A,',
-        'F,,C,F, A,F,C,', 'A,,E,A, CA,E,', '=C,,G,,E, G,E,G,,', 'D,,A,,F, [A,D]3',
-        'D,,2 .[F,A,D] A,,2 .[F,A,D]', 'E,,2 .[G,B,E] B,,2 .[G,B,E]', 'F,,2 .[F,A,C] C,2 .[F,A,C]', 'G,,2 .[G,B,D] D,2 .[G,B,D]',
-        'D,,2 .[F,A,D] A,,2 .[F,A,D]', 'E,,2 .[G,B,E] B,,2 .[G,B,E]', 'F,,2 .[F,A,C] C,2 .[F,A,C]', 'G,,2 .[G,B,D] D,2 .[G,B,D]',
-        '!fermata![D,,A,,D,]6',
+        '[D,,D,]2 [A,,D,F,]2 [D,F,A,]2 F,2', 'B,,2 [B,,D,F,]2 [F,B,]2 [B,,F,]2', 'E,,2 [B,,E,G,]2 [G,B,]2 [B,,E,]2', 'A,,2 [C,A,]2 [E,A,]2 [C,A,]2',
+        'F,,C,F,C, F,A,F,C,', 'A,,E,A,E, C,E,A,E,', '=C,,G,,=C,E, G,E,C,G,,', 'B,,F,B,D B,z z2',
+        'G,,4 [D,B,]4', 'E,,4 [B,,G,]4', '=C,4 [G,E]4', 'A,,4 [E,G,]4',
+        '[D,,D,]E,F,E, [A,,F,]E,F,C,', '[B,,,B,,]C,D,C, [F,,D,]C,D,B,,', '[=C,,=C,]D,E,D, [G,,E,]D,E,C,', '[D,,D,]A,F,E, !arpeggio![D,,A,,D,]4',
+        '!fermata![D,,A,,D,]8',
       ],
     },
   },
