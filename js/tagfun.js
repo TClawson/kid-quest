@@ -21,7 +21,8 @@
 //   sneaky (fox, panda): hides behind things when running away; when IT, creeps up, then pounces
 //   speedy (puppy, bear, dino): faster than anyone, but runs out of puff and has to rest
 //   dodger (cat, turtle, arctic fox): side-steps at the last moment, then needs 3 seconds before the next one
-import { clamp } from './pixelkit.js';
+import { clamp, lostCanvas } from './pixelkit.js';
+import { drawPool, powerCells } from './propart.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -156,19 +157,18 @@ export function waveAt(t) {
 }
 
 // ---------- little pictures ----------
-const ART = {
-  mushroom: { rows: ['..RRR..', '.RWRRR.', 'RRRRWRR', 'RWRRRRR', 'KKSSSKK', '..SSS..', '..SsS..'], pal: { R: '#e03131', W: '#ffffff', S: '#fff4df', s: '#e8cfb4', K: '#1b1430' } },
-  snow: { rows: ['...W...', '.W.B.W.', '..BWB..', 'WBWWWBW', '..BWB..', '.W.B.W.', '...W...'], pal: { W: '#ffffff', B: '#74c0fc' } },
-  bush: { rows: ['..GLG...', '.GLLGG..', 'GLLGGDG.', 'GGGGDGG*', '.GDGGDG.', '..DDDD..'], pal: { G: '#2f9e44', L: '#69db7c', D: '#1b5e20', '*': '#fff3bf' } },
-};
-function cells(ctx, art, x, y) {
-  art.rows.forEach((row, j) => {
-    for (let i = 0; i < row.length; i += 1) {
-      const c = art.pal[row[i]];
-      if (!c) continue;
-      ctx.fillStyle = c; ctx.fillRect(x + i, y + j, 1, 1);
-    }
-  });
+// The power-ups' pictures are in propart.js (mushroom and snowflake 9 x 9, bush 10 x 8, each with
+// a firm edge); each is made into a canvas once.
+const powerPics = new Map();
+function powerPic(kind) {
+  const old = powerPics.get(kind);
+  if (old && !lostCanvas(old)) return old;
+  const rows = powerCells(kind);
+  const c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length;
+  const x = c.getContext('2d');
+  rows.forEach((row, j) => row.forEach((col, i) => { if (col) { x.fillStyle = col; x.fillRect(i, j, 1, 1); } }));
+  powerPics.set(kind, c);
+  return c;
 }
 function ellipse(ctx, cx, cy, rx, ry, color) {
   ctx.fillStyle = color;
@@ -461,10 +461,9 @@ export class TagFun {
     for (const f of this.feats) {
       const x = Math.round(f.x); const y = Math.round(f.y);
       if (f.kind === 'mud') {
-        ellipse(ctx, x, y, f.rx, f.ry, '#5c3d22'); ellipse(ctx, x, y, f.rx - 1, f.ry - 1, '#7a5230');
-        ctx.fillStyle = '#9c6b40'; ctx.fillRect(x - 5, y - 2, 3, 1); ctx.fillRect(x + 4, y + 1, 2, 1);
+        drawPool(ctx, 'mud', x, y + 0.5, f.rx, f.ry);
       } else if (f.kind === 'pond') {
-        ellipse(ctx, x, y, f.rx, f.ry, '#2679c9'); ellipse(ctx, x, y, f.rx - 1, f.ry - 1, '#3d9be9');
+        drawPool(ctx, 'pond', x, y + 0.5, f.rx, f.ry);
         ctx.fillStyle = '#a5d8ff'; const s = Math.floor(t * 2) % 2; ctx.fillRect(x - 12 + s, y - 4, 3, 1); ctx.fillRect(x + 10 - s, y + 4, 3, 1);
       } else if (f.kind === 'pad') {
         ellipse(ctx, x, y, 3.5, 2.2, '#2b8a3e'); ellipse(ctx, x, y - 0.5, 3, 1.8, '#51cf66');
@@ -490,9 +489,8 @@ export class TagFun {
           }
         }
       } else if (f.kind === 'ice') {
-        ellipse(ctx, x, y, f.rx, f.ry, '#8cc4e0'); ellipse(ctx, x, y, f.rx - 1, f.ry - 1, '#cfeefc');
+        drawPool(ctx, 'ice', x, y + 0.5, f.rx, f.ry);
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x - Math.round(f.rx / 2), y - 3, 5, 1); ctx.fillRect(x - Math.round(f.rx / 2) + 1, y - 2, 2, 1); ctx.fillRect(x + 6, y + 2, 4, 1);
         if (Math.floor(t * 3 + f.x) % 5 === 0) ctx.fillRect(x + 3, y - 4, 1, 1);
       } else if (f.kind === 'rainbow') {
         const cols = ['#ff6b6b', '#ff922b', '#ffd43b', '#51cf66', '#4dabf7', '#9775fa'];
@@ -513,7 +511,7 @@ export class TagFun {
           ctx.fillRect(Math.round(xx) + (f.drift > 0 ? 3 : 0), yy - 1, 1, 3);
         }
       } else if (f.kind === 'crater') {
-        ellipse(ctx, x, y, f.rx, f.ry, '#c8cce4'); ellipse(ctx, x, y + 0.5, f.rx - 1, f.ry - 1, '#6a6e98');
+        drawPool(ctx, 'crater', x, y + 0.5, f.rx, f.ry);
       } else if (f.kind === 'vent') {
         const st = ventState(f, t);
         ellipse(ctx, x, y, f.rx, f.ry, '#2b1d1b');
@@ -558,8 +556,8 @@ export class TagFun {
         out.push({ y: pw.y, draw: () => {
           const bob = Math.round(Math.sin(t * 5) * 1);
           ctx.fillStyle = 'rgba(20,40,20,0.28)'; ctx.fillRect(Math.round(pw.x) - 3, Math.round(pw.y), 7, 1);
-          cells(ctx, ART[pw.kind], Math.round(pw.x) - 3, Math.round(pw.y) - 9 + bob);
-          if (Math.floor(t * 4) % 3 === 0) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(pw.x) + 4, Math.round(pw.y) - 10 + bob, 1, 1); }
+          ctx.drawImage(powerPic(pw.kind), Math.round(pw.x) - 4, Math.round(pw.y) - 10 + bob);
+          if (Math.floor(t * 4) % 3 === 0) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(pw.x) + 5, Math.round(pw.y) - 11 + bob, 1, 1); }
         } });
       }
     }

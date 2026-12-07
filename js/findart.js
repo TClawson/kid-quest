@@ -1,15 +1,24 @@
 // Pictures of the treasure hill finds (finds.js), in pixels: each shape is an 8x8 mask in three
 // tones (a: the find's main color, b: its dark color, c: its light color), and the picture gets
-// a 1-pixel dark outline, so it is 10x10. findCells gives the colors; findPic draws a canvas.
+// a 1-pixel edge, so it is 10x10. findCells gives the colors; findPic draws a canvas.
+//
+// Since the third art review (step 4) the edge is a deep shade of the find's own darkest color
+// instead of one ink for all (still firmly dark: a find flies past while sledding), a little
+// lighter along the lit top and left, and each find gets one clear light where its lightest tone
+// sits nearest the upper left. The pinecone, the geode (and thunderegg) and the sand dollar have
+// new masks that look more like what they are: the geode is a rough rind round a pale band and
+// one jagged crystal at its heart, its light on the crystal's tip (one dark shape, so it never
+// reads as a face).
 
-const INK = '#1b1430';
+import { deepOf } from './propart.js';
+import { hexRgb, mix } from './pixelkit.js';
 
 // '.' empty, a main, b dark, c light
 const SHAPES = {
-  cone: ['...ab...', '..abab..', '.ababab.', '.bababab', '.ababab.', '..abab..', '...ab...', '...b....'],
+  cone: ['...bb...', '..cacb..', '.cabcab.', '.bcabcb.', '.cabcab.', '..bcab..', '..cabb..', '...bb...'],
   acorn: ['...b....', '.bbbbbb.', 'bbcbbbbb', '.aaaaaa.', '.acaaaa.', '.aaaaaa.', '..aaaa..', '...aa...'],
   crystal: ['...c....', '..cab...', '..cab...', '.ccaab..', '.caaab..', '.caaab..', '.caaab..', '..bbb...'],
-  geode: ['..bbbb..', '.baaaab.', 'baccccab', 'bacbbcab', 'bacbbcab', 'baccccab', '.baaaab.', '..bbbb..'],
+  geode: ['...aaa..', '.aaccaa.', 'aacbccaa', 'acbbbcca', 'accbbbca', 'acccbcca', '.aaccaa.', '..aaaa..'],
   antler: ['a.....a.', 'a..a..a.', 'aa.a.aa.', '.aaaaa..', '...aa...', '...ab...', '...ab...', '...bb...'],
   clover: ['.aa.aa..', 'aaaaaaa.', 'aacacaa.', '.aaaaa..', 'aacacaa.', 'aaaaaaa.', '.aa.aa.b', '......b.'],
   horseshoe: ['..aaaa..', '.acccca.', 'ab....ba', 'aa....aa', 'ab....ba', 'aa....aa', 'ab....ba', 'aa....aa'],
@@ -21,7 +30,7 @@ const SHAPES = {
   scallop: ['...aa...', '.acaaca.', 'acacacaa', 'acacacaa', 'acacacaa', '.aaaaaa.', '...bb...', '..bbbb..'],
   snail: ['..aaaa..', '.acccaa.', 'acbbbcaa', 'acbaabca', 'acbcbbca', '.acccca.', '..aaaab.', '.....bb.'],
   pebble: ['........', '..aaaa..', '.acaaab.', 'acaaaaab', 'aaaaaabb', '.abbbbb.', '..bbbb..', '........'],
-  sanddollar: ['..aaaa..', '.aaaaaa.', 'aaabbaaa', 'aabccbaa', 'aabccbaa', 'aaabbaaa', '.aaaaaa.', '..aaaa..'],
+  sanddollar: ['..aaaa..', '.aaacaa.', 'acaabaca', 'aaabbbaa', 'aaabcbaa', 'acaabaca', '.aaacab.', '..abbb..'],
   tooth: ['aaaaaaa.', 'bccccab.', '.bccab..', '.bcaab..', '..cab...', '..cab...', '...b....', '........'],
   conch: ['....c...', '...cac..', '..caaca.', '.caaaaa.', 'caaaaaab', '.cabaab.', '..cbbb..', '...bb...'],
   urchin: ['..aaaa..', '.acacaa.', 'acacacaa', 'aacacaca', 'acacacaa', 'aacacaca', '.aaaaaa.', '..bbbb..'],
@@ -54,6 +63,8 @@ const SHAPES = {
   stepcut: ['.cccccc.', 'caaaaaab', 'cacccbab', 'caccabab', 'cacabbab', 'cabbbbab', 'caaaaaab', '.bbbbbb.'],
 };
 
+const lum = (hex) => { const [r, g, b] = hexRgb(hex); return 0.299 * r + 0.587 * g + 0.114 * b; };
+
 /** The 10x10 picture of a find (an object from finds.js with shape and colors), as rows of colors or null. */
 export function findCells(find) {
   const mask = SHAPES[find?.shape] || SHAPES.pebble;
@@ -61,13 +72,23 @@ export function findCells(find) {
   const tone = { a, b, c };
   const out = Array.from({ length: 10 }, () => Array(10).fill(null));
   mask.forEach((row, y) => [...row].forEach((ch, x) => { if (tone[ch]) out[y + 1][x + 1] = tone[ch]; }));
-  // the outline: every empty pixel next to a filled one
-  const filled = (x, y) => y >= 0 && y < 10 && x >= 0 && x < 10 && out[y][x] && out[y][x] !== INK;
-  const ink = [];
+  // the one clear light: the lightest tone the mask uses, where it sits nearest the upper left
+  const used = ['a', 'b', 'c'].filter((k) => mask.some((r) => r.includes(k)));
+  const light = used.reduce((m, k) => (lum(tone[k]) > lum(tone[m]) ? k : m), used[0]);
+  let at = null;
+  mask.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === light && (!at || x + y < at[0] + at[1])) at = [x, y]; }));
+  if (at) out[at[1] + 1][at[0] + 1] = mix(tone[light], '#fffbea', 0.6);
+  // the edge: every empty pixel next to a filled one, in a deep shade of the find's darkest color
+  const dark = [a, b, c].reduce((m, k) => (lum(k) < lum(m) ? k : m));
+  const lit = deepOf(dark, 0.17); const shade = deepOf(dark, 0.12);
+  const filled = (x, y) => y >= 0 && y < 10 && x >= 0 && x < 10 && Boolean(out[y][x]);
+  const ring = [];
   for (let y = 0; y < 10; y += 1) for (let x = 0; x < 10; x += 1) {
-    if (!out[y][x] && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) ink.push([x, y]);
+    if (out[y][x]) continue;
+    if (filled(x, y + 1) || filled(x + 1, y)) ring.push([x, y, lit]);
+    else if (filled(x - 1, y) || filled(x, y - 1)) ring.push([x, y, shade]);
   }
-  for (const [x, y] of ink) out[y][x] = INK;
+  for (const [x, y, col] of ring) out[y][x] = col;
   return out;
 }
 

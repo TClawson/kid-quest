@@ -121,19 +121,5 @@ export const fieldLook = (map) => FIELD_LOOKS[map] || FIELD_LOOKS['bg-meadow'];
 /** The shadow color under buddies and balls on a map. */
 export const shadeFor = (map) => fieldLook(map).shade;
 
-// ---------- the balls and pucks some maps play with ----------
-const BALLS = {
-  // keepy-uppy: a striped beach ball (Sunset Beach), a glowing lava rock (Volcano Island)
-  beach: [['.KKKK.', 'KRRWWK', 'KRRWYK', 'KBBWYK', 'KBBGGK', '.KKKK.'], { R: '#ff6b6b', W: '#ffffff', Y: '#ffd43b', B: '#4dabf7', G: '#69db7c' }],
-  lava: [['.KKKK.', 'KDOODK', 'KOYODK', 'KDOYOK', 'KDDODK', '.KKKK.'], { D: '#5c2d12', O: '#ff6b1a', Y: '#ffd43b' }],
-  // hockey: a sand dollar (Under the Sea), an ember (Volcano Island): both bright so they show
-  sanddollar: [['KKK', 'KWK'], { W: '#fff4d1' }],
-  ember: [['KKK', 'KOK'], { O: '#ff922b' }],
-};
-/** The cells (rows of colors, null = see-through) of one of a map's own balls or pucks. */
-export function mapBallCells(id) {
-  const b = BALLS[id];
-  if (!b) return null;
-  const [rows, pal] = b;
-  return rows.map((r) => [...r].map((ch) => (ch === '.' ? null : ch === 'K' ? OUT : pal[ch])));
-}
+// The balls and pucks some maps play with (Sunset Beach's beach ball, Volcano Island's lava rock
+// and ember, Under the Sea's sand dollar) are drawn with the games' other balls in propart.js.

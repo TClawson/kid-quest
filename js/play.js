@@ -26,11 +26,12 @@
 // The game keeps its own clock (step) and draws whole pixels on a small canvas
 // that the page scales up (draw); words go on a second, sharp canvas (drawHud).
 import { buildRig, render, Brain, CALM } from './rig.js';
-import { ballCells, SPRITE_Y } from './avatar.js';
+import { SPRITE_Y } from './avatar.js';
 import { clamp } from './pixelkit.js';
 import { addPop } from './meter.js';
 import { TagFun, personalityFor, MAP_TRICKS, trickFor } from './tagfun.js';
-import { fieldLook, mapBallCells, shadeFor } from './fieldlooks.js';
+import { fieldLook, shadeFor } from './fieldlooks.js';
+import { propBallCells } from './propart.js';
 import { FZ, paintBack, drawSky, drawFront, drawFrontLoop, easeCam, paintGround, oval } from './fieldart.js';
 import { SOCCER_TWISTS, twistFor } from './mapplay.js';
 import { FanWatch } from './fans.js';
@@ -287,7 +288,8 @@ export class Play {
     this.field = this.paintField();
     if (this.kind === 'soccer') {
       this.tier = Math.max(this.kid.gear.soccer || 0, this.vis.gear.soccer || 0, 1);
-      this.ballPic = cellsCanvas((this.tw.ball && mapBallCells(this.tw.ball)) || ballCells('soccer', this.tier));
+      // the game's own picture of the ball (propart.js): the map's ball, or the best ball's tier
+      this.ballPic = cellsCanvas(propBallCells(this.tw.ball || `soccer${Math.min(3, this.tier)}`));
     }
     this.reset();
   }
@@ -848,7 +850,7 @@ export class Play {
       things.push({ y: b.y + 0.5, draw: () => {
         const bx = Math.round(b.x - 3); const by = Math.round(b.y - b.h - 6);
         // a hot ball glows and steams
-        if (hot) { ctx.fillStyle = Math.floor(this.t * 10) % 2 ? 'rgba(255,146,43,0.55)' : 'rgba(255,212,59,0.5)'; ctx.fillRect(bx - 1, by - 1, 8, 8); ctx.fillStyle = 'rgba(241,243,245,0.8)'; ctx.fillRect(bx + 2 + Math.round(Math.sin(this.t * 9)), by - 3 - Math.floor((this.t * 12) % 3), 1, 1); }
+        if (hot) { ctx.fillStyle = Math.floor(this.t * 10) % 2 ? 'rgba(255,146,43,0.55)' : 'rgba(255,212,59,0.5)'; ctx.fillRect(bx, by - 1, 7, 9); ctx.fillRect(bx - 1, by, 9, 7); ctx.fillStyle = 'rgba(241,243,245,0.8)'; ctx.fillRect(bx + 2 + Math.round(Math.sin(this.t * 9)), by - 3 - Math.floor((this.t * 12) % 3), 1, 1); }
         ctx.drawImage(this.ballPic, bx, by);
       } });
       this.drawTwist(ctx);
