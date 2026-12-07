@@ -15,19 +15,20 @@ export const needsMusicHouse = (item) => item?.musicHouse === true;
 /** Whether the kid's turntable stands in their house (owned and in its spot), so it can play. */
 export const hasTurntable = (kid) => homeLayout(kid).music?.id === TURNTABLE_ID;
 
-// Each spot in the room holds one piece at a time.
+// Each spot in the room holds one piece at a time. icon: its pixel icon (js/iconart.js) on the shop's
+// cards, the only place it shows.
 export const HOME_SPOTS = [
-  { id: 'bed', name: 'Bed', icon: '🛏️', basic: 'home-bed-basic' },
-  { id: 'table', name: 'Table & chairs', icon: '🍽️', basic: 'home-table-basic' },
-  { id: 'couch', name: 'Couch', icon: '🛋️' },
-  { id: 'chair', name: 'Cozy chair', icon: '💺' },
-  { id: 'corner', name: 'Corner', icon: '🌴' },
-  { id: 'lamp', name: 'Lamp', icon: '💡' },
-  { id: 'rug', name: 'Rug', icon: '🧶' },
-  { id: 'art', name: 'Wall art', icon: '🖼️' },
-  { id: 'music', name: 'Music corner', icon: '🎶' },
-  { id: 'tank', name: 'Fish tank', icon: '🐟', basic: 'home-tank-basic' },
-  { id: 'photos', name: 'Photo wall', icon: '📷' },
+  { id: 'bed', name: 'Bed', icon: 'bed-t', basic: 'home-bed-basic' },
+  { id: 'table', name: 'Table & chairs', icon: 'plate-t', basic: 'home-table-basic' },
+  { id: 'couch', name: 'Couch', icon: 'couch-t' },
+  { id: 'chair', name: 'Cozy chair', icon: 'armchair-t' },
+  { id: 'corner', name: 'Corner', icon: 'palm-t' },
+  { id: 'lamp', name: 'Lamp', icon: 'lamp-t' },
+  { id: 'rug', name: 'Rug', icon: 'yarn-t' },
+  { id: 'art', name: 'Wall art', icon: 'frame-t' },
+  { id: 'music', name: 'Music corner', icon: 'notes-t' },
+  { id: 'tank', name: 'Fish tank', icon: 'fish-t', basic: 'home-tank-basic' },
+  { id: 'photos', name: 'Photo wall', icon: 'camera-t' },
 ];
 export const spotById = (id) => HOME_SPOTS.find((s) => s.id === id);
 

@@ -56,6 +56,7 @@ const SHELL = [
   'js/village.js',
   'js/today.js',
   'js/hud.js',
+  'js/iconart.js',
   'js/villageart.js',
   'js/villagemaps.js',
   'js/villageprops.js',

@@ -9,6 +9,7 @@ import { serve } from '../helpers/serve.mjs';
 import { emptyState, defaultTasks, fallbackHash } from '../../js/logic.js';
 import { TEST_DAY, useTestDay } from '../helpers/clock.mjs';
 import { openKid, closePops } from '../helpers/open-kid.mjs';
+import { iconText } from '../helpers/icon-text.mjs';
 
 const shots = process.env.SHOTS_DIR;
 const site = await serve('.');
@@ -39,7 +40,7 @@ try {
       await page.click('[data-action="wardrobe"]');
       await page.click('[data-action="wardrobe-switch"]');
       const arctic = '[data-action="wardrobe-species"][data-val="arcticfox"]';
-      assert.match(await page.textContent(arctic), /🪙 300/, 'the price shows on the locked buddy');
+      assert.match(await iconText(page, arctic), /\{coin\} 300/, 'the price shows on the locked buddy');
       assert.equal(await page.$('[data-action="wardrobe-species"][data-val="cat"] .species-price'), null, 'free buddies have no price');
       if (shots && coins > 300) await page.screenshot({ path: `${shots}/arcticfox-picker-${label}.png` });
       await page.click(arctic);

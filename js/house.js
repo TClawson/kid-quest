@@ -14,6 +14,7 @@ import { fishSpecies } from './fishbook.js';
 import { fishPic } from './fishart.js';
 import { artCanvas, giftShake, unwrapArt, GIFT_AT, GIFT_SIZE, TREE } from './xmasart.js';
 import { vaseArt, basketArt as veggieBasketArt, bowlArt } from './gardenart.js';
+import { icon } from './iconart.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const R = ROOM;
@@ -113,10 +114,10 @@ const DONE_SAY = {
  */
 function xmasSpots(x, layout) {
   const T = xtreeAt(layout);
-  const tree = !x.tree ? '' : `<button class="h-spot" data-spot="xtree" style="left:${T.x + 5}px;top:${T.y + 2}px;width:${TREE.w - 10}px;height:${TREE.h - 2}px" aria-label="Ornament tree: ${x.found} of ${x.total} ornaments"><span class="h-tag">${x.tree?.big ? '🎄' : `🎄 ${x.found}/${x.total}`}</span></button>`;
+  const tree = !x.tree ? '' : `<button class="h-spot" data-spot="xtree" style="left:${T.x + 5}px;top:${T.y + 2}px;width:${TREE.w - 10}px;height:${TREE.h - 2}px" aria-label="Ornament tree: ${x.found} of ${x.total} ornaments"><span class="h-tag${x.tree?.big ? ' solo' : ''}">${x.tree?.big ? icon('tree-s') : `${icon('tree-s')} ${x.found}/${x.total}`}</span></button>`;
   const gifts = (x.gifts || []).map((g, i) => {
     const p = GIFT_AT[i % GIFT_AT.length]; const [w, hh] = GIFT_SIZE[g.shape] || GIFT_SIZE.small;
-    return `<button class="h-spot h-gift" data-spot="gift" data-gift="${i}" style="left:${T.x + p.x - Math.floor(w / 2)}px;top:${T.y + p.y - hh}px;width:${w}px;height:${hh}px" aria-label="A present from ${esc(g.from)}"><span class="h-tag">🎁 ${esc(g.from)}</span></button>`;
+    return `<button class="h-spot h-gift" data-spot="gift" data-gift="${i}" style="left:${T.x + p.x - Math.floor(w / 2)}px;top:${T.y + p.y - hh}px;width:${w}px;height:${hh}px" aria-label="A present from ${esc(g.from)}"><span class="h-tag">${icon('gift-t')} ${esc(g.from)}</span></button>`;
   }).join('');
   return tree + gifts;
 }
@@ -168,25 +169,25 @@ export function houseHtml(h) {
   const bubbles = Object.entries(BUBBLE).map(([kind, at]) => {
     const t = h.chores?.[kind];
     if (!t || t.st === 'done') return '';
-    return `<button class="h-chore st-${t.st === 'pending' ? 'pending' : 'todo'}" data-chore="${kind}" style="left:${at.x}px;top:${at.y}px;z-index:400" aria-label="${esc(t.name)}"><span class="v-bubble"><span class="v-icon">${esc(t.icon)}</span>${t.st === 'pending' ? '<span class="v-badge wait">⏳</span>' : ''}</span></button>`;
+    return `<button class="h-chore st-${t.st === 'pending' ? 'pending' : 'todo'}" data-chore="${kind}" style="left:${at.x}px;top:${at.y}px;z-index:400" aria-label="${esc(t.name)}"><span class="v-bubble"><span class="v-icon">${esc(t.icon)}</span>${t.st === 'pending' ? `<span class="v-badge wait">${icon('hourglass-t')}</span>` : ''}</span></button>`;
   }).join('');
   return `
     <section class="house" data-kid="${esc(h.kidId)}" data-h="${esc(JSON.stringify(data))}">
       <div class="village-view house-view">
         <div class="village-world" style="width:${R.W}px;height:${R.H}px">
           <canvas class="house-room" width="${R.W}" height="${R.H}" aria-hidden="true"></canvas>
-          ${spot('shelf', 'Trophy shelf', '<span class="h-tag">🏆</span>')}
-          ${spot('chart', 'Family game scores', '<span class="h-tag">📊</span>')}
+          ${spot('shelf', 'Trophy shelf', `<span class="h-tag solo">${icon('trophy-t')}</span>`)}
+          ${spot('chart', 'Family game scores', `<span class="h-tag solo">${icon('chart-t')}</span>`)}
           ${tank}
-          ${spot('tank', fishes.length ? `Fish tank: ${names}` : 'Fish tank', `<span class="h-tag">🐟 ${fishes.length ? 'Tank' : h.fish ? 'Pick a fish' : 'Fish tank'}</span>`)}
-          ${spot('book', 'Fish book', '<span class="h-tag">📖 Fish book</span>')}
-          ${data.layout.music ? `${spot('music', 'Turntable', '<span class="h-tag">🎶 Turntable</span>')}
+          ${spot('tank', fishes.length ? `Fish tank: ${names}` : 'Fish tank', `<span class="h-tag">${icon('fish-t')} ${fishes.length ? 'Tank' : h.fish ? 'Pick a fish' : 'Fish tank'}</span>`)}
+          ${spot('book', 'Fish book', `<span class="h-tag">${icon('book-t')} Fish book</span>`)}
+          ${data.layout.music ? `${spot('music', 'Turntable', `<span class="h-tag">${icon('notes-t')} Turntable</span>`)}
           <span class="h-spin" style="left:${M.x + TURNTABLE.record.x}px;top:${M.y + TURNTABLE.record.y}px" aria-hidden="true"><i></i></span>
           <span class="h-notes" style="left:${M.x + TURNTABLE.record.x}px;top:${M.y + 2}px" aria-hidden="true"><i>♪</i><i>♫</i><i>♪</i></span>` : ''}
-          ${h.dig ? `${spot('stand', 'Skeleton stand', `<span class="h-tag">🦴 ${h.dig.skeleton ? 'Skeleton' : 'Stand'}</span>`)}
-          ${spot('pedestal', 'Treasure pedestal', '<span class="h-tag">💎 Pedestal</span>')}` : ''}
+          ${h.dig ? `${spot('stand', 'Skeleton stand', `<span class="h-tag">${icon('bone-t')} ${h.dig.skeleton ? 'Skeleton' : 'Stand'}</span>`)}
+          ${spot('pedestal', 'Treasure pedestal', `<span class="h-tag">${icon('gem-t')} Pedestal</span>`)}` : ''}
           ${h.xmas ? xmasSpots(h.xmas, { music: Boolean(h.layout?.music) }) : ''}
-          ${h.little ? spot('puzzle', 'Animal puzzles', '<span class="h-puzzle" style="left:1px;top:2px"></span><span class="h-tag">🧩 Puzzles</span>') : ''}
+          ${h.little ? spot('puzzle', 'Animal puzzles', `<span class="h-puzzle" style="left:1px;top:2px"></span><span class="h-tag">${icon('puzzle-t')} Puzzles</span>`) : ''}
           ${h.photos ? `${spot('photos', 'Photo wall')}
           ${GALLERY.pics.map((p, i) => (h.photos.pics[i] ? `<img class="h-print" src="${esc(h.photos.pics[i].url)}" alt="${esc(h.photos.pics[i].name)}" style="left:${GALLERY.x + p.x}px;top:${GALLERY.y + p.y}px;width:${p.w}px;height:${p.h}px">` : '')).join('')}` : ''}
           ${spot('bed', 'Bed')}
@@ -199,8 +200,8 @@ export function houseHtml(h) {
           <div class="v-buddy" style="z-index:100"><div class="v-flip">${h.buddy}</div></div>
           <span class="v-target" hidden></span>
         </div>
-        <div class="h-sign">🏠 ${esc(h.kidName)}'s house</div>
-        <button class="h-gbtn" data-garden aria-label="Go to the garden">🌱 Garden${h.garden?.thirsty ? `<i>💧${h.garden.thirsty}</i>` : ''}</button>
+        <div class="h-sign">${icon('house')} ${esc(h.kidName)}'s house</div>
+        <button class="h-gbtn" data-garden aria-label="Go to the garden">${icon('sprout')} Garden${h.garden?.thirsty ? `<i>${icon('drop-t')}${h.garden.thirsty}</i>` : ''}</button>
         <div class="v-dialog" hidden></div>
       </div>
       ${h.hud || ''}
@@ -328,7 +329,7 @@ function mount(section, handlers) {
 
   // ---- talking ----
   const closeDialog = () => { dialog.hidden = true; dialog.innerHTML = ''; section.classList.remove('talking'); mem.talk = null; };
-  const doLabel = (q) => (q.timer && !/^Time done/.test(q.sub || '') ? '▶ Start the timer' : q.verify === 'parent' ? '🙋 I did it! Ask a parent' : '✓ I did it!');
+  const doLabel = (q) => (q.timer && !/^Time done/.test(q.sub || '') ? '▶ Start the timer' : q.verify === 'parent' ? `<span>${icon('hand')} I did it! Ask a parent</span>` : '✓ I did it!');
   // quiet: the same box again after a redraw (see keptTalk in village.js)
   const say = (text, quest, buttons, quiet = false) => {
     dialog.innerHTML = `<div class="v-talk"><b class="v-name">${esc(data.name)}'s house</b><p class="v-text">${esc(text)}</p>${quest}<div class="v-buttons">${buttons}</div></div>`;
@@ -343,7 +344,7 @@ function mount(section, handlers) {
     if (t.st === 'done') { if (DONE_SAY[kind]) { say(DONE_SAY[kind](data.name), '', '<button class="btn" data-h="bye">OK!</button>'); return true; } return false; }
     const text = t.st === 'pending' ? 'Great job! Now a grown-up needs to check it.' : kind === 'floor' ? SAY.floor[Math.max(1, data.mess)](data.name) : SAY[kind](data.name, t);
     const quest = `<div class="v-quest"><span class="v-quest-icon">${esc(t.icon)}</span><span><b>${esc(t.name)}</b><small>${esc(t.sub || '')}</small></span></div>`;
-    const btn = t.st === 'pending' ? '🙋 Ask a parent now' : doLabel(t);
+    const btn = t.st === 'pending' ? `<span>${icon('hand')} Ask a parent now</span>` : doLabel(t);
     say(text, quest, `<button class="btn" data-h="do" data-q="${esc(t.id)}">${btn}</button><button class="btn ghost" data-h="bye">Not yet</button>`);
     return true;
   };
@@ -372,8 +373,8 @@ function mount(section, handlers) {
       if (n < 8) { ctx.drawImage(frames[n % 4], 0, 0); n += 1; setTimeout(step, 110); return; }
       ctx.putImageData(still, 0, 0);
       delete piece.dataset.shaking;
-      if (g.open) say(`A present from ${g.from}! It's Christmas, so you can open it.`, '', `<button class="btn" data-h="unwrap" data-gift="${i}">🎁 Open it!</button><button class="btn ghost" data-h="bye">Not yet</button>`);
-      else say(`A present from ${g.from}! Something inside goes rattle-rattle.`, `<div class="v-quest"><span class="v-quest-icon">🎄</span><span><b>Opens on Christmas morning</b><small>25 December</small></span></div>`, '<button class="btn" data-h="bye">OK!</button>');
+      if (g.open) say(`A present from ${g.from}! It's Christmas, so you can open it.`, '', `<button class="btn" data-h="unwrap" data-gift="${i}"><span>${icon('gift')} Open it!</span></button><button class="btn ghost" data-h="bye">Not yet</button>`);
+      else say(`A present from ${g.from}! Something inside goes rattle-rattle.`, `<div class="v-quest"><span class="v-quest-icon">${icon('tree')}</span><span><b>Opens on Christmas morning</b><small>25 December</small></span></div>`, '<button class="btn" data-h="bye">OK!</button>');
     };
     step();
   };

@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { serve } from '../helpers/serve.mjs';
 import { parentFamily } from '../helpers/parent-family.mjs';
+import { iconText } from '../helpers/icon-text.mjs';
 import { emptyState, addDays, fallbackHash } from '../../js/logic.js';
 import { TEST_DAY } from '../helpers/clock.mjs';
 
@@ -161,7 +162,7 @@ try {
     const { ctx, page } = await open(SIZES[0], parentFamily(DAY, new Date(`${DAY}T16:30:00`).getTime()));
     await openKid(page, 'kid_ayden');
     assert.match(await page.locator('.k-plate').innerText(), /Ayden\s*Lv \d+/);
-    assert.match(await page.locator('.k-pill').innerText(), /🔥 \d+\s*🪙 \d+\s*💎 \d+/, 'streak, coins and gems');
+    assert.match(await iconText(page.locator('.k-pill'), { shown: true }), /\{flame(?:-cold)?\} \d+\s*\{coin\} \d+\s*\{gem\} \d+/, 'streak, coins and gems');
 
     // the plate and the pill open Status
     for (const sel of ['.k-plate', '.k-pill']) {

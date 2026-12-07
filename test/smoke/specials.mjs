@@ -7,6 +7,7 @@ import { serve } from '../helpers/serve.mjs';
 import { emptyState, defaultTasks, fallbackHash } from '../../js/logic.js';
 import { TEST_DAY, useTestDay } from '../helpers/clock.mjs';
 import { openKid, closePops } from '../helpers/open-kid.mjs';
+import { iconText } from '../helpers/icon-text.mjs';
 
 const shots = process.env.SHOTS_DIR;
 const site = await serve('.');
@@ -41,7 +42,7 @@ try {
     const first = await page.getAttribute('.items .item >> nth=0', 'data-id');
     assert.equal(first, 'neck-bamboo', 'the special is first in its tab');
     assert.match(await page.textContent(bamboo), /Panda only/);
-    assert.match(await page.textContent(bamboo), /🪙 1000/);
+    assert.match(await iconText(page, bamboo), /\{coin-t\} 1000/);
     for (const other of ['neck-yarn', 'neck-jersey', 'neck-bone']) assert.equal(await page.$(`[data-id="${other}"]`), null, `no ${other} for a panda`);
     if (shots) await page.screenshot({ path: `${shots}/specials-panda-shop-${label}.png` });
 

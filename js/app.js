@@ -25,6 +25,7 @@ import { villageLayout } from './villagemaps.js';
 import { houseHtml, mountHouses, cameIn, houseGoal } from './house.js';
 import { todayHud, todayListHtml } from './today.js';
 import { kidHudHtml, statusHtml, menuHtml } from './hud.js';
+import { icon, iconize } from './iconart.js';
 import { houseChores, shelfLevel, placeOf, setPlace, setInside, HOUSE_CHORES, HOUSE_SLOTS, houseChoreById, setHouseRole, houseTask, linkRoomChores } from './houserules.js';
 import { CHORE_SETS, SET_CHORES, choreSetById, setChanges, applySet, routineOfTask } from './choresets.js';
 import { tokenPages, chartRoutines, stickers, defaultStyle, chartSignature, chartOutdated, DAY_ORDER } from './charts.js';
@@ -863,7 +864,7 @@ function trophiesHtml(kid) {
   return `
       <p class="muted small">Trophies come from treasure chests. ${found.trophies.size} of ${TROPHIES.length} found.</p>
       <div class="trophy-shelf">${shelf}${mapShelf}</div>
-      <h3>🗺️ Treasure maps</h3>
+      <h3>${icon('map')} Treasure maps</h3>
       <p class="muted small">Silver and gold chests sometimes hold a piece of a treasure map. Finish one to find a secret in that place's village.</p>
       <div class="treasure-maps">${mapRows}</div>`;
 }
@@ -872,7 +873,7 @@ function trophiesHtml(kid) {
 function openTrophies(kid) {
   openModal(`
     <div class="trophy-room">
-      <h2>🏆 ${esc(kid.name)}'s trophies</h2>
+      <h2>${icon('trophy')} ${esc(kid.name)}'s trophies</h2>
       ${trophiesHtml(kid)}
       <button class="btn" data-action="modal-close">Close</button>
     </div>`);
@@ -1044,7 +1045,7 @@ function weekDots(kid, info) {
     let mark = '';
     if (key <= t && (!kid.startDate || key >= kid.startDate)) {
       const s = dayStatus(state, kid, key, t);
-      if (s.complete) { cls = 'done'; mark = '✓'; } else if (key === t) { cls = 'today'; } else if (frozen.has(key)) { cls = 'frozen'; mark = '❄'; } else if (s.excused) { cls = 'excused'; mark = '💤'; } else { cls = 'missed'; mark = '·'; }
+      if (s.complete) { cls = 'done'; mark = '✓'; } else if (key === t) { cls = 'today'; } else if (frozen.has(key)) { cls = 'frozen'; mark = icon('snowflake', { label: 'snowflake' }); } else if (s.excused) { cls = 'excused'; mark = icon('zzz', { label: 'zzz' }); } else { cls = 'missed'; mark = '·'; }
     }
     cells.push(`<div class="dot ${cls}"><span>${mark}</span><small>${label}</small></div>`);
   }
@@ -1164,18 +1165,23 @@ function familyText(where) {
   if (all.length < 2) return null;
   const f = familyDay(all, today());
   const goal = Math.round(FAMILY_GOAL * 100);
-  const text = f.happy
-    ? `🎉 Family party! Everyone's done ${Math.round(f.share * 100)}% of today's chores`
+  const words = f.happy
+    ? `Family party! Everyone's done ${Math.round(f.share * 100)}% of today's chores`
     : f.unknown
-      ? `👨‍👩‍👧‍👦 Family: ${f.done} chores done so far · when everyone gets to ${goal}%, the whole ${where} celebrates`
-      : `👨‍👩‍👧‍👦 Family: ${f.done} of ${f.total} chores done · at ${goal}% the whole ${where} celebrates`;
-  return { f, text };
+      ? `Family: ${f.done} chores done so far · when everyone gets to ${goal}%, the whole ${where} celebrates`
+      : `Family: ${f.done} of ${f.total} chores done · at ${goal}% the whole ${where} celebrates`;
+  // text (with its emoji) for a toast; pic (an iconart.js name) and words for the Status line
+  return { f, text: `${f.happy ? '🎉' : '👨‍👩‍👧‍👦'} ${words}`, pic: f.happy ? 'party' : 'family', words };
 }
+
+/** The village plants line's emoji (villagebloom.js gardenLine), as pixel icons. */
+const GARDEN_ICONS = { '🌱': 'sprout', '🌳': 'oak', '🥀': 'wilt' };
 
 /** Why the village is growing (or thirsty): one small, warm line, in the Status pop-up. */
 function gardenBanner() {
   const line = gardenLine(gardenKids(), today());
-  return line ? `<p class="garden-line ${line.wilted ? 'wilted' : ''}">${line.icon} ${esc(line.text)}</p>` : '';
+  const pic = line && GARDEN_ICONS[line.icon];
+  return line ? `<p class="garden-line ${line.wilted ? 'wilted' : ''}">${pic ? icon(pic) : line.icon} ${esc(line.text)}</p>` : '';
 }
 
 // The family party: every buddy on the map gets a silly happy face and dances,
@@ -1980,12 +1986,12 @@ function questGivers(kid) {
   return out;
 }
 
-/** Why the shop is shut, in a few words (storeOpen's rules, the evening-chores one too). */
+/** Why the shop is shut, in a few words (storeOpen's rules, the evening-chores one too). today.js puts the shirt or the padlock before it. */
 function shopLine(lock) {
   const n = (k, what) => `${k} ${what}${k === 1 ? '' : 's'}`;
-  if (lock.open) return '👕 The shop is open';
-  if (lock.left) return `🔒 Shop opens after ${n(lock.left, lock.evening ? 'more day quest' : 'more quest')}${lock.missed.length ? ' (evening ones count today)' : ''}`;
-  return `🔒 Shop opens when a parent checks ${lock.waiting === 1 ? 'your quest' : `${lock.waiting} quests`}`;
+  if (lock.open) return 'The shop is open';
+  if (lock.left) return `Shop opens after ${n(lock.left, lock.evening ? 'more day quest' : 'more quest')}${lock.missed.length ? ' (evening ones count today)' : ''}`;
+  return `Shop opens when a parent checks ${lock.waiting === 1 ? 'your quest' : `${lock.waiting} quests`}`;
 }
 
 /** Everything the Today list shows (todayQuests in logic.js, in words). */
@@ -2016,16 +2022,17 @@ function todayModel(kid) {
   const inHouse = houseQuestIds(kid);
   const g = q.groups;
   const groups = [
-    { id: 'morning', icon: '🌅', name: 'Morning', note: `by ${formatTime(state.settings.morningBy)}${g.morning.length && g.morning.every((it) => inHouse.has(it.task.id)) ? ' · in your house' : ''}`, list: g.morning },
-    { id: 'afternoon', icon: '☀️', name: 'After school', note: `by ${formatTime(state.settings.bedtime)}`, list: g.afternoon },
-    { id: 'evening', icon: '🌙', name: 'Evening', note: lock.missed.length ? 'counts for the shop today (one was missed last night)' : "doesn't keep the shop shut", list: g.evening },
-    { id: 'exercise', icon: '💪', name: 'Bonus exercise', note: ex.goal ? `${ex.thisWeek} of ${ex.goal} days this week` : 'an excused week', list: g.exercise },
+    { id: 'morning', icon: 'sunrise', name: 'Morning', note: `by ${formatTime(state.settings.morningBy)}${g.morning.length && g.morning.every((it) => inHouse.has(it.task.id)) ? ' · in your house' : ''}`, list: g.morning },
+    { id: 'afternoon', icon: 'sun', name: 'After school', note: `by ${formatTime(state.settings.bedtime)}`, list: g.afternoon },
+    { id: 'evening', icon: 'moon', name: 'Evening', note: lock.missed.length ? 'counts for the shop today (one was missed last night)' : "doesn't keep the shop shut", list: g.evening },
+    { id: 'exercise', icon: 'dumbbell', name: 'Bonus exercise', note: ex.goal ? `${ex.thisWeek} of ${ex.goal} days this week` : 'an excused week', list: g.exercise },
   ].filter((x) => x.list.length).map(({ list, ...x }) => ({ ...x, rows: rows(list) }));
   const c = chestFor(kid, t);
   const tier = `<b>${esc(c.tier.name.toLowerCase())}</b>`;
-  const chest = c.opened ? `🎁 Today's chest: ${esc(chestTitle(c.opened))}`
-    : c.ready ? `🎁 Today's ${tier} is ready! Open it`
-      : !q.total ? '🎁 No quests today' : q.toGo ? `🎁 ${q.toGo} more for today's ${tier}` : `🎁 A parent checks ${q.waitingToday === 1 ? 'one quest' : `${q.waitingToday} quests`}, then today's ${tier}`;
+  // (today.js puts the gift icon before it)
+  const chest = c.opened ? `Today's chest: ${esc(chestTitle(c.opened))}`
+    : c.ready ? `Today's ${tier} is ready! Open it`
+      : !q.total ? 'No quests today' : q.toGo ? `${q.toGo} more for today's ${tier}` : `A parent checks ${q.waitingToday === 1 ? 'one quest' : `${q.waitingToday} quests`}, then today's ${tier}`;
   const day = parseKey(t).toLocaleDateString(undefined, { weekday: 'long' });
   return {
     kidId: kid.id,
@@ -2057,32 +2064,32 @@ function statusMe(kid) {
   const mood = moodFor(kid);
   const shop = storeOpen(state, kid, t);
   const exTasks = kid.tasks.some(isExercise);
-  const tile = (icon, n, what) => `<div class="s-tile"><b><span aria-hidden="true">${icon}</span> ${n}</b><small>${what}</small></div>`;
+  const tile = (pic, n, what) => `<div class="s-tile"><b>${icon(pic)} ${n}</b><small>${what}</small></div>`;
   const lines = [
-    prog.pianoPerWeek ? `🎹 Piano streak <b>${daysText(prog.piano)}</b> (best ${prog.pianoBest})` : '',
-    exTasks || prog.ex.weeks ? `💪 ${esc(exWeekText(prog.ex))}` : '',
+    prog.pianoPerWeek ? `${icon('piano')} Piano streak <b>${daysText(prog.piano)}</b> (best ${prog.pianoBest})` : '',
+    exTasks || prog.ex.weeks ? `${icon('dumbbell')} ${iconize(esc(exWeekText(prog.ex)))}` : '',
   ].filter(Boolean);
   const fam = familyText('village');
   return `
       <div class="s-me">
         <div class="s-left">
           <button class="s-big buddy-tap" data-action="buddy-move" data-kid="${kid.id}" aria-label="Tap ${esc(kid.name)}'s buddy">${buddyHtml(kid, mood, 'xl', { live: true, idle: true })}</button>
-          <button class="btn ghost s-outfit" data-action="status-outfit">👕 Change outfit${shop.open ? '' : ' 🔒'}</button>
+          <button class="btn ghost s-outfit" data-action="status-outfit"><span>${icon('shirt')} Change outfit${shop.open ? '' : ` ${icon('lock', { label: 'shut for now' })}`}</span></button>
         </div>
         <div class="s-main">
           <p class="s-say"><span>${esc(buddyLine(mood, kid.name))}</span></p>
           <div class="s-tiles">
-            ${tile('🔥', info.streak, `day streak · best ${info.best}`)}
-            ${tile('❄️', info.freezes, info.freezes === 1 ? 'streak freeze' : 'streak freezes')}
-            ${tile('🪙', prog.coins, 'coins to spend')}
-            ${tile('💎', prog.gems, 'gems to spend')}
+            ${tile('flame', info.streak, `day streak · best ${info.best}`)}
+            ${tile('snowflake', info.freezes, info.freezes === 1 ? 'streak freeze' : 'streak freezes')}
+            ${tile('coin', prog.coins, 'coins to spend')}
+            ${tile('gem', prog.gems, 'gems to spend')}
           </div>
           ${weekCoinsHtml(kid)}
           <h3 class="s-h">This week</h3>
           ${weekDots(kid, info)}
           ${rewardLine(kid)}
           ${lines.length ? `<p class="s-line">${lines.join(' · ')}</p>` : ''}
-          ${fam ? `<p class="s-line s-fam">${esc(fam.text)}</p>` : ''}
+          ${fam ? `<p class="s-line s-fam">${icon(fam.pic)} ${esc(fam.words)}</p>` : ''}
           ${gardenBanner()}
         </div>
       </div>`;
@@ -2099,17 +2106,17 @@ function statusWeek(kid) {
       ${rewardLine(kid)}
       ${monthLine(kid)}
       ${weekCoinsHtml(kid)}
-      ${w.allowance ? `<p class="muted small">Doing every chore this week earns all ${w.allowance.coins} 🪙. Each chore pays its share.</p>` : ''}
-      ${kid.tasks.some(isExercise) || ex.weeks ? `<h3 class="s-h">💪 Bonus exercise <small class="muted">earns 💎 gems from Coach Dash</small></h3>${exWeekHtml(ex)}` : ''}
-      <p class="muted small">Finish 7 days in a row to earn a streak freeze ❄️ (you can save up to 2). A freeze protects your streak if you miss a day. Miss a day without one and you lose a quarter of your streak (at least 1 day), not all of it, and finishing the next day earns a welcome-back bonus.</p>`;
+      ${w.allowance ? iconize(`<p class="muted small">Doing every chore this week earns all ${w.allowance.coins} 🪙. Each chore pays its share.</p>`, { small: true }) : ''}
+      ${kid.tasks.some(isExercise) || ex.weeks ? `<h3 class="s-h">${icon('dumbbell')} Bonus exercise <small class="muted">earns ${iconize('💎', { small: true })} gems from Coach Dash</small></h3>${exWeekHtml(ex)}` : ''}
+      <p class="muted small">Finish 7 days in a row to earn a streak freeze ${iconize('❄️', { small: true })} (you can save up to 2). A freeze protects your streak if you miss a day. Miss a day without one and you lose a quarter of your streak (at least 1 day), not all of it, and finishing the next day earns a welcome-back bonus.</p>`;
 }
 
 /** Status, Habits: the Habits section, or what it will show once there are habits. */
 function statusHabits(kid) {
   return habitsSection(kid) || `
       <section class="habits">
-        <h2>⭐ Habits</h2>
-        <button class="btn ghost plan-btn" data-action="plan" data-kid="${kid.id}">📝 Plan my week</button>
+        <h2>${icon('star')} Habits</h2>
+        <button class="btn ghost plan-btn" data-action="plan" data-kid="${kid.id}"><span>${icon('plan')} Plan my week</span></button>
         <p class="muted">A chore becomes a habit once it has come up for a while. Do it on most days for 60 days to earn a star!</p>
       </section>`;
 }
@@ -2210,7 +2217,7 @@ function viewKid() {
 function streakLine(kid, info) {
   const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
   const piano = pianoStreakInfo(state, kid, today());
-  return `<p class="streak-line"><span>🔥 Streak <b>${days(info.streak)}</b></span><span>🏆 Best <b>${days(info.best)}</b></span>${piano.perWeek ? `<span>🎹 Piano <b>${days(piano.streak)}</b> (best ${piano.best})</span>` : ''}</p>`;
+  return `<p class="streak-line"><span>${icon('flame')} Streak <b>${days(info.streak)}</b></span><span>${icon('trophy')} Best <b>${days(info.best)}</b></span>${piano.perWeek ? `<span>${icon('piano')} Piano <b>${days(piano.streak)}</b> (best ${piano.best})</span>` : ''}</p>`;
 }
 
 /** How this week's real-world reward is going: it lands on Friday when Monday to Friday are all done. */
@@ -2219,22 +2226,22 @@ function rewardLine(kid) {
   if (!name) return '';
   const t = today();
   const r = weeklyRewardInfo(state, kid, t);
-  if (r.earned) return `<p class="reward-line earned">🏆 <b>Weekly reward earned: ${esc(name)}!</b> Show a parent.</p>`;
+  if (r.earned) return `<p class="reward-line earned">${icon('trophy')} <b>Weekly reward earned: ${esc(name)}!</b> Show a parent.</p>`;
   if (r.lost) {
     return t > r.friday
-      ? `<p class="reward-line">🏆 Next week: do every chore Monday to Friday to earn <b>${esc(name)}</b>.</p>`
-      : `<p class="reward-line">🏆 This week's reward got away, but <b>${esc(name)}</b> is back next week. Keep going!</p>`;
+      ? `<p class="reward-line">${icon('trophy')} Next week: do every chore Monday to Friday to earn <b>${esc(name)}</b>.</p>`
+      : `<p class="reward-line">${icon('trophy')} This week's reward got away, but <b>${esc(name)}</b> is back next week. Keep going!</p>`;
   }
   const ok = r.days.filter((d) => d.state === 'done' || d.state === 'excused').length;
   const of = r.days.filter((d) => d.state !== 'before').length;
-  return `<p class="reward-line">🏆 Do every chore Monday to Friday and on Friday you get: <b>${esc(name)}</b>. <b>${ok} of ${of}</b> days done.</p>`;
+  return `<p class="reward-line">${icon('trophy')} Do every chore Monday to Friday and on Friday you get: <b>${esc(name)}</b>. <b>${ok} of ${of}</b> days done.</p>`;
 }
 
 /** "This month: 18 of 20 days done 💪" */
 function monthLine(kid) {
   const m = monthDays(state, kid, today());
   if (m.days < 3) return '';
-  return `<p class="month-line"><b>This month: ${m.done} of ${m.days} days done</b>${m.done === m.days ? ' 🌟' : m.done / m.days >= 0.8 ? ' 💪' : ''}</p>`;
+  return `<p class="month-line"><b>This month: ${m.done} of ${m.days} days done</b>${iconize(m.done === m.days ? ' 🌟' : m.done / m.days >= 0.8 ? ' 💪' : '')}</p>`;
 }
 
 /**
@@ -2249,15 +2256,15 @@ function habitsSection(kid) {
     return `<div class="habit-row ${h.mastered ? 'mastered' : ''}">
         <span class="habit-icon">${esc(h.task.icon)}</span>
         <span class="habit-text"><b>${esc(h.task.name)}</b>
-          ${h.mastered ? `<small class="stars">${'⭐'.repeat(Math.min(5, h.stars.length))}${h.stars.length > 5 ? ` ×${h.stars.length}` : ''} Mastered habit!</small>` : ''}
+          ${h.mastered ? `<small class="stars"><span role="img" aria-label="${h.stars.length} ${h.stars.length === 1 ? 'star' : 'stars'}">${icon('star').repeat(Math.min(5, h.stars.length))}</span>${h.stars.length > 5 ? ` ×${h.stars.length}` : ''} Mastered habit!</small>` : ''}
           <span class="bar habit-bar"><span style="width:${pct}%"></span></span><small>${h.done} of ${h.goal} toward ${h.mastered ? 'the next star' : 'a star'}</small>
         </span>
       </div>`;
   }).join('');
   return `
       <section class="habits">
-        <h2>⭐ Habits <small class="muted">do it ${Math.round(0.85 * 100)}% of days for 60 days</small></h2>
-        <button class="btn ghost plan-btn" data-action="plan" data-kid="${kid.id}">📝 Plan my week</button>
+        <h2>${icon('star')} Habits <small class="muted">do it ${Math.round(0.85 * 100)}% of days for 60 days</small></h2>
+        <button class="btn ghost plan-btn" data-action="plan" data-kid="${kid.id}"><span>${icon('plan')} Plan my week</span></button>
         ${rows}
         <p class="muted small">Stars stay for good, and each 60 days you keep a habit up earns another. Your weekly coins stay the same: a mastered habit's share goes to the habits you're still building.</p>
       </section>`;
@@ -2270,8 +2277,8 @@ function weekCoinsHtml(kid) {
   const pct = w.allowance?.coins ? Math.min(100, Math.round((w.coins / w.allowance.coins) * 100)) : 0;
   return `
         <div class="week-coins">
-          ${w.allowance ? `<div class="row"><b>🪙 ${w.coins} of ${w.allowance.coins} this week</b></div><div class="bar coin-bar"><span style="width:${pct}%"></span></div>` : ''}
-          ${w.bonuses.map((b) => `<div class="bonus-line">🎁 <b>+${b.coins}</b> ${esc(b.reason || 'Bonus')} <small class="muted">from ${esc(b.by || 'a parent')}</small></div>`).join('')}
+          ${w.allowance ? `<div class="row"><b>${icon('coin', { label: 'coin' })} ${w.coins} of ${w.allowance.coins} this week</b></div><div class="bar coin-bar"><span style="width:${pct}%"></span></div>` : ''}
+          ${w.bonuses.map((b) => `<div class="bonus-line">${icon('gift')} <b>+${b.coins}</b> ${esc(b.reason || 'Bonus')} <small class="muted">from ${esc(b.by || 'a parent')}</small></div>`).join('')}
         </div>`;
 }
 
@@ -2283,11 +2290,12 @@ const weeksLabel = (n) => `${n} strong ${n === 1 ? 'week' : 'weeks'}`;
  * the rule (3 days keeps it, 4 days adds one) without reading it.
  */
 function exWeekHtml(ex) {
-  if (!ex.goal) return `<div class="ex-week"><small>🛡️ Excused week: your ${esc(weeksLabel(ex.weeks))} wait for you</small></div>`;
+  if (!ex.goal) return `<div class="ex-week"><small>${icon('shield-s')} Excused week: your ${esc(weeksLabel(ex.weeks))} wait for you</small></div>`;
   const dots = Array.from({ length: ex.goal }, (_, i) => {
     const on = i < ex.thisWeek;
-    const mark = i === ex.goal - 1 ? ['star', '⭐'] : i === ex.keep - 1 ? ['shield', '🛡️'] : null;
-    return `<span class="ex-dot ${on ? 'on' : ''} ${mark ? mark[0] : ''}">${on ? (mark ? mark[1] : '💪') : mark ? mark[1] : ''}</span>`;
+    const mark = i === ex.goal - 1 ? 'star' : i === ex.keep - 1 ? 'shield' : null;
+    // a box not reached yet shows its star or shield faded (drawn so: star-off, shield-off)
+    return `<span class="ex-dot ${on ? 'on' : ''} ${mark || ''}">${on ? icon(mark || 'dumbbell') : mark ? icon(`${mark}-off`) : ''}</span>`;
   }).join('');
   const left = (n) => `${n} more ${n === 1 ? 'day' : 'days'}`;
   let text;
@@ -2295,13 +2303,14 @@ function exWeekHtml(ex) {
   else if (!ex.weeks) text = `${left(ex.goal - ex.thisWeek)} for a ⭐ strong week`;
   else if (ex.status === 'safe') text = `<b>🛡️ Your ${esc(weeksLabel(ex.weeks))} are safe.</b> ${left(ex.goal - ex.thisWeek)} adds a ⭐`;
   else text = `${left(ex.keep - ex.thisWeek)} keeps your ${esc(weeksLabel(ex.weeks))} safe 🛡️ · ${left(ex.goal - ex.thisWeek)} adds a ⭐`;
-  return `<div class="ex-week"><div class="ex-dots" aria-label="${ex.thisWeek} exercise days this week: ${ex.keep} keeps your strong weeks, ${ex.goal} adds one">${dots}</div><small>${text}</small></div>`;
+  return `<div class="ex-week"><div class="ex-dots" aria-label="${ex.thisWeek} exercise days this week: ${ex.keep} keeps your strong weeks, ${ex.goal} adds one">${dots}</div><small>${iconize(text, { small: true })}</small></div>`;
 }
 
 /** A buddy in a picker. A buddy bought with coins shows its price until the kid owns it. prog: show whether they can afford it. */
 function speciesButton(kid, sp, action, prog) {
   const owned = hasSpecies(kid, sp.id);
-  const tag = owned ? '' : `<span class="price species-price ${prog && prog.coins >= sp.price ? 'can' : ''}">🪙 ${sp.price}</span>`;
+  // (the parents' kid editor, with no prog, keeps the emoji: only the shop has the pixel icons)
+  const tag = owned ? '' : `<span class="price species-price ${prog && prog.coins >= sp.price ? 'can' : ''}">${prog ? icon('coin') : '🪙'} ${sp.price}</span>`;
   return `<button class="pick-item species ${kid.buddy.species === sp.id ? 'on' : ''} ${owned ? '' : 'for-sale'}" data-action="${action}" data-val="${sp.id}" aria-label="${esc(sp.name)}${owned ? '' : `, ${sp.price} coins`}">${buddySvg({ species: sp.id }, 'happy', { background: false })}${tag}</button>`;
 }
 
@@ -2324,7 +2333,7 @@ function viewWardrobe() {
     <div class="screen wardrobe" style="--kid:${kid.color}">
       <header class="kid-head">
         <button class="btn ghost round" data-action="wardrobe-back" aria-label="Back">←</button>
-        <div class="kid-title"><b>👕 Shop</b><small>Streak ${prog.streak} days · best ${prog.best}${prog.pianoPerWeek ? ` · 🎹 Piano streak ${prog.piano} days (best ${prog.pianoBest})` : ''}</small></div>
+        <div class="kid-title"><b>${icon('shirt')} Shop</b><small>Streak ${prog.streak} days · best ${prog.best}${prog.pianoPerWeek ? ` · ${iconize('🎹', { small: true })} Piano streak ${prog.piano} days (best ${prog.pianoBest})` : ''}</small></div>
       </header>
       <div class="wardrobe-top">
         <button class="buddy-tap" data-action="buddy-move" data-kid="${kid.id}" aria-label="Tap ${esc(kid.name)}'s buddy">${buddyHtml(kid, 'happy', 'lg', { live: true, feel: { valence: 0.8, arousal: 0.6 } })}</button>
@@ -2332,10 +2341,10 @@ function viewWardrobe() {
           ${ui.speciesOpen
     ? `<div class="pick species-pick">${SPECIES.map((sp) => speciesButton(kid, sp, 'wardrobe-species', prog)).join('')}</div>
           <button class="btn ghost small-btn switch-buddy" data-action="wardrobe-switch">Keep my ${esc(speciesName(kid.buddy.species).toLowerCase())}</button>`
-    : `<button class="btn ghost small-btn switch-buddy" data-action="wardrobe-switch">🔁 Switch buddy</button>`}
-          ${sportTab ? `<p class="gem-line">💎 <b>${prog.gems}</b> gems to spend</p>
-          <p class="muted">💪 <b>${esc(weeksLabel(prog.ex.weeks))}</b> (best ${prog.ex.best})</p>
-          ${exWeekHtml(prog.ex)}` : `<p class="coin-line">🪙 <b>${prog.coins}</b> coins to spend</p>
+    : `<button class="btn ghost small-btn switch-buddy" data-action="wardrobe-switch"><span>${icon('swap')} Switch buddy</span></button>`}
+          ${sportTab ? `<p class="gem-line">${icon('gem')} <b>${prog.gems}</b> gems to spend</p>
+          <p class="muted">${icon('dumbbell')} <b>${esc(weeksLabel(prog.ex.weeks))}</b> (best ${prog.ex.best})</p>
+          ${exWeekHtml(prog.ex)}` : `<p class="coin-line">${icon('coin')} <b>${prog.coins}</b> coins to spend</p>
           ${nextItem ? `<p class="muted">Next streak prize: <b>${esc(nextItem.name)}</b> at ${esc(needLabel(nextItem))}</p>` : ''}`}
         </div>
       </div>
@@ -2352,15 +2361,16 @@ function viewWardrobe() {
     // the wand's picture is lit all the way, to show what it does
     const preview = { ...kid.buddy, wand: 1, outfit: item.slot === 'background' ? { background: item.id } : { background: 'none', [item.slot]: item.id } };
     const wearing = item.home ? (on ? 'In your house' : 'Tap to use') : item.noHold ? 'At the lake' : item.slot === 'sport' ? (on ? 'Holding' : 'Tap to hold') : (on ? 'Wearing' : 'Tap to wear');
-    const price = item.gems ? `<span class="price gems ${prog.gems >= item.gems ? 'can' : ''}">💎 ${item.gems}</span>`
-      : item.price ? `<span class="price ${prog.coins >= item.price ? 'can' : ''}">🪙 ${item.price}</span>` : '';
+    const shutLine = (words) => `${icon('lock-s', { label: 'locked' })} ${words}`; // why it can't be had yet, by its padlock
+    const price = item.gems ? `<span class="price gems ${prog.gems >= item.gems ? 'can' : ''}">${icon('gem-t', { label: 'gem' })} ${item.gems}</span>`
+      : item.price ? `<span class="price ${prog.coins >= item.price ? 'can' : ''}">${icon('coin-t', { label: 'coin' })} ${item.price}</span>` : '';
     return `<button class="item ${open ? '' : 'locked'} ${item.price || item.gems ? 'shop' : ''} ${item.species ? 'special' : ''} ${on ? 'on' : ''}" data-action="wardrobe-item" data-id="${item.id}">
-            ${item.species ? `<span class="special-tag">⭐ ${esc(speciesName(item.species))} only</span>` : ''}
-            ${guest ? '<span class="special-tag guest-tag">🧳 Visiting</span>' : ''}
-            ${item.home ? `<span class="spot-tag">${spotById(item.spot).icon} ${esc(spotById(item.spot).name)}</span>` : ''}
+            ${item.species ? `<span class="special-tag">${icon('star-t')} ${esc(speciesName(item.species))} only</span>` : ''}
+            ${guest ? `<span class="special-tag guest-tag">${icon('suitcase-t')} Visiting</span>` : ''}
+            ${item.home ? `<span class="spot-tag">${icon(spotById(item.spot).icon)} ${esc(spotById(item.spot).name)}</span>` : ''}
             <span class="item-art">${item.home ? `<img class="home-thumb" src="${homeThumb(item.id)}" alt="">` : item.noHold ? `<img class="home-thumb" src="${boatThumb()}" alt="">` : buddySvg(preview, 'happy', { background: item.slot === 'background' })}</span>
             <span class="item-name">${esc(item.name)}${fresh.has(item.id) ? ' <span class="badge">new</span>' : ''}</span>
-            <small>${open ? wearing : needs ? '🔒 Buy a fishing rod first' : soon ? (releaseDay(item) ? `🔒 Coming ${esc(releaseLabel(releaseDay(item)))}` : '🔒 Coming soon') : shut ? '🔒 Opens with your music house' : price || `🔒 ${esc(needLabel(item))}`}</small>
+            <small>${open ? wearing : needs ? shutLine('Buy a fishing rod first') : soon ? shutLine(releaseDay(item) ? `Coming ${esc(releaseLabel(releaseDay(item)))}` : 'Coming soon') : shut ? shutLine('Opens with your music house') : price || shutLine(esc(needLabel(item)))}</small>
             ${!open && item.need?.pianoWeeks ? `<small class="piano-need">${Math.min(prog.pianoBest, pianoDaysNeeded(item, prog))} of ${pianoDaysNeeded(item, prog)} piano days</small>` : ''}
           </button>`;
   }).join('')}
@@ -2368,10 +2378,10 @@ function viewWardrobe() {
       ${ui.slot === 'garden' ? gardenShop(kid, prog) : ''}
       ${sportTab ? movesList(kid, prog) : ''}
       ${ui.slot === 'music' ? `<p class="muted small">Do piano every time it's on your list to grow your piano streak (a day off from piano doesn't break it). Your best piano streak is ${prog.pianoBest} days.</p>` : ''}
-      ${sportTab ? `<p class="muted small">Only exercise earns 💎 gems, and only gems buy sports gear. Gear works with every buddy. Exercise on 4 days in a week (Monday to Sunday) for a ⭐ strong week. 3 days keeps your strong weeks safe 🛡️ but doesn't add one, and fewer takes one away. 1, 3 and 6 strong weeks unlock new moves for each piece of gear you own, and moves stay yours even if your count goes down. Tap your buddy to see a move. Visiting buddies with a fishing rod go fishing! Better rods see and cast farther, and a fishing boat takes you out to deep water. The farther out you fish, the bigger the fish. Visiting buddies with a sled go sledding down your map's treasure hill: every hill hides its own real treasures for your finds book. Better sleds see farther, pull finds in, and the super sled can jump twice. A camera takes you on the photo train to snap wild animals for your critter album. Better cameras focus faster, hold more film and zoom in on far-off animals. Visiting buddies with a bike do trick jumps: every new trick you land is a card for your trick book, a good bike has pegs for grinding rails, and a super bike can boost in mid-air. Visiting buddies with a shovel go on a 90-second dino dig: dig by cliffs, creeks and rocks for real dinosaur bones and treasures for your dig book, and show off a finished skeleton and a treasure in your house. Better shovels walk faster, see more of the dig site and find more.</p>` : ''}
+      ${sportTab ? iconize(`<p class="muted small">Only exercise earns 💎 gems, and only gems buy sports gear. Gear works with every buddy. Exercise on 4 days in a week (Monday to Sunday) for a ⭐ strong week. 3 days keeps your strong weeks safe 🛡️ but doesn't add one, and fewer takes one away. 1, 3 and 6 strong weeks unlock new moves for each piece of gear you own, and moves stay yours even if your count goes down. Tap your buddy to see a move. Visiting buddies with a fishing rod go fishing! Better rods see and cast farther, and a fishing boat takes you out to deep water. The farther out you fish, the bigger the fish. Visiting buddies with a sled go sledding down your map's treasure hill: every hill hides its own real treasures for your finds book. Better sleds see farther, pull finds in, and the super sled can jump twice. A camera takes you on the photo train to snap wild animals for your critter album. Better cameras focus faster, hold more film and zoom in on far-off animals. Visiting buddies with a bike do trick jumps: every new trick you land is a card for your trick book, a good bike has pegs for grinding rails, and a super bike can boost in mid-air. Visiting buddies with a shovel go on a 90-second dino dig: dig by cliffs, creeks and rocks for real dinosaur bones and treasures for your dig book, and show off a finished skeleton and a treasure in your house. Better shovels walk faster, see more of the dig site and find more.</p>`, { small: true }) : ''}
       ${ui.slot === 'home' ? '<p class="muted small">Every task you finish earns coins to spend on furniture. Furniture goes in your buddy\'s house, and every buddy you have can use it. Each spot holds one thing at a time: tap something you own to put it in, or tap it again to take it out. Walk your buddy in the front door of your house in the village to see it!</p>' : ''}
-      ${holidayTab ? '<p class="muted small">🎄 December only! Holiday outfits are in the shop until 31 December, then they pack away until next December. Anything you buy stays yours forever, and you can wear it all year. Hats, scarves and mittens belong to the buddy wearing them, so a new buddy needs its own.</p>' : ''}
-      ${sportTab || holidayTab || ui.slot === 'home' || ui.slot === 'garden' ? '' : `<p class="muted small">Every task you finish earns coins. Spend them on anything with a 🪙 price. Hats, glasses and extras you buy belong to the buddy wearing them, so a new buddy needs its own. Places and streak prizes work with every buddy. Streak prizes can't be bought: keep your streak going to win them, and they stay yours even if a streak ends. Tap an item again to take it off.</p>`}
+      ${holidayTab ? iconize('<p class="muted small">🎄 December only! Holiday outfits are in the shop until 31 December, then they pack away until next December. Anything you buy stays yours forever, and you can wear it all year. Hats, scarves and mittens belong to the buddy wearing them, so a new buddy needs its own.</p>', { small: true }) : ''}
+      ${sportTab || holidayTab || ui.slot === 'home' || ui.slot === 'garden' ? '' : iconize(`<p class="muted small">Every task you finish earns coins. Spend them on anything with a 🪙 price. Hats, glasses and extras you buy belong to the buddy wearing them, so a new buddy needs its own. Places and streak prizes work with every buddy. Streak prizes can't be bought: keep your streak going to win them, and they stay yours even if a streak ends. Tap an item again to take it off.</p>`, { small: true })}
     </div>`;
 }
 
@@ -2382,11 +2392,11 @@ function viewWardrobe() {
 // December-only outfits (items.js inSeason); it is gone the rest of the year.
 const SHOP_KINDS = [
   { slots: ['background'] },
-  { name: 'Dress up', icon: '👕', slots: ['hat', 'face', 'neck', 'hand'] },
-  { name: 'Holiday', icon: '🎄', slots: ['holiday'], season: 'xmas' },
+  { name: 'Dress up', icon: 'shirt', slots: ['hat', 'face', 'neck', 'hand'] },
+  { name: 'Holiday', icon: 'tree', slots: ['holiday'], season: 'xmas' },
   { slots: ['music'] },
   { slots: ['sport'] },
-  { name: 'House & garden', icon: '🏠', slots: ['home', 'garden'] },
+  { name: 'House & garden', icon: 'house', slots: ['home', 'garden'] },
 ];
 const slotById = (id) => SLOTS.find((sl) => sl.id === id);
 
@@ -2397,10 +2407,10 @@ function shopTabs() {
     const sl = slotById(k.slots[0]);
     const on = k === kind;
     // a kind's button opens its first tab (or stays on the one already open)
-    return `<button class="${on ? 'on' : ''} ${k.season ? `season-${k.season}` : ''}" data-action="wardrobe-slot" data-slot="${on ? ui.slot : k.slots[0]}" aria-pressed="${on}">${k.name ? `${k.icon} ${esc(k.name)}` : `${sl.icon} ${esc(sl.name)}`}</button>`;
+    return `<button class="${on ? 'on' : ''} ${k.season ? `season-${k.season}` : ''}" data-action="wardrobe-slot" data-slot="${on ? ui.slot : k.slots[0]}" aria-pressed="${on}">${k.name ? `${icon(k.icon)} ${esc(k.name)}` : `${icon(sl.icon)} ${esc(sl.name)}`}</button>`;
   }).join('');
   const sub = kind.slots.length > 1
-    ? `<nav class="tabs sub" aria-label="${esc(kind.name)}">${kind.slots.map((id) => { const sl = slotById(id); return `<button class="${ui.slot === id ? 'on' : ''}" data-action="wardrobe-slot" data-slot="${id}">${sl.icon} ${esc(sl.name)}</button>`; }).join('')}</nav>`
+    ? `<nav class="tabs sub" aria-label="${esc(kind.name)}">${kind.slots.map((id) => { const sl = slotById(id); return `<button class="${ui.slot === id ? 'on' : ''}" data-action="wardrobe-slot" data-slot="${id}">${icon(sl.icon)} ${esc(sl.name)}</button>`; }).join('')}</nav>`
     : '';
   return `<div class="shop-tabs"><nav class="tabs kinds" aria-label="The shop">${top}</nav>${sub}</div>`;
 }
@@ -2426,11 +2436,11 @@ function gardenShop(kid, prog) {
     const have = seedCount(kid, sd.id);
     const days = KINDS[sd.kind].days;
     return `<button class="item shop garden-seed" data-action="garden-buy" data-kind="seed" data-id="${sd.id}">
-            <span class="spot-tag">${sd.icon} ${esc(KINDS[sd.kind].name)}</span>
+            <span class="spot-tag">${icon(sd.pic)} ${esc(KINDS[sd.kind].name)}</span>
             <span class="item-art"><img class="home-thumb" src="${gardenThumb('seed', sd.id)}" alt=""></span>
             <span class="item-name">${esc(sd.name)}</span>
             <small>Grows in ${days} days${have ? ` · you have ${have}` : ''}</small>
-            <span class="price ${prog.coins >= sd.price ? 'can' : ''}">🪙 ${sd.price}</span>
+            <span class="price ${prog.coins >= sd.price ? 'can' : ''}">${icon('coin-t', { label: 'coin' })} ${sd.price}</span>
           </button>`;
   };
   const decorCard = (d) => {
@@ -2438,17 +2448,17 @@ function gardenShop(kid, prog) {
     const on = layout[d.spot]?.id === d.id;
     const spot = gardenSpotById(d.spot);
     return `<button class="item ${mine ? '' : 'locked'} ${d.price ? 'shop' : ''} ${on ? 'on' : ''}" data-action="garden-buy" data-kind="decor" data-id="${d.id}">
-            <span class="spot-tag">${spot.icon} ${esc(spot.name)}</span>
+            <span class="spot-tag">${icon(spot.icon)} ${esc(spot.name)}</span>
             <span class="item-art"><img class="home-thumb" src="${gardenThumb('decor', d.id)}" alt=""></span>
             <span class="item-name">${esc(d.name)}</span>
-            <small>${mine ? (on ? 'In your garden' : 'Tap to use') : `<span class="price ${prog.coins >= d.price ? 'can' : ''}">🪙 ${d.price}</span>`}</small>
+            <small>${mine ? (on ? 'In your garden' : 'Tap to use') : `<span class="price ${prog.coins >= d.price ? 'can' : ''}">${icon('coin-t', { label: 'coin' })} ${d.price}</span>`}</small>
           </button>`;
   };
   return `
-      <h2 class="garden-h">🌱 Seed packets</h2>
+      <h2 class="garden-h">${icon('sprout')} Seed packets</h2>
       <p class="muted small">Buy a packet, then plant it in your garden behind your buddy's house. Each plant grows a little every day you do the chore you pick for it.</p>
       <div class="items">${SEEDS.map(seedCard).join('')}</div>
-      <h2 class="garden-h">🪴 Garden things</h2>
+      <h2 class="garden-h">${icon('potplant')} Garden things</h2>
       <div class="items">${DECOR.filter((d) => d.price || layout[d.spot]?.id !== d.id || d.price === undefined).map(decorCard).join('')}</div>
       <p class="muted small">Garden things go in your buddy's garden, for every buddy you have. Each spot holds one thing at a time: tap something you own to put it out, or tap it again to take it away. Walk your buddy through the back door of your house to see it!</p>`;
 }
@@ -2470,7 +2480,7 @@ function buyGarden(kid, kind, id, prog) {
     <div class="celebrate">
       <div class="buddy buddy-xl home-buy"><img class="home-thumb" src="${gardenThumb(kind, item.id)}" alt=""></div>
       <h1>Buy ${esc(kind === 'seed' ? `${item.name} seeds` : item.name)}?</h1>
-      <p>It costs <b>🪙 ${item.price}</b>. You'll have ${prog.coins - item.price} coins left.</p>
+      <p>It costs <b>${icon('coin', { label: 'coin' })} ${item.price}</b>. You'll have ${prog.coins - item.price} coins left.</p>
       ${note}
       <div class="stack">
         <button class="btn huge" data-action="garden-buy-confirm" data-kind="${kind}" data-id="${item.id}">Buy it!</button>
@@ -2492,15 +2502,15 @@ function toggleDecor(kid, item) {
 function movesList(kid, prog) {
   const gear = bestGear(prog.owned);
   const have = new Set(unlockedMoves(prog.owned, prog.ex.best).map((m) => m.move.id));
-  const kinds = [{ id: 'body', name: 'No gear needed', icon: '🤸' }, ...SPORTS];
+  const kinds = [{ id: 'body', name: 'No gear needed', pic: 'tumble' }, ...SPORTS];
   return `<h2>Moves</h2>${kinds.map((k) => `
-      <h3 class="moves-kind">${k.icon} ${esc(k.name)}</h3>
+      <h3 class="moves-kind">${icon(k.pic)} ${esc(k.name)}</h3>
       <div class="moves">${MOVES.filter((m) => m.kind === k.id).map((m) => {
     const open = have.has(m.id);
     const weeks = moveWeeks(m);
     const need = k.id !== 'body' && !gear[k.id] ? `Get a ${k.name.toLowerCase()} and ${weeksLabel(weeks)}` : weeksLabel(weeks);
     return `<button class="move ${open ? '' : 'locked'}" ${open ? `data-action="try-move" data-move="${m.id}"` : 'data-action="move-locked"'} data-need="${esc(need)}">
-          <b>${open ? '' : '🔒 '}${esc(m.name)}</b><small>${open ? 'Tap to see it' : esc(need)}</small></button>`;
+          <b>${open ? '' : `${icon('lock-s', { label: 'locked' })} `}${esc(m.name)}</b><small>${open ? 'Tap to see it' : esc(need)}</small></button>`;
   }).join('')}</div>`).join('')}`;
 }
 
@@ -3206,7 +3216,7 @@ function buyGear(kid, item, prog) {
     <div class="celebrate">
       ${item.noHold ? `<div class="buddy buddy-xl home-buy"><img class="home-thumb" src="${boatThumb()}" alt=""></div>` : `<div class="buddy buddy-xl mood-happy">${buddySvg(preview, 'happy')}</div>`}
       <h1>Buy ${esc(item.name)}?</h1>
-      <p>It costs <b>💎 ${item.gems}</b>. You'll have ${prog.gems - item.gems} gems left.</p>
+      <p>It costs <b>${icon('gem', { label: 'gem' })} ${item.gems}</b>. You'll have ${prog.gems - item.gems} gems left.</p>
       <p class="muted small">${item.noHold ? 'When you go fishing, you and your visitor row out into deep water, where the bigger fish swim. Every buddy can use it.' : 'Every buddy can use it. Keep exercising to unlock its moves.'}</p>
       <div class="stack">
         <button class="btn huge" data-action="buy-confirm" data-id="${item.id}">Buy it!</button>
@@ -3227,9 +3237,9 @@ function buyItem(kid, item, prog) {
     <div class="celebrate">
       ${item.home ? `<div class="buddy buddy-xl home-buy"><img class="home-thumb" src="${homeThumb(item.id)}" alt=""></div>` : `<div class="buddy buddy-xl mood-happy">${buddySvg(preview, 'happy')}</div>`}
       <h1>Buy ${esc(item.name)}${isWorn(item) ? ` for your ${esc(speciesName(kid.buddy.species).toLowerCase())}` : item.home ? ' for your house' : ''}?</h1>
-      <p>It costs <b>🪙 ${item.price}</b>. You'll have ${prog.coins - item.price} coins left.</p>
+      <p>It costs <b>${icon('coin', { label: 'coin' })} ${item.price}</b>. You'll have ${prog.coins - item.price} coins left.</p>
       ${item.note ? `<p>${esc(item.note)}</p>` : ''}
-      ${item.species ? `<p class="muted small">⭐ A special made just for ${esc(speciesName(item.species).toLowerCase())}s. Every kind of buddy has its own.</p>`
+      ${item.species ? `<p class="muted small">${iconize('⭐', { small: true })} A special made just for ${esc(speciesName(item.species).toLowerCase())}s. Every kind of buddy has its own.</p>`
     : isWorn(item) ? '<p class="muted small">Only this buddy can wear it. Other buddies need their own.</p>'
       : item.home ? `<p class="muted small">It goes in your buddy's house (${esc(spotById(item.spot).name.toLowerCase())}), for every buddy you have.</p>` : ''}
       <div class="stack">
@@ -3250,7 +3260,7 @@ function buySpecies(kid, sp, prog) {
     <div class="celebrate">
       <div class="buddy buddy-xl mood-happy">${buddySvg({ species: sp.id, outfit: { background: kid.buddy.outfit?.background || 'bg-meadow' } }, 'happy')}</div>
       <h1>Get the ${esc(sp.name.toLowerCase())}?</h1>
-      <p>It costs <b>🪙 ${sp.price}</b>. You'll have ${prog.coins - sp.price} coins left.</p>
+      <p>It costs <b>${icon('coin', { label: 'coin' })} ${sp.price}</b>. You'll have ${prog.coins - sp.price} coins left.</p>
       <p class="muted small">The ${esc(sp.name.toLowerCase())} is yours to keep. Switch back to it any time. Like every buddy, it needs its own hats and such.</p>
       <div class="stack">
         <button class="btn huge" data-action="buy-species" data-val="${sp.id}">Buy it!</button>

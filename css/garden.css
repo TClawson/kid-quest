@@ -65,3 +65,12 @@
 }
 @media (prefers-reduced-motion: reduce) { .g-thirst, .g-plant.bounce { animation: none; } }
 .g-tag { font-size: 5px; background: rgba(42, 24, 56, 0.78); color: #fff8e7; border-color: transparent; }
+
+/* pixel icons in the garden (js/iconart.js; in the yard, one village pixel per art pixel as in
+   css/village.css): the thirsty plant's drop, on whole pixels; the Water button (in screen pixels,
+   a line of a set height; the sign is the house's, css/house.css) and the talk box's Dig button
+   with them as wide as the emoji they replaced (in 64ths of a pixel, as the layout counts them) */
+.g-thirst .ic { --icw: 11.21875px; position: relative; left: -0.5px; }
+.g-water .ic { --icw: 1.248046875em; --ia: 0.2745; --id: -0.2745; }
+/* (the pick it replaced came from a font that stands taller than the emoji: the line keeps its height) */
+.v-dialog .btn[data-g="dig"] .ic { --icw: 20.53125px; --ia: 0.9; --id: 0.25; }
