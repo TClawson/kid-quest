@@ -64,10 +64,10 @@ const BODY = [
   '..KWWWMWWMWWWK..', // 9
   '...KWWWMMWWWK...', // 10
   '....KKKKKKKK....', // 11
-  '...KOOWWWWOOK.KK', // 12
-  '..KOOOWWWWOOOKTK', // 13
-  '..KOOOWWWWOOOKtK', // 14
-  '..KKOOKKKKOOKKK.', // 15
+  '...KOOWWWWOOK...', // 12
+  '..KOOOWWWWOOOK..', // 13
+  '..KOOOWWWWOOOK..', // 14
+  '..KKOOKKKKOOKK..', // 15
 ];
 
 // rows that change with mood (row index -> string)
@@ -81,16 +81,60 @@ const MOOD_ROWS = {
 
 const COMMON = { K: OUT, E: OUT, N: OUT, H: '#ffffff', P: '#ff8fa3', M: '#7a2e1c', B: '#4dabf7' };
 
+// Tails. In the village and the games a buddy's drawing faces RIGHT (one walking left is mirrored),
+// so a tail trails on the LEFT, behind it: rows from row `top` of the sprite, columns counted from
+// TRAIL columns left of the body (' ' see-through). The rig turns it about column `base` (pivotY:
+// the row it turns about, 14 unless given), or bends it there when `bend` (a big bushy tail).
+// the fox's bushy tail with a white tip stands up behind it (the arctic fox's too)
+const FOX_TAIL = [
+  ' KK     ',
+  'KttK    ',
+  'KttTK   ',
+  'KtTTT   ',
+  'KTTTTT  ',
+  'KTTTTK  ',
+  'KTTTTTT ',
+  ' KTTTTK ',
+  '  KTTTK ',
+  '  KKKK  ',
+];
+
+// marks: the shapes that make the buddy that animal (see the *Marks functions); paw: the color at the
+// end of the live buddy's stick arms (rig.js), when not its fur's shade
 const SPECIES = {
-  fox: { ears: 'pointed', tail: true, pal: { O: '#f08a3c', W: '#fff3e0', o: '#7a2e1c', T: '#f08a3c', t: '#fff3e0' }, shade: { O: ['#ffb066', '#c25e1c'], W: ['#ffffff', '#e8cfb4'], T: ['#ffb066', '#c25e1c'] } },
-  bear: { ears: 'round', tail: false, pal: { O: '#b07443', W: '#ecc9a2', o: '#e8a77a' }, shade: { O: ['#d3955f', '#7f4f2a'], W: ['#f8e0c4', '#cfa77c'] } },
-  panda: { ears: 'round', tail: false, pal: { O: '#ffffff', W: '#ffffff', o: '#2f2a36', D: '#2f2a36', Q: '#4f475e', M: '#2f2a36' }, shade: { O: ['#ffffff', '#d4d6e2'], W: ['#ffffff', '#d4d6e2'], D: ['#4a4356', '#1d1924'] } },
-  cat: { ears: 'pointed', tail: true, whiskers: true, pal: { O: '#a6b1c6', W: '#f3f5fa', o: '#ffb3c6', T: '#a6b1c6', t: '#a6b1c6' }, shade: { O: ['#c8d0de', '#7d889e'], W: ['#ffffff', '#d5dae6'], T: ['#c8d0de', '#7d889e'] } },
-  puppy: { ears: 'floppy', tail: true, floppy: true, pal: { O: '#e0a85e', W: '#fff4df', o: '#8a5530', T: '#e0a85e', t: '#8a5530' }, shade: { O: ['#f5c582', '#b47a3a'], W: ['#ffffff', '#e8d2ae'], o: ['#a8703f', '#5e3519'], T: ['#f5c582', '#b47a3a'] } },
-  turtle: { ears: 'dome', tail: false, shell: true, pal: { O: '#7ccf6a', W: '#dff5b8', S: '#4f8a3a', s: '#a6d86b', y: '#f2d27a', Y: '#c99a3f' }, shade: { O: ['#a3e38f', '#4f9e44'], W: ['#f2ffd8', '#b8d98a'], S: ['#6aa84f', '#2f5e22'], y: ['#ffe8a3', '#c99a3f'] } },
-  // a snowy white coat with icy blue shading, slate inner ears and a big fluffy tail (arcticMarks)
-  arcticfox: { ears: 'short', tail: true, pal: { O: '#e3e9f3', W: '#ffffff', o: '#7d89a6', T: '#e3e9f3', t: '#ffffff', u: '#c3cfe2' }, shade: { O: ['#f7faff', '#a7b6d0'], W: ['#ffffff', '#dfe6f1'], T: ['#f7faff', '#a7b6d0'] } },
-  dino: { ears: 'plates', tail: true, pal: { O: '#5cbf5f', W: '#e6f7c8', w: '#c2e09a', d: '#3f9446', c: '#fffbe6', s: '#f79a38', T: '#5cbf5f', t: '#5cbf5f' }, shade: { O: ['#88d98a', '#3a8c41'], W: ['#f6ffe6', '#bcd99a'], T: ['#88d98a', '#3a8c41'], s: ['#ffc46b', '#c8650f'] } },
+  // dark-tipped ears, cheek tufts on a rounder jaw, a white muzzle and bib, dark socks, the bushy tail
+  fox: {
+    ears: 'pointed', marks: (g) => foxMarks(g, false), tail: { top: 6, rows: FOX_TAIL, base: 5, bend: true }, paw: '#5a2c34',
+    pal: { O: '#f08a3c', W: '#fffaf2', T: '#f08a3c', t: '#fffaf2', i: '#f7cdb0', k: '#5a2c34' },
+    shade: { O: ['#ffb066', '#c25e1c'], W: ['#ffffff', '#ebdccb'], T: ['#ffb066', '#c25e1c'], t: ['#ffffff', '#ebdccb'], i: ['#ffe2c8', '#e3a68c'], k: ['#6e3a3c', '#4a2630'] },
+  },
+  bear: { ears: 'round', marks: bearMarks, pal: { O: '#b07443', W: '#ecc9a2', o: '#e8a77a' }, shade: { O: ['#d3955f', '#7f4f2a'], W: ['#f8e0c4', '#cfa77c'] } },
+  panda: { ears: 'round', pal: { O: '#ffffff', W: '#ffffff', o: '#2f2a36', D: '#2f2a36', Q: '#4f475e', M: '#2f2a36' }, shade: { O: ['#ffffff', '#d4d6e2'], W: ['#ffffff', '#d4d6e2'], D: ['#4a4356', '#1d1924'] } },
+  // forehead stripes, white paws, a striped tail curling up behind
+  cat: {
+    ears: 'pointed', whiskers: true, marks: catMarks, paw: '#f3f5fa',
+    tail: { top: 6, rows: [' KK', 'KTsK', 'KsK', 'KTK', 'KsK', 'KTK', 'KsTK', ' KTsTT', '  KTsT', '   KKK'], base: 4 },
+    pal: { O: '#a6b1c6', W: '#f3f5fa', o: '#ffb3c6', T: '#a6b1c6', s: '#7d889e' }, shade: { O: ['#c8d0de', '#7d889e'], W: ['#ffffff', '#d5dae6'], T: ['#c8d0de', '#7d889e'] },
+  },
+  // floppy ears, a patch round one eye, a short tail that sticks up
+  puppy: {
+    ears: 'floppy', floppy: true, marks: puppyMarks, tail: { top: 9, rows: ['   KK', '  KtK', '  KTK', '  KTTK', '   KTT', '    KK'], base: 6, pivotY: 13.5 },
+    pal: { O: '#e0a85e', W: '#fff4df', o: '#8a5530', T: '#e0a85e', t: '#8a5530', Q: '#8a5530' },
+    shade: { O: ['#f5c582', '#b47a3a'], W: ['#ffffff', '#e8d2ae'], o: ['#a8703f', '#5e3519'], T: ['#f5c582', '#b47a3a'], Q: ['#a8703f', '#5e3519'] },
+  },
+  // a round face with no neck on a shell body: brown shell blocks at the sides (see speciesGrid)
+  turtle: { ears: 'dome', shell: true, pal: { O: '#7ccf6a', W: '#dff5b8', S: '#5e3b1f', s: '#9a6a3c', y: '#f2d27a', Y: '#c99a3f' }, shade: { O: ['#a3e38f', '#4f9e44'], W: ['#f2ffd8', '#b8d98a'], S: ['#7a4f2a', '#4a2e18'], y: ['#ffe8a3', '#c99a3f'], s: ['#b5824f', '#7a5230'] } },
+  // the fox's shapes in ice colors (the two are cousins), with short ears against the cold
+  arcticfox: {
+    ears: 'short', marks: (g) => foxMarks(g, true), tail: { top: 6, rows: FOX_TAIL, base: 5, bend: true }, paw: '#7d89a6',
+    pal: { O: '#d3dcea', W: '#ffffff', T: '#d3dcea', t: '#ffffff', i: '#eef2f8', k: '#7d89a6' },
+    shade: { O: ['#eef2f8', '#9aa9c4'], W: ['#ffffff', '#e3e9f3'], T: ['#eef2f8', '#9aa9c4'], t: ['#ffffff', '#e3e9f3'], i: ['#ffffff', '#c3cfe2'], k: ['#97a2bd', '#5f6a86'] },
+  },
+  // crest, side plates up to the head and a toothy jaw (dinoMarks), a thick spiky tail
+  dino: {
+    ears: 'plates', tail: { top: 8, rows: [' KK     ', 'KssK    ', 'KTTK K  ', 'KTTKKsK ', 'KTTTsTsK', 'KTTTTTTK', ' KTTTTTT', '  KKKKKK'], base: 6, bend: true },
+    pal: { O: '#5cbf5f', W: '#e6f7c8', w: '#c2e09a', d: '#3f9446', c: '#fffbe6', s: '#f79a38', T: '#5cbf5f', t: '#5cbf5f' }, shade: { O: ['#88d98a', '#3a8c41'], W: ['#f6ffe6', '#bcd99a'], T: ['#88d98a', '#3a8c41'], s: ['#ffc46b', '#c8650f'] },
+  },
 };
 
 const paint = (g, y, x, row) => {
@@ -122,9 +166,8 @@ const DINO_MOUTH = {
   sad: ['KOBOOONOONOOOPOK', 'KOOOOOMMMMOOOOOK', '.KOOOMOOOOMOOOK.'],
 };
 
-// Dino: a ridge of spikes on the head, brow ridges, a wide toothy jaw, a striped belly and a big spiky tail.
+// Dino: a ridge of spikes on the head, brow ridges, a wide toothy jaw, a striped belly.
 function dinoMarks(g, mood) {
-  g = g.map((r) => [...r, '.', '.', '.', '.']);
   const mouth = DINO_MOUTH[mood] || DINO_MOUTH.happy;
   mouth.forEach((r, i) => paint(g, 8 + i, 0, r.replace(/\./g, ' ')));
   paint(g, 11, 2, 'KKKKKKKKKKKK');
@@ -134,63 +177,78 @@ function dinoMarks(g, mood) {
   paint(g, 13, 6, 'wwww');
   // claws
   paint(g, 15, 4, 'cc'); paint(g, 15, 10, 'cc');
-  // big tail with spikes along the top
-  const tail = {
-    8: '      K ',
-    9: '     KsK',
-    10: '  K  KTK',
-    11: ' KsK KTK',
-    12: 'KsTsKKTK',
-    13: 'KTTTTTTK',
-    14: 'TTTTTTK ',
-    15: 'KKKKKK  ',
-  };
-  for (const [y, r] of Object.entries(tail)) paint(g, Number(y), 12, r);
   return g;
 }
 
-// Arctic fox: fluffy cheek ruffs and a big, bushy tail that curls up beside it.
-function arcticMarks(g) {
-  g = g.map((r) => [...r, '.', '.', '.', '.']);
-  // cheek ruffs: the fur pokes out past the face in two tufts on each side
-  for (const [y, x] of [[8, 0], [9, 1]]) {
-    g[y][x] = 'K'; g[y][x + 1] = 'O';
-    g[y][15 - x] = 'K'; g[y][14 - x] = 'O';
-  }
-  g[10][2] = 'K'; g[10][13] = 'K';
-  // take away the little tail, then paint the bushy one
-  for (let y = 12; y < 16; y += 1) for (let x = 14; x < 16; x += 1) g[y][x] = '.';
-  g[12][13] = '.'; g[13][13] = 'K'; g[14][13] = 'K';
-  const tail = {
-    6: '     KK ',
-    7: '    KttK',
-    8: '   KTtTK',
-    9: '   KTTuK',
-    10: '  KTTTuK',
-    11: '  KTTTTK',
-    12: ' KTTTTuK',
-    13: ' KTTTuK ',
-    14: ' KTTuuK ',
-    15: '  KKKK  ',
-  };
-  for (const [y, r] of Object.entries(tail)) paint(g, Number(y), 12, r);
-  return g;
+// The fox's shapes (the arctic fox's too, with its short ears): ear tips, cheek tufts on a rounder jaw, a white muzzle and bib, socks.
+function foxMarks(g, shortEars) {
+  const set = (x, y, ch, only) => { if (!only || only.includes(g[y][x])) g[y][x] = ch; };
+  // ears: a dark tip, fur outside, a pale inner ear
+  const ears = shortEars ? [[2, 2, 'k'], [2, 3, 'O'], [3, 3, 'i']] : [[3, 1, 'k'], [3, 2, 'O'], [4, 2, 'i'], [3, 3, 'O'], [4, 3, 'i']];
+  for (const [x, y, ch] of ears) { set(x, y, ch); set(15 - x, y, ch); }
+  // white cheeks from under the eyes, with tufts poking out past the face
+  set(2, 7, 'W', 'O'); set(13, 7, 'W', 'O');
+  g[8][0] = 'K'; g[8][1] = 'W'; g[8][15] = 'K'; g[8][14] = 'W';
+  set(2, 8, 'W', 'P'); set(13, 8, 'W', 'P'); set(3, 8, 'P', 'W'); set(12, 8, 'P', 'W');
+  // a rounder jaw: one pixel wider on rows 9 and 10, the chin line under it
+  g[9][1] = 'K'; g[9][2] = 'W'; g[9][13] = 'W'; g[9][14] = 'K';
+  g[10][2] = 'K'; g[10][3] = 'W'; g[10][12] = 'W'; g[10][13] = 'K';
+  g[11][3] = 'K'; g[11][12] = 'K';
+  // a white bib tapering down the chest
+  set(5, 12, 'W', 'O'); set(10, 12, 'W', 'O');
+  set(6, 14, 'O', 'W'); set(9, 14, 'O', 'W');
+  // socks, two rows tall
+  for (const x of [4, 5, 10, 11]) { set(x, 14, 'k', 'O'); set(x, 15, 'k', 'O'); }
 }
 
+// Bear: round ears (a ring of fur round a pale inner ear), a pale muzzle patch with brown cheeks beside it, a round belly.
+function bearMarks(g) {
+  for (const [x, y, ch] of [[2, 2, 'O'], [3, 2, 'o'], [4, 2, 'O'], [2, 3, 'O'], [3, 3, 'o'], [4, 3, 'O']]) { g[y][x] = ch; g[y][15 - x] = ch; }
+  for (let y = 8; y <= 10; y += 1) for (let x = 0; x < 16; x += 1) if (g[y][x] === 'W' && (x <= 4 || x >= 11)) g[y][x] = 'O';
+  g[13][5] = 'W'; g[13][10] = 'W';
+}
+
+// Cat: tabby stripes on the forehead, white paws.
+function catMarks(g) {
+  for (const x of [5, 7, 8, 10]) g[4][x] = 's';
+  for (const x of [4, 5, 10, 11]) if (g[15][x] === 'O') g[15][x] = 'W';
+}
+
+// Puppy: a brown patch round one eye.
+function puppyMarks(g) {
+  for (const [x, y] of [[9, 5], [10, 5], [11, 5], [12, 5], [9, 6], [9, 7], [10, 8], [11, 8]]) g[y][x] = 'Q';
+}
+
+// a grid with a tail has this many more columns on the left (left: TRAIL); painters draw it at SPRITE_X - left
+const TRAIL = 4;
+
+/**
+ * Adds TRAIL columns on the left of a grid (arrays of letters) and paints a tail there. Returns the
+ * tail's mask ('#' where the tail painted or changed a cell): the rig cuts that out.
+ */
+function trail(g, top, rows) {
+  g.forEach((r, y) => { g[y] = ['.', '.', '.', '.', ...r]; });
+  const mask = g.map((r) => r.map(() => '.'));
+  rows.forEach((row, i) => [...row].forEach((ch, x) => {
+    const y = top + i;
+    if (ch === ' ' || !g[y] || g[y][x] === ch) return;
+    g[y][x] = ch; mask[y][x] = '#';
+  }));
+  return mask.map((r) => r.join(''));
+}
+
+/**
+ * A buddy's sprite for a mood. grid: letter rows (lift rows above the usual top, left columns on the
+ * left for a tail); tail: { mask, base, bend, pivotY } for the rig; paw: see SPECIES.
+ */
 function speciesGrid(speciesId, mood) {
   const sp = SPECIES[speciesId] || SPECIES.bear;
   const rows = [...EARS[sp.ears], ...BODY];
   const moodRows = MOOD_ROWS[mood] || {};
   for (const [i, r] of Object.entries(moodRows)) rows[Number(i)] = r;
   let g = rows.map((r) => r.split(''));
-  if (!sp.tail) {
-    for (const [y, x] of [[12, 14], [12, 15], [13, 13], [13, 14], [13, 15], [14, 13], [14, 14], [14, 15], [15, 14]]) g[y][x] = '.';
-    g[13][13] = 'K'; g[14][13] = 'K';
-    g[12][12] = 'K';
-  }
   if (speciesId === 'panda') g = pandaMarks(g);
   if (speciesId === 'dino') g = dinoMarks(g, mood);
-  if (speciesId === 'arcticfox') g = arcticMarks(g);
   if (sp.floppy) {
     // ears hang down beside the cheeks
     const left = ['Koo', 'Koo', 'KooK', 'KooK', '.KoK'];
@@ -206,12 +264,12 @@ function speciesGrid(speciesId, mood) {
     g[8][1] = '.'; g[8][14] = '.';
   }
   if (sp.shell) {
-    // shell at the sides with a light rim, a yellow belly plate in front, green arms and feet
+    // the shell's sides in brown blocks with a dark seam, a yellow belly plate in front, green arms and feet
     const shell = {
-      11: '.KSKKKKKKKKKKSK.',
-      12: 'KSsKOOyyyyOOKsSK',
-      13: 'KSsKOOYYYYOOKsSK',
-      14: 'KSsKKKyyyyKKKsSK',
+      11: '.KsKKKKKKKKKKsK.',
+      12: 'KssKOOyyyyOOKssK',
+      13: 'KSSKOOYYYYOOKSSK',
+      14: 'KssKKKyyyyKKKssK',
       15: '.KKKOOKKKKOOKKK.',
     };
     for (const [y, r] of Object.entries(shell)) g[Number(y)] = r.split('');
@@ -219,10 +277,16 @@ function speciesGrid(speciesId, mood) {
   if (sp.whiskers) {
     g[8][0] = 'K'; g[9][0] = 'K'; g[8][15] = 'K'; g[9][15] = 'K';
   }
+  if (sp.marks) sp.marks(g, mood);
+  const mask = sp.tail ? trail(g, sp.tail.top, sp.tail.rows) : null;
+  const left = sp.tail ? TRAIL : 0;
   // rows drawn above the usual top of the sprite (the dino's tallest plate)
-  const above = speciesId === 'dino' ? DINO_CREST.map((r) => r.padEnd(g[0].length, '.').split('')) : [];
-  g = [...above, ...g].map((r) => r.join(''));
-  return { grid: g, lift: above.length, pal: { ...COMMON, ...sp.pal }, shade: sp.shade };
+  const above = speciesId === 'dino' ? DINO_CREST.map((r) => '.'.repeat(left) + r) : [];
+  return {
+    grid: [...above, ...g.map((r) => r.join(''))], lift: above.length, left,
+    pal: { ...COMMON, ...sp.pal }, shade: sp.shade, paw: sp.paw,
+    tail: sp.tail ? { mask: [...above.map((r) => '.'.repeat(r.length)), ...mask], base: sp.tail.base, bend: Boolean(sp.tail.bend), pivotY: sp.tail.pivotY ?? 14 } : null,
+  };
 }
 
 // ---------- outfit items: [originX, originY, grid, palette, shade?, behind?] ----------
@@ -1434,7 +1498,7 @@ export function buddySvg(buddy, mood = 'happy', opts = {}) {
 
   const sp = speciesGrid(speciesId, mood);
   const body = new Pixels();
-  body.grid(SPRITE_X, SPRITE_Y - sp.lift, sp.grid, sp.pal, sp.shade);
+  body.grid(SPRITE_X - sp.left, SPRITE_Y - sp.lift, sp.grid, sp.pal, sp.shade);
 
   const shadow = `<rect class="shadow" x="7" y="23" width="10" height="1" fill="#000" opacity="0.18"/>`;
   // a buddy special only shows on its own kind of buddy

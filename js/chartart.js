@@ -146,7 +146,8 @@ function draw(species, hat, neck) {
   const sleepPic = up(sleepC, 16);
   // the buddy's happy face, for the tokens
   const faceC = mk(18, 14);
-  { const t = mk(24, 24); drawBuddy(t.getContext('2d'), bare, pose({ face: { eye: 'happy', mouth: 'excited', blush: true } }), 0, 0); faceC.getContext('2d').drawImage(t, -3, -4); }
+  // (without the tail: a token is the face alone, and a tail's end would poke into its corner)
+  { const t = mk(24, 24); drawBuddy(t.getContext('2d'), { ...bare, tail: null }, pose({ face: { eye: 'happy', mouth: 'excited', blush: true } }), 0, 0); faceC.getContext('2d').drawImage(t, -3, -4); }
   const facePic = up(faceC, 16);
 
   // ---------- the tidy-up scenes ----------

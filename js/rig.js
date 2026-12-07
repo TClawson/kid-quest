@@ -92,10 +92,10 @@ export function buildRig(buddy, opts = {}) {
   const base = speciesGrid(species, 'happy');
   const L = base.lift; const W = base.grid[0].length;
   const ox = SPRITE_X; const oy = SPRITE_Y - L;
+  // a tail trails on the left and adds columns there (avatar.js TRAIL): the grid starts at gx, the body at ox
+  const left = base.left; const gx = ox - left;
   const isDino = species === 'dino';
-  const isArctic = species === 'arcticfox';
   const earKind = { fox: 'pointed', cat: 'pointed', bear: 'round', panda: 'round', dino: 'plates', arcticfox: 'short' }[species];
-  const hasTail = ['fox', 'cat', 'puppy', 'dino', 'arcticfox'].includes(species);
 
   // the rig draws the eyes, so take them out of the sprite
   const wipe = (rows) => rows.map((r, y) => ((y >= L + 5 && y <= L + 7)
@@ -111,7 +111,7 @@ export function buildRig(buddy, opts = {}) {
     const rows = wipe(base.grid).slice();
     for (let y = L + 8; y <= L + 10; y += 1) rows[y] = src[y].replace('B', 'W');
     if (mouth === 'o' && !isDino) {
-      const r9 = [...rows[L + 9]]; r9[7] = 'M'; r9[8] = 'M'; rows[L + 9] = r9.join('');
+      const r9 = [...rows[L + 9]]; r9[left + 7] = 'M'; r9[left + 8] = 'M'; rows[L + 9] = r9.join('');
     }
     return resolve(rows, base.pal, base.shade);
   };
@@ -119,48 +119,45 @@ export function buildRig(buddy, opts = {}) {
   for (const m of MOUTHS) colors[m] = variant(m);
 
   const headTop = earKind ? L + 3 : 0;
-  const isTail = (x, y) => {
-    if (!hasTail) return false;
-    if (isDino) return (y >= L + 11 && x >= 13) || (y >= L + 8 && y <= L + 10 && x >= 16);
-    // the arctic fox's bushy tail stands up beside its head and body
-    if (isArctic) return (y >= L + 12 && x >= 13) || (y >= L + 10 && y <= L + 11 && x >= 14) || (y >= L + 6 && y <= L + 9 && x >= 16);
-    return y >= L + 12 && y <= L + 14 && x >= 13;
-  };
+  // the tail is the cells its mask marks
+  const isTail = (x, y) => base.tail?.mask[y]?.[x] === '#';
   const all = () => true;
   const headPivot = [ox + 8, oy + L + 11];
   const heads = {};
   for (const m of MOUTHS) {
-    heads[m] = slice(colors[m], headTop, L + 11, 0, W - 1, (x, y) => !isTail(x, y), ox, oy);
+    heads[m] = slice(colors[m], headTop, L + 11, 0, W - 1, (x, y) => !isTail(x, y), gx, oy);
     heads[m].pivot = headPivot;
   }
   const c0 = colors.happy;
 
   const ears = [];
   if (earKind === 'plates') {
-    const crest = slice(c0, 0, L + 2, 0, W - 1, (x) => x < 16, ox, oy);
+    const crest = slice(c0, 0, L + 2, 0, W - 1, (x) => x >= left && x < left + 16, gx, oy);
     crest.pivot = [ox + 8, oy + L + 3]; crest.side = 0;
     ears.push(crest);
   } else if (earKind) {
-    const l = slice(c0, 0, 2, 0, 7, all, ox, oy); l.pivot = [ox + 3, oy + 3]; l.side = -1;
-    const r = slice(c0, 0, 2, 8, 15, all, ox, oy); r.pivot = [ox + 13, oy + 3]; r.side = 1;
+    const l = slice(c0, 0, 2, left, left + 7, all, gx, oy); l.pivot = [ox + 3, oy + 3]; l.side = -1;
+    const r = slice(c0, 0, 2, left + 8, left + 15, all, gx, oy); r.pivot = [ox + 13, oy + 3]; r.side = 1;
     ears.push(l, r);
   }
 
-  const body = slice(c0, L + 12, L + 14, 0, W - 1, (x, y) => !isTail(x, y), ox, oy);
+  const body = slice(c0, L + 12, L + 14, 0, W - 1, (x, y) => !isTail(x, y), gx, oy);
   body.pivot = [ox + 8, oy + L + 15];
-  const footL = slice(c0, L + 15, L + 15, 0, 7, (x, y) => !isTail(x, y), ox, oy);
-  const footR = slice(c0, L + 15, L + 15, 8, W - 1, (x, y) => !isTail(x, y), ox, oy);
+  const footL = slice(c0, L + 15, L + 15, 0, left + 7, (x, y) => !isTail(x, y), gx, oy);
+  const footR = slice(c0, L + 15, L + 15, left + 8, W - 1, (x, y) => !isTail(x, y), gx, oy);
   let tail = null;
-  if (hasTail) {
-    tail = slice(c0, isArctic ? L + 6 : L + 8, L + 15, 0, W - 1, isTail, ox, oy);
-    tail.pivot = [ox + (isArctic ? 14 : 13), oy + L + 14];
+  if (base.tail) {
+    const top = base.tail.mask.findIndex((r) => r.includes('#'));
+    tail = slice(c0, top, L + 15, 0, W - 1, isTail, gx, oy);
+    tail.pivot = [gx + base.tail.base, oy + L + base.tail.pivotY];
     // big tails bend instead of turning (see render)
-    tail.bend = isDino || isArctic;
+    tail.bend = base.tail.bend;
   }
 
   // arms: a little stick in fur color, turning at the shoulder (0 degrees hangs down)
   const fur = base.pal.D && species === 'panda' ? base.pal.D : base.pal.O;
-  const furDark = species === 'panda' ? '#1d1924' : (base.shade?.O || [fur, fur])[1];
+  // (ending in a paw where the buddy has one: the fox's dark socks, the cat's white paws)
+  const furDark = species === 'panda' ? '#1d1924' : base.paw || (base.shade?.O || [fur, fur])[1];
   const armC = ['KOK', 'KOK', 'KOK', 'KoK', '.K.'].map((r) => [...r].map((ch) => (ch === 'K' ? OUT : ch === 'O' ? fur : ch === 'o' ? furDark : null)));
   const armL = part(armC, ox + 2, oy + L + 12, [ox + 3.5, oy + L + 12.5]);
   const armR = part(armC.map((r) => r.slice().reverse()), ox + 11, oy + L + 12, [ox + 12.5, oy + L + 12.5]);
@@ -282,10 +279,11 @@ export function render(rig, pose, frame = 0, opts = {}) {
   };
   const q = Math.round;
   // tip: how far the far end moves down (up when below 0), in pixels
+  // (a tail trails on the left: its far end is its first column)
   const drawBent = (p, dx, dy, tip) => {
-    const base = p.pivot[0] - p.x; const reach = Math.max(1, p.w - 1 - base);
+    const base = p.pivot[0] - p.x; const reach = Math.max(1, base);
     for (let u = 0; u < p.w; u += 1) {
-      const bend = q(tip * Math.max(0, u - base) / reach);
+      const bend = q(tip * Math.max(0, base - u) / reach);
       for (let v = 0; v < p.h; v += 1) {
         const col = p.c[v][u]; if (!col) continue;
         const x = p.x + u + dx; const y = p.y + v + dy + bend;
@@ -318,11 +316,12 @@ export function render(rig, pose, frame = 0, opts = {}) {
   const showArm = (a) => Math.abs(snap(a.rot, 45)) > 0;
 
   if (rig.neck?.behind) draw(rig.neck, neckM);
-  // the big tails (the dino's, the arctic fox's) break apart when they turn or
+  // the big tails (the foxes', the dino's) break apart when they turn or
   // slide, so they bend instead: the end at the body stays put and each column
   // further out lifts or dips a little more, at most one pixel per column, so it never comes loose
   if (rig.tail?.bend) drawBent(rig.tail, rootX, rootY, Math.max(-4, Math.min(2.4, pose.tail.rot / 12)));
-  else if (rig.tail) draw(rig.tail, mul(root, about(rig.tail.pivot, snap(pose.tail.rot, 30))));
+  // (the tail is on the left, so it turns the other way round to wag the same way)
+  else if (rig.tail) draw(rig.tail, mul(root, about(rig.tail.pivot, -snap(pose.tail.rot, 30))));
   draw(rig.footL, mul(root, T(q(pose.footL.dx || 0), q(pose.footL.dy))));
   draw(rig.footR, mul(root, T(q(pose.footR.dx || 0), q(pose.footR.dy))));
   draw(rig.body, bodyM);
