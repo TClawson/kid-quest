@@ -4,11 +4,12 @@
 // them, and each is bought like any other piece (SONG_PRICE, sheetmusic.js): once, for every
 // level and every buddy.
 // This file lists them, reads their bars (arrange.js readAbcBar, which knows two voices in a
-// hand), writes a whole piece as one score for abcjs (each part on a new line, with its name,
-// key, meter and speed), and works out when every note and bar sounds (the parts' bar lengths
-// and speeds differ, a speed can slide or change bar by bar, a held bar lasts longer, a short
-// note is cut short and a rolled chord's notes come one after another), for Listen (music.js
-// playTimeline).
+// hand, triplets and grace notes), writes a whole piece as one score for abcjs (each part on a
+// new line, with its name, key, meter and speed; a joined section, the part before it going
+// on, with only its speed), and works out when every note and bar sounds (the parts' bar
+// lengths and speeds differ, a speed can slide or change bar by bar, a held bar lasts longer,
+// a short note is cut short, and a rolled chord's notes and grace notes come one after
+// another), for Listen (music.js playTimeline).
 // Pure logic, no DOM.
 // The recording studio and the Note-o-Matic don't use these pieces: they read SONGBOOK and
 // songbookFor (sheetmusic.js), which hold only the map songs and the show tunes.
@@ -28,8 +29,13 @@ export const METERS = { '3/4': { bar: 6, beat: 2 }, '4/4': { bar: 8, beat: 2 }, 
 export const FERMATA_HOLD = 1.7;
 /** A short note ('.', staccato) sounds for this much of its written length. */
 export const SHORT = 0.45;
-/** The notes of a rolled chord ('!arpeggio!') start this many seconds apart, from the lowest up. */
+/**
+ * The notes of a rolled chord ('!arpeggio!') start this many seconds apart, from the lowest up,
+ * and so do grace notes, in the order written.
+ */
 export const ROLL_STEP = 0.09;
+/** A grace note that the chord after it doesn't hold on sounds this long (eighths): half an eighth. */
+export const GRACE_LEN = 0.5;
 /** How loud each dynamic mark plays, against the usual (mf). */
 export const DYNAMICS = { pp: 0.6, p: 0.74, mp: 0.88, mf: 1, f: 1.18, ff: 1.35 };
 
@@ -43,21 +49,32 @@ export const isLongPiece = (id) => typeof id === 'string' && Object.hasOwn(LONG_
 export const longLevels = (id) => (isLongPiece(id) ? LEVELS.filter((l) => LONG_PIECES[id].levels?.[l]?.length) : []);
 
 /**
- * A concert piece's sections at a level: [{ name, meter?, key, bpm, bpmTo?, rampBars?, speeds?,
- * marks?, rh, lh, chords }] (see longpieces.js), or null.
+ * A concert piece's sections at a level: [{ name, joined?, meter?, key, bpm, bpmTo?, rampBars?,
+ * speeds?, marks?, lhClef?, rh, lh, chords }] (see longpieces.js), or null.
  */
 export const longSections = (id, level) => (longLevels(id).includes(level) ? LONG_PIECES[id].levels[level] : null);
+
+/**
+ * The parts of a level's sections, the ones the songbook counts and names: a joined section
+ * (joined: true) is the part before it going on at a new speed or in a new key, not a part of
+ * its own.
+ */
+export const longParts = (sections) => (sections || []).filter((s) => !s.joined);
+
+/** Read a bar of a concert piece: arrange.js readAbcBar, with triplets and grace notes. */
+const readBar = (text, sig) => readAbcBar(text, sig, { concert: true });
 
 /** The level to show: the one asked for when the piece has it, else its easiest. */
 export const longLevel = (id, want) => (longLevels(id).includes(want) ? want : longLevels(id)[0] || null);
 
 /**
  * Every concert piece, for the songbook's third section: { id, map, kind: 'long', name, story,
- * parts (sections), tier (the piano that opens it) }. Pieces with no level written are left out.
+ * parts (its parts, longParts: joined sections don't count), tier (the piano that opens it) }.
+ * Pieces with no level written are left out.
  */
 export const CONCERT = Object.entries(LONG_PIECES)
   .filter(([id]) => longLevels(id).length)
-  .map(([id, p]) => ({ id, map: p.map, kind: 'long', name: p.name, story: p.story, parts: longSections(id, longLevels(id)[0]).length, tier: CONCERT_TIER }));
+  .map(([id, p]) => ({ id, map: p.map, kind: 'long', name: p.name, story: p.story, parts: longParts(longSections(id, longLevels(id)[0])).length, tier: CONCERT_TIER }));
 
 /**
  * The concert pieces for a music house look (tier 0-3) and the kid's shared purchases
@@ -130,7 +147,7 @@ export function longBars(id, level, sections = longSections(id, level)) {
       dynamic = dynamicIn(rh) || dynamicIn(lh) || dynamic;
       out.push({
         section: k, bar: b, key: s.key, meter: sectionMeter(s), length, beat, at, bpm: barBpm(s, b), chord: s.chords[b],
-        rh: readAbcBar(rh, sig), lh: readAbcBar(lh, sig),
+        rh: readBar(rh, sig), lh: readBar(lh, sig),
         fermata: /!fermata!/.test(rh) || /!fermata!/.test(lh),
         dynamic,
       });
@@ -142,11 +159,17 @@ export function longBars(id, level, sections = longSections(id, level)) {
 
 /**
  * Every note of a concert piece to play: [{ midi, start, len (eighths from the start of the
- * piece), hand, gain (its dynamic's loudness), roll (in a rolled chord: its place from the
- * lowest note, 0 up; else left out) }]. A short note's len is SHORT of its written length.
- * Tied notes are joined into one: a tie is taken up by the next note of the same pitch that
- * starts just where the tied note stops sounding, in either voice of the hand, across bar
- * lines too. sections: as in longBars.
+ * piece), hand, gain (its dynamic's loudness), roll (its turn, 0 up, when it doesn't start right
+ * on its time: ROLL_STEP seconds a turn; else left out) }]. A short note's len is SHORT of its
+ * written length. Tied notes are joined into one: a tie is taken up by the next note of the
+ * same pitch that starts just where the tied note stops sounding, in either voice of the hand,
+ * across bar lines too.
+ * A rolled chord's notes take their turns from the lowest note up. Grace notes take theirs in
+ * the order written, the first on the beat: a note of the chord after them on a grace note's
+ * pitch isn't struck again, it is that grace note held on (its turn, and its own written
+ * length); a grace note the chord doesn't have sounds GRACE_LEN long; and the chord's other
+ * notes come after the last grace note (rolled after it, when the chord is rolled).
+ * sections: as in longBars.
  */
 export function longNotes(id, level, sections = longSections(id, level)) {
   const bars = longBars(id, level, sections);
@@ -159,8 +182,15 @@ export function longNotes(id, level, sections = longSections(id, level)) {
         const start = bar.at + e.start;
         const len = e.short ? e.len * SHORT : e.len;
         open = open.filter((t) => t.end >= start - 1e-6); // a tie nothing took up ends
-        // a rolled chord's notes, lowest first
-        const rolled = e.roll ? e.notes.map((n) => n.midi).sort((x, y) => x - y) : null;
+        const gain = DYNAMICS[bar.dynamic];
+        // grace notes: a note of the chord on a grace note's pitch holds that grace note on (the
+        // last one of that pitch); the others sound short, each on its turn
+        const grace = e.grace || [];
+        const heldOn = new Map(); // midi → the turn of the grace note it holds on
+        grace.forEach((g, j) => { if (e.notes.some((n) => n.midi === g.midi)) heldOn.set(g.midi, j); });
+        grace.forEach((g, j) => { if (heldOn.get(g.midi) !== j) out.push({ midi: g.midi, start, len: GRACE_LEN, hand, gain, roll: j }); });
+        // a rolled chord's notes, lowest first (after the grace notes, those they don't hold on)
+        const rolled = e.roll ? e.notes.map((n) => n.midi).filter((m) => !heldOn.has(m)).sort((x, y) => x - y) : null;
         for (const n of e.notes) {
           const k = open.findIndex((t) => t.note.midi === n.midi && Math.abs(t.end - start) < 1e-6);
           let note;
@@ -169,8 +199,10 @@ export function longNotes(id, level, sections = longSections(id, level)) {
             note.len += len;
             open.splice(k, 1);
           } else {
-            note = { midi: n.midi, start, len, hand, gain: DYNAMICS[bar.dynamic] };
-            if (rolled) note.roll = rolled.indexOf(n.midi);
+            note = { midi: n.midi, start, len, hand, gain };
+            if (heldOn.has(n.midi)) note.roll = heldOn.get(n.midi);
+            else if (rolled) note.roll = grace.length + rolled.indexOf(n.midi);
+            else if (grace.length) note.roll = grace.length;
             out.push(note);
           }
           if (e.tie) open.push({ note, end: start + len });
@@ -186,8 +218,8 @@ export function longNotes(id, level, sections = longSections(id, level)) {
  * the end), notes: [{ midi, t, dur (seconds), hand, gain }], seconds (how long it lasts) }.
  * Each bar goes at its own speed (barBpm: beats a minute, a beat being a quarter note or in
  * 6/8 a dotted quarter), and a bar with a fermata lasts FERMATA_HOLD times as long, its notes
- * stretched with it. A rolled chord's notes start ROLL_STEP seconds apart, each as long as
- * written. sections: as in longBars.
+ * stretched with it. A rolled chord's notes and grace notes start ROLL_STEP seconds apart
+ * (see longNotes), each as long as written. sections: as in longBars.
  */
 export function longTimeline(id, level, sections = longSections(id, level)) {
   const bars = longBars(id, level, sections);
@@ -215,10 +247,13 @@ export function longTimeline(id, level, sections = longSections(id, level)) {
 /** How long a concert piece lasts at a level, in seconds (at its own speed). */
 export const longSeconds = (id, level) => longTimeline(id, level).seconds;
 
-/** What the songbook says about a concert piece at a level: '8 parts · about 3 min'. */
-export function longFacts(id, level) {
-  const parts = longSections(id, level)?.length || 0;
-  const min = Math.max(1, Math.round(longSeconds(id, level) / 60));
+/**
+ * What the songbook says about a concert piece at a level: '8 parts · about 3 min' (its parts:
+ * longParts, a joined section is not one). sections: as in longBars.
+ */
+export function longFacts(id, level, sections = longSections(id, level)) {
+  const parts = longParts(sections).length;
+  const min = Math.max(1, Math.round(longTimeline(id, level, sections).seconds / 60));
   return `${parts} parts · about ${min} min`;
 }
 
@@ -244,13 +279,18 @@ const tempoOf = (s) => `${beatEighths(s) === 3 ? '3/8' : '1/4'}=${s.bpm}`;
 /**
  * A concert piece at a level as ABC for abcjs: one score on a grand staff in the first
  * section's meter, every section starting on a new line with its name and speed over its first
- * bar ([Q:"name" 1/4=bpm], in 6/8 3/8=bpm), its key signature ([K:...], the left hand keeping
- * its bass clef and showing the naturals of the key it leaves, see cancels) and, when it
- * changes, its meter ([M:6/8], in both hands); a double bar line where a section ends and the
- * final one at the very end; each bar's chord name above it, with the section's words for
- * that bar (marks) over them, and (o.names) the name of the right hand's top note (of its
- * first voice) under each note. o.perLine: bars on a line (each section's last lines shared
- * out evenly, as lineRanges does). sections: as in longBars.
+ * bar ([Q:"name" 1/4=bpm], in 6/8 3/8=bpm; a joined section, which carries on the part before
+ * it, only its speed: [Q:1/4=bpm]), its key signature ([K:...], the left hand back in its bass
+ * clef and showing the naturals of the key it leaves, see cancels) and, when it changes, its
+ * meter ([M:6/8], in both hands); a double bar line where a part ends (a single one before a
+ * joined section) and the final one at the very end; each bar's chord name above it (before
+ * its first note's own marks: a staccato dot, a roll, a triplet's (3, grace notes), with the
+ * section's words for that bar (marks) over them, and (o.names) the name of the right hand's
+ * top note (of its first voice) under each note. The left hand is in the bass clef but where
+ * its section's lhClef says otherwise: [K:key clef=treble] before the bar it changes on, and
+ * again at the start of each line it lasts into (abcjs starts every line in the voice's own
+ * clef). o.perLine: bars on a line (each section's last lines shared out evenly, as lineRanges
+ * does). sections: as in longBars.
  */
 export function longAbc(id, level, o = {}, sections = longSections(id, level)) {
   if (!sections) throw new Error(`no ${level} version of ${id}`);
@@ -261,16 +301,17 @@ export function longAbc(id, level, o = {}, sections = longSections(id, level)) {
   sections.forEach((s, k) => {
     const sig = signature(s.key);
     const right = s.rh.map((text, b) => {
-      const { events } = readAbcBar(text, sig);
+      const { events } = readBar(text, sig);
       // the chord's name goes on the bar's first note (or rest) of the first voice, before its
-      // own staccato dot or roll, with the bar's words (if any) over it
+      // own marks (a staccato dot, a roll, a triplet's (3, grace notes) but after any words
+      // written before it in the bar, with the section's words for the bar (if any) over it
       const e = events.find((x) => x.voice === 0);
       const words = s.marks?.[b] ? `"^${String(s.marks[b]).replace(/"/g, "'")}"` : '';
       return (e ? `${text.slice(0, e.from)}${words}"${longChordLabel(s.chords[b])}"${text.slice(e.from)}` : text).trim();
     });
     const words = s.rh.map((text) => {
       const names = [];
-      const { events } = readAbcBar(text, sig);
+      const { events } = readBar(text, sig);
       for (const e of events.filter((x) => x.voice === 0)) {
         if (!e.notes.length) { carried = null; continue; }
         const top = e.notes.reduce((a, n) => (n.midi > a.midi ? n : a));
@@ -285,34 +326,50 @@ export function longAbc(id, level, o = {}, sections = longSections(id, level)) {
     const name = String(s.name).replace(/"/g, "'");
     const lastSection = k === sections.length - 1;
     const meter = k && sectionMeter(s) !== sectionMeter(sections[k - 1]) ? `[M:${sectionMeter(s)}] ` : '';
+    // the part ends here: a double bar line, but a single one when the next section carries it on
+    const ends = lastSection ? '|]' : sections[k + 1].joined ? '|' : '||';
+    // the left hand's clef in each bar: bass from the section's start, then as lhClef says
+    const clefs = [];
+    s.lh.forEach((_, b) => clefs.push(s.lhClef?.[b] || clefs[b - 1] || 'bass'));
     for (const [at, end] of lineRanges(s.rh.length, perLine)) {
-      const close = end < s.rh.length ? '|' : lastSection ? '|]' : '||';
-      const top = at === 0 ? `${k ? `[K:${s.key}] ` : ''}${meter}[Q:"${name}" ${tempoOf(s)}] ` : '';
-      const low = at === 0 && k ? `[K:${[s.key, ...cancels(sections[k - 1].key, s.key)].join(' ')} clef=bass] ${meter}` : '';
+      const close = end < s.rh.length ? '|' : ends;
+      const tempo = s.joined ? `[Q:${tempoOf(s)}]` : `[Q:"${name}" ${tempoOf(s)}]`;
+      const top = at === 0 ? `${k ? `[K:${s.key}] ` : ''}${meter}${tempo} ` : '';
+      const low = at === 0 && k ? `[K:${[s.key, ...cancels(sections[k - 1].key, s.key)].join(' ')} clef=${clefs[0]}] ${meter}` : '';
+      // a clef other than bass at the start of a line (abcjs starts each line in bass again), and
+      // a change of clef before its bar
+      const left = s.lh.slice(at, end).map((text, j) => {
+        const b = at + j;
+        const change = b === at ? !low && clefs[b] !== 'bass' : clefs[b] !== clefs[b - 1];
+        return change ? `[K:${s.key} clef=${clefs[b]}] ${text}` : text;
+      });
       body.push(`[V:R] ${top}${right.slice(at, end).join(' | ')} ${close}`);
       if (o.names) body.push(`w: ${words.slice(at, end).join(' | ')}`);
-      body.push(`[V:L] ${low}${s.lh.slice(at, end).join(' | ')} ${close}`);
+      body.push(`[V:L] ${low}${left.join(' | ')} ${close}`);
     }
   });
   return `${head.join('\n')}\n${body.join('\n')}\n`;
 }
 
 /**
- * The plain lead sheet of a concert piece (when abcjs can't load): each section's name, then
- * its bars, each with its chord name and the right hand's top notes (first voice).
- * [{ name, bars: [{ n (bar in the piece), chord, notes: ['D', 'E♭', ...] }] }].
+ * The plain lead sheet of a concert piece (when abcjs can't load): each part's name, then
+ * its bars (a joined section's bars go on in the part before it), each with its chord name and
+ * the right hand's top notes (first voice).
+ * [{ name, bars: [{ n (bar in the piece), chord, notes: ['D', 'E♭', ...] }] }]. sections: as in
+ * longBars.
  */
-export function longLeadSheet(id, level) {
-  const sections = longSections(id, level) || [];
+export function longLeadSheet(id, level, sections = longSections(id, level)) {
+  sections ||= [];
   let n = 0;
-  return sections.map((s) => {
+  const parts = [];
+  for (const s of sections) {
     const sig = signature(s.key);
-    return {
-      name: s.name,
-      bars: s.rh.map((text, b) => {
-        const notes = readAbcBar(text, sig).events.filter((e) => e.voice === 0).map((e) => (e.notes.length ? noteName(e.notes.reduce((a, x) => (x.midi > a.midi ? x : a))) : '·'));
-        return { n: n++, chord: longChordLabel(s.chords[b]), notes };
-      }),
-    };
-  });
+    const bars = s.rh.map((text, b) => {
+      const notes = readBar(text, sig).events.filter((e) => e.voice === 0).map((e) => (e.notes.length ? noteName(e.notes.reduce((a, x) => (x.midi > a.midi ? x : a))) : '·'));
+      return { n: n++, chord: longChordLabel(s.chords[b]), notes };
+    });
+    if (s.joined && parts.length) parts[parts.length - 1].bars.push(...bars);
+    else parts.push({ name: s.name, bars });
+  }
+  return parts;
 }

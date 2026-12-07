@@ -5,15 +5,18 @@
 // Keyed by piece id ('long:' and the map the piece comes from). Each piece has name, map (the
 // background id of the map whose song it grows from), story (one line for the piece's page)
 // and levels: { easy, medium, hard }, only the ones written so far. A level is a list of
-// sections, played in order: { name (shown over its first bar), meter ('4/4' or '6/8'; left
-// out when it is 3/4), key ('C', 'Dm', 'Fm', 'Ddor': its key signature), bpm (quarter notes a
-// minute; in 6/8 dotted quarters), bpmTo and rampBars (when the speed slides: from bpm to
-// bpmTo a bar at a time, over the first rampBars bars, or over the whole section without
-// rampBars), speeds (when the speed moves bar by bar, slowing for a moment and picking up
-// again: one speed for every bar, the first being bpm), marks (words over a bar, by its index
-// in the section from 0: { 0: 'with pedal' }), rh, lh (one string per bar), chords (one chord
-// name per bar, shown above it: 'Gm/D', 'Cm6', 'A7', 'Gsus4') }. A section's key and bars can
-// differ between levels; the sections are the same.
+// sections, played in order: { name (shown over its first bar), joined (true when the section
+// carries on the part before it with a new speed or key: no name of its own, only its speed,
+// and not counted as a part; never the first section), meter ('4/4' or '6/8'; left out when it
+// is 3/4), key ('C', 'Dm', 'Fm', 'Ddor': its key signature), bpm (quarter notes a minute; in
+// 6/8 dotted quarters), bpmTo and rampBars (when the speed slides: from bpm to bpmTo a bar at a
+// time, over the first rampBars bars, or over the whole section without rampBars), speeds
+// (when the speed moves bar by bar, slowing for a moment and picking up again: one speed for
+// every bar, the first being bpm), marks (words over a bar, by its index in the section from
+// 0: { 0: 'with pedal' }), lhClef (the left hand's clef from a bar on, by its index in the
+// section: { 4: 'treble', 7: 'bass' }; it starts every section in the bass clef), rh, lh (one
+// string per bar), chords (one chord name per bar, shown above it: 'Gm/D', 'Cm6', 'A7',
+// 'Gsus4') }. A section's key and bars can differ between levels; the sections are the same.
 //
 // The bars are in the same ABC notation as arrangements.js (read by arrange.js): L:1/8 (an
 // eighth note is 1: six to a bar in 3/4 and 6/8, eight in 4/4), notes 'c' (C5), 'C' (C4),
@@ -30,6 +33,12 @@
 //   '.'           before a note or chord: short (staccato), it sounds for 45% of its length.
 //   '!arpeggio!'  before a chord: rolled, its notes start one after another from the lowest.
 //   '"Fm"'        a second chord name inside a bar, printed where it is written.
+//   '(3'          a triplet: the next three notes, chords or rests each last two thirds of
+//                 their length ('(3cde' is three eighths in the time of two).
+//   '{Aadc}'      grace notes just before a note or chord: small notes with no time of their
+//                 own, played one after another from the beat (0.09 s apart), in the order
+//                 written; a note of the chord on a grace note's pitch is that grace note held
+//                 on, the chord's other notes come after them ('{Aadc}[Acda]6').
 
 export const LONG_PIECES = {
   // Bubble Waltz/Mermaid's Lullaby: 8 parts

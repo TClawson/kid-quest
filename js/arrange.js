@@ -39,14 +39,23 @@ export const hasLevel = (id, level) => level === 'easy' || Boolean(versionOf(id,
  * A hand can play two voices in one bar (the concert pieces, longpieces.js): '&' starts the
  * next voice, which counts again from the start of the bar; 'x' is a rest that isn't printed
  * (a voice that waits). Accidentals don't carry from one voice to the other.
+ * o.concert: the concert pieces' bars, which may also have triplets and grace notes (the
+ * songbook's other pieces can't: their playing and chord names don't know them, so there
+ * they are errors):
+ * - '(3' before three notes, chords or rests: a triplet, each of the three lasting two thirds
+ *   of its written length ('(3cde' is three eighths in the time of two). Only '(3'.
+ * - '{Aadc}' just before a note or chord: grace notes, small notes with no time of their own
+ *   (their pitches read as any note's, and their accidentals hold for the rest of the bar;
+ *   lengths written inside are skipped). The note or chord after them gets them as grace.
  * Returns { events: [{ start, len, notes: [{ letter, alter, octave, midi }], tie, col, from,
- * voice, hidden, short, roll }] (a rest has no notes, and hidden when it's an x; col is where
- * it starts in the text, and from where its own marks start, the '.' or '!arpeggio!' just
- * before it, else col; short and roll only when marked; voice 0 is the first), length
+ * voice, hidden, short, roll, grace }] (a rest has no notes, and hidden when it's an x; col is
+ * where it starts in the text, and from where its own marks start, the earliest of a '.', an
+ * '!arpeggio!', a '(3' or a '{' just before it, else col; short, roll and grace (its grace
+ * notes, like notes, in the order written) only when marked; voice 0 is the first), length
  * (eighths: the longest voice), lengths (each voice's), first (where the first note, chord or
  * rest starts in the text), errors: [text] }.
  */
-export function readAbcBar(text, sig) {
+export function readAbcBar(text, sig, o = {}) {
   const events = [];
   const errors = [];
   let held = new Map();
@@ -55,8 +64,10 @@ export function readAbcBar(text, sig) {
   let at = 0;
   let first = -1;
   let i = 0;
-  // the marks waiting for the next note or chord: short, rolled, and where they start
-  let mark = { short: false, roll: false, from: -1 };
+  // the marks waiting for the next note or chord: short, rolled, its grace notes, and where they start
+  let mark = { short: false, roll: false, grace: null, from: -1 };
+  // the notes of a triplet still to come (0: none)
+  let triplet = 0;
   const s = String(text);
 
   const length = () => {
@@ -89,8 +100,34 @@ export function readAbcBar(text, sig) {
     }
     if (/\s/.test(c) || c === ')') { i += 1; continue; }
     if (c === '(') {
-      if (/\d/.test(s[i + 1] || '')) { errors.push(`triplets aren't supported: ${s.slice(i, i + 4)}`); i += 2; continue; }
+      if (/\d/.test(s[i + 1] || '')) {
+        if (!o.concert || s[i + 1] !== '3' || /\d/.test(s[i + 2] || '')) { errors.push(`triplets aren't supported: ${s.slice(i, i + 4)}`); i += 2; continue; }
+        if (triplet) errors.push(`a triplet starts inside a triplet: ${s.slice(i, i + 6)}`);
+        if (mark.from < 0) mark.from = i;
+        triplet = 3;
+        i += 2;
+        continue;
+      }
       i += 1;
+      continue;
+    }
+    if (c === '{') {
+      const end = s.indexOf('}', i + 1);
+      if (!o.concert) { errors.push(`grace notes aren't supported: ${s.slice(i, i + 8)}`); i = end < 0 ? s.length : end + 1; continue; }
+      if (end < 0) { errors.push('a { is not closed'); break; }
+      if (mark.grace) errors.push(`two groups of grace notes on one note: ${s.slice(i, end + 1)}`);
+      if (mark.from < 0) mark.from = i;
+      const grace = [];
+      i += 1;
+      while (i < end) {
+        if (/[\s\d/]/.test(s[i])) { i += 1; continue; }
+        const n = pitch();
+        if (!n || i > end) { errors.push(`can't read the grace notes "${s.slice(i, end + 1)}"`); break; }
+        grace.push(n);
+      }
+      if (!grace.length) errors.push('no grace notes in { }');
+      mark.grace = grace;
+      i = end + 1;
       continue;
     }
     if (c === '!') {
@@ -111,11 +148,14 @@ export function readAbcBar(text, sig) {
     }
     if (c === '&') {
       // the next voice: from the start of the bar again, with its own accidentals
+      if (triplet) errors.push('a triplet needs three notes in its voice');
+      if (mark.grace) errors.push('grace notes need a note after them in their voice');
       lengths.push(at);
       voice += 1;
       at = 0;
       held = new Map();
-      mark = { short: false, roll: false, from: -1 };
+      triplet = 0;
+      mark = { short: false, roll: false, grace: null, from: -1 };
       i += 1;
       continue;
     }
@@ -142,7 +182,9 @@ export function readAbcBar(text, sig) {
       if (!n) { errors.push(`can't read "${s.slice(i, i + 8)}"`); i += 1; continue; }
       notes = [n];
     }
-    const len = length();
+    let len = length();
+    // a triplet's note: two thirds of its length
+    if (triplet) { len = (len * 2) / 3; triplet -= 1; }
     let tie = false;
     if (s[i] === '-') { tie = true; i += 1; }
     if (/^[<>]/.test(s.slice(i))) { errors.push(`broken rhythm (> <) isn't supported: ${s.slice(start, i + 2)}`); i += 1; }
@@ -152,10 +194,16 @@ export function readAbcBar(text, sig) {
     if (hidden) event.hidden = true;
     if (mark.short && notes.length) event.short = true;
     if (mark.roll && notes.length > 1) event.roll = true;
-    mark = { short: false, roll: false, from: -1 };
+    if (mark.grace) {
+      if (notes.length) event.grace = mark.grace;
+      else errors.push('grace notes need a note or chord after them, not a rest');
+    }
+    mark = { short: false, roll: false, grace: null, from: -1 };
     events.push(event);
     at += len;
   }
+  if (triplet) errors.push('a triplet needs three notes');
+  if (mark.grace) errors.push('grace notes need a note after them');
   lengths.push(at);
   return { events, length: Math.max(...lengths), lengths, first: first < 0 ? 0 : first, errors };
 }
