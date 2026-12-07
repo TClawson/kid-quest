@@ -224,66 +224,84 @@ test('the Forest Village concert piece: seven parts in 4/4 and 6/8, 90 bars at h
   assert.equal(longLeadSheet(id, 'hard').length, 7);
 });
 
-test('the Alaskan Fjord concert piece: thirteen parts in 6/8 with a waltz, 156 bars at hard and medium, 140 at easy', () => {
+test('the Alaskan Fjord concert piece: seven parts in 4/4 (nine sections, two joined), 89 bars at every level', () => {
   const id = 'long:bg-fjord';
   const p = LONG_PIECES[id];
   assert.equal(p.name, 'Alaskan Fjord/Northern Lights');
   assert.equal(p.map, 'bg-fjord');
-  assert.match(p.story, /^A long piece in thirteen parts: /);
+  assert.match(p.story, /^A long piece in seven parts: /);
   assert.deepEqual(CONCERT.map((x) => x.id), ['long:bg-ocean', 'long:bg-meadow', id], 'the third concert piece');
-  assert.equal(CONCERT[2].parts, 13);
+  assert.equal(CONCERT[2].parts, 7);
   assert.equal(CONCERT[2].tier, CONCERT_TIER);
   assert.deepEqual(longLevels(id), ['easy', 'medium', 'hard']);
   const sections = longSections(id, 'hard');
   assert.deepEqual(sections.map((s) => s.name), [
-    'First light', 'The walk and the moose', 'Setting sail', 'The sea otters', 'The orcas', 'The wind rises', 'The storm breaks',
-    'The battle', 'At the helm', 'The sheltered bay', 'Nightfall', 'The northern lights', 'The lighthouse',
+    'The dock', 'The dock, in time', 'Setting out', 'The open ocean', 'The storm', 'The storm breaks', 'The cove', 'The northern lights', 'The lighthouse',
   ]);
-  // medium keeps every bar of hard; easy plays setting sail and the sea otters once, not twice
-  assert.deepEqual(sections.map((s) => s.rh.length), [8, 22, 16, 16, 8, 8, 8, 9, 10, 8, 3, 32, 8]);
-  assert.deepEqual(longSections(id, 'medium').map((s) => s.rh.length), [8, 22, 16, 16, 8, 8, 8, 9, 10, 8, 3, 32, 8]);
-  assert.deepEqual(longSections(id, 'easy').map((s) => s.rh.length), [8, 22, 8, 8, 8, 8, 8, 9, 10, 8, 3, 32, 8]);
-  assert.deepEqual([longBars(id, 'hard').length, longBars(id, 'medium').length, longBars(id, 'easy').length], [156, 156, 140]);
-  // every level: the same parts, all in 6/8 but the waltz, every bar at the same speed as hard's
+  assert.deepEqual(longParts(sections).map((s) => s.name), ['The dock', 'Setting out', 'The open ocean', 'The storm', 'The cove', 'The northern lights', 'The lighthouse']);
+  // every level: the same sections and bars, all in 4/4, the dock free, two sections joined,
+  // every bar at the same speed as hard's
   for (const level of ['easy', 'medium', 'hard']) {
     const parts = longSections(id, level);
     assert.deepEqual(parts.map((s) => s.name), sections.map((s) => s.name), level);
-    assert.deepEqual(parts.map(sectionMeter), [...Array(11).fill('6/8'), '3/4', '6/8'], level);
+    assert.deepEqual(parts.map((s) => s.rh.length), [8, 9, 16, 16, 4, 10, 2, 16, 8], level);
+    assert.equal(longBars(id, level).length, 89, level);
+    assert.deepEqual(parts.map(sectionMeter), Array(9).fill('4/4'), level);
+    assert.deepEqual(parts.map((s) => s.key), ['D', 'D', 'D', 'D', 'D', 'Dm', 'D', 'D', 'D'], level);
+    assert.deepEqual(parts.map((s) => Boolean(s.joined)), [false, true, false, false, false, true, false, false, false], level);
+    assert.deepEqual(parts.map((s) => Boolean(s.free)), [true, false, false, false, false, false, false, false, false], level);
     parts.forEach((s, k) => {
       if (s.speeds) assert.equal(s.speeds.length, s.rh.length, `${level} ${s.name}: a speed for every bar`);
-      assert.deepEqual(s.rh.map((_, b) => barBpm(s, b)), sections[k].rh.slice(0, s.rh.length).map((_, b) => barBpm(sections[k], b)), `${level} ${s.name}`);
+      assert.deepEqual(s.rh.map((_, b) => barBpm(s, b)), sections[k].rh.map((_, b) => barBpm(sections[k], b)), `${level} ${s.name}`);
     });
-    assert.equal(longFacts(id, level), '13 parts · about 4 min');
-    // it sails home: the lighthouse's call ends on A over a D chord, held
-    const { notes } = longTimeline(id, level);
-    assert.deepEqual(notes.filter((n) => n.hand === 'rh').slice(-2).map((n) => n.midi), [83, 81], level);
-    assert.equal(longBars(id, level).pop().fermata, true, level);
+    assert.equal(longFacts(id, level), '7 parts · about 3 min');
+    assert.equal(longLeadSheet(id, level).length, 7, `${level}: the lead sheet names the parts`);
+    // held: three bars of the dock, and the storm's last bar
+    assert.deepEqual(longBars(id, level).map((b, k) => (b.fermata ? k : -1)).filter((k) => k >= 0), [0, 3, 7, 62], level);
   }
-  // just under four minutes at hard and medium, sixteen bars of 6/8 at 92 less at easy
+  // about three and a quarter minutes, the same at every level
   const seconds = (level) => longTimeline(id, level).seconds;
-  assert.ok(seconds('hard') > 228 && seconds('hard') < 238, `${seconds('hard')} seconds`);
+  assert.ok(seconds('hard') > 192 && seconds('hard') < 202, `${seconds('hard')} seconds`);
   close(seconds('medium'), seconds('hard'));
-  close(seconds('hard') - seconds('easy'), 16 * (120 / 92));
-  // the speeds move bar by bar: the moose slows the walk, the wind rises into the storm at 108,
-  // the waltz goes at 128 and slows in its last three bars
+  close(seconds('easy'), seconds('hard'));
+  // the speeds move bar by bar: the free dock, the rocking's rit., the ocean's accel., the storm
+  // speeding up into the break at 126
   const part = (name) => sections.find((s) => s.name === name);
-  assert.deepEqual([0, 13, 14, 16, 21].map((k) => barBpm(part('The walk and the moose'), k)), [76, 72, 64, 58, 90]);
-  assert.deepEqual(part('The wind rises').speeds, [92, 92, 93, 95, 98, 101, 104, 107]);
-  assert.equal(part('The storm breaks').bpm, 108);
-  assert.deepEqual([0, 28, 29, 30, 31].map((k) => barBpm(part('The northern lights'), k)), [128, 128, 120, 106, 80]);
-  // the helm: the break is held, the silence after it is a plain bar, and the glimpse of the bay is slow
-  const helm = longBars(id, 'hard').filter((b) => b.section === 8);
-  assert.deepEqual(helm.map((b) => b.fermata), [false, false, false, false, false, false, true, false, false, true]);
-  assert.deepEqual(helm.slice(7).map((b) => b.bpm), [108, 66, 82]);
-  assert.deepEqual(helm[7].rh.events.concat(helm[7].lh.events).flatMap((e) => e.notes), [], 'the silent bar');
-  // the score: 6/8 in dotted quarters, the waltz in 3/4 and back, words over the bars
+  assert.deepEqual(part('The dock').speeds, [141, 92, 128, 112, 128, 92, 128, 119]);
+  assert.deepEqual([0, 6, 7, 8].map((k) => barBpm(part('The dock, in time'), k)), [112, 112, 100, 78]);
+  assert.deepEqual([8, 9, 12, 15].map((k) => barBpm(part('The open ocean'), k)), [104, 105, 109, 112]);
+  assert.deepEqual(part('The storm').speeds, [112, 116, 119, 123]);
+  assert.equal(part('The storm breaks').bpm, 126);
+  // it ends on a rolled D chord at hard and medium, from the lowest note up
+  for (const level of ['medium', 'hard']) {
+    const last = longTimeline(id, level).notes.filter((n) => n.hand === 'rh').slice(-2);
+    assert.deepEqual(last.map((n) => n.midi), [81, 86], level);
+    close(last[1].t - last[0].t, ROLL_STEP);
+  }
+  // the score: the free dock with no number, the joined parts with only their speed (and words),
+  // tempo words, the left hand in treble for the rocking, triplets and grace notes
   const abc = longAbc(id, 'hard', { perLine: 4 });
-  assert.match(abc, /^M:6\/8$/m);
-  assert.ok(abc.includes('[Q:"First light" 3/8=66] !pp! "^with pedal""D5"A6-'), 'the first bar');
-  assert.ok(abc.includes('[M:3/4] [Q:"The northern lights" 1/4=128]'));
-  assert.ok(abc.includes('[M:6/8] [Q:"The lighthouse" 3/8=56]'));
-  assert.ok(abc.includes('"^The moose"'));
-  assert.equal(longLeadSheet(id, 'hard').length, 13);
+  assert.match(abc, /^M:4\/4$/m);
+  assert.ok(abc.includes('[V:R] [Q:"The dock"] !mp!"_freely, with pedal"!fermata!"D"[da]6 z2'), 'the first bar');
+  assert.ok(abc.includes('[V:R] [K:D] [Q:"in time" 1/4=112] !p!"D"'));
+  assert.ok(abc.includes('[V:R] [K:Dm] [Q:1/4=126] !f!"B♭"'));
+  assert.ok(abc.includes('[Q:"rit."] ') && abc.includes('[Q:"poco a poco accel."] '));
+  assert.ok(abc.includes('[V:L] [K:D clef=treble] '));
+  assert.ok(abc.includes('"A7"{Aadc}[Acda]8-'));
+  assert.ok(abc.includes('(3[Bg]ed'));
+  for (const s of longParts(sections)) assert.equal(abc.split(`[Q:"${s.name}"`).length - 1, 1, `${s.name} named once`);
+});
+
+test('a silent bar and a held bar: a plain bar of rests keeps its time and its own speed', () => {
+  const sections = [{ name: 'Helm', meter: '6/8', key: 'D', bpm: 108, speeds: [108, 108, 66], rh: ['d6', '!fermata!d6', 'z6'], lh: ['D,6', 'D,6', 'z6'], chords: ['D', 'D', 'D'] }];
+  const bars = longBars('x', 'hard', sections);
+  assert.deepEqual(bars.map((b) => b.fermata), [false, true, false]);
+  assert.deepEqual(bars.map((b) => b.bpm), [108, 108, 66]);
+  assert.deepEqual(bars[2].rh.events.concat(bars[2].lh.events).flatMap((e) => e.notes), [], 'the silent bar');
+  const t = longTimeline('x', 'hard', sections);
+  close(t.bars[2] - t.bars[1], (120 / 108) * FERMATA_HOLD, 'the held bar');
+  close(t.bars[3] - t.bars[2], 120 / 66, 'the silent bar at its own speed');
+  assert.ok(t.notes.every((n) => n.t < t.bars[2]), 'nothing sounds in it');
 });
 
 test('chord names: slash and seventh chords, flats and sharps as signs', () => {
