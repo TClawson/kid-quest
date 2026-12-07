@@ -24,6 +24,21 @@ export const PRINT_PER_LINE = 4;
  */
 export const PRINT_LAYOUT = 2;
 
+/**
+ * How abcjs lays out a printed sheet: the PDFs (scripts/build-sheets.mjs) and the sheet a kid
+ * prints from the app share it. One svg a line, so a page break never cuts a line in half.
+ */
+export const PRINT_RENDER = {
+  oneSvgPerLine: true,
+  scale: 0.86,
+  staffwidth: 790,
+  paddingleft: 0,
+  paddingright: 0,
+  paddingtop: 6,
+  paddingbottom: 10,
+  format: { titlefont: '"Georgia" 24 bold', subtitlefont: '"Georgia" 14 italic', composerfont: '"Georgia" 12', tempofont: '"Georgia" 11 bold', partsfont: '"Georgia" 12 bold', annotationfont: '"Helvetica" 11', gchordfont: '"Helvetica" 12', vocalfont: '"Helvetica" 11' },
+};
+
 const LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
 /** A name as a file name: 'Bubble Waltz: The Dive' → 'bubble-waltz-the-dive'. */
