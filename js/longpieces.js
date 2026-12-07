@@ -920,7 +920,7 @@ export const LONG_PIECES = {
           rh: [
             '!mp![df]3c\' [fd\']2 [fa]2', 'x4 z f\'d\'a & [Bd]2 [df]2 [fb]4', '[eg]3g [gb]2 [bd\']2', '[ac\']3[gb] [fa][df][ce][Bd]',
             '!mf!A3A fe d2', 'a4 c2 c2', 'B=c d2 =c\'b g2', 'a2 b6',
-            '!p!GBdb aged', 'x4 z e\'d\'a & [Ge]2 [Bg]2 [gb]4', '=c\'b [eg]2 ag [=ce]2', '(3ged (3ecB (3cAG AE',
+            '!p!GBdb aged', 'x4 z e\'d\'a & [Ge]2 [Bg]2 [gb]4', '=c\'b [eg]2 ag [=ce]2', 'x8 & (3ged (3ecB (3cAG AE',
             '!mf![A,DF]3c [FAd]2 [DFA]2', '[B,D]2 [DF]2 [DFB]4', 'B,=C D2 [EG=c]B [EG]2', 'x4 !arpeggio![ad\']4 & [DFA]2 D6',
           ],
           lh: [
@@ -995,7 +995,7 @@ export const LONG_PIECES = {
           rh: [
             '!f![df]3c\' [fd\']2 [fa]2', 'x4 z f\'d\'a & [Bd]2 [df]2 [dfb]4', '[eg]3g [gb]2 [bd\']2', '[ac\']3[gb] [fa][df][ce][Bd]',
             '!ff!A3A de [Af]2', '[ea]4 [Ac]2 [Ac]2', 'B=c [Gd]2 [e=c\']b [eg]2', '[da]2 [fb]6',
-            '!mf!GBdb aged', 'x4 z e\'d\'a & [Be]2 [eg]2 [gb]4', '=c\'b [eg]2 ag [=ce]2', '(3GAc (3Bce (3deg [ea]2',
+            '!mf!GBdb aged', 'x4 z e\'d\'a & [Be]2 [eg]2 [gb]4', '=c\'b [eg]2 ag [=ce]2', 'x8 & (3GAc (3Bce (3deg [ea]2',
             '!ff![A,DF]3c [FAd]2 [DFA]2', '[B,D]2 [DF]2 [DFB]4', '[GB][A=c] [Bd]2 [fa]b [e=c\']2', '!arpeggio![fad\']8',
           ],
           lh: [
@@ -1011,7 +1011,7 @@ export const LONG_PIECES = {
           speeds: [104, 104, 104, 90, 104, 104, 104, 104],
           tempos: { 3: 'rit.', 4: 'a tempo' },
           rh: [
-            '!p!GBdb aged', 'x4 z e\'d\'a & [Ge]2 [Bg]2 [gb]4', '=c\'b [eg]2 ag [=ce]2', '(3ged (3ecB (3cAG AE',
+            '!p!GBdb aged', 'x4 z e\'d\'a & [Ge]2 [Bg]2 [gb]4', '=c\'b [eg]2 ag [=ce]2', 'x8 & (3ged (3ecB (3cAG AE',
             '!pp![A,DF]3c [FAd]2 [DFA]2', '[B,D]2 [DF]2 [DFB]4', 'B,=C D2 [EG=c]B [EG]2', 'x4 !arpeggio![ad\']4 & [DFA]2 D6',
           ],
           lh: [
@@ -1059,7 +1059,7 @@ export const LONG_PIECES = {
           rh: [
             '!mp![df]3c\' [fd\']2 [fa]2', 'x4 z f\'d\'a & [Bd]2 [df]2 [fb]4', 'z e\'b x x4 & [eg]3g [gb]2 [bd\']2', 'c\'8 & a3[gb] [fa][df][ce][Bd]',
             '!mf![A,A]3[A,A] [Ff][Ee] [Dd]2', 'z [bd\'][c\'e\'] x x4 & [Aa]4 [Cc]2 [Cc]2', '[B,B][=C=c] [Dd]2 [=c=c\'][Bb] [Gg]2', 'x2 z [d\'f\'] [c\'e\'][fa] z [df] & [Aa]2 [Bb]6',
-            '!p!GBdb aged', 'x4 z e\'d\'a & [Ge]2 [Bg]2 [gb]4', '=c\'b [eg]2 ag [=ce]2', '(3[Bg]ed (3[Ae]cB (3[Ec]AG [CA]E',
+            '!p!GBdb aged', 'x4 z e\'d\'a & [Ge]2 [Bg]2 [gb]4', '=c\'b [eg]2 ag [=ce]2', 'x8 & (3[Bg]ed (3[Ae]cB (3[Ec]AG [CA]E',
             '!mf![A,DF]3c [FAd]2 [DFA]2', 'x4 z [bd\'][gb][fa] & [B,D]2 [DF]2 [DFB]4', 'B,=C D2 [EG=c]B [EG]2', 'x4 !arpeggio![ad\']4 & [DFA]2 D6',
           ],
           lh: [
@@ -1134,7 +1134,7 @@ export const LONG_PIECES = {
           rh: [
             '!f!z d\'/a/f/a/ x x4 & [Adf]3c\' [fad\']2 [dfa]2', 'x4 z f\'/d\'/b/f/ x & [FBd]2 [Bdf]2 [dfb]4', 'z e\'/b/g/e/ x x4 & [Beg]3g [egb]2 [gbd\']2', 'c\'8 & [ea]3[gb] [fa][df][ce][Bd]',
             '!ff![A,A]3[A,A] [Dd][Ee] [FAf]2', 'z e\'/c\'/a/e/ x x4 & [Acea]4 [CEAc]2 [CEAc]2', 'x2 z g/b/ x4 & [B,B][=C=c] [DGd]2 [=ceg=c\'][Bb] [G=ceg]2', 'x2 z f\'/d\'/b/f/ d\'/b/f/d/ x & [Ada]2 [Bdfb]6',
-            '!mf!GBdb aged', 'x4 z e\'/b/g/e/ x & [GBe]2 [Beg]2 [egb]4', 'x2 z e\'/g/ x4 & =c\'b [Beg]2 ag [G=ce]2', '(3GAc (3Bce (3deg [cea]2',
+            '!mf!GBdb aged', 'x4 z e\'/b/g/e/ x & [GBe]2 [Beg]2 [egb]4', 'x2 z e\'/g/ x4 & =c\'b [Beg]2 ag [G=ce]2', 'x8 & (3GAc (3Bce (3deg [cea]2',
             '!ff!z d/A/F/A/ x x4 & [A,DF]3c [FAd]2 [DFA]2', 'x4 z f/d/B/d/ x & [B,D]2 [B,DF]2 [B,DFB]4', '[DGB][EA=c] [Bd]2 [dfa]b [e=c\']2', 'x2 f\'/d\'/a/f/ z d\'/a/f/d/ x & !arpeggio![dfad\']8',
           ],
           lh: [
@@ -1150,7 +1150,7 @@ export const LONG_PIECES = {
           speeds: [104, 104, 104, 90, 104, 104, 104, 104],
           tempos: { 3: 'rit.', 4: 'a tempo' },
           rh: [
-            '!p!GBdb aged', 'x4 z e\'d\'a & [Ge]2 [Bg]2 [gb]4', '=c\'b [eg]2 ag [=ce]2', '(3[Bg]ed (3[Ae]cB (3[Ec]AG [CA]E',
+            '!p!GBdb aged', 'x4 z e\'d\'a & [Ge]2 [Bg]2 [gb]4', '=c\'b [eg]2 ag [=ce]2', 'x8 & (3[Bg]ed (3[Ae]cB (3[Ec]AG [CA]E',
             '!pp![A,DF]3c [FAd]2 [DFA]2', 'x4 z [bd\'][gb][fa] & [B,D]2 [DF]2 [DFB]4', 'B,=C D2 [EG=c]B [EG]2', 'x4 !arpeggio![ad\']4 & [DFA]2 D6',
           ],
           lh: [

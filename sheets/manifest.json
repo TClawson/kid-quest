@@ -621,15 +621,15 @@
    "id": "long:bg-fjord",
    "level": "medium",
    "name": "Alaskan Fjord/Northern Lights",
-   "file": "sheets/alaskan-fjord-northern-lights-medium-3b1d5f.pdf",
-   "fingerprint": "3b1d5f4c"
+   "file": "sheets/alaskan-fjord-northern-lights-medium-622ed5.pdf",
+   "fingerprint": "622ed59e"
   },
   {
    "id": "long:bg-fjord",
    "level": "hard",
    "name": "Alaskan Fjord/Northern Lights",
-   "file": "sheets/alaskan-fjord-northern-lights-hard-24fd53.pdf",
-   "fingerprint": "24fd5385"
+   "file": "sheets/alaskan-fjord-northern-lights-hard-e7389d.pdf",
+   "fingerprint": "e7389dd9"
   }
  ]
 }
