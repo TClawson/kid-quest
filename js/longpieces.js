@@ -897,14 +897,14 @@ export const LONG_PIECES = {
           chords: ['D', 'D', 'G', 'G', 'Em', 'Em', 'A7', 'A7'],
         },
         {
-          name: 'The dock, in time', joined: true, meter: '4/4', key: 'D', bpm: 112,
+          name: 'The dock, in time', joined: true, meter: '4/4', key: 'D', bpm: 112, perLine: 3,
           speeds: [112, 112, 112, 112, 112, 112, 112, 100, 78],
           tempos: { 0: 'in time', 7: 'rit.' },
           lhClef: { 0: 'treble', 8: 'bass' },
           rh: [
-            '!p!bdad gdfd', 'gdfd edd2', 'gdfd bdad', 'c\'dbd c\'dad',
-            'bdad gdfd', 'gdfd edd2', 'geae eAc\'g', '[fa]2 e\'a [ac\']2 be',
-            'c\'ggc bg[eg]A',
+            '!p![bd\']d[ac\']d [gb]d[fa]d', '[gb]d[fa]d [eg]d[df]d', '[gb]d[fa]d [bd\']d[ac\']d', '[c\'e\']d[bd\']d [c\'e\']d[ac\']d',
+            '[bd\']d[ac\']d [gb]d[fa]d', '[gb]d[fa]d [eg]d[df]d', '[gb]e[ac\']e [eg]A c\'/a/g/e/', '[fa]2 e\'/c\'/a/g/ [ac\']2 b/g/e/c/',
+            'c\'/a/g/e/ g/e/c/A/ b/a/g/f/ [eg]A',
           ],
           lh: [
             '[DA]8-', '[DA]8', '[DG]8', '[B,G]8',
