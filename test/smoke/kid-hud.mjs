@@ -132,6 +132,29 @@ async function bubblesClear(page, tag) {
   }
   return shown;
 }
+/**
+ * A spot of ground to tap. The Forest Village's animals wander by chance, and one that is tapped
+ * takes the tap: it hops off and the buddy stays put (maplife.js, meadowlife.js). So a tap meant
+ * for the ground goes where none of them is near: the first of these spots (screen pixels) with
+ * no animal within 48 village pixels of it, waiting for them to move on if every spot has one.
+ */
+async function quietGround(page, spots) {
+  for (let i = 0; i < 60; i += 1) {
+    const spot = await page.evaluate((spots) => {
+      const sec = document.querySelector('.village'); const world = sec.querySelector('.village-world');
+      const r = world.getBoundingClientRect(); const S = r.width / world.offsetWidth;
+      const a = sec.mapLife?.about?.() || {};
+      const them = [
+        ...(a.birds || []).map((b) => ({ x: b.x + 4, y: b.y + 4 })), ...(a.flies || []),
+        ...(a.deer ? [{ x: a.deer.x + a.deer.w / 2, y: a.deer.y + a.deer.h / 2 }] : []), ...(a.ducks ? [a.ducks] : []), ...(a.owl ? [a.owl] : []),
+      ];
+      return spots.find((p) => them.every((o) => Math.hypot(o.x - (p.x - r.left) / S, o.y - (p.y - r.top) / S) > 48)) || null;
+    }, spots);
+    if (spot) return spot;
+    await page.clock.runFor(500);
+  }
+  return assert.fail('an animal stayed by every spot of ground this test taps');
+}
 /** The world's scale (screen pixels a game pixel), from its transform. */
 const worldScale = (page, sel) => page.locator(`${sel} .village-world`).evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
 
@@ -282,7 +305,7 @@ try {
 
     // tap the ground: the buddy walks to exactly where it was tapped
     const view = await page.locator('.village .village-view').boundingBox();
-    const tap = { x: Math.round(view.width * 0.62), y: Math.round(view.height * 0.55) };
+    const tap = await quietGround(page, [[0.62, 0.55], [0.56, 0.64], [0.7, 0.47]].map(([fx, fy]) => ({ x: Math.round(view.width * fx), y: Math.round(view.height * fy) })));
     await page.mouse.click(tap.x, tap.y);
     const land = await page.evaluate(() => {
       const t = document.querySelector('.village .v-target');
