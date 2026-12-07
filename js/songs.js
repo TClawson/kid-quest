@@ -243,22 +243,20 @@ export const SONGS = {
   'bg-fjord': {
     name: 'Alaskan Fjord',
     key: 'D',
-    bpm: 126, // a dotted quarter = 84
-    beat: 6,
-    meter: '6/8',
+    bpm: 112,
     leadVol: 0.3,
     lead: [
-      'F#5 - C#6 D6 A5 F#5', 'D5 - - B5 - -', 'G5 - G5 B5 - D6', 'C#6 - - - - -',
-      'A4 - A4 F#5 E5 D5', 'A5 - - C#5 - C#5', 'B4 C5 D5 C6 B5 G5', 'A5 D5 - - - -',
-      'D5 A5 F#5 E5 . F#5', 'G5 . F#5 G5 B5 E5', 'F#5 C#6 A5 G5 . A5', 'G5 D6 B5 A5 . B5',
-      'D5 A5 F#5 E5 . F#5', 'E5 B5 G5 F#5 . G5', 'F#5 C#6 A5 G5 . A5', 'B5 . A5 B5 D6 G5',
+      'F#5 - - C#6 D6 - A5 -', 'D5 - F#5 - B5 - - -', 'G5 - - G5 B5 - D6 -', 'C#6 - - B5 A5 F#5 E5 D5',
+      'A4 - - A4 F#5 E5 D5 -', 'A5 - - - C#5 - C#5 -', 'B4 C5 D5 - C6 B5 G5 -', 'A5 - B5 - - - - -',
+      'G4 B4 D5 B5 A5 G5 E5 D5', 'E5 - G5 - B5 - - -', 'C6 B5 G5 - A5 G5 E5 -', 'G5 - E5 - C#5 - A4 E4',
+      'F#4 - - C#5 D5 - A4 -', 'D4 - F#4 - B4 - - -', 'B3 C4 D4 - C5 B4 G4 -', 'A4 - D4 - - - - -',
     ],
-    chords: ['D', 'Bm', 'Em', 'A', 'F#m', 'A', 'C', 'D', 'D', 'Em', 'F#m', 'G', 'D', 'Em', 'F#m', 'G'],
-    ending: { lead: 'D5 - - - - -', chord: 'D' },
-    arp: { from: 8, wave: 'pulse12', octave: 4, vol: 0.035 }, // the water sparkles when the otters come
-    bass: [[R, 2, 2.6], null, null, [F, 2, 2.6], null, null],
-    drums: [['k.....', '......', '...h..'], ['k.....', '......', 'h..h..'], ['k..k..', '......', 'h..h..'], ['k..k..', '......', 'h.hh.h']],
-    fill: ['k..k..', '......', 'h..o..'],
+    chords: ['D', 'Bm', 'Em', 'A', 'F#m', 'A', 'C', 'Bm', 'G', 'Em', 'C', 'A', 'D', 'Bm', 'C', 'D'],
+    ending: { lead: 'D5 - - - - - - -', chord: 'D' },
+    arp: { from: 4, wave: 'pulse12', octave: 5, order: 'updown', vol: 0.03 }, // the snow starts to fall
+    bass: [[R, 2, 3.5], null, null, null, [F, 2, 3.5], null, null, null],
+    drums: [['k.......', '........', '..h...h.'], ['k.......', '........', 'h...h...'], ['........', '........', '..h...h.'], ['k...k...', '........', 'h.h.h.h.']],
+    fill: ['k.......', '........', 'h.h.o...'],
     drumVol: 0.7,
   },
 };
