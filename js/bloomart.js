@@ -26,7 +26,7 @@
 // A spot's tree is always the same kind and look (its number picks them), so bloomspots.js
 // could be chosen with each spot's grown tree measured. Grown trees are about 24-48 px wide and
 // 23-61 tall above their foot (glows and sparkles a little more); flower clumps about 10-22 by
-// 8-17; critters 5-21 px.
+// 8-17; critters 3-21 px.
 
 import { ramp, mix, h2, vnoise, bayer, Buf, grid, inEll, clamp, line, hexRgb, pixelBuffer } from './pixelkit.js';
 
@@ -52,8 +52,9 @@ const TREES = {};
 const FLOWERS = {};
 const CRITTERS_ART = {};
 /**
- * Each map's critters: { id, frames, size: [w, h] (about), moves: 'walk' | 'fly' | 'swim' | 'sit',
- * level: the critterLevel (1..4) they first come out at, variants: colour variants }.
+ * Each map's critters: { id, frames, size: [w, h] (its solid pixels, shadow and glow left out, the
+ * most over its frames and colours: test/smoke/village-bloom.mjs checks it), moves: 'walk' | 'fly' |
+ * 'swim' | 'sit', level: the critterLevel (1..4) they first come out at, variants: colour variants }.
  */
 export const CRITTERS = {};
 
@@ -616,7 +617,9 @@ FLOWERS['bg-meadow'] = {
 /**
  * A critter from a letter grid: pal maps a letter to a colour, or to [colour, kind] (kind 'body'
  * by default, which gets the ink line under it; 'fur' doesn't). K is an ink pixel (eyes).
- * o: { feet: anchored at the bottom middle (else the middle), shadow: a shadow under it }.
+ * o: { feet: anchored at the bottom middle (else the middle), shadow: a shadow under it,
+ * edges: { kind: [lit side, shaded side] } to edge those kinds in set shades of their own colour
+ * (as the map's own creature is edged) instead of a shade of each edge pixel }.
  */
 function critterOf(map, rows, pal, o = {}) {
   const w = Math.max(...rows.map((r) => r.length)); const h = rows.length;
@@ -633,7 +636,9 @@ function critterOf(map, rows, pal, o = {}) {
   } });
   if (o.shadow) s.shadow(ax + (o.shadow[2] || 0), h, o.shadow[0], o.shadow[1], 0.24);
   if (o.glow) s.glow(...o.glow);
-  return s.finish({ soften: o.soften || [] });
+  const base = edgeOf(map);
+  const outline = o.edges && ((tag, side) => { const e = o.edges[kindOf(tag)]; return e ? e[side === 'bottom' || side === 'right' ? 1 : 0] : base(tag, side); });
+  return s.finish({ soften: o.soften || [], outline });
 }
 /** A grid with some rows swapped out from row `from`. */
 const swapRows = (rows, from, repl) => rows.map((r, i) => (i >= from && i < from + repl.length ? repl[i - from] : r));
@@ -665,10 +670,10 @@ const STAG = [
 
 CRITTERS['bg-meadow'] = [
   { id: 'butterfly', frames: 2, size: [7, 6], moves: 'fly', level: 1, variants: 3 },
-  { id: 'songbird', frames: 3, size: [10, 8], moves: 'fly', level: 2, variants: 2 },
+  { id: 'songbird', frames: 3, size: [10, 7], moves: 'fly', level: 2, variants: 2 },
   { id: 'rabbit', frames: 2, size: [11, 10], moves: 'walk', level: 2, variants: 2 },
-  { id: 'deer', frames: 3, size: [17, 15], moves: 'walk', level: 3 },
-  { id: 'stag', frames: 2, size: [19, 18], moves: 'walk', level: 4 },
+  { id: 'deer', frames: 3, size: [16, 15], moves: 'walk', level: 3 },
+  { id: 'stag', frames: 2, size: [17, 18], moves: 'walk', level: 4 },
 ];
 CRITTERS_ART['bg-meadow'] = {
   butterfly: (f, v) => {
@@ -951,9 +956,9 @@ const HATCHLING = [['.ss.h.', 'sSsshK', 'f..f..'], ['.ss.h.', 'sSsshK', '.f..f.'
 
 CRITTERS['bg-sunset'] = [
   { id: 'crab', frames: 2, size: [11, 8], moves: 'walk', level: 1, variants: 3 },
-  { id: 'pelican', frames: 2, size: [18, 8], moves: 'fly', level: 2 },
+  { id: 'pelican', frames: 2, size: [17, 8], moves: 'fly', level: 2 },
   { id: 'turtle', frames: 2, size: [20, 9], moves: 'sit', level: 3 },
-  { id: 'hatchling', frames: 2, size: [8, 5], moves: 'walk', level: 4 },
+  { id: 'hatchling', frames: 2, size: [7, 5], moves: 'walk', level: 4 },
 ];
 CRITTERS_ART['bg-sunset'] = {
   crab: (f, v) => { const S = [['#f0d8b8', '#c89a7a'], ['#f8c8d8', '#d888a8'], ['#d8e8f0', '#88a8c8']][v]; return critterOf('bg-sunset', HERMIT[f], { s: [S[0], 'shell'], S: [S[1], 'shell'], r: '#e05a3a', R: '#f07a4a', e: '#2a1838' }, { feet: true, shadow: [4, 1] }); },
@@ -1137,9 +1142,11 @@ FLOWERS['bg-ocean'] = {
   },
 };
 
+// a little one of the reef's clownfish (sealife.js), shaded as they are: T its back, S its side, B
+// its belly, W w the white bars edged in k, f its fins and tail, K the eye
 const CLOWN = [
-  ['...ooo...', 'f.oWoWooo', 'ffoWoWoKo', 'f.oWoWooo', '...o.o...'],
-  ['...ooo...', '..oWoWooo', 'ffoWoWoKo', '..oWoWooo', '...o.o...'],
+  ['.....ff.....', '...TkWkTkWT.', 'f.SSkWkSkWSS', 'ffSSkWkSkWKS', 'f.BBkwkBkwB.'],
+  ['.....ff.....', '...TkWkTkWT.', '.fSSkWkSkWSS', '.fSSkWkSkWKS', '..BBkwkBkwB.'],
 ];
 const SEAHORSE = [
   ['..hhh.', '.hhhKh', '.hhh.nn', '.dhh...', 'ddhh...', '.dhh...', '..hhh..', '...hh..', '..hd...', '..dh...'],
@@ -1155,13 +1162,13 @@ const SEATURTLE = [
 ];
 
 CRITTERS['bg-ocean'] = [
-  { id: 'clownfish', frames: 2, size: [11, 7], moves: 'swim', level: 1 },
+  { id: 'clownfish', frames: 2, size: [14, 7], moves: 'swim', level: 1 },
   { id: 'seahorse', frames: 2, size: [9, 12], moves: 'swim', level: 2, variants: 2 },
   { id: 'ray', frames: 2, size: [15, 9], moves: 'swim', level: 3 },
   { id: 'turtle', frames: 2, size: [18, 10], moves: 'swim', level: 4 },
 ];
 CRITTERS_ART['bg-ocean'] = {
-  clownfish: (f) => critterOf('bg-ocean', CLOWN[f], { o: ['#ff7a2a', 'fur'], W: ['#ffffff', 'fur'], f: ['#ff9a4a', 'fur'] }),
+  clownfish: (f) => critterOf('bg-ocean', CLOWN[f], { T: ['#e8590c', 'fur'], S: ['#ff922b', 'fur'], B: ['#ffa94d', 'fur'], W: ['#ffffff', 'fur'], w: ['#e4e2f0', 'fur'], k: ['#a8400e', 'fur'], f: ['#f07020', 'fur'] }),
   seahorse: (f, v) => { const C = v ? ['#ff9ac0', '#d86a98'] : ['#ffc83a', '#e0962a']; return critterOf('bg-ocean', SEAHORSE[f], { h: [C[0], 'fur'], d: [C[1], 'fur'], n: [C[1], 'fur'] }); },
   ray: (f) => critterOf('bg-ocean', RAY[f], { w: ['#8aa4c8', 'fur'], b: ['#6a84b0', 'fur'], d: ['#4e6694', 'fur'], t: ['#4e6694', 'fur'] }),
   turtle: (f) => critterOf('bg-ocean', SEATURTLE[f], { s: ['#6a8a4a', 'fur'], S: ['#a8b860', 'fur'], f: ['#8aa86a', 'fur'], d: ['#6a8a5a', 'fur'], h: ['#9ab878', 'fur'], t: ['#8aa86a', 'fur'] }),
@@ -1364,9 +1371,22 @@ FLOWERS['bg-space'] = {
 };
 
 const GLOWBUG = [['a.a', '.b.', 'gGg'], ['.a.', 'aba', 'gGg']];
+// A little one of the map's aliens (spacelife.js), facing right: o antenna bulbs, a stalks, H L G D
+// skin light to dark, W E F its big shiny eyes, C cheeks, M its smile, s S T a romper, b B boots.
+const ALIEN_TOP = [
+  '.o....o.',
+  '..a..a..',
+  '.HLLLGG.',
+  'HLLGGGGD',
+  'LLWEGWED',
+  'LGEFGEFD',
+  'GGCGMMCD',
+  '.GGGGGD.',
+  '..DDDD..',
+];
 const ALIEN = [
-  ['...y...y....', '....a.a.....', '...gggggg...', '..lllggggg..', '.glKggKggg..', '.ggggggggd..', '..ggKKKgg...', '...dggggd...', '..gggggggwww', '.g.ggggggw.w', '...gggggg...', '...gg..gg...', '...dd..dd...'],
-  ['...y...y....', '....a.a.....', '...gggggg...', '..lllggggg..', '.glKggKggg..', '.ggggggggd..', '..ggKKKgg...', '...dggggd...', '..gggggggwww', '.g.ggggggw.w', '...gggggg...', '..gg....gg..', '..dd....dd..'],
+  [...ALIEN_TOP, '.GsSSSTG', '..sSSST.', '..bB.bB.'],
+  [...ALIEN_TOP, '.GsSSSTG', '..sSSST.', '.bB...bB'],
 ];
 const MOONBUNNY = [
   ['.....ii....', '.....iei...', '.....hhhh..', '..ffffhhKh.', '.fffffhhhn.', 'wffffffff..', '.fffffff...', '..dd..dd...'],
@@ -1378,14 +1398,22 @@ const JELLY = [
 ];
 
 CRITTERS['bg-space'] = [
-  { id: 'glowbug', frames: 2, size: [9, 9], moves: 'fly', level: 1, variants: 3 },
-  { id: 'alien', frames: 2, size: [14, 15], moves: 'walk', level: 2 },
-  { id: 'moonbunny', frames: 2, size: [13, 10], moves: 'walk', level: 3 },
-  { id: 'jelly', frames: 2, size: [14, 14], moves: 'fly', level: 4, variants: 2 },
+  { id: 'glowbug', frames: 2, size: [3, 3], moves: 'fly', level: 1, variants: 3 },
+  { id: 'alien', frames: 2, size: [10, 14], moves: 'walk', level: 2 },
+  { id: 'moonbunny', frames: 2, size: [12, 10], moves: 'walk', level: 3 },
+  { id: 'jelly', frames: 2, size: [10, 9], moves: 'fly', level: 4, variants: 2 },
 ];
 CRITTERS_ART['bg-space'] = {
   glowbug: (f, v) => { const C = ['#a8ff8a', '#7ae8ff', '#ffd87a'][v]; return critterOf('bg-space', GLOWBUG[f], { a: ['#d8e8ff', 'fx'], b: ['#3a3a5a', 'fur'], g: ['#ffffff', 'glow'], G: [C, 'glow'] }, { glow: [1.5, 2.5, 4.5, 3.5, C, 0.55] }); },
-  alien: (f) => critterOf('bg-space', ALIEN[f], { g: '#7ad86a', l: '#b8f49a', d: '#4aa850', a: '#7ad86a', y: ['#fff07a', 'glow'], w: ['#8690b0', 'metal'] }, { feet: true, shadow: [5, 1.2] }),
+  alien: (f) => {
+    // its own spring green (the grown-ups are green, lime and teal), in a sky-blue romper
+    const K = ['#2a6a3a', '#45a04e', '#7ad86a', '#b8f49a', '#ecffd8']; const S = ['#24508e', '#3a7ad0', '#6ab0f4', '#b4dcff'];
+    return critterOf('bg-space', ALIEN[f], {
+      o: ['#ffe45c', 'bulb'], a: [K[1], 'skin'], H: [K[4], 'skin'], L: [K[3], 'skin'], G: [K[2], 'skin'], D: [K[1], 'skin'],
+      W: ['#ffffff', 'skin'], E: ['#1a1430', 'skin'], F: ['#3d3f8e', 'skin'], C: [mix(K[2], '#ff7a9c', 0.55), 'skin'], M: ['#5a1a2e', 'skin'],
+      s: [S[3], 'suit'], S: [S[2], 'suit'], T: [S[1], 'suit'], b: '#424258', B: '#262634',
+    }, { feet: true, shadow: [4, 1.1], edges: { skin: [mix(K[0], K[1], 0.35), K[0]], bulb: [K[0], K[0]], suit: [S[0], S[0]] } });
+  },
   moonbunny: (f) => critterOf('bg-space', MOONBUNNY[f], { f: '#e8e8f8', h: '#f4f4ff', d: '#b8b8d8', i: '#f8c0d8', e: '#f4f4ff', n: '#ff9ac0', w: '#ffffff' }, { feet: true, shadow: [4, 1.2], glow: [5, 4, 8, 6, '#e8e8ff', 0.25] }),
   jelly: (f, v) => { const C = v ? ['#ff9ae0', '#ffc8f0', '#c86ab0'] : ['#8ae8ff', '#c8f8ff', '#5aa8d0']; return critterOf('bg-space', JELLY[f], { b: [C[0], 'fur'], B: [C[1], 'fur'], w: ['#ffffff', 'fur'], t: [C[2], 'glow'] }, { glow: [4, 3, 8, 7, C[1], 0.4] }); },
 };
@@ -1576,9 +1604,9 @@ PEACOCK.push((() => {
 
 CRITTERS['bg-castle'] = [
   { id: 'dove', frames: 2, size: [10, 7], moves: 'fly', level: 1 },
-  { id: 'swan', frames: 2, size: [15, 11], moves: 'swim', level: 2 },
-  { id: 'peacock', frames: 3, size: [19, 12], moves: 'walk', level: 3 },
-  { id: 'whitepeacock', frames: 3, size: [19, 12], moves: 'walk', level: 4 },
+  { id: 'swan', frames: 2, size: [15, 10], moves: 'swim', level: 2 },
+  { id: 'peacock', frames: 3, size: [20, 14], moves: 'walk', level: 3 },
+  { id: 'whitepeacock', frames: 3, size: [20, 14], moves: 'walk', level: 4 },
 ];
 CRITTERS_ART['bg-castle'] = {
   dove: (f) => critterOf('bg-castle', DOVE[f], { b: ['#f4f2f8', 'fur'], h: ['#ffffff', 'fur'], w: ['#d8d4e4', 'fur'], t: ['#c8c4d8', 'fur'], o: ['#ff9a8a', 'fur'] }),
@@ -1774,8 +1802,8 @@ const PHOENIX = [
 
 CRITTERS['bg-volcano'] = [
   { id: 'lizard', frames: 2, size: [14, 5], moves: 'walk', level: 1, variants: 2 },
-  { id: 'embermoth', frames: 2, size: [9, 7], moves: 'fly', level: 2 },
-  { id: 'chick', frames: 2, size: [9, 8], moves: 'walk', level: 3 },
+  { id: 'embermoth', frames: 2, size: [7, 5], moves: 'fly', level: 2 },
+  { id: 'chick', frames: 2, size: [8, 8], moves: 'walk', level: 3 },
   { id: 'phoenix', frames: 2, size: [22, 10], moves: 'fly', level: 4 },
 ];
 CRITTERS_ART['bg-volcano'] = {
@@ -1943,19 +1971,33 @@ FLOWERS['bg-rainforest'] = {
 const MORPHO = [['AA.AA', 'AaBaA', '.cBc.', '.c.c.'], ['.A.A.', '.aBa.', '..B..', '.....']];
 const HUMMER = [['..ww....', '.ww.....', '.ggggh..', 'tggrhKbb', '..gg....'], ['........', '.ggggh..', 'tggrhKbb', '.ww.....', 'ww......']];
 const FROG = [['.ee.ee.', 'eKggKe.', 'gggggggg', 'gwwwwwg.', 'ff...ff.'], ['.ee.ee.', 'eKggKe.', 'ggggggg.', 'gwwwwwgg', 'ff...ff.']];
-const TOUCAN = [['......bbbb.........', '....bbbbbbW........', '..bbbbbbbWWeKOOOOO.', '.bbbbbbbWWWWOOOOOOy', 'bbbBbbbbWWWWoooooy.', 'bbbbbbbbbWW........', '.bbbbbbbbb.........', '..rr.bbb...........'], ['......bbbb.........', '....bbbbbbW........', '..bbbbbbbWWKKOOOOO.', '.bbbbbbbWWWWOOOOOOy', 'bbbBbbbbWWWWoooooy.', 'bbbbbbbbbWW........', '.bbbbbbbbb.........', '..rr.bbb...........']];
+// The map's toucan (jungleart.js) sitting on the ground, facing right: b black, a its shade, B L its
+// lit edge and folded wing; W w the bib; Y o O Q the bill, light to dark, t its tip; e the blue round
+// its eye, K the eye; r under the tail; f its feet. Frame 1 (as it hops): its wing a little open.
+const TOUCAN_TOP = [
+  '.....BBbbYYo..',
+  '....BbeKeoooOt',
+  '....BbWWWQQQt.',
+];
+const TOUCAN = [
+  [...TOUCAN_TOP, '...BbbWWWw....', '...LBbWWWw....', '..LBBbbWww....', '..LBBbbbbw....', '.aLBbbbbb.....', '.aaBbbbbb.....', 'aaa.abrr......', 'aa...f.f......'],
+  [...TOUCAN_TOP, '.L.BbbWWWw....', 'LLBBBbWWWw....', '.LBBbbbWww....', '..aBBbbbbw....', '..aabbbbb.....', '.aaabbbbb.....', 'aaa.abrr......', 'aa...f.f......'],
+];
 
 CRITTERS['bg-rainforest'] = [
   { id: 'morpho', frames: 2, size: [7, 6], moves: 'fly', level: 1 },
-  { id: 'hummingbird', frames: 2, size: [10, 7], moves: 'fly', level: 2, variants: 2 },
+  { id: 'hummingbird', frames: 2, size: [10, 6], moves: 'fly', level: 2, variants: 2 },
   { id: 'treefrog', frames: 2, size: [10, 7], moves: 'sit', level: 3, variants: 2 },
-  { id: 'toucan', frames: 2, size: [21, 10], moves: 'sit', level: 4 },
+  { id: 'toucan', frames: 2, size: [16, 13], moves: 'sit', level: 4 },
 ];
 CRITTERS_ART['bg-rainforest'] = {
   morpho: (f) => critterOf('bg-rainforest', MORPHO[f], { A: ['#2a6ae8', 'fur'], a: ['#6ab8ff', 'fur'], c: ['#1a3a9a', 'fur'], B: ['#2a1a2a', 'fur'] }),
   hummingbird: (f, v) => critterOf('bg-rainforest', HUMMER[f], { g: ['#2ab88a', 'fur'], h: ['#3ad8a0', 'fur'], r: [v ? '#c83aa8' : '#e83a3a', 'fur'], w: ['#a8f0e0', 'fx'], t: ['#1a7a6a', 'fur'], b: ['#2a1a2a', 'fur'] }),
   treefrog: (f, v) => critterOf('bg-rainforest', FROG[f], v ? { e: '#3a6ae0', g: '#2a5ad8', w: '#7ab0ff', f: '#1a2a6a' } : { e: '#e83a3a', g: '#4ac84a', w: '#d8f4a8', f: '#ff8a2a' }, { feet: true, shadow: [4, 1] }),
-  toucan: (f) => critterOf('bg-rainforest', TOUCAN[f], { b: '#2a2238', B: '#3a3248', W: '#fff4c8', e: '#5ad8ff', O: '#ff9a2a', o: '#ffd040', y: '#2a1a1a', r: '#e83a3a' }, { feet: true, shadow: [6, 1.2] }),
+  toucan: (f) => critterOf('bg-rainforest', TOUCAN[f], {
+    b: ['#34304c', 'coat'], a: ['#221e34', 'coat'], B: ['#64628c', 'coat'], L: ['#9a9ac4', 'coat'], W: ['#fff2b0', 'coat'], w: ['#f0c850', 'coat'],
+    Y: ['#fff3a0', 'coat'], o: ['#ffcc2e', 'coat'], O: ['#ff8a1e', 'coat'], Q: ['#e8601a', 'coat'], t: ['#3a1a14', 'coat'], e: ['#4dabf7', 'coat'], r: ['#e03131', 'coat'], f: '#6a7ab0',
+  }, { feet: true, shadow: [5, 1.1], edges: { coat: ['#4a4668', '#221e34'] } }),
 };
 
 // ---------- shared: weeping trees, streamers, twinkles ----------
@@ -2206,20 +2248,61 @@ const RBFLY = [
   ['rr...rr', 'royByor', '.gyByg.', '.bb.bb.', '.v...v.'],
   ['..r.r..', '..oBo..', '..yBy..', '..gBg..', '.......'],
 ];
-const UNICORN = [
-  ['.........A......', '........eA......', '.......rhhhh....', '......rohhhKh...', '......oyhhhhhn..', '......yGbhhh....', '.......Gbhhh....', '.vb.fffffhhh....', 'vb.ffffffffff...', 'v..fsffffffsf...', 'v...fffffffff...', '....ll.....ll...', '....ll.....ll...', '....kk.....kk...'],
-  ['.........A......', '........eA......', '.......rhhhh....', '......rohhhKh...', '......oyhhhhhn..', '......yGbhhh....', '.......Gbhhh....', '.vb.fffffhhh....', 'vb.ffffffffff...', 'v..fsffffffsf...', 'v...fffffffff...', '....ll......ll..', '...ll.....ll....', '...k.......kk...'],
+// Foals of the map's unicorn (rainbowlife.js, the Wild West's horse in white): a big head, a short
+// body, long legs, a nub of a golden horn, and a short mane and tail in the big one's rainbow.
+// A B C D the coat light to dark (D the far legs), U the muzzle, K the eye; M the hair (rainbow
+// bands across it, worked out from where each pixel is), N its paler ends; G t the horn; h H the
+// hooves (near and far).
+const FOAL_TOP = [
+  '........B.t....',
+  '.......MBMG....',
+  '.......MBAAKA..',
+  '.......MBAAKAAU',
+  '......MMBBBBCUU',
+  '......MMBBC....',
+  '.MMAAAAMBBBC...',
+  'MMBBBBBBBBBC...',
+  'MMCBBBCCCBBC...',
 ];
+// the legs: the near pair white (A B), the far pair (D, hooves H) a pixel wide and mostly behind
+// them; standing, then one stride (near front forward, near hind back, the far pair the other way)
+const UNICORN = [
+  [...FOAL_TOP, 'N.ABD....ABD...', '..ABD....ABD...', '..ABD....ABD...', '..ABD....ABD...', '..ABD....ABD...', '..hhH....hhH...'],
+  [...FOAL_TOP, 'N.AB.....ABD...', '..AB......AB...', '..AB......AB...', '.ABD......DAB..', '.ABD......D.AB.', 'hh.H......H.hh.'],
+];
+/** The rainbow across a foal's hair: M and N become band letters 1-5 (N's paler 6-0). */
+const rainbowHair = (rows) => rows.map((r, y) => [...r].map((ch, x) => {
+  if (ch !== 'M' && ch !== 'N') return ch;
+  const k = (((x < 6 ? y + (6 - x) : y - Math.floor(x / 2)) % 5) + 5) % 5; // the tail's bands run down it, the mane's down the neck
+  return (ch === 'M' ? '12345' : '67890')[k];
+}).join(''));
+// the big one's mane (rainbowlife.js MANES): pink, lilac, blue, mint, yellow
+const MANE = ['#f783ac', '#b197fc', '#74c0fc', '#8ce99a', '#ffd43b'];
+const FOAL_COATS = [
+  { A: '#ffffff', B: '#f5f0fd', C: '#ddd2f3', D: '#b4a4dd', U: '#f7b6cf', edge: ['#a896d2', '#7c6aae'] },
+  { A: '#fff8fc', B: '#fde4f0', C: '#f4c8dc', D: '#dca4c4', U: '#ff9ec0', edge: ['#d896b8', '#ac6a92'] },
+];
+function foal(rows, v, o = {}) {
+  const K = FOAL_COATS[v] || FOAL_COATS[0];
+  const pal = {
+    A: [K.A, 'coat'], B: [K.B, 'coat'], C: [K.C, 'coat'], D: [K.D, 'coat'], U: [K.U, 'coat'],
+    G: ['#e8b33a', 'horn'], t: ['#fff4b8', 'horn'], h: '#f2c14e', H: '#b8862a', ...o.pal,
+  };
+  MANE.forEach((c, i) => { pal['12345'[i]] = [c, 'mane']; pal['67890'[i]] = [mix(c, '#ffffff', 0.45), 'mane']; });
+  return critterOf('bg-rainbow', rainbowHair(rows), pal, { ...o, edges: { coat: K.edge, horn: ['#8a5a14', '#8a5a14'], wing: K.edge } });
+}
+// the winged one, flying: its legs tucked up, small wings up (frame 0) and down (frame 1); W w v the
+// wing, light to dark
 const PEGASUS = [
-  ['....WW..........', '...WwwW....e....', '...WwwW...hhhh..', '....WwW..mhhKhh.', '.....Ww..mhhhhhn', '......W.mmhhh...', '.pp..ffffffhh...', 'p.pffffffffff...', 'p..ffffffffff...', '....ll....ll....', '...ll....ll.....'],
-  ['................', '...........e....', '..........hhhh..', '.........mhhKhh.', '.........mhhhhhn', '........mmhhh...', '.pp..ffffffhh...', 'p.pffWwwWffff...', 'p..fffWwwWfff...', '....llWwW.ll....', '...ll..W.ll.....'],
+  ['........B......', '..vW...MBAA....', '..vwW..MBAAKA..', '...vwW.MBAAKAAU', '....vwMMBBBBCUU', '.....WMMBBC....', '.NMAAAAMBBBC...', '.MMBBBBBBBBC...', '.MMCBBCCCBBC...', '.M.CDD...DBC...', '..hH.....Hh....'],
+  ['........B......', '.......MBAA....', '.......MBAAKA..', '.......MBAAKAAU', '......MMBBBBCUU', '......MMBBC....', '.NMAAAAMBBBC...', '.MMBvvBBBBBC...', '.MMvWwvCCBBC...', '.M.vWwv.HhBB...', '...vvw.........'],
 ];
 
 CRITTERS['bg-rainbow'] = [
-  { id: 'butterfly', frames: 2, size: [7, 5], moves: 'fly', level: 1, variants: 2 },
+  { id: 'butterfly', frames: 2, size: [9, 7], moves: 'fly', level: 1, variants: 2 },
   { id: 'cloudbunny', frames: 2, size: [11, 10], moves: 'walk', level: 2 },
-  { id: 'unicorn', frames: 2, size: [16, 14], moves: 'walk', level: 3, variants: 2 },
-  { id: 'pegasus', frames: 2, size: [16, 11], moves: 'fly', level: 4 },
+  { id: 'unicorn', frames: 2, size: [17, 17], moves: 'walk', level: 3, variants: 2 },
+  { id: 'pegasus', frames: 2, size: [16, 13], moves: 'fly', level: 4 },
 ];
 CRITTERS_ART['bg-rainbow'] = {
   butterfly: (f, v) => {
@@ -2227,12 +2310,8 @@ CRITTERS_ART['bg-rainbow'] = {
     return critterOf('bg-rainbow', RBFLY[f], { r: [H[0], 'fur'], o: [H[1], 'fur'], y: [H[2], 'fur'], g: [H[3], 'fur'], b: [H[4], 'fur'], v: [H[5], 'fur'], B: ['#3a2850', 'fur'] });
   },
   cloudbunny: (f) => critterOf('bg-rainbow', RABBIT[f], { f: '#f3f0fb', h: '#ffffff', d: '#c9c0e4', i: '#ffb0c8', e: '#ffffff', n: '#ff8aa8', w: '#ffffff' }, { feet: true, shadow: [4, 1.2] }),
-  unicorn: (f, v) => {
-    const H = RBOW.hue.map((r) => r[3]);
-    const body = v ? { f: '#fde4f0', h: '#fff0f8', s: '#f4c8dc', l: '#f4d4e4' } : { f: '#f6f2fc', h: '#ffffff', s: '#e2d8f2', l: '#ece4f6' };
-    return critterOf('bg-rainbow', UNICORN[f], { ...body, e: '#ffc0d8', n: '#ffa8c4', k: '#b292ff', A: ['#ffd84a', 'fur'], r: [H[0], 'fur'], o: [H[1], 'fur'], y: [H[2], 'fur'], G: [H[3], 'fur'], b: [H[4], 'fur'], v: [H[5], 'fur'] }, { feet: true, shadow: [6, 1.4] });
-  },
-  pegasus: (f) => critterOf('bg-rainbow', PEGASUS[f], { f: '#fde8f4', h: '#fff4fa', W: ['#ffffff', 'fur'], w: ['#ffd0e4', 'fur'], m: ['#86c6ff', 'fur'], p: ['#b292ff', 'fur'], e: '#ffc0d8', n: '#ff9ab8', l: '#f0d8e8' }, { glow: [8, 6, 10, 7, '#fff4fa', 0.25] }),
+  unicorn: (f, v) => foal(UNICORN[f], v, { feet: true, shadow: [6, 1.3] }),
+  pegasus: (f) => foal(PEGASUS[f], 0, { pal: { W: ['#ffffff', 'wing'], w: ['#e2d8f8', 'wing'], v: ['#bcaaec', 'wing'] }, glow: [7, 6, 10, 7, '#fff4fa', 0.25] }),
 };
 
 // ---------- the Golden Galaxy ----------
@@ -2425,10 +2504,10 @@ const dots = (rows, pts, ch) => rows.map((r, y) => [...r].map((c, x) => (c === '
 const STARSTAG = STAG.map((rows) => dots(rows, [[5, 9], [8, 10], [10, 9], [6, 11]], 's'));
 
 CRITTERS['bg-galaxy'] = [
-  { id: 'starsprite', frames: 2, size: [7, 7], moves: 'fly', level: 1, variants: 2 },
-  { id: 'moonmoth', frames: 2, size: [9, 6], moves: 'fly', level: 2 },
-  { id: 'spacewhale', frames: 2, size: [16, 7], moves: 'fly', level: 3 },
-  { id: 'stardeer', frames: 2, size: [17, 16], moves: 'walk', level: 4 },
+  { id: 'starsprite', frames: 2, size: [9, 9], moves: 'fly', level: 1, variants: 2 },
+  { id: 'moonmoth', frames: 2, size: [11, 8], moves: 'fly', level: 2 },
+  { id: 'spacewhale', frames: 2, size: [17, 9], moves: 'fly', level: 3 },
+  { id: 'stardeer', frames: 2, size: [17, 18], moves: 'walk', level: 4 },
 ];
 CRITTERS_ART['bg-galaxy'] = {
   starsprite: (f, v) => {
@@ -2723,10 +2802,10 @@ const EAGLE = [
 
 CRITTERS['bg-fjord'] = [
   { id: 'bluebutterfly', frames: 2, size: [7, 6], moves: 'fly', level: 1, variants: 2 },
-  { id: 'ptarmigan', frames: 2, size: [11, 8], moves: 'walk', level: 2, variants: 2 },
+  { id: 'ptarmigan', frames: 2, size: [12, 10], moves: 'walk', level: 2, variants: 2 },
   { id: 'hare', frames: 2, size: [11, 10], moves: 'walk', level: 2, variants: 2 },
-  { id: 'marmot', frames: 2, size: [12, 9], moves: 'sit', level: 3 },
-  { id: 'eagle', frames: 2, size: [21, 8], moves: 'fly', level: 4 },
+  { id: 'marmot', frames: 2, size: [14, 11], moves: 'sit', level: 3 },
+  { id: 'eagle', frames: 2, size: [21, 10], moves: 'fly', level: 4 },
 ];
 CRITTERS_ART['bg-fjord'] = {
   bluebutterfly: (f, v) => {
@@ -3157,11 +3236,11 @@ const TORTOISE = [
 
 CRITTERS['bg-west'] = [
   { id: 'butterfly', frames: 2, size: [7, 6], moves: 'fly', level: 1, variants: 2 },
-  { id: 'quail', frames: 2, size: [11, 9], moves: 'walk', level: 2, variants: 2 },
-  { id: 'hornedlizard', frames: 2, size: [13, 5], moves: 'walk', level: 2 },
-  { id: 'jackrabbit', frames: 2, size: [11, 11], moves: 'walk', level: 3 },
-  { id: 'tortoise', frames: 2, size: [16, 6], moves: 'sit', level: 3 },
-  { id: 'hawk', frames: 2, size: [21, 8], moves: 'fly', level: 4 },
+  { id: 'quail', frames: 2, size: [12, 11], moves: 'walk', level: 2, variants: 2 },
+  { id: 'hornedlizard', frames: 2, size: [15, 7], moves: 'walk', level: 2 },
+  { id: 'jackrabbit', frames: 2, size: [13, 13], moves: 'walk', level: 3 },
+  { id: 'tortoise', frames: 2, size: [18, 8], moves: 'sit', level: 3 },
+  { id: 'hawk', frames: 2, size: [21, 10], moves: 'fly', level: 4 },
 ];
 CRITTERS_ART['bg-west'] = {
   // a queen butterfly (orange-brown, a milkweed butterfly of the desert) or a cloudless sulphur
