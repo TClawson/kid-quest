@@ -158,7 +158,7 @@ test('every bar of the long loops fits its section', () => {
   }
   assert.equal(loopScore('bg-ocean').length, 49);
   assert.equal(loopScore('bg-meadow').length, 62);
-  assert.equal(loopScore('bg-fjord').length, 65);
+  assert.equal(loopScore('bg-fjord').length, 40);
   assert.equal(loopScore('bg-space'), null);
 });
 
@@ -217,51 +217,59 @@ test('Forest Village in the village: the Great Oak sways in two in a village bar
   assert.notEqual(heardIn(sounds, 61 * L, L, eighth), heardIn(sounds, 0, L, eighth));
 });
 
-test('Alaskan Fjord in the village: a calm day in nine parts, every bar at its own speed, then round again', async () => {
+test('Alaskan Fjord in the village: a day on the fjord in twelve parts, every bar at its own speed, then round again', async () => {
+  const loop = LOOPS['bg-fjord'];
+  assert.deepEqual([loop.name, loop.bpm, loop.beat, loop.gain], ['Alaskan Fjord', 112, 8, 0.93]);
   const score = loopScore('bg-fjord');
-  assert.equal(score.length, 65);
+  assert.equal(score.length, 40);
   const parts = score.map((b) => b.sec.name).filter((name, k, all) => name !== all[k - 1]);
-  assert.deepEqual(parts, ['The walk', 'Setting sail', 'The sea otters', 'The sheltered bay', 'Nightfall', 'In three', 'The northern lights', 'The lighthouse', 'First light']);
-  for (const b of score) assert.equal(b.beat, 6, 'six steps in every bar');
-  // how long each bar lasts: six eighths in two beats at a speed in dotted quarters, or (the
-  // waltz) in three beats at a speed in quarters
+  assert.deepEqual(parts, [
+    'Setting out', 'Under sail', 'The open ocean', 'A dark cloud', 'The cove', 'The northern lights',
+    'The lights, quieter', 'The lights climb', 'The lights, full', 'The lighthouse', 'The light turns', 'Home',
+  ]);
+  // eight steps a bar; sixteen where a line holds two bars (the open ocean, the dark cloud);
+  // twenty-four in the triplet bars
+  const beats = score.map((b) => b.beat);
+  assert.deepEqual(beats, [...Array(8).fill(8), ...Array(6).fill(16), ...Array(13).fill(8), 24, ...Array(7).fill(8), 24, 8, 8, 8, 8]);
+  // how long each bar lasts: a 4/4 bar at a speed in quarters (a line of two bars, twice that)
   const len = (k) => score[k].beat * score[k].step;
-  const two = (bpm) => 120 / bpm;
-  const three = (bpm) => 180 / bpm;
-  const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} is not ${b}`);
-  near(len(0), two(76), 'the walk');
-  near(len(6), two(84), 'the walk hurries to the boat');
-  near(len(7), two(90), 'the walk hurries to the boat');
-  for (let k = 8; k < 16; k += 1) near(len(k), two(92), 'setting sail');
-  near(len(23), two(74), 'the otters slow into the bay');
-  near(len(24), two(66), 'the sheltered bay');
-  near(len(34), two(55), 'slowing into the lights');
-  for (let k = 35; k < 48; k += 1) near(len(k), three(128), 'the waltz at its own speed');
-  near(len(50), three(80), 'the waltz slows at its end');
-  near(len(58), two(46), 'the lighthouse\'s last bar');
-  near(len(64), two(73), 'first light picks up into the walk');
+  const four = (bpm) => 240 / bpm;
+  const want = [
+    ...Array(8).fill(four(112)), // setting out, under sail
+    ...Array(4).fill(2 * four(104)), // the open ocean
+    2 * four(114), 2 * four(121), // a dark cloud hurries
+    four(112), four(104), // the cove eases
+    ...Array(11).fill(four(120)), // the northern lights and their quiet middle
+    four(104), // the lights climb, and slow
+    ...Array(4).fill(four(120)), // the lights, full
+    ...Array(3).fill(four(104)), // the lighthouse
+    four(90), // the light turns, and slows
+    ...Array(4).fill(four(104)), // home
+  ];
+  assert.equal(want.length, 40);
+  want.forEach((w, k) => assert.ok(Math.abs(len(k) - w) < 1e-9, `bar ${k + 1} (${score[k].sec.name}): ${len(k)} is not ${w}`));
   const starts = [0];
-  for (let k = 0; k < 65; k += 1) starts.push(starts[k] + len(k));
-  assert.ok(Math.abs(starts[65] - 106.5) < 0.5, `about 1:46 round: ${starts[65]}`);
-  const sounds = await village('bg-fjord', starts[65] + len(0) + len(1));
+  for (let k = 0; k < 40; k += 1) starts.push(starts[k] + len(k));
+  assert.ok(Math.abs(starts[40] - 99.4) < 0.5, `about 1:39 round: ${starts[40]}`);
+  const sounds = await village('bg-fjord', starts[40] + len(0) + len(1));
   const bar = (k, from = starts[k]) => heardIn(sounds, from, len(k), score[k].step);
-  for (let k = 0; k < 65; k += 1) assert.ok(bar(k).length > 0, `bar ${k + 1} plays`);
-  // the walk's first bar: the tune an octave up, F#5 C#6 D6 A5 F#5 on steps 1, 3, 4, 5 and 6
-  const tune = (k) => heardIn(sounds.filter((n) => !n.noise && !n.swept && n.midi >= 72), starts[k], len(k), score[k].step);
-  assert.equal(tune(0), ['0:78', '200:85', '300:86', '400:81', '500:78'].sort().join(' '));
-  // the waltz starts on F#5 and goes up to C#6 on its third beat
-  assert.equal(tune(35), ['0:78', '400:85'].sort().join(' '));
-  // nothing falls between the steps of its own bar (the sparks of the waltz fall on half steps)
-  for (const n of sounds.filter((s) => s.t < starts[65] - 1e-6)) {
+  for (let k = 0; k < 40; k += 1) assert.ok(bar(k).length > 0, `bar ${k + 1} plays`);
+  const tune = (k, lo) => heardIn(sounds.filter((n) => !n.noise && !n.swept && n.midi >= lo), starts[k], len(k), score[k].step);
+  // setting out: the tune high and plain, F#5 C#6 D6 A5 on eighths 1, 4, 5 and 7
+  assert.equal(tune(0, 72), ['0:78', '300:85', '400:86', '600:81'].sort().join(' '));
+  // the lights climb: the triplet bar rising, a triplet eighth every two of its 24 steps
+  assert.equal(tune(27, 67), [[0, 67], [2, 69], [4, 73], [6, 71], [8, 73], [10, 76], [12, 74], [14, 76], [16, 79], [18, 81]].map(([s, m]) => `${s * 100}:${m}`).sort().join(' '));
+  // nothing falls between the steps of its own bar (the sparks of the lights fall on half steps)
+  for (const n of sounds.filter((s) => s.t < starts[40] - 1e-6)) {
     let k = 0;
     while (starts[k + 1] <= n.t + 1e-6) k += 1;
     const at = (n.t - starts[k]) / (score[k].step / 2);
     assert.ok(Math.abs(at - Math.round(at)) < 1e-6, `bar ${k + 1}: ${n.t}`);
   }
-  // after bar 65 comes bar 1 again, on time
-  assert.equal(bar(0, starts[65]), bar(0));
-  assert.equal(bar(1, starts[65] + len(0)), bar(1));
-  assert.notEqual(bar(64), bar(0));
+  // after bar 40 comes bar 1 again, on time
+  assert.equal(bar(0, starts[40]), bar(0));
+  assert.equal(bar(1, starts[40] + len(0)), bar(1));
+  assert.notEqual(bar(39), bar(0));
 });
 
 test('a theme without a long loop still plays its 16-bar song in the village', async () => {

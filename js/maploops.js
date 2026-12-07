@@ -28,28 +28,37 @@ const WALTZ_A = [
 ];
 const WALTZ_CHORDS = ['Dm', 'Bb', 'F', 'C', 'Dm', 'Bb', 'Gm', 'A', 'F', 'C', 'Dm', 'Bb', 'Gm', 'A', 'Dm'];
 
-// The fjord (from the concert piece "Alaskan Fjord/Northern Lights"): the tune in the octave
-// it was written in, its chords, the lighthouse's call and the waltz of the northern lights.
+// The fjord (from the concert piece "Alaskan Fjord/Northern Lights", its second take, in 4/4): the
+// sixteen-bar tune as it is written there (bars 1 to 8, bars 9 to 11, the triplet bar, bars 13 to
+// 16), with the snow that falls over it (a second voice; under bar 4, the thirds of its way down).
 const FJORD_TUNE = [
-  'F#4 - C#5 D5 A4 F#4', 'D4 - - B4 - -', 'G4 - G4 B4 - D5', 'C#5 - - - - -',
-  'A3 - A3 F#4 E4 D4', 'A4 - - C#4 - C#4', 'B3 C4 D4 C5 B4 G4', 'A4 D4 - - - -',
+  'F#5 - - C#6 D6 - A5 -', 'D5 - F#5 - B5 - - -', 'G5 - - G5 B5 - D6 -', 'C#6 - - B5 A5 F#5 E5 D5',
+  'A4 - - A4 F#5 E5 D5 -', 'A5 - - - C#5 - C#5 -', 'B4 C5 D5 - C6 B5 G5 -', 'A5 - B5 - - - - -',
 ];
-const FJORD_CHORDS = ['D', 'Bm', 'Em', 'A', 'F#m', 'A', 'C', 'D'];
-const FJORD_CALL = '. . E5 F#5 B5 A5';
-const FJORD_WALTZ = [
-  'F#5 - - - C#6 -', 'D6 - A5 - F#5 -', 'D5 - - - - -', 'Bb5 - - - - -',
-  'G5 - - - - -', 'B5 - - - D6 -', 'C#6 - - - - -', 'A5 - G5 - E5 -',
-  'C#6 - - - - -', 'F#5 - E5 - D5 -', 'A5 - - - - -', 'C#5 - - - - -',
-  'Bb4 - C5 - D5 -', 'C6 - B5 - G5 -', 'A5 - D5 - - -', 'D5 - - - . .',
+const FJORD_SNOW = [
+  null, '. . . . . F#6 D6 A5', '. E6 B5 . . . . .', 'A5 - - G5 F#5 D5 C#5 B4',
+  null, '. D6 E6 . . . . .', null, '. . . F#6 E6 A5 . F#5',
 ];
+const FJORD_CHORDS = ['D', 'Bm', 'Em', 'A', 'F#m', 'A', 'C', 'Bm'];
+const FJORD_END = ['G4 B4 D5 B5 A5 G5 E5 D5', 'E5 - G5 - B5 - - -', 'C6 B5 G5 - A5 G5 E5 -'];
+const FJORD_END_SNOW = [null, '. . . . . E6 D6 A5', null];
+// the triplet bar, in 24 steps (a triplet eighth is two of them, an eighth three): falling, as
+// the tune has it, and rising, as the northern lights turn it
+const FJORD_FALL = 'G5 - E5 - D5 - E5 - C#5 - B4 - C#5 - A4 - G4 - A4 - - E4 - -';
+const FJORD_FALL_UNDER = 'B4 - - - - - A4 - - - - - E4 - - - - - C#4 - - . . .';
+const FJORD_RISE = 'G4 - A4 - C#5 - B4 - C#5 - E5 - D5 - E5 - G5 - A5 - - - - -';
+const FJORD_HOME = ['F#4 - - C#5 D5 - A4 -', 'D4 - F#4 - B4 - - -', 'B3 C4 D4 - C5 B4 G4 -', 'A4 - D4 - - - - -'];
+const FJORD_HOME_SNOW = [null, '. . . . . D6 B5 A5', null, '. . . . D6 - - -'];
 /** Bars an octave higher. */
 const up = (bars) => bars.map((line) => line.replace(/\d/g, (d) => Number(d) + 1));
-// The fjord's loop counts in the waltz's eighths (128 quarter notes a minute). A 6/8 bar at
-// `bpm` dotted quarters a minute lasts 512 / bpm of them; a waltz bar at `bpm` quarters, 768 / bpm.
-const sway = (bpm) => 512 / bpm;
-const turn = (bpm) => 768 / bpm;
+// The fjord's loop counts in eighths at 112 quarter notes a minute: a 4/4 bar at `bpm` quarters
+// a minute lasts 896 / bpm of them.
+const at = (bpm) => 896 / bpm;
 const rep = (x, n) => Array(n).fill(x);
-const ROCKING = { pattern: [null, [F, 2], [T, 3], [F, 2], [T, 3], [F, 2]], wave: 'triangle', vol: 0.17, env: 'pluck', len: 1.6 };
+// a rolling left hand: the bass note, then the chord broken upwards and back
+const ROLLING = { pattern: [null, [F, 2], [R, 3], [F, 2], [R, 3], [T, 3], [R, 3], [F, 2]], wave: 'triangle', vol: 0.2, env: 'pluck', len: 1.5 };
+const HELD = [[R, 2, 7.5], ...rep(null, 7)];
+const QUIET = [['........']];
 
 export const LOOPS = {
   'bg-ocean': {
@@ -238,120 +247,162 @@ export const LOOPS = {
       },
     ],
   },
-  // A calm day on the fjord, in the concert piece's order (the storm stays in the concert
-  // piece). It starts on the tune; first light comes last, so the loop goes round from the
-  // lighthouse at night to the next morning's walk.
+  // A day on the fjord, in the concert piece's order: setting out, the open ocean, a dark cloud
+  // (the storm's first bars; the storm itself stays in the concert piece), the cove's call, the
+  // northern lights and the lighthouse. The lighthouse ends where the tune begins, so the loop
+  // goes round from the tune's second half into its first.
   'bg-fjord': {
-    name: 'Alaskan Fjord', bpm: 128, beat: 6, echo: 0.3, drumVol: 0.6,
+    name: 'Alaskan Fjord', bpm: 112, beat: 8, echo: 0.3, drumVol: 0.6, gain: 0.93,
     sections: [
-      { // the tune an octave up, alone over a bass note and a chord; its last two bars hurry to the boat
-        name: 'The walk',
-        barEighths: [...rep(sway(76), 6), sway(84), sway(90)],
-        leadWave: 'triangle', leadVol: 0.5, bassVol: 0.4,
-        lead: [...up(FJORD_TUNE).slice(0, 7), 'A5 D5 - - A5 D6'],
-        chords: FJORD_CHORDS,
+      { // the tune, high and plain over a bass note and soft chords, the first flakes above it
+        name: 'Setting out',
+        leadWave: 'triangle', leadVol: 0.5, lead2Vol: 0.5, bassVol: 0.4,
+        lead: FJORD_TUNE.slice(0, 4),
+        lead2: FJORD_SNOW.slice(0, 4),
+        chords: FJORD_CHORDS.slice(0, 4),
         arp: null,
-        bass: [[R, 2, 2.8], null, null, null, null, null],
-        comp: { steps: [3], vol: 0.1, lo: 54, len: 2.6, env: 'hold' },
-        drums: [['......'], ['......', '......', 'h..h..']],
+        bass: [[R, 2, 1.9], ...rep(null, 7)],
+        comp: { steps: [2, 4, 6], vol: 0.1, lo: 54, len: 1.7 },
+        drums: QUIET,
       },
-      { // setting sail: the tune brighter, a second voice in thirds and sixths, a rolling left hand
-        name: 'Setting sail',
-        barEighths: sway(92),
-        leadVol: 0.32, lead2Vol: 0.45, bassVol: 0.36,
-        lead: [...up(FJORD_TUNE).slice(0, 7), 'A5 D5 - - - -'],
-        lead2: [
-          'D5 - A5 A5 F#5 D5', 'B4 - - F#5 - -', 'E5 - E5 G5 - B5', 'E5 - - G5 - -',
-          'F#4 - F#4 C#5 - A4', 'E5 - - A4 - A4', 'G4 - - E5 - E5', '. A4 - - - -',
-        ],
-        chords: FJORD_CHORDS,
+      { // its second phrase, a little louder, over the rolling left hand
+        name: 'Under sail',
+        leadWave: 'triangle', leadVol: 0.5, lead2Vol: 0.45, bassVol: 0.32,
+        lead: FJORD_TUNE.slice(4),
+        lead2: FJORD_SNOW.slice(4),
+        chords: FJORD_CHORDS.slice(4),
         arp: null,
-        bass: [[R, 2, 5.5], null, null, null, null, null],
-        flow: { pattern: [null, [F, 2], [T, 3], [F, 3], [T, 3], [F, 2]], wave: 'triangle', vol: 0.24, env: 'pluck', len: 1.6 },
-        drums: [['k.....', '......', '...h..'], ['k.....', '......', 'h.hh.h']],
+        bass: HELD,
+        flow: ROLLING,
+        drums: [['k.......', '........', '..h...h.']],
       },
-      { // the sea otters: the motif tossed between a high and a low voice, slowing into the bay
-        name: 'The sea otters',
-        barEighths: [...rep(sway(92), 6), sway(84), sway(74)],
-        leadEnv: 'pluck', leadVol: 0.36, lead2Vol: 0.8, bassVol: 0.45,
+      { // the open ocean: the motif (two bars to a line here, so its long notes can cross the bar line) over its three-note figure
+        name: 'The open ocean',
+        beat: 16, barEighths: 2 * at(104),
+        leadWave: 'triangle', leadVol: 0.5, lead2Vol: 0.6, bassVol: 0.3,
         lead: [
-          'D5 A5 F#5 E5 . F#5', 'G5 . F#5 G5 B5 E5', 'F#4 C#5 A4 G4 . A4', 'G4 D5 B4 A4 . B4',
-          'D5 A5 F#5 E5 . F#5', 'E4 B4 G4 F#4 . G4', 'F#4 C#5 A4 G4 . A4', 'B5 . A5 B5 D6 G5',
+          'A4 - - D5 - - F#5 - - - G5 - - - D5 A4', 'B4 - - E5 - - G5 - - - A5 - - - E5 B4',
+          'E4 - - A4 - - C5 - - - D5 - - - A4 E4', 'F#5 - - B5 - - D6 - - - . . . . . .',
         ],
-        lead2: [null, null, '. . C#6 . . C#6', '. . D6 . . D6', null, '. . B5 . . B5', '. . C#6 . . C#6', null],
-        chords: ['D', 'Em', 'F#m', 'G', 'D', 'Em', 'F#m', 'G'],
+        lead2: [
+          'C#4 D4 A3 . . . . . C#4 D4 A3 . . . . .', 'D4 E4 B3 . . . . . D4 E4 B3 . . . . .',
+          'C4 D4 G3 . . . . . C4 D4 G3 . . . . .', 'C4 D4 A3 C4 D4 A3 D4 A3 C4 D4 A3 C4 D4 A3 F#3 D3',
+        ],
+        chords: ['F#m', 'G', 'C', 'D'],
         arp: null,
-        bass: [[R, 2, 1.8], null, null, [F, 2, 1.8], null, null],
-        comp: { steps: [2, 5], vol: 0.11, lo: 54, len: 0.8, bars: [0, 1, 4, 7] },
-        drums: [['k.....', '......', '...h..'], ['k.....', '......', '...h..'], ['k.....', '......', '...h..'], ['......']],
+        bass: [...HELD, ...HELD],
+        drums: [['................']],
       },
-      { // the sheltered bay: the tune at rest, low, over a rocking left hand, with the two answers
-        name: 'The sheltered bay',
-        barEighths: [...rep(sway(66), 7), sway(56)],
-        leadWave: 'triangle', leadVol: 0.44, lead2Vol: 0.6, bassVol: 0.32,
-        lead: FJORD_TUNE,
-        lead2: ['D4 - - - - -', 'B3 - - D4 - -', '. . . G4 - -', '. F#4 A4 B4 - F#4', null, 'C#4 - - A3 - -', null, '. D5 - C5 B4 G4'],
-        chords: ['G', 'Bm', 'G', 'F#m', 'D', 'A', 'C', 'G'],
+      { // a dark cloud: the motif turns minor and hurries (the storm's first four bars)
+        name: 'A dark cloud',
+        beat: 16, barEighths: [2 * at(114), 2 * at(121)],
+        leadWave: 'triangle', leadVol: 0.45, lead2Vol: 0.48, bassVol: 0.34,
+        lead: ['A4 - - D5 - - F5 - - - G5 - - - D5 A4', 'D5 - - G5 - - Bb5 - - - C6 - - - G5 D5'],
+        lead2: ['. F3 A3 C4 D4 A3 D4 A3 . F3 A3 C4 D4 A3 D4 A3', '. G3 Bb3 D4 E4 Bb3 E4 Bb3 . G3 Bb3 D4 E4 G3 E4 G3'],
+        chords: ['Dm', 'Gm'],
+        inv: [T, R],
         arp: null,
-        bass: [[R, 2, 5.5], null, null, null, null, null],
-        flow: ROCKING,
-        drums: [['......']],
+        bass: [...HELD, ...HELD],
+        drums: [['k.......k.......', '................', '................']],
       },
-      { // nightfall: the bay's answer echoes over B flat
-        name: 'Nightfall',
-        barEighths: sway(66),
-        leadWave: 'triangle', leadVol: 0.44, bassVol: 0.32,
-        lead: ['. . . Bb4 G4 -'],
-        chords: ['Bb'],
+      { // the cove: the cloud's running pattern goes on under the call, turned major, and eases; then the dominant, ready for the lights
+        name: 'The cove',
+        barEighths: [at(112), at(104)],
+        leadWave: 'triangle', leadVol: 0.45, lead2Vol: 0.44, bassVol: 0.3,
+        lead: ['B5 - A5 G5 D5 - E5 -', 'E5 - - - - - - -'],
+        lead2: ['. G3 B3 D4 E4 B3 E4 B3', '. A3 C#4 E4 G4 E4 C#4 A3'],
+        chords: ['G', 'A'],
         arp: null,
-        bass: [[R, 2, 5.5], null, null, null, null, null],
-        flow: ROCKING,
-        drums: [['......']],
+        bass: HELD,
+        drums: QUIET,
       },
-      { // two bars counted in three, so the waltz starts before its tune
-        name: 'In three',
-        barEighths: [sway(61), sway(55)],
-        leadWave: 'triangle', leadVol: 0.5, bassVol: 0.4,
-        lead: ['. . . . . .', '. D6 - C#6 B5 G5'],
-        chords: ['C', 'A'],
-        arp: null,
-        bass: [[R, 2, 1.8], null, null, null, null, null],
-        comp: { steps: [2, 4], vol: 0.12, lo: 55, len: 1.7 },
-        drums: [['......']],
-      },
-      { // the northern lights: the waltz, bass, chord, chord, with sparks; it slows in its last three bars
+      { // the northern lights: the tune bright, a second voice under it, sparks, a striding left hand
         name: 'The northern lights',
-        barEighths: [...rep(6, 13), turn(120), turn(106), turn(80)],
-        leadWave: 'pulse25', leadVol: 0.32, bassVol: 0.5,
-        lead: FJORD_WALTZ,
-        chords: ['D', 'D', 'Bb', 'Bb', 'G', 'G', 'A', 'A', 'F#m', 'F#m', 'A', 'A', 'Bb', 'C', 'D', 'D'],
-        arp: { from: 2, wave: 'pulse12', octave: 5, order: 'updown', vol: 0.04 },
-        bass: [[R, 2, 1.8], null, null, null, null, null],
-        comp: { steps: [2, 4], vol: 0.16, lo: 54, len: 1.7 },
-        drums: [['......', '......', '..h.h.'], ['k.....', '......', '..h.h.'], ['k.....', '......', '..h.h.'], ['......', '......', '..h.h.']],
+        barEighths: at(120),
+        leadWave: 'pulse25', leadVol: 0.36, lead2Vol: 0.5, bassVol: 0.56,
+        lead: [...FJORD_TUNE.slice(0, 4), 'A4 - - A4 D5 E5 F#5 -', ...FJORD_TUNE.slice(5)],
+        lead2: [
+          'D5 - - - F#5 - F#5 -', 'B4 - D5 - F#5 - - -', 'E5 - - - G5 - B5 -', 'A5 - - G5 F#5 D5 C#5 B4',
+          'F#4 - - - A4 - A4 -', 'E5 - - - A4 - A4 -', '. . G4 - E5 - E5 -', 'D5 - F#5 - - - - -',
+        ],
+        chords: FJORD_CHORDS,
+        arp: { from: 0, wave: 'pulse12', octave: 5, order: 'updown', vol: 0.04 },
+        bass: [[R, 2, 1.8], null, null, null, [F, 2, 1.8], null, null, null],
+        comp: { steps: [2, 6], vol: 0.15, lo: 54, len: 1.7 },
+        drums: [['k.......', '........', '..h...h.'], ['k...k...', '........', '..h.h.h.']],
       },
-      { // the lighthouse: the tune one last time over the bay's chords, the call every second bar
+      { // its quiet middle
+        name: 'The lights, quieter',
+        barEighths: at(120),
+        leadWave: 'pulse25', leadVol: 0.28, lead2Vol: 0.5, bassVol: 0.45,
+        lead: FJORD_END,
+        lead2: FJORD_END_SNOW,
+        chords: ['G', 'Em', 'C'],
+        arp: { from: 0, wave: 'pulse12', octave: 5, order: 'updown', vol: 0.03 },
+        bass: [[R, 2, 3.6], null, null, null, [F, 2, 3.6], null, null, null],
+        comp: { steps: [4], vol: 0.12, lo: 54, len: 3.4 },
+        drums: [['........', '........', '..h...h.']],
+      },
+      { // the triplet bar climbs here, and slows
+        name: 'The lights climb',
+        beat: 24, barEighths: at(104),
+        leadWave: 'pulse25', leadVol: 0.33, bassVol: 0.48,
+        lead: [FJORD_RISE],
+        chords: ['A'],
+        arp: null,
+        bass: [[R, 2, 22], ...rep(null, 23)],
+        comp: { steps: [0], vol: 0.12, lo: 54, len: 20, env: 'hold' },
+        drums: [['........................']],
+      },
+      { // the tune comes home at full strength, an octave lower, and ends on a high D
+        name: 'The lights, full',
+        barEighths: at(120),
+        leadWave: 'pulse25', leadVol: 0.4, lead2Vol: 0.5, bassVol: 0.58,
+        lead: ['F#4 - - C#5 D5 - A4 -', 'D4 - F#4 - B4 - - -', 'B4 C5 D5 - A5 B5 C6 -', 'D6 - - - - - - -'],
+        lead2: ['D4 - - - A4 - F#4 -', 'B3 - D4 - F#4 - - -', 'G4 A4 B4 - F#5 - E5 -', 'A5 - - - - - - -'],
+        chords: ['D', 'Bm', 'C', 'D'],
+        arp: { from: 0, wave: 'pulse12', octave: 5, order: 'updown', vol: 0.04 },
+        bass: [[R, 2, 1.8], null, null, null, [F, 2, 1.8], null, null, null],
+        comp: { steps: [2, 6], vol: 0.15, lo: 54, len: 1.7 },
+        drums: [['k...k...', '........', '..h.h.h.']],
+        fill: ['k.......', '........', '..h.o...'],
+      },
+      { // the lighthouse: the tune's second half, soft, a bass note and a held chord
         name: 'The lighthouse',
-        barEighths: [...rep(sway(56), 6), sway(53), sway(46)],
-        leadWave: 'triangle', leadVol: 0.42, lead2Vol: 0.8, bassVol: 0.3,
-        lead: [...FJORD_TUNE.slice(0, 5), 'A4 - - . . .', FJORD_TUNE[6], FJORD_TUNE[7]],
-        lead2: [null, FJORD_CALL, null, FJORD_CALL, null, FJORD_CALL, null, FJORD_CALL],
-        chords: ['G', 'Bm', 'G', 'F#m', 'D', 'A', 'C', 'D'],
+        barEighths: at(104),
+        leadWave: 'triangle', leadVol: 0.42, lead2Vol: 0.45, bassVol: 0.3,
+        lead: FJORD_END,
+        lead2: FJORD_END_SNOW,
+        chords: ['G', 'Em', 'C'],
         arp: null,
-        bass: [[R, 2, 5.5], null, null, null, null, null],
-        flow: { pattern: [null, [F, 2], [T, 3], null, null, null], wave: 'triangle', vol: 0.18, env: 'pluck', len: 4 },
-        drums: [['......']],
+        bass: [[R, 2, 3.8], ...rep(null, 7)],
+        comp: { steps: [4], vol: 0.09, lo: 54, len: 3.6, env: 'hold' },
+        drums: QUIET,
       },
-      { // first light: the dawn melody over open fifths, waking into the walk
-        name: 'First light',
-        barEighths: [...rep(sway(66), 4), sway(68), sway(73)],
-        leadWave: 'triangle', leadVol: 0.4, bassVol: 0.3,
-        lead: ['E5 - - - - -', 'E5 D6 B5 A5 F#5 E5', 'F#5 - - E4 F4 B4', 'A4 - B4 D5 - B4', 'A4 - - - - -', 'E4 - - D4 - E4'],
-        chords: ['D', 'D', 'D', 'D', 'D', 'A'],
+      { // the triplet bar falls, and slows
+        name: 'The light turns',
+        beat: 24, barEighths: at(90),
+        leadWave: 'triangle', leadVol: 0.42, lead2Vol: 0.5, bassVol: 0.3,
+        lead: [FJORD_FALL],
+        lead2: [FJORD_FALL_UNDER],
+        chords: ['A'],
         arp: null,
-        bass: [[R, 2, 5.5], null, null, null, null, null],
-        flow: { pattern: [null, [F, 2], [R, 3], [F, 3], [R, 3], [F, 2]], wave: 'triangle', vol: 0.2, env: 'pluck', len: 1.6 },
-        drums: [['......']],
+        bass: [[R, 2, 11], ...rep(null, 23)],
+        comp: { steps: [12], vol: 0.09, lo: 54, len: 10, env: 'hold' },
+        drums: [['........................']],
+      },
+      { // home: the tune low and very soft over the rolling left hand, a last flake, the chord left to ring
+        name: 'Home',
+        barEighths: at(104),
+        leadWave: 'triangle', leadVol: 0.38, lead2Vol: 0.5, bassVol: 0.3,
+        lead: FJORD_HOME,
+        lead2: FJORD_HOME_SNOW,
+        chords: ['D', 'Bm', 'C', 'D'],
+        arp: null,
+        bass: HELD,
+        flow: { ...ROLLING, vol: 0.14, off: [3] },
+        comp: { steps: [4], vol: 0.1, lo: 54, len: 4, env: 'hold', bars: [3] },
+        drums: QUIET,
       },
     ],
   },
