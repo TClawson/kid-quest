@@ -29,7 +29,8 @@
 //
 // Same interface as Play in play.js (tap, drag, step, draw, drawHud, score, phase).
 import { Player, playLook, rng, canvas, cellsCanvas, clamp, HAPPY } from './play.js';
-import { ballCells } from './avatar.js';
+import { drawPool, footballFrames, footHeading, conePic, paintGoalPost } from './propart.js';
+import { lostCanvas } from './pixelkit.js';
 import { ZONE_COLORS, needle, zoneAt as zoneOf, pickZone, drawMeter, addPop } from './meter.js';
 import { fieldLook, shadeFor, sprite } from './fieldlooks.js';
 import { FZ, paintBack, drawSky, drawFront, paintGround } from './fieldart.js';
@@ -147,7 +148,9 @@ export class Football {
     this.vis = new Player(playLook(opts.visitor.buddy, opts.visitor.gear, 'football'), opts.visitor.name, 23, this.qbX + 12, this.cy + 12);
     this.kid.moves = new Set(opts.kid.moves || []); this.vis.moves = new Set(opts.visitor.moves || []);
     for (const p of [this.kid, this.vis]) { p.air = 0; p.spin = 0; p.flipAt = -9; p.speed = RUN; }
-    this.ballPic = cellsCanvas(ballCells('football', this.tier));
+    // the game's own football (propart.js): painted at four headings (end to end it looks the
+    // same, so they cover every way it can point), so it turns on whole pixels
+    this.ballPics = footballFrames(this.tier).map((set) => set.map((f) => ({ pic: cellsCanvas(f.cells), mx: f.mx, my: f.my })));
     this.field = this.paintField();
     this.locked = false;
     this.reset();
@@ -592,11 +595,9 @@ export class Football {
     x.fillRect(0, f.y0, W, 1); x.fillRect(0, H - 1, W, 1); x.fillRect(f.x1, f.y0, 1, H - f.y0);
     // line of scrimmage
     x.fillStyle = '#74c0fc'; x.fillRect(this.qbX + 6, f.y0 + 1, 1, H - f.y0 - 2);
-    // the goal post, from above: a yellow crossbar on its post
-    const gy = this.cy;
-    x.fillStyle = '#1b1430'; x.fillRect(W - 7, gy - 13, 4, 27);
-    x.fillStyle = '#ffd43b'; x.fillRect(W - 6, gy - 12, 2, 25); x.fillRect(W - 4, gy - 1, 3, 2);
     x.restore();
+    // the goal post, from above: a yellow crossbar on its post, in fine pixels (propart.js)
+    paintGoalPost(x, Z, W - 6, this.cy);
     return c;
   }
 
@@ -604,8 +605,8 @@ export class Football {
   drawThings(ctx) {
     const blob = (cx, cy, rad, col, sq = 0.6) => { ctx.fillStyle = col; for (let yy = -Math.ceil(rad * sq); yy <= Math.ceil(rad * sq); yy += 1) { const w = Math.round(Math.sqrt(Math.max(0, rad * rad - (yy / sq) * (yy / sq)))); ctx.fillRect(cx - w, cy + yy, w * 2 + 1, 1); } };
     for (const o of this.things) {
-      if (o.kind === 'mud') { blob(o.x, o.y, o.r + 1, '#2b1a0c', 0.66); blob(o.x, o.y, o.r, '#4a2f18', 0.66); ctx.fillStyle = '#c9a27a'; ctx.fillRect(o.x - 4, o.y - 2, 4, 1); ctx.fillRect(o.x + 2, o.y + 1, 2, 1); }
-      else if (o.kind === 'ice') { blob(o.x, o.y, o.r, '#a5d8ff', 0.66); blob(o.x, o.y, o.r - 1, '#d0ebff', 0.66); ctx.fillStyle = '#ffffff'; ctx.fillRect(o.x - 5, o.y - 2, 4, 1); ctx.fillRect(o.x + 2, o.y + 1, 3, 1); }
+      if (o.kind === 'mud') drawPool(ctx, 'mudDark', Math.round(o.x) + 0.5, Math.round(o.y) + 0.5, o.r + 1, (o.r + 1) * 0.66);
+      else if (o.kind === 'ice') drawPool(ctx, 'iceBlue', Math.round(o.x) + 0.5, Math.round(o.y) + 0.5, o.r, o.r * 0.66);
       else if (o.kind === 'vent') {
         // a steam vent: a ring of rocks round a dark hole, white puffs rising (a boost, not a fire)
         blob(o.x, o.y, o.r + 1, '#1b1430'); blob(o.x, o.y, o.r, '#868e96'); blob(o.x, o.y, o.r - 2, '#343a40');
@@ -666,7 +667,9 @@ export class Football {
     const d = this.down; const b = this.ball;
     const ring = (cx, cy, rad, col, n = Math.max(10, Math.round(rad * 6)), squash = 0.6) => { ctx.fillStyle = col; for (let a = 0; a < n; a += 1) ctx.fillRect(Math.round(cx + Math.cos((a / n) * Math.PI * 2) * rad), Math.round(cy + Math.sin((a / n) * Math.PI * 2) * rad * squash), 1, 1); };
     const cone = (cx, cy, k) => {
-      ctx.fillStyle = '#1b1430'; ctx.fillRect(cx - 2, cy - 4, 5, 5); ctx.fillStyle = '#ff922b'; ctx.fillRect(cx - 1, cy - 4, 3, 4); ctx.fillRect(cx - 2, cy - 1, 5, 1); ctx.fillStyle = '#ffffff'; ctx.fillRect(cx - 1, cy - 2, 3, 1);
+      // the cone's picture is in fine pixels (propart.js): its foot where the old 5 x 5 cone stood
+      if (!this.conePic || lostCanvas(this.conePic)) this.conePic = conePic();
+      ctx.drawImage(this.conePic, cx - 2.5, cy - 5, 7, 6.5);
       // the royal banner, on a pole beside its cone
       if (k && k === d.banner) { ctx.fillStyle = '#1b1430'; ctx.fillRect(cx + 3, cy - 12, 1, 12); ctx.fillRect(cx + 4, cy - 12, 6, 5); ctx.fillStyle = Math.floor(this.t * 4) % 2 ? '#7048e8' : '#845ef7'; ctx.fillRect(cx + 4, cy - 11, 5, 3); ctx.fillStyle = '#ffd43b'; ctx.fillRect(cx + 6, cy - 10, 1, 1); }
     };
@@ -726,17 +729,16 @@ export class Football {
         ctx.fillRect(Math.round(b.x0 + (b.tx - b.x0) * k), Math.round(b.y0 + (b.ty - b.y0) * k - (b.h0 + b.vh * s - (GRAV * s * s) / 2)), 1, 1);
       }
     }
-    ctx.save(); ctx.translate(Math.round(b.x), Math.round(b.y - b.h));
+    let a = 0; let laces = true;
     if (b.state === 'air') {
-      // points along its path on screen; a wobbly one tumbles
+      // points along its path on screen; a wobbly one tumbles; a spiral turns its laces away and back
       const s = this.t - b.t0; const vx = (b.tx - b.x0) / b.T; const vy = (b.ty - b.y0) / b.T - (b.vh - GRAV * s);
-      let a = Math.atan2(vy, vx);
+      a = Math.atan2(vy, vx);
       if (d.zone === 'red') a = b.spin; else if (d.zone === 'yellow') a += Math.sin(b.spin) * 0.4;
-      ctx.rotate(a);
-      if (b.spiral && Math.floor(b.spin) % 2) ctx.scale(1, -1);
-    } else if (b.state !== 'held') ctx.rotate(b.spin);
-    ctx.drawImage(this.ballPic, -4, -2);
-    ctx.restore();
+      if (b.spiral && Math.floor(b.spin) % 2) laces = false;
+    } else if (b.state !== 'held') a = b.spin;
+    const f = this.ballPics[laces ? 0 : 1][footHeading(a)];
+    ctx.drawImage(f.pic, Math.round(b.x - f.mx), Math.round(b.y - b.h + 0.5 - f.my));
   }
 
   drawHud(ctx, scale) {

@@ -20,9 +20,9 @@
 // Same interface as Play in play.js (tap, drag, step, draw, drawHud), plus
 // press() / release() for the button.
 import { Player, playLook, rng, canvas, cellsCanvas, clamp, HAPPY } from './play.js';
-import { ballCells } from './avatar.js';
 import { ZONE_COLORS, needle as sweepAt, zoneAt as zoneOf, pickZone, drawMeter, addPop } from './meter.js';
-import { fieldLook, mapBallCells, shadeFor, sprite } from './fieldlooks.js';
+import { fieldLook, shadeFor, sprite } from './fieldlooks.js';
+import { drawPool, propBallCells, paintNet, rimmed } from './propart.js';
 import { FZ, paintBack, drawSky, drawFront, paintGround, paintIce, oval } from './fieldart.js';
 import { HOCKEY_TWISTS, twistFor } from './mapplay.js';
 import { FanWatch } from './fans.js';
@@ -123,7 +123,10 @@ export class Hockey {
     this.kid.tier = opts.kid.gear?.hockey || 1; this.vis.tier = opts.visitor.gear?.hockey || 1;
     for (const p of [this.kid, this.vis]) { p.svx = 0; p.svy = 0; p.frozen = 0; p.noPick = 0; }
     this.field = this.paintRink();
-    this.puckPic = cellsCanvas((this.tw.puck && mapBallCells(this.tw.puck)) || ballCells('hockey', 1));
+    // the game's own puck picture (propart.js): 5 x 4, its bottom on the puck's spot; on a dark
+    // rink the black puck gets a pale rim so it shows (7 x 6)
+    const puck = propBallCells(this.tw.puck || 'puck');
+    this.puckPic = cellsCanvas(this.look.rink.dark && !this.tw.puck ? rimmed(puck, '#fff3bf') : puck);
     // in the corner, where the rink curves away
     this.button = { x: this.W - 15, y: this.H - 15, r: 12 };
     this.camX = this.camFor(this.cx);
@@ -539,7 +542,7 @@ export class Hockey {
     const ring = (cx, cy, rad, col, sq = 0.6) => { ctx.fillStyle = col; const n = Math.max(12, Math.round(rad * 7)); for (let a = 0; a < n; a += 1) ctx.fillRect(Math.round(cx + Math.cos((a / n) * Math.PI * 2) * rad), Math.round(cy + Math.sin((a / n) * Math.PI * 2) * rad * sq), 1, 1); };
     const blob = (cx, cy, rad, col, sq = 0.6) => { ctx.fillStyle = col; for (let yy = -Math.ceil(rad * sq); yy <= Math.ceil(rad * sq); yy += 1) { const w = Math.round(Math.sqrt(Math.max(0, rad * rad - (yy / sq) * (yy / sq)))); ctx.fillRect(cx - w, cy + yy, w * 2 + 1, 1); } };
     for (const o of this.things) {
-      if (o.kind === 'mud') { blob(o.x, o.y, o.r + 1, '#2b1a0c'); blob(o.x, o.y, o.r, '#4a2f18'); ctx.fillStyle = '#c9a27a'; ctx.fillRect(o.x - 4, o.y - 2, 4, 1); ctx.fillRect(o.x + 2, o.y + 1, 2, 1); }
+      if (o.kind === 'mud') drawPool(ctx, 'mudDark', Math.round(o.x) + 0.5, Math.round(o.y) + 0.5, o.r + 1, (o.r + 1) * 0.6);
       else if (o.kind === 'door') {
         const open = this.t - (this.puck.doorAt || -9) < 0.4;
         blob(o.x, o.y, o.r + 1, O, 0.7); blob(o.x, o.y, o.r, open ? '#e5dbff' : '#7048e8', 0.7); blob(o.x, o.y, o.r - 2, open ? '#ffffff' : '#b197fc', 0.7);
@@ -687,19 +690,10 @@ export class Hockey {
       x.fillRect((this.goalL + 2) * Z, this.cy * Z + yy, w, 1); x.fillRect((this.goalR - 2) * Z - w, this.cy * Z + yy, w, 1);
     }
     x.globalAlpha = 1;
-    x.scale(Z, Z);
-    // nets: red posts, white mesh (a clam shell under the sea)
+    // nets behind each goal line, in fine pixels (propart.js): red tube frames and white mesh, or
+    // a clam shell under the sea; the same 6 game px deep and mouth wide as the game plays them
     const clam = this.tw.goal === 'clam';
-    for (const [gx, dir] of [[this.goalL, -1], [this.goalR, 1]]) {
-      for (let yy = -this.mouth; yy <= this.mouth; yy += 1) {
-        for (let d = 1; d <= 6; d += 1) {
-          const edge = Math.abs(yy) === this.mouth || d === 6;
-          x.fillStyle = clam ? (edge ? '#c2255c' : (Math.abs(yy) % 3 === 0 ? '#f783ac' : '#fcc2d7')) : edge ? '#e03131' : ((yy + d) % 2 ? '#ffffff' : '#ced4da');
-          x.fillRect(gx + dir * d, this.cy + yy, 1, 1);
-        }
-      }
-      if (clam) { x.fillStyle = '#ffffff'; x.fillRect(gx + dir * 3, this.cy, 1, 1); }
-    }
+    for (const [gx, dir] of [[this.goalL, -1], [this.goalR, 1]]) paintNet(x, Z, gx, dir, this.cy, this.mouth, clam);
     return c;
   }
 
@@ -721,8 +715,9 @@ export class Hockey {
     for (const w of this.weeds) things.push({ y: w.y, draw: () => this.drawWeed(ctx, w) });
     // a lob flies up in an arc, its shadow on the ice
     const lift = pk.lob ? Math.round(Math.sin(Math.min(1, (this.t - pk.lob.t0) / pk.lob.T) * Math.PI) * 10) : 0;
-    if (lift) { ctx.fillStyle = shadeFor(this.map); ctx.fillRect(Math.round(pk.x - 1), Math.round(pk.y), 3, 1); }
-    things.push({ y: pk.y + 0.5, draw: () => ctx.drawImage(this.puckPic, Math.round(pk.x - 1), Math.round(pk.y - 1 - lift)) });
+    if (lift) { ctx.fillStyle = shadeFor(this.map); ctx.fillRect(Math.round(pk.x - 2), Math.round(pk.y), 5, 1); }
+    const pp = this.puckPic;
+    things.push({ y: pk.y + 0.5, draw: () => ctx.drawImage(pp, Math.round(pk.x - (pp.width - 1) / 2), Math.round(pk.y - pp.height / 2 - 1 - lift)) });
     things.sort((a, b) => a.y - b.y).forEach((th) => th.draw());
     // who has the puck: a little marker under their feet
     if (pk.owner) { ctx.fillStyle = pk.owner === this.kid ? '#ffd43b' : '#ff8787'; ctx.fillRect(Math.round(pk.owner.x) - 3, Math.round(pk.owner.y) + 2, 7, 1); }
