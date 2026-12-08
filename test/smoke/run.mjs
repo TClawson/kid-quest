@@ -19,7 +19,7 @@ const SECONDS = {
   sledding: 32, football: 33, mapvariants: 5, skirace: 27, saturday: 10,
   treasure: 16, habits: 45, music: 57, songbook: 99, studio: 161, notomatic: 34,
   notolab: 68, compose: 38, testrec: 7, nfc: 7, station: 18, 'reward-reminder': 5,
-  'house-quests': 21, evening: 10, choresets: 3, little: 80, planner: 19, charts: 2,
+  'house-quests': 21, evening: 10, choresets: 3, little: 105, planner: 19, charts: 2,
   'parent-today': 13, 'kid-today': 36, 'kid-hud': 180, placecards: 57, turntable: 33,
   'village-shows': 59, 'village-camera': 22, 'village-sleepwalk': 125,
   'xmas-house': 33, 'xmas-village': 145, 'xmas-carols': 14, 'village-talk': 19,

@@ -19,6 +19,8 @@
 import { critterById } from './critters.js';
 import { critterPic } from './critterart.js';
 import { LITTLE_MAPS, littleMap, voiceOf, roundAnimal, mapOf, cleanPuzzle, puzzleSize, VISIT_ROUNDS, GOLD_CHANCE, JAR_MAX } from './littlerules.js';
+import { keptCanvas } from './pixelkit.js';
+import { paintOutdoor, paintPuzzleScene, paintKitchen, paintGhost, paintBookStrip, littleProps, stickerUrl, haloUrl, glowUrl, paintIcon } from './littleart.js';
 
 const INK = '#2a1838';
 const N = 48; // the cookie's pixels
@@ -26,21 +28,6 @@ const RAINBOW = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#74c0fc', '#b197fc
 const BASE_FROST = ['#ff9ec4', '#74c0fc', '#ffe066'];
 const SHAPES = ['circle', 'heart', 'star'];
 
-// each map's sky and ground for the hub, the puzzle pictures and the bakery window
-const SCENES = {
-  'bg-meadow': { sky: ['#8fd0ef', '#b8e2f4'], ground: '#6cbf4a', ground2: '#4f9a35', style: 'trees' },
-  'bg-fjord': { sky: ['#9cc3e6', '#d4e7f6'], ground: '#eef4f8', ground2: '#9db6cc', style: 'peaks' },
-  'bg-west': { sky: ['#5fa8e0', '#fde2b8'], ground: '#f0b07a', ground2: '#d98c5c', style: 'mesas' },
-  'bg-rainforest': { sky: ['#7cc47f', '#b5e3a6'], ground: '#2f7d3b', ground2: '#1f5c2a', style: 'jungle' },
-  'bg-ocean': { sky: ['#2f8fd0', '#6cc3ec'], ground: '#f0d9a0', ground2: '#d9b973', style: 'reef' },
-  'bg-rainbow': { sky: ['#f6c8f0', '#fde7f8'], ground: '#a8e6a0', ground2: '#7fcf76', style: 'rainbow' },
-  'bg-castle': { sky: ['#9fc4e8', '#c8def2'], ground: '#7cb860', ground2: '#5c9444', style: 'towers' },
-  'bg-volcano': { sky: ['#f4a582', '#fcd3b4'], ground: '#5c4a44', ground2: '#3d302c', style: 'volcano' },
-  'bg-sunset': { sky: ['#ff9f6b', '#ffc796'], ground: '#f3d9a4', ground2: '#dcbc80', style: 'sea' },
-  'bg-galaxy': { sky: ['#3b2a6e', '#4d3a8a'], ground: '#6a5acd', ground2: '#5546b0', style: 'stars' },
-  'bg-space': { sky: ['#141a33', '#1f2748'], ground: '#9aa3b5', ground2: '#7c8598', style: 'moon' },
-};
-const sceneOf = (theme) => SCENES[theme] || SCENES['bg-meadow'];
 
 const rnd = (n) => Math.floor(Math.random() * n);
 const pick = (a) => a[rnd(a.length)];
@@ -96,20 +83,35 @@ const VOICES = {
 const call = (id) => (VOICES[voiceOf(id)] || VOICES.squeak)();
 
 // ---------------- pixel helpers ----------------
-function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.className = 'lt-pix'; return c; }
+// every canvas here is kept in memory, not on the GPU (pixelkit.js keptCanvas): Chrome on the tablet
+// drops GPU canvases when memory runs short, and these stay on screen (the scene, the puzzle picture,
+// its ghost and pieces, the cookie)
+function mk(w, h) { const c = keptCanvas(w, h); c.className = 'lt-pix'; return c; }
 function img(src) { const i = new Image(); i.src = src; i.className = 'lt-pix'; i.draggable = false; i.alt = ''; return i; }
 function sprite(rows, pal) {
   const c = mk(rows[0].length, rows.length); const x = c.getContext('2d');
   rows.forEach((r, y) => [...r].forEach((ch, xx) => { if (pal[ch]) { x.fillStyle = pal[ch]; x.fillRect(xx, y, 1, 1); } }));
   return c.toDataURL();
 }
+const STAR = ['....#....', '...#y#...', '###yyy###', '#yyyyyyy#', '.#yyyyy#.', '..#yyy#..', '.#yy#yy#.', '#yy#.#yy#', '###...###'];
+// the empty jar's hint says "a chore, then a star": a teddy put away, a shirt put on, an arrow, the
+// star. Drawn like the star (an ink outline, flat fills) and shown at its pixel size (emptyHint).
+// None is taller than 10 pixels (12 of the cloud's): between its bumps the cloud is 13 high inside.
+// The teddy sits facing her: round ears, a cream muzzle, tummy and foot pads.
+const TEDDY = ['.##......##.', '#cc######cc#', '#bbbbbbbbbb#', '.#b#bbbb#b#.', '.#bbc##cbb#.', '..#bbccbb#..', '.#b######b#.', '#bb#cccc#bb#', '#ccbccccbcc#', '.##########.'];
+// the game's shirt (iconart.js 'shirt': its shape and its blue), with the outline
+const SHIRT = ['..##..##..', '.#aa##aa#.', '#aaaaaaaa#', '#aaaaaaaa#', '.#aaaaaa#.', '.#aaaaaa#.', '.#aaaaaa#.', '.#aaaaaa#.', '.#aaaaaa#.', '..######..'];
+const THEN = ['.....#...', '.....##..', '.....###.', '#########', '#########', '.....###.', '.....##..', '.....#...'];
 let ART = null; // sprites, made on first open (they need a canvas)
 function art() {
   if (ART) return ART;
   ART = {
-    star: sprite(['....#....', '...#y#...', '###yyy###', '#yyyyyyy#', '.#yyyyy#.', '..#yyy#..', '.#yy#yy#.', '#yy#.#yy#', '###...###'], { '#': INK, y: '#ffd43b' }),
+    star: sprite(STAR, { '#': INK, y: '#ffd43b' }),
+    teddy: sprite(TEDDY, { '#': INK, b: '#b8743a', c: '#f4d8a8' }),
+    shirt: sprite(SHIRT, { '#': INK, a: '#5ab0f0' }),
+    then: sprite(THEN, { '#': INK }),
     heart: sprite(['.##..##.', '#pp##pw#', '#ppppppw', '#pppppp#', '.#pppp#.', '..#pp#..', '...##...'], { '#': INK, p: '#ff5c8a', w: '#ffc2d4' }),
-    heartEmpty: sprite(['.##..##.', '#..##..#', '#......#', '#......#', '.#....#.', '..#..#..', '...##...'], { '#': '#cbb99a' }),
+    heartEmpty: sprite(['.##..##.', '#ee##ee#', '#eeeeee#', '#eeeeee#', '.#eeee#.', '..#ee#..', '...##...'], { '#': '#cbb99a', e: '#fff6e6' }),
     sparkle: sprite(['...#...', '...y...', '..yyy..', '#yyWyy#', '..yyy..', '...y...', '...#...'], { '#': '#fff3a0', y: '#ffd43b', W: '#ffffff' }),
   };
   return ART;
@@ -207,60 +209,6 @@ function drawCookie(cv, ck) {
   for (const c of ck.candies || []) if (inD(c.x, c.y)) drawCandy(x, c.k, c.x, c.y);
 }
 
-// ---------------- scenes ----------------
-function drawScene(cv, theme, opts = {}) {
-  const m = sceneOf(theme); const x = cv.getContext('2d'); const W = cv.width; const H = cv.height;
-  x.imageSmoothingEnabled = false;
-  const gy = Math.round(H * (opts.groundAt || 0.62));
-  for (let i = 0; i < 6; i += 1) { x.fillStyle = i % 2 ? m.sky[1] : m.sky[0]; x.fillRect(0, Math.round(gy * i / 6), W, Math.ceil(gy / 6)); }
-  const st = m.style;
-  if (st === 'stars' || st === 'moon') { for (let i = 0; i < 40; i += 1) { x.fillStyle = i % 5 ? '#ffffff' : '#ffd43b'; x.fillRect((i * 37 + 11) % W, (i * 19 + 3) % Math.max(1, gy - 4), 1, 1); } }
-  if (!opts.plain) {
-    if (st === 'peaks' || st === 'volcano') {
-      for (let i = 0; i < W; i += 1) {
-        const h = Math.round((16 + 12 * Math.abs(Math.sin(i / 17)) + (i % 7 < 3 ? 2 : 0)) * H / 100);
-        x.fillStyle = st === 'peaks' ? '#7c95b0' : '#6b4a3e'; x.fillRect(i, gy - h, 1, h);
-        x.fillStyle = st === 'peaks' ? '#ffffff' : '#ff6b3d'; x.fillRect(i, gy - h, 1, st === 'peaks' ? 2 : 1);
-      }
-    }
-    if (st === 'mesas') {
-      // flat-topped red mesas, a butte, and saguaros in front
-      const mesa = (x0, w, h) => { x.fillStyle = '#b05a44'; x.fillRect(x0, gy - h, w, h); x.fillStyle = '#d98c60'; x.fillRect(x0 + 2, gy - h, w - 4, 2); x.fillStyle = '#82343a'; x.fillRect(x0 + w - 4, gy - h + 2, 4, h - 2); for (let y = gy - h + 6; y < gy; y += 5) { x.fillStyle = '#c4644a'; x.fillRect(x0, y, w - 4, 1); } };
-      mesa(Math.round(W * 0.05), Math.round(W * 0.34), Math.round(H * 0.2)); mesa(Math.round(W * 0.58), Math.round(W * 0.1), Math.round(H * 0.28)); mesa(Math.round(W * 0.78), Math.round(W * 0.2), Math.round(H * 0.14));
-      for (const cx of [Math.round(W * 0.46), Math.round(W * 0.9)]) { const h = Math.round(H * 0.16); x.fillStyle = '#2e704a'; x.fillRect(cx, gy - h, 4, h); x.fillRect(cx - 5, gy - h + 6, 2, 6); x.fillRect(cx - 5, gy - h + 10, 5, 2); x.fillRect(cx + 7, gy - h + 3, 2, 6); x.fillRect(cx + 4, gy - h + 7, 5, 2); x.fillStyle = '#46905a'; x.fillRect(cx + 1, gy - h, 1, h); }
-    }
-    if (st === 'trees' || st === 'jungle' || st === 'towers') {
-      for (let i = 2; i < W; i += 13 + (i % 3)) {
-        const t = Math.round((st === 'jungle' ? 26 : 18) * H / 100) + (i % 5);
-        x.fillStyle = '#5b3a1e'; x.fillRect(i + 5, gy - 10, 3, 10);
-        x.fillStyle = st === 'jungle' ? '#1f6b2c' : '#2f8f3a'; x.fillRect(i, gy - t - 4, 13, t - 4); x.fillRect(i + 2, gy - t - 6, 9, 2);
-        x.fillStyle = st === 'jungle' ? '#2f8f3a' : '#49b04c'; x.fillRect(i + 2, gy - t - 4, 6, 3);
-      }
-      if (st === 'towers') { const tx = Math.round(W * 0.62); x.fillStyle = '#9a8f80'; x.fillRect(tx, gy - 34, 26, 34); x.fillRect(tx - 6, gy - 44, 10, 44); x.fillRect(tx + 22, gy - 44, 10, 44); x.fillStyle = '#c92a2a'; x.fillRect(tx - 6, gy - 48, 10, 4); x.fillRect(tx + 22, gy - 48, 10, 4); x.fillStyle = INK; x.fillRect(tx + 10, gy - 12, 6, 12); }
-    }
-    if (st === 'reef') { x.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 9; i += 1) x.fillRect((i * 37) % W, (i * 23) % gy, 2, 2); x.fillStyle = '#e8597a'; for (let i = 6; i < W; i += 22) { x.fillRect(i, gy - 8, 2, 8); x.fillRect(i - 2, gy - 6, 2, 2); x.fillRect(i + 2, gy - 5, 2, 2); } }
-    if (st === 'rainbow') { RAINBOW.forEach((c, i) => { x.fillStyle = c; for (let a = 0; a <= 180; a += 1) { const r = W * 0.32 - i * 3; const ang = Math.PI + a * Math.PI / 180; x.fillRect(Math.round(W / 2 + r * Math.cos(ang)), Math.round(gy + r * Math.sin(ang) * 0.8), 3, 3); } }); }
-    if (st === 'sea') { x.fillStyle = '#ffe066'; x.fillRect(Math.round(W * 0.7), gy - 22, 14, 14); x.fillStyle = '#3b8fc0'; x.fillRect(0, gy - 8, W, 8); x.fillStyle = '#ffffff'; for (let i = 0; i < W; i += 9) x.fillRect(i, gy - 8, 4, 1); }
-    if (st === 'moon') { x.fillStyle = '#5c7cfa'; x.fillRect(Math.round(W * 0.72), 8, 16, 16); x.fillStyle = '#69db7c'; x.fillRect(Math.round(W * 0.72) + 3, 11, 6, 5); }
-    if (st === 'stars') { x.fillStyle = '#ff8ad8'; x.fillRect(Math.round(W * 0.2), 10, 12, 12); x.fillStyle = '#ffd43b'; x.fillRect(Math.round(W * 0.2) - 4, 15, 20, 2); }
-  }
-  if (!['reef', 'stars', 'moon'].includes(st)) { x.fillStyle = '#fff'; [[0.18, 0.14], [0.7, 0.1]].forEach(([fx, fy]) => { const cx = Math.round(W * fx); const cy = Math.round(H * fy); x.fillRect(cx, cy, 14, 4); x.fillRect(cx + 3, cy - 3, 7, 3); }); }
-  x.fillStyle = m.ground; x.fillRect(0, gy, W, H - gy);
-  x.fillStyle = m.ground2; for (let i = 0; i < W; i += 6) x.fillRect(i + (i % 12 ? 2 : 0), gy + 3 + (i % 18 ? 4 : 9), 2, 1);
-  x.fillRect(0, gy, W, 1);
-}
-/** The bakery: a kitchen wall in the map's colors, a shelf of jars, and a window onto the map. */
-function drawKitchen(cv, theme) {
-  const wall = littleMap(theme).wall; const x = cv.getContext('2d'); const W = cv.width; const H = cv.height;
-  for (let y = 0; y < H; y += 8) for (let xx = 0; xx < W; xx += 8) { x.fillStyle = ((xx + y) / 8) % 2 ? wall[0] : wall[1]; x.fillRect(xx, y, 8, 8); }
-  const win = mk(38, 30); drawScene(win, theme, { groundAt: 0.72 });
-  x.fillStyle = INK; x.fillRect(116, 18, 42, 34); x.drawImage(win, 118, 20);
-  x.fillStyle = '#8a5527'; x.fillRect(136, 20, 2, 30); x.fillRect(118, 34, 38, 2);
-  x.fillStyle = '#ff9ec4'; x.fillRect(114, 16, 46, 4); for (let i = 0; i < 46; i += 6) { x.fillStyle = '#fff'; x.fillRect(114 + i, 20, 3, 2); }
-  x.fillStyle = '#8a5527'; x.fillRect(4, 30, 30, 3);
-  [['#ffd43b', 6], ['#ff9ec4', 15], ['#74c0fc', 24]].forEach(([c, sx]) => { x.fillStyle = INK; x.fillRect(sx, 20, 8, 10); x.fillStyle = c; x.fillRect(sx + 1, 23, 6, 6); x.fillStyle = '#d9467a'; x.fillRect(sx, 19, 8, 2); });
-}
-
 /** The icon on the bakery's door sign in the village (a frosted heart cookie), as a canvas. */
 export function cookieIcon() {
   const c = mk(N, N);
@@ -295,15 +243,24 @@ export function openLittle(opts) {
   const LM = littleMap(theme);
   const ready = (t) => Boolean(LITTLE_MAPS[t]) && LITTLE_MAPS[t].animals.every((a) => critterById(a));
   const visitors = [...new Set(opts.visitors || [])].filter((t) => t !== theme && ready(t));
+  // her map's own pictures for the props (littleart.js): the boxes stay as they are; each screen's
+  // (and what shows later on one: the say bubble, the oven) are painted the first time they show
   const root = document.createElement('div');
   root.className = 'little';
+  const dressed = new Set();
+  const dress = (part) => {
+    if (dressed.has(part)) return;
+    dressed.add(part);
+    for (const [k, u] of Object.entries(littleProps(theme, part))) root.style.setProperty(`--lt-${k}`, `url("${u}")`);
+  };
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-label', 'Little games');
-  root.innerHTML = '<div class="lt-stage"><canvas class="lt-scene" width="160" height="100"></canvas><div class="lt-screen"></div><div class="lt-jar" aria-label="Star jar"><div class="lt-lid"></div><div class="lt-glass"></div></div></div>';
+  root.innerHTML = '<div class="lt-stage"><canvas class="lt-scene" width="240" height="150"></canvas><div class="lt-screen"></div><div class="lt-jar" aria-label="Star jar"><div class="lt-glass"></div></div></div>';
   document.body.appendChild(root);
   const stage = root.querySelector('.lt-stage');
   const screen = root.querySelector('.lt-screen');
   const sceneCv = root.querySelector('.lt-scene');
+  sceneCv.getContext('2d', { willReadFrequently: true }); // kept in memory, like mk()'s
   const jar = root.querySelector('.lt-jar');
   const $ = (s) => screen.querySelector(s);
 
@@ -397,12 +354,19 @@ export function openLittle(opts) {
   const stickerEl = (id) => {
     const st = opts.stickers()[id];
     const w = document.createElement('div'); w.className = `lt-sticker${st ? ' got' : ''}${st?.gold ? ' gold' : ''}`;
+    dressSticker(w, id, false);
     w.appendChild(img(animalPic(id).url));
     if (st) { const h = document.createElement('div'); h.className = 'lt-hearts'; for (let i = 0; i < 3; i += 1) h.appendChild(img(i < (st.hearts || 0) ? A.heart : A.heartEmpty)); w.appendChild(h); }
     return w;
   };
+  // a painted sticker (littleart.js): a dashed place on the page, a white sticker or a gold one
+  function dressSticker(w, id, big) {
+    const st = opts.stickers()[id];
+    w.style.setProperty('--lt-st', `url("${stickerUrl(st ? (st.gold ? 'gold' : 'got') : 'spot', mapOf(id), big)}")`);
+    if (st?.gold) w.style.setProperty('--lt-halo', `url("${haloUrl(big)}")`);
+  }
   const showSticker = (id) => {
-    const s = stickerEl(id); s.classList.add('lt-new'); screen.appendChild(s); SFX.chime();
+    const s = stickerEl(id); s.classList.add('lt-new'); dressSticker(s, id, true); screen.appendChild(s); SFX.chime();
     later(() => s.remove(), 1700);
   };
   const win = (kind, id, gold) => opts.onRound?.({ kind, animal: id, gold });
@@ -422,17 +386,19 @@ export function openLittle(opts) {
   const emptyHint = () => {
     SFX.soft();
     const bud = $('.lt-buddy'); if (bud) { bud.classList.remove('jump'); void bud.offsetWidth; bud.classList.add('jump'); }
-    $('.lt-say')?.remove();
+    $('.lt-say')?.remove(); dress('say');
     const say = document.createElement('div'); say.className = 'lt-say'; say.setAttribute('aria-label', 'Do a chore to get a star');
-    say.innerHTML = '<span>🧸</span><span>👕</span><span>➜</span>'; say.appendChild(img(A.star));
+    for (const [src, rows] of [[A.teddy, TEDDY], [A.shirt, SHIRT], [A.then, THEN], [A.star, STAR]]) {
+      const i = img(src); i.style.width = `${rows[0].length / 2}cqw`; i.style.height = `${rows.length / 2}cqw`; say.appendChild(i); // half a cqw a pixel
+    }
     screen.appendChild(say); later(() => say.remove(), 3000);
   };
   const reset = () => { clearTimers(); clearIntervals(); hint(null); screen.innerHTML = ''; };
 
   // ---- the hub ----
   function showHub() {
-    reset(); visit = null; cur = 'hub'; jar.hidden = false; renderJar();
-    drawScene(sceneCv, theme);
+    reset(); visit = null; cur = 'hub'; jar.hidden = false; renderJar(); dress('hub');
+    paintOutdoor(sceneCv, theme);
     const bud = document.createElement('div'); bud.className = 'lt-buddy'; bud.innerHTML = opts.buddy || ''; screen.appendChild(bud);
     bud.onclick = () => { bud.classList.remove('jump'); void bud.offsetWidth; bud.classList.add('jump'); VOICES.squeak(); popUp(A.heart, 47, 30); };
     const free = Boolean(opts.free?.());
@@ -453,7 +419,8 @@ export function openLittle(opts) {
     hint(() => (opts.stars() || free ? $('.lt-door') : bud));
   }
   function puzzleIcon() {
-    const pi = mk(40, 28); const tmp = mk(40, 28); drawScene(tmp, theme, { plain: true });
+    const pi = mk(40, 28); const tmp = mk(40, 28);
+    paintIcon(tmp, theme);
     const p = animalPic(LM.animals[0]);
     const ai = new Image();
     ai.onload = () => {
@@ -469,8 +436,8 @@ export function openLittle(opts) {
 
   // ---- the bakery ----
   function showBakery() {
-    reset(); cur = 'bakery'; jar.hidden = true;
-    drawKitchen(sceneCv, theme);
+    reset(); cur = 'bakery'; jar.hidden = true; dress('bakery');
+    paintKitchen(sceneCv, theme);
     screen.appendChild(backBtn()); screen.appendChild(visitBar());
     const counter = document.createElement('div'); counter.className = 'lt-counter'; screen.appendChild(counter);
     // the last round of a visit: a free cookie for her own buddy, no wish and not counted
@@ -484,18 +451,22 @@ export function openLittle(opts) {
     let cimg;
     if (free) { cust.innerHTML = opts.buddy || ''; cimg = cust; } else {
       const pic = animalPic(id);
-      cust.style.height = `${Math.max(26, Math.min(40, pic.h / 1.3))}%`;
+      const tall = Math.max(26, Math.min(40, pic.h / 1.3));
+      cust.style.height = `${tall}%`;
       cimg = img(pic.url); cust.appendChild(cimg);
+      // a gold one glows: a stepped halo the size of its box and 3 cqw (7.2 pixels) round it
+      if (gold) { const h = tall * 1.5; cust.style.setProperty('--lt-glow', `url("${glowUrl(Math.round(h * pic.w / pic.h + 14.4), Math.round(h + 14.4))}")`); }
     }
     screen.appendChild(cust);
     const voice = () => (free ? VOICES.squeak() : call(id));
     live = free ? null : 'bakery';
     later(() => { cust.classList.remove(`enter-${enter}`); if (['swim', 'float', 'beam'].includes(enter)) cust.classList.add('floaty'); voice(); }, 1600);
     if (enter === 'swim') {
+      dress('bub');
       const bubbles = () => { for (let i = 0; i < 3; i += 1) { const b = document.createElement('div'); b.className = 'lt-bub'; b.style.left = `${4 + rnd(90)}cqw`; b.style.top = `${40 + rnd(20)}cqw`; screen.appendChild(b); later(() => b.remove(), 2100); } };
       bubbles(); every(bubbles, 1400);
     }
-    if (enter === 'drop') { const vine = document.createElement('div'); vine.className = 'lt-vine'; screen.appendChild(vine); }
+    if (enter === 'drop') { dress('vine'); const vine = document.createElement('div'); vine.className = 'lt-vine'; screen.appendChild(vine); }
     if (enter === 'slide' || enter === 'beam') SFX.whoosh();
     const shapes = [...SHAPES, RM.cutter]; const frosts = [...BASE_FROST, RM.frost];
     const wish = free ? null : { shape: pick(shapes), frost: pick(frosts) };
@@ -581,7 +552,7 @@ export function openLittle(opts) {
     cw.addEventListener('pointerup', () => { painting = false; });
     cw.addEventListener('pointercancel', () => { painting = false; });
     const bake = () => {
-      step = 'bake'; hint(null); tray.innerHTML = ''; cw.classList.add('baking'); later(() => oven.classList.add('on'), 400);
+      step = 'bake'; hint(null); tray.innerHTML = ''; cw.classList.add('baking'); dress('oven'); later(() => oven.classList.add('on'), 400);
       later(() => { SFX.ding(); oven.classList.remove('on'); cw.classList.remove('baking'); }, 2300);
       later(() => {
         // the cookie goes to the animal's mouth, then three crunchy bites
@@ -613,15 +584,15 @@ export function openLittle(opts) {
 
   // ---- the puzzles ----
   function showPuzzle() {
-    reset(); cur = 'puzzle'; jar.hidden = true;
-    drawScene(sceneCv, theme); screen.appendChild(backBtn()); screen.appendChild(visitBar());
+    reset(); cur = 'puzzle'; jar.hidden = true; dress('puzzle');
+    paintOutdoor(sceneCv, theme); screen.appendChild(backBtn()); screen.appendChild(visitBar());
     const { id, theme: from } = nextFor(); // a visitor's picture is of its own map
     const gold = Math.random() < GOLD_CHANCE;
     const level = puzzleSize(opts.puzzles());
     live = 'puzzle';
     const PW = 120; const PH = 80;
-    const pic = mk(PW, PH); drawScene(pic, from, { groundAt: 0.7, plain: true });
-    const bare = mk(PW, PH); drawScene(bare, from, { groundAt: 0.7, plain: true });
+    const pic = mk(PW, PH); const bare = mk(PW, PH);
+    for (const c of [pic, bare]) paintPuzzleScene(c, from);
     const a = new Image();
     a.onload = () => {
       if (cur !== 'puzzle') return;
@@ -641,7 +612,9 @@ export function openLittle(opts) {
       const [cols, rows] = level; const pw = PW / cols; const ph = PH / rows; const k = bw / PW;
       const board = document.createElement('div'); board.className = 'lt-board';
       Object.assign(board.style, { left: `${bx}px`, top: `${by}px`, width: `${bw + 2 * bd}px`, height: `${bh + 2 * bd}px` });
-      const ghost = mk(PW, PH); ghost.classList.add('ghost'); ghost.getContext('2d').drawImage(pic, 0, 0); board.appendChild(ghost);
+      const ghost = mk(PW, PH); ghost.classList.add('ghost');
+      paintGhost(ghost, pic, level[0], level[1]);
+      board.appendChild(ghost);
       const slotsEl = document.createElement('div'); slotsEl.className = 'lt-slots';
       slotsEl.style.gridTemplate = `repeat(${rows}, 1fr) / repeat(${cols}, 1fr)`; slotsEl.style.inset = `${bd}px`;
       board.appendChild(slotsEl); screen.appendChild(board);
@@ -743,12 +716,13 @@ export function openLittle(opts) {
     return [theme, ...Object.keys(LITTLE_MAPS).filter((t) => t !== theme && met.has(t) && ready(t))];
   };
   function showBook(page = 0) {
-    reset(); cur = 'book'; jar.hidden = true;
+    reset(); cur = 'book'; jar.hidden = true; dress('book');
     const pages = bookPages(); const at = Math.max(0, Math.min(pages.length - 1, page)); const pt = pages[at];
-    drawScene(sceneCv, pt);
+    paintOutdoor(sceneCv, pt);
     const b = document.createElement('div'); b.className = 'lt-book'; b.dataset.map = pt;
     // a visitor's page has its map's sky along the top, so each page looks like where they live
-    if (pt !== theme) { const sky = mk(160, 20); drawScene(sky, pt, { groundAt: 0.8, plain: true }); sky.className = 'lt-booksky'; b.appendChild(sky); }
+    // (in an album of littleart.js's, her own page has her map there too)
+    if (pt !== theme) { const sky = mk(160, 20); paintBookStrip(sky, pt); sky.className = 'lt-booksky'; b.appendChild(sky); }
     littleMap(pt).animals.forEach((a) => {
       const s = stickerEl(a);
       s.onclick = () => { if (!opts.stickers()[a]) { SFX.soft(); return; } call(a); s.classList.remove('wiggle'); void s.offsetWidth; s.classList.add('wiggle'); };

@@ -1,6 +1,9 @@
 /* ---------- Little games (little.js): Little Bakery and Animal Puzzles ----------
    One full-screen overlay with a 16:10 stage. Everything on the stage is sized in cqw (a
-   hundredth of the stage's width), so it looks the same on the tablet and on a phone. */
+   hundredth of the stage's width), so it looks the same on the tablet and on a phone. The props'
+   looks are pictures of whole art pixels (littleart.js; 100 cqw = 240 of them) from custom
+   properties set on .little (--lt-counter, --lt-plate, ...), shown as the boxes' own backgrounds:
+   each box keeps its place, size and border width. Never a filter on a canvas. */
 
 .little { position: fixed; inset: 0; z-index: 2000; background: #2a1838; display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; }
 .lt-stage { position: relative; overflow: hidden; background: #9fd8f0; container-type: inline-size; color: #2a1838; }
@@ -23,9 +26,9 @@
 .lt-visit img.left { filter: grayscale(1) brightness(1.4); opacity: 0.5; }
 
 /* the star jar */
-.lt-jar { position: absolute; left: 50%; translate: -50% 0; top: 2cqw; width: 12cqw; height: 14cqw; z-index: 6; }
-.lt-glass { position: absolute; inset: 2.2cqw 0 0; border: 0.6cqw solid #2a1838; border-radius: 1.6cqw 1.6cqw 2.6cqw 2.6cqw; background: rgba(220, 240, 255, 0.55); overflow: hidden; display: flex; flex-wrap: wrap-reverse; align-content: flex-start; justify-content: center; padding: 0.6cqw; gap: 0.2cqw; }
-.lt-lid { position: absolute; left: 1.4cqw; right: 1.4cqw; top: 0; height: 2.6cqw; background: #d9467a; border: 0.6cqw solid #2a1838; border-radius: 1cqw; }
+.lt-jar { position: absolute; left: 50%; translate: -50% 0; top: 2cqw; width: 12cqw; height: 14cqw; z-index: 6; background: var(--lt-jar) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
+.lt-glass { position: absolute; inset: 2.2cqw 0 0; border: 0.6cqw solid transparent; border-radius: 1.6cqw 1.6cqw 2.6cqw 2.6cqw; overflow: hidden; display: flex; flex-wrap: wrap-reverse; align-content: flex-start; justify-content: center; padding: 0.6cqw; gap: 0.2cqw; }
+.lt-glass::after { content: ""; position: absolute; left: -0.6cqw; top: -2.8cqw; width: 12cqw; height: 14cqw; background: var(--lt-jarShine) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
 .lt-glass img { width: 3.2cqw; height: 3.2cqw; }
 .lt-fly { position: absolute; width: 5cqw; height: 5cqw; z-index: 20; pointer-events: none; transition: all 0.7s cubic-bezier(0.5, -0.3, 0.6, 1); }
 
@@ -40,13 +43,12 @@
 .lt-buddy svg { width: 100%; height: auto; display: block; }
 .lt-buddy.jump { animation: lt-hop 0.4s 2; }
 @keyframes lt-bob { 50% { transform: translateY(-1cqw); } }
-.lt-say { position: absolute; left: 38cqw; bottom: 30cqw; width: 24cqw; padding: 1.2cqw; background: #fff; border: 0.5cqw solid #2a1838; border-radius: 2cqw; display: flex; gap: 1cqw; justify-content: center; align-items: center; z-index: 15; font-size: 5cqw; line-height: 1; animation: lt-pop 0.35s; }
-.lt-say::after { content: ""; position: absolute; left: 50%; bottom: -2.2cqw; width: 2.4cqw; height: 2.4cqw; background: #fff; border-right: 0.5cqw solid #2a1838; border-bottom: 0.5cqw solid #2a1838; transform: rotate(45deg); }
-.lt-say img { width: 5cqw; height: 5cqw; }
+.lt-say { position: absolute; left: 33.3333cqw; bottom: 30cqw; width: 33.3333cqw; height: 10cqw; padding: 1.2cqw; background: var(--lt-say) border-box 0 0 / 100% 100% no-repeat; border: 0.5cqw solid transparent; display: flex; gap: 1cqw; justify-content: center; align-items: center; z-index: 15; animation: lt-pop 0.35s; image-rendering: pixelated; }
+.lt-say::after { content: ""; position: absolute; left: calc(50% - 1.25cqw); bottom: -3.2cqw; width: 2.5cqw; height: 2.5cqw; background: var(--lt-tail) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
+.lt-say::before { content: ""; position: absolute; left: calc(50% + 1.2cqw); bottom: -5cqw; width: 1.6667cqw; height: 1.6667cqw; background: var(--lt-tail2) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
 
 /* the bakery */
-.lt-counter { position: absolute; left: 0; right: 0; bottom: 0; height: 31%; background: #c98a4b; border-top: 1cqw solid #8a5527; z-index: 4; }
-.lt-counter::after { content: ""; position: absolute; inset: 1.4cqw 0 auto; height: 0.6cqw; background: rgba(255, 255, 255, 0.25); }
+.lt-counter { position: absolute; left: 0; right: 0; bottom: 0; height: 31%; background: var(--lt-counter) border-box 0 0 / 100% 100% no-repeat; border-top: 1cqw solid transparent; z-index: 4; image-rendering: pixelated; }
 .lt-customer { position: absolute; left: 6cqw; bottom: 28%; display: flex; align-items: flex-end; z-index: 3; }
 .lt-customer img { height: 100%; width: auto; transform: scaleX(-1); }
 .lt-customer.hop { animation: lt-hop 0.45s 3; }
@@ -73,19 +75,22 @@
 @keyframes lt-enter-beam { 0% { opacity: 0; transform: scale(0.2, 3); filter: brightness(4); } 60% { opacity: 1; transform: scale(1.1, 0.9); filter: brightness(2); } }
 .floaty { animation: lt-floaty 2.4s ease-in-out infinite; }
 @keyframes lt-floaty { 50% { transform: translateY(-1.2cqw); } }
-.lt-customer.shiny::before { content: ""; position: absolute; inset: -3cqw; background: radial-gradient(circle, rgba(255, 230, 120, 0.8), transparent 65%); animation: lt-glow 1.2s infinite alternate; z-index: -1; }
+.lt-customer.shiny::before { content: ""; position: absolute; inset: -3cqw; background: var(--lt-glow) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; animation: lt-glow 1.2s infinite alternate; z-index: -1; }
 @keyframes lt-glow { to { opacity: 0.4; } }
-.lt-vine { position: absolute; left: 13cqw; top: 0; width: 0.8cqw; height: 22cqw; background: #2f7d3b; z-index: 2; }
-.lt-bubble { position: absolute; left: 22cqw; top: 3cqw; width: 15cqw; height: 13cqw; background: #fff; border: 0.5cqw solid #2a1838; border-radius: 50%; display: grid; place-items: center; z-index: 5; transition: opacity 0.2s; }
-.lt-bubble::after { content: ""; position: absolute; left: 1cqw; bottom: -2.6cqw; width: 2.4cqw; height: 2.4cqw; background: #fff; border: 0.5cqw solid #2a1838; border-radius: 50%; }
+.lt-vine { position: absolute; left: 13cqw; top: 21.6667cqw; width: 0.8cqw; height: 9.1667cqw; z-index: 2; }
+.lt-vine::before { content: ""; position: absolute; left: -2.1cqw; top: 0; width: 5cqw; height: 9.1667cqw; background: var(--lt-vine) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
+.lt-bubble { position: absolute; left: 22cqw; top: 3cqw; width: 15cqw; height: 13cqw; background: var(--lt-bubble) border-box 0 0 / 100% 100% no-repeat; border: 0.5cqw solid transparent; display: grid; place-items: center; z-index: 5; transition: opacity 0.2s; image-rendering: pixelated; }
+.lt-bubble::after { content: ""; position: absolute; left: 0.4cqw; bottom: -3.2cqw; width: 2.5cqw; height: 2.5cqw; background: var(--lt-tail) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
+.lt-bubble::before { content: ""; position: absolute; left: -1.6cqw; bottom: -5.6cqw; width: 1.6667cqw; height: 1.6667cqw; background: var(--lt-tail2) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
 .lt-bubble canvas { width: 11cqw; height: 11cqw; }
-.lt-plate { position: absolute; left: 41cqw; top: 33cqw; width: 30cqw; height: 5cqw; background: #f8f9fa; border: 0.5cqw solid #2a1838; border-radius: 50%; z-index: 4; }
+.lt-plate { position: absolute; left: 41cqw; top: 33cqw; width: 30cqw; height: 5cqw; background: var(--lt-plate) border-box 0 0 / 100% 100% no-repeat; border: 0.5cqw solid transparent; z-index: 4; image-rendering: pixelated; }
+.lt-plate::after { content: ""; position: absolute; left: calc(50% - 5cqw); top: calc(100% + 0.5cqw); width: 10cqw; height: 5.4167cqw; background: var(--lt-stand) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
 .lt-cookie { position: absolute; left: 42cqw; top: 5cqw; width: 28cqw; height: 28cqw; z-index: 6; touch-action: none; }
 .lt-cookie canvas { width: 100%; height: 100%; cursor: pointer; }
 .lt-cookie.baking { transition: transform 0.5s, opacity 0.5s; transform: translateY(6cqw) scale(0.4); opacity: 0; }
 .lt-cookie.to-mouth { transition: transform 0.9s ease-in-out; }
-.lt-oven { position: absolute; left: 48cqw; top: 14cqw; width: 16cqw; height: 14cqw; background: #5a5a6e; border: 0.6cqw solid #2a1838; border-radius: 1cqw; display: none; place-items: center; z-index: 7; }
-.lt-oven::before { content: ""; width: 70%; height: 55%; background: #ff9a3c; border: 0.5cqw solid #2a1838; border-radius: 0.6cqw; animation: lt-glow 0.3s infinite alternate; }
+.lt-oven { position: absolute; left: 48cqw; top: 14cqw; width: 16cqw; height: 14cqw; background: var(--lt-oven) border-box 0 0 / 100% 100% no-repeat; border: 0.6cqw solid transparent; display: none; place-items: center; z-index: 7; image-rendering: pixelated; }
+.lt-oven::before { content: ""; position: absolute; inset: -0.6cqw; background: var(--lt-ovenGlow) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; animation: lt-glow 0.3s infinite alternate; }
 .lt-oven.on { display: grid; }
 .lt-tray { position: absolute; left: 1.5cqw; right: 1.5cqw; bottom: 1.5cqw; height: 24%; display: flex; gap: 2cqw; justify-content: center; align-items: center; z-index: 8; }
 .lt-tray .lt-btn { width: 13cqw; height: 13cqw; flex: none; }
@@ -98,22 +103,22 @@
 @keyframes lt-up { to { transform: translateY(-14cqw) scale(1.4); opacity: 0; } }
 .lt-crumb { position: absolute; width: 1cqw; height: 1cqw; background: #b8783c; z-index: 9; pointer-events: none; animation: lt-crumb 0.7s ease-in forwards; }
 @keyframes lt-crumb { to { transform: translate(var(--dx), 10cqw); opacity: 0; } }
-.lt-bub { position: absolute; width: 2.4cqw; height: 2.4cqw; border: 0.4cqw solid rgba(255, 255, 255, 0.9); border-radius: 50%; pointer-events: none; z-index: 9; animation: lt-rise 2s ease-in forwards; }
+.lt-bub { position: absolute; width: 2.5cqw; height: 2.5cqw; background: var(--lt-bub) 0 0 / 100% 100% no-repeat; pointer-events: none; z-index: 9; animation: lt-rise 2s ease-in forwards; image-rendering: pixelated; }
 @keyframes lt-rise { to { transform: translateY(-40cqw); opacity: 0; } }
 
 /* the puzzles */
-.lt-board { position: absolute; border: 0.6cqw solid #2a1838; background: #fff8e7; border-radius: 0.8cqw; }
+.lt-board { position: absolute; border: 0.6cqw solid transparent; background: #fff6e2; }
+.lt-board::before { content: ""; position: absolute; inset: -2.0833cqw; background: var(--lt-board) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
 .lt-board canvas { width: 100%; height: 100%; image-rendering: pixelated; }
-.lt-board canvas.ghost { opacity: 0.4; }
 .lt-slots { position: absolute; display: grid; }
-.lt-slots div { border: 0.35cqw dashed rgba(42, 24, 56, 0.55); }
+.lt-slots div { border: 0.35cqw solid transparent; }
 .lt-slots div.pulse { background: rgba(255, 212, 59, 0.45); animation: lt-glow 0.5s infinite alternate; }
-.lt-piece { position: absolute; touch-action: none; cursor: grab; transform-origin: 0 0; transform: scale(var(--s, 1)); box-shadow: 0 0 0 0.45cqw #fff, 0.5cqw 0.8cqw 0 0.45cqw rgba(42, 24, 56, 0.35); border-radius: 0.3cqw; z-index: 3; }
+.lt-piece { position: absolute; touch-action: none; cursor: grab; transform-origin: 0 0; transform: scale(var(--s, 1)); box-shadow: 0 0 0 0.42cqw #fff8e7, 0 0 0 0.84cqw #2a1838, 0.84cqw 0.84cqw 0 0.84cqw rgba(42, 24, 56, 0.3); z-index: 3; }
 .lt-piece.dragging { cursor: grabbing; z-index: 10; }
 .lt-piece.flying { transition: left 0.45s ease-in-out, top 0.45s ease-in-out, transform 0.45s; }
-.lt-piece.picked { box-shadow: 0 0 0 0.7cqw #ffd43b, 0.5cqw 0.8cqw 0 0.7cqw rgba(42, 24, 56, 0.35); z-index: 9; animation: lt-lift 0.9s ease-in-out infinite; }
+.lt-piece.picked { box-shadow: 0 0 0 0.42cqw #ffd43b, 0 0 0 0.84cqw #2a1838, 0.84cqw 0.84cqw 0 0.84cqw rgba(42, 24, 56, 0.3); z-index: 9; animation: lt-lift 0.9s ease-in-out infinite; }
 @keyframes lt-lift { 50% { translate: 0 -0.8cqw; } }
-.lt-piece.done { --s: 1; box-shadow: none; z-index: 2; transition: left 0.15s, top 0.15s; cursor: default; border-radius: 0; }
+.lt-piece.done { --s: 1; box-shadow: none; z-index: 2; transition: left 0.15s, top 0.15s; cursor: default; }
 .lt-alive { position: absolute; pointer-events: none; z-index: 8; }
 .lt-alive img { width: 100%; }
 
@@ -122,19 +127,18 @@
 @keyframes lt-tap { 50% { transform: translate(-0.8cqw, -1.6cqw); } }
 
 /* the sticker book */
-.lt-book { position: absolute; inset: 0; background: #fff8e7; z-index: 30; padding: 4cqw 12cqw; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.4cqw; align-content: center; }
+.lt-book { position: absolute; inset: 0; background: var(--lt-book) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; z-index: 30; padding: 4cqw 12cqw; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.4cqw; align-content: center; }
 .lt-booksky { position: absolute; left: 0; top: 0; width: 100%; height: 10cqw; image-rendering: pixelated; }
 .lt-turn { position: absolute; top: 50%; translate: 0 -50%; width: 9cqw; height: 12cqw; z-index: 31; }
 .lt-turn svg { width: 60%; }
 .lt-turn.prev { left: 1.2cqw; } .lt-turn.prev svg { transform: scaleX(-1); }
 .lt-turn.next { right: 1.2cqw; }
-.lt-sticker { aspect-ratio: 3 / 2; border-radius: 1.6cqw; background: #fff; border: 0.5cqw dashed #cbb99a; display: grid; place-items: center; position: relative; cursor: pointer; }
+.lt-sticker { aspect-ratio: 3 / 2; background: var(--lt-st) border-box 0 0 / 100% 100% no-repeat; border: 0.5cqw solid transparent; display: grid; place-items: center; position: relative; cursor: pointer; image-rendering: pixelated; }
 .lt-sticker img { height: 72%; width: auto; max-width: 86%; object-fit: contain; }
-.lt-sticker.got { border: 0.5cqw solid #2a1838; }
-.lt-sticker.gold { background: #ffe58a; border-color: #b8860b; box-shadow: 0 0 1.6cqw #ffd43b; }
+.lt-sticker.gold::before { content: ""; position: absolute; inset: -2.1667cqw; background: var(--lt-halo) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; z-index: -1; pointer-events: none; }
 .lt-sticker:not(.got) img { filter: brightness(0); opacity: 0.18; }
-.lt-hearts { position: absolute; bottom: 0.6cqw; right: 0.8cqw; display: flex; gap: 0.3cqw; }
-.lt-hearts img { width: 2.6cqw; height: 2.6cqw; }
+.lt-hearts { position: absolute; bottom: 1.5cqw; right: 1.6cqw; display: flex; gap: 0.3125cqw; }
+.lt-hearts img { width: 2.5cqw; height: auto; }
 .lt-sticker.wiggle { animation: lt-shake 0.4s; }
 @keyframes lt-shake { 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
 .lt-sticker.lt-new { position: absolute; left: 50%; top: 45%; translate: -50% -50%; width: 30cqw; z-index: 25; animation: lt-pop 0.5s; pointer-events: none; }
