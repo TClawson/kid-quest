@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process';
 // even out the shares; a script missing here counts as SECONDS_IF_UNKNOWN.
 // Refresh it from the "took" lines this runner prints when shares drift.
 const SECONDS = {
-  smoke: 6, linger: 40, timer: 231, rewards: 7, buddies: 5, redraw: 10, sports: 17, specials: 11,
+  smoke: 6, linger: 460, timer: 231, rewards: 7, buddies: 5, redraw: 10, sports: 17, specials: 11,
   arcticfox: 19, wizard: 35, allowance: 12, turns: 3, layout: 41, listen: 110,
   play: 184, fishing: 48, phototrain: 179, prints: 11, bike: 34, dig: 33,
   sledding: 32, football: 33, mapvariants: 5, skirace: 27, saturday: 10,
