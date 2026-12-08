@@ -274,6 +274,15 @@ function school(cols, n, seed) {
  * low is the sky's color at its foot.
  */
 export function paintBack(map, o) {
+  const it = backSteps(map, o);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+
+/**
+ * paintBack a step at a time (a generator: the same pictures, with a pause between the sky, the far
+ * land and each cloud). The ski race paints its sky this way, a slice a frame (js/skiview.js).
+ */
+export function* backSteps(map, o) {
   const Z = FZ; const kind = KIND[map] || 'trees'; const look = LOOKS[kind]; const own = OWN[kind] || {};
   const VW = o.W * Z; const FW = (o.wide || o.W) * Z; const FS = o.h * Z;
   const SW = VW + Math.ceil((FW - VW) * PAR) + 2;
@@ -285,7 +294,9 @@ export function paintBack(map, o) {
   A.along = (first, fn) => { const r = rng(Math.round(first * 1000) + 5); for (let x = VW * first; x < end; x += VW * (0.9 + r() * 0.5)) fn(Math.round(x), r); };
   const tones = own.sky || (A.snowy && look.wintersky) || look.sky;
   skyFill(sky, tones);
+  yield 'sky';
   if (own.back) own.back(A); else look.back?.(A);
+  yield 'back';
   // clouds: smaller than a lake's where the sky is a narrow one
   const clouds = []; const span = SW + 160;
   const cl = own.clouds === undefined ? (A.snowy && look.winterclouds) || look.clouds : own.clouds;
@@ -297,6 +308,7 @@ export function paintBack(map, o) {
       const at = cr(); const y = Math.round(FS * (o.tall ? (far ? 0.36 + at * 0.2 : 0.05 + at * 0.3) : far ? 0.26 + at * 0.16 : 0.02 + at * 0.2));
       const tn = far ? fade(band, tones[Math.min(tones.length - 1, 3)], 0.35) : band;
       clouds.push({ pic: cloudPic(w, h, 300 + i * 7, tn, cl.flat ?? 0.5).canvas(), x: Math.round(((i + cr() * 0.7) / count) * span), y, v: (far ? 1 : 1.8 + cr() * 1.1) * (cl.speed ?? 1) });
+      yield 'cloud';
     }
     clouds.sort((a, b) => a.v - b.v);
   }
@@ -304,6 +316,7 @@ export function paintBack(map, o) {
     const F = own.snowFar ? { ...A, snowy: true } : A;
     if (own.far) own.far(F); else look.far(F);
     own.edge?.(F);
+    yield 'row';
   }
   for (const d of A.drifters || []) clouds.push(d);
   return { sky: sky.canvas(), front: row ? fld.canvas() : null, clouds, span, live: A.live, VW, FS, reach: (FW - VW) / Z, low: tones[tones.length - 1] };

@@ -1,7 +1,10 @@
 // Browser test for the ski race (js/skirace.js):
 // - races on every hill at tablet and phone size with an autopilot kid that takes the open
-//   shortcuts: the race ends, both buddies finish, shortcuts are found, nobody leaves the hill
-// - steering with a real finger: holding and sliding moves the buddy's line, lifting slows it
+//   shortcuts: the race ends, both buddies finish, shortcuts are found, nobody leaves the hill,
+//   the pictures are painted before "Go" and never in play
+// - every line a kid reads in the race fits at its own size in the game's font, 360 and 412 wide
+// - steering with a real finger: holding and sliding moves the buddy's place across the hill
+//   (0.55 hill px for each CSS px), lifting lets go, a cancelled touch is still held
 // - in the app: a visitor with skis invites you to race, the race counts as a game, and found
 //   shortcuts go in the kid's shortcut book (kid.skiBook), which opens from the Status pop-up
 // Run: node test/smoke/skirace.mjs   (SHOTS=dir for screenshots)
@@ -23,23 +26,26 @@ try {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(site.url);
     const results = await page.evaluate(async () => {
-      const { SkiRace, BAND } = await import('./js/skirace.js');
+      const { SkiRace, canvasFor } = await import('./js/skirace.js');
       const { HILL_IDS } = await import('./js/slopes.js');
       const out = [];
       for (const map of HILL_IDS) {
-        for (const [W, H, tier] of [[213, 133, 1], [130, 150, 3]]) {
-          const g = new SkiRace({ W, H, map, season: 'winter', day: '2026-12-01', seed: 7, chase: false, kid: { name: 'A', buddy: { species: 'fox', outfit: {} }, gear: { skis: tier } }, visitor: { name: 'B', buddy: { species: 'bear', outfit: {} }, gear: {} } });
+        // the tablet's canvas with Regular skis, the upright phone's with Super skis
+        for (const [vw, vh, dpr, tier] of [[1280, 800, 1, 1], [412, 915, 2.625, 3]]) {
+          const L = canvasFor(vw, vh, dpr);
+          const cv = document.createElement('canvas'); cv.width = L.CW; cv.height = L.CH;
+          const hud = document.createElement('canvas'); hud.width = Math.round(L.CW * L.q); hud.height = Math.round(L.CH * L.q);
+          const ctx = cv.getContext('2d'); const hctx = hud.getContext('2d');
+          const g = new SkiRace({ W: L.W, H: L.H, map, season: 'winter', day: '2026-12-01', seed: 7, chase: false, auto: true, short: true, kid: { name: 'A', buddy: { species: 'fox', outfit: {} }, gear: { skis: tier } }, visitor: { name: 'B', buddy: { species: 'bear', outfit: {} }, gear: {} } });
           g.tap(1, 1);
-          let off = 0;
-          for (let i = 0; i < 60 * 120 && g.phase !== 'over'; i += 1) {
-            if (g.phase === 'play' && !g.touch) g.tap(1, 1);
-            const k = g.kid; const c = g.c;
-            const s = c.sections.find((q) => (k.lane === q || (q.sx + 24 > k.x && q.sx - k.x < 120)));
-            k.aim = s ? (k.lane && s.kind === 'ride' ? g.rideLane(s, k.x + 10) : s.y(Math.max(s.sx + 24, (g.kid.x) + 12))) : c.snowAt(k.x + 30);
+          let off = 0; let frames = 0;
+          for (let i = 0; i < 60 * 150 && g.phase !== 'over'; i += 1) {
+            // drawn as the playground does (the painting before "Go" happens in these frames); in play every tenth frame, to be quick
+            if (g.phase !== 'play' || i % 10 === 0) { g.draw(ctx); g.drawHud(hctx, L.S); frames += 1; }
             g.step(1 / 60);
-            for (const p of [g.kid, g.vis]) if (p.y < 0 || p.y > BAND) off += 1;
+            for (const p of [g.kid, g.vis]) if (!p.lane && Math.abs(p.x - g.S.center(p.z)) > g.S.edge(p.z) + 8) off += 1;
           }
-          out.push({ map, W, phase: g.phase, time: g.time, kidDone: !!g.kid.done, visDone: !!g.vis.done, runs: g.kid.runs.length, news: g.result?.news.length, off });
+          out.push({ map, W: vw, phase: g.phase, time: g.time, kidDone: !!g.kid.done, visDone: !!g.vis.done, runs: g.kid.runs.length, news: g.result?.news.length, off, painted: g.view.done, inPlay: g.view.work.inPlay, frames });
         }
       }
       return out;
@@ -52,9 +58,67 @@ try {
       assert.ok(r.runs >= 2, `${where}: the autopilot found ${r.runs} shortcuts`);
       assert.equal(r.news, r.runs, `${where}: each one is new in an empty book`);
       assert.equal(r.off, 0, `${where}: everyone stays on the hill`);
+      assert.ok(r.painted && r.inPlay === 0, `${where}: painted before "Go", never in play`);
     }
     console.log(results.map((r) => `${r.map.slice(3)}/${r.W}: ${r.time}s ${r.runs} shortcuts`).join('; '));
     assert.deepEqual(errors, []);
+    await page.close();
+  }
+
+  {
+    // every line a kid reads in the race fits, whole, at its own size, in the game's font, on the upright
+    // phone 360 and 412 wide and on the tablet: the words over the buddies, the chase's banner and the
+    // chaser's word for its lunge (beside its lane: under 0.4 of the screen), the steering hint, the
+    // start and finish cards' lines
+    const page = await browser.newPage();
+    await page.goto(site.url);
+    const over = await page.evaluate(async () => {
+      await document.fonts.load('20px "Jersey 10"');
+      const { canvasFor } = await import('./js/skirace.js');
+      const { WORD_PX, hudFont } = await import('./js/skihud.js');
+      const { CHASERS, SKI_HIT_SECS, SKI_ESCAPE_SECS } = await import('./js/chasers.js');
+      const { COURSES } = await import('./js/skicourses.js');
+      const { LOOKS } = await import('./js/skislope.js');
+      const { HILLS, snowWords, SNOW_IDS } = await import('./js/slopes.js');
+      const { BADGE_NAMES } = await import('./js/skibook.js');
+      const ctx = document.createElement('canvas').getContext('2d');
+      const width = (s, px) => { ctx.font = hudFont(px); return ctx.measureText(s).width; };
+      const ch = Object.values(CHASERS);
+      const names = Object.values(COURSES).flatMap((c) => c.shortcuts.map((q) => q.name));
+      const snows = [...new Set(['snow', 'glacier', 'grass', 'leaves', 'sand', 'seafloor', 'mud', 'ash', 'dust', 'stardust', 'rainbow'].flatMap((sf) => SNOW_IDS.map((k) => snowWords(k, sf).name)))];
+      const hills = [...new Set(Object.values(HILLS).map((h) => h.name))]; const vis = 'Max';
+      const words = {
+        big: ['!', 'Boost!', 'Top speed!', 'Zoom!', 'Over the trees!', 'Steam lift!', 'Big air!', 'Double!', 'Triple!', 'Dodged!', `You got away! -${SKI_ESCAPE_SECS} s`, ...names.map((n) => `Shortcut! ${n}`)],
+        pop: ['Hot hot!', 'Whoa!', 'Splash!', 'Timber!', 'Crash!', 'Oops!', `Bonk! +${SKI_HIT_SECS} s`, 'Clean run!', 'Made it!', 'Nice landing!', 'Whoosh!', 'Jump!', 'Gate!', 'Gate x12', ...names, ...ch.flatMap((c) => [c.laugh, c.tired])],
+      };
+      // the cards' lines: [text, size on the phone, on the tablet] (an icon beside some: 9 px)
+      const card = [
+        ...hills.map((h) => [`${h}: race ${vis}!`, 1.8, 2.2]), ...snows.map((s) => [`Today: ${s}`, 1.6, 1.6, 1]),
+        ...Object.values(COURSES).map((c) => [c.twist, 1.3, 1.3]), ['Stay on the snow!', 1.3, 1.3],
+        ['Slide to steer. Hold still to tuck.', 1.3, null], ['Lift your finger to slow down.', 1.3, null], ['Slide your finger to steer. Hold still to tuck. Lift it to slow down.', null, 1.3],
+        ['Shortcuts found: 6 of 6   Best 99.9 s', 1.3, 1.3], ['Something rare is hiding on the hill today...', 1.3, 1.3],
+        ['You won! 99.9 s', 2.4, 2.4], [`${vis} won by 99.9 s`, 2.4, 2.4], ...snows.map((s) => [`Fastest on ${s.toLowerCase()} yet!`, 1.5, 1.5, 1]), ['Your time 99.9 s', 1.5, 1.5],
+        ...names.flatMap((n) => [[`New shortcut! ${n}`, 1.4, 1.4, 1], [`${n}: ${BADGE_NAMES.gold}`, 1.4, 1.4, 1], [`${n}: new snow stamp`, 1.4, 1.4, 1]]),
+        ...ch.flatMap((c) => [[`${c.name} bonk: +${SKI_HIT_SECS} s`, 1.3, 1.3], [`Outran the ${c.name.toLowerCase()}! -${SKI_ESCAPE_SECS} s`, 1.3, 1.3]]), ['Chased 99.9 s: -49.9 s', 1.3, 1.3],
+        ...Object.values(LOOKS).map((l) => [`Look for clues at the edge of the ${l.woods}!`, 1.3, 1.3]),
+        ["That's all our games today!", 1.9, 1.9], ['Tap to start!', 1.9, 1.9], ['Tap to race again', 1.6, 1.6],
+      ];
+      const out = [];
+      for (const [vw, vh, dpr] of [[360, 640, 2], [412, 915, 2.625], [1280, 800, 1.5]]) {
+        const L = canvasFor(vw, vh, dpr); const S = L.S; const u = 4 * S; const W = L.W * S; const narrow = L.W < 160; const i = narrow ? 0 : 1;
+        const check = (what, s, w, room) => { if (w > room) out.push(`${vw} wide: ${what} "${s}" is ${Math.round(w)} of ${Math.round(room)} px`); };
+        for (const k of ['big', 'pop']) for (const s of words[k]) { const px = u * WORD_PX[k][i]; check(k, s, width(s, px) + px * 0.3, W - u); }
+        for (const c of ch) check('banner', `${c.name} chase! 2x speed`, width(`${c.name} chase! 2x speed`, u * WORD_PX.banner[i]), W - u);
+        for (const c of ch) { const px = u * WORD_PX.lunge[i]; check('lunge', c.lunge, width(c.lunge, px) + px * 0.15, W * 0.4); }
+        const hint = narrow ? 'Slide to steer. Hold still to tuck!' : 'Slide left or right to steer. Hold still to tuck!';
+        check('hint', hint, width(hint, u * WORD_PX.hint[i]), W - u);
+        const bw = Math.min(W * (narrow ? 0.94 : 0.86), u * 46); const icon = 9 * Math.max(1, Math.round(S * 0.75));
+        for (const [s, a, b, ic] of card) { const sz = narrow ? a : b; if (sz != null) check('card', s, width(s, u * sz) + (ic ? icon : 0), bw - u * 1.5); }
+      }
+      return out;
+    });
+    assert.deepEqual(over, [], 'every line fits');
+    console.log('every line a kid reads in the race fits at 360 and 412 wide and on the tablet');
     await page.close();
   }
 
@@ -96,19 +160,24 @@ try {
     const field = page.locator('.play-field');
     const box = await field.boundingBox();
     assert.ok(box.width <= device.viewport.width + 1 && box.height <= device.viewport.height + 1, 'the field fits the screen');
+    // the upright phone: the whole height (bar the few fine pixels that keep each one whole screen pixels)
+    if (name === 'phone') assert.ok(box.height >= device.viewport.height * 0.98 && box.width >= device.viewport.width * 0.9, `the upright phone's field is the whole screen (${box.width} x ${box.height})`);
     assert.equal(await page.locator('.playground').getAttribute('data-phase'), 'ready');
     if (shots) await page.screenshot({ path: `${shots}/skirace-ready-${name}.png` });
     const mid = [box.x + box.width / 2, box.y + box.height / 2];
     await page.mouse.click(...mid);
-    await page.waitForFunction(() => document.querySelector('.playground').dataset.phase === 'play', null, { timeout: 5000 });
-    // a real finger: down, slide down the screen, the line moves down the hill
-    const y0 = await page.evaluate(() => document.querySelector('.playground').game.kid.y);
+    await page.waitForFunction(() => document.querySelector('.playground').dataset.phase === 'play', null, { timeout: 15000 });
+    // a real finger: down, slide across the screen, the buddy's place moves with it (0.55 hill px a CSS px)
+    const across = () => page.evaluate(() => { const g = document.querySelector('.playground').game; return g.S.xAt(g.kid.place, g.kid.z) - g.S.center(g.kid.z); });
+    const x0 = await across();
+    const dx = Math.round(box.width * 0.08);
     await page.mouse.move(...mid);
     await page.mouse.down();
-    await page.mouse.move(mid[0], mid[1] + box.height * 0.15, { steps: 5 });
-    const held = await page.evaluate(() => { const g = document.querySelector('.playground').game; return { aim: g.kid.aim, touch: !!g.touch }; });
-    assert.ok(held.touch, 'holding a finger down steers');
-    assert.ok(held.aim > y0 + 5, `sliding down moves the line down (${y0} -> ${held.aim})`);
+    await page.mouse.move(mid[0] + dx, mid[1], { steps: 5 });
+    const held = await page.evaluate(() => !!document.querySelector('.playground').game.touch);
+    const x1 = await across();
+    assert.ok(held, 'holding a finger down steers');
+    assert.ok(Math.abs(x1 - x0 - dx * 0.55) < 2, `sliding ${dx} CSS px moves the place ${(x1 - x0).toFixed(1)} px across the hill`);
     await page.mouse.up();
     assert.equal(await page.evaluate(() => !!document.querySelector('.playground').game.touch), false, 'lifting the finger lets go');
     // Android can send pointercancel while the finger is still held: that must not let go
@@ -125,14 +194,14 @@ try {
     assert.ok(afterCancel.gone, 'lifting the last finger lets go after a cancel');
     // finish the race at once through an open shortcut and check the book and the day's games
     await page.evaluate(() => {
-      const g = document.querySelector('.playground').game;
-      g.kid.runs.push({ id: g.c.sections[0].sc.id, clean: true, secs: 3.2 });
-      g.kid.x = g.c.len - 1; g.kid.v = 100; g.kid.head = 0; g.touch = { y0: 0, aim0: g.kid.y }; g.kid.aim = g.kid.y;
+      const g = document.querySelector('.playground').game; const k = g.kid;
+      k.runs.push({ id: g.S.sections[0].sc.id, clean: true, secs: 3.2 });
+      k.lane = null; k.z = g.S.len - 1; k.v = 100; k.head = 0; k.place = 0; k.pin = 0; k.x = g.S.center(k.z); g.touch = {};
     });
     await page.waitForFunction(() => document.querySelector('.playground')?.dataset.phase === 'over', null, { timeout: 8000 });
     await page.waitForTimeout(400);
     if (shots) await page.screenshot({ path: `${shots}/skirace-over-${name}.png` });
-    const first = await page.evaluate(() => document.querySelector('.playground').game.c.sections[0].sc.id);
+    const first = await page.evaluate(() => document.querySelector('.playground').game.S.sections[0].sc.id);
     await page.click('.play-close');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.cloud.cache')));
     const kid = saved.kids[0];

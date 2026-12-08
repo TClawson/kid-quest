@@ -246,6 +246,12 @@ export function stoneAt(p, cx, cy, rx, ry, tones, seed = 0) {
  * P: { leaf: [bright, light, mid, dark, deep], trunk: [light, dark] }.
  */
 export function crownTree(w, h, seed, P, o = {}) {
+  const it = crownSteps(w, h, seed, P, o);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+
+/** crownTree a few rows at a time (a generator returning the same picture: the ski race paints in slices). */
+export function* crownSteps(w, h, seed, P, o = {}) {
   const p = new Pic(w, h); const r = rng(seed);
   const ch = Math.round(h * (o.crown ?? 0.74)); const cx = w / 2; const cy = ch / 2;
   // the trunk first (the crown covers its top)
@@ -261,18 +267,35 @@ export function crownTree(w, h, seed, P, o = {}) {
     lobes.push([cx + Math.cos(a) * (w / 2 - rad - 0.5), cy + Math.sin(a) * (ch / 2 - rad - 0.5), rad]);
   }
   const tones = P.leaf; const big = w >= 40;
-  for (let y = 0; y < ch; y += 1) for (let x = 0; x < w; x += 1) {
-    let best = -9; let L = 0;
-    for (const [lx, ly, rad] of lobes) {
-      const dx = x + 0.5 - lx; const dy = y + 0.5 - ly; const d = Math.hypot(dx, dy);
-      if (d > rad || rad - d < best) continue;
-      best = rad - d; L = -(dx * 0.55 + dy * 0.8) / rad;
+  // (each pixel goes to the lobe it lies deepest in, the last of any as deep. A row weighs only the lobes
+  // that reach it, a pixel only those that reach its column and could be deeper than the best yet: a
+  // lobe is left out only where it could not count (by a margin far wider than any rounding), so the
+  // picture is the same as weighing every lobe at every pixel)
+  const nl = lobes.length; const LX = new Float64Array(nl); const LY = new Float64Array(nl); const LR = new Float64Array(nl); const near = new Int32Array(nl);
+  lobes.forEach(([lx, ly, rad], i) => { LX[i] = lx; LY[i] = ly; LR[i] = rad; });
+  const E = 1e-7; const d8 = p.d;
+  for (let y = 0; y < ch; y += 1) {
+    if (y % 8 === 7) yield;
+    const fy = y + 0.5; let m = 0;
+    for (let i = 0; i < nl; i += 1) if (Math.abs(fy - LY[i]) <= LR[i] + E) near[m++] = i;
+    if (!m) continue;
+    for (let x = 0; x < w; x += 1) {
+      const fx = x + 0.5; let best = -9; let L = 0;
+      for (let j = 0; j < m; j += 1) {
+        const i = near[j]; const rad = LR[i]; const dx = fx - LX[i];
+        const reach = (best > 0 ? rad - best : rad) + E; if (reach <= 0 || Math.abs(dx) > reach) continue;
+        const dy = fy - LY[i]; if (dx * dx + dy * dy > reach * reach) continue;
+        const d = Math.hypot(dx, dy);
+        if (d > rad || rad - d < best) continue;
+        best = rad - d; L = -(dx * 0.55 + dy * 0.8) / rad;
+      }
+      if (best < 0) continue;
+      const G = -(((x - cx) / (w / 2)) * 0.35 + ((y - cy) / (ch / 2)) * 0.6);
+      let v = 2.1 - (L * 0.55 + G * 0.6) * 2.3 + (vnoise(x, y, big ? 4 : 2.5, seed) - 0.5) * (big ? 1.1 : 0.7);
+      if (big) { const dab = h2(x >> 1, y, seed + 9); if (dab < 0.14) v -= 0.9; else if (dab > 0.88) v += 0.9; }
+      const c = big ? dith(tones, clamp(v, 0, 4), x, y) : tones[clamp(Math.round(v), 0, 4)];
+      const at = (y * w + x) * 4; d8[at] = c[0]; d8[at + 1] = c[1]; d8[at + 2] = c[2]; d8[at + 3] = 255;
     }
-    if (best < 0) continue;
-    const G = -(((x - cx) / (w / 2)) * 0.35 + ((y - cy) / (ch / 2)) * 0.6);
-    let v = 2.1 - (L * 0.55 + G * 0.6) * 2.3 + (vnoise(x, y, big ? 4 : 2.5, seed) - 0.5) * (big ? 1.1 : 0.7);
-    if (big) { const dab = h2(x >> 1, y, seed + 9); if (dab < 0.14) v -= 0.9; else if (dab > 0.88) v += 0.9; }
-    p.set(x, y, big ? dith(tones, clamp(v, 0, 4), x, y) : tones[clamp(Math.round(v), 0, 4)]);
   }
   // the underside of the crown is in shade
   for (let x = 0; x < w; x += 1) for (let y = ch - 1; y > 0; y -= 1) { if (!p.on(x, y)) continue; if (!p.on(x, y + 1) || y === ch - 1) p.set(x, y, tones[4]); break; }
