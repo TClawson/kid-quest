@@ -6,6 +6,7 @@ import { serve } from '../helpers/serve.mjs';
 import { emptyState, defaultTasks, fallbackHash } from '../../js/logic.js';
 import { TEST_DAY, useTestDay } from '../helpers/clock.mjs';
 import { openKid, openParents, doChore } from '../helpers/open-kid.mjs';
+import { iconText } from '../helpers/icon-text.mjs';
 
 const shots = process.env.SHOTS_DIR;
 const site = await serve('.');
@@ -67,7 +68,7 @@ try {
   await page.waitForSelector('.float-xp');
   assert.equal(await page.textContent('.float-xp'), '+25 XP · +3 🪙');
   await page.waitForTimeout(300);
-  assert.equal((await page.textContent('.k-hud .k-coin')).trim(), '🪙 3');
+  assert.equal((await iconText(page, '.k-hud .k-coin')).trim(), '{coin} 3');
   assert.deepEqual(errors, [], 'no errors in the page');
   console.log('rewards test passed');
 } finally {

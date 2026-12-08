@@ -15,16 +15,17 @@ export const SPECIES = [
   { id: 'arcticfox', name: 'Arctic fox', price: 300 },
 ];
 
+// icon: the tab's pixel icon (a name in iconart.js)
 export const SLOTS = [
-  { id: 'background', name: 'Places', icon: '🏞️' },
-  { id: 'hat', name: 'Hats', icon: '🎩' },
-  { id: 'face', name: 'Glasses', icon: '🕶️' },
-  { id: 'neck', name: 'Extras', icon: '🎀' },
-  { id: 'hand', name: 'Magic', icon: '🪄' }, // held in a paw: the magic wand
-  { id: 'music', name: 'Music', icon: '🎹' },
-  { id: 'sport', name: 'Sports', icon: '⚽' },
-  { id: 'home', name: 'Home', icon: '🏠' }, // furniture for the buddy's house (furniture.js)
-  { id: 'garden', name: 'Garden', icon: '🌱' }, // seed packets and garden decorations (gardenrules.js): not ITEMS, app.js draws this tab itself
+  { id: 'background', name: 'Places', icon: 'places' },
+  { id: 'hat', name: 'Hats', icon: 'hat' },
+  { id: 'face', name: 'Glasses', icon: 'glasses' },
+  { id: 'neck', name: 'Extras', icon: 'bow' },
+  { id: 'hand', name: 'Magic', icon: 'wand' }, // held in a paw: the magic wand
+  { id: 'music', name: 'Music', icon: 'piano' },
+  { id: 'sport', name: 'Sports', icon: 'ball' },
+  { id: 'home', name: 'Home', icon: 'house' }, // furniture for the buddy's house (furniture.js)
+  { id: 'garden', name: 'Garden', icon: 'sprout' }, // seed packets and garden decorations (gardenrules.js): not ITEMS, app.js draws this tab itself
 ];
 
 // Slots the buddy wears. Bought items in these slots belong to one buddy: switching
@@ -130,19 +131,21 @@ const colorName = (color, name) => `${COLORS[color]} ${name.charAt(0).toLowerCas
 // Bought with gems, which only exercise earns. Gear belongs to the kid (every
 // buddy can use it), like the pianos. Each kind comes in three versions; a
 // better version makes its moves flashier and its fish rarer.
+// icon: the gear's emoji (the games and the books show it); pic: its pixel icon on the shop's Moves
+// list (js/iconart.js)
 export const SPORTS = [
-  { id: 'rod', name: 'Fishing rod', icon: '🎣' },
-  { id: 'soccer', name: 'Soccer ball', icon: '⚽' },
-  { id: 'shoes', name: 'Running shoes', icon: '👟' },
-  { id: 'football', name: 'Football', icon: '🏈' },
-  { id: 'hockey', name: 'Hockey stick', icon: '🏒' },
+  { id: 'rod', name: 'Fishing rod', icon: '🎣', pic: 'rod' },
+  { id: 'soccer', name: 'Soccer ball', icon: '⚽', pic: 'ball' },
+  { id: 'shoes', name: 'Running shoes', icon: '👟', pic: 'shoe' },
+  { id: 'football', name: 'Football', icon: '🏈', pic: 'football' },
+  { id: 'hockey', name: 'Hockey stick', icon: '🏒', pic: 'hockey' },
   // the downhill gear games add theirs here, in this order: sled, bike, skis, camera
-  { id: 'sled', name: 'Sled', icon: '🛷' },
-  { id: 'bike', name: 'Bike', icon: '🚲' },
+  { id: 'sled', name: 'Sled', icon: '🛷', pic: 'sled' },
+  { id: 'bike', name: 'Bike', icon: '🚲', pic: 'bike' },
   // the ski race with a visitor (js/skirace.js)
-  { id: 'skis', name: 'Skis', icon: '🎿' },
-  { id: 'camera', name: 'Camera', icon: '📷' },
-  { id: 'shovel', name: 'Shovel', icon: '🪏' },
+  { id: 'skis', name: 'Skis', icon: '🎿', pic: 'skis' },
+  { id: 'camera', name: 'Camera', icon: '📷', pic: 'camera' },
+  { id: 'shovel', name: 'Shovel', icon: '🪏', pic: 'shovel' },
 ];
 export const TIERS = [
   { tier: 1, id: 'regular', name: '', gems: 40 },

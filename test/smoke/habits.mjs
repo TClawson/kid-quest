@@ -11,6 +11,7 @@ import { emptyState, defaultTasks, addDays, fallbackHash, tasksForDay, questTask
 import { TEST_DAY, useTestDay } from '../helpers/clock.mjs';
 import { seenSaturday } from '../helpers/seed.mjs';
 import { openKid, closePops, toPicker } from '../helpers/open-kid.mjs';
+import { iconTextAll } from '../helpers/icon-text.mjs';
 
 const shots = process.env.SHOTS_DIR;
 if (shots) mkdirSync(shots, { recursive: true });
@@ -133,11 +134,12 @@ try {
     await page.waitForTimeout(400);
     await closePops(page);
     await page.click('.k-hud [data-action="today"]');
-    const rows = await page.$$eval('.today-pop .t-q', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+    // each row's words, with its pixel icons written as {name}
+    const rows = (await iconTextAll(page.locator('.today-pop .t-q'))).map((t) => t.replace(/\s+/g, ' ').trim());
     // piano is a weekday task, so check the cue on brush teeth (every day), and on piano when it's on today's list
     assert.ok(rows.some((l) => l.includes('Brush teeth') && l.includes('After breakfast')), rows.join(' | '));
     if (rows.some((l) => l.includes('Piano practice'))) assert.ok(rows.some((l) => l.includes('Piano practice') && l.includes('After snack')), rows.join(' | '));
-    assert.ok(rows.some((l) => l.includes('Brush teeth ⭐')), rows.join(' | '));
+    assert.ok(rows.some((l) => l.includes('Brush teeth {star}')), rows.join(' | '));
     await shot(page, `today-cues-${tag}.png`);
     await closePops(page);
     assert.match(await page.textContent('.k-hud .k-fam'), /Family 3 \/ \d+/);

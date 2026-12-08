@@ -7,6 +7,7 @@ import { serve } from '../helpers/serve.mjs';
 import { emptyState, defaultTasks, fallbackHash, tasksForDay } from '../../js/logic.js';
 import { TEST_DAY, useTestDay } from '../helpers/clock.mjs';
 import { openKid, closePops } from '../helpers/open-kid.mjs';
+import { iconText } from '../helpers/icon-text.mjs';
 
 const shots = process.env.SHOTS_DIR;
 const site = await serve('.');
@@ -62,7 +63,7 @@ try {
     await page.click('[data-action="wardrobe"]');
     await page.click('[data-action="wardrobe-slot"][data-slot="hand"]');
     const wand = '[data-action="wardrobe-item"][data-id="hand-wand"]';
-    assert.match(await page.textContent(wand), /🪙 500/);
+    assert.match(await iconText(page, wand), /\{coin-t\} 500/);
     assert.ok(await page.$(`${wand} .wand-full`), 'the shop shows the wand all lit up');
     if (shots) await page.screenshot({ path: `${shots}/1-magic-tab-${label}.png` });
     await page.click(wand);

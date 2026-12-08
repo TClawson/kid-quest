@@ -8,6 +8,7 @@ import { emptyState, defaultTasks, addDays, fallbackHash } from '../../js/logic.
 import { TEST_DAY, useTestDay } from '../helpers/clock.mjs';
 import { seenSaturday } from '../helpers/seed.mjs';
 import { openKid, openParents, doChore, closePops } from '../helpers/open-kid.mjs';
+import { iconText } from '../helpers/icon-text.mjs';
 
 const shots = process.env.SHOTS_DIR;
 const site = await serve('.');
@@ -55,7 +56,7 @@ try {
   await page.waitForTimeout(300);
   // the week's coins are in Status (Me, and This week)
   await page.click('.k-hud .k-plate');
-  assert.match(await page.textContent('#modal .week-coins'), new RegExp(`🪙 ${teethCoins} of 300 this week`));
+  assert.match(await iconText(page, '#modal .week-coins'), new RegExp(`\\{coin\\} ${teethCoins} of 300 this week`));
 
   // Parent gives Ava a bonus (Menu, Parents).
   await openParents(page);
@@ -120,13 +121,13 @@ try {
   await closePops(page);
   await page.click('.k-hud .k-pill');
   await page.click('#modal [data-action="status-tab"][data-tab="week"]');
-  const week = await page.textContent('#modal .week-coins');
+  const week = await iconText(page, '#modal .week-coins');
   assert.match(week, /of 250 this week/);
   assert.match(week, /\+20 Extra chore/);
   // today's share follows today's setup (Ava's 250 and the bigger bed), plus the bonus
-  const earned = Number(week.match(/🪙 (\d+) of 250/)[1]);
+  const earned = Number(week.match(/\{coin\} (\d+) of 250/)[1]);
   assert.ok(earned > 0 && earned <= teethCoins);
-  assert.equal((await page.textContent('.k-hud .k-coin')).trim(), `🪙 ${earned + 20}`);
+  assert.equal((await iconText(page, '.k-hud .k-coin')).trim(), `{coin} ${earned + 20}`);
   if (shots) {
     await page.locator('#modal .status-pop').screenshot({ path: `${shots}/kid-this-week.png` });
     await page.setViewportSize({ width: 390, height: 844 });

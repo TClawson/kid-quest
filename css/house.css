@@ -388,3 +388,23 @@ button.ob-star:hover, button.ob-star:focus-visible { border-color: var(--px-ink)
 .pw-colors { display: flex; gap: 6px; justify-content: center; margin: 6px 0 12px; }
 .pw-color { padding: 6px 10px; border: 3px solid var(--d); background: var(--c); color: var(--d); font: 700 1rem/1 var(--px-font); border-radius: 3px; cursor: pointer; }
 .pw-color.on { outline: 3px solid var(--px-ink); }
+
+/* pixel icons in the house (js/iconart.js; in the room, one village pixel per art pixel as in
+   css/village.css): the little signs' pictures, as wide as the emoji they replaced and taking no
+   height in their line, sitting on whole pixels; a sign's inside is 9 pixels tall, and each drawing
+   has a pixel of room above it (the gem, 7 tall, one below too) */
+.h-tag .ic { --icw: 7.484375px; position: relative; top: 1px; }
+/* alone on its sign (the shelf, the chart, the big tree), and before "Puzzles", the emoji took 7.5 */
+.h-tag.solo .ic, .h-tag [data-icon="puzzle-t"] { --icw: 7.5px; }
+/* a drawing fills its box where the emoji left air round itself: before a word it keeps a pixel of room */
+.h-tag:not(.solo) .ic { margin-right: 1px; }
+/* (by height: 8 tall, 7 tall as the default above, 6 tall) */
+.h-tag [data-icon="tree-s"] { top: 1.5px; }
+.h-tag :is([data-icon="fish-t"], [data-icon="bone-t"], [data-icon="notes-t"]) { top: 0.5px; }
+/* the house's (and the garden's) sign and the Garden button (in screen pixels, lines of a set
+   height), as wide as the emoji were to a 64th of a pixel */
+.h-sign .ic, .h-gbtn .ic { --ia: 0.2745; --id: -0.2745; }
+.h-sign .ic { --icw: 1.2475em; }
+.h-gbtn .ic { --icw: 1.248046875em; }
+/* the present's card: the tree as big as the emoji was */
+.v-quest-icon .ic { --ip: 4; --ia: 0.2745; --id: -0.2745; }
