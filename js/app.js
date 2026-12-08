@@ -31,7 +31,7 @@ import { tokenPages, chartRoutines, stickers, defaultStyle, chartSignature, char
 import { chartArt } from './chartart.js';
 import { ROUTINES, FREE_SEEDS, planDraft, routineList, moveChore, nudgeChore, flexTasks, dayCheck, toggleDay, growable, growTurns, canGrow, signPlan, signedThisWeek, seedThisWeek } from './planrules.js';
 import { musicHouseHtml, mountMusicHouses, cameInMusic } from './musichouse.js';
-import { musicTier, daysToMusicHouse, studioOpen, labOpen, deskOpen, tierInfo } from './musicrules.js';
+import { musicTier, daysToMusicHouse, daysForMusicHouse, studioOpen, labOpen, deskOpen, tierInfo } from './musicrules.js';
 import { spotById, homeLayout, isPlaced, placeFurniture, needsMusicHouse, tankOf, tankRoom } from './furniture.js';
 import { houseRecord, openTurntable, spinning, stopRecord, setTurntableSync } from './turntable.js';
 import { applyGrants, restoreFromRecord, restoreBackup, restoreTasks, mergeBackup } from './grants.js';
@@ -63,7 +63,7 @@ import { viewLab, mountLab, labActions, openLab } from './notolab.js';
 import { viewCompose, mountCompose, composeActions, openCompose } from './composedesk.js';
 import { SEASONS, shownSeason, trySeason, seasonOf } from './seasons.js';
 import {
-  SPECIES, SLOTS, ITEMS, itemById, comingSoon, inSeason, isUnlocked, needLabel, needGap, pianoDaysNeeded, LEGACY_LEVEL, wandPower, defaultBuddy, restingMood, isWorn, ownedFor, addOwned, fitsSpecies, moveWornToBuddy, switchSpecies, hasSpecies, speciesById, buddyOwnedId,
+  SPECIES, SLOTS, ITEMS, itemById, comingSoon, inSeason, isUnlocked, needLabel, needGap, pianoDaysNeeded, pianoDaysDone, LEGACY_LEVEL, wandPower, defaultBuddy, restingMood, isWorn, ownedFor, addOwned, fitsSpecies, moveWornToBuddy, switchSpecies, hasSpecies, speciesById, buddyOwnedId,
   SPORTS, MOVES, unlockedMoves, pickMove, moveWeeks, bestGear, needsGear,
 } from './items.js';
 import { pickVisitors, visitorLines, milestoneBrag, milestoneCheer, MAX_VISITORS } from './visits.js';
@@ -185,7 +185,7 @@ function progressFor(kid) {
   const coins = Math.max(0, totalCoins(state, kid, t) - (kid.spent || 0));
   const gems = Math.max(0, totalGems(state, kid, t) - (kid.gemsSpent || 0));
   const ex = exerciseInfo(kid);
-  return { ...info, level: lv.level, into: lv.into, piano: piano.streak, pianoBest: piano.best, pianoPerWeek: piano.perWeek, owned: ownedFor(kid), coins, gems, ex };
+  return { ...info, level: lv.level, into: lv.into, piano: piano.streak, pianoBest: piano.best, pianoTotal: piano.total, pianoPerWeek: piano.perWeek, owned: ownedFor(kid), coins, gems, ex };
 }
 
 /**
@@ -1345,7 +1345,7 @@ function villageView(kid, s, entry, mood) {
     home,
     planned,
     chest: { html: chestSvg(c.tier.id, Boolean(c.opened), 1), ready: c.ready, opened: Boolean(c.opened) },
-    music: { tier, left: tier ? 0 : daysToMusicHouse(prog) },
+    music: { tier, left: tier ? 0 : daysToMusicHouse(prog), need: daysForMusicHouse(prog) },
     little: playsLittle(kid) ? { stars: jarStars(state, kid, today()) } : null,
     garden: { thirsty: gardenThirsty(kid) },
     bloom: bloomData(gardenKids(), today()),
@@ -2336,7 +2336,7 @@ function viewWardrobe() {
           ${sportTab ? `<p class="gem-line">💎 <b>${prog.gems}</b> gems to spend</p>
           <p class="muted">💪 <b>${esc(weeksLabel(prog.ex.weeks))}</b> (best ${prog.ex.best})</p>
           ${exWeekHtml(prog.ex)}` : `<p class="coin-line">🪙 <b>${prog.coins}</b> coins to spend</p>
-          ${nextItem ? `<p class="muted">Next streak prize: <b>${esc(nextItem.name)}</b> at ${esc(needLabel(nextItem))}</p>` : ''}`}
+          ${nextItem ? `<p class="muted">Next ${nextItem.need.pianoWeeks ? 'piano' : 'streak prize'}: <b>${esc(nextItem.name)}</b> at ${esc(needLabel(nextItem, prog))}</p>` : ''}`}
         </div>
       </div>
       ${shopTabs()}
@@ -2360,14 +2360,14 @@ function viewWardrobe() {
             ${item.home ? `<span class="spot-tag">${spotById(item.spot).icon} ${esc(spotById(item.spot).name)}</span>` : ''}
             <span class="item-art">${item.home ? `<img class="home-thumb" src="${homeThumb(item.id)}" alt="">` : item.noHold ? `<img class="home-thumb" src="${boatThumb()}" alt="">` : buddySvg(preview, 'happy', { background: item.slot === 'background' })}</span>
             <span class="item-name">${esc(item.name)}${fresh.has(item.id) ? ' <span class="badge">new</span>' : ''}</span>
-            <small>${open ? wearing : needs ? '🔒 Buy a fishing rod first' : soon ? (releaseDay(item) ? `🔒 Coming ${esc(releaseLabel(releaseDay(item)))}` : '🔒 Coming soon') : shut ? '🔒 Opens with your music house' : price || `🔒 ${esc(needLabel(item))}`}</small>
-            ${!open && item.need?.pianoWeeks ? `<small class="piano-need">${Math.min(prog.pianoBest, pianoDaysNeeded(item, prog))} of ${pianoDaysNeeded(item, prog)} piano days</small>` : ''}
+            <small>${open ? wearing : needs ? '🔒 Buy a fishing rod first' : soon ? (releaseDay(item) ? `🔒 Coming ${esc(releaseLabel(releaseDay(item)))}` : '🔒 Coming soon') : shut ? '🔒 Opens with your music house' : price || `🔒 ${esc(needLabel(item, prog))}`}</small>
+            ${!open && item.need?.pianoWeeks ? `<small class="piano-need">${Math.min(pianoDaysDone(prog), pianoDaysNeeded(item, prog))} of ${pianoDaysNeeded(item, prog)} piano days</small>` : ''}
           </button>`;
   }).join('')}
       </div>
       ${ui.slot === 'garden' ? gardenShop(kid, prog) : ''}
       ${sportTab ? movesList(kid, prog) : ''}
-      ${ui.slot === 'music' ? `<p class="muted small">Do piano every time it's on your list to grow your piano streak (a day off from piano doesn't break it). Your best piano streak is ${prog.pianoBest} days.</p>` : ''}
+      ${ui.slot === 'music' ? `<p class="muted small">Every piano day you finish counts toward the next piano, in a row or not. You have done ${pianoDaysDone(prog)} piano ${pianoDaysDone(prog) === 1 ? 'day' : 'days'} so far.</p>` : ''}
       ${sportTab ? `<p class="muted small">Only exercise earns 💎 gems, and only gems buy sports gear. Gear works with every buddy. Exercise on 4 days in a week (Monday to Sunday) for a ⭐ strong week. 3 days keeps your strong weeks safe 🛡️ but doesn't add one, and fewer takes one away. 1, 3 and 6 strong weeks unlock new moves for each piece of gear you own, and moves stay yours even if your count goes down. Tap your buddy to see a move. Visiting buddies with a fishing rod go fishing! Better rods see and cast farther, and a fishing boat takes you out to deep water. The farther out you fish, the bigger the fish. Visiting buddies with a sled go sledding down your map's treasure hill: every hill hides its own real treasures for your finds book. Better sleds see farther, pull finds in, and the super sled can jump twice. A camera takes you on the photo train to snap wild animals for your critter album. Better cameras focus faster, hold more film and zoom in on far-off animals. Visiting buddies with a bike do trick jumps: every new trick you land is a card for your trick book, a good bike has pegs for grinding rails, and a super bike can boost in mid-air. Visiting buddies with a shovel go on a 90-second dino dig: dig by cliffs, creeks and rocks for real dinosaur bones and treasures for your dig book, and show off a finished skeleton and a treasure in your house. Better shovels walk faster, see more of the dig site and find more.</p>` : ''}
       ${ui.slot === 'home' ? '<p class="muted small">Every task you finish earns coins to spend on furniture. Furniture goes in your buddy\'s house, and every buddy you have can use it. Each spot holds one thing at a time: tap something you own to put it in, or tap it again to take it out. Walk your buddy in the front door of your house in the village to see it!</p>' : ''}
       ${holidayTab ? '<p class="muted small">🎄 December only! Holiday outfits are in the shop until 31 December, then they pack away until next December. Anything you buy stays yours forever, and you can wear it all year. Hats, scarves and mittens belong to the buddy wearing them, so a new buddy needs its own.</p>' : ''}
@@ -3558,12 +3558,12 @@ const actions = {
       return;
     }
     if (item.slot === 'background' && isUnlocked(item, prog)) kid.homeMap = item.id;
-    if (!isUnlocked(item, prog) && needsMusicHouse(item) && !musicTier(prog)) { sounds.error(); toast('🔒 This opens with your music house. Keep up your piano streak to earn your first piano!'); return; }
+    if (!isUnlocked(item, prog) && needsMusicHouse(item) && !musicTier(prog)) { sounds.error(); toast('🔒 This opens with your music house. Keep doing your piano days to earn your first piano!'); return; }
     if (!isUnlocked(item, prog) && comingSoon(item)) { sounds.error(); toast(releaseDay(item) ? `🔒 ${item.name} comes to the shop on ${releaseLabel(releaseDay(item))}!` : `🔒 ${item.name} is coming soon. Its song is still being written!`); return; }
     if (!isUnlocked(item, prog) && !inSeason(item, today())) { sounds.error(); toast(`🎄 ${item.name} is back in the shop next December!`); return; }
     if (!isUnlocked(item, prog) && needsGear(item, prog.owned)) { sounds.error(); toast(`🔒 The ${lower(item.name)} goes on sale once you have a fishing rod. Buy a rod first! 🎣`); return; }
     if (!isUnlocked(item, prog) && (item.price || item.gems)) { buyItem(kid, item, prog); return; }
-    if (!isUnlocked(item, prog)) { sounds.error(); toast(`Win it with a ${needLabel(item)}`); return; }
+    if (!isUnlocked(item, prog)) { sounds.error(); toast(`Win it with ${item.need?.pianoWeeks ? '' : 'a '}${needLabel(item, prog)}`); return; }
     if (item.home) {
       // furniture: put it in its spot in the house (tap again to take it out)
       const was = isPlaced(kid, item);

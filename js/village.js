@@ -393,8 +393,8 @@ export function labelSpot(label, avoid, L, { w: width = 0, win = null } = {}) {
  *   landmark: { html, name, w, h } or null: a finished treasure map's landmark,
  *   home: { left, icon, task, step, now } or null: chores still waiting inside the kid's house (bed,
  *     teeth, floor), which villagers don't give out; now: the plan's next step is one of them,
- *   music: { tier, left }: the music house's look (0 while it is locked) and piano days still
- *     to go before it opens,
+ *   music: { tier, left, need }: the music house's look (0 while it is locked), piano days still
+ *     to go before it opens, and the piano days (in total, not in a row) it needs,
  *   little: { stars } or null: the bakery's door for a kid who plays the little games (little.js),
  *     and the stars in their jar,
  *   garden: { thirsty }: how many plants in the garden are waiting for water (on its sign),
@@ -421,7 +421,7 @@ export function villageHtml(v) {
     areas: greenAreas(v.visit, L), spots: visitorSpots(v.visit, L), landmark: lm,
     home: v.home || null,
     coach: v.coach ? { line: v.coach.line || '' } : null,
-    music: { tier: v.music?.tier || 0, left: v.music?.left || 0 },
+    music: { tier: v.music?.tier || 0, left: v.music?.left || 0, need: v.music?.need || 10 },
     // villager photo requests (photoreq.js): kind -> what they ask
     asks: v.asks || {},
     little: v.little || null,
@@ -1229,7 +1229,7 @@ function mount(section, handlers) {
   // the music hall is locked until the first piano: the frog who looks after it says how far off it is
   const sayMusic = () => {
     const n = data.music.left;
-    const text = `Ribbit! This is the music house, ${data.name}. It opens when you earn your first piano with a 2-week piano streak.${n ? ` Just ${n} more piano ${n === 1 ? 'day' : 'days'} in a row!` : ''} Keep practicing!`;
+    const text = `Ribbit! This is the music house, ${data.name}. It opens when you earn your first piano with ${data.music.need} piano days. They don't have to be in a row!${n ? ` Just ${n} more piano ${n === 1 ? 'day' : 'days'} to go!` : ''} Keep practicing!`;
     open(card(villagerName('frog'), text, '', '<button class="btn" data-v="bye">OK!</button>'), 'frog', false, 'music', text);
   };
   dialog.addEventListener('click', (e) => {

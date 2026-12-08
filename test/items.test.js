@@ -44,6 +44,11 @@ test('piano items need weeks of piano days in a row', () => {
   assert.equal(isUnlocked(keys, { best: 0, level: 1, pianoBest: 10, pianoPerWeek: 5 }), true);
   assert.equal(isUnlocked(rock, { best: 99, level: 99, pianoBest: 29, pianoPerWeek: 5 }), false);
   assert.equal(isUnlocked(rock, { best: 0, level: 1, pianoBest: 18, pianoPerWeek: 3 }), true);
+  // total piano days count, in a row or not
+  assert.equal(isUnlocked(keys, { best: 0, level: 1, pianoBest: 3, pianoTotal: 10, pianoPerWeek: 5 }), true);
+  assert.equal(isUnlocked(keys, { best: 0, level: 1, pianoBest: 3, pianoTotal: 9, pianoPerWeek: 5 }), false);
+  assert.equal(needLabel(keys, { pianoPerWeek: 5 }), '10 piano days');
+  assert.equal(needLabel(rock, { pianoPerWeek: 3 }), '18 piano days');
 });
 
 test('color versions are cheap shop items, listed after the item they recolor', async () => {
