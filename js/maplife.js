@@ -86,7 +86,7 @@ const CRAB_BODY = [
   'd..d.....d..d',
 ];
 const CRAB_CLAWS_SHUT = ['.l.........l.', 'lrr..e.e..rrl'];
-const CRAB = [CRAB_BODY, swap(CRAB_BODY, 6, ['d..ooooooo..d', '.d.d.....d.d.'])].map((b) => [sprite(b, false), sprite(swap(b, 0, CRAB_CLAWS_SHUT), false)]);
+export const CRAB = [CRAB_BODY, swap(CRAB_BODY, 6, ['d..ooooooo..d', '.d.d.....d.d.'])].map((b) => [sprite(b, false), sprite(swap(b, 0, CRAB_CLAWS_SHUT), false)]);
 export const TIKI = sprite(TIKI_BODY);
 
 // The family party (mapParty): for a few seconds every critter bounces and sways
