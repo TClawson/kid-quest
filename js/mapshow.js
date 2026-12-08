@@ -842,6 +842,23 @@ export const COYOTE_HOWL = outlined([
   'KMMMMLLMCM...',
   '.DDDMDDMDD...',
 ]);
+// resting between howls: sitting on its haunches, head level, ears up (as on the arch, archart.js)
+export const COYOTE_SIT = outlined([
+  '.......D.D...',
+  '.......HDHD..',
+  '.......HHHHH.',
+  '......HHHEHHN',
+  '......LHHCCC.',
+  '.....LLHCC...',
+  '.....LLLCC...',
+  '....MLLLCC...',
+  '...MMLLLCC...',
+  '..MMMLLLCC...',
+  '.MMMMLLMCC...',
+  'MMMMMMLLMCM..',
+  'KMMMMMMMMMCM.',
+  '.DDDMMDDDMDD.',
+]);
 export const COYOTE_PAL = { D: '#5a4436', M: '#8a6a4e', L: '#b08a62', H: '#d2ac7c', C: '#f4e2bc', E: '#1a1010', N: '#1a1010', O: '#5a2a30', K: '#2e2224' };
 // the coyotes of the show: [when it pops up, where across the view (0..1), how far down (0..1), facing left]
 const WEST_COYOTES = [[2.4, 0.16, 0.78, false], [3.0, 0.8, 0.7, true], [3.5, 0.5, 0.86, false], [5.9, 0.3, 0.62, true], [6.2, 0.68, 0.9, false]];

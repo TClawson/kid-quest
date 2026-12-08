@@ -12,9 +12,11 @@
 
 import { dateKey } from './logic.js';
 import { LIGHTHOUSE, LAMP_AT } from './lighthouseart.js';
-import { COYOTE_HOWL, COYOTE_PAL } from './mapshow.js';
-import { whaleFrames } from './showart.js';
+import { COYOTE_HOWL, COYOTE_SIT, COYOTE_PAL } from './mapshow.js';
+import { whaleFrames, paintWorm } from './showart.js';
 import { kingFrames } from './castlelife.js';
+import { sprite as inked, CRAB, draw as drawRows } from './maplife.js';
+import { nightColor, nightSprite } from './nightfx.js';
 
 const FPS = 15;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -273,44 +275,90 @@ export const LINGER = {
 
 // ---------- the other maps ----------
 
-/** A pixel picture (rows of letters, '.' is empty) in a palette, one map pixel each. */
-function sprite(ctx, rows, x0, y0, pal, flip = false, a = 1, s = 1) {
-  const x = Math.round(x0); const y = Math.round(y0);
+/**
+ * A pixel picture in the maps' own way (maplife.js): rows of letters, one map pixel each, the shape
+ * wrapped in the game's ink (K), dancing at the family party. At night its colours go through the
+ * map's night (nightfx.js), as the villagers and critters do, unless it is a light (lit).
+ */
+function critter(ctx, env, rows, x, y, pal, flip = false, a = 1, lit = false) {
+  if (a <= 0.01) return;
   if (a < 1) ctx.globalAlpha = a;
-  rows.forEach((r, yy) => {
-    for (let i = 0; i < r.length; i += 1) {
-      const c = pal[r[i]];
-      if (!c) continue;
-      ctx.fillStyle = c;
-      ctx.fillRect(x + (flip ? r.length - 1 - i : i) * s, y + yy * s, s, s);
-    }
-  });
+  drawRows(ctx, x, y, rows, env.night && !lit ? nightPal(pal, env.theme) : pal, flip, false);
   if (a < 1) ctx.globalAlpha = 1;
 }
-/** A soft glow round a spot: three nested squares of light. */
-function glow(ctx, x, y, rgb, a, r = 3) {
-  for (const [k, al] of [[r, 0.12], [r * 0.6, 0.22], [r * 0.3, 0.4]]) {
-    const s = Math.max(1, Math.round(k));
-    ctx.fillStyle = `rgba(${rgb}, ${(al * a).toFixed(3)})`;
-    ctx.fillRect(Math.round(x) - s, Math.round(y) - s, s * 2 + 1, s * 2 + 1);
+const nightPals = new WeakMap();
+function nightPal(pal, mapId) {
+  let p = nightPals.get(pal);
+  if (!p) { p = Object.fromEntries(Object.entries(pal).map(([k, c]) => [k, nightColor(c, mapId)])); nightPals.set(pal, p); }
+  return p;
+}
+/** A picture (a canvas) as it looks at night on this map, or as it is by day. */
+const byNight = (env, pic) => (env.night ? nightSprite(pic, env.theme) : pic);
+
+// a 4 x 4 ordered dither, for pools of light that fade out in pixels the way the night's lamps do
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+const pools = new Map();
+/** A round pool of light, r round, dithered out to its edge (a picture, kept). */
+function poolPic(rgb, r) {
+  const key = `${rgb}|${r}`;
+  if (pools.has(key)) return pools.get(key);
+  const n = r * 2 + 1;
+  const c = document.createElement('canvas'); c.width = n; c.height = n;
+  const g = c.getContext('2d');
+  for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1) {
+    const d = Math.hypot(x - r, y - r) / (r + 0.5);
+    if (d >= 1) continue;
+    const k = 1 - d;
+    // a soft core, then a dithered ring that thins out
+    const a = k > 0.55 ? 0.5 : k > 0.3 ? 0.32 : k * 2.2 > BAYER[(y % 4) * 4 + (x % 4)] ? 0.22 : 0;
+    if (!a) continue;
+    g.fillStyle = `rgba(${rgb}, ${a})`;
+    g.fillRect(x, y, 1, 1);
   }
+  pools.set(key, c);
+  return c;
+}
+/** A soft round pool of light round a spot. */
+function glow(ctx, x, y, rgb, a, r = 3) {
+  if (a <= 0.01) return;
+  const R = Math.max(2, Math.round(r));
+  ctx.globalAlpha = clamp01(a);
+  ctx.drawImage(poolPic(rgb, R), Math.round(x) - R, Math.round(y) - R);
+  ctx.globalAlpha = 1;
 }
 const inView = (v, x, y, m = 12) => x > v.left - m && x < v.right + m && y > v.top - m && y < v.bottom + m;
 
-/** Spots of the map's land that pass test(r, g, b) (sampled every few pixels), for things to stand on. */
-function landSpots(env, test, step = 6) {
-  const { W, H, land } = env;
+/**
+ * Spots of the map's land that pass test(r, g, b) (sampled every few pixels), for things to stand
+ * on, off the houses and props. Read from the land as it is by day, so they are the same spots by
+ * night (the night's land has other colours).
+ */
+function landSpots(env, test, step = 6, pad = 6) {
+  const { W, H, L } = env;
   let px = null;
-  try { px = land?.getContext('2d').getImageData(0, 0, W, H).data; } catch { px = null; }
+  try { px = env.dayLand?.getContext('2d').getImageData(0, 0, W, H).data; } catch { px = null; }
   const out = [];
   if (!px) return out;
   for (let y = 8; y < H - 8; y += step) for (let x = 8; x < W - 8; x += step) {
     const i = (y * W + x) * 4;
+    if (L?.blocked?.(x, y, pad)) continue;
+    if (env.blocks?.some(([bx, by, bw, bh]) => x > bx - pad && x < bx + bw + pad && y > by - pad && y < by + bh + pad)) continue; // December's tree and lanterns
     if (test(px[i], px[i + 1], px[i + 2])) out.push({ x, y });
   }
   return out;
 }
 const pickOf = (list) => list[Math.floor(Math.random() * list.length)];
+/** Halfway between two #rrggbb colours. */
+const mixHex = (a, b) => `#${[1, 3, 5].map((i) => Math.round((parseInt(a.slice(i, i + 2), 16) + parseInt(b.slice(i, i + 2), 16)) / 2).toString(16).padStart(2, '0')).join('')}`;
+const weedCol = (env, c) => (env.night ? nightColor(c, env.theme) : c);
+/** A spot of the list, taken out of it with its near neighbours (closer than gap), so the next one is elsewhere. */
+function apart(list, gap) {
+  if (!list.length) return null;
+  const p = pickOf(list);
+  const left = list.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) >= gap);
+  if (left.length) { list.length = 0; list.push(...left); }
+  return p;
+}
 
 /** A little particle list: dots that move, fall and fade. */
 function parts() {
@@ -339,15 +387,51 @@ function trail(st, env, t, gap) {
   return st.steps;
 }
 
-// the little pictures
-const GHOST_CRAB = ['.e.e.', 'cCCCc', 'c.C.c'];
-const BABY_OCTO = ['..PPP..', '.PPPPP.', '.KPPPK.', '.pPPPp.', 'P.P.P.P', '.P.P.P.'];
-const BABY_OCTO_ARMS = ['.P.P.P.', 'P.P.P.P'];
-const WORM_HEAD = ['..a.a..', '..a.a..', '.LLLLL.', 'LLELELL', 'LLLpLLL', '.LLLLL.'];
-const EGG = ['.oo.', 'oyyo', 'oyyo', 'ooro', '.rr.'];
-const CHICK = ['.oo.', 'oeoo', 'ooob', '.y..'];
-const FROG = ['.e.e.', 'GGGGG', 'GgGgG', 'G...G'];
-const STARFISH = ['.y.', 'yyy', '.y.'];
+// the little pictures, in the maps' own way: one map pixel each, inked, lit from the top left
+// (maplife.js sprite() wraps each in its outline)
+// a ghost crab: the beach's own crab (maplife.js) in pale glowing greens
+const GHOST_PAL = { l: '#f0fffa', r: '#a8f5dc', d: '#62cdb0', o: '#3a9a84', e: '#ffffff', p: '#2a1838' };
+// a baby octopus, front on: l light, g body, d shade, W eye white, k pupil, p cheek; arms in two waves
+const BABY_OCTO = [
+  inked(['..lll..', '.llggg.', 'lgggggd', 'gWkgWkd', 'gpgggpd', '.gdgdg.', 'g.g.g.g', 'd.d.d.d']),
+  inked(['..lll..', '.llggg.', 'lgggggd', 'gWkgWkd', 'gpgggpd', '.gdgdg.', '.g.g.g.', 'd.d.d.d']),
+];
+const BABY_OCTO_BLINK = inked(['..lll..', '.llggg.', 'lgggggd', 'gkkgkkd', 'gpgggpd', '.gdgdg.', 'g.g.g.g', 'd.d.d.d']);
+const OCTO_PALS = [['#ffd0e4', '#f783ac', '#c2255c'], ['#e5dbff', '#b197fc', '#7048e8'], ['#c3fae8', '#63e6be', '#0ca678']].map(([l, g, d]) => ({ l, g, d, W: '#ffffff', k: '#1a1030', p: '#ff8fab' }));
+// a phoenix egg: Y shine, y gold, o orange, r red
+const EGG = inked(['.yy.', 'yYyo', 'yyoo', 'yorr', 'oorr', '.rr.']);
+const EGG_PAL = { Y: '#fffbe0', y: '#ffe066', o: '#ff922b', r: '#e03131' };
+// the phoenix chick, facing right: f its flame crest, y gold, Y shine, o orange, r red wing tip, k eye, B b beak and feet
+const CHICK = [
+  inked(['...f...', '..ff...', '.yyyy..', 'yYyyky.', 'yyyyyBb', 'oyyyyy.', 'roooyo.', '.rooo..', '..b.b..']),
+  inked(['...f...', '..ff...', '.yyyy..', 'yYyyky.', 'yyyyyBb', 'oyyyyy.', 'rroooo.', '.rooo..', '.b...b.']),
+];
+const CHICK_PAL = { f: '#ff6b2b', y: '#ffd43b', Y: '#fff3bf', o: '#ff922b', k: '#2a1010', B: '#ffa94d', b: '#d9480f', r: '#e03131' };
+// a red-eyed tree frog, front on: l light, g green, d shade, b belly, R red eyes, k pupils, o orange
+// toes; croaking, its throat puffs out (y, Y)
+const FROG = inked(['.RR...RR.', 'RkR...RkR', 'lllgggggg', 'lggggggdd', 'gbbbbbbgd', 'ogbbbbbgo', 'o.o...o.o']);
+const FROG_CROAK = inked(['.RR...RR.', 'RkR...RkR', 'lllgggggg', 'lggggggdd', 'gbyyyyygd', 'ogyYYYygo', 'o.yyyyy.o']);
+const FROG_PAL = { l: '#8ce99a', g: '#40c057', d: '#2b8a3e', b: '#e9fac8', R: '#f03e3e', k: '#1a1010', o: '#ff922b', y: '#fff3bf', Y: '#ffffff' };
+const STARFISH = inked(['..y..', 'yyyyy', '.yYy.', '.y.y.']);
+const STAR_PAL = { y: '#ffe066', Y: '#fff9db' };
+const STAR_TWINKLE = { y: '#fff3bf', Y: '#ffffff' };
+// the moon worm's head, as the show and the cave paint it (showart.js paintWorm): four pictures, its
+// antennae swaying; the head's middle at (WORM.x, WORM.y)
+const WORM = { w: 34, h: 30, x: 17, y: 19 };
+let wormHeads = null;
+function wormHead(i) {
+  if (!wormHeads) {
+    wormHeads = [0, 1, 2, 3].map((k) => {
+      const c = document.createElement('canvas'); c.width = WORM.w; c.height = WORM.h;
+      paintWorm(c.getContext('2d'), [], WORM.x, WORM.y, (k / 4) * ((Math.PI * 2) / 8));
+      return c;
+    });
+  }
+  return wormHeads[i % 4];
+}
+// the dust it pushes up as it tunnels, in the moon's own greys: a light top and a shadow under
+const MOUND = inked(['.lll.', 'lllmm', 'mmmmd'], false);
+const MOUND_PAL = { l: '#d6d4e4', m: '#a9a7bc', d: '#7c7a96' };
 
 Object.assign(LINGER, {
   // The ghost ship wreck: glowing ghost crabs scuttle round it, will-o'-wisps float over it, and the
@@ -382,16 +466,16 @@ Object.assign(LINGER, {
       for (const c of st.crabs) {
         const x = c.x + Math.sin(t * c.sp + c.ph) * c.r; const y = c.y + Math.sin(t * 0.2 + c.ph) * 2;
         if (!inView(v, x, y)) continue;
-        glow(ctx, x + 5, y + 3, '150, 255, 210', on * 0.8, 8);
-        const step = Math.floor(t * 6 + c.i) % 2;
-        sprite(ctx, step ? GHOST_CRAB : [GHOST_CRAB[0], GHOST_CRAB[1], '.c.c.'], x, y, { e: '#ffffff', c: '#9ff5d6', C: '#c8fff0' }, false, on * 0.85, 2);
+        glow(ctx, x + 6, y + 4, '150, 255, 210', on * 0.7, 9);
+        const legs = Math.floor(t * 6 + c.i) % 2; const snap = Math.floor(t * 1.5 + c.i * 0.7) % 4 === 0 ? 1 : 0;
+        critter(ctx, env, CRAB[legs][snap], x, y, GHOST_PAL, false, on * 0.9, true);
       }
       for (const w of st.wisps) {
         const a = w.a + t * w.sp;
         const x = st.cx + Math.cos(a) * w.r; const y = st.cy - w.h + Math.sin(a * 1.7) * 6;
         if (!inView(v, x, y)) continue;
         const flick = 0.75 + 0.25 * Math.sin(t * 7 + w.r);
-        glow(ctx, x, y, '120, 255, 170', on * flick, 8);
+        glow(ctx, x, y, '120, 255, 170', on * flick, 7);
         ctx.fillStyle = `rgba(235, 255, 240, ${(on * flick).toFixed(3)})`;
         ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 3);
       }
@@ -412,7 +496,6 @@ Object.assign(LINGER, {
     high(ctx, t, env, st) {
       const v = env.view(); const on = env.fade * ease((t - 7) / 2);
       if (on <= 0.01) return;
-      const PAL = [{ P: '#f783ac', W: '#ffffff' }, { P: '#b197fc', W: '#ffffff' }, { P: '#63e6be', W: '#ffffff' }];
       const GL = ['247, 131, 172', '177, 151, 252', '99, 230, 190'];
       for (const o of st.octos) {
         // hidden 2 s, peeks 2 s, up and waving 4 s, ducks 1 s, then off somewhere else
@@ -421,12 +504,12 @@ Object.assign(LINGER, {
         if (k < 0.05 && st.spots.length) Object.assign(o, pickOf(st.spots));
         if (k < 2 || !inView(v, o.x, o.y)) continue;
         k -= 2;
-        const pal = { ...PAL[o.hue], K: '#2a1838', p: '#ffd0e4' };
-        const rows = k < 2 ? BABY_OCTO.slice(0, 3) : k < 6 ? [...BABY_OCTO.slice(0, 4), Math.floor(t * 4) % 2 ? BABY_OCTO[4] : BABY_OCTO_ARMS[0], Math.floor(t * 4) % 2 ? BABY_OCTO[5] : BABY_OCTO_ARMS[1]] : BABY_OCTO.slice(0, 2);
+        // peeking: only its head over the sand; up: all of it, arms waving; ducking: the top of its head
         const blink = Math.floor(t * 3 + o.hue) % 9 === 0;
-        const r2 = rows.map((r) => (blink ? r.replace(/K/g, 'P') : r));
-        glow(ctx, o.x + 7, o.y + 6, GL[o.hue], on * 0.9, 10);
-        sprite(ctx, r2, o.x, o.y + (6 - rows.length) * 2, pal, false, on, 2);
+        const full = blink ? BABY_OCTO_BLINK : BABY_OCTO[Math.floor(t * 4) % 2];
+        const rows = k < 2 ? full.slice(0, 6) : k < 6 ? full : full.slice(0, 3);
+        glow(ctx, o.x + 4, o.y + 6, GL[o.hue], on * 0.8, 8);
+        critter(ctx, env, rows, o.x, o.y + full.length - rows.length, OCTO_PALS[o.hue], false, on, true);
       }
       // bubbles from the wreck
       if (t - st.last > 0.2) {
@@ -441,7 +524,7 @@ Object.assign(LINGER, {
   // a different crater each time
   'bg-space': {
     init(env) {
-      const spots = landSpots(env, (r, g, b) => Math.abs(r - g) < 18 && b >= g - 4 && b - r < 60 && r + g + b > 330 && r + g + b < 620, 8);
+      const spots = landSpots(env, (r, g, b) => Math.abs(r - g) < 18 && b >= g - 4 && b - r < 60 && r + g + b > 330 && r + g + b < 620, 8, 14);
       const lm = env.lm || { x: env.W / 2, y: env.H / 2, w: 40, h: 30 };
       return { spots, from: { x: lm.x + lm.w * 0.3, y: lm.y + lm.h }, to: null, start: 9, dust: parts() };
     },
@@ -456,23 +539,27 @@ Object.assign(LINGER, {
       const k = t - st.start;
       if (k < 0) return;
       const u = Math.min(1, k / 7);
-      const hx = st.from.x + (st.to.x - st.from.x) * u + Math.sin(u * 9) * 6 * (1 - u) * u * 4;
-      const hy = st.from.y + (st.to.y - st.from.y) * u + Math.cos(u * 7) * 4 * (1 - u) * u * 4;
-      st.head = { x: hx, y: hy, up: k >= 7 };
+      const at = (w) => ({
+        x: st.from.x + (st.to.x - st.from.x) * w + Math.sin(w * 9) * 6 * (1 - w) * w * 4,
+        y: st.from.y + (st.to.y - st.from.y) * w + Math.cos(w * 7) * 4 * (1 - w) * w * 4,
+      });
+      const hd = at(u);
+      st.head = { x: hd.x, y: hd.y, up: k >= 7 };
       if (u < 1) {
-        // the ridge of dust it pushes up, highest at its head
-        for (let i = 0; i < 40; i += 1) {
-          const w = Math.max(0, u - i * 0.012);
-          const x = st.from.x + (st.to.x - st.from.x) * w + Math.sin(w * 9) * 6 * (1 - w) * w * 4;
-          const y = st.from.y + (st.to.y - st.from.y) * w + Math.cos(w * 7) * 4 * (1 - w) * w * 4;
-          const a = on * (1 - i / 40);
-          const wd = i < 4 ? 7 : 5;
-          ctx.fillStyle = `rgba(240, 238, 250, ${(0.85 * a).toFixed(3)})`;
-          ctx.fillRect(Math.round(x) - (wd >> 1), Math.round(y) - 2, wd, 2);
-          ctx.fillStyle = `rgba(60, 60, 92, ${(0.5 * a).toFixed(3)})`;
-          ctx.fillRect(Math.round(x) - (wd >> 1), Math.round(y), wd, 2);
+        // a bending row of little dust mounds behind it, the newest highest, settling as it goes
+        const pal = env.night ? nightPal(MOUND_PAL, env.theme) : MOUND_PAL;
+        const len = Math.hypot(st.to.x - st.from.x, st.to.y - st.from.y) || 1;
+        const gap = 3.5 / len; // a mound every few map pixels, one running into the next
+        for (let w = u, i = 0; w > 0 && i < 44; w -= gap, i += 1) {
+          const p = at(w);
+          if (env.L?.blocked?.(p.x, p.y, 0)) continue; // not over the houses
+          const a = on * (1 - i / 44);
+          const rows = i < 4 ? MOUND : MOUND.slice(1);
+          ctx.globalAlpha = a;
+          drawRows(ctx, p.x - 2, p.y - rows.length + 1, rows, pal, false, false);
+          ctx.globalAlpha = 1;
         }
-        if (Math.random() < 0.5) st.dust.add({ x: hx + rand(-2, 2), y: hy - 1, vx: rand(-0.4, 0.4), vy: rand(-0.6, -0.2), g: 0.05, max: 10, c: '230, 228, 240' });
+        if (Math.random() < 0.5) st.dust.add({ x: hd.x + rand(-2, 2), y: hd.y - 2, vx: rand(-0.4, 0.4), vy: rand(-0.6, -0.2), g: 0.05, max: 10, c: env.night ? '150, 150, 190' : '214, 212, 228' });
       }
       st.dust.run(ctx, on);
       if (k > 10) { st.from = st.to; st.to = null; st.start = t + rand(2, 5); }
@@ -483,12 +570,17 @@ Object.assign(LINGER, {
       const k = t - st.start - 7; // 0 .. 3
       const rise = Math.min(1, k * 3) - Math.max(0, (k - 2.6) * 3);
       if (rise <= 0) return;
-      const rows = WORM_HEAD.slice(0, Math.max(2, Math.round(WORM_HEAD.length * rise)));
-      const look = Math.floor(k * 2) % 2;
-      const pal = { a: '#f783ac', L: '#e5dbff', E: '#2a1838', p: '#f783ac' };
-      sprite(ctx, look ? rows : rows.map((r) => r.replace('LELEL', 'ELELL')), h.x - 7, h.y - rows.length * 2, pal, false, env.fade, 2);
-      ctx.fillStyle = `rgba(60, 60, 90, ${(0.5 * env.fade).toFixed(3)})`;
-      ctx.fillRect(Math.round(h.x) - 9, Math.round(h.y), 18, 2);
+      // the hole it comes up from, and its head over the rim (the part still under the dust hidden)
+      const hx = Math.round(h.x); const hy = Math.round(h.y);
+      const hole = env.night ? nightPal(MOUND_PAL, env.theme) : MOUND_PAL;
+      ctx.globalAlpha = env.fade;
+      ctx.fillStyle = '#2a1838'; ctx.fillRect(hx - 8, hy, 16, 2);
+      ctx.fillStyle = hole.d; ctx.fillRect(hx - 9, hy + 2, 18, 1); ctx.fillRect(hx - 10, hy, 1, 2); ctx.fillRect(hx + 8, hy, 1, 2);
+      ctx.fillStyle = hole.l; ctx.fillRect(hx - 9, hy - 1, 18, 1);
+      const pic = byNight(env, wormHead(Math.floor(t * 4)));
+      const show = Math.round((WORM.y + 7) * rise); // rows of it above the rim
+      if (show > 0) ctx.drawImage(pic, 0, 0, WORM.w, show, hx - WORM.x, hy - show, WORM.w, show); // the top of it first
+      ctx.globalAlpha = 1;
     },
   },
 
@@ -512,9 +604,9 @@ Object.assign(LINGER, {
       if (k > 0 && k < 1) {
         const D = kingFrames(1);
         const x = env.W + 10 - k * (env.W + D.w + 20);
-        const y = v.top + 18 + Math.sin(k * Math.PI * 3) * 8;
+        const y = v.top + 52 + Math.sin(k * Math.PI * 3) * 8; // under the top bar
         ctx.globalAlpha = on;
-        ctx.drawImage(D.fly[Math.floor(t * 6) % 3], Math.round(x), Math.round(y));
+        ctx.drawImage(byNight(env, D.fly[Math.floor(t * 6) % 3]), Math.round(x), Math.round(y));
         ctx.globalAlpha = 1;
         if (Math.random() < 0.4) st.glints.add({ x: x + D.w * 0.6, y: y + D.h * 0.6, vy: 0.4, vx: 0.3, max: 18, c: '255, 224, 102' });
       }
@@ -569,16 +661,18 @@ Object.assign(LINGER, {
       // the egg, glowing as it breathes
       const { x, y } = st.egg;
       const pulse = 0.6 + 0.4 * Math.sin(t * 2.2);
-      glow(ctx, x + 4, y + 5, '255, 160, 60', on * pulse, 10);
-      sprite(ctx, EGG, x, y, { o: '#ff922b', y: '#ffe066', r: '#e03131' }, false, on, 2);
+      glow(ctx, x + 3, y + 4, '255, 160, 60', on * pulse, 8);
+      critter(ctx, env, EGG, x, y, EGG_PAL, false, on, true);
       // the chick: out for 5 s every so often, hopping about the egg
       if (t > st.next + 5) st.next = t + rand(18, 32);
       const k = t - st.next;
       if (k > 0 && k < 5) {
         const hop = Math.abs(Math.sin(k * 5)) * 3;
-        const cx = x + 12 + Math.sin(k * 1.3) * 14;
-        sprite(ctx, CHICK, cx, y + 2 - hop, { o: '#ff922b', e: '#2a1010', b: '#ffd43b', y: '#e8590c' }, Math.cos(k * 1.3) < 0, on, 2);
-        if (Math.floor(k * 10) % 4 === 0) st.embers.add({ x: cx + 2, y: y + 1 - hop, vx: rand(-0.3, 0.3), vy: -0.5, max: 12, c: '255, 224, 102' });
+        const cx = x + 9 + (Math.sin(k * 1.3) + 1) * 7; // beside the egg, not over it
+        // a firebird: at night its crest and shine keep their ember, the rest takes the night
+        st.chickPal ||= env.night ? { ...nightPal(CHICK_PAL, env.theme), f: CHICK_PAL.f, Y: CHICK_PAL.Y, y: mixHex(CHICK_PAL.y, nightColor(CHICK_PAL.y, env.theme)) } : CHICK_PAL;
+        critter(ctx, env, CHICK[Math.floor(k * 6) % 2], cx, y - 3 - hop, st.chickPal, Math.cos(k * 1.3) < 0, on, true);
+        if (Math.floor(k * 10) % 4 === 0) st.embers.add({ x: cx + 4, y: y - 3 - hop, vx: rand(-0.3, 0.3), vy: -0.5, max: 12, c: '255, 224, 102' });
       }
     },
   },
@@ -591,11 +685,21 @@ Object.assign(LINGER, {
       if (on <= 0.01) return;
       const steps = trail(st, env, t, 1.5);
       const BOW = ['224, 49, 49', '255, 146, 43', '255, 212, 59', '81, 207, 102', '51, 154, 240', '92, 124, 250', '204, 93, 232'];
-      for (const s of steps) {
+      // each step lays the seven bands side by side across the way the buddy walks, so the trail is
+      // a ribbon of rainbow whichever way it goes
+      steps.forEach((s, j) => {
         const a = on * (1 - (t - s.t) / st.keep);
-        if (a <= 0) continue;
-        BOW.forEach((c, i) => { ctx.fillStyle = `rgba(${c}, ${(0.9 * a).toFixed(3)})`; ctx.fillRect(Math.round(s.x) - 3, Math.round(s.y) - 14 + i * 2, 6, 2); });
-      }
+        if (a <= 0) return;
+        const p = steps[Math.max(0, j - 1)]; const q = steps[Math.min(steps.length - 1, j + 1)];
+        let dx = q.x - p.x; let dy = q.y - p.y; const l = Math.hypot(dx, dy);
+        if (l < 0.5) { dx = 1; dy = 0; } else { dx /= l; dy /= l; }
+        const nx = -dy; const ny = dx; // across
+        BOW.forEach((c, i) => {
+          ctx.fillStyle = `rgba(${c}, ${(0.9 * a).toFixed(3)})`;
+          const o = (i - 3) * 2 * (nx < 0 || (nx === 0 && ny < 0) ? -1 : 1); // red always on the upper or left side
+          ctx.fillRect(Math.round(s.x + nx * o) - 1, Math.round(s.y - 7 + ny * o) - 1, 2, 2);
+        });
+      });
     },
     high(ctx, t, env, st) {
       const on = env.fade * ease((t - 6) / 2);
@@ -606,7 +710,7 @@ Object.assign(LINGER, {
     },
   },
 
-  // The star whale: its portal ring glows, it swims a slow loop over the map now and then, and little
+  // The star whale (its landmark already has its ring of planets): it swims a slow loop over the map now and then, and little
   // schools of starfish wander out
   'bg-galaxy': {
     tint: [20, 10, 50, 0.3],
@@ -616,20 +720,6 @@ Object.assign(LINGER, {
         lm, nextSwim: 14,
         schools: Array.from({ length: 4 }, () => ({ x: rand(0, env.W), y: rand(40, env.H - 40), vx: rand(0.15, 0.35) * (Math.random() < 0.5 ? -1 : 1), ph: rand(0, 6) })),
       };
-    },
-    low(ctx, t, env, st) {
-      const on = env.fade * ease((t - 7) / 2);
-      if (on <= 0.01) return;
-      // the portal: a ring of light under the whale that slowly breathes
-      const { lm } = st;
-      const cx = lm.x + lm.w / 2; const cy = lm.y + lm.h * 0.9; const rx = lm.w * 0.55; const ry = 7;
-      const p = 0.6 + 0.4 * Math.sin(t * 1.5);
-      for (let i = 0; i < 90; i += 1) {
-        const a = (i / 90) * Math.PI * 2 + t * 0.3;
-        const tw = (Math.sin(a * 5 + t * 3) + 1) / 2;
-        ctx.fillStyle = `rgba(${tw > 0.5 ? '200, 170, 255' : '120, 200, 255'}, ${(on * p * (0.35 + 0.5 * tw)).toFixed(3)})`;
-        ctx.fillRect(Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry), 1, 1);
-      }
     },
     high(ctx, t, env, st) {
       const on = env.fade * ease((t - 7) / 2);
@@ -641,8 +731,8 @@ Object.assign(LINGER, {
           const x = s.x - Math.sign(s.vx) * i * 10 + Math.sin(t + i) * 2; const y = s.y + Math.sin(t * 1.4 + i * 1.3 + s.ph) * 4 + (i % 2) * 7;
           if (!inView(v, x, y)) continue;
           const tw = Math.sin(t * 4 + i + s.ph) > 0.6;
-          glow(ctx, x + 3, y + 3, '255, 224, 102', on * 0.6, 5);
-          sprite(ctx, STARFISH, x, y, { y: tw ? '#ffffff' : '#ffe066' }, false, on, 2);
+          glow(ctx, x + 3, y + 3, '255, 224, 102', on * 0.5, 5);
+          critter(ctx, env, STARFISH, x, y, tw ? STAR_TWINKLE : STAR_PAL, false, on, true);
         }
       }
       // the whale's swim: 22 s across the map and back round
@@ -653,8 +743,12 @@ Object.assign(LINGER, {
         const x = -N.w + k * (env.W + N.w * 2);
         const y = Math.max(v.top + 10, Math.min(v.bottom - N.h - 10, v.top + (v.bottom - v.top) * 0.3 + Math.sin(k * Math.PI * 2) * 30));
         const sing = Math.sin(k * 20) > 0.85;
-        ctx.globalAlpha = on * Math.min(1, k * 8, (1 - k) * 8);
-        ctx.drawImage(sing ? N.sing : N.swim, Math.round(x + N.x0), Math.round(y + N.y0));
+        const a = on * Math.min(1, k * 8, (1 - k) * 8);
+        const pic = sing ? N.sing : N.swim;
+        // at night a little toned, as the big whale on its landmark is
+        ctx.globalAlpha = a;
+        ctx.drawImage(env.night ? nightSprite(pic, env.theme) : pic, Math.round(x + N.x0), Math.round(y + N.y0));
+        if (env.night) { ctx.globalAlpha = a * 0.45; ctx.drawImage(pic, Math.round(x + N.x0), Math.round(y + N.y0)); }
         ctx.globalAlpha = 1;
       }
     },
@@ -665,7 +759,8 @@ Object.assign(LINGER, {
     init(env) {
       const spots = landSpots(env, (r, g, b) => g > r + 25 && g > b + 15 && r + g + b < 520, 9);
       const lm = env.lm || { x: env.W / 2, y: env.H / 2, w: 40, h: 30 };
-      return { lm, drops: [], frogs: Array.from({ length: 8 }, (_, i) => ({ ...(pickOf(spots) || { x: rand(10, env.W - 10), y: rand(10, env.H - 10) }), ph: rand(0, 6), i })), spots };
+      const free = [...spots];
+      return { lm, drops: [], frogs: Array.from({ length: 8 }, (_, i) => ({ ...(apart(free, 30) || { x: rand(10, env.W - 10), y: rand(10, env.H - 10) }), ph: rand(0, 6), i })), spots };
     },
     low(ctx, t, env, st) {
       const on = env.fade * ease((t - 7) / 2);
@@ -673,11 +768,10 @@ Object.assign(LINGER, {
       const v = env.view();
       for (const f of st.frogs) {
         // now and then a frog hops to another leaf
-        if (Math.floor((t + f.ph * 5) / 14) !== f.hopAt) { f.hopAt = Math.floor((t + f.ph * 5) / 14); if (st.spots.length && t > 10) Object.assign(f, pickOf(st.spots)); }
+        if (Math.floor((t + f.ph * 5) / 14) !== f.hopAt) { f.hopAt = Math.floor((t + f.ph * 5) / 14); if (st.spots.length && t > 10) { const far = st.spots.filter((p) => st.frogs.every((o) => o === f || Math.hypot(o.x - p.x, o.y - p.y) > 24)); Object.assign(f, pickOf(far.length ? far : st.spots)); } }
         if (!inView(v, f.x, f.y)) continue;
-        const croak = Math.sin(t * 2 + f.ph * 3) > 0.9;
-        sprite(ctx, FROG, f.x, f.y, { e: '#1a1a1a', G: '#37b24d', g: '#8ce99a' }, false, on, 2);
-        if (croak) { ctx.fillStyle = `rgba(255, 240, 200, ${on.toFixed(3)})`; ctx.fillRect(Math.round(f.x) + 3, Math.round(f.y) + 8, 5, 3); }
+        const croak = Math.sin(t * 2 + f.ph * 3) > 0.9; // its throat puffs out
+        critter(ctx, env, croak ? FROG_CROAK : FROG, f.x - 5, f.y - 8, FROG_PAL, false, on);
       }
     },
     high(ctx, t, env, st) {
@@ -688,13 +782,14 @@ Object.assign(LINGER, {
       const { lm } = st;
       const cx = lm.x + lm.w / 2; const cy = lm.y + lm.h * 0.35; const R = lm.w * 0.62;
       const BOW = ['224, 49, 49', '255, 146, 43', '255, 212, 59', '81, 207, 102', '51, 154, 240', '132, 94, 247'];
+      const bowA = env.night ? 0.12 : 0.5; // a moonbow at night: faint
       BOW.forEach((c, i) => {
-        ctx.fillStyle = `rgba(${c}, ${(0.5 * on).toFixed(3)})`;
+        ctx.fillStyle = `rgba(${c}, ${(bowA * on).toFixed(3)})`;
         for (let a = Math.PI * 1.08; a < Math.PI * 1.92; a += 0.015) ctx.fillRect(Math.round(cx + Math.cos(a) * (R - i * 2)), Math.round(cy + Math.sin(a) * (R - i * 2) * 0.7), 2, 2);
       });
       // the drizzle: a few short streaks in view
       while (st.drops.length < 45) st.drops.push({ x: rand(v.left, v.right + 30), y: rand(v.top - 40, v.bottom), s: rand(2.5, 3.5) });
-      ctx.fillStyle = `rgba(190, 225, 255, ${(0.5 * on).toFixed(3)})`;
+      ctx.fillStyle = `rgba(190, 225, 255, ${((env.night ? 0.3 : 0.5) * on).toFixed(3)})`;
       for (const d of st.drops) {
         d.x -= d.s * 0.35; d.y += d.s;
         if (d.y > v.bottom || d.x < v.left - 4) { d.x = rand(v.left, v.right + 30); d.y = v.top - rand(0, 20); }
@@ -722,7 +817,7 @@ Object.assign(LINGER, {
       st.coyotes.forEach((c, i) => {
         if (!inView(v, c.x, c.y, 20)) return;
         const howling = turn === i;
-        sprite(ctx, howling ? COYOTE_HOWL : COYOTE_HOWL.map((r, j) => (j < 4 ? r.replace(/[NHCDO]/g, '.') : r)), c.x, c.y + (howling ? 0 : 2), COYOTE_PAL, c.flip, on);
+        critter(ctx, env, howling ? COYOTE_HOWL : COYOTE_SIT, c.x, c.y, COYOTE_PAL, c.flip, on);
         if (howling) {
           const k = (t % 2.5) / 2.5;
           ctx.fillStyle = `rgba(255, 246, 220, ${(on * (1 - k)).toFixed(3)})`;
@@ -737,9 +832,11 @@ Object.assign(LINGER, {
         const hop = Math.abs(Math.sin(w.x / 9)) * 5;
         for (let a = 0; a < 40; a += 1) {
           const q = a * 2.39996 + w.x / 3; const r = 1 + (a % 6);
-          ctx.fillStyle = a % 3 ? `rgba(176, 136, 80, ${on.toFixed(3)})` : `rgba(118, 84, 58, ${on.toFixed(3)})`;
+          ctx.globalAlpha = on;
+          ctx.fillStyle = a % 3 ? weedCol(env, '#b08850') : weedCol(env, '#76543a');
           ctx.fillRect(Math.round(w.x + Math.cos(q) * r), Math.round(w.y - hop - 6 + Math.sin(q) * r * 0.9), 1, 1);
         }
+        ctx.globalAlpha = 1;
         if (w.x > env.W + 12) { st.weed = null; st.nextWeed = t + rand(15, 30); }
       }
     },
@@ -776,7 +873,7 @@ export function mountLinger(world, opts) {
   const village = world.closest('.village');
   village?.classList.add('linger-on');
   const lctx = low.getContext('2d'); const hctx = high?.getContext('2d');
-  const env = { W, H, L: opts.L, lm: opts.lm, night: opts.night, land, view: opts.view, buddy: opts.buddy, fade: 1 };
+  const env = { W, H, L: opts.L, lm: opts.lm, night: opts.night, land, dayLand: opts.dayLand || land, blocks: opts.blocks || [], theme: opts.theme, view: opts.view, buddy: opts.buddy, fade: 1 };
   const st = def.init?.(env) || {};
   low.kq = { st, env }; // for tests and previews
   const reduce = Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);

@@ -1690,7 +1690,7 @@ function mount(section, handlers) {
   mountWeather(world, { season: se, mapId: L.id, W, H, z: 9500 });
   // what the landmark's show leaves behind (linger.js): on while the kid stays outside today
   let linger = null;
-  const lingerOpts = (since) => ({ theme: L.id, W, H, L, lm, night: Boolean(dressed.night), since, view: () => ({ top: cam.y, bottom: cam.y + vh / S, left: cam.x, right: cam.x + vw / S }), buddy: () => ({ x: me.x, y: me.y }) });
+  const lingerOpts = (since) => ({ theme: L.id, W, H, L, lm, night: Boolean(dressed.night), dayLand: landCache.canvas, blocks: [...dressed.blocks, ...Object.values(data.spots).map((p) => [p.x - 7, p.y - 8, 14, 10]), ...(lm ? [landmarkBlock(lm)] : [])], since, view: () => ({ top: cam.y, bottom: cam.y + vh / S, left: cam.x, right: cam.x + vw / S }), buddy: () => ({ x: me.x, y: me.y }) });
   section.startLinger = () => { linger?.stop(); linger = mountLinger(world, lingerOpts(0)); };
   const lasting = lingerFor(data.kid, L.id);
   if (lasting) linger = mountLinger(world, lingerOpts(Date.now() - lasting.at));
