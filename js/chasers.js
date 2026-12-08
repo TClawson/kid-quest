@@ -37,9 +37,20 @@ export const CHEER_T = 2.2;
 
 /** Scoring on the sled (points): per second ahead, per dodge, for a hit, and for escaping. */
 export const SLED_SCORE = { rate: 20, dodge: 40, hit: 150, escape: 150 };
-/** On skis (seconds): a hit adds this much to the race time (and the spin loses the 2x). */
-export const SKI_HIT_SECS = 5;
-/** On skis: getting away (it gives up, or the finish line) takes this much off the race time. */
+/**
+ * On skis (seconds), the chaser's rule: while chased, from the moment the chaser shows until the bonk
+ * or the escape, the kid's clock takes SKI_CHASE_CLOCK off for each second (it runs at half speed); a
+ * hit adds SKI_HIT_SECS (and the spin loses the 2x); getting away (it gives up, or the finish line)
+ * takes SKI_ESCAPE_SECS off. The visitor's clock is its own. The book and the week's points take the
+ * kid's clock as shown.
+ * These are Taylor's numbers to set. Taylor's rule (2026-11-29): bonked soon = slower than a race with
+ * no chaser, five to ten seconds survived = faster. The race from behind already runs near 2x, so the
+ * +5 s on a normal clock of the top-down race made every bonk a loss of about 7 s and an escape worth
+ * 2 s; the half-speed clock with +3 s keeps the rule (measured: a bonk at the first lunge costs about
+ * 1 to 4 s, at the third it is about even, an escape gains 8 to 10 s).
+ */
+export const SKI_CHASE_CLOCK = 0.5;
+export const SKI_HIT_SECS = 3;
 export const SKI_ESCAPE_SECS = 2;
 
 /**

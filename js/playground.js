@@ -45,13 +45,29 @@ export function openPlay(opts) {
   const field = root.querySelector('.play-field');
   const hud = root.querySelector('.play-hud');
   const dpr = Math.min(3, window.devicePixelRatio || 1);
-  const { S, W, H } = layout(window.innerWidth, window.innerHeight);
-  field.width = W; field.height = H;
-  hud.width = Math.round(W * S * dpr); hud.height = Math.round(H * S * dpr);
-  for (const c of [field, hud]) { c.style.width = `${W * S}px`; c.style.height = `${H * S}px`; }
-  stage.style.width = `${W * S}px`; stage.style.height = `${H * S}px`;
-
   const Game = opts.kind === 'hockey' ? Hockey : opts.kind === 'fishing' ? Fishing : opts.kind === 'football' ? Football : opts.kind === 'sledding' ? Sledding : opts.kind === 'race' ? SkiRace : opts.kind === 'train' ? PhotoTrain : opts.kind === 'tricks' ? Bike : opts.kind === 'dig' ? Dig : Play;
+  // a game can ask for its own canvas (the ski race: { CW, CH } canvas pixels shown at cssW x cssH,
+  // W x H game pixels, S device pixels per game pixel for its HUD); the others get layout()'s.
+  // Its pixels are whole device pixels, so it is sized by the screen's real scale, not the capped one.
+  const real = window.devicePixelRatio || 1;
+  const own = Game.canvasFor?.(window.innerWidth, window.innerHeight, real);
+  const { S, W, H } = own || layout(window.innerWidth, window.innerHeight);
+  const cssW = own ? own.cssW : W * S; const cssH = own ? own.cssH : H * S;
+  const hudS = own ? (own.S * dpr) / real : S * dpr;
+  field.width = own ? own.CW : W; field.height = own ? own.CH : H;
+  hud.width = Math.round(cssW * dpr); hud.height = Math.round(cssH * dpr);
+  if (own) {
+    // The stage is the whole screen, and the canvas covers it from the top left corner. Its size in
+    // CSS pixels can have a fraction (a fine pixel is a whole number of DEVICE pixels), and a browser
+    // may round a box to whole CSS pixels and so show the pixels uneven: the canvases keep a box of
+    // whole pixels and a transform grows or shrinks them to the exact size.
+    Object.assign(stage.style, { width: '100%', height: '100%', placeSelf: 'stretch', overflow: 'hidden' });
+    Object.assign(field.style, { width: `${own.CW}px`, height: `${own.CH}px`, right: 'auto', bottom: 'auto', transformOrigin: '0 0', transform: `scale(${own.q / real})` });
+    Object.assign(hud.style, { width: `${hud.width}px`, height: `${hud.height}px`, right: 'auto', bottom: 'auto', transformOrigin: '0 0', transform: `scale(${cssW / hud.width}, ${cssH / hud.height})` });
+  } else {
+    for (const c of [field, hud]) { c.style.width = `${cssW}px`; c.style.height = `${cssH}px`; }
+    stage.style.width = `${cssW}px`; stage.style.height = `${cssH}px`;
+  }
   // fishing: the lake for the kid's map, and today's bait odds
   const game = new Game({ W, H, kind: opts.kind, kid: opts.kid, visitor: opts.visitor, best: opts.best, map: opts.map, day: opts.day, seed: Date.now() % 100000, onCatch: opts.onCatch, onFind: opts.kind === 'dig' ? opts.onDigFind : opts.onFind, onRun: opts.onRun, onBook: opts.onBook, snow: opts.snow, dry: opts.dry, season: opts.season, weather: opts.weather, clues: opts.clues, found: opts.found, requests: opts.requests, night: opts.night, onPhoto: opts.onPhoto, onClue: opts.onClue, onTrick: opts.onTrick, book: opts.book, newBike: opts.newBike, onRound: opts.onRound, bones: opts.bones, treasures: opts.treasures, maps: opts.maps, fanDry: opts.fanDry, onFan: opts.onFan, onFanSeen: opts.onFanSeen, chase: opts.chase });
   root.game = game; // for tests
@@ -128,7 +144,8 @@ export function openPlay(opts) {
     game.tap(...p);
     listen();
   };
-  const onMove = (e) => { if (down === e.pointerId) { lastXY = [e.clientX, e.clientY]; game.drag(...at(e)); } };
+  // (a game that steers by the finger's own move gets it in CSS pixels too: slide)
+  const onMove = (e) => { if (down === e.pointerId) { const dx = e.clientX - (lastXY ? lastXY[0] : e.clientX); lastXY = [e.clientX, e.clientY]; game.drag(...at(e)); game.slide?.(dx); } };
   const letGo = (isButton, isDown) => {
     if (isButton) { button = null; game.release(); listen(); }
     if (isDown) { down = null; game.up?.(); if (game.holdAnywhere) { game.release(); listen(); } }
@@ -160,8 +177,10 @@ export function openPlay(opts) {
       const d = lastXY ? (t.clientX - lastXY[0]) ** 2 + (t.clientY - lastXY[1]) ** 2 : 0;
       if (d < bd) { bd = d; best = t; }
     }
+    const dx = lastXY ? best.clientX - lastXY[0] : 0;
     lastXY = [best.clientX, best.clientY];
     game.drag(...at(best));
+    game.slide?.(dx);
   };
   const onTouchEnd = (e) => {
     if (game.multi && lostFingers.size) {
@@ -197,12 +216,14 @@ export function openPlay(opts) {
   let raf = 0;
   const frame = (now) => {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - last) / 1000);
+    // (a frame counts at most 0.1 s; a game that says its frames are long for now (game.longFrames: the ski
+    // race's 3-2-1 while it paints) up to 0.5 s, so that its clock keeps time)
+    const dt = Math.min(game.longFrames ? 0.5 : 0.1, (now - last) / 1000);
     last = now;
     game.step(dt);
     listen();
     game.draw(fctx);
-    game.drawHud(hctx, S * dpr);
+    game.drawHud(hctx, hudS);
   };
   raf = requestAnimationFrame(frame);
   const onVis = () => { last = performance.now(); };
