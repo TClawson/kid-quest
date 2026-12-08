@@ -405,3 +405,15 @@ export function smokeAt(x, y, o = {}) {
 export function lostCanvas(c) {
   try { return Boolean(c.getContext('2d')?.isContextLost?.()); } catch { return true; }
 }
+
+/**
+ * A canvas for a picture that is kept (cached) and drawn again later: kept in memory, not on the
+ * GPU (willReadFrequently), so Chrome on the tablet does not drop it when memory runs short.
+ * Check lostCanvas() before using a kept one anyway, and paint it again if it is gone.
+ */
+export function keptCanvas(w = 0, h = 0) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.getContext('2d', { willReadFrequently: true });
+  return c;
+}
