@@ -7,6 +7,7 @@ import { serve } from '../helpers/serve.mjs';
 import { emptyState, defaultTasks, fallbackHash } from '../../js/logic.js';
 import { TEST_DAY, useTestDay } from '../helpers/clock.mjs';
 import { openKid, closePops } from '../helpers/open-kid.mjs';
+import { iconText } from '../helpers/icon-text.mjs';
 
 const shots = process.env.SHOTS_DIR;
 const site = await serve('.');
@@ -34,7 +35,8 @@ try {
   await page.waitForTimeout(500);
   await closePops(page); // a start-of-day pop-up (on a Saturday: the free games) would cover the buttons
   // chores left: the buddy store stays shut
-  if (!(await page.textContent('[data-action="wardrobe"]')).includes('🔒')) throw new Error('store button should show the lock');
+  // the padlock is drawn twice (lock-s for wide screens, lock-b for phones); one of them shows
+  if (!/\{lock-[sb]\}/.test(await iconText(page, '[data-action="wardrobe"]', { shown: true }))) throw new Error('store button should show the lock');
   await page.click('[data-action="wardrobe"]');
   await page.waitForTimeout(300);
   if (await page.$('.screen.wardrobe')) throw new Error('store opened with chores left');
@@ -54,7 +56,7 @@ try {
   // Switch to the bear: the cap comes off and has a price again; the ocean stays.
   await page.click('[data-action="wardrobe-switch"]'); // the buddy picker opens on purpose
   await page.click('[data-action="wardrobe-species"][data-val="bear"]');
-  assert.match(await page.textContent(cap), /🪙 40/);
+  assert.match(await iconText(page, cap), /\{coin-t\} 40/); // the cards' price plates use the tag-size coin
   let s = await page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.v1')).kids[0]);
   assert.deepEqual(s.buddy.outfit, { background: 'bg-ocean' });
   assert.deepEqual(s.owned, ['bg-ocean']);

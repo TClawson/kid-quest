@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import { serve } from '../helpers/serve.mjs';
 import { emptyState, defaultTasks, addDays, fallbackHash } from '../../js/logic.js';
 import { openKid } from '../helpers/open-kid.mjs';
+import { iconText } from '../helpers/icon-text.mjs';
 
 const out = (process.argv[2] || '/mnt/project-files/kid-quest-previews/garden/app/').replace(/\/?$/, '/');
 fs.mkdirSync(out, { recursive: true });
@@ -212,7 +213,7 @@ for (const [label, viewport] of [['tablet', { width: 1280, height: 800 }], ['pho
   await vp.locator('.village').scrollIntoViewIfNeeded();
   await run(vp, 1000);
   assert.match(await vp.locator('.v-garden').innerText(), /Garden/);
-  assert.match(await vp.locator('.v-garden').innerText(), /💧3/);
+  assert.match(await iconText(vp.locator('.v-garden'), { shown: true }), /\{drop-t\}3/);
   assert.equal(await vp.locator('.v-plot').count(), 1, 'the plot beside the house can be tapped');
   const vbox = await vp.locator('.village-view').boundingBox();
   const vy = await vp.evaluate(() => window.scrollY);

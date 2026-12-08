@@ -47,19 +47,25 @@ html.kid-full body { background: #1b1430; }
 .k-xp { display: inline-block; width: 70px; height: 9px; border: 2px solid var(--px-ink); background: #fff; }
 .k-xp > i { display: block; height: 100%; background: #ffd43b; }
 
-/* the family's progress: top centre on a wide screen, under the plate on a narrow one */
+/* the family's progress: top centre on a wide screen, under the plate on a narrow one. Centred by its
+   margins, not by a transform: a hop's transform would replace a translateX(-50%) (main's pill slid
+   sideways while it hopped), and layout puts its pixel icon on whole screen pixels, so it stays sharp. */
 .k-fam {
-  position: absolute; left: 50%; top: calc(var(--in) + env(safe-area-inset-top)); transform: translateX(-50%);
+  position: absolute; left: 0; right: 0; margin-inline: auto; width: max-content; top: calc(var(--in) + env(safe-area-inset-top));
   display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 0 16px; white-space: nowrap;
   background: rgba(42, 24, 56, 0.8); border-color: transparent; color: #fff8e7 !important; font-size: 1.2rem;
 }
-.k-fam.happy { background: #e8590c; border-color: var(--px-ink); animation: v-hop 0.8s steps(2, end) infinite; }
+.k-fam.happy { background: #e8590c; border-color: var(--px-ink); animation: k-fam-hop 0.8s steps(1, end) infinite; }
+/* the party pill's hop: v-hop's four steps (village.css: 0, half way, 3px up, half way) with the half
+   way at a whole 2px, so the pill and its icon never sit on half a pixel */
+@keyframes k-fam-hop { 25% { transform: translateY(-2px); } 50% { transform: translateY(-3px); } 75% { transform: translateY(-2px); } }
 .k-fbar { display: inline-block; width: 110px; height: 9px; background: rgba(255, 255, 255, 0.25); }
 .k-fbar > i { display: block; height: 100%; background: #74c0fc; }
 
 .k-tr { position: absolute; right: calc(var(--in) + env(safe-area-inset-right)); top: calc(var(--in) + env(safe-area-inset-top)); display: flex; gap: 10px; pointer-events: none; }
 .k-pill { display: flex; align-items: center; gap: 16px; min-height: var(--tap); padding: 0 16px; font-size: 1.5rem; white-space: nowrap; }
-.k-pill .cold { filter: grayscale(1); opacity: 0.6; }
+/* a streak of 0: the number as it looked greyed and faded (the flame has its own cold drawing) */
+.k-pill .zero { color: #78756e; }
 .k-sq { position: relative; width: var(--tap); height: var(--tap); display: grid; place-items: center; padding: 0; font-size: 1.7rem; }
 .k-burger { display: grid; gap: 5px; width: 30px; }
 .k-burger i { display: block; height: 4px; background: var(--px-ink); border-radius: 1px; }
@@ -74,12 +80,11 @@ html.kid-full body { background: #1b1430; }
 .k-sq.big { width: 76px; height: 76px; padding-bottom: 14px; font-size: 2.1rem; }
 .k-sq small { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font: 700 0.85rem/1 var(--px-font); color: var(--px-ink); }
 .k-lock { position: absolute; right: -10px; top: -12px; width: 28px; height: 28px; display: grid; place-items: center; font-size: 0.9rem; background: var(--px-paper); border: 2px solid var(--px-ink); border-radius: 4px; }
-.k-shop.locked > span:first-child { filter: saturate(0.5); opacity: 0.8; }
 .k-br .t-nb { font-size: 0.85rem; }
 
 /* narrow screens (portrait tablet, phone): the family pill goes under the plate */
 @media (orientation: portrait), (max-width: 1100px) {
-  .k-fam { left: calc(var(--in) + env(safe-area-inset-left)); top: calc(var(--in) + var(--tap) + 10px + env(safe-area-inset-top)); transform: none; font-size: 1.05rem; min-height: 60px; padding: 0 12px; }
+  .k-fam { left: calc(var(--in) + env(safe-area-inset-left)); right: auto; margin-inline: 0; top: calc(var(--in) + var(--tap) + 10px + env(safe-area-inset-top)); font-size: 1.05rem; min-height: 60px; padding: 0 12px; }
   .k-fam.happy { animation: none; }
   .k-fbar { width: 80px; }
 }
@@ -199,4 +204,69 @@ html.kid-full .toast { bottom: calc(110px + env(safe-area-inset-bottom)); }
   .shop-tabs .tabs button { min-height: 46px; }
   .shop-tabs .tabs.sub { padding-left: 8px; }
   .shop-tabs .tabs.sub button { min-height: 44px; }
+}
+
+/* ---------- pixel icons (js/iconart.js) ----------
+   Each icon is a small grid (--iw x --ih art pixels) shown at --ip screen pixels per art pixel:
+   a whole number in every place it sits, so an icon is never resampled. It takes the place of the
+   emoji it replaced, so nothing around it moves: its box is as wide as the emoji was (--icw) and,
+   in a line of normal height, reaches as high and as low as the emoji font's letters did (its
+   ascent and descent, in whole pixels: 0.745 and 0.196 of the emoji's width), which made some
+   lines a little taller. The drawing is centred where the emoji's middle was. No filters: a state
+   (a cold streak, the shut shop, a box not reached yet) has its own drawing.
+   The emoji's width: 2.912ex in the pixel font, which font-size-adjust makes the emoji bigger in;
+   2.287ex in the plain text font with font-size-adjust; and 1.2475em where a `font:` rule turned
+   font-size-adjust off. */
+.ic {
+  --ip: 2; --icw: 2.912ex; --ia: 0.745; --id: 0.196;
+  display: inline-block; flex: none; width: var(--icw);
+  vertical-align: calc(-1 * var(--id) * var(--icw));
+  vertical-align: calc(-1 * round(var(--id) * var(--icw), 1px));
+}
+/* (with [data-icon], so it wins over rules that size the svgs in a box, like the buddy picker's) */
+span.ic[data-icon] > svg {
+  --h: calc(var(--ih) * var(--ip) * 1px);
+  display: block; width: calc(var(--iw) * var(--ip) * 1px); height: var(--h);
+  margin: calc(((var(--ia) + var(--id)) * var(--icw) - var(--h)) / 2) calc((var(--icw) - var(--iw) * var(--ip) * 1px) / 2);
+  margin-block: calc((round(var(--ia) * var(--icw), 1px) + round(var(--id) * var(--icw), 1px) - var(--h)) / 2);
+}
+/* in the plain text font */
+.reward-line .ic, .month-line .ic, .status-pop p.muted .ic, .wardrobe p.muted .ic, .kid-title small .ic, .item small > .ic,
+.ex-week small .ic, .habit-row .stars .ic, .celebrate p.muted .ic { --icw: 2.287ex; }
+/* set with a `font:` rule (no font-size-adjust) */
+.t-nb .ic, .t-head h2 .ic, .t-x .ic, .t-grp h3 .ic, .t-tag .ic, .t-tx small .ic, .t-go .ic, .p-x .ic, .p-tabs .ic,
+.s-tile .ic, .s-line .ic, .s-h .ic, .m-ic .ic, .species-price .ic { --icw: 1.2475em; }
+/* letter-spacing came after the emoji as after any letter; it does not come after a box, so the icon
+   keeps that space itself (pixel.css: 0.02em on buttons, 0.01em on headings and item names) */
+.btn .ic { margin-inline-end: 0.02em; }
+/* the books' buttons under Status: one icon pixel of room before the words */
+.p-foot .t-tag .ic { margin-inline-end: 2px; }
+h1 .ic, h2 .ic, .item-name .ic { margin-inline-end: 0.01em; }
+/* lines of a set height: the emoji made them no taller, so the icon takes no height there */
+.today-btn b .ic, .t-nb .ic, .t-head h2 .ic, .t-x .ic, .t-grp h3 .ic, .t-tag .ic, .t-tx small .ic, .t-go .ic, .p-x .ic,
+.p-tabs .ic, .s-tile .ic, .s-line .ic, .s-h > .ic, .m-ic .ic, .species-price .ic { --ia: 0.2745; --id: -0.2745; }
+/* the top bar: the size of the village's own pixels (3 on a tablet, 2 on a phone) */
+.k-pill .ic, .today-btn b .ic, .s-tile .ic, .m-ic .ic, .t-head h2 .ic, .kid-title b .ic, .k-fam > .ic { --ip: 3; }
+.k-shop > .ic, .p-star { --ip: 4; }
+/* headings in the shop and the trophy shelf: as big as the emoji was */
+.wardrobe h2.garden-h .ic, .trophy-room h2 .ic { --ip: 3; }
+/* the padlock on the Shop button: the badge's paper shows round it (the phone's smaller badge has a
+   smaller padlock) */
+.k-lock .ic { --ip: 2; }
+.k-lock [data-icon="lock-b"] { display: none; }
+/* the hourglass in the Today button's amber badge: the badge's digits sit a pixel high in its line,
+   so the hourglass comes down 1px to the middle, with the badge's paper round it (no layout moves) */
+.t-nb [data-icon="hourglass"] { position: relative; top: 1px; }
+/* the buddy picker's price plate is 14 px high inside its border: its coin is 1 screen pixel per art
+   pixel. (The cards' tags use the small tag drawings, name-t, at 2.) */
+.species-price .ic { --ip: 1; }
+/* the family pill shrinks before the rest: its icon goes back to 2 */
+@media (orientation: portrait), (max-width: 1100px) {
+  .k-fam > .ic { --ip: 2; }
+}
+@media (max-width: 600px) {
+  .k-pill .ic, .today-btn b .ic, .t-head h2 .ic, .s-tile .ic { --ip: 2; }
+  .k-shop > .ic { --ip: 3; }
+  .k-lock [data-icon="lock-s"] { display: none; }
+  .k-lock [data-icon="lock-b"] { display: inline-block; }
 }

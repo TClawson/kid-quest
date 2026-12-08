@@ -180,3 +180,29 @@ export const SKI_GEAR = [
   { speed: 1.18, turn: 1.45, clue: 2.2, recover: 0.35, boosts: 2, zoom: 1.25, arrow: true, legend: 0.2, trail: 'gold' },
 ];
 export const skiGear = (tier) => SKI_GEAR[Math.max(1, Math.min(3, tier || 1))];
+
+/**
+ * Which shortcuts are open: three of the six. Uncommon ones turn up about half as often as
+ * common ones; the legendary one only on its own snow kind, at the skis' legend odds. The
+ * first slot leans toward one the kid hasn't found yet, so a collection never stalls.
+ */
+export function shortcutsFor(map, snow, tier, found = new Set(), r = Math.random) {
+  const list = courseFor(map).shortcuts;
+  const gear = skiGear(tier);
+  const legend = list.find((s) => s.rarity === 'legendary');
+  const picks = [];
+  if (legend && legend.snow === snow && r() < gear.legend) picks.push(legend);
+  let pool = list.filter((s) => s.rarity !== 'legendary');
+  while (picks.length < 3 && pool.length) {
+    const lean = picks.length === 0 || (picks.length === 1 && picks[0] === legend);
+    const w = pool.map((s) => RARITY[s.rarity] * (lean && !found.has(s.id) ? 4 : 1));
+    let x = r() * w.reduce((a, b) => a + b, 0);
+    let i = 0;
+    while (i < pool.length - 1 && x > w[i]) { x -= w[i]; i += 1; }
+    picks.push(pool[i]);
+    pool = pool.filter((s) => s !== pool[i]);
+  }
+  // shuffle so the legendary one isn't always first
+  for (let i = picks.length - 1; i > 0; i -= 1) { const j = Math.floor(r() * (i + 1)); [picks[i], picks[j]] = [picks[j], picks[i]]; }
+  return picks;
+}

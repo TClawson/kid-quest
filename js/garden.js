@@ -6,7 +6,7 @@
 // Tapping an empty bed or tree spot picks a seed packet, then the chore the plant stands for.
 // Tapping a plant says how it is doing (and offers to keep or sell it when it is ripe). The
 // back door goes into the house and the gate goes out to the village. Plants whose chore was
-// done today and haven't been watered show a 💧: the buddy waters them one by one with the
+// done today and haven't been watered show a drop: the buddy waters them one by one with the
 // can when the kid steps in, or taps Water. Nothing here ever pulls the buddy away from
 // marking a chore done: watering is a little treat, and tapping elsewhere stops it.
 
@@ -15,6 +15,7 @@ import { makeGrid, findPath, hudBands, camAxis, roomScale, keptTalk } from './vi
 import { seasonNow, tintLand, spriteFor, mountWeather } from './seasonlife.js';
 import { KINDS, seedById, sellPrice, SEEDS, decorById } from './gardenrules.js';
 import { readMs } from './logic.js';
+import { icon } from './iconart.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const Y = A.YARD;
@@ -58,8 +59,8 @@ export function gardenHtml(g) {
           <div class="v-buddy" style="z-index:100"><div class="v-flip">${g.buddy}</div><span class="g-can" hidden></span></div>
           <span class="v-target" hidden></span>
         </div>
-        <div class="h-sign">🌱 ${esc(g.kidName)}'s garden</div>
-        <button class="g-water" data-water ${n ? '' : 'hidden'}>💧 Water${n ? ` (${n})` : ''}</button>
+        <div class="h-sign">${icon('sprout')} ${esc(g.kidName)}'s garden</div>
+        <button class="g-water" data-water ${n ? '' : 'hidden'}>${icon('drop-t')} Water${n ? ` (${n})` : ''}</button>
         <div class="v-dialog" hidden></div>
       </div>
       ${g.hud || ''}
@@ -200,7 +201,7 @@ function mount(section, handlers) {
     if (data.thirsty.includes(info.id)) {
       badge = doc.createElement('span');
       badge.className = 'g-thirst';
-      badge.textContent = '💧';
+      badge.innerHTML = icon('drop-t');
       badge.style.left = `${p.fx}px`;
       wrap.append(badge);
     }
@@ -339,7 +340,7 @@ function mount(section, handlers) {
     const list = fits(where);
     if (!list.length) {
       say(where === 'trees' ? 'This is a good spot for a fruit tree, but you have no tree seeds yet. Want to look in the shop?' : 'This bed is empty, and you have no seed packets yet. Want to look in the shop?',
-        '', `${btn('shop', '🛒 Open the shop')}${bye('Not now')}`);
+        '', `${btn('shop', `<span>${icon('cart')} Open the shop</span>`)}${bye('Not now')}`);
       return;
     }
     const body = `<div class="g-picks">${list.map((s) => `<button class="g-pick" data-g="seed" data-id="${s.id}" data-where="${where}" data-i="${i}"><img src="${seedUrl(doc, s.id)}" alt=""><b>${esc(s.name)}</b><small>${data.seeds[s.id]} ${data.seeds[s.id] === 1 ? 'packet' : 'packets'} · ${KINDS[s.kind].days} days</small></button>`).join('')}</div>`;
@@ -358,7 +359,7 @@ function mount(section, handlers) {
     const name = info.task?.name || '';
     if (!info.task) {
       say(`Oh, the chore this ${info.seed.name.toLowerCase()} was growing with is gone. Pick another chore for it and it keeps growing from where it is, or dig it up.`, '',
-        `${btn('relinkpick', '🔗 Pick a chore', `data-where="${where}" data-i="${i}"`)}${btn('dig', '⛏ Dig it up', `data-where="${where}" data-i="${i}"`, 'ghost')}${bye('Not now')}`);
+        `${btn('relinkpick', `<span>${icon('link')} Pick a chore</span>`, `data-where="${where}" data-i="${i}"`)}${btn('dig', `<span>${icon('shovel')} Dig it up</span>`, `data-where="${where}" data-i="${i}"`, 'ghost')}${bye('Not now')}`);
       return;
     }
     if (info.kind === 'tree') {
@@ -371,13 +372,13 @@ function mount(section, handlers) {
       const keep = info.kind === 'flower' ? 'brighten your table for a week' : 'stay in your kitchen for two weeks';
       say(`Your ${info.seed.name.toLowerCase()} ${/s$/.test(info.seed.name) ? 'are' : 'is'} all grown! That's ${info.banked ? `${info.done} days of chores` : `“${name}” ${info.done} ${info.done === 1 ? 'time' : 'times'}`}. You can keep ${/s$/.test(info.seed.name) ? 'them' : 'it'}, or sell ${/s$/.test(info.seed.name) ? 'them' : 'it'}.`,
         `<p class="g-hint">Ones you keep ${keep}.</p>`,
-        `${btn('keep', info.kind === 'flower' ? '🏺 Keep' : '🧺 Keep', `data-i="${i}"`)}${btn('sell', `🪙 Sell for ${price} ${price === 1 ? 'coin' : 'coins'}`, `data-i="${i}"`)}${bye('Not yet')}`);
+        `${btn('keep', `<span>${info.kind === 'flower' ? icon('jar') : icon('basket')} Keep</span>`, `data-i="${i}"`)}${btn('sell', `<span>${icon('coin')} Sell for ${price} ${price === 1 ? 'coin' : 'coins'}</span>`, `data-i="${i}"`)}${bye('Not yet')}`);
       return;
     }
     let text;
     if (info.droopy) text = `It missed you yesterday. Do “${name}” today and it'll perk up!`;
     else text = growingLine(info, name);
-    say(text, '', `${bye()}${btn('dig', '⛏ Dig it up', `data-where="${where}" data-i="${i}"`, 'ghost')}`);
+    say(text, '', `${bye()}${btn('dig', `<span>${icon('shovel')} Dig it up</span>`, `data-where="${where}" data-i="${i}"`, 'ghost')}`);
   };
 
   dialog.addEventListener('click', (e) => {
@@ -484,7 +485,7 @@ function mount(section, handlers) {
       handlers.onWatered?.([id]);
       data.thirsty = data.thirsty.filter((x) => x !== id);
       waterBtn.hidden = !data.thirsty.length;
-      waterBtn.textContent = `💧 Water (${data.thirsty.length})`;
+      waterBtn.innerHTML = `${icon('drop-t')} Water (${data.thirsty.length})`;
       canArts.forEach((c, n) => { if (c) c.el.hidden = n > 0; });
       spray.forEach((d) => { d.el.hidden = true; });
       water.t = -1;

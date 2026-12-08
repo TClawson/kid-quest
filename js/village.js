@@ -35,10 +35,12 @@ import { ARCH, startArch } from './archart.js';
 import { musicSign } from './musicart.js';
 import { cookieIcon } from './little.js';
 import { seasonNow, tintLand, seasonArt, mountWeather } from './seasonlife.js';
+import { mountLinger, lingerFor } from './linger.js';
 import { isNewSeason, seasonLine } from './seasonhints.js';
 import { readMs } from './logic.js';
 import { nightProbe, folkSprite, nightPixels, nightSpec } from './nightfx.js';
 import { dressLand } from './xmasvillage.js';
+import { icon } from './iconart.js';
 
 // landmarks drawn for their village (one village pixel per art pixel), and how each one comes alive
 // seasons: its picture follows the map's seasons (seasonlife.js seasonArt); the lighthouse paints its own, and under the sea and in space there are none to show
@@ -281,7 +283,7 @@ function visitorsMarkup(visit, L) {
         <div class="v-vbuddy" style="${sp.face < 0 ? 'scale:-1 1' : ''}">${v.html}</div>
         ${line}
         <div class="visitor-name">${esc(v.name)}</div>
-        <div class="visitor-bubble">${esc(v.line)}${v.news === 'news' ? `<button class="cheer-btn" data-action="send-cheer" data-id="${esc(v.id)}">🎉 Cheer</button>` : ''}</div>
+        <div class="visitor-bubble">${esc(v.line)}${v.news === 'news' ? `<button class="cheer-btn" data-action="send-cheer" data-id="${esc(v.id)}">${icon('party-t')} Cheer</button>` : ''}</div>
       </div>`;
   }).join('');
   return `<div class="map-visitors v-visitors" data-host="${esc(visit.host)}" aria-label="Visiting buddies">${areas}${people}</div>`;
@@ -315,13 +317,13 @@ function bakeryDoor(L, little) {
 }
 
 // The kid's garden beside the house (a 'garden' prop on the land, villageplot.js): the garden is a
-// button the buddy walks to and goes in at its fence, with a sign on its back edge. A 💧 count
+// button the buddy walks to and goes in at its fence, with a sign on its back edge. A drop count
 // shows when plants there are waiting for water. A map without a plot keeps the sign beside
 // the house that points round the back.
 function gardenSign(L, garden, people = []) {
   const n = garden?.thirsty || 0;
   const label = n ? `Go to the garden (${n} ${n === 1 ? 'plant is' : 'plants are'} thirsty)` : 'Go to the garden';
-  const board = `<span class="v-garden-post"></span><span class="v-garden-board">🌱 Garden${n ? `<i class="v-garden-n">💧${n}</i>` : ''}</span>`;
+  const board = `<span class="v-garden-post"></span><span class="v-garden-board">${icon('sprout-t')} Garden${n ? `<i class="v-garden-n">${icon('drop-t')}${n}</i>` : ''}</span>`;
   const w = n ? 46 : 34;
   if (L.plot) {
     const P = L.plot;
@@ -330,7 +332,7 @@ function gardenSign(L, garden, people = []) {
   }
   const h = L.home;
   // beside the house, on the side with room: not off the map and not on a villager (or their chore bubble)
-  // the sign is about 34 village pixels wide (46 with a 💧 count) and 18 tall; a villager's chore
+  // the sign is about 34 village pixels wide (46 with a drop count) and 18 tall; a villager's chore
   // bubble reaches 38 over their feet, and it keeps a couple of pixels clear of all of it
   const base = h.y + h.h - 18;
   const spots = [];
@@ -353,6 +355,13 @@ const signAvoid = (spots, people) => [
   ...Object.values(spots).map((sp) => [sp.x - 39, sp.y - 60, 78, 36]),
   ...people.map((p) => [p.x - 10, p.y - 38, 20, 38]),
 ];
+
+// The signs' words are the map's (villagemaps.js labels); their pictures, the time of day and the
+// arrow, are drawn as pixel icons (js/iconart.js) instead of the device's emoji.
+const SIGN_ICONS = { '🌅': 'sunrise-t', '☀': 'sun-t', '⬆': 'up-t', '⬇': 'down-t', '⬅': 'left-t', '➡': 'right-t' };
+const SIGN_RE = new RegExp(`(${Object.keys(SIGN_ICONS).join('|')})\\uFE0F?`, 'gu');
+/** A sign's text as markup: escaped, its pictures drawn as icons. */
+const signHtml = (text) => esc(text).replace(SIGN_RE, (_, e) => icon(SIGN_ICONS[e]));
 
 /**
  * A "Morning quests" sign's spot, moved a little (sideways first, then up or down) when it would
@@ -432,17 +441,17 @@ export function villageHtml(v) {
     const a = activeQuest(p.tasks);
     const st = p.tasks.every((t) => t.st === 'done') ? 'done' : a.st;
     const more = p.tasks.filter((t) => t.st === 'todo' || t.st === 'current').length;
-    const badge = st === 'done' ? '<span class="v-badge">✓</span>' : st === 'pending' ? '<span class="v-badge wait">⏳</span>' : more > 1 ? `<span class="v-badge more">×${more}</span>` : '';
+    const badge = st === 'done' ? '<span class="v-badge">✓</span>' : st === 'pending' ? `<span class="v-badge wait">${icon('hourglass-t')}</span>` : more > 1 ? `<span class="v-badge more">×${more}</span>` : '';
     return `<button class="villager st-${st}" data-vid="${esc(p.id)}" data-kind="${p.kind}" style="left:${p.x}px;top:${p.y}px;z-index:${p.y}" aria-label="${esc(villagerName(p.kind))}: ${esc(p.tasks.map((t) => t.name).join(', '))}">
         <span class="v-bubble">${a.step && st !== 'done' && st !== 'pending' ? `<span class="v-step">${a.step}</span>` : ''}<span class="v-icon">${esc(a.icon)}</span>${badge}</span>
         <canvas class="v-sprite" width="16" height="${villagerGrid(p.kind).length}"></canvas>
         <span class="v-hearts" aria-hidden="true"></span>
-        ${v.asks?.[p.kind] ? '<span class="v-ask" aria-hidden="true">📷</span>' : ''}
+        ${v.asks?.[p.kind] ? `<span class="v-ask" aria-hidden="true">${icon('camera-t')}</span>` : ''}
         ${v.given?.[p.kind] ? `<span class="v-given" aria-hidden="true"><img src="${esc(v.given[p.kind])}" alt=""></span>` : ''}
       </button>`;
   }).join('');
   const keeper = L.shop ? `<button class="villager keeper st-${shop.open ? 'done' : 'todo'}" data-kind="badger" data-shop="1" style="left:${L.shop.x}px;top:${L.shop.y}px;z-index:${L.shop.y}" aria-label="${esc(villagerName('badger'))}: the shop">
-        <span class="v-bubble"><span class="v-icon">${shop.open ? '👕' : '🔒'}</span></span>
+        <span class="v-bubble"><span class="v-icon">${icon(shop.open ? 'shirt' : 'lock')}</span></span>
         <canvas class="v-sprite" width="16" height="${villagerGrid('badger').length}"></canvas>
       </button>` : '';
   // chores waiting inside the house: a bubble over the door, like a villager's
@@ -460,12 +469,12 @@ export function villageHtml(v) {
           <canvas class="village-land" width="${L.W}" height="${L.H}" aria-hidden="true"></canvas>
           <canvas class="v-life" width="${L.W}" height="${L.H}" style="width:${L.W}px;height:${L.H}px" aria-hidden="true"></canvas>
           <div class="v-label home-label" style="left:${L.home.x + L.home.w / 2}px;top:${L.home.y + 10}px">${esc(v.kidName)}'s house</div>
-          <button class="v-home${home ? ' has-quests' : ''}${home?.now ? ' now' : ''}" style="left:${L.home.x}px;top:${L.home.y - 12}px;width:${L.home.w}px;height:${L.home.h + 12}px;z-index:${L.home.y + L.home.h - 2}" aria-label="Go into ${esc(v.kidName)}'s house${home ? ` (${home.left} to do inside)` : ''}"><span class="v-home-door" style="left:${L.home.w / 2}px">🚪</span>${homeBubble}</button>
+          <button class="v-home${home ? ' has-quests' : ''}${home?.now ? ' now' : ''}" style="left:${L.home.x}px;top:${L.home.y - 12}px;width:${L.home.w}px;height:${L.home.h + 12}px;z-index:${L.home.y + L.home.h - 2}" aria-label="Go into ${esc(v.kidName)}'s house${home ? ` (${home.left} to do inside)` : ''}"><span class="v-home-door" style="left:${L.home.w / 2}px">${icon('door')}</span>${homeBubble}</button>
           ${musicDoor(L, data.music)}
           ${bakeryDoor(L, data.little)}
           ${gardenSign(L, v.garden, people)}
-          ${am ? `<div class="v-label period" data-sign="morning" style="left:${mx}px;top:${my}px">${esc(mt)}</div>` : ''}
-          ${pm ? `<div class="v-label period" data-sign="afternoon" style="left:${ax}px;top:${ay}px">${esc(at)}</div>` : ''}
+          ${am ? `<div class="v-label period" data-sign="morning" style="left:${mx}px;top:${my}px">${signHtml(mt)}</div>` : ''}
+          ${pm ? `<div class="v-label period" data-sign="afternoon" style="left:${ax}px;top:${ay}px">${signHtml(at)}</div>` : ''}
           ${folk}${keeper}
           ${visitorsMarkup(v.visit, L)}
           ${lm ? `<button class="v-landmark${lm.art ? ` art-${lm.art}` : ''}" style="left:${lm.x}px;top:${lm.y}px;width:${lm.w}px;z-index:${lm.y + lm.h}" aria-label="${esc(v.landmark.name)}">${LANDMARK_ART[lm.art] ? `<canvas class="v-art" width="${LANDMARK_ART[lm.art].size.w}" height="${LANDMARK_ART[lm.art].size.h}" aria-hidden="true"></canvas>` : v.landmark.html}<span class="v-lm-bubble" hidden></span></button>` : ''}
@@ -1146,8 +1155,8 @@ function mount(section, handlers) {
         ${quest}
         <div class="v-buttons">${buttons}</div>
       </div>`;
-  const questCard = (q) => `<div class="v-quest"><span class="v-quest-icon">${esc(q.icon)}</span><span><b>${esc(q.task)}</b><small>${esc(q.sub)}</small>${q.plan ? `<small class="v-plan">📝 Your plan: “${esc(q.plan)}”</small>` : ''}</span></div>`;
-  const doLabel = (q) => (q.timer && !/^Time done/.test(q.sub) ? '▶ Start the timer' : q.verify === 'parent' ? '🙋 I did it! Ask a parent' : '✓ I did it!');
+  const questCard = (q) => `<div class="v-quest"><span class="v-quest-icon">${esc(q.icon)}</span><span><b>${esc(q.task)}</b><small>${esc(q.sub)}</small>${q.plan ? `<small class="v-plan">${icon('note-t')} Your plan: “${esc(q.plan)}”</small>` : ''}</span></div>`;
+  const doLabel = (q) => (q.timer && !/^Time done/.test(q.sub) ? '▶ Start the timer' : q.verify === 'parent' ? `<span>${icon('hand')} I did it! Ask a parent</span>` : '✓ I did it!');
 
   const say = (p, mode, focus = null) => {
     const name = data.name;
@@ -1188,7 +1197,7 @@ function mount(section, handlers) {
         buttons = `<button class="btn" data-v="do" data-q="${esc(more[0].id)}">${doLabel(more[0])}</button><button class="btn ghost" data-v="bye">Later</button>`;
       } else {
         const waiting = p.tasks.find((t) => t.st === 'pending');
-        buttons = `<button class="btn" data-v="do" data-q="${esc(waiting.id)}">🙋 Ask a parent now</button><button class="btn ghost" data-v="bye">Later</button>`;
+        buttons = `<button class="btn" data-v="do" data-q="${esc(waiting.id)}"><span>${icon('hand')} Ask a parent now</span></button><button class="btn ghost" data-v="bye">Later</button>`;
       }
     } else {
       text = HELLO[p.kind](name);
@@ -1223,7 +1232,7 @@ function mount(section, handlers) {
       : s.missed?.length
         ? `Hi ${data.name}! ${s.missed.length === 1 ? `${s.missed[0]} was` : 'Some evening quests were'} missed last night, so today my shop waits for every quest, evening ones too.${s.left ? ` ${s.left} to go!` : ''} See you then!`
         : `Hi ${data.name}! My shop opens when ${s.evening ? "today's day quests" : "all of today's quests"} are done and a grown-up has checked them.${s.evening ? ' Evening quests can wait.' : ''}${s.left ? ` ${s.left} to go!` : ''} See you then!`;
-    const buttons = s.open ? '<button class="btn" data-v="shop">👕 Shop</button><button class="btn ghost" data-v="bye">Bye!</button>' : '<button class="btn" data-v="bye">OK!</button>';
+    const buttons = s.open ? `<button class="btn" data-v="shop"><span>${icon('shirt')} Shop</span></button><button class="btn ghost" data-v="bye">Bye!</button>` : '<button class="btn" data-v="bye">OK!</button>';
     open(card(villagerName('badger'), text, '', buttons), 'badger', s.open, 'shop', text);
   };
   // the music hall is locked until the first piano: the frog who looks after it says how far off it is
@@ -1516,9 +1525,9 @@ function mount(section, handlers) {
   const arrowEls = new Map();
   const drawArrows = () => {
     const list = openFolk();
-    if (!list.length && data.chest.ready) list.push({ id: 'chest', x: L.chest.x, y: L.chest.y - 10, icon: '🎁' });
+    if (!list.length && data.chest.ready) list.push({ id: 'chest', x: L.chest.x, y: L.chest.y - 10, pic: 'gift' });
     // all done, chest opened: the shop is open
-    else if (!list.length && data.shop.open && L.shop && !data.chest.ready) list.push({ id: 'shop', x: L.shop.x, y: L.shop.y - 22, icon: '👕' });
+    else if (!list.length && data.shop.open && L.shop && !data.chest.ready) list.push({ id: 'shop', x: L.shop.x, y: L.shop.y - 22, pic: 'shirt' });
     const shown = new Set();
     // the HUD sits in the corners and along the top: arrows keep out of its way (measured in measure())
     const spots = arrowSpots(list.map((q) => ({ ...q, sx: (q.x - cam.x) * S, sy: (q.y - cam.y) * S })), vw, vh, bands);
@@ -1529,7 +1538,7 @@ function mount(section, handlers) {
         el.className = `v-arrow${q.now ? ' now' : ''}`;
         el.dataset.vid = q.id;
         el.setAttribute('aria-label', 'Go to a quest');
-        el.innerHTML = `<span class="v-arrow-tip"></span><span class="v-arrow-icon">${esc(q.icon)}</span>`;
+        el.innerHTML = `<span class="v-arrow-tip"></span><span class="v-arrow-icon">${q.pic ? icon(q.pic) : esc(q.icon)}</span>`;
         arrows.append(el);
         arrowEls.set(q.id, el);
       }
@@ -1679,6 +1688,12 @@ function mount(section, handlers) {
   mountBloom(section, L, data, canvas, se, { host: view, toMap: (e) => { const r = world.getBoundingClientRect(); return { x: (e.clientX - r.left) / S, y: (e.clientY - r.top) / S }; } });
   // the season's weather, above everything in the world
   mountWeather(world, { season: se, mapId: L.id, W, H, z: 9500 });
+  // what the landmark's show leaves behind (linger.js): on while the kid stays outside today
+  let linger = null;
+  const lingerOpts = (since) => ({ theme: L.id, W, H, L, lm, night: Boolean(dressed.night), dayLand: landCache.canvas, blocks: [...dressed.blocks, ...Object.values(data.spots).map((p) => [p.x - 7, p.y - 8, 14, 10]), ...(lm ? [landmarkBlock(lm)] : [])], since, view: () => ({ top: cam.y, bottom: cam.y + vh / S, left: cam.x, right: cam.x + vw / S }), buddy: () => ({ x: me.x, y: me.y }) });
+  section.startLinger = () => { linger?.stop(); linger = mountLinger(world, lingerOpts(0)); };
+  const lasting = lingerFor(data.kid, L.id);
+  if (lasting) linger = mountLinger(world, lingerOpts(Date.now() - lasting.at));
   place();
   requestAnimationFrame(tick);
   // a talk box that was up when the village was drawn again stays up, till the kid closes it

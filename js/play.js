@@ -157,7 +157,8 @@ export function cellsCanvas(cells) {
 export function playLook(buddy, gear, kind) {
   const outfit = { ...(buddy?.outfit || {}) };
   delete outfit.sport;
-  delete outfit.hand; // the wand is put down to play
+  // the wand is put down to play; the ski race keeps the mittens on (they are drawn from behind)
+  if (kind !== 'race' || outfit.hand === 'hand-wand') delete outfit.hand;
   const version = (tier) => ['regular', 'good', 'super'][Math.max(0, Math.min(2, tier - 1))];
   if (kind === 'tag' && gear?.shoes) outfit.sport = `sport-shoes-${version(gear.shoes)}`;
   // hockey: everyone holds a stick (a borrowed regular one if they have none)

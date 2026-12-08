@@ -290,15 +290,23 @@ export function skyLife(ctx, live, t, ox, W, FS) {
     else if (ph < -0.8) P('rgba(10,10,40,0.7)', x - 1, y - 1, 3, 3);
   });
   if (live.beacon && t % 1.8 < 0.9) { const [x, y] = live.beacon; P('rgba(255,90,90,0.45)', x - 2, y - 2, 5, 5); P('#ffd0d0', x, y); }
-  // the northern lights: curtains of green that sway, violet along their tops
-  if (live.aurora) for (let x = -ox - ((-ox) % 2); x < -ox + W; x += 2) {
-    const wave = Math.sin(x * 0.021 + t * 0.35) + 0.6 * Math.sin(x * 0.047 - t * 0.22);
-    const fold = 0.5 + 0.5 * Math.sin(x * 0.13 + t * 0.9 + wave * 2);
-    const top = Math.round(FS * (0.2 + 0.07 * wave)); const len = Math.round(FS * (0.16 + 0.1 * fold));
-    P(`rgba(177,151,252,${(0.28 * fold).toFixed(2)})`, x, top - 3, 2, 4);
-    P(`rgba(105,240,174,${(0.2 + 0.4 * fold).toFixed(2)})`, x, top, 2, Math.round(len * 0.4));
-    P(`rgba(105,240,174,${(0.1 + 0.2 * fold).toFixed(2)})`, x, top + Math.round(len * 0.4), 2, Math.round(len * 0.35));
-    P(`rgba(105,240,174,${(0.04 + 0.1 * fold).toFixed(2)})`, x, top + Math.round(len * 0.75), 2, Math.round(len * 0.25));
+  // the northern lights: curtains of green that sway, violet along their tops (each colour set once and
+  // its strength as the alpha, rounded as the colour strings were: no string made for each column)
+  if (live.aurora) {
+    const a2 = (v) => Math.round(v * 100) / 100; const x0 = -ox - ((-ox) % 2);
+    const waveAt = (x) => Math.sin(x * 0.021 + t * 0.35) + 0.6 * Math.sin(x * 0.047 - t * 0.22);
+    const foldAt = (x, wave) => 0.5 + 0.5 * Math.sin(x * 0.13 + t * 0.9 + wave * 2);
+    ctx.save();
+    ctx.fillStyle = 'rgb(177,151,252)';
+    for (let x = x0; x < -ox + W; x += 2) { const wave = waveAt(x); ctx.globalAlpha = a2(0.28 * foldAt(x, wave)); ctx.fillRect(x + ox, Math.round(FS * (0.2 + 0.07 * wave)) - 3, 2, 4); }
+    ctx.fillStyle = 'rgb(105,240,174)';
+    for (let x = x0; x < -ox + W; x += 2) {
+      const wave = waveAt(x); const fold = foldAt(x, wave); const top = Math.round(FS * (0.2 + 0.07 * wave)); const len = Math.round(FS * (0.16 + 0.1 * fold));
+      ctx.globalAlpha = a2(0.2 + 0.4 * fold); ctx.fillRect(x + ox, top, 2, Math.round(len * 0.4));
+      ctx.globalAlpha = a2(0.1 + 0.2 * fold); ctx.fillRect(x + ox, top + Math.round(len * 0.4), 2, Math.round(len * 0.35));
+      ctx.globalAlpha = a2(0.04 + 0.1 * fold); ctx.fillRect(x + ox, top + Math.round(len * 0.75), 2, Math.round(len * 0.25));
+    }
+    ctx.restore();
   }
   // sparks climbing off the lava
   if (live.embers) for (let i = 0; i < 22; i += 1) {

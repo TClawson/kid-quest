@@ -255,6 +255,7 @@
 @keyframes v-glow { 50% { box-shadow: inset 0 0 0 4px #ffd43b; } }
 /* the map's moving things, over the land and under the people */
 .v-life { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; image-rendering: pixelated; image-rendering: crisp-edges; }
+.v-life-front { position: absolute; pointer-events: none; image-rendering: pixelated; image-rendering: crisp-edges; }
 /* fishbowl helmets (ocean and moon villages): over the head and any hat, moving with it */
 .v-bowl { position: absolute; pointer-events: none; background-size: 100% 100%; image-rendering: pixelated; image-rendering: crisp-edges; z-index: 2; }
 .v-flip { position: relative; }
@@ -392,3 +393,46 @@ button.v-deco { pointer-events: auto; padding: 0; border: 0; background: none; c
 .villager .v-ask { position: absolute; right: -7px; bottom: 6px; font: 7px/1 var(--px-text); background: #e7f5ff; padding: 1px; outline: 1px solid #1b1430; }
 .villager .v-given { position: absolute; left: -15px; bottom: 2px; width: 13px; height: 11px; padding: 1px; background: #b07a45; outline: 1px solid #5a3418; }
 .villager .v-given img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+
+/* pixel icons in the village (js/iconart.js, sized in css/hud.css): inside the world they are
+   drawn one village pixel per art pixel, on the village's own pixel grid like the villagers (3
+   screen pixels on a tablet, 2 on a phone). Each takes the place of the emoji it replaced: a box
+   as wide as the emoji was, taking no height in its line, so no sign, badge or button changes
+   size. Those widths are the emoji's own at these small sizes (in a `font:` rule, so no
+   font-size-adjust), measured in 64ths of a pixel as the layout counts them, and tried on every
+   map's signs (whose words add up a little differently). Where the middle of the line falls
+   between two village pixels, a drawing comes down half a pixel to sit on whole ones. */
+.village-world .ic { --ip: 1; --ia: 0.2745; --id: -0.2745; }
+/* a drawing is never cut off at its box's edge: a bubble or a sign centred on its spot can stand part
+   of a pixel off the grid, and there the browser would blur the drawing's last column into the paper */
+:is(.village, .house, .garden) span.ic[data-icon] > svg { overflow: visible; }
+/* the stall's bubble (13 x 11 inside its border): the 10 x 10 drawing a pixel down from the top of the
+   paper and two in from its left, on whole pixels of the bubble (the browser draws a picture there
+   anyway; the half pixel says where). It is the shop's own picture, so it is not faded like a
+   finished chore's (the open shop is the bright shirt, as on the Shop button) */
+.villager.keeper .v-icon > .ic { display: block; --icw: 10px; --ia: 1; --id: 0; position: relative; left: 0.5px; top: 0.5px; }
+.villager.st-done .v-icon:has(> .ic) { opacity: 1; filter: none; }
+/* the garden's sign: the seedling and the drop stand on the same line, the drop a pixel taller and
+   a pixel back from its count */
+.v-garden-board .ic { --icw: 7.484375px; }
+.v-garden-board > .ic { position: relative; top: 1px; }
+.v-garden-n .ic { position: relative; top: 0.5px; left: -1px; }
+/* a pixel of room between a drawing and the word or number after it (the emoji had air of its own) */
+.v-garden-board .ic, .v-visitor .cheer-btn .ic { margin-right: 1px; }
+/* the quest-time signs: the time of day and the arrow, each as wide as the emoji or arrow it replaced */
+.v-label .ic { --icw: 8.875px; position: relative; top: 0.5px; }
+.v-label [data-icon="up-t"] { --icw: 7.84375px; }
+.v-label :is([data-icon="down-t"], [data-icon="left-t"], [data-icon="right-t"]) { --icw: 6px; }
+.villager .v-ask .ic { --icw: 8.734375px; }
+.v-badge.wait .ic { --icw: 5px; }
+.v-home-door .ic { --icw: 11.21875px; }
+.v-visitor .cheer-btn .ic { position: relative; top: 0.5px; }
+/* the arrows on the edges, to the chest and the shop (in screen pixels): the drawing in the middle
+   of the round button, as big as the emoji was (3 screen pixels per art pixel) */
+.v-arrow-icon > .ic { display: block; --ip: 3; --icw: 30px; --ia: 1; --id: 0; }
+/* the talk box's buttons (in screen pixels): as wide as the emoji were, to a 64th of a pixel */
+.v-buttons .btn .ic { --icw: 25.625px; }
+/* before "Pick a chore" the emoji took a 64th less */
+.v-buttons .btn [data-icon="link"] { --icw: 25.609375px; }
+/* the plan line on a quest card (the plain text font, in screen pixels): the note as wide as the emoji was */
+.v-quest .v-plan .ic { --icw: 2.287ex; }

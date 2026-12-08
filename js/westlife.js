@@ -32,6 +32,12 @@ const CART = [[315, 488], [306, 504], [286, 518], [258, 524]];
 const PLATFORM = { x: 206, y: 198 };
 const SAFE = { x: 228, y: 522 }; // where the buddy runs to, out of the mine (inside the loop: never across the track)
 const DUST = '216,168,120';
+// The bison, the geyser's column and their spray and words are drawn on a little canvas of their own
+// over this box, stacked just over the red rock arch (z 386: the bottom of its slickrock), which
+// stands right behind the geyser: on the main canvas, under every prop, they hid behind the arch.
+const FRONT = { x: 0, y: 196, w: 260, h: 250, z: 392 };
+const inFront = (x0, y0, x1, y1) => x0 >= FRONT.x && x1 <= FRONT.x + FRONT.w && y0 >= FRONT.y && y1 <= FRONT.y + FRONT.h;
+const NEAR_GEYSER = (x, y) => x >= FRONT.x && x <= FRONT.x + FRONT.w && y >= 300 && y <= FRONT.y + FRONT.h;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -121,7 +127,7 @@ export function westLife(m) {
   };
   const inView = (y, pad = 30) => y > s.view.top - pad && y < s.view.bottom + pad;
   const say = (name, y, ...args) => { if (inView(y)) sounds[name]?.(...args); };
-  const puff = (x, y, o = {}) => s.parts.push({ x, y, vx: o.vx ?? rand(-3, 3), vy: o.vy ?? rand(-20, -14), r: o.r ?? 2, gr: o.gr ?? 3, life: o.life ?? 1.6, t: 0, c: o.c || '255,255,255', a: o.a ?? 0.85, g: o.g || 0 });
+  const puff = (x, y, o = {}) => s.parts.push({ front: o.front ?? NEAR_GEYSER(x, y), x, y, vx: o.vx ?? rand(-3, 3), vy: o.vy ?? rand(-20, -14), r: o.r ?? 2, gr: o.gr ?? 3, life: o.life ?? 1.6, t: 0, c: o.c || '255,255,255', a: o.a ?? 0.85, g: o.g || 0 });
   const talk = (text, x, y, d = 1.8) => { s.bubble = { text, x, y, t: d }; };
 
   // is a row clear of the train for the next `secs` seconds? (nothing ever runs over the train)
@@ -435,6 +441,52 @@ export function westLife(m) {
     }
   };
 
+  /** Where the bison's picture goes this frame (its picture, and its top-left corner). */
+  const bisonPic = (frame, now) => {
+    const B = s.bison;
+    const flying = B.phase === 'blast' || B.phase === 'fall';
+    const bim = flying ? A.tumble[Math.floor(now / 110) % 4] : B.mood === 'run' ? A.bison.run[Math.floor(now / 120) % 2] : A.bison[B.mood === 'fly' ? 'fly' : B.mood === 'shock' ? 'shock' : 'graze'];
+    const jit = B.phase === 'shock' ? (frame % 2 ? 1 : -1) : 0;
+    const bx = Math.round(B.x) + jit; const by = Math.round(B.y + B.yo);
+    return { bim, x: bx - Math.round(bim.width / 2), y: flying ? by - Math.round(bim.height / 2) - 12 : by - 30 };
+  };
+  /** Is the bison (and the column) drawn in front of the arch? Yes while all of it is in FRONT's box. */
+  let lastFrame = 0;
+  const bisonFront = () => {
+    const p = bisonPic(lastFrame, lastFrame * (1000 / FPS));
+    return inFront(p.x - 2, p.y - 2, p.x + p.bim.width + 2, p.y + p.bim.height + 2);
+  };
+  const bubbleFront = () => NEAR_GEYSER(s.bubble.x, s.bubble.y);
+  /** The bison, and the geyser's column. */
+  const drawBison = (ctx, frame, now) => {
+    const B = s.bison;
+    if (s.column > 0) {
+      for (let yy = 0; yy < s.column; yy += 1) {
+        const w = 4 + Math.sin(yy / 5 + now / 60) * 1.5 + (yy > s.column - 14 ? (yy - s.column + 14) * 0.6 : 0);
+        for (let xx = -Math.round(w); xx <= Math.round(w); xx += 1) {
+          const r = Math.random();
+          ctx.fillStyle = r < 0.2 ? '#bfe6f6' : r < 0.6 ? '#ffffff' : '#e2f4fc';
+          ctx.fillRect(Math.round(VENT.x + xx), Math.round(VENT.y - yy), 1, 1);
+        }
+      }
+      for (let i = 0; i < 4; i += 1) puff(VENT.x + rand(-8, 8), VENT.y - s.column + 4, { vx: rand(-25, 25), vy: rand(-10, 10), r: 1, gr: 1.5, life: 0.8, g: 50, c: '226,244,252', front: true });
+    }
+    if (B.x > -60) {
+      const p = bisonPic(frame, now);
+      img(ctx, p.bim, p.x, p.y, B.dir < 0);
+    }
+  };
+  /** A word or two, in a little box. */
+  const drawBubble = (ctx) => {
+    const Bb = s.bubble;
+    ctx.font = '10px "Jersey 10", monospace';
+    const w = Math.ceil(ctx.measureText(Bb.text).width) + 8;
+    const bx = Math.max(2, Math.min(m.aw - 2 - w, Math.round(Bb.x - w / 2))); const by = Math.round(Bb.y - 12);
+    ctx.fillStyle = '#2a1a26'; ctx.fillRect(bx - 1, by - 1, w + 2, 14);
+    ctx.fillStyle = '#fff8e8'; ctx.fillRect(bx, by, w, 12);
+    ctx.fillStyle = '#2a1a26'; ctx.fillText(Bb.text, bx + 4, by + 9);
+  };
+
   return {
     get state() { return s; },
     busy,
@@ -445,6 +497,7 @@ export function westLife(m) {
       stepTrain(dt); stepBison(dt); stepMine(dt); stepCrossers(dt); stepLittle(dt);
     },
     draw(ctx, frame) {
+      lastFrame = frame;
       const now = frame * (1000 / FPS);
       ctx.save();
       if (s.shake > 0) ctx.translate(frame % 2 ? 1 : -1, 0);
@@ -464,26 +517,7 @@ export function westLife(m) {
         const pose = h.moving ? 1 + (Math.floor(now / 130) % 4) : h.graze ? 9 : 0;
         img(ctx, A.horse[h.coat][pose], h.dir < 0 ? h.x - 24 : h.x - 20, h.y - 31, h.dir < 0);
       }
-      // the bison, and the geyser's column
-      const B = s.bison;
-      const flying = B.phase === 'blast' || B.phase === 'fall';
-      const bim = flying ? A.tumble[Math.floor(now / 110) % 4] : B.mood === 'run' ? A.bison.run[Math.floor(now / 120) % 2] : A.bison[B.mood === 'fly' ? 'fly' : B.mood === 'shock' ? 'shock' : 'graze'];
-      const jit = B.phase === 'shock' ? (frame % 2 ? 1 : -1) : 0;
-      if (s.column > 0) {
-        for (let yy = 0; yy < s.column; yy += 1) {
-          const w = 4 + Math.sin(yy / 5 + now / 60) * 1.5 + (yy > s.column - 14 ? (yy - s.column + 14) * 0.6 : 0);
-          for (let xx = -Math.round(w); xx <= Math.round(w); xx += 1) {
-            const r = Math.random();
-            ctx.fillStyle = r < 0.2 ? '#bfe6f6' : r < 0.6 ? '#ffffff' : '#e2f4fc';
-            ctx.fillRect(Math.round(VENT.x + xx), Math.round(VENT.y - yy), 1, 1);
-          }
-        }
-        for (let i = 0; i < 4; i += 1) puff(VENT.x + rand(-8, 8), VENT.y - s.column + 4, { vx: rand(-25, 25), vy: rand(-10, 10), r: 1, gr: 1.5, life: 0.8, g: 50, c: '226,244,252' });
-      }
-      if (B.x > -60) {
-        const bx = Math.round(B.x) + jit; const by = Math.round(B.y + B.yo);
-        img(ctx, bim, bx - Math.round(bim.width / 2), flying ? by - Math.round(bim.height / 2) - 12 : by - 30, B.dir < 0);
-      }
+      if (!bisonFront()) drawBison(ctx, frame, now);
       // the mine's goings-on
       const M = s.mine;
       if (M.cart) {
@@ -514,6 +548,7 @@ export function westLife(m) {
       if (W.on) ctx.drawImage(A.weed[Math.floor(W.a) % 4], Math.round(W.x - 8), Math.round(W.y - 14 - Math.abs(Math.sin(W.t * 5)) * 6));
       // steam, dust and spray
       for (const q of s.parts) {
+        if (q.front) continue; // drawn by drawFront
         const k = q.t / q.life;
         ctx.fillStyle = `rgba(${q.c},${(q.a * (1 - k)).toFixed(3)})`;
         disc(ctx, q.x, q.y, q.r + q.gr * k);
@@ -521,15 +556,23 @@ export function westLife(m) {
       // vultures
       for (const v of s.vul) { const vx = v.cx + Math.cos(v.a) * v.r; const vy = v.cy + Math.sin(v.a) * v.r * 0.5; ctx.drawImage(A.vulture[Math.floor(now / 600 + v.r) % 2], Math.round(vx - 18), Math.round(vy - 8)); }
       // a word or two
-      const Bb = s.bubble;
-      if (Bb) {
-        ctx.font = '10px "Jersey 10", monospace';
-        const w = Math.ceil(ctx.measureText(Bb.text).width) + 8;
-        const bx = Math.max(2, Math.min(m.aw - 2 - w, Math.round(Bb.x - w / 2))); const by = Math.round(Bb.y - 12);
-        ctx.fillStyle = '#2a1a26'; ctx.fillRect(bx - 1, by - 1, w + 2, 14);
-        ctx.fillStyle = '#fff8e8'; ctx.fillRect(bx, by, w, 12);
-        ctx.fillStyle = '#2a1a26'; ctx.fillText(Bb.text, bx + 4, by + 9);
+      if (s.bubble && !bubbleFront()) drawBubble(ctx);
+      ctx.restore();
+    },
+    front: FRONT,
+    /** What stands in front of the arch (see FRONT): the bison, the column, their spray, a word. */
+    drawFront(ctx, frame) {
+      const now = frame * (1000 / FPS);
+      ctx.save();
+      if (s.shake > 0) ctx.translate(frame % 2 ? 1 : -1, 0);
+      if (bisonFront()) drawBison(ctx, frame, now);
+      for (const q of s.parts) {
+        if (!q.front) continue;
+        const k = q.t / q.life;
+        ctx.fillStyle = `rgba(${q.c},${(q.a * (1 - k)).toFixed(3)})`;
+        disc(ctx, q.x, q.y, q.r + q.gr * k);
       }
+      if (s.bubble && bubbleFront()) drawBubble(ctx);
       ctx.restore();
     },
     /** A tap (map coords): the mine, the geyser, the train or the depot, a vulture. */

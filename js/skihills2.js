@@ -1,0 +1,658 @@
+// More finished hills for the ski race seen from behind (js/skihills.js has the first three and puts
+// these beside them): what stands in their woods, what is in the way, their twists' things, their
+// ways in, their chutes' sides, their ground. Painters as in skiart.js: (w, h, seed, o) => a Pic at
+// any size, painted at that size (never scaled), lit from the upper left.
+//
+//   Cinder Cone     black lava rock spires, dead trees, ferns, a few palms, steam rising; cinder
+//                   cones far off. In the way (each with a lit upper edge, the ground is dark): lava
+//                   rocks with glowing cracks (low and wide), boulders (round), obsidian shards
+//                   (tall). Its steam vents: a ring of pale stones, a column puffing in two frames
+//   Mudslide Gully  kapoks on buttress roots, ferns, big leaves, vines hanging from a bough. In the
+//                   way: arched roots (tall), puddles (round and flat), mossy logs (low and wide)
+//   Red Rock Dunes  saguaros, sagebrush, hoodoos; red buttes far off. In the way: small cacti (tall),
+//                   barrels on their sides (round), cow skulls (low and wide). The wind's flags (two
+//                   frames, blowing left or right) and the tumbleweed (two frames, rolling)
+import { Pic, pal, mixc, lit, C, bareTree, palmTree, saguaro } from './lakekit.js';
+import { PALM } from './lakelooks.js';
+import { h2, rng } from './pixelkit.js';
+
+const CLAMP = (v, a, b) => Math.max(a, Math.min(b, v));
+const WHITE = [255, 255, 255];
+
+/** Fills an ellipse (cx, cy, rx, ry) with color(dx, dy) (each in -1..1; null leaves it). */
+export function ell(p, cx, cy, rx, ry, color) {
+  for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y += 1) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x += 1) {
+    const dx = (x + 0.5 - cx) / rx; const dy = (y + 0.5 - cy) / ry; if (dx * dx + dy * dy > 1) continue;
+    const c = color(dx, dy); if (c) p.set(x, y, c);
+  }
+}
+/** The top pixel (or n) of every column in color c: the lit upper edge that reads on dark ground. */
+export function litTop(p, c, n = 1) {
+  for (let x = 0; x < p.w; x += 1) { let k = 0; for (let y = 0; y < p.h && k < n; y += 1) { if (p.on(x, y)) { p.set(x, y, c); k += 1; } else if (k) break; } }
+  return p;
+}
+/** A dome of rock, its foot the bottom row. t: [lit, mid, shade, deep]. */
+export function domePic(w, h, seed, t) {
+  const p = new Pic(w, h);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const dx = (x + 0.5 - w / 2) / (w / 2); const dy = (y + 0.5 - h) / h;
+    if (dx * dx + dy * dy + (w > 10 ? (h2(x >> 1, y >> 1, seed) - 0.5) * 0.22 : 0) > 1) continue;
+    const L = -(dx * 0.6 + (dy + 0.5) * 0.9) + (w > 12 ? (h2(x, y, seed + 3) - 0.5) * 0.25 : 0);
+    p.set(x, y, L > 0.5 ? t[0] : L > -0.05 ? t[1] : L > -0.5 ? t[2] : t[3]);
+  }
+  return p;
+}
+/** A round body (a ball, a boulder) lit from the upper left. t: [lit, mid, shade, deep]. */
+export function ballPic(w, h, seed, t) {
+  const p = new Pic(w, h);
+  ell(p, w / 2, h / 2, w / 2, h / 2, (dx, dy) => { const L = -(dx * 0.6 + dy * 0.8) + (w > 12 ? (h2(Math.round(dx * 9), Math.round(dy * 9), seed) - 0.5) * 0.3 : 0); return L > 0.45 ? t[0] : L > -0.1 ? t[1] : L > -0.6 ? t[2] : t[3]; });
+  return p;
+}
+/** A fern: fronds arching out from the foot, leaflets down both sides of each. leaf: five tones. */
+function fernPic(w, h, seed, leaf) {
+  const p = new Pic(w, h); const r = rng(seed); const n = Math.max(3, Math.round(w / 7));
+  for (let i = 0; i < n; i += 1) {
+    const u = n > 1 ? i / (n - 1) - 0.5 : 0; const a = -Math.PI / 2 + u * 2.5 + (r() - 0.5) * 0.2; const L = h * (0.85 + r() * 0.2);
+    const tone = Math.abs(u) > 0.35 ? 3 : i % 2 ? 1 : 2;
+    for (let s = 0; s <= 1; s += 1 / (L * 1.6)) {
+      const x = w / 2 + Math.cos(a) * L * s * (w / h) * 0.55; const y = h - 1 + Math.sin(a) * L * s * (1 - 0.5 * s * Math.abs(Math.cos(a)));
+      p.set(x, y, leaf[tone]);
+      if (s > 0.12 && s < 0.94 && w > 8) { const lf = Math.max(1, Math.round((1 - s) * w * 0.06)); for (let k = 1; k <= lf; k += 1) { p.set(x - k, y + k * 0.5, leaf[Math.min(4, tone + 1)]); p.set(x + k, y + k * 0.5, leaf[Math.max(0, tone - 1)]); } }
+    }
+  }
+  return p;
+}
+/** A plume of steam: narrow at its foot, billowing wider as it rises in rounded lobes, leaning a little
+ * with the air; lit on the left, cool grey on the right and under each lobe, a rounded top (f: its frame,
+ * the lobes risen half a lobe). base: its width at the foot (a share of w). */
+export function steamPic(w, h, seed, o = {}) {
+  const p = new Pic(w, h); const f = o.f || 0; const base = o.base ?? 0.3; const T = o.tones || STEAM;
+  const lobe = Math.max(3, w * 0.55); const ph = (seed % 7) * 0.9 + (f ? Math.PI : 0); const lean = ((seed % 5) - 2) * 0.04;
+  const cap = Math.min(h * 0.25, w * 0.5);
+  for (let y = 0; y < h; y += 1) {
+    const t = 1 - y / Math.max(1, h - 1); // 0 the foot, 1 the top
+    const lv = (h - 1 - y) / lobe + ph / Math.PI; const li = Math.floor(lv); const fr = lv - li; // which lobe, and where in it (0 its foot)
+    const bump = Math.sin(fr * Math.PI);
+    let half = (w / 2) * (base + (1 - base) * Math.min(1, t * 1.3)) * (0.66 + 0.34 * bump);
+    if (y < cap) half *= Math.sqrt(Math.max(0, 1 - ((cap - y) / cap) ** 2)); // the rounded top
+    const cx = w / 2 + lean * (h - y) + (li % 2 ? 1 : -1) * w * 0.07 * Math.min(1, t * 2);
+    if (half < 0.5) continue;
+    for (let x = Math.round(cx - half); x <= Math.round(cx + half - 0.5); x += 1) {
+      const sx = (x + 0.5 - cx) / half;
+      if (Math.abs(sx) > 0.84 && w > 8 && h2(x, y, seed) < 0.45) continue; // (a soft, ragged edge)
+      if (t < 0.12 && w > 10 && (x + y) % 2 && Math.abs(sx) > 0.4) continue; // (the jet, thin at its foot)
+      let k = sx < -0.3 ? 0 : sx < 0.4 ? 1 : 2;
+      if (w > 10 && fr < 0.16 + 0.22 * sx * sx && sx > -0.55) k = Math.min(3, k + 1); // the shade where a lobe tucks under the one above
+      p.set(x, y, T[k]);
+    }
+  }
+  return p;
+}
+
+// ---------- Cinder Cone ----------
+const BASALT = pal('#8a8494', '#5e5866', '#403b48', '#2a2630'); // lit, mid, shade, deep
+const RIM = C('#d8cfc6'); // the lit upper edge
+const GLOW = pal('#fff3bf', '#ffd43b', '#ff922b', '#e8590c', '#a61e1e'); // white-hot to deep red
+const STEAM = pal('#ffffff', '#e9ecf0', '#c9cfd7', '#9aa3ae');
+const SMOKE = pal('#b4aaa8', '#968c8c', '#7a7074', '#5e5660'); // the woods' fumaroles: thin grey wisps
+const FERN = pal('#c0eb75', '#82c91e', '#5c940d', '#2b8a3e', '#1b4d2a');
+const OBSID = pal('#e5dbff', '#5a5076', '#2e283e', '#16121e');
+const CINDER = pal('#8a5a48', '#6a4234', '#4a2c24', '#2e1a16');
+const STONES = pal('#ece6dc', '#c9c1b5', '#958c80', '#4e463f'); // a vent's ring
+
+/** A spire of black lava rock: a jagged column narrowing upward, ledges catching the light. */
+function spirePic(w, h, seed) {
+  const p = new Pic(w, h); const r = rng(seed); const lean = (r() - 0.5) * 0.3; const step = Math.max(3, Math.round(h / 9));
+  for (let y = 0; y < h; y += 1) {
+    const t = y / Math.max(1, h - 1);
+    const half = (w / 2) * (0.22 + 0.78 * t ** 0.75) * (0.82 + 0.3 * h2(0, Math.floor(y / step), seed));
+    const mx = w / 2 + lean * (h - y) * 0.25;
+    for (let x = Math.round(mx - half); x < Math.round(mx + half); x += 1) {
+      const s = (x + 0.5 - mx) / half;
+      let c = s < -0.4 ? BASALT[1] : s < 0.35 ? BASALT[2] : BASALT[3];
+      if (w > 10 && h2(x >> 1, y >> 1, seed + 2) < 0.12) c = BASALT[3];
+      if (y % step === 0 && s < 0.4) c = BASALT[0];
+      p.set(x, y, c);
+    }
+  }
+  return litTop(p, RIM);
+}
+/** A cinder cone far off: a red-brown heap, a dark crater at its top, steam from it. */
+function conePic(w, h, seed) {
+  const p = new Pic(w, h); const top = Math.round(h * 0.35); const cw = w * 0.16;
+  for (let y = top; y < h; y += 1) {
+    const t = (y - top) / Math.max(1, h - top); const half = cw + (w / 2 - cw) * t;
+    for (let x = Math.round(w / 2 - half); x < Math.round(w / 2 + half); x += 1) {
+      const s = (x + 0.5 - w / 2) / half; let c = s < -0.3 ? CINDER[0] : s < 0.4 ? CINDER[1] : CINDER[2];
+      if ((y + Math.round(Math.abs(s) * 6)) % Math.max(3, Math.round(h / 8)) === 0) c = CINDER[2];
+      p.set(x, y, c);
+    }
+  }
+  for (let x = Math.round(w / 2 - cw); x < Math.round(w / 2 + cw); x += 1) p.set(x, top, CINDER[3]);
+  const sw = Math.max(3, Math.round(w * 0.3)); p.stamp(steamPic(sw, top + 1, seed, { base: 0.5 }), Math.round(w / 2 - sw / 2 + w * 0.04), 0);
+  return p;
+}
+/** Glowing cracks across a rock: zigzags, a bright core in the longer ones. */
+function cracksOn(p, seed, n) {
+  const r = rng(seed);
+  for (let i = 0; i < n; i += 1) {
+    let x = p.w * (0.2 + r() * 0.6); let y = p.h * (0.4 + r() * 0.4); const dir = r() < 0.5 ? -1 : 1; const len = p.w * (0.3 + r() * 0.25);
+    for (let k = 0; k < len; k += 1) {
+      if (!p.on(x, y) || !p.on(x, y - 1) || !p.on(x, y + 1)) break;
+      p.set(x, y, k > 1 && k < len - 2 && p.w > 22 ? GLOW[1] : GLOW[2]); if (p.w > 30) p.set(x, y + 1, GLOW[3]);
+      x += dir; if (r() < 0.4) y += r() < 0.5 ? -1 : 1;
+    }
+  }
+  return p;
+}
+function lavaRockPic(w, h, seed) { return litTop(cracksOn(domePic(w, h, seed, BASALT), seed + 5, Math.max(1, Math.round(w / 16))), RIM); }
+function boulderPic(w, h, seed) {
+  const p = ballPic(w, h, seed, BASALT);
+  for (let k = 0; k < Math.round(w / 6); k += 1) { const x = Math.round(w * (0.25 + 0.5 * h2(k, 1, seed))); const y = Math.round(h * (0.3 + 0.5 * h2(k, 2, seed))); if (p.on(x, y) && p.on(x + 1, y)) { p.set(x, y, BASALT[3]); p.set(x + 1, y, BASALT[3]); } } // pits
+  return litTop(p, RIM);
+}
+/** Shards of obsidian: black glass in two or three blades, a lit facet and a glint on each. */
+function obsidianPic(w, h, seed) {
+  const p = new Pic(w, h); const r = rng(seed);
+  const blade = (cx, bw, bh, lean) => {
+    for (let y = 0; y < bh; y += 1) {
+      const tip = Math.min(1, (y + 1) / Math.max(2, bh * 0.45)); const half = Math.max(0.5, (bw / 2) * tip); const x0 = cx + lean * (bh - 1 - y);
+      for (let x = Math.round(x0 - half); x <= Math.round(x0 + half - 0.5); x += 1) { const s = (x + 0.5 - x0) / half; p.set(x, h - bh + y, s < -0.45 ? OBSID[1] : s < 0.05 ? OBSID[2] : OBSID[3]); }
+    }
+    p.set(Math.round(cx + lean * (bh - 1)), h - bh, OBSID[0]);
+  };
+  blade(w * 0.3, w * 0.42, Math.round(h * 0.62), -0.12 - r() * 0.1);
+  blade(w * 0.66, w * 0.5, h, 0.04 + r() * 0.06);
+  if (w > 12) for (let k = 0; k < 2; k += 1) { const y = Math.round(h * (0.35 + 0.3 * k)); const x = Math.round(w * 0.58); if (p.on(x, y)) p.set(x, y, OBSID[0]); }
+  return litTop(p, C('#b9aee0'));
+}
+/** A steam vent: a ring of pale stones round a dark, glowing mouth, a column of steam puffing up from it (f: the frame). */
+function ventPic(w, h, seed, o) {
+  const p = new Pic(w, h); const rh = Math.max(3, Math.round(w * 0.32)); const cy = h - rh / 2; const n = Math.max(6, Math.round(w / 5));
+  const stone = (dx, dy, front) => {
+    const e = dx * dx + dy * dy; if (front != null && (dy > 0) !== front) return null;
+    if (e < 0.4) return front != null ? null : mixc(C('#2a1a14'), GLOW[3], Math.max(0, 0.45 - e) * 0.8); // the mouth, warm deep in
+    const a = Math.atan2(dy, dx); const k = Math.floor(((a + Math.PI) / (2 * Math.PI)) * n + 0.5 * (e > 0.7 ? 1 : 0));
+    if (w > 16 && Math.abs(((a + Math.PI) / (2 * Math.PI)) * n - Math.round(((a + Math.PI) / (2 * Math.PI)) * n)) < 0.08) return STONES[3];
+    const L = -(dx * 0.5 + dy * 0.9) + (h2(k, 0, seed) - 0.5) * 0.4;
+    return L > 0.3 ? STONES[0] : L > -0.35 ? STONES[1] : STONES[2];
+  };
+  ell(p, w / 2, cy, w / 2, rh / 2, (dx, dy) => stone(dx, dy, null));
+  const sw = Math.max(3, Math.round(w * 0.8)); const sh = h - Math.round(rh * 0.35);
+  p.stamp(steamPic(sw, sh, seed + (o.v || 0) * 5, { f: o.f, base: 0.28 }), Math.round((w - sw) / 2), 0);
+  ell(p, w / 2, cy, w / 2, rh / 2, (dx, dy) => stone(dx, dy, true)); // the ring's front over the column's foot
+  return p;
+}
+/** A wisp of steam rising from a crack in the woods (two frames). */
+function wispPic(w, h, seed, o) {
+  const p = new Pic(w, h); p.stamp(steamPic(w, h - 1, seed, { f: o.f, base: 0.2, tones: SMOKE }), 0, 0); // (grey: the vents' steam alone is white)
+  for (let x = Math.round(w * 0.3); x < Math.round(w * 0.7); x += 1) p.set(x, h - 1, x % 3 ? BASALT[2] : GLOW[3]);
+  return p;
+}
+/** A chute's bank of columnar basalt, a few px of it end on: the columns' joints, its top lit. */
+function basaltWallPic(w, h, seed, o) {
+  const p = new Pic(w, h); const top = o.tall ? 0 : Math.round(h * 0.22); const cw = Math.max(2, Math.round(w / 3));
+  for (let x = 0; x < w; x += 1) {
+    const col = Math.floor(x / cw); const yt = top + Math.round(h2(col, 0, seed) * h * 0.1); const s = (x % cw) / cw;
+    for (let y = yt; y < h; y += 1) { let c = (o.side > 0 ? s < 0.45 : s > 0.55) ? BASALT[1] : BASALT[2]; if (x % cw === 0) c = BASALT[3]; if (y === yt) c = RIM; p.set(x, y, c); }
+  }
+  return p;
+}
+/** A lava tube's mouth: a mound of black rock, a round dark mouth glowing red deep inside, glow dripping at its lip. */
+function lavaTubePic(w, h, seed) {
+  const p = domePic(w, h, seed, BASALT); const mw = w * 0.3; const mh = h * 0.52; const my = h - mh / 2;
+  ell(p, w / 2, my, mw, mh / 2 + 1, (dx, dy) => { const e = dx * dx + dy * dy; return e > 0.8 ? BASALT[3] : mixc(C('#1a0f0c'), GLOW[3], Math.max(0, (dy + 0.2) * 0.55) * (1 - e)); });
+  for (let k = 0; k < 5; k += 1) { const x = Math.round(w / 2 + (k - 2) * mw * 0.38); const y0 = Math.round(my - mh / 2); for (let j = 0; j < 1 + (k % 3); j += 1) p.set(x, y0 + j, j ? GLOW[2] : GLOW[1]); }
+  return litTop(p, RIM);
+}
+/** A hot spring's basin: a ring of stone, turquoise water, steam over it. */
+function springPic(w, h, seed) {
+  const p = new Pic(w, h); const bh = Math.max(3, Math.round(h * 0.34));
+  p.stamp(steamPic(Math.round(w * 0.8), h - Math.round(bh * 0.4), seed, { base: 0.5 }), Math.round(w * 0.1), 0);
+  ell(p, w / 2, h - bh / 2, w / 2, bh / 2, (dx, dy) => { const e = dx * dx + dy * dy; if (e > 0.55) return dy < 0 ? STONES[1] : STONES[2]; return dy < -0.2 ? C('#a5f3fc') : C('#22b8cf'); });
+  return p;
+}
+/** A torch on a pole by the lava river: a basket of fire (the raft's way in). */
+function tikiPic(w, h, seed) {
+  const p = new Pic(w, h); const pole = Math.max(1, Math.round(w * 0.22)); const px = Math.round((w - pole) / 2); const fh = Math.round(h * 0.3);
+  for (let y = fh; y < h; y += 1) for (let i = 0; i < pole; i += 1) p.set(px + i, y, i === 0 ? C('#a87444') : C('#6a4428'));
+  for (let i = -1; i <= pole; i += 1) { p.set(px + i, fh, C('#3a2c22')); p.set(px + i, fh + 1, C('#3a2c22')); }
+  for (let k = 0; k < fh; k += 1) { const half = Math.max(0.5, (w / 2) * (1 - k / fh) * (0.7 + 0.3 * Math.sin(k + seed))); for (let x = Math.round(w / 2 - half); x <= Math.round(w / 2 + half - 0.5); x += 1) p.set(x, fh - 1 - k, k < fh * 0.4 && Math.abs(x + 0.5 - w / 2) < half * 0.5 ? GLOW[0] : k > fh * 0.65 ? GLOW[3] : GLOW[1]); }
+  return p;
+}
+
+
+// ---------- Mudslide Gully ----------
+const JUNGLE = pal('#b2f2bb', '#69db7c', '#37b24d', '#2b8a3e', '#1b5e3a');
+const KAPOK = pal('#c9bfb2', '#a39888', '#7a6e60', '#544a3e'); // a kapok's pale grey bark
+const MUDT = pal('#c08a52', '#9a6a3a', '#6e4a28', '#4a3018');
+const BARKJ = pal('#9a7a5a', '#6a4e34');
+
+/** A kapok: a tall pale trunk on buttress roots flaring out like fins, a broad flat crown high up. */
+function kapokPic(w, h, seed) {
+  const p = new Pic(w, h); const r = rng(seed); const cx = w / 2; const tw = Math.max(2, Math.round(w * 0.12)); const ch = Math.round(h * 0.4); const fy = Math.round(h * 0.78);
+  for (let y = Math.round(ch * 0.6); y < h; y += 1) {
+    let half = tw / 2; if (y > fy) half += ((y - fy) / (h - fy)) ** 1.4 * w * 0.3; // the buttresses flare
+    for (let x = Math.round(cx - half); x < Math.round(cx + half); x += 1) {
+      const s = (x + 0.5 - cx) / half; let c = s < -0.3 ? KAPOK[0] : s < 0.35 ? KAPOK[1] : KAPOK[2];
+      if (y > fy && half > tw && Math.abs(Math.abs(s) - 0.55) < 0.08) c = KAPOK[3]; // the fins' shadow lines
+      if (h2(x, y >> 2, seed) < 0.06) c = KAPOK[3];
+      p.set(x, y, c);
+    }
+  }
+  // the crown: wide, flat-topped clumps (shade under them)
+  const n = Math.max(3, Math.round(w / 12));
+  for (let i = 0; i < n; i += 1) {
+    const u = n > 1 ? i / (n - 1) : 0.5; const rx = w * 0.17 * (1 - 0.35 * Math.abs(u - 0.5) * 2); const ry = ch * 0.3; const lx = rx + 0.5 + (w - 2 * rx - 1) * u; const ly = ch * (0.42 + 0.3 * Math.abs(u - 0.5) * 2) + (r() - 0.5) * ch * 0.12; // (inside the picture: never cut straight)
+    ell(p, lx, ly, rx, ry, (dx, dy) => { const L = -(dx * 0.5 + dy * 0.85) + (w > 30 ? (h2(Math.round(lx + dx * rx), Math.round(ly + dy * ry), seed) - 0.5) * 0.5 : 0); return L > 0.5 ? JUNGLE[1] : L > 0 ? JUNGLE[2] : L > -0.5 ? JUNGLE[3] : JUNGLE[4]; });
+  }
+  return p;
+}
+/** Elephant's ears: stalks rising from the foot, each ending in a broad heart-shaped leaf that hangs
+ * from it, its tip drooping outward and down; two rounded lobes up by the stalk, a pale midrib, the
+ * left half lit and the right in shade, the back leaves darker. */
+function bigLeafPic(w, h, seed) {
+  const p = new Pic(w, h); const r = rng(seed); const n = w < 48 ? 3 : 4;
+  const order = [...Array(n).keys()].sort((a, b) => Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2)); // the outer (back) leaves first
+  const L = Math.min(w * 0.48, h * 0.6); const W = L * 0.36; // a leaf's length, stalk to tip, and its half width
+  for (const i of order) {
+    const u = n > 1 ? i / (n - 1) - 0.5 : 0; const back = Math.abs(u) > 0.3; const sh = back ? 1 : 0;
+    const ax = w / 2 + u * w * 0.36; const ay = h * (0.08 + Math.abs(u) * 0.24) + r() * h * 0.05; // where the stalk meets the leaf, at the notch
+    const ang = Math.PI / 2 - Math.sign(u) * (0.2 + Math.abs(u) * 0.8) + (r() - 0.5) * 0.1; // the midrib's way from the stalk (pi/2 straight down)
+    const ca = Math.cos(ang); const sa = Math.sin(ang); const lf = 0.6 * sa - 0.8 * ca; // across the leaf toward the light (upper left)
+    const sx = w / 2 + u * w * 0.06;
+    for (let y = Math.ceil(ay); y < h; y += 1) { const t = (y - ay) / Math.max(1, h - ay); p.set(Math.round(ax + (sx - ax) * t ** 0.6), y, back ? JUNGLE[4] : JUNGLE[3]); } // the stalk
+    // (only over the leaf's own box, inside the picture)
+    const cx = [-0.3 * L, L].flatMap((s) => [-W, W].map((t) => ax + s * ca - t * sa)); const cy = [-0.3 * L, L].flatMap((s) => [-W, W].map((t) => ay + s * sa + t * ca));
+    const x0 = Math.max(0, Math.floor(Math.min(...cx))); const x1 = Math.min(w - 1, Math.ceil(Math.max(...cx))); const y0 = Math.max(0, Math.floor(Math.min(...cy))); const y1 = Math.min(h - 1, Math.ceil(Math.max(...cy)));
+    for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
+      const dx = x + 0.5 - ax; const dy = y + 0.5 - ay; const s = (dx * ca + dy * sa) / L; const t = (-dx * sa + dy * ca) / W; // along the midrib, across it
+      if (s < -0.3 || s > 1) continue;
+      const v = (s - 0.25) / (s < 0.25 ? 0.55 : 0.75); const half = s < 0.25 ? Math.sqrt(Math.max(0, 1 - v * v)) : 1 - v * v; // two round lobes, full sides tapering to a point
+      const at = Math.abs(t); if (at > half) continue;
+      if (s < 0.1 && at < (0.1 - s) * 1.5) continue; // the notch between the lobes
+      const lt = t * lf; // > 0: the half facing the light
+      let c = lt > 0 ? JUNGLE[1 + sh] : JUNGLE[2 + sh];
+      if (at > half - 0.14 && W > 5) c = lt > 0 ? JUNGLE[2 + sh] : JUNGLE[3 + sh]; // a darker rim
+      if (at < 0.05 + 0.5 / W && s > 0.08 && s < 0.9) c = back ? JUNGLE[1] : JUNGLE[0]; // the midrib
+      else if (W > 9 && s > 0.15 && s < 0.85) { const q = s * 5 - at * 1.6 + 2; if (Math.abs(q - Math.floor(q) - 0.5) > 0.5 - 1.2 / W) c = lt > 0 ? JUNGLE[0 + sh] : JUNGLE[1 + sh]; } // side veins, sweeping back to the midrib
+      p.set(x, y, c);
+    }
+  }
+  return p;
+}
+/** Vines hanging from a bough: a mossy trunk up one side, the bough reaching across the top from it,
+ * green ropes with leaves along them hanging down, some longer. */
+function vinePic(w, h, seed) {
+  const p = new Pic(w, h); const r = rng(seed); const left = seed % 2 === 0;
+  const tw = Math.max(2, Math.round(w * 0.13)); const tx = left ? Math.round(w * 0.04) : w - Math.round(w * 0.04) - tw; // the trunk
+  const bh = Math.max(2, Math.round(h * 0.07)); const by = (x) => Math.round(h * 0.05 + ((left ? x : w - 1 - x) / w) * h * 0.06 + Math.sin(x / w * 4 + seed) * h * 0.012); // the bough sags a little away from the trunk
+  for (let y = 0; y < h; y += 1) {
+    const flare = y > h * 0.86 ? Math.round(((y - h * 0.86) / (h * 0.14)) ** 1.5 * tw * 0.7) : 0;
+    for (let x = tx - flare; x < tx + tw + flare; x += 1) { const s = (x + 0.5 - tx - tw / 2) / (tw / 2 + flare); p.set(x, y, h2(x, y >> 1, seed) < 0.12 ? JUNGLE[3] : s < -0.35 ? BARKJ[0] : BARKJ[1]); }
+  }
+  for (let x = 0; x < w; x += 1) { const y0 = by(x); for (let k = 0; k < bh; k += 1) p.set(x, y0 + k, k === 0 ? JUNGLE[2] : k === 1 ? BARKJ[0] : BARKJ[1]); } // moss on its top
+  const nl = Math.max(2, Math.round(w / 16)); // tufts of leaves along the bough, a bigger one over the trunk
+  for (let i = 0; i <= nl; i += 1) {
+    const lx = i === 0 ? tx + tw / 2 : (left ? i / nl : 1 - i / nl) * (w - tw) + (left ? tw : 0); const big = i === 0;
+    const rx = Math.max(1.5, w * (big ? 0.16 : 0.08)); const ry = Math.max(1.2, h * (big ? 0.06 : 0.03)); const ly = by(Math.round(CLAMP(lx, 0, w - 1))) - ry * 0.3;
+    ell(p, lx, ly, rx, ry, (dx, dy) => { const L = -(dx * 0.5 + dy * 0.85) + (rx > 4 ? (h2(Math.round(dx * 5), Math.round(dy * 4), seed + i) - 0.5) * 0.5 : 0); return L > 0.45 ? JUNGLE[1] : L > -0.1 ? JUNGLE[2] : JUNGLE[3]; });
+  }
+  const n = Math.max(3, Math.round(w / 7));
+  for (let i = 0; i < n; i += 1) {
+    const x0 = Math.round(((i + 0.5) / n) * w); if (x0 >= tx - 1 && x0 <= tx + tw) continue;
+    const len = h * (0.4 + r() * 0.45);
+    for (let y = by(x0) + bh; y < len; y += 1) {
+      const x = x0 + Math.round(Math.sin(y / Math.max(4, h * 0.12) + i) * Math.max(1, w * 0.02));
+      p.set(x, y, JUNGLE[3]);
+      if (y % Math.max(3, Math.round(h / 14)) === 0) { p.set(x - 1, y, JUNGLE[1]); p.set(x + 1, y + 1, JUNGLE[2]); if (w > 30) p.set(x - 2, y + 1, JUNGLE[2]); }
+    }
+  }
+  return p;
+}
+/** An arched root rising out of the mud and down again (tall): bark, a lit top, a dark gap under it. */
+function rootPic(w, h, seed) {
+  const p = new Pic(w, h); const th = Math.max(2, Math.round(w * 0.22));
+  for (let x = 0; x < w; x += 1) {
+    const u = (x + 0.5) / w * 2 - 1; const top = Math.round((h - th) * (1 - Math.sqrt(Math.max(0, 1 - u * u)) * 0.92) * 0.9);
+    const leg = Math.abs(u) > 0.62;
+    for (let y = top; y < (leg ? h : top + th); y += 1) { const k = y - top; p.set(x, y, k === 0 ? BARKJ[0] : k < th * 0.45 ? lit(BARKJ[0], -0.1) : BARKJ[1]); }
+  }
+  for (let x = 0; x < w; x += 1) if (h2(x, 0, seed) < 0.35) p.set(x, h - 1, MUDT[1]); // mud at its feet
+  return p;
+}
+/** A puddle lying in the mud: a muddy rim, the sky's pale green in the water, a glint or two. */
+function puddlePic(w, h, seed) {
+  const p = new Pic(w, h);
+  ell(p, w / 2, h / 2, w / 2, h / 2, (dx, dy) => { const e = dx * dx + dy * dy; if (e > 0.62) return dy < 0 ? MUDT[2] : MUDT[0]; return dy < -0.25 ? C('#4a6a5a') : e < 0.2 && dx < 0 ? C('#d3f9d8') : C('#7fae8c'); });
+  for (let k = 0; k < Math.max(1, Math.round(w / 14)); k += 1) { const x = Math.round(w * (0.3 + 0.4 * h2(k, 0, seed))); const y = Math.round(h * 0.55); if (p.on(x, y)) { p.set(x, y, WHITE); p.set(x + 1, y, WHITE); } }
+  return p;
+}
+/** A bank of earth along a chute: dark soil, roots poking out, ferns on its top. */
+function rootWallPic(w, h, seed, o) {
+  const p = new Pic(w, h); const top = o.tall ? 0 : Math.round(h * 0.2);
+  for (let y = top; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const s = x / Math.max(1, w - 1); const inner = o.side < 0 ? s : 1 - s; let k = o.side > 0 ? (inner > 0.6 ? 1 : 2) : (inner > 0.6 ? 2 : 3);
+    if ((y * 3 + x * 5 + seed) % 17 === 0) k = 0; // a root's end
+    p.set(x, y, MUDT[CLAMP(k, 0, 3)]);
+  }
+  for (let x = 0; x < w; x += 1) { const len = Math.max(1, Math.round(h * 0.16 * h2(x, 2, seed))); for (let k = 0; k < len; k += 1) p.set(x, top - k, JUNGLE[(x + k) % 3 + 1]); }
+  return p;
+}
+/** A waterfall over a cave's mouth: a mossy cliff, a white curtain of water falling, spray at its foot. */
+function waterfallPic(w, h, seed) {
+  const p = domePic(w, h, seed, pal('#8a9a8a', '#62705f', '#45503f', '#2e3628'));
+  const fw = w * 0.42; const fx = (w - fw) / 2;
+  for (let y = Math.round(h * 0.12); y < h; y += 1) for (let x = Math.round(fx); x < Math.round(fx + fw); x += 1) {
+    if (!p.on(x, y) && y < h * 0.5) continue;
+    const band = Math.floor((x - fx) / Math.max(1, fw / 6)) % 2; const fall = (y + band * 3 + (x * 7) % 5) % Math.max(4, Math.round(h / 8)) === 0;
+    p.set(x, y, fall ? C('#a5d8ff') : band ? WHITE : C('#e7f5ff'));
+  }
+  for (let x = Math.round(fx - w * 0.06); x < Math.round(fx + fw + w * 0.06); x += 1) if (h2(x, 1, seed) < 0.6) for (let k = 0; k < Math.max(1, Math.round(h * 0.08)); k += 1) p.set(x, h - 1 - k, k % 2 ? C('#d0ebff') : WHITE);
+  for (let x = 0; x < w; x += 1) if (h2(x, 3, seed) < 0.5) { const yt = (() => { for (let y = 0; y < h; y += 1) if (p.on(x, y)) return y; return h; })(); p.set(x, yt, JUNGLE[2]); p.set(x, yt + 1, JUNGLE[3]); }
+  return p;
+}
+/** A vine swing between two trunks: a bough over the gap, a vine hanging in a loop. */
+function vineSwingPic(w, h, seed) {
+  const p = new Pic(w, h); const tw = Math.max(2, Math.round(w * 0.1));
+  for (const x0 of [0, w - tw]) for (let y = 0; y < h; y += 1) for (let i = 0; i < tw; i += 1) p.set(x0 + i, y, i < tw / 2 ? KAPOK[1] : KAPOK[2]);
+  const by = Math.round(h * 0.12); for (let x = 0; x < w; x += 1) for (let k = 0; k < Math.max(2, Math.round(h * 0.06)); k += 1) p.set(x, by + k, k ? BARKJ[1] : BARKJ[0]);
+  const vx = Math.round(w * 0.55); const vl = Math.round(h * 0.62);
+  for (let y = by; y < by + vl; y += 1) p.set(vx + Math.round(Math.sin((y - by) / vl * 2) * w * 0.05), y, JUNGLE[3]);
+  for (let a = 0; a < 6.3; a += 0.15) p.set(vx + Math.round(Math.cos(a) * w * 0.05), by + vl + Math.round(Math.sin(a) * h * 0.04), JUNGLE[2]);
+  for (let x = 0; x < w; x += 3) { p.set(x, by - 1, JUNGLE[2]); if (h2(x, 0, seed) < 0.5) p.set(x + 1, by - 2, JUNGLE[1]); }
+  return p;
+}
+/** A gateway of the old temple: stepped grey stone, a dark doorway, moss on its steps. */
+function templePic(w, h, seed) {
+  const p = new Pic(w, h); const steps = 4; const sh = h / steps; const ST = pal('#c9c6b8', '#a19e8e', '#7a776a', '#4e4c44');
+  for (let k = 0; k < steps; k += 1) {
+    const half = (w / 2) * (0.45 + 0.55 * (k + 1) / steps); const y0 = Math.round(k * sh); const y1 = Math.round((k + 1) * sh);
+    for (let y = y0; y < y1; y += 1) for (let x = Math.round(w / 2 - half); x < Math.round(w / 2 + half); x += 1) { const s = (x + 0.5 - w / 2) / half; let c = y === y0 ? ST[0] : s < -0.4 ? ST[1] : s < 0.5 ? ST[2] : ST[3]; if (y === y0 && h2(x, k, seed) < 0.3) c = JUNGLE[2]; p.set(x, y, c); }
+  }
+  const dw = w * 0.2; const dh = h * 0.42;
+  for (let y = Math.round(h - dh); y < h; y += 1) for (let x = Math.round(w / 2 - dw / 2); x < Math.round(w / 2 + dw / 2); x += 1) p.set(x, y, C('#1a1612'));
+  return p;
+}
+/** Wet rocks in the river with white water breaking round them (the rapids' way in). */
+function rapidRockPic(w, h, seed) {
+  const p = domePic(w, Math.round(h * 0.8), seed, pal('#9aa4a8', '#6c767c', '#4a5258', '#30363c'));
+  const q = new Pic(w, h); q.stamp(p, 0, h - p.h);
+  for (let x = 0; x < w; x += 1) if (h2(x, 0, seed) < 0.7) for (let k = 0; k < Math.max(1, Math.round(h * 0.18 * h2(x, 1, seed))); k += 1) q.set(x, h - 1 - k, k % 2 ? C('#d0ebff') : WHITE);
+  return q;
+}
+
+// ---------- Red Rock Dunes ----------
+const CACTUS = pal('#8fce7a', '#4f9a5a', '#2e704a', '#1e4e34');
+const SAGE = pal('#c6d2b0', '#9aac80', '#748a62', '#52664a');
+const REDROCK = pal('#f2a478', '#d97a52', '#b05a44', '#82343a', '#5a2430'); // lit to deep
+const BONE = pal('#fffaf0', '#ece2cc', '#c8b898', '#8a7a62');
+const STAVE = pal('#d9a066', '#a87444', '#7a5230', '#4a3420');
+
+/** A saguaro at any size: a ribbed column, an arm or two turning up, a lit left side. */
+function saguaroPic(w, h, seed) {
+  const p = new Pic(w, h); const r = rng(seed); const cw = Math.max(2, Math.round(w * 0.3)); const cx = Math.round(w / 2 - cw / 2);
+  const column = (x0, y0, y1, ww) => { for (let y = y0; y <= y1; y += 1) for (let i = 0; i < ww; i += 1) { if (y === y0 && ww > 2 && (i === 0 || i === ww - 1)) continue; const s = i / Math.max(1, ww - 1); p.set(x0 + i, y, s < 0.3 ? CACTUS[0] : s > 0.75 ? CACTUS[2] : ww > 4 && i % 2 ? CACTUS[2] : CACTUS[1]); } };
+  column(cx, 0, h - 1, cw);
+  const aw = Math.max(1, Math.round(cw * 0.75));
+  const arm = (dir, at, up) => { const ax = dir < 0 ? Math.max(0, cx - Math.round(w * 0.3)) : Math.min(w - aw, cx + cw + Math.round(w * 0.3) - aw); for (let x = Math.min(ax, cx); x <= Math.max(ax + aw, cx + cw) - 1; x += 1) for (let k = 0; k < aw; k += 1) p.set(x, at + k, k === 0 ? CACTUS[1] : CACTUS[2]); column(ax, at - up, at + aw - 1, aw); };
+  if (r() < 0.9) arm(-1, Math.round(h * (0.42 + r() * 0.15)), Math.round(h * (0.18 + r() * 0.12)));
+  if (r() < 0.7) arm(1, Math.round(h * (0.32 + r() * 0.15)), Math.round(h * (0.14 + r() * 0.12)));
+  return p;
+}
+/** Sagebrush: a low round bush of small grey-green clumps. */
+function sagePic(w, h, seed) {
+  const p = new Pic(w, h);
+  ell(p, w / 2, h * 0.58, w / 2, h * 0.58, (dx, dy) => { if (dy > 0.75) return null; const n = h2(Math.round(dx * w * 0.4), Math.round(dy * h * 0.4), seed); if (dx * dx + dy * dy > 0.7 && n < 0.4) return null; const L = -(dx * 0.6 + dy * 0.8) + (n - 0.5) * 0.6; return L > 0.4 ? SAGE[0] : L > -0.1 ? SAGE[1] : L > -0.55 ? SAGE[2] : SAGE[3]; });
+  for (let x = Math.round(w * 0.35); x < Math.round(w * 0.65); x += 2) p.set(x, h - 1, STAVE[3]);
+  return p;
+}
+/** Bands of red rock: a stripe every few rows, lighter and darker (s: across, -1 to 1). */
+const rockBand = (y, s, h, seed) => { const b = Math.floor((y + Math.round(h2(0, Math.floor(y / 3), seed) * 2)) / Math.max(2, Math.round(h / 10))) % 3; const k = (s < -0.35 ? 1 : s < 0.4 ? 2 : 3) + (b === 2 ? 1 : 0) - (b === 0 && s < 0.4 ? 1 : 0); return REDROCK[CLAMP(k, 0, 4)]; };
+/** A hoodoo: a tall knobbly pillar of banded red rock, a darker cap stone on top. */
+function hoodooPic(w, h, seed) {
+  const p = new Pic(w, h); const capH = Math.max(2, Math.round(h * 0.12));
+  for (let y = capH; y < h; y += 1) {
+    const t = (y - capH) / Math.max(1, h - capH); const half = (w / 2) * (0.4 + 0.25 * Math.sin(t * 7 + seed) * 0.5 + 0.35 * t) ;
+    for (let x = Math.round(w / 2 - half); x < Math.round(w / 2 + half); x += 1) p.set(x, y, rockBand(y, (x + 0.5 - w / 2) / half, h, seed));
+  }
+  for (let y = 0; y < capH; y += 1) for (let x = Math.round(w * 0.12); x < Math.round(w * 0.88); x += 1) p.set(x, y, y === 0 ? REDROCK[2] : x < w * 0.4 ? REDROCK[3] : REDROCK[4]);
+  return p;
+}
+/** A butte far off: a wide flat-topped hill of banded red rock, steep sides, a lit left face. */
+function buttePic(w, h, seed) {
+  const p = new Pic(w, h); const top = Math.round(h * 0.05); const cap = w * 0.32;
+  for (let y = top; y < h; y += 1) {
+    const t = (y - top) / Math.max(1, h - top); const half = cap + (w / 2 - cap) * (t < 0.7 ? t * 0.25 : 0.175 + (t - 0.7) * 2.75);
+    for (let x = Math.round(w / 2 - half); x < Math.round(w / 2 + half); x += 1) p.set(x, y, y === top ? REDROCK[1] : rockBand(y, (x + 0.5 - w / 2) / half, h, seed));
+  }
+  return p;
+}
+/** A small cactus (a prickly pear): flat oval pads stacked, spines as dots, a pink flower. */
+function pricklyPic(w, h, seed) {
+  const p = new Pic(w, h); const r = rng(seed);
+  const pad = (cx, cy, rx, ry) => ell(p, cx, cy, rx, ry, (dx, dy) => { const L = -(dx * 0.6 + dy * 0.8); const c = L > 0.35 ? CACTUS[0] : L > -0.3 ? CACTUS[1] : CACTUS[2]; return w > 14 && h2(Math.round(cx + dx * rx * 1.5), Math.round(cy + dy * ry * 1.5), seed) < 0.08 ? C('#fff3bf') : c; });
+  pad(w / 2, h * 0.75, w * 0.3, h * 0.25); pad(w * 0.32, h * 0.42, w * 0.22, h * 0.2); pad(w * 0.66, h * 0.36, w * 0.24, h * 0.22); pad(w * 0.5, h * 0.15, w * 0.16, h * 0.14);
+  const fx = Math.round(w * 0.5 + (r() - 0.5) * 2); p.set(fx, 0, C('#f06595')); p.set(fx + 1, 0, C('#f783ac')); if (w > 16) p.set(fx, 1, C('#e64980'));
+  return p;
+}
+/** A barrel lying on its side, its end toward you (round): staves, two iron hoops, a lit rim. */
+function barrelEndPic(w, h, seed) {
+  const p = new Pic(w, h);
+  ell(p, w / 2, h / 2, w / 2, h / 2, (dx, dy) => { const e = Math.sqrt(dx * dx + dy * dy); if (e > 0.88) return C('#3a3f45'); if (e > 0.8) return dx + dy < 0 ? STAVE[0] : STAVE[2]; const ring = Math.abs(e - 0.45) < 0.06; const st = Math.floor((dx + 1) * 3.5) % 2; return ring ? STAVE[3] : st ? STAVE[1] : lit(STAVE[1], 0.12); });
+  return p;
+}
+/** A cow's skull lying in the sand, its horns spread wide (low and wide). */
+function skullPic(w, h, seed) {
+  const p = new Pic(w, h); const sw = w * 0.3; const cx = w / 2;
+  for (let x = 0; x < w; x += 1) { const u = (x + 0.5 - cx) / (w / 2); if (Math.abs(u) < 0.25) continue; const y = Math.round(h * 0.35 - Math.abs(u) ** 3 * h * 0.3); const th = Math.max(1, Math.round(h * 0.16 * (1 - Math.abs(u) * 0.6))); for (let k = 0; k < th; k += 1) p.set(x, y + k, k === 0 ? BONE[0] : BONE[2]); }
+  ell(p, cx, h * 0.55, sw / 2, h * 0.45, (dx, dy) => { const L = -(dx * 0.5 + dy * 0.8); return L > 0.3 ? BONE[0] : L > -0.3 ? BONE[1] : BONE[2]; });
+  for (const sx of [-1, 1]) ell(p, cx + sx * sw * 0.2, h * 0.48, Math.max(0.6, sw * 0.1), Math.max(0.6, h * 0.1), () => C('#3a2a20')); // its eyes
+  ell(p, cx, h * 0.85, Math.max(0.6, sw * 0.14), Math.max(0.6, h * 0.1), () => BONE[3]);
+  return p;
+}
+/** A chute's wall of red rock, a few px of it end on: its bands, its top lit. */
+function canyonWallPic(w, h, seed, o) {
+  const p = new Pic(w, h); const top = o.tall ? 0 : Math.round(h * 0.18);
+  for (let y = top; y < h; y += 1) for (let x = 0; x < w; x += 1) { const s = x / Math.max(1, w - 1); const inner = o.side < 0 ? s : 1 - s; p.set(x, y, y === top ? REDROCK[0] : rockBand(y, o.side > 0 ? (inner > 0.6 ? -0.6 : 0) : (inner > 0.6 ? 0 : 0.6), h, seed)); }
+  return p;
+}
+/** The wind's flag: a pole, a long pennant streaming out the way the wind blows (o.v 0 left, 1 right), flapping in two frames. */
+function windFlagPic(w, h, seed, o) {
+  const p = new Pic(w, h); const dir = o.v ? 1 : -1; const pole = Math.max(1, Math.round(w / 12)); const px = dir > 0 ? 0 : w - pole;
+  for (let y = 0; y < h; y += 1) for (let i = 0; i < pole; i += 1) p.set(px + i, y, i === 0 && pole > 1 ? C('#e9ecef') : C('#5c4a3a'));
+  const fh = Math.max(2, Math.round(h * 0.28)); const fl = w - pole;
+  for (let i = 0; i < fl; i += 1) {
+    const t = i / Math.max(1, fl - 1); const half = fh / 2 * (1 - t * 0.75); const wave = Math.round(Math.sin(t * 5 + (o.f ? 2 : 0)) * fh * 0.18 * t);
+    for (let y = Math.round(fh / 2 - half); y < Math.round(fh / 2 + half); y += 1) p.set(px + (dir > 0 ? pole + i : -1 - i), Math.round(h * 0.04) + y + wave, Math.floor(t * 4) % 2 ? C('#ffffff') : C('#e03131'));
+  }
+  return p;
+}
+/** A tumbleweed: a ball of dry twigs, see-through in places (f: turned a little, the next frame). */
+function weedPic(w, h, seed, o) {
+  const p = new Pic(w, h); const r = rng(seed); const n = Math.max(4, Math.round(w * 0.7)); const T = pal('#e8d098', '#c8a868', '#9a7a48');
+  for (let i = 0; i < n; i += 1) {
+    const a = (i / n) * Math.PI * 2 + (o.f ? 0.4 : 0) + r() * 0.3; const b = a + 1.6 + r() * 1.2;
+    p.line(w / 2 + Math.cos(a) * w * 0.46, h / 2 + Math.sin(a) * h * 0.46, w / 2 + Math.cos(b) * w * 0.46, h / 2 + Math.sin(b) * h * 0.46, T[i % 3]);
+  }
+  return p;
+}
+/** A slot canyon's mouth: two tall walls of banded red rock leaning together, a narrow dark slit between. */
+function slotPic(w, h, seed) {
+  const p = new Pic(w, h);
+  for (let y = 0; y < h; y += 1) {
+    const t = y / Math.max(1, h - 1); const gap = w * (0.06 + 0.18 * t);
+    for (let x = 0; x < w; x += 1) { const d = Math.abs(x + 0.5 - w / 2); const edge = (w / 2) * (0.7 + 0.3 * t); if (d > edge) continue; p.set(x, y, d < gap / 2 ? C('#2a1418') : rockBand(y, x < w / 2 ? -0.5 : 0.5, h, seed)); }
+  }
+  return p;
+}
+/** A mine's way in: a timber frame (two posts, a lintel), the dark inside, rails going in. */
+function minePic(w, h, seed) {
+  const p = domePic(w, h, seed, [REDROCK[1], REDROCK[2], REDROCK[3], REDROCK[4]]);
+  const fw = w * 0.42; const fx = Math.round((w - fw) / 2); const fy = Math.round(h * 0.3); const tw = Math.max(2, Math.round(w * 0.06));
+  for (let y = fy; y < h; y += 1) for (let x = fx; x < fx + fw; x += 1) p.set(x, y, C('#1a1210'));
+  for (let y = fy; y < h; y += 1) for (let i = 0; i < tw; i += 1) { p.set(fx + i, y, i ? STAVE[2] : STAVE[0]); p.set(fx + fw - tw + i, y, i ? STAVE[2] : STAVE[0]); }
+  for (let x = fx - tw; x < fx + fw + tw; x += 1) for (let k = 0; k < tw; k += 1) p.set(x, fy - k, k ? STAVE[2] : STAVE[0]);
+  for (const rx of [0.38, 0.62]) for (let y = Math.round(h * 0.75); y < h; y += 1) p.set(Math.round(w * (0.5 + (rx - 0.5) * (0.5 + 0.5 * (y - h * 0.75) / (h * 0.25)))), y, C('#adb5bd'));
+  return p;
+}
+/** A railroad trestle seen end on: two bents of timbers braced in an X, a deck with its rails on top. */
+function trestlePic(w, h, seed) {
+  const p = new Pic(w, h); const tw = Math.max(1, Math.round(w * 0.04)); const dh = Math.max(2, Math.round(h * 0.08));
+  for (let x = 0; x < w; x += 1) for (let k = 0; k < dh; k += 1) p.set(x, k, k ? STAVE[2] : STAVE[0]);
+  for (const x0 of [w * 0.08, w * 0.92 - tw]) for (let y = dh; y < h; y += 1) for (let i = 0; i < tw; i += 1) p.set(x0 + i - (y / h) * w * 0.04 * (x0 < w / 2 ? 1 : -1), y, STAVE[1]);
+  for (let k = 0; k < 2; k += 1) { const y0 = dh + k * (h - dh) / 2; const y1 = y0 + (h - dh) / 2; p.line(w * 0.1, y0, w * 0.9, y1, STAVE[2], tw); p.line(w * 0.9, y0, w * 0.1, y1, STAVE[2], tw); p.line(w * 0.08, y1, w * 0.92, y1, STAVE[1], tw); }
+  return p;
+}
+/** A white heap of salt, crusted, with a little red flag on it (the salt flat's way in). */
+function saltPic(w, h, seed) {
+  const p = domePic(w, Math.round(h * 0.55), seed, pal('#ffffff', '#f1f3f5', '#dee2e6', '#adb5bd'));
+  const q = new Pic(w, h); q.stamp(p, 0, h - p.h);
+  const fx = Math.round(w * 0.55); for (let y = Math.round(h * 0.05); y < h - p.h * 0.6; y += 1) q.set(fx, y, C('#5c4a3a'));
+  for (let y = 0; y < Math.max(2, Math.round(h * 0.18)); y += 1) for (let x = 1; x <= Math.max(2, Math.round(w * 0.3)) * (1 - y / Math.max(2, h * 0.18)); x += 1) q.set(fx + x, Math.round(h * 0.05) + y, C('#e03131'));
+  return q;
+}
+/** A natural stone arch: two legs of banded red rock, a span over the gap, sky through it. */
+function stoneArchPic(w, h, seed) {
+  const p = new Pic(w, h); const leg = w * 0.22; const span = Math.round(h * 0.3);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const u = (x + 0.5 - w / 2) / (w / 2 - leg); const inner = Math.abs(u) < 1 && y > span * (0.6 + 0.4 * (1 - Math.sqrt(Math.max(0, 1 - u * u)))) + span * 0.4 * Math.sqrt(Math.max(0, 1 - u * u)) * 0;
+    const under = Math.abs(u) < 1 && y > span + (h - span) * 0.15 * (u * u) - (h - span) * 0.15;
+    if (under) continue;
+    p.set(x, y, rockBand(y, x < w * 0.5 ? -0.5 : 0.5, h, seed));
+  }
+  return p;
+}
+/** A railroad crossing sign: a white X on a post, a gold band on it (the golden spike's way in). */
+function crossbuckPic(w, h, seed) {
+  const p = new Pic(w, h); const pole = Math.max(1, Math.round(w * 0.12)); const px = Math.round((w - pole) / 2);
+  for (let y = Math.round(h * 0.2); y < h; y += 1) for (let i = 0; i < pole; i += 1) p.set(px + i, y, i ? C('#868e96') : C('#dee2e6'));
+  const s = Math.max(2, Math.round(w * 0.9)); const t = Math.max(1, Math.round(w * 0.16)); const cy = Math.round(h * 0.2);
+  p.line(w / 2 - s / 2, cy - s * 0.3, w / 2 + s / 2, cy + s * 0.3, WHITE, t); p.line(w / 2 - s / 2, cy + s * 0.3, w / 2 + s / 2, cy - s * 0.3, WHITE, t);
+  for (let y = Math.round(h * 0.55); y < Math.round(h * 0.62); y += 1) for (let i = -1; i <= pole; i += 1) p.set(px + i, y, C('#fcc419'));
+  return p;
+}
+
+/** A kapok's stump on its buttress roots (the fallen kapok bridge's way in). */
+/** A big kapok's stump, cut flat (the log bridge's ends): a broad pale trunk on flaring buttress fins,
+ * its cut face an ellipse of pale wood with rings and a dark rim of bark. */
+function kapokStump(w, h, seed) {
+  const p = new Pic(w, h); const cx = w / 2; const tw = w * 0.56; const ry = Math.max(1, Math.round(tw * 0.22)); const fy = h * 0.55;
+  for (let y = ry; y < h; y += 1) {
+    const half = tw / 2 + (y > fy ? ((y - fy) / (h - fy)) ** 1.6 * (w / 2 - tw / 2) : 0);
+    for (let x = Math.round(cx - half); x < Math.round(cx + half); x += 1) {
+      const s = (x + 0.5 - cx) / half; let c = s < -0.3 ? KAPOK[0] : s < 0.35 ? KAPOK[1] : KAPOK[2];
+      if (y > fy && half > tw / 2 + 1 && Math.abs(Math.abs(s) - 0.6) < 0.09) c = KAPOK[3]; // the fins' shadow lines
+      if (h2(x, y >> 2, seed) < 0.06) c = KAPOK[3];
+      p.set(x, y, c);
+    }
+  }
+  ell(p, cx, ry, tw / 2, ry, (dx, dy) => { const e = Math.sqrt(dx * dx + dy * dy); if (e > 0.82) return KAPOK[2]; return tw > 10 && Math.abs(((e * 3.2) % 1) - 0.5) < 0.14 ? C('#c8a878') : C('#e9d8b4'); }); // the cut face
+  return p;
+}
+/** A cane post in a chute (the tunnels' posts to weave round). */
+function saguaroLess(w, h) { const p = new Pic(w, h); const tw = Math.max(2, Math.round(w * 0.4)); const x0 = Math.round((w - tw) / 2); for (let y = 0; y < h; y += 1) for (let i = 0; i < tw; i += 1) p.set(x0 + i, y, y % Math.max(4, Math.round(h / 5)) === 0 ? JUNGLE[4] : i < tw / 2 ? JUNGLE[1] : JUNGLE[3]); return p; }
+/** A weathered fence post (the slot canyon's posts). */
+function fencePost(w, h) { const p = new Pic(w, h); const tw = Math.max(2, Math.round(w * 0.45)); const x0 = Math.round((w - tw) / 2); for (let y = 0; y < h; y += 1) for (let i = 0; i < tw; i += 1) p.set(x0 + i, y, y === 0 ? STAVE[0] : i < tw / 2 ? STAVE[1] : STAVE[2]); return p; }
+
+// ---------- the hills ----------
+/** Each hill as in js/skihills.js HILL_LOOKS: kinds(L, T), its ways in, its chutes' floors, its sides. */
+export const MORE_LOOKS = {
+  'bg-volcano': {
+    kinds(L, T) {
+      const trunk = pal('#b08a6a', '#6a4a34');
+      return {
+        spire: { life: (v) => [30 + v * 5, 84 + v * 14], paint: (w, h, s) => spirePic(w, h, s), sink: 1, n: 3 },
+        deadtree: { life: (v) => [48 + v * 6, 70 + v * 8], paint: (w, h, s, o) => litTop(bareTree(w, h, s, pal('#7a685e', '#3e302a'), { depth: T.SIZES[o.k] < 0.3 ? 2 : T.SIZES[o.k] < 0.6 ? 3 : 4 }), C('#a8968a')), sink: 1, n: 3 },
+        fern: { life: (v) => [34 + v * 4, 24 + v * 3], paint: (w, h, s) => fernPic(w, h, s, FERN), sink: 1, n: 3 },
+        palm: { life: (v) => [54 + v * 6, 92 + v * 12], paint: (w, h, s, o) => palmTree(w, h, s, { leaf: PALM, trunk }, [0.2, -0.18, 0.1][o.v], Math.max(1, Math.round(w / 22))), sink: 1, n: 3 },
+        steam: { life: () => [18, 64], paint: (w, h, s, o) => wispPic(w, h, s, o), sink: 0, n: 2, frames: 2, fps: 2 },
+        cone: { life: (v) => [120 + v * 16, 76 + v * 8], paint: (w, h, s) => conePic(w, h, s), sink: 1, n: 2 },
+        // in the way: low and wide, round, tall (each with a lit upper edge)
+        lavarock: { life: (v) => [48 + v * 4, 22 + v * 2], paint: (w, h, s) => lavaRockPic(w, h, s), ink: 4, sink: 1, n: 3 },
+        boulder: { life: (v) => [28 + v * 3, 26 + v * 3], paint: (w, h, s) => boulderPic(w, h, s), ink: 4, sink: 1, n: 3 },
+        obsidian: { life: (v) => [22 + v * 2, 36 + v * 4], paint: (w, h, s) => obsidianPic(w, h, s), ink: 4, sink: 1, n: 3 },
+        post: { life: () => [16, 40], paint: (w, h, s) => spirePic(w, h, s), sink: 1 },
+        basaltwall: { life: () => [16, 44], paint: (w, h, s, o) => basaltWallPic(w, h, s, { side: o.v % 2 ? 1 : -1, tall: o.v >= 2 }), sink: 0, n: 4 },
+        // the twist: a steam vent (two frames of steam, two variants that sway apart)
+        vent: { life: () => [44, 112], paint: (w, h, s, o) => ventPic(w, h, s, o), sink: 0, n: 2, frames: 2, fps: 3 },
+      };
+    },
+    wayins: {
+      'lava-tube': () => ({ life: [96, 70], paint: (w, h, s) => lavaTubePic(w, h, s) }),
+      obsidian: (o, T) => ({ life: [84, 44], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.26, paint: (a, b, q) => obsidianPic(a, b, q) }) }),
+      'steam-lift': (o, T) => ({ life: [84, 96], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.3, paint: (a, b, q) => ventPic(a, b, q, { f: 0, v: 0 }) }), launch: { life: [64, 32], paint: (w, h, s) => T.kickerPic(w, h, s, { face: pal('#a8a2ae', '#8a8494', '#6e6878', '#4e4858', '#34303c'), mark: '#ff922b', dark: '#2a2630' }) } }),
+      'palm-grove': (o, T) => ({ life: [104, 96], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.4, paint: (a, b, q) => palmTree(a, b, q, { leaf: PALM, trunk: pal('#b08a6a', '#6a4a34') }, 0.32, Math.max(1, Math.round(a / 20))) }) }),
+      'hot-spring': (o, T) => ({ life: [96, 60], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.34, paint: (a, b, q) => springPic(a, b, q) }) }),
+      'lava-raft': (o, T) => ({ life: [80, 66], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.16, paint: (a, b, q) => tikiPic(a, b, q) }) }),
+    },
+    floors: { obsidian: { ice: 'obsidian', bank: 'basalt', bankLo: 'basaltLo' }, 'hot-spring': { under: 'spring', deck: 'plank', hi: 'plankHi' }, 'lava-raft': { ice: 'lavaRiver', line: 'plank' }, 'palm-grove': { ice: 'lane', line: 'tex1' } },
+    side: 'basaltwall',
+  },
+  'bg-rainforest': {
+    kinds(L, T) {
+      return {
+        kapok: { life: (v) => [72 + v * 8, 128 + v * 14], paint: (w, h, s) => kapokPic(w, h, s), sink: 1, n: 3 },
+        bigleaf: { life: (v) => [56 + v * 6, 60 + v * 6], paint: (w, h, s) => bigLeafPic(w, h, s), sink: 1, n: 3 },
+        fern: { life: (v) => [36 + v * 4, 26 + v * 3], paint: (w, h, s) => fernPic(w, h, s, JUNGLE), sink: 1, n: 3 },
+        vine: { life: (v) => [58 + v * 6, 104 + v * 10], paint: (w, h, s) => vinePic(w, h, s), sink: 1, n: 3 },
+        // in the way: tall, round and flat, low and wide
+        root: { life: (v) => [28 + v * 3, 34 + v * 3], paint: (w, h, s) => rootPic(w, h, s), ink: 4, sink: 1, n: 3 },
+        puddle: { life: (v) => [42 + v * 4, 14 + v], paint: (w, h, s) => puddlePic(w, h, s), ink: 4, sink: 0, n: 3 },
+        log: { life: (v) => [52 + v * 4, 16 + v], paint: (w, h, s) => T.logPic(w, h, s, { moss: true, bark: BARKJ }), ink: 4, sink: 1, n: 3 },
+        post: { life: () => [14, 40], paint: (w, h, s) => saguaroLess(w, h, s), sink: 1 },
+        rootwall: { life: () => [16, 42], paint: (w, h, s, o) => rootWallPic(w, h, s, { side: o.v % 2 ? 1 : -1, tall: o.v >= 2 }), sink: 0, n: 4 },
+      };
+    },
+    wayins: {
+      vine: (o, T) => ({ life: [96, 92], paint: (w, h, s) => vineSwingPic(w, h, s), launch: { life: [64, 32], paint: (w, h, s) => T.kickerPic(w, h, s, { face: pal('#d9b48a', '#b08a5a', '#8a6a44', '#6a4e34', '#4a3420'), mark: '#69db7c', dark: '#2b5a2e', bales: true }) } }),
+      waterfall: () => ({ life: [100, 86], paint: (w, h, s) => waterfallPic(w, h, s) }),
+      'log-bridge': (o, T) => ({ life: [96, 40], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.3, paint: (a, b, q) => kapokStump(a, b, q) }) }),
+      fern: (o, T) => ({ life: [96, 64], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.5, paint: (a, b, q) => fernPic(a, b, q, JUNGLE) }) }),
+      rapids: (o, T) => ({ life: [92, 40], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.3, paint: (a, b, q) => rapidRockPic(a, b, q) }) }),
+      temple: () => ({ life: [104, 80], paint: (w, h, s) => templePic(w, h, s) }),
+    },
+    floors: { 'log-bridge': { under: 'river', deck: 'bark', hi: 'barkHi' }, rapids: { ice: 'river', line: 'riverHi' }, temple: { ice: 'temple', bank: 'stone', bankLo: 'stoneLo' } },
+    side: 'rootwall',
+  },
+  'bg-west': {
+    kinds(L, T) {
+      return {
+        saguaro: { life: (v) => [34 + v * 4, 84 + v * 12], paint: (w, h, s) => saguaroPic(w, h, s), sink: 1, n: 3 },
+        sagebrush: { life: (v) => [32 + v * 4, 20 + v * 3], paint: (w, h, s) => sagePic(w, h, s), sink: 1, n: 3 },
+        hoodoo: { life: (v) => [30 + v * 4, 96 + v * 14], paint: (w, h, s) => hoodooPic(w, h, s), sink: 1, n: 3 },
+        butte: { life: (v) => [150 + v * 20, 80 + v * 10], paint: (w, h, s) => buttePic(w, h, s), sink: 1, n: 2 },
+        // in the way: tall, round, low and wide
+        cactus: { life: (v) => [24 + v * 2, 32 + v * 3], paint: (w, h, s) => pricklyPic(w, h, s), ink: 4, sink: 1, n: 3 },
+        barrel: { life: (v) => [26 + v * 2, 26 + v * 2], paint: (w, h, s) => barrelEndPic(w, h, s), ink: 4, sink: 1, n: 3 },
+        cowskull: { life: (v) => [46 + v * 4, 18 + v * 2], paint: (w, h, s) => skullPic(w, h, s), ink: 4, sink: 1, n: 3 },
+        post: { life: () => [12, 38], paint: (w, h, s) => fencePost(w, h, s), sink: 1 },
+        canyonwall: { life: () => [16, 46], paint: (w, h, s, o) => canyonWallPic(w, h, s, { side: o.v % 2 ? 1 : -1, tall: o.v >= 2 }), sink: 0, n: 4 },
+        // the wind: its flags (blowing left, right) and the tumbleweed
+        windflag: { life: () => [36, 60], paint: (w, h, s, o) => windFlagPic(w, h, s, o), sink: 1, foot: 'flagpole', n: 2, frames: 2, fps: 5 },
+        weed: { life: () => [24, 22], paint: (w, h, s, o) => weedPic(w, h, s, o), ink: 5, sink: 0, frames: 2, fps: 6 },
+      };
+    },
+    wayins: {
+      'slot-canyon': () => ({ life: [92, 96], paint: (w, h, s) => slotPic(w, h, s) }),
+      'mine-rails': () => ({ life: [100, 70], paint: (w, h, s) => minePic(w, h, s) }),
+      trestle: () => ({ life: [96, 60], paint: (w, h, s) => trestlePic(w, h, s) }),
+      'salt-flat': (o, T) => ({ life: [88, 40], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.3, paint: (a, b, q) => saltPic(a, b, q) }) }),
+      'stone-arch': (o, T) => ({ life: [108, 84], paint: (w, h, s) => stoneArchPic(w, h, s), launch: { life: [64, 32], paint: (w, h, s) => T.kickerPic(w, h, s, { face: pal('#f8c088', '#f2a478', '#d97a52', '#b05a44', '#82343a'), mark: '#ffffff', dark: '#82343a' }) } }),
+      'golden-spike': (o, T) => ({ life: [84, 62], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.22, paint: (a, b, q) => crossbuckPic(a, b, q) }) }),
+    },
+    floors: { trestle: { under: 'canyon', deck: 'plank', hi: 'plankHi' }, 'salt-flat': { ice: 'salt', bank: 'salt', bankLo: 'tex0' }, 'mine-rails': { ice: 'tex0', line: 'rail' }, 'golden-spike': { ice: 'rail', line: 'gold' } },
+    side: 'canyonwall',
+  },
+};
+
+/**
+ * Their ground (as js/skihills.js hillGround): tones added to the common ones, and the texture.
+ * Cinder Cone: dark ash, embers (small, deep red: the lava's orange and yellow are its own).
+ */
+export function moreGround(map, season, L, common) {
+  if (map === 'bg-volcano') return { tones: { ...common, lava: '#ff6b1a', lavaHi: '#ffd43b', lavaHot: '#fff3bf', crust: '#2b1a14', crustHi: '#6e4232', scorch: '#5a3a30', basalt: '#5e5866', basaltLo: '#2a2630', obsidian: '#2e283e', spring: '#22b8cf', lavaRiver: '#ff6b1a', tex0: '#57504c', tex1: '#8a8480', tex2: '#9c2a1a', hazeTo: '#6a4640' }, tex: { mats: ['tex0', 'tex1', 'tex0', 'tex1', 'tex2'], n: 7, cz: 3, len: [1, 3], piste: true, dz: 2 } };
+  if (map === 'bg-rainforest') return { tones: { ...common, smear: '#5a3a1e', smearHi: '#8a5a30', river: '#3a8a8a', riverHi: '#d0ebff', bark: '#7a5a3a', barkHi: '#b08a5a', temple: '#a19e8e', tex0: '#6e4a28', tex1: '#e6fcf5', tex2: '#5a3a1e' }, tex: { mats: ['tex0', 'tex2', 'tex0', 'tex1'], n: 7, cz: 3, len: [1, 4], piste: true, dz: 2 } };
+  if (map === 'bg-west') return { tones: { ...common, streak: '#fff0d8', streakHi: '#ffffff', canyon: '#5a2430', salt: '#f8f9fa', rail: '#6a5a50', gold: '#fcc419', tex0: '#d9805a', tex1: '#ffe0c0', tex2: '#d9805a' }, tex: { mats: ['tex0', 'tex1'], n: 8, cz: 4, len: [10, 24], piste: true, dz: 2.6, thin: 1.4 } };
+  return null;
+}

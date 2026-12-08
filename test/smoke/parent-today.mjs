@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { toPicker, openParents, openMenu } from '../helpers/open-kid.mjs';
 import { serve } from '../helpers/serve.mjs';
+import { iconText } from '../helpers/icon-text.mjs';
 import { parentFamily } from '../helpers/parent-family.mjs';
 import { addDays, totalCoins, totalXp } from '../../js/logic.js';
 import { TEST_DAY, useTestDay } from '../helpers/clock.mjs';
@@ -267,7 +268,7 @@ try {
     }, { family: true });
     // one kid on this tablet: no picker, so Parents is in the village's Menu (no Switch kid there)
     await openMenu(page);
-    assert.match(await page.textContent('#modal [data-action="menu-parents"]'), /🔒\s*Parents/);
+    assert.match(await iconText(page, '#modal [data-action="menu-parents"]'), /\{lock\}\s*Parents/);
     assert.equal(await page.locator('#modal [data-action="menu-switch"]').count(), 0);
     await openParents(page);
     assert.equal(await page.locator('#modal .pin').count(), 1, 'the PIN on a kid tablet');

@@ -6,7 +6,7 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
-import { printSheets, printAbc, SHEETS_DIR } from '../js/printsheets.js';
+import { printSheets, printAbc, SHEETS_DIR, PRINT_RENDER } from '../js/printsheets.js';
 import { COMPOSER } from '../js/composer.js';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -37,20 +37,10 @@ for (const s of sheets) {
   const { print } = s;
   const file = path.join(root, s.file);
   if (!all && had.get(s.file) === print && fs.existsSync(file)) continue;
-  const warnings = await page.evaluate((text) => {
+  const warnings = await page.evaluate(([text, opts]) => {
     const el = document.getElementById('music');
     el.innerHTML = '';
-    // one svg a line, so a page break never cuts a line of music in half
-    const [tune] = ABCJS.renderAbc(el, text, {
-      oneSvgPerLine: true,
-      scale: 0.86,
-      staffwidth: 790,
-      paddingleft: 0,
-      paddingright: 0,
-      paddingtop: 6,
-      paddingbottom: 10,
-      format: { titlefont: '"Georgia" 24 bold', subtitlefont: '"Georgia" 14 italic', composerfont: '"Georgia" 12', tempofont: '"Georgia" 11 bold', partsfont: '"Georgia" 12 bold', annotationfont: '"Helvetica" 11', gchordfont: '"Helvetica" 12', vocalfont: '"Helvetica" 11' },
-    });
+    const [tune] = ABCJS.renderAbc(el, text, opts);
     // abcjs gives the music and each line's box a fixed height with overflow hidden, worked
     // out before scaling: on a long piece that cut off the last lines. Let them size themselves.
     el.removeAttribute('style');
@@ -60,7 +50,7 @@ for (const s of sheets) {
     [...el.children].forEach((box, i) => { if (box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1) out.push(`line ${i} is cut off`); });
     if (el.scrollHeight > el.clientHeight + 1) out.push('the music is cut off');
     return out;
-  }, abc);
+  }, [abc, PRINT_RENDER]);
   if (warnings.length) throw new Error(`${s.file}: abcjs warnings or cut-off music\n${warnings.join('\n')}`);
   const html = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const footer = `<div style="width:100%;font:9px Georgia,serif;color:#666;padding:0 0.6in;display:flex;justify-content:space-between">

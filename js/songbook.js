@@ -28,7 +28,8 @@ import { itemById } from './items.js';
 import { playPiece, playNotes, playTimeline } from './music.js';
 import { sounds, confetti } from './fx.js';
 import { LEVELS, hasLevel, arrangementAbc, arrangementNotes } from './arrange.js';
-import { sheetFor, printSheets } from './printsheets.js';
+import { sheetFor, printSheets, printAbc, PRINT_RENDER } from './printsheets.js';
+import { COMPOSER } from './composer.js';
 import { concertBookFor, isLongPiece, longLevels, longLevel, longAbc, longTimeline, longFacts, longSeconds, longLeadSheet } from './concert.js';
 
 // ---------- settings (this device) ----------
@@ -224,8 +225,77 @@ function dancersHtml(kid) {
 /** A piece's Print button: its PDF at the level on screen (sheets/, printsheets.js). */
 function printLink(id, level) {
   const sheet = sheetFor(id, level);
-  return sheet ? `<a class="btn ghost song-print" href="${esc(sheet.file)}" target="_blank" rel="noopener">🖨️ Print</a>` : '';
+  return sheet ? `<a class="btn ghost song-print" href="${esc(sheet.file)}" ${sheetData(sheet)}>🖨️ Print</a>` : '';
 }
+
+/** What a print link needs to open its sheet in the app (the href stays, as the PDF). */
+const sheetData = (sheet) => `data-action="sheet-open" data-id="${esc(sheet.id)}" data-level="${esc(sheet.level)}"`;
+
+// ---------- the sheet to print ----------
+// The app is installed on the tablet as a standalone web app, with no browser bar: a PDF
+// opened in a new window there showed with no menu, no way to print and no way back. So a
+// print link opens the sheet inside the app instead, engraved as the PDF is
+// (scripts/build-sheets.mjs, the same ABC and the same abcjs settings), with its own Print
+// button (window.print, the tablet's print screen) and a Back button. Android's back gesture
+// closes it too. The PDF stays a download link, to keep or print from another app.
+
+let sheetView = null;
+let sheetOpen = null;
+
+function sheetViewHtml(sheet) {
+  return `<div class="sv-bar">
+      <button class="btn ghost" data-action="sheet-close">◂ Back</button>
+      <b class="sv-title">${esc(sheet.name)} · ${LEVEL_NAMES[sheet.level]}</b>
+      <span class="sv-sp"></span>
+      <a class="btn ghost sv-pdf" href="${esc(sheet.file)}" download>⬇️ Save PDF</a>
+      <button class="btn sv-print" data-action="sheet-print" disabled>🖨️ Print</button>
+    </div>
+    <div class="sv-paper"><div class="sv-music"><p class="muted">Getting the music ready…</p></div>
+      <p class="sv-foot">${esc(sheet.name)} · ${LEVEL_NAMES[sheet.level]} · Kid Quest · ${esc(COMPOSER)}</p></div>`;
+}
+
+/** Opens a piece's sheet, ready to print, over the app. */
+export function openSheet(id, level) {
+  const sheet = sheetFor(id, level);
+  if (!sheet) return;
+  sheetView ||= document.body.appendChild(Object.assign(document.createElement('div'), { className: 'sheet-view' }));
+  sheetView.innerHTML = sheetViewHtml(sheet);
+  sheetView.hidden = false;
+  sheetView.scrollTop = 0;
+  document.documentElement.classList.add('sheet-open');
+  // the back gesture closes the sheet, not the app
+  if (!sheetOpen) history.pushState({ ...(history.state || {}), kqSheet: true }, '');
+  sheetOpen = sheet;
+  const music = sheetView.querySelector('.sv-music');
+  loadAbcjs(document).then((ABCJS) => {
+    if (sheetOpen !== sheet) return;
+    music.innerHTML = '';
+    ABCJS.renderAbc(music, printAbc(sheet), PRINT_RENDER);
+    // abcjs fixes each line's height before scaling, which cuts long pieces off: let them size themselves
+    music.removeAttribute('style');
+    for (const box of music.children) { box.style.height = ''; box.style.overflow = ''; }
+    music.classList.add('engraved');
+    sheetView.querySelector('.sv-print').disabled = false;
+  }).catch(() => {
+    if (sheetOpen !== sheet) return;
+    music.innerHTML = '<p>The music didn’t load. Try again with the internet on, or use Save PDF.</p>';
+  });
+}
+
+function hideSheet() {
+  sheetOpen = null;
+  if (sheetView) { sheetView.hidden = true; sheetView.innerHTML = ''; }
+  document.documentElement.classList.remove('sheet-open');
+}
+
+/** Closes the sheet: through the history when it added a step, so the back gesture stays right. */
+export function closeSheet() {
+  if (!sheetOpen) return;
+  if (history.state?.kqSheet) history.back(); // popstate hides it
+  else hideSheet();
+}
+
+window.addEventListener('popstate', () => { if (sheetOpen) hideSheet(); });
 
 /**
  * The parent area's sheet music card: every piece's PDF at every level, whether or not a kid
@@ -235,7 +305,7 @@ export function printCardHtml() {
   const rows = new Map();
   for (const s of printSheets()) {
     if (!rows.has(s.id)) rows.set(s.id, { name: s.name, kind: s.kind, links: [] });
-    rows.get(s.id).links.push(`<a href="${esc(s.file)}" target="_blank" rel="noopener">${LEVEL_NAMES[s.level]}</a>`);
+    rows.get(s.id).links.push(`<a href="${esc(s.file)}" ${sheetData(s)}>${LEVEL_NAMES[s.level]}</a>`);
   }
   const list = [...rows.values()].map((r) => `<li><span>${ICONS[r.kind] || '🎵'} ${esc(r.name)}</span><span class="print-levels">${r.links.join(' ')}</span></li>`).join('');
   return `
@@ -540,6 +610,9 @@ function levelWords(levels) {
 
 let listScroll = 0; // where the list was, for coming back to it from a piece
 export const songbookActions = {
+  'sheet-open': (el, e) => { e?.preventDefault(); openSheet(el.dataset.id, el.dataset.level); },
+  'sheet-close': () => closeSheet(),
+  'sheet-print': () => window.print(),
   'songbook-back': () => { stopPiece(); ui.view = 'kid'; ui.songId = null; render(); },
   'song-open': (el) => openPiece(el.dataset.id),
   'song-buy': (el) => askToBuy(el.dataset.id),

@@ -32,23 +32,25 @@ export const KINDS = {
   tree: { name: 'Fruit tree', days: 60, stages: 6, keepDays: 0 },
 };
 
+// icon: the seed's emoji (the Christmas gift aisle shows it); pic: its pixel icon on the shop's cards
+// (js/iconart.js)
 export const SEEDS = [
-  { id: 'seed-sunflower', kind: 'flower', name: 'Sunflower', icon: '🌻', price: 5 },
-  { id: 'seed-tulip', kind: 'flower', name: 'Tulips', icon: '🌷', price: 5 },
-  { id: 'seed-daisy', kind: 'flower', name: 'Daisies', icon: '🌼', price: 5 },
-  { id: 'seed-lavender', kind: 'flower', name: 'Lavender', icon: '🪻', price: 5 },
-  { id: 'seed-rose', kind: 'flower', name: 'Roses', icon: '🌹', price: 5 },
-  { id: 'seed-poppy', kind: 'flower', name: 'Poppies', icon: '🏵️', price: 5 },
-  { id: 'seed-hibiscus', kind: 'flower', name: 'Hibiscus', icon: '🌺', price: 5 },
-  { id: 'seed-bluebell', kind: 'flower', name: 'Bluebells', icon: '🔔', price: 5 },
-  { id: 'seed-pansy', kind: 'flower', name: 'Pansies', icon: '🌸', price: 5 },
-  { id: 'seed-lily', kind: 'flower', name: 'Lilies', icon: '💮', price: 5 },
-  { id: 'seed-carrot', kind: 'veg', name: 'Carrots', icon: '🥕', price: 10 },
-  { id: 'seed-tomato', kind: 'veg', name: 'Tomatoes', icon: '🍅', price: 10 },
-  { id: 'seed-pumpkin', kind: 'veg', name: 'Pumpkin', icon: '🎃', price: 10 },
-  { id: 'seed-apple', kind: 'tree', name: 'Apple tree', icon: '🍎', price: 25 },
-  { id: 'seed-cherry', kind: 'tree', name: 'Cherry tree', icon: '🍒', price: 25 },
-  { id: 'seed-orange', kind: 'tree', name: 'Orange tree', icon: '🍊', price: 25 },
+  { id: 'seed-sunflower', kind: 'flower', name: 'Sunflower', icon: '🌻', pic: 'sunflower-t', price: 5 },
+  { id: 'seed-tulip', kind: 'flower', name: 'Tulips', icon: '🌷', pic: 'tulip-t', price: 5 },
+  { id: 'seed-daisy', kind: 'flower', name: 'Daisies', icon: '🌼', pic: 'daisy-t', price: 5 },
+  { id: 'seed-lavender', kind: 'flower', name: 'Lavender', icon: '🪻', pic: 'lavender-t', price: 5 },
+  { id: 'seed-rose', kind: 'flower', name: 'Roses', icon: '🌹', pic: 'rose-t', price: 5 },
+  { id: 'seed-poppy', kind: 'flower', name: 'Poppies', icon: '🏵️', pic: 'poppy-t', price: 5 },
+  { id: 'seed-hibiscus', kind: 'flower', name: 'Hibiscus', icon: '🌺', pic: 'hibiscus-t', price: 5 },
+  { id: 'seed-bluebell', kind: 'flower', name: 'Bluebells', icon: '🔔', pic: 'bluebell-t', price: 5 },
+  { id: 'seed-pansy', kind: 'flower', name: 'Pansies', icon: '🌸', pic: 'pansy-t', price: 5 },
+  { id: 'seed-lily', kind: 'flower', name: 'Lilies', icon: '💮', pic: 'lily-t', price: 5 },
+  { id: 'seed-carrot', kind: 'veg', name: 'Carrots', icon: '🥕', pic: 'carrot-t', price: 10 },
+  { id: 'seed-tomato', kind: 'veg', name: 'Tomatoes', icon: '🍅', pic: 'tomato-t', price: 10 },
+  { id: 'seed-pumpkin', kind: 'veg', name: 'Pumpkin', icon: '🎃', pic: 'pumpkin-t', price: 10 },
+  { id: 'seed-apple', kind: 'tree', name: 'Apple tree', icon: '🍎', pic: 'apple-t', price: 25 },
+  { id: 'seed-cherry', kind: 'tree', name: 'Cherry tree', icon: '🍒', pic: 'cherry-t', price: 25 },
+  { id: 'seed-orange', kind: 'tree', name: 'Orange tree', icon: '🍊', pic: 'orange-t', price: 25 },
 ];
 const seedMap = new Map(SEEDS.map((s) => [s.id, s]));
 export const seedById = (id) => seedMap.get(id) || null;
@@ -61,13 +63,14 @@ export const CARE = 0.15;
 
 // ---------- decorations (Garden tab of the shop) ----------
 
+// icon: the spot's pixel icon on the shop's cards (js/iconart.js), the only place it shows
 export const GARDEN_SPOTS = [
-  { id: 'fence', name: 'Fence', icon: '🪵', basic: 'garden-fence-basic' },
-  { id: 'path', name: 'Path', icon: '🪨' },
-  { id: 'water', name: 'Birdbath', icon: '🐦' },
-  { id: 'bees', name: 'Bee house', icon: '🐝' },
-  { id: 'seat', name: 'Seat', icon: '🪑' },
-  { id: 'can', name: 'Watering can', icon: '🚿', basic: 'garden-can-basic' },
+  { id: 'fence', name: 'Fence', icon: 'fence-t', basic: 'garden-fence-basic' },
+  { id: 'path', name: 'Path', icon: 'rock-t' },
+  { id: 'water', name: 'Birdbath', icon: 'bird-t' },
+  { id: 'bees', name: 'Bee house', icon: 'bee-t' },
+  { id: 'seat', name: 'Seat', icon: 'chair-t' },
+  { id: 'can', name: 'Watering can', icon: 'can-t', basic: 'garden-can-basic' },
 ];
 export const gardenSpotById = (id) => GARDEN_SPOTS.find((s) => s.id === id) || null;
 

@@ -22,20 +22,26 @@ const cache = new Map();
 export function chaserPic(id, frame = 'run0') {
   const key = `${id}|${frame}`;
   if (cache.has(key) && !lostCanvas(cache.get(key))) return cache.get(key);
-  const ch = CHASERS[id] || CHASERS.yeti;
-  const b = new Buf(64, 52, 4);
-  const shade = BODIES[ch.body](b, ch.pal, frame, ch) || {};
-  finish(b, ch.pal, shade);
+  const { b, feet, mid } = chaserBuf(id, frame);
   let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
   b.each((x, y) => { if (b.get(x, y)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } });
   const c = canvas(x1 - x0 + 1, y1 - y0 + 1);
   const ctx = c.getContext('2d', { willReadFrequently: true });
   b.each((x, y) => { const col = b.get(x, y); if (col) { ctx.fillStyle = col; ctx.fillRect(x - x0, y - y0, 1, 1); } });
-  c.feet = (shade.feet ?? G) - y0;
+  c.feet = feet - y0;
   c.nose = x1 - x0;
-  c.mid = Math.round((shade.mid ?? 22) - x0);
+  c.mid = Math.round(mid - x0);
   cache.set(key, c);
   return c;
+}
+
+/** A chaser's frame as game pixels, before it becomes a canvas: { b (a Buf), feet, mid } (also for js/chaserbacks.js; pad: room round the drawing). */
+export function chaserBuf(id, frame = 'run0', pad = 4) {
+  const ch = CHASERS[id] || CHASERS.yeti;
+  const b = new Buf(64, 52, pad);
+  const shade = BODIES[ch.body](b, ch.pal, frame, ch) || {};
+  finish(b, ch.pal, shade);
+  return { b, feet: shade.feet ?? G, mid: shade.mid ?? 22 };
 }
 
 // ---------- drawing helpers ----------

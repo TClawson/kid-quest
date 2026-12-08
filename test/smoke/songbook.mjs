@@ -168,6 +168,33 @@ async function litBar(page, n, ms = 8000) {
   assert.match(print, /^sheets\/moon-base-(easy|medium|hard)-[0-9a-f]{6}\.pdf$/);
   const pdf = await page.request.get(new URL(print, page.url()).href);
   assert.ok(pdf.ok() && (await pdf.body()).subarray(0, 5).toString() === '%PDF-', `${print} is served`);
+  // ...but inside the app: the installed app has no browser bar, so a PDF in a new window had
+  // no way to print or get back. Print opens the sheet over the app, with Print and Back.
+  await page.click('.song-print');
+  await page.waitForSelector('.sheet-view:not([hidden]) .sv-music.engraved svg');
+  assert.equal(page.context().pages().length, 1, 'no new window');
+  assert.ok(await page.locator('.sv-music svg').count() >= 3, 'the sheet is engraved, a line a svg');
+  assert.match(await page.locator('.sv-music').textContent(), /Tailleur Claude & Son/);
+  assert.equal(await page.locator('.sv-print').isDisabled(), false, 'Print is ready');
+  assert.equal(await page.locator('.sv-pdf').getAttribute('href'), print, 'the PDF to save');
+  await page.screenshot({ path: `${out}/2b-print-sheet.png` });
+  await page.emulateMedia({ media: 'print' });
+  assert.equal(await page.locator('.sv-bar').isVisible(), false, 'printing: no buttons');
+  assert.equal(await page.locator('#app').isVisible(), false, 'printing: only the sheet');
+  assert.ok(await page.locator('.sv-music svg').first().isVisible(), 'printing: the music');
+  await page.emulateMedia({ media: 'screen' });
+  await page.evaluate(() => { window.printed = 0; window.print = () => { window.printed += 1; }; });
+  await page.click('.sv-print');
+  assert.equal(await page.evaluate(() => window.printed), 1, 'Print opens the print screen');
+  await page.click('[data-action="sheet-close"]');
+  await page.waitForSelector('.sheet-view[hidden]', { state: 'attached' });
+  assert.ok(await page.locator('#sheet').isVisible(), 'Back: the piece again');
+  // the back gesture closes it too, and leaves the piece open
+  await page.click('.song-print');
+  await page.waitForSelector('.sheet-view:not([hidden]) .sv-music.engraved svg');
+  await page.goBack();
+  await page.waitForSelector('.sheet-view[hidden]', { state: 'attached' });
+  assert.ok(await page.locator('#sheet').isVisible(), 'back gesture: the piece again');
   await page.click('[data-action="song-play"]');
   assert.match(await page.locator('[data-action="song-play"]').textContent(), /Stop/);
   const first = await litBar(page, 0);
