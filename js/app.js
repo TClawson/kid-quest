@@ -90,7 +90,7 @@ import {
   familyCard, syncState, familyCreate, familyJoin, familyJoinGo, familyInvite, showCode, familyLeave,
 } from './sync-ui.js';
 import { showUnlocks, celebrateIfDue } from './celebrate.js';
-import { moveIds, gamesLeftFor, playableFor, visitPlan, gamesWith, pickGame, playWith } from './play-ui.js';
+import { moveIds, gamesLeftFor, playableFor, presentGames, visitPlan, gamesWith, pickGame, playWith } from './play-ui.js';
 
 const COLORS = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#38d9a9', '#4dabf7', '#748ffc', '#da77f2', '#f783ac'];
 
@@ -1230,9 +1230,11 @@ function visitorInfo(kid, s) {
     const plan = visitPlan(kid, visitors);
     visitors.forEach((v, i) => { lines[i] = left > 0 ? invite[gamesWith(kid, v, plan)[0]] : "That's all our games today! See you tomorrow"; });
   } else if (playableFor(kid, false) > 0) {
-    // chest games saved from yesterday can be played before today's chores
+    // chest games saved from yesterday, and today's December presents, can be played before today's chores
     const n = playableFor(kid, false);
-    visitors.forEach((v, i) => { lines[i] = `${n} treasure game${n === 1 ? '' : 's'} left from yesterday! Tap me!`; });
+    const what = presentGames(kid) > 0 ? 'present game' : 'treasure game';
+    const from = presentGames(kid) > 0 ? '' : ' from yesterday';
+    visitors.forEach((v, i) => { lines[i] = `${n} ${what}${n === 1 ? '' : 's'} left${from}! Tap me!`; });
   }
   // milestones: a friend who came to cheer says so; a visitor with news mentions it, with a Cheer button
   const cheers = cheersFor(kid);
