@@ -15,7 +15,7 @@ import { chromium } from 'playwright';
 import { serve } from '../helpers/serve.mjs';
 import { emptyState, defaultTasks, fallbackHash, addDays, tasksForDay } from '../../js/logic.js';
 import { seenSaturday } from '../helpers/seed.mjs';
-import { closePops } from '../helpers/open-kid.mjs';
+import { closePops, tapInVillage, visitorsHere } from '../helpers/open-kid.mjs';
 
 const shots = process.env.SHOTS;
 const DAY = '2026-12-11';
@@ -200,6 +200,23 @@ try {
   assert.ok(!ben.xmas?.doors, 'no door opens before a parent approves');
   await shot(page, '7-waiting');
   await ctx.close();
+
+  // ---------- Ben again: Santa's 2 extra games are his to play right away ----------
+  // (a present is opened in the morning, before the chores: its games don't wait for them)
+  {
+    const s2 = JSON.parse(JSON.stringify(s));
+    s2.kids.find((k) => k.id === 'kid_ben').xmas = { santa: { [DAY]: { prize: 'plays', opened: DAY } } };
+    ({ page, ctx } = await open(DAY, '12:00', { state: s2, house }));
+    await openKid(page, 'kid_ben');
+    await goOutside(page);
+    await visitorsHere(page, { clock: true });
+    await page.waitForSelector('.village .v-visitor');
+    assert.equal(await page.evaluate(async () => { const { playableFor } = await import('./js/play-ui.js'); const { state } = await import('./js/ctx.js'); return playableFor(state.kids.find((k) => k.id === 'kid_ben')); }), 2, 'two games before the chores are approved');
+    await tapInVillage(page, '.v-visitor', { clock: true });
+    if (await page.locator('.game-pick').count()) await page.click('.game-pick [data-kind="tag"]');
+    await page.waitForSelector('.playground');
+    await ctx.close();
+  }
 
   // ---------- Mia, Little games ----------
   ({ page, ctx } = await open(DAY, '12:00', { state: s, house }));
