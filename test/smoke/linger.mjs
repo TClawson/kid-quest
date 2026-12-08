@@ -6,6 +6,7 @@
 // - it is kept on for the kid (what a redraw of the village mounts again from)
 // - it lasts the rest of the day: after coming back out of the house and after the app is opened
 //   again; a day later it is gone
+// - every other map's layer comes after its show and draws something, with no page errors
 // Run: node test/smoke/linger.mjs
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -105,6 +106,28 @@ try {
     await page.clock.runFor(1000);
     assert.equal(await page.locator('.v-linger').count(), 0, `${theme}: gone the next day`);
     console.log(`ok ${theme}: lasting layer after the show, drawn ${JSON.stringify(d)}, lasts the day`);
+    await ctx.close();
+  }
+  // every other map: its layer comes after the show and draws something, with no errors
+  for (const theme of ['bg-sunset', 'bg-ocean', 'bg-space', 'bg-castle', 'bg-volcano', 'bg-rainbow', 'bg-galaxy', 'bg-rainforest', 'bg-west']) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(`${theme}: ${e.message}`));
+    await page.clock.install({ time: new Date(`${DAY}T16:30:00`) });
+    await page.goto(site.url);
+    await page.evaluate((s) => { localStorage.setItem('kidquest.v1', JSON.stringify(s)); localStorage.setItem('kidquest.night', 'day'); }, family(theme));
+    await page.reload();
+    await page.waitForSelector('[data-action="open-kid"], .screen.kid');
+    if (await page.locator('[data-action="open-kid"][data-id="kid_ayden"]').count()) await page.click('[data-action="open-kid"][data-id="kid_ayden"]');
+    await page.waitForSelector('.village .v-landmark');
+    for (let i = 0; i < 8; i += 1) { await closePops(page); await page.clock.runFor(300); }
+    await page.evaluate(() => document.querySelector('.v-landmark').click());
+    await until(page, () => page.locator('.v-linger.low').count().then((n) => n === 1), 30000, `${theme}: the lasting layer`);
+    // things come out over the first seconds; some come and go, so look over a few frames
+    let most = 0;
+    for (let i = 0; i < 12; i += 1) { await page.clock.runFor(1500); const d = await drawn(page); most = Math.max(most, (d.low || 0) + (d.high || 0)); }
+    assert.ok(most > 10, `${theme}: something is drawn (${most} px)`);
+    console.log(`ok ${theme}: drawn (${most} px at most)`);
     await ctx.close();
   }
   assert.deepEqual(errors, [], 'no page errors');
