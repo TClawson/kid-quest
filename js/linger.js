@@ -1,9 +1,9 @@
 // What a map's secret show leaves behind. After the show (mapshow.js), something of it stays on
 // the whole map for as long as the kid stays outside in the village: the Great Oak's fireflies
 // spread over the map and keep blinking, the fjord's northern lights stay reflected in the bay
-// while the lighthouse's beam goes round. It ends when the kid goes into a building (the house,
-// the music house, the garden) and comes back out, switches kid, or the day changes; tapping the
-// landmark again plays the show and brings it back.
+// while the lighthouse's beam goes round. It stays for the rest of the day (Taylor, 2026-12-07),
+// through visits indoors and after the app is closed, and fades when the day changes; tapping the
+// landmark again plays the show again.
 //
 // Drawn on two canvases in the village's world, one map pixel to one canvas pixel, so they move
 // with the camera: a low one just over the land (a dusk tint by day, and lights on the water),
@@ -20,18 +20,27 @@ const ease = (x) => { const k = clamp01(x); return k * k * (3 - 2 * k); };
 
 // ---------- which kid has which lasting show today ----------
 
-const on = new Map(); // kid id -> { theme, day, at: Date.now() when the show was tapped }
+// Kept on this device (not synced: each kid has the tablet to themselves), so it lasts the day
+// even if the app is closed: { kid id: { theme, day, at: Date.now() when the show was tapped } }.
+const KEY = 'kidquest.linger';
+const load = () => { try { return JSON.parse(globalThis.localStorage?.getItem(KEY) || '{}') || {}; } catch { return {}; } };
+const save = (all) => { try { globalThis.localStorage?.setItem(KEY, JSON.stringify(all)); } catch { /* no storage: it lasts till the app closes */ } };
+const on = new Map(Object.entries(load()));
 
-/** The show was tapped: its lasting effect is on for this kid, on this map, today. */
-export function lingerOn(kidId, theme, day = dateKey()) { if (LINGER[theme]) on.set(kidId, { theme, day, at: Date.now() }); }
-/** The kid went inside (or away): the lasting effect is over until the landmark is tapped again. */
-export function lingerEnd(kidId) { on.delete(kidId); }
+/** The show was tapped: its lasting effect is on for this kid, on this map, for the rest of today. */
+export function lingerOn(kidId, theme, day = dateKey()) {
+  if (!LINGER[theme]) return;
+  on.set(kidId, { theme, day, at: Date.now() });
+  save(Object.fromEntries(on));
+}
+/** Takes the lasting effect off for a kid (until the landmark is tapped again). */
+export function lingerEnd(kidId) { on.delete(kidId); save(Object.fromEntries(on)); }
 /** The lasting effect that is on for this kid on this map today, or null. */
 export function lingerFor(kidId, theme, day = dateKey()) {
   const e = on.get(kidId);
   if (!e) return null;
-  if (e.day !== day || e.theme !== theme) { on.delete(kidId); return null; }
-  return e;
+  if (e.day !== day) { lingerEnd(kidId); return null; }
+  return e.theme === theme ? e : null;
 }
 export const hasLinger = (theme) => Boolean(LINGER[theme]);
 
