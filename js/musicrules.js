@@ -2,11 +2,11 @@
 // look with each better piano (the music house's art is in musicart.js, walking round it in
 // musichouse.js). Also the piano stopwatch's arithmetic. Pure logic, no DOM.
 
-import { itemById, isUnlocked, pianoDaysNeeded } from './items.js';
+import { itemById, isUnlocked, pianoDaysNeeded, pianoDaysDone } from './items.js';
 import { dayEnd } from './practice.js';
 import { questDone } from './logic.js';
 
-// One look per piano, from the little keyboard (2-week piano streak) to the rock star piano.
+// One look per piano, from the little keyboard (10 piano days on Mon–Fri) to the rock star piano.
 export const MUSIC_TIERS = [
   { tier: 1, piano: 'music-keyboard', name: 'Cozy Studio', hello: 'Welcome to your music house! Walk up to your keyboard, the studio desk, the sheet music, the Note-o-Matic or the composing desk.' },
   { tier: 2, piano: 'music-upright', name: 'Music Parlor', hello: 'Whoa! Your new upright piano moved in, and the whole music house got a makeover!' },
@@ -16,7 +16,7 @@ export const tierInfo = (tier) => MUSIC_TIERS[Math.max(1, Math.min(3, tier)) - 1
 
 /**
  * Which look the music house has: 0 while it is still locked (no piano yet), then 1, 2 or 3
- * for the best piano the kid has earned. progress: items.js progress ({ pianoBest, pianoPerWeek }).
+ * for the best piano the kid has earned. progress: items.js progress ({ pianoTotal, pianoBest, pianoPerWeek }).
  */
 export function musicTier(progress) {
   let tier = 0;
@@ -24,14 +24,15 @@ export function musicTier(progress) {
   return tier;
 }
 
-/**
- * Piano days in a row still to go before the music house opens (0 once it is open). It
- * counts from the current piano streak, since the best streak only grows along with it.
- */
+/** Piano days (in total, not in a row) the first piano needs, for this kid's piano schedule. */
+export function daysForMusicHouse(progress) {
+  return pianoDaysNeeded(itemById(MUSIC_TIERS[0].piano), progress);
+}
+
+/** Piano days still to go before the music house opens (0 once it is open). Any piano day done counts. */
 export function daysToMusicHouse(progress) {
   if (musicTier(progress)) return 0;
-  const first = itemById(MUSIC_TIERS[0].piano);
-  return Math.max(1, pianoDaysNeeded(first, progress) - (progress.piano || 0));
+  return Math.max(1, daysForMusicHouse(progress) - pianoDaysDone(progress));
 }
 
 // ---------- the piano stopwatch ----------

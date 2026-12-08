@@ -981,8 +981,11 @@ export const PIANO_DAYS_PER_FREEZE = 10;
  * Days without piano don't break it, an excused day keeps it, and today only adds once done.
  * Every 10 piano days in a row earn one piano freeze (only one is kept), which covers a
  * missed piano day. A miss with no freeze loses a quarter of the streak, rounded up.
+ * total counts every piano day ever done, in a row or not: the pianos (and so the music
+ * house) are earned by total piano days (Taylor, 2026-12-08).
  */
 export function pianoStreakInfo(state, kid, today) {
+  let total = 0;
   let streak = 0;
   let best = 0;
   let run = 0;
@@ -993,6 +996,7 @@ export function pianoStreakInfo(state, kid, today) {
     if (!piano.length) continue;
     const entry = entryFor(state, kid.id, key);
     if (piano.every((t) => entry?.tasks?.[t.id]?.status === 'done')) {
+      total += 1;
       streak += 1;
       run += 1;
       if (run % PIANO_DAYS_PER_FREEZE === 0) freezes = 1;
@@ -1007,7 +1011,7 @@ export function pianoStreakInfo(state, kid, today) {
     }
     best = Math.max(best, streak);
   }
-  return { streak, best, freezes, perWeek: pianoDaysPerWeek(kid) };
+  return { streak, best, total, freezes, perWeek: pianoDaysPerWeek(kid) };
 }
 
 // ---------- strong weeks (the exercise streak) ----------

@@ -131,6 +131,10 @@ test('piano streak skips non-piano days, keeps excused days, uses its freeze, th
   info = L.pianoStreakInfo(s, kid, '2026-10-23');
   assert.equal(info.streak, 8);
   assert.equal(info.best, 11);
+  // every piano day done counts in the total, whatever happened to the streak
+  assert.equal(info.total, 11);
+  done('2026-10-27');
+  assert.equal(L.pianoStreakInfo(s, kid, '2026-10-27').total, 12);
   // today not done yet doesn't break it
   assert.equal(L.pianoStreakInfo(s, kid, '2026-10-20').streak, 11);
 });

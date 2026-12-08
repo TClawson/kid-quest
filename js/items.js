@@ -38,8 +38,10 @@ export const isWorn = (item) => WORN_SLOTS.includes(item?.slot);
 // price: n is a shop item: the kid buys it with coins (each task earns coins; parents can set how many) and keeps it.
 // Items with neither are free from the start.
 // species: 'fox' is a buddy special: only that kind of buddy sees it in the shop and can wear it.
-// need: { pianoWeeks: n } uses the BEST piano streak: n weeks of piano days in a row
-// (n x the kid's piano days per week, so 10 piano days for 2 weeks of Mon–Fri).
+// need: { pianoWeeks: n } counts TOTAL piano days done, in a row or not (Taylor, 2026-12-08;
+// it was the best piano streak before): n weeks' worth of the kid's piano days (n x their piano
+// days per week, so 10 piano days for 2 weeks of Mon–Fri). The best streak still counts too,
+// so a piano earned the old way is never taken away.
 const BASE_ITEMS = [
   { id: 'bg-meadow', slot: 'background', name: 'Sunny meadow' },
   { id: 'bg-sunset', slot: 'background', name: 'Sunset beach', need: { streak: 3 } },
@@ -269,7 +271,7 @@ export function isUnlocked(item, progress) {
   if (item.price) return Boolean(progress.owned?.includes(item.id));
   if (!item.need) return true;
   if (item.need.streak) return progress.best >= item.need.streak;
-  if (item.need.pianoWeeks) return pianoDaysNeeded(item, progress) <= (progress.pianoBest || 0);
+  if (item.need.pianoWeeks) return pianoDaysNeeded(item, progress) <= pianoDaysDone(progress);
   return false;
 }
 
@@ -284,24 +286,29 @@ export const LEGACY_LEVEL = (item) => (item.price && !item.base && !item.species
 /** Whether a buddy of this species can have this item: buddy specials are for their own species only. */
 export const fitsSpecies = (item, species) => !item?.species || item.species === species;
 
-/** Piano days in a row an item needs, for this kid's piano schedule (Mon–Fri if none is set). */
+/** Piano days (in total, not in a row) an item needs, for this kid's piano schedule (Mon–Fri if none is set). */
 export function pianoDaysNeeded(item, progress) {
   return item.need.pianoWeeks * (progress.pianoPerWeek || 5);
+}
+
+/** Piano days that count toward the pianos: every piano day done (never fewer than the best streak). */
+export function pianoDaysDone(progress) {
+  return Math.max(progress.pianoTotal || 0, progress.pianoBest || 0);
 }
 
 /** Roughly how far off an earned item is, to pick the next one to show. Shop items aren't included. */
 export function needGap(item, progress) {
   if (!item.need) return Infinity;
   if (item.need.streak) return item.need.streak - progress.best;
-  return pianoDaysNeeded(item, progress) - (progress.pianoBest || 0);
+  return pianoDaysNeeded(item, progress) - pianoDaysDone(progress);
 }
 
-export function needLabel(item) {
+export function needLabel(item, progress = {}) {
   if (item.gems) return `${item.gems} gems`;
   if (item.price) return `${item.price} coins`;
   if (!item.need) return 'Free';
   if (item.need.streak) return `${item.need.streak}-day streak`;
-  return `${item.need.pianoWeeks}-week piano streak`;
+  return `${pianoDaysNeeded(item, progress)} piano days`;
 }
 
 /** Newly unlocked item ids that the kid hasn't been shown yet. */

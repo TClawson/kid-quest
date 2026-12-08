@@ -24,13 +24,18 @@ test('the music house opens with the first piano and changes with every better o
   assert.deepEqual([0, 9, 10, 19, 20, 29, 30, 99].map((d) => at(d)), [0, 0, 1, 1, 2, 2, 3, 3]);
   // a 3-days-a-week piano schedule needs fewer days
   assert.deepEqual([5, 6, 12, 18].map((d) => at(d, 3)), [0, 1, 2, 3]);
+  // total piano days count the same as a streak (and a piano earned by a streak is kept)
+  const total = (pianoTotal, pianoBest = 0) => musicTier({ pianoTotal, pianoBest, pianoPerWeek: 5, best: 0, owned: [] });
+  assert.deepEqual([9, 10, 20, 30].map((d) => total(d, 2)), [0, 1, 2, 3]);
+  assert.equal(total(3, 20), 2, 'an old streak still counts');
 });
 
 test('piano days still to go before the music house opens', () => {
-  assert.equal(daysToMusicHouse({ piano: 0, pianoBest: 0, pianoPerWeek: 5 }), 10);
-  assert.equal(daysToMusicHouse({ piano: 7, pianoBest: 7, pianoPerWeek: 5 }), 3);
-  // a broken streak counts from where it is now: the best only grows along with it
-  assert.equal(daysToMusicHouse({ piano: 6, pianoBest: 7, pianoPerWeek: 5 }), 4);
+  assert.equal(daysToMusicHouse({ piano: 0, pianoBest: 0, pianoTotal: 0, pianoPerWeek: 5 }), 10);
+  assert.equal(daysToMusicHouse({ piano: 7, pianoBest: 7, pianoTotal: 7, pianoPerWeek: 5 }), 3);
+  // total piano days count, in a row or not: a broken streak loses nothing
+  assert.equal(daysToMusicHouse({ piano: 2, pianoBest: 4, pianoTotal: 8, pianoPerWeek: 5 }), 2);
+  assert.equal(daysToMusicHouse({ piano: 0, pianoBest: 3, pianoTotal: 10, pianoPerWeek: 5 }), 0, 'ten piano days in total open it');
   assert.equal(daysToMusicHouse({ piano: 0, pianoBest: 10, pianoPerWeek: 5 }), 0, 'open for good once earned');
   assert.equal(daysToMusicHouse({ piano: 40, pianoBest: 40, pianoPerWeek: 5 }), 0);
   assert.equal(daysToMusicHouse({}), 10, 'no piano yet: Mon-Fri');
