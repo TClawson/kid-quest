@@ -166,6 +166,7 @@ const SHELL = [
   'js/treasure.js',
   'js/treasure-art.js',
   'js/mapshow.js',
+  'js/linger.js',
   'js/showart.js',
   'js/landmarks.js',
   'js/store.js',

@@ -35,6 +35,7 @@ import { ARCH, startArch } from './archart.js';
 import { musicSign } from './musicart.js';
 import { cookieIcon } from './little.js';
 import { seasonNow, tintLand, seasonArt, mountWeather } from './seasonlife.js';
+import { mountLinger, lingerFor, lingerEnd } from './linger.js';
 import { isNewSeason, seasonLine } from './seasonhints.js';
 import { readMs } from './logic.js';
 import { nightProbe, folkSprite, nightPixels, nightSpec } from './nightfx.js';
@@ -690,6 +691,7 @@ const spriteCache = new Map();
 /** The buddy just came out of the kid's house: it stands outside the door. */
 /** The buddy just came out of the garden: it stands outside the plot's gate (or at the house). */
 export function cameOutOfGarden(kidId, theme) {
+  lingerEnd(kidId); // back from indoors: the show's lasting effect is over
   const L = villageLayout(theme);
   if (!L.plot) { cameOut(kidId, theme); return; }
   const key = `${kidId}|${L.id}`;
@@ -697,6 +699,7 @@ export function cameOutOfGarden(kidId, theme) {
 }
 
 export function cameOut(kidId, theme) {
+  lingerEnd(kidId); // back from indoors: the show's lasting effect is over
   const L = villageLayout(theme);
   const key = `${kidId}|${L.id}`;
   memory.set(key, { ...(memory.get(key) || { seen: {} }), x: L.start.x, y: L.start.y + 4, face: 1, cam: null });
@@ -855,6 +858,7 @@ export const roomScale = (W, H, vw, vh) => Math.max(baseScale(), Math.floor(Math
 
 /** The buddy just came out of the music house: it stands outside the music hall's door. */
 export function cameOutOfMusic(kidId, theme) {
+  lingerEnd(kidId); // back from indoors: the show's lasting effect is over
   const L = villageLayout(theme);
   if (!L.music) return;
   const key = `${kidId}|${L.id}`;
@@ -1679,6 +1683,12 @@ function mount(section, handlers) {
   mountBloom(section, L, data, canvas, se, { host: view, toMap: (e) => { const r = world.getBoundingClientRect(); return { x: (e.clientX - r.left) / S, y: (e.clientY - r.top) / S }; } });
   // the season's weather, above everything in the world
   mountWeather(world, { season: se, mapId: L.id, W, H, z: 9500 });
+  // what the landmark's show leaves behind (linger.js): on while the kid stays outside today
+  let linger = null;
+  const lingerOpts = (since) => ({ theme: L.id, W, H, L, lm, night: Boolean(dressed.night), since, view: () => ({ top: cam.y, bottom: cam.y + vh / S, left: cam.x, right: cam.x + vw / S }), buddy: () => ({ x: me.x, y: me.y }) });
+  section.startLinger = () => { linger?.stop(); linger = mountLinger(world, lingerOpts(0)); };
+  const lasting = lingerFor(data.kid, L.id);
+  if (lasting) linger = mountLinger(world, lingerOpts(Date.now() - lasting.at));
   place();
   requestAnimationFrame(tick);
   // a talk box that was up when the village was drawn again stays up, till the kid closes it

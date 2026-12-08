@@ -76,6 +76,7 @@ import { PERSONALITIES } from './tagfun.js';
 import { chestTier, chestPrize, chestPiece, treasureFound, mapsNeedingPieces, chestReady, prizeText, TROPHIES, PIECES_PER_MAP, tierById, LATE_DAYS } from './treasure.js';
 import { chestSvg, trophySvg, mapPiecesSvg, secretSvg, secretSize, SECRETS } from './treasure-art.js';
 import { playShow, showPlaying } from './mapshow.js';
+import { lingerOn } from './linger.js';
 import { createStore, migrate, localBackend, stableJson, DEVICE_SETTINGS } from './store.js';
 import { state, setState, provide } from './ctx.js';
 import {
@@ -1820,6 +1821,9 @@ function villageLandmark(el, layer) {
   if (!def) return;
   ui.lastShow = Date.now();
   layer.closest('.village')?.classList.add('show-on');
+  // and something of it stays on the map while the kid is outside today (linger.js)
+  lingerOn(kid.id, theme);
+  layer.closest('.village')?.startLinger?.();
   if (state.settings.sound !== false) playShowAudio(theme, { music: state.settings.music !== false, sfx: def.sfx });
 }
 
