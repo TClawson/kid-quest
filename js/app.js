@@ -91,6 +91,7 @@ import {
 } from './sync-ui.js';
 import { showUnlocks, celebrateIfDue } from './celebrate.js';
 import { moveIds, gamesLeftFor, playableFor, presentGames, visitPlan, gamesWith, pickGame, playWith } from './play-ui.js';
+import { PLACE_CARDS, placePicHtml, snapPlaces } from './placecards.js';
 
 const COLORS = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#38d9a9', '#4dabf7', '#748ffc', '#da77f2', '#f783ac'];
 
@@ -767,6 +768,9 @@ window.addEventListener('afterprint', () => {
   save();
 });
 window.addEventListener('resize', () => { if (ui.chartKid) fitCharts(); });
+// the postcards stay on whole device pixels when the page is laid out again (js/placecards.js)
+window.addEventListener('resize', () => snapPlaces(document));
+document.fonts?.ready.then(() => snapPlaces(document));
 
 // ---------- the treasure chest (see treasure.js) ----------
 
@@ -2366,6 +2370,8 @@ function viewWardrobe() {
     const on = item.home ? isPlaced(kid, item) : kid.buddy.outfit[item.slot] === item.id;
     // the wand's picture is lit all the way, to show what it does
     const preview = { ...kid.buddy, wand: 1, outfit: item.slot === 'background' ? { background: item.id } : { background: 'none', [item.slot]: item.id } };
+    // a place shows its postcard, the kid's buddy standing in it (js/placecards.js)
+    const place = item.slot === 'background' && PLACE_CARDS[item.id];
     const wearing = item.home ? (on ? 'In your house' : 'Tap to use') : item.noHold ? 'At the lake' : item.slot === 'sport' ? (on ? 'Holding' : 'Tap to hold') : (on ? 'Wearing' : 'Tap to wear');
     const shutLine = (words) => `${icon('lock-s', { label: 'locked' })} ${words}`; // why it can't be had yet, by its padlock
     const price = item.gems ? `<span class="price gems ${prog.gems >= item.gems ? 'can' : ''}">${icon('gem-t', { label: 'gem' })} ${item.gems}</span>`
@@ -2374,7 +2380,8 @@ function viewWardrobe() {
             ${item.species ? `<span class="special-tag">${icon('star-t')} ${esc(speciesName(item.species))} only</span>` : ''}
             ${guest ? `<span class="special-tag guest-tag">${icon('suitcase-t')} Visiting</span>` : ''}
             ${item.home ? `<span class="spot-tag">${icon(spotById(item.spot).icon)} ${esc(spotById(item.spot).name)}</span>` : ''}
-            <span class="item-art">${item.home ? `<img class="home-thumb" src="${homeThumb(item.id)}" alt="">` : item.noHold ? `<img class="home-thumb" src="${boatThumb()}" alt="">` : buddySvg(preview, 'happy', { background: item.slot === 'background' })}</span>
+            ${place ? `<span class="item-art place-art">${placePicHtml(item.id, buddySvg(placeLook(kid), 'happy', { background: false }))}</span>`
+    : `<span class="item-art">${item.home ? `<img class="home-thumb" src="${homeThumb(item.id)}" alt="">` : item.noHold ? `<img class="home-thumb" src="${boatThumb()}" alt="">` : buddySvg(preview, 'happy', { background: item.slot === 'background' })}</span>`}
             <span class="item-name">${esc(item.name)}${fresh.has(item.id) ? ' <span class="badge">new</span>' : ''}</span>
             <small>${open ? wearing : needs ? shutLine('Buy a fishing rod first') : soon ? shutLine(releaseDay(item) ? `Coming ${esc(releaseLabel(releaseDay(item)))}` : 'Coming soon') : shut ? shutLine('Opens with your music house') : price || shutLine(esc(needLabel(item, prog)))}</small>
             ${!open && item.need?.pianoWeeks ? `<small class="piano-need">${Math.min(pianoDaysDone(prog), pianoDaysNeeded(item, prog))} of ${pianoDaysNeeded(item, prog)} piano days</small>` : ''}
@@ -3204,6 +3211,9 @@ const FREE_SPECIES = SPECIES.filter((sp) => !sp.price);
 const speciesName = (id) => SPECIES.find((sp) => sp.id === id)?.name || 'buddy';
 const furnitureName = (id) => (itemById(id)?.name || 'furniture').toLowerCase();
 
+/** The kid's buddy as it stands in a place's postcard: dressed as it is, the wand lit, as the shop shows it. */
+const placeLook = (kid) => ({ ...kid.buddy, wand: 1 });
+
 // furniture pictures for the shop, drawn once each (houseart.js)
 const thumbs = new Map();
 function homeThumb(id) {
@@ -3241,7 +3251,9 @@ function buyItem(kid, item, prog) {
   const preview = { ...kid.buddy, wand: 1, outfit: { ...kid.buddy.outfit, [item.slot]: item.id } };
   openModal(`
     <div class="celebrate">
-      ${item.home ? `<div class="buddy buddy-xl home-buy"><img class="home-thumb" src="${homeThumb(item.id)}" alt=""></div>` : `<div class="buddy buddy-xl mood-happy">${buddySvg(preview, 'happy')}</div>`}
+      ${item.home ? `<div class="buddy buddy-xl home-buy"><img class="home-thumb" src="${homeThumb(item.id)}" alt=""></div>`
+    : item.slot === 'background' && PLACE_CARDS[item.id] ? `<div class="buddy buddy-xl mood-happy place-buy">${placePicHtml(item.id, buddySvg(placeLook(kid), 'happy', { background: false }))}</div>`
+      : `<div class="buddy buddy-xl mood-happy">${buddySvg(preview, 'happy')}</div>`}
       <h1>Buy ${esc(item.name)}${isWorn(item) ? ` for your ${esc(speciesName(kid.buddy.species).toLowerCase())}` : item.home ? ' for your house' : ''}?</h1>
       <p>It costs <b>${icon('coin', { label: 'coin' })} ${item.price}</b>. You'll have ${prog.coins - item.price} coins left.</p>
       ${item.note ? `<p>${esc(item.note)}</p>` : ''}
@@ -3253,6 +3265,7 @@ function buyItem(kid, item, prog) {
         <button class="btn ghost" data-action="modal-close">Keep saving</button>
       </div>
     </div>`);
+  snapPlaces($modal);
 }
 
 /** Buy a new kind of buddy with coins. It's the kid's for good, and they switch to it right away. */
@@ -3381,6 +3394,7 @@ function render() {
   mountStationCard($app);
   mountLab($app);
   mountCompose($app);
+  snapPlaces($app);
   liveStart();
   syncMusic();
   if (keepScroll) window.scrollTo(0, scrollY);

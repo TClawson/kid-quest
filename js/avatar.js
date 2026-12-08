@@ -3,6 +3,7 @@
 // Animation is done in CSS (see .buddy rules in style.css) using the classes set here.
 
 import { ITEMS, itemById, fitsSpecies } from './items.js';
+import { PLACE_MINIS } from './placeminis.js';
 
 const SIZE = 24;
 const OUT = '#2a1838'; // outline
@@ -1233,115 +1234,10 @@ function armPixels(speciesId) {
 
 // ---------- backgrounds ----------
 
-function bands(px, stops) {
-  // stops: [[fromY, color], ...] filled to the next stop
-  for (let i = 0; i < stops.length; i += 1) {
-    const [y0, c] = stops[i];
-    const y1 = i + 1 < stops.length ? stops[i + 1][0] : SIZE;
-    px.rect(0, y0, SIZE, y1 - y0, c);
-  }
-}
-
-const dots = (px, color, pts) => pts.forEach(([x, y]) => px.rect(x, y, 1, 1, color));
-
-const BACKGROUNDS = {
-  'bg-meadow': (px) => {
-    bands(px, [[0, '#8fd3ff'], [7, '#a8ddff'], [13, '#c6ebff'], [20, '#74d474'], [21, '#5cc45c']]);
-    px.rect(18, 2, 3, 3, '#ffe066'); dots(px, '#fff3bf', [[19, 1], [17, 3], [21, 3], [19, 5]]);
-    px.rect(2, 4, 5, 1, '#ffffff'); px.rect(3, 3, 3, 1, '#ffffff');
-    dots(px, '#ff8fa3', [[2, 22], [15, 23]]); dots(px, '#ffd43b', [[21, 21], [8, 23]]); dots(px, '#4fa84f', [[5, 21], [11, 22], [18, 22]]);
-  },
-  'bg-sunset': (px) => {
-    bands(px, [[0, '#6741d9'], [5, '#9c36b5'], [9, '#e64980'], [13, '#ff922b'], [17, '#1c7ed6'], [21, '#ffe08a']]);
-    px.rect(10, 14, 4, 1, '#ffd43b'); px.rect(9, 15, 6, 2, '#ffd43b');
-    dots(px, '#74c0fc', [[3, 18], [4, 18], [16, 19], [17, 19], [10, 18], [11, 18], [12, 18]]);
-    dots(px, '#ffffff', [[4, 2], [15, 1], [20, 4]]);
-  },
-  'bg-ocean': (px) => {
-    bands(px, [[0, '#74c0fc'], [8, '#4dabf7'], [15, '#1c7ed6'], [21, '#ffe08a']]);
-    dots(px, '#d0ebff', [[4, 3], [5, 6], [19, 2], [18, 9], [3, 12], [20, 14]]);
-    px.rect(1, 15, 1, 6, '#2f9e44'); px.rect(2, 13, 1, 8, '#40c057'); px.rect(21, 14, 1, 7, '#2f9e44'); px.rect(22, 16, 1, 5, '#40c057');
-    dots(px, '#ff8787', [[17, 22], [18, 22], [17, 21]]);
-  },
-  'bg-space': (px) => {
-    bands(px, [[0, '#0b1026'], [12, '#1b1f4b'], [21, '#5c5f99']]);
-    dots(px, '#ffffff', [[2, 2], [7, 5], [12, 1], [4, 10], [21, 9], [14, 4], [1, 15], [22, 16], [9, 13]]);
-    px.rect(17, 2, 4, 4, '#ff8787'); px.rect(18, 2, 2, 1, '#ffa8a8'); px.rect(15, 4, 8, 1, '#ffd8a8');
-    dots(px, '#4c4f86', [[3, 22], [4, 22], [16, 23], [17, 23], [11, 22]]);
-  },
-  'bg-castle': (px) => {
-    bands(px, [[0, '#d0bfff'], [10, '#e5dbff'], [20, '#74d474'], [21, '#5cc45c']]);
-    px.rect(0, 10, 4, 10, '#9775fa'); px.rect(20, 10, 4, 10, '#9775fa'); px.rect(4, 14, 16, 6, '#b197fc');
-    dots(px, '#9775fa', [[4, 13], [6, 13], [8, 13], [15, 13], [17, 13], [19, 13], [0, 9], [2, 9], [21, 9], [23, 9]]);
-    px.rect(1, 6, 1, 3, OUT); px.rect(2, 6, 2, 1, '#f783ac'); px.rect(22, 6, 1, 3, OUT); px.rect(20, 6, 2, 1, '#f783ac');
-    px.rect(11, 16, 2, 4, '#5f3dc4');
-  },
-  'bg-volcano': (px) => {
-    bands(px, [[0, '#ffa94d'], [9, '#ffd8a8'], [20, '#ffe066']]);
-    for (let i = 0; i < 12; i += 1) px.rect(17 - Math.floor(i / 2), 8 + i, 7 + Math.floor(i / 2) * 2 - 6 + 6, 1, '#7a4a26');
-    px.rect(16, 7, 4, 2, '#fa5252'); dots(px, '#ff8787', [[17, 9], [18, 10]]);
-    px.rect(16, 3, 2, 2, '#ced4da'); px.rect(18, 1, 3, 2, '#e9ecef');
-    px.rect(3, 13, 1, 7, '#8d5524'); px.rect(1, 12, 5, 1, '#2f9e44'); dots(px, '#2f9e44', [[0, 13], [6, 13], [2, 11], [4, 11]]);
-  },
-  'bg-rainforest': (px) => {
-    bands(px, [[0, '#b2f2bb'], [6, '#8ce99a'], [12, '#69db7c'], [20, '#2f9e44'], [22, '#237032']]);
-    // a waterfall down a mossy cliff, into a pool
-    px.rect(0, 4, 7, 16, '#6c757d'); px.rect(0, 3, 7, 2, '#2f9e44'); dots(px, '#495057', [[0, 8], [5, 12], [1, 16]]);
-    px.rect(2, 5, 3, 15, '#74c0fc'); dots(px, '#ffffff', [[2, 6], [3, 9], [4, 12], [2, 14], [3, 17]]);
-    px.rect(0, 19, 9, 2, '#1c9c8c'); dots(px, '#ffffff', [[1, 19], [3, 19], [5, 20]]);
-    // jungle leaves along the top, and vines
-    px.rect(6, 0, 18, 2, '#237032'); px.rect(8, 2, 3, 1, '#237032'); px.rect(15, 2, 4, 1, '#237032'); dots(px, '#40c057', [[9, 0], [13, 1], [18, 0], [21, 1]]);
-    px.rect(11, 2, 1, 4, '#5c940d'); px.rect(16, 3, 1, 3, '#5c940d');
-    // a toucan on a branch
-    px.rect(18, 9, 6, 1, '#6e4b2a'); px.rect(19, 7, 2, 2, '#212529'); px.rect(20, 7, 1, 1, '#fff3bf'); px.rect(21, 7, 2, 1, '#ff922b');
-    dots(px, '#ff6b6b', [[2, 21], [15, 22]]); dots(px, '#ffd43b', [[20, 21]]); dots(px, '#f783ac', [[5, 22], [19, 23]]);
-  },
-  'bg-fjord': (px) => {
-    bands(px, [[0, '#cfe3ee'], [8, '#e7f5ff'], [18, '#1c8a9c'], [21, '#adb5bd'], [22, '#868e96']]);
-    // two grey peaks with snow on top
-    for (let i = 0; i < 12; i += 1) px.rect(6 - i, 4 + i, 2 * i + 1, 1, i < 3 ? '#ffffff' : '#868e96');
-    for (let i = 0; i < 10; i += 1) px.rect(17 - i, 6 + i, 2 * i + 1, 1, i < 3 ? '#ffffff' : '#adb5bd');
-    // a band of dark spruce along the water
-    px.rect(0, 15, 24, 3, '#1f3d2b');
-    for (let x = 1; x < 24; x += 3) { px.rect(x - 1, 14, 3, 1, '#1f3d2b'); px.rect(x, 13, 1, 1, '#1f3d2b'); }
-    // teal water with a little shine
-    dots(px, '#c5f6fa', [[3, 19], [4, 19], [12, 20], [13, 20], [19, 19]]);
-  },
-  'bg-west': (px) => {
-    bands(px, [[0, '#7cc3e8'], [7, '#a8d4ec'], [12, '#ffe2b4'], [19, '#dcae74'], [22, '#c8945a']]);
-    // a flat-topped red mesa on the left, a tall butte on the right, striped with darker rock
-    for (let y = 9; y < 19; y += 1) px.rect(0, y, 11 - (y < 10 ? 1 : 0), 1, y === 9 ? '#f2b48a' : y % 3 === 0 ? '#b0532f' : '#c4643a');
-    px.rect(11, 15, 2, 4, '#c4643a'); px.rect(13, 17, 1, 2, '#c4643a');
-    for (let y = 6; y < 19; y += 1) px.rect(18, y, 4, 1, y === 6 ? '#f2b48a' : y % 3 === 0 ? '#b0532f' : '#c4643a');
-    px.rect(21, 7, 1, 12, '#9a4a2a'); px.rect(17, 16, 1, 3, '#c4643a'); px.rect(22, 17, 2, 2, '#c4643a');
-    // a saguaro with two arms
-    px.rect(14, 12, 2, 10, '#3e7a42'); px.rect(14, 12, 1, 10, '#6aa858');
-    px.rect(12, 15, 2, 1, '#3e7a42'); px.rect(12, 13, 1, 3, '#3e7a42'); px.rect(16, 16, 2, 1, '#3e7a42'); px.rect(17, 14, 1, 3, '#3e7a42');
-    // the sun, sagebrush and pebbles
-    px.rect(4, 2, 3, 3, '#ffe066'); dots(px, '#fff3bf', [[5, 1], [3, 3], [7, 3], [5, 5]]);
-    dots(px, '#8a9a6a', [[2, 20], [3, 20], [2, 19], [8, 21], [9, 21], [20, 20], [21, 20], [21, 19]]);
-    dots(px, '#9a6a3a', [[5, 22], [11, 23], [18, 22], [23, 23]]);
-  },
-  'bg-rainbow': (px) => {
-    bands(px, [[0, '#d0ebff'], [20, '#74d474'], [21, '#5cc45c']]);
-    const colors = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#9775fa'];
-    for (let y = 0; y < 20; y += 1) {
-      for (let x = 0; x < SIZE; x += 1) {
-        const d = Math.hypot(x + 0.5 - 12, y + 0.5 - 21);
-        const band = Math.floor(17 - d);
-        if (band >= 0 && band < colors.length) px.rect(x, y, 1, 1, colors[band]);
-      }
-    }
-    px.rect(0, 17, 5, 3, '#ffffff'); px.rect(1, 16, 3, 1, '#ffffff'); px.rect(19, 17, 5, 3, '#ffffff'); px.rect(20, 16, 3, 1, '#ffffff');
-  },
-  'bg-galaxy': (px) => {
-    bands(px, [[0, '#1a1033'], [10, '#3b1f73'], [17, '#5f3dc4']]);
-    dots(px, '#ffd43b', [[2, 3], [10, 1], [20, 2], [5, 9], [22, 11], [1, 17], [21, 20], [14, 6]]);
-    const star = (x, y) => { px.rect(x, y - 1, 1, 3, '#fff3bf'); px.rect(x - 1, y, 3, 1, '#fff3bf'); };
-    star(4, 5); star(19, 15); star(16, 3);
-    px.rect(0, 22, 24, 2, '#7950f2');
-  },
-};
+// each place's hand-drawn miniature (placeminis.js), a letter a pixel
+const BACKGROUNDS = Object.fromEntries(Object.entries(PLACE_MINIS).map(([id, { pal, rows }]) => [id, (px) => {
+  rows.forEach((row, y) => [...row].forEach((ch, x) => px.rect(x, y, 1, 1, pal[ch])));
+}]));
 
 // ---------- rendering ----------
 

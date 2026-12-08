@@ -45,6 +45,8 @@ const SHELL = [
   'js/station.js',
   'js/stationrules.js',
   'js/avatar.js',
+  'js/placecards.js',
+  'js/placeminis.js',
   'js/items.js',
   'js/maparts.js',
   'js/music.js',
@@ -240,6 +242,17 @@ const SHELL = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
+  'icons/places/bg-meadow.png',
+  'icons/places/bg-sunset.png',
+  'icons/places/bg-ocean.png',
+  'icons/places/bg-space.png',
+  'icons/places/bg-castle.png',
+  'icons/places/bg-volcano.png',
+  'icons/places/bg-rainforest.png',
+  'icons/places/bg-fjord.png',
+  'icons/places/bg-west.png',
+  'icons/places/bg-rainbow.png',
+  'icons/places/bg-galaxy.png',
 ];
 
 self.addEventListener('install', (e) => {

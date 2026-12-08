@@ -1,0 +1,60 @@
+{
+ "size": 224,
+ "places": {
+  "bg-meadow": {
+   "file": "icons/places/bg-meadow.png",
+   "cut": [210, 332, 224, 224],
+   "fingerprint": "8ad00bc702f1d4de"
+  },
+  "bg-sunset": {
+   "file": "icons/places/bg-sunset.png",
+   "cut": [0, 328, 224, 224],
+   "fingerprint": "431a46b18491dfd7"
+  },
+  "bg-ocean": {
+   "file": "icons/places/bg-ocean.png",
+   "cut": [43, 376, 224, 224],
+   "fingerprint": "e2524fa59c709efe"
+  },
+  "bg-space": {
+   "file": "icons/places/bg-space.png",
+   "cut": [224, 336, 224, 224],
+   "fingerprint": "de95231f7d2cba01"
+  },
+  "bg-castle": {
+   "file": "icons/places/bg-castle.png",
+   "cut": [186, 436, 224, 224],
+   "fingerprint": "62b34cae60893ec6"
+  },
+  "bg-volcano": {
+   "file": "icons/places/bg-volcano.png",
+   "cut": [0, 336, 224, 224],
+   "fingerprint": "5b95a1724dea87bb"
+  },
+  "bg-rainforest": {
+   "file": "icons/places/bg-rainforest.png",
+   "cut": [213, 354, 224, 224],
+   "fingerprint": "435b4d711efe0ac2"
+  },
+  "bg-fjord": {
+   "file": "icons/places/bg-fjord.png",
+   "cut": [145, 257, 224, 224],
+   "fingerprint": "59a031ecb174ae8c"
+  },
+  "bg-west": {
+   "file": "icons/places/bg-west.png",
+   "cut": [0, 218, 224, 224],
+   "fingerprint": "973142ed93860094"
+  },
+  "bg-rainbow": {
+   "file": "icons/places/bg-rainbow.png",
+   "cut": [218, 336, 224, 224],
+   "fingerprint": "b7b102d5adfb7861"
+  },
+  "bg-galaxy": {
+   "file": "icons/places/bg-galaxy.png",
+   "cut": [23, 334, 224, 224],
+   "fingerprint": "e087a6947e1ecf9c"
+  }
+ }
+}
