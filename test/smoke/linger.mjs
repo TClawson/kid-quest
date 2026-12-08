@@ -4,7 +4,8 @@
 // - the Great Oak's fireflies are drawn on the high canvas; the fjord's lights on the bay are
 //   drawn on the low one, and the lighthouse's beam on the high one
 // - it is kept on for the kid (what a redraw of the village mounts again from)
-// - coming back out of the house ends it
+// - it lasts the rest of the day: after coming back out of the house and after the app is opened
+//   again; a day later it is gone
 // Run: node test/smoke/linger.mjs
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -81,10 +82,29 @@ try {
     await page.evaluate(async (t) => { const m = await import('./js/linger.js'); window.__lingerOn = Boolean(m.lingerFor('kid_ayden', t)); }, theme);
     assert.ok(await page.evaluate(() => window.__lingerOn), `${theme}: kept on for the kid`);
 
-    // coming out of the house ends it
+    // coming back out of the house: still on
     await page.evaluate(async (t) => { const v = await import('./js/village.js'); v.cameOut('kid_ayden', t); const m = await import('./js/linger.js'); window.__lingerOn = Boolean(m.lingerFor('kid_ayden', t)); }, theme);
-    assert.equal(await page.evaluate(() => window.__lingerOn), false, `${theme}: over after coming back out of the house`);
-    console.log(`ok ${theme}: lasting layer after the show, drawn ${JSON.stringify(d)}, ends on coming out`);
+    assert.ok(await page.evaluate(() => window.__lingerOn), `${theme}: still on after coming back out of the house`);
+
+    // the app opened again later the same day: the village has it again, already out
+    await page.reload();
+    await page.waitForSelector('[data-action="open-kid"], .screen.kid');
+    if (await page.locator('[data-action="open-kid"][data-id="kid_ayden"]').count()) await page.click('[data-action="open-kid"][data-id="kid_ayden"]');
+    await page.waitForSelector('.village .v-landmark');
+    for (let i = 0; i < 8; i += 1) { await closePops(page); await page.clock.runFor(300); }
+    assert.equal(await page.locator('.v-linger.low').count(), 1, `${theme}: back after the app is opened again`);
+
+    // a day later it is gone
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.linger') || '{}'));
+    assert.ok(stored.kid_ayden, `${theme}: kept on the device`);
+    await page.evaluate((y) => { const all = JSON.parse(localStorage.getItem('kidquest.linger')); all.kid_ayden.day = y; localStorage.setItem('kidquest.linger', JSON.stringify(all)); }, addDays(DAY, -1));
+    await page.reload();
+    await page.waitForSelector('[data-action="open-kid"], .screen.kid');
+    if (await page.locator('[data-action="open-kid"][data-id="kid_ayden"]').count()) await page.click('[data-action="open-kid"][data-id="kid_ayden"]');
+    await page.waitForSelector('.village .v-landmark');
+    await page.clock.runFor(1000);
+    assert.equal(await page.locator('.v-linger').count(), 0, `${theme}: gone the next day`);
+    console.log(`ok ${theme}: lasting layer after the show, drawn ${JSON.stringify(d)}, lasts the day`);
     await ctx.close();
   }
   assert.deepEqual(errors, [], 'no page errors');

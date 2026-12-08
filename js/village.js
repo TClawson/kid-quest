@@ -35,7 +35,7 @@ import { ARCH, startArch } from './archart.js';
 import { musicSign } from './musicart.js';
 import { cookieIcon } from './little.js';
 import { seasonNow, tintLand, seasonArt, mountWeather } from './seasonlife.js';
-import { mountLinger, lingerFor, lingerEnd } from './linger.js';
+import { mountLinger, lingerFor } from './linger.js';
 import { isNewSeason, seasonLine } from './seasonhints.js';
 import { readMs } from './logic.js';
 import { nightProbe, folkSprite, nightPixels, nightSpec } from './nightfx.js';
@@ -699,7 +699,6 @@ const spriteCache = new Map();
 /** The buddy just came out of the kid's house: it stands outside the door. */
 /** The buddy just came out of the garden: it stands outside the plot's gate (or at the house). */
 export function cameOutOfGarden(kidId, theme) {
-  lingerEnd(kidId); // back from indoors: the show's lasting effect is over
   const L = villageLayout(theme);
   if (!L.plot) { cameOut(kidId, theme); return; }
   const key = `${kidId}|${L.id}`;
@@ -707,7 +706,6 @@ export function cameOutOfGarden(kidId, theme) {
 }
 
 export function cameOut(kidId, theme) {
-  lingerEnd(kidId); // back from indoors: the show's lasting effect is over
   const L = villageLayout(theme);
   const key = `${kidId}|${L.id}`;
   memory.set(key, { ...(memory.get(key) || { seen: {} }), x: L.start.x, y: L.start.y + 4, face: 1, cam: null });
@@ -866,7 +864,6 @@ export const roomScale = (W, H, vw, vh) => Math.max(baseScale(), Math.floor(Math
 
 /** The buddy just came out of the music house: it stands outside the music hall's door. */
 export function cameOutOfMusic(kidId, theme) {
-  lingerEnd(kidId); // back from indoors: the show's lasting effect is over
   const L = villageLayout(theme);
   if (!L.music) return;
   const key = `${kidId}|${L.id}`;
