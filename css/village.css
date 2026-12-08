@@ -255,6 +255,7 @@
 @keyframes v-glow { 50% { box-shadow: inset 0 0 0 4px #ffd43b; } }
 /* the map's moving things, over the land and under the people */
 .v-life { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; image-rendering: pixelated; image-rendering: crisp-edges; }
+.v-life-front { position: absolute; pointer-events: none; image-rendering: pixelated; image-rendering: crisp-edges; }
 /* fishbowl helmets (ocean and moon villages): over the head and any hat, moving with it */
 .v-bowl { position: absolute; pointer-events: none; background-size: 100% 100%; image-rendering: pixelated; image-rendering: crisp-edges; z-index: 2; }
 .v-flip { position: relative; }

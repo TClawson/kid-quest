@@ -841,6 +841,22 @@ export function startMapLife(m) {
   }
   const { actor, t0 } = keep;
   m.section.mapLife = actor; // lets the preview script find the unicorn
+  // actor.front ({ x, y, w, h, z }, map pixels) and actor.drawFront(ctx, frame): a few things drawn on
+  // a small canvas of their own over that box, stacked at z like the village's props and landmark
+  // (the main canvas lies under all of them): the Wild West's geyser bison in front of the arch
+  canvas.parentNode?.querySelectorAll(':scope > .v-life-front').forEach((el) => el.remove());
+  const F = actor.front && actor.drawFront ? actor.front : null;
+  let fcanvas = null; let foff = null; let fctx = null;
+  if (F) {
+    fcanvas = Object.assign(document.createElement('canvas'), { className: 'v-life-front', width: F.w * Z, height: F.h * Z });
+    fcanvas.setAttribute('aria-hidden', 'true');
+    Object.assign(fcanvas.style, { left: `${F.x}px`, top: `${F.y}px`, width: `${F.w}px`, height: `${F.h}px`, zIndex: String(F.z) });
+    canvas.after(fcanvas);
+    foff = m.night ? Object.assign(document.createElement('canvas'), { width: fcanvas.width, height: fcanvas.height }) : null;
+    fctx = (foff || fcanvas).getContext('2d', foff ? { willReadFrequently: true } : undefined);
+    fctx.setTransform(Z, 0, 0, Z, -F.x * Z, -F.y * Z);
+    fctx.fine = Z;
+  }
   const { view } = m;
   if (actor.poke) {
     // the village's view handles its own taps, so it listens on the way down (m.host, capture)
@@ -865,6 +881,11 @@ export function startMapLife(m) {
     ctx.clearRect(0, 0, m.aw, m.ah);
     partyFrame = keep.frame;
     actor.draw(ctx, keep.frame);
+    if (fctx) {
+      fctx.clearRect(F.x, F.y, F.w, F.h);
+      actor.drawFront(fctx, keep.frame);
+      if (foff) nightPixels(foff, fcanvas, m.night);
+    }
     if (off) {
       nightPixels(off, canvas, m.night);
       // ...and what gives its own light is drawn over them as it is (an owl's eyes)
