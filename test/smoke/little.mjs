@@ -291,6 +291,88 @@ try {
     await ctx.close();
   }
 
+  // every map's own pictures: on each of the eleven maps the hub, the bakery, a puzzle and the book
+  // open with no page error, the scene canvas is 240 x 150 and painted, and every prop's picture is
+  // set (a picture with something in it): the ones a screen shows at once, the ones it shows later
+  // (the empty jar's say bubble, the oven, a swimmer's bubbles, a climber's vine), the stickers and
+  // the puzzle door's icon
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(site.url);
+    const PROPS = {
+      hub: ['jar', 'jarShine'], say: ['say', 'tail', 'tail2'],
+      bakery: ['plate', 'stand', 'bubble', 'tail', 'tail2', 'counter'], oven: ['oven', 'ovenGlow'], bub: ['bub'], vine: ['vine'],
+      puzzle: ['board'],
+      book: ['book'],
+    };
+    const later = new Set(); // the pictures shown later that were seen
+    const maps = await page.evaluate(async () => Object.keys((await import('/js/littlerules.js')).LITTLE_MAPS));
+    assert.equal(maps.length, 11, 'eleven maps');
+    // the screen as it is: the scene canvas's size and colors, how many pixels each picture has
+    const look = (want) => page.evaluate(async (props) => {
+      const colorsOf = (cv) => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; const c = new Set(); for (let i = 0; i < d.length; i += 4) c.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]); return c.size; };
+      const filled = async (v) => {
+        const m = /^url\("(data:image\/png;base64,[^"]+)"\)$/.exec(v.trim()); if (!m) return 0;
+        const i = new Image(); i.src = m[1]; await i.decode();
+        const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0);
+        const p = x.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 3; k < p.length; k += 4) if (p[k] > 0) n += 1; return n;
+      };
+      const root = document.querySelector('.little'); const cv = root.querySelector('.lt-scene');
+      const pics = {}; for (const k of props) pics[k] = await filled(root.style.getPropertyValue(`--lt-${k}`));
+      const stickers = []; for (const s of root.querySelectorAll('.lt-sticker')) stickers.push({ st: await filled(s.style.getPropertyValue('--lt-st')), gold: s.classList.contains('gold'), halo: await filled(s.style.getPropertyValue('--lt-halo')) });
+      const icon = root.querySelectorAll('.lt-door canvas')[1]; const board = root.querySelector('.lt-board canvas');
+      return { w: cv.width, h: cv.height, colors: colorsOf(cv), pics, stickers, icon: icon ? colorsOf(icon) : null, board: board ? colorsOf(board) : null };
+    }, want);
+    const check = async (theme, part) => {
+      const r = await look(PROPS[part]);
+      assert.deepEqual([r.w, r.h], [240, 150], `${theme} ${part}: the scene canvas is 240 x 150`);
+      assert.ok(r.colors >= 12, `${theme} ${part}: the scene is painted (${r.colors} colors)`);
+      for (const [k, n] of Object.entries(r.pics)) assert.ok(n > 0, `${theme} ${part}: the ${k} picture is set`);
+      return r;
+    };
+    const openAt = (theme, start, empty = false) => page.evaluate(async ([t, st, none]) => {
+      window.__lt?.();
+      const { openLittle } = await import('/js/little.js'); const { LITTLE_MAPS } = await import('/js/littlerules.js'); const { buddySvg } = await import('/js/avatar.js');
+      const a = LITTLE_MAPS[t].animals;
+      window.__lt = openLittle({ theme: t, start: st, buddy: buddySvg({ species: 'cat', outfit: {} }, 'happy', { background: false }), sound: false, newStars: 0, stars: () => (none ? 0 : 3), spend: () => !none, free: () => false, stickers: () => ({ [a[0]]: { gold: false, hearts: 1 }, [a[1]]: { gold: true, hearts: 0 } }), puzzles: () => 0, onRound: () => {}, onResult: () => {}, visitors: [], onClose: () => {} });
+    }, [theme, start, empty]);
+    for (const theme of maps) {
+      await openAt(theme, 'hub', true);
+      await page.waitForSelector('.lt-door');
+      const hub = await check(theme, 'hub');
+      assert.ok(hub.icon >= 6, `${theme}: the puzzle door's icon is painted`);
+      await page.locator('.lt-door').first().click(); // an empty jar: the buddy's say bubble
+      await page.waitForSelector('.lt-say');
+      await check(theme, 'say');
+      await openAt(theme, 'hub');
+      await page.waitForSelector('.lt-door');
+      await page.locator('.lt-bookbtn').click();
+      await page.waitForSelector('.lt-book');
+      const book = await check(theme, 'book');
+      assert.equal(book.stickers.length, 6, `${theme}: six stickers`);
+      assert.ok(book.stickers.every((s) => s.st > 0), `${theme}: every sticker's picture is set`);
+      assert.ok(book.stickers.some((s) => s.gold && s.halo > 0), `${theme}: the gold sticker's halo is set`);
+      await openAt(theme, 'bakery');
+      await page.waitForSelector('.lt-counter');
+      await check(theme, 'bakery');
+      for (const k of ['bub', 'vine']) if (await page.locator(`.lt-${k}`).count()) { await check(theme, k); later.add(k); }
+      await page.locator('.lt-tray .lt-btn').nth(0).click(); // a cutter, a frosting, the bell: the oven
+      await page.locator('.lt-tray .lt-btn').nth(0).click();
+      await page.locator('.lt-bell').click({ force: true });
+      await page.waitForSelector('.lt-oven.on');
+      await check(theme, 'oven');
+      await openAt(theme, 'puzzle');
+      await page.waitForSelector('.lt-piece');
+      const pz = await check(theme, 'puzzle');
+      assert.ok(pz.board >= 12, `${theme}: the puzzle picture is painted`);
+    }
+    assert.deepEqual([...later].sort(), ['bub', 'vine'], 'a swimmer\'s bubbles and a climber\'s vine were seen');
+    await page.evaluate(() => window.__lt?.());
+    await ctx.close();
+  }
+
   assert.deepEqual(errors, [], 'no page errors');
   console.log('little games smoke test passed');
 } finally {
