@@ -19,7 +19,7 @@ import { villageLayout, BEYOND } from './villagemaps.js';
 import { MAP_THEMES } from './maparts.js';
 import { startMapLife } from './maplife.js';
 import { startAmbient } from './ambient.js';
-import { liveSmoke } from './pixelkit.js';
+import { liveSmoke, lostCanvas, keptCanvas } from './pixelkit.js';
 import { mountBloom, bloomHint } from './villagebloom.js';
 import { OAK, startOak } from './oakart.js';
 import { WRECK, startWreck } from './wreckart.js';
@@ -870,9 +870,11 @@ export function cameOutOfMusic(kidId, theme) {
   memory.set(key, { ...(memory.get(key) || { seen: {} }), x: L.music.door.x, y: L.music.door.y + 4, face: 1, cam: null, path: [], goal: null });
 }
 
+// (kept in memory, and painted again if the tablet dropped it: 2026-12-08 the villagers vanished at
+// night on the tablet, a dropped picture here baked blank into their night sprites)
 function spriteUrl(kind, happy) {
   const key = `${kind}:${happy ? 1 : 0}`;
-  if (!spriteCache.has(key)) spriteCache.set(key, drawVillager(document.createElement('canvas'), kind, happy));
+  if (!spriteCache.has(key) || lostCanvas(spriteCache.get(key))) spriteCache.set(key, drawVillager(keptCanvas(), kind, happy));
   return spriteCache.get(key);
 }
 
@@ -884,7 +886,8 @@ function spriteUrl(kind, happy) {
 let landCache = { key: '', canvas: null };
 function land(L, color, areas = [], se = null) {
   const key = `${L.id}|${color}|${areas.map((a) => `${a.side}:${a.kind}`).join(',')}|${se ? `${se.season}${Math.round(se.progress * 20)}` : ''}`;
-  if (landCache.key !== key) {
+  // a kept picture the tablet dropped (pixelkit.js lostCanvas) is painted again
+  if (landCache.key !== key || [landCache.canvas, landCache.base, landCache.beyond].some((c) => c && lostCanvas(c))) {
     // a map that paints its own seasons (the fjord) is told the season; the others are tinted
     const own = L.ownSeasons && se;
     // noted as it is painted (nightfx.js): where the windows, roofs and doors went, for the night and December
@@ -893,7 +896,7 @@ function land(L, color, areas = [], se = null) {
     // the dome over the kid's garden on the maps where the garden needs one (villageplot.js)
     const dome = L.plot && domeKind(L.id, SHIELDS[L.id]);
     if (dome) { const tc = tall.getContext('2d'); tc.save(); tc.translate(0, FRINGE); domeB(painter(tc), L.plot, dome); tc.restore(); }
-    const cut = (src, y, h) => { const c = document.createElement('canvas'); c.width = L.W; c.height = h; c.getContext('2d').drawImage(src, 0, -y); return c; };
+    const cut = (src, y, h) => { const c = keptCanvas(L.W, h); c.getContext('2d').drawImage(src, 0, -y); return c; };
     const shown = se && !own ? tintLand(tall, se, L.id, FRINGE) : tall;
     const base = cut(tall, FRINGE, L.H);
     landCache = { key, canvas: shown === tall ? base : cut(shown, FRINGE, L.H), base, beyond: cut(shown, 0, FRINGE), probe: { cells }, smoke };
@@ -965,8 +968,25 @@ function mount(section, handlers) {
     c.width = src.width; c.height = src.height;
     c.getContext('2d').drawImage(src, 0, 0);
   };
-  for (const p of people) paintSprite(els.get(p.id), p.kind, doneAll(p));
-  if (keeperEl) paintSprite(keeperEl, 'badger', data.shop.open);
+  const paintFolk = () => {
+    for (const p of people) paintSprite(els.get(p.id), p.kind, doneAll(p));
+    if (keeperEl) paintSprite(keeperEl, 'badger', data.shop.open);
+  };
+  paintFolk();
+  // Chrome on the tablet can wipe a canvas on the screen too when memory runs short (it fires
+  // contextrestored, the canvas blank): the land and the villagers are painted only when the village
+  // opens, so they are painted again then, and whenever the app comes back to the front
+  const repaint = () => {
+    if (!section.isConnected) return;
+    const lc = canvas.getContext('2d');
+    if (lostCanvas(dressed.land)) return; // the next redraw paints the land afresh (land() above)
+    lc.clearRect(0, 0, canvas.width, canvas.height); lc.drawImage(dressed.land, 0, 0);
+    if (dressed.beyond && !lostCanvas(dressed.beyond)) { const fc = fringe.getContext('2d'); fc.clearRect(0, 0, fringe.width, fringe.height); fc.drawImage(dressed.beyond, 0, 0); }
+    paintFolk();
+  };
+  for (const c of [canvas, fringe, ...section.querySelectorAll('.villager .v-sprite')]) c.addEventListener('contextrestored', repaint);
+  const onFront = () => { if (!section.isConnected) document.removeEventListener('visibilitychange', onFront); else if (document.visibilityState === 'visible') repaint(); };
+  document.addEventListener('visibilitychange', onFront);
   // under the sea and on the moon, everyone wears a fishbowl to breathe (over any hat)
   if (BOWL_THEMES.includes(L.id)) {
     const urls = new Map();

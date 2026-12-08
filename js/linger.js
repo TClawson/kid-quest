@@ -11,6 +11,7 @@
 // (fireflies, the beam). Never a CSS filter on a canvas (nightfx.js): colours go into the pixels.
 
 import { dateKey } from './logic.js';
+import { lostCanvas, keptCanvas } from './pixelkit.js';
 import { LIGHTHOUSE, LAMP_AT } from './lighthouseart.js';
 import { COYOTE_HOWL, COYOTE_SIT, COYOTE_PAL } from './mapshow.js';
 import { whaleFrames, paintWorm } from './showart.js';
@@ -301,9 +302,9 @@ const pools = new Map();
 /** A round pool of light, r round, dithered out to its edge (a picture, kept). */
 function poolPic(rgb, r) {
   const key = `${rgb}|${r}`;
-  if (pools.has(key)) return pools.get(key);
+  if (pools.has(key) && !lostCanvas(pools.get(key))) return pools.get(key);
   const n = r * 2 + 1;
-  const c = document.createElement('canvas'); c.width = n; c.height = n;
+  const c = keptCanvas(n, n); // kept in memory (pixelkit.js lostCanvas)
   const g = c.getContext('2d');
   for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1) {
     const d = Math.hypot(x - r, y - r) / (r + 0.5);
@@ -420,9 +421,9 @@ const STAR_TWINKLE = { y: '#fff3bf', Y: '#ffffff' };
 const WORM = { w: 34, h: 30, x: 17, y: 19 };
 let wormHeads = null;
 function wormHead(i) {
-  if (!wormHeads) {
+  if (!wormHeads || wormHeads.some(lostCanvas)) {
     wormHeads = [0, 1, 2, 3].map((k) => {
-      const c = document.createElement('canvas'); c.width = WORM.w; c.height = WORM.h;
+      const c = keptCanvas(WORM.w, WORM.h); // kept in memory (pixelkit.js lostCanvas)
       paintWorm(c.getContext('2d'), [], WORM.x, WORM.y, (k / 4) * ((Math.PI * 2) / 8));
       return c;
     });

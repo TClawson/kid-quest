@@ -310,7 +310,7 @@ const nightCache = new WeakMap();
  */
 export function nightLand(land, L, probe, lights = [], key = '') {
   const kept = nightCache.get(land);
-  if (kept && kept.key === key) return kept.canvas;
+  if (kept && kept.key === key && !lostCanvas(kept.canvas)) return kept.canvas;
   const W = land.width; const H = land.height;
   const spec = nightSpec(L.id); const M = spec.m;
   const src = land.getContext('2d').getImageData(0, 0, W, H);
@@ -438,7 +438,7 @@ export function nightLand(land, L, probe, lights = [], key = '') {
     }
   }
   const c = document.createElement('canvas'); c.width = W; c.height = H;
-  c.getContext('2d').putImageData(out, 0, 0);
+  c.getContext('2d', { willReadFrequently: true }).putImageData(out, 0, 0); // kept in memory, not on the GPU (pixelkit.js lostCanvas)
   nightCache.set(land, { key, canvas: c });
   return c;
 }
