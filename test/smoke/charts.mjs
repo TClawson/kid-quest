@@ -1,7 +1,10 @@
 // Browser test: the printed chart made from a kid's plan. A parent opens it from Kids, sees one
 // token page per routine in the kid's order (with their start cue and the chore they're
-// growing), switches to the week grid, adds the sticker sheet, and prints to a PDF.
-// Run: node test/smoke/charts.mjs  (SHOTS=dir also saves screenshots and the PDF)
+// growing), switches to the week grid, adds the sticker sheet, and prints to a PDF. On paper:
+// every page is Letter landscape with no margin (the sheet music's upright Letter in music.css
+// must not win), and on every token page each token circle is whole, round, at least 1.6in and
+// above the bedtime strip, for the full Little and Big sets and for long chore names.
+// Run: node test/smoke/charts.mjs  (SHOTS=dir also saves screenshots and the PDFs)
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { serve } from '../helpers/serve.mjs';
@@ -13,6 +16,55 @@ import { TEST_DAY, useTestDay } from '../helpers/clock.mjs';
 import { openParents } from '../helpers/open-kid.mjs';
 
 const shots = process.env.SHOTS;
+const IN = 96; // CSS px per inch
+
+/** Each page's size in points, read from the PDF's MediaBox entries (Chromium writes one per page). */
+const pageSizes = (pdf) => [...pdf.toString('latin1').matchAll(/\/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\]/g)]
+  .map((m) => [Math.round(m[3] - m[1]), Math.round(m[4] - m[2])]);
+/** Prints the open chart to a PDF both ways (the page's own size, and Playwright's defaults) and checks every page is 11in x 8.5in, one per .cp-page. */
+async function printsLandscape(page, what, path) {
+  const want = await page.locator('.cp-page').count();
+  for (const opts of [{ preferCSSPageSize: true }, {}]) {
+    const pdf = await page.pdf({ printBackground: true, ...opts, ...(path && opts.preferCSSPageSize ? { path } : {}) });
+    const sizes = pageSizes(pdf);
+    assert.equal(sizes.length, want, `${what}: one PDF page per chart page (${JSON.stringify(opts)})`);
+    for (const sz of sizes) assert.deepEqual(sz, [792, 612], `${what}: Letter landscape (${JSON.stringify(opts)})`);
+  }
+}
+/** Under print media: every token circle round, at least 1.6in, whole and above the bedtime strip; nothing in a column overlaps; the finish column ends above the strip. */
+async function tokensFit(page, what) {
+  const bad = await page.$$eval('.cp-tokens', (pages, IN) => {
+    const out = [];
+    const bottom = (el) => Math.max(el.getBoundingClientRect().bottom, ...[...el.querySelectorAll('*')].map((e) => e.getBoundingClientRect().bottom));
+    for (const p of pages) {
+      const title = p.querySelector('h1').textContent;
+      const pr = p.getBoundingClientRect();
+      const strip = p.querySelector('.cp-night').getBoundingClientRect().top;
+      for (const s of p.querySelectorAll('.cp-spot')) {
+        const r = s.getBoundingClientRect();
+        if (Math.abs(r.width - r.height) > 1) out.push(`${title}: a token circle is ${r.width} x ${r.height}`);
+        if (r.width < 1.6 * IN - 0.5) out.push(`${title}: a token circle is ${(r.width / IN).toFixed(2)}in`);
+        if (r.bottom > strip - 0.05 * IN) out.push(`${title}: a token circle ends at ${((r.bottom - pr.top) / IN).toFixed(2)}in, the strip starts at ${((strip - pr.top) / IN).toFixed(2)}in`);
+        if (r.left < pr.left || r.right > pr.right) out.push(`${title}: a token circle is off the page`);
+      }
+      for (const f of p.querySelectorAll('.cp-col:not(.cp-fin) .cp-frame')) {
+        const r = f.getBoundingClientRect();
+        if (Math.abs(r.width / r.height - 2.3 / 3.164) > 0.01) out.push(`${title}: a picture lost its shape (${r.width} x ${r.height})`);
+      }
+      for (const c of p.querySelectorAll('.cp-col')) {
+        const kids = [...c.children];
+        for (let i = 1; i < kids.length; i += 1) {
+          if (kids[i].getBoundingClientRect().top < bottom(kids[i - 1]) - 0.5) out.push(`${title}: ${kids[i - 1].className} overlaps ${kids[i].className} (${c.textContent.trim().slice(0, 30)})`);
+        }
+      }
+      const fin = bottom(p.querySelector('.cp-fin'));
+      if (fin > strip - 0.05 * IN) out.push(`${title}: the finish column ends at ${((fin - pr.top) / IN).toFixed(2)}in`);
+      if (p.querySelector('.cp-top').getBoundingClientRect().bottom > p.querySelector('.cp-cols').getBoundingClientRect().top + 0.5) out.push(`${title}: the title runs into the chores`);
+    }
+    return out;
+  }, IN);
+  assert.deepEqual(bad, [], what);
+}
 const site = await serve('.');
 const browser = await chromium.launch();
 let n = 0;
@@ -44,6 +96,27 @@ try {
   eli.tasks.push({ id: 'task_swim', name: 'Swim', icon: '🏊', period: 'exercise', days: [2, 4], verify: 'parent', minutes: 0 });
   signPlan(eli, planDraft(eli, TEST_DAY), TEST_DAY);
   s.kids.push(eli);
+  // the full sets as they come, planned as drafted
+  for (const [id, name, set] of [['kid_lil', 'Esther', 'little'], ['kid_big', 'Edison', 'big']]) {
+    const k = { id, name, color: '#e64980', tasks: defaultTasks(), startDate: addDays(TEST_DAY, -2), buddy: { species: 'fox' } };
+    applySet(k, set, (p) => `${p}_${(n += 1)}`);
+    signPlan(k, planDraft(k, TEST_DAY), TEST_DAY);
+    s.kids.push(k);
+  }
+  // long chore names (40 characters) on a page of four, the chore she's growing on that page,
+  // a long start cue (a three-line subtitle), and one chore more than a sticker sheet holds
+  const long = { id: 'kid_long', name: 'Maximiliana', color: '#e64980', tasks: defaultTasks(), startDate: addDays(TEST_DAY, -2), buddy: { species: 'panda' } };
+  applySet(long, 'little', (p) => `${p}_${(n += 1)}`);
+  const longNames = ['Practice the piano with the metronome on', 'Feed the goldfish and water all plants!!'];
+  for (const nm of longNames) assert.equal(nm.length, 40);
+  long.tasks.find((t) => t.name === 'Piano practice').name = longNames[0];
+  long.tasks.find((t) => t.name === 'Chore of the week').name = longNames[1];
+  long.tasks.push({ id: 'task_story', name: 'Story time', icon: '📖', period: 'afternoon', evening: true, days: [0, 1, 2, 3, 4, 5, 6], verify: 'self', minutes: 0 });
+  const ld = planDraft(long, TEST_DAY);
+  ld.cues = { afternoon: 'When I get home from school and have had my snack at the table' };
+  ld.grow = long.tasks.find((t) => t.name === 'Vacuum your room').id;
+  signPlan(long, ld, TEST_DAY);
+  s.kids.push(long);
 
   await page.goto(site.url);
   await page.evaluate((st) => localStorage.setItem('kidquest.v1', JSON.stringify(st)), s);
@@ -89,6 +162,8 @@ try {
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true, ...(shots ? { path: `${shots}/chart.pdf` } : {}) });
   const count = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
   assert.equal(count, 4, `3 token pages and the stickers, got ${count}`);
+  await printsLandscape(page, 'Ava\'s chart');
+  await tokensFit(page, 'Ava\'s token pages');
   await page.emulateMedia({ media: null });
 
   // after printing, the parent's list no longer asks for a new chart
@@ -108,7 +183,36 @@ try {
   const last = await page.$eval('.cp-grid', (g) => g.querySelector('.cp-table').getBoundingClientRect().bottom <= g.querySelector('.cp-foot').getBoundingClientRect().top);
   assert.ok(last, 'the grid ends above the footer');
   if (shots) { await page.emulateMedia({ media: 'print' }); await page.locator('.cp-grid').screenshot({ path: `${shots}/week-grid-big.png` }); await page.emulateMedia({ media: null }); }
+  await page.emulateMedia({ media: 'print' });
+  await printsLandscape(page, 'Eli\'s week grid');
+  await page.emulateMedia({ media: null });
   await page.click('[data-action="chart-close"]');
+
+  // the full sets and the long names, printed: whole token circles above the bedtime strip
+  for (const [id, pages, sheets] of [['kid_lil', 5, 1], ['kid_big', 4, 1], ['kid_long', 5, 2]]) {
+    await page.click(`[data-action="charts"][data-kid="${id}"]`);
+    await page.waitForSelector('.chart-view .cp-page');
+    if (await page.locator('.cp-grid').count()) await page.click('[data-action="chart-style"][data-style="tokens"]');
+    await page.waitForSelector('.chart-view .cp-tokens');
+    await page.check('[data-chartstickers]');
+    assert.equal(await page.locator('.cp-tokens').count(), pages, `${id}: token pages`);
+    assert.equal(await page.locator('.cp-stickers').count(), sheets, `${id}: sticker sheets`);
+    await page.emulateMedia({ media: 'print' });
+    await tokensFit(page, `${id}'s token pages`);
+    // every sticker is on its sheet
+    const off = await page.$$eval('.cp-stickers', (els) => els.filter((p) => [...p.querySelectorAll('.cp-sticker')].some((x) => x.getBoundingClientRect().bottom > p.getBoundingClientRect().bottom - 0.2 * 96)).length);
+    assert.equal(off, 0, `${id}: a sticker runs off its sheet`);
+    if (id === 'kid_long') {
+      const p1 = page.locator('.cp-tokens').nth(1);
+      assert.deepEqual(await p1.locator('.cp-col:not(.cp-fin) .cp-label').evaluateAll((ls) => ls.map((l) => l.lastElementChild.textContent)).then((x) => x.filter((t) => t.length === 40)), longNames, 'both long names on the page of four');
+      assert.equal(await p1.locator('.cp-col:not(.cp-fin)').count(), 4);
+      assert.equal(await p1.locator('.cp-grow').count(), 1, 'the grow tag on that page');
+      assert.ok(await p1.locator('.cp-sub').evaluate((e) => e.getBoundingClientRect().height) >= 3 * 0.25 * IN - 1, 'a three-line subtitle');
+    }
+    await printsLandscape(page, `${id}'s chart`, shots ? `${shots}/${id}.pdf` : undefined);
+    await page.emulateMedia({ media: null });
+    await page.click('[data-action="chart-close"]');
+  }
   assert.deepEqual(errors, []);
   console.log('charts: ok');
 } finally {

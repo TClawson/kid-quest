@@ -22,25 +22,38 @@ html.charts-open, html.charts-open body { overflow: hidden; }
 .cp-sub { font-size: 0.27in; line-height: 0.3in; color: #7a5a6a; }
 .cp-corner { margin-left: auto; width: 0.95in; height: 0.95in; }
 
-.cp-cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)) minmax(0, 1.08fr); column-gap: 0.25in; margin-top: 0.1in; }
-.cp-col { display: flex; flex-direction: column; align-items: center; min-width: 0; position: relative; }
-.cp-frame { width: min(100%, 2.1in); aspect-ratio: 2.3 / 3.164; border: 0.07in solid var(--c); background: #fff; position: relative; box-sizing: border-box; }
+/* A token page is a column: the title takes what it needs and the chores get exactly the room
+   left above the bedtime strip (its top is 0.96in from the bottom; 0.12in gap). The chores share
+   four rows (subgrid): picture, label, days, token circle. The label, the days line and the
+   1.8in circle keep their size, so the circles line up and always fit; the picture row (at
+   most the frame's natural height, --pic) is what gives way, and the frames, sized from it by
+   container units, keep their shape. */
+.cp-tokens { display: flex; flex-direction: column; padding-bottom: 1.08in; }
+.cp-tokens .cp-top { flex: none; }
+.cp-cols { --pic: calc(min((10.3in - var(--n) * 0.25in) / (var(--n) + 1.08), 2.1in) * 3.164 / 2.3); flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)) minmax(0, 1.08fr); grid-template-rows: minmax(0.8in, var(--pic)) auto auto auto; align-content: start; column-gap: 0.25in; margin-top: 0.1in; }
+.cp-col { display: grid; grid-row: 1 / span 4; grid-template-rows: subgrid; justify-items: center; min-width: 0; position: relative; }
+.cp-pic { grid-row: 1; align-self: stretch; width: 100%; min-height: 0; container-type: size; }
+.cp-frame { width: min(100cqw, 2.1in, 100cqh * 2.3 / 3.164); margin: 0 auto; aspect-ratio: 2.3 / 3.164; border: 0.07in solid var(--c); background: #fff; position: relative; box-sizing: border-box; }
 .cp-frame > img { width: 100%; height: 100%; }
 .cp-num { position: absolute; left: -0.16in; top: -0.16in; width: 0.58in; height: 0.58in; background: var(--c); color: #fff; font-size: 0.56in; line-height: 0.56in; text-align: center; border: 0.05in solid #3b2235; }
 .cp-grow { position: absolute; right: -0.08in; bottom: -0.14in; background: #2b8a3e; color: #fff; font-size: 0.24in; padding: 0.02in 0.08in; border: 0.04in solid #3b2235; }
 .cp-generic { width: 100%; height: 100%; background: color-mix(in srgb, var(--c) 16%, #fff); display: flex; align-items: center; justify-content: center; position: relative; }
 .cp-emoji { font-size: 1.25in; line-height: 1; font-family: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif; }
 .cp-face { position: absolute; right: 0.08in; bottom: 0.08in; width: 0.8in; height: auto; }
-.cp-label { font-size: 0.32in; line-height: 0.32in; margin-top: 0.08in; min-height: 0.64in; display: flex; align-items: center; justify-content: center; gap: 0.06in; max-width: 100%; text-align: center; }
+/* the label is a grid with its two-line minimum as a row, not a min-height: a min-height would
+   stand in for its real height when the rows above the circles share out the room */
+.cp-label { grid-row: 2; justify-self: stretch; font-size: 0.32in; line-height: 0.32in; margin-top: 0.08in; display: grid; grid-auto-flow: column; grid-template-rows: minmax(0.64in, auto); align-items: center; justify-content: center; column-gap: 0.06in; min-width: 0; text-align: center; }
 .cp-label span:last-child { overflow-wrap: anywhere; }
 .cp-label img, .cp-label .cp-ico { width: 0.34in; height: 0.34in; font-size: 0.3in; line-height: 0.34in; flex: none; }
-.cp-days { font-size: 0.24in; color: #7a5a6a; margin-top: -0.02in; }
-.cp-spot { width: min(1.8in, 100%); aspect-ratio: 1; border-radius: 50%; border: 0.06in dashed var(--c); margin-top: 0.06in; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.cp-pic-grow + .cp-label { margin-top: 0.2in; } /* below the "Growing!" tag */
+.cp-days { grid-row: 3; font-size: 0.24in; line-height: 0.26in; margin-top: 0.03in; color: #7a5a6a; text-align: center; }
+.cp-spot { grid-row: 4; align-self: start; width: min(1.8in, 100%); aspect-ratio: 1; border-radius: 50%; border: 0.06in dashed var(--c); margin-top: 0.06in; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
 .cp-spot img { width: 55%; height: auto; }
-.cp-fin .cp-frame { border-color: #3b2235; background: #ffe8a3; display: flex; flex-direction: column; align-items: center; }
-.cp-fin .cp-frame > img { width: 94%; height: auto; }
-.cp-yay { font-size: 0.5in; line-height: 0.6in; }
-.cp-feed { width: 100%; margin-top: 0.1in; border: 0.05in solid #3b2235; padding: 0.05in 0.1in; box-sizing: border-box; }
+.cp-fin .cp-frame { border-color: #3b2235; background: #ffe8a3; display: flex; flex-direction: column; align-items: center; overflow: hidden; container-type: inline-size; }
+/* the picture and "All done!" scale with the frame (0.5in type in a full-size frame) */
+.cp-fin .cp-frame > img { width: 94%; height: auto; aspect-ratio: 1; flex: none; }
+.cp-yay { font-size: 23.8cqw; line-height: 28.6cqw; flex: none; }
+.cp-feed { grid-row: 2 / span 3; align-self: start; width: 100%; margin-top: 0.1in; border: 0.05in solid #3b2235; padding: 0.05in 0.1in; box-sizing: border-box; }
 .cp-cap { font-size: 0.26in; color: #7a5a6a; }
 .cp-ln { display: flex; gap: 0.06in; align-items: center; font-size: 0.25in; line-height: 0.28in; padding: 0.05in 0; }
 .cp-ln + .cp-ln { border-top: 0.03in dashed #c9aeb2; }
@@ -70,13 +83,20 @@ html.charts-open, html.charts-open body { overflow: hidden; }
 .cp-sticker .cp-ico { font-size: 0.5in; line-height: 0.9in; height: 0.9in; }
 .cp-sticker small { margin-top: 0.04in; font-size: 0.2in; max-width: 1.5in; text-align: center; line-height: 0.22in; }
 
+/* The chart prints on its own named page: Letter landscape, no margin. Other print views
+   (the sheet music, the composing desk's paper) keep the plain @page rule in music.css, since
+   @page cannot be scoped by a selector. That rule loads later, and Chromium lets an @page rule
+   from a later style sheet beat a named one from an earlier sheet, so these are !important.
+   A print dialog that ignores @page size (some phones pick the paper themselves) lays these
+   11in x 8.5in pages onto the paper chosen: choose Landscape there for a full-size chart.
+   No rule asks for an upright page for the chart's own pages. */
+@page chart { size: 11in 8.5in !important; margin: 0 !important; }
 @media print {
-  @page { size: 11in 8.5in; margin: 0; }
   html.charts-open body > *:not(.chart-view) { display: none !important; }
   html.charts-open, html.charts-open body { overflow: visible; background: #fff !important; background-image: none !important; }
   .chart-view { position: static; padding: 0; background: none; overflow: visible; }
   .cp-bar, .cp-note { display: none !important; }
   .cp-pages { zoom: 1; display: block; }
-  .cp-page { page-break-after: always; break-after: page; }
+  .cp-page { page: chart; page-break-after: always; break-after: page; }
   .cp-page:last-child { page-break-after: auto; break-after: auto; }
 }

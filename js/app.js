@@ -28,7 +28,7 @@ import { kidHudHtml, statusHtml, menuHtml } from './hud.js';
 import { icon, iconize } from './iconart.js';
 import { houseChores, shelfLevel, placeOf, setPlace, setInside, HOUSE_CHORES, HOUSE_SLOTS, houseChoreById, setHouseRole, houseTask, linkRoomChores } from './houserules.js';
 import { CHORE_SETS, SET_CHORES, choreSetById, setChanges, applySet, routineOfTask } from './choresets.js';
-import { tokenPages, chartRoutines, stickers, defaultStyle, chartSignature, chartOutdated, DAY_ORDER } from './charts.js';
+import { tokenPages, chartRoutines, stickers, defaultStyle, chartSignature, chartOutdated, titleSize, labelSize, DAY_ORDER } from './charts.js';
 import { chartArt } from './chartart.js';
 import { ROUTINES, FREE_SEEDS, planDraft, routineList, moveChore, nudgeChore, flexTasks, dayCheck, toggleDay, growable, growTurns, canGrow, signPlan, signedThisWeek, seedThisWeek } from './planrules.js';
 import { musicHouseHtml, mountMusicHouses, cameInMusic } from './musichouse.js';
@@ -654,6 +654,9 @@ const chartIcon = (art, c) => {
   return pic ? `<img src="${pic}" alt="">` : `<span class="cp-ico">${esc(c.icon)}</span>`;
 };
 
+/** A long chore name's smaller type (charts.js labelSize), as a style attribute. */
+const labelStyle = (name, n) => { const z = labelSize(name, n); return z < 0.32 ? ` style="font-size:${z}in;line-height:${z}in"` : ''; };
+
 function tokenPageHtml(kid, art, p) {
   const title = `${p.title}, ${kid.name}!`;
   const titlePic = p.routine === 'morning' ? art.sleepPic : art.humPic;
@@ -661,18 +664,18 @@ function tokenPageHtml(kid, art, p) {
   return `<section class="cp-page cp-tokens" style="--n:${p.chores.length}">
     <div class="cp-top">
       <img class="cp-tpic" src="${titlePic}" alt="">
-      <div class="cp-tt"><h1 style="font-size:${Math.min(0.78, 7.2 / ((title.length + 2) * 0.32)).toFixed(3)}in">${esc(title)}${p.parts > 1 ? ` <small>${p.part} of ${p.parts}</small>` : ''}</h1><div class="cp-sub"${p.sentence.length > 80 ? ' style="font-size:0.22in;line-height:0.25in"' : ''}>${esc(p.sentence)}</div></div>
+      <div class="cp-tt"><h1 style="font-size:${titleSize(title, p.parts).toFixed(3)}in">${esc(title)}${p.parts > 1 ? ` <small>${p.part} of ${p.parts}</small>` : ''}</h1><div class="cp-sub"${p.sentence.length > 80 ? ' style="font-size:0.22in;line-height:0.25in"' : ''}>${esc(p.sentence)}</div></div>
       <img class="cp-corner" src="${corner}" alt="">
     </div>
     <div class="cp-cols">
       ${p.chores.map((c) => `<div class="cp-col" style="--c:${c.color}">
-        <div class="cp-frame">${chartPicture(art, c)}<span class="cp-num">${c.n}</span>${c.grow ? '<span class="cp-grow">🌱 Growing!</span>' : ''}</div>
-        <div class="cp-label">${chartIcon(art, c)}<span>${esc(c.name)}</span></div>
+        <div class="cp-pic${c.grow ? ' cp-pic-grow' : ''}"><div class="cp-frame">${chartPicture(art, c)}<span class="cp-num">${c.n}</span>${c.grow ? '<span class="cp-grow">🌱 Growing!</span>' : ''}</div></div>
+        <div class="cp-label"${labelStyle(c.name, p.chores.length)}>${chartIcon(art, c)}<span>${esc(c.name)}</span></div>
         ${c.daysText ? `<div class="cp-days">${esc(c.daysText)}</div>` : ''}
         <div class="cp-spot"><img src="${art.starIcon}" alt=""></div>
       </div>`).join('')}
       <div class="cp-col cp-fin">
-        <div class="cp-frame"><img src="${art.finPic}" alt=""><div class="cp-yay">All done!</div></div>
+        <div class="cp-pic"><div class="cp-frame"><img src="${art.finPic}" alt=""><div class="cp-yay">All done!</div></div></div>
         <div class="cp-feed">
           <div class="cp-cap">With each token:</div>
           <div class="cp-ln"><b>1</b>Tap to start</div>
@@ -694,7 +697,7 @@ function gridPageHtml(kid, art) {
   return `<section class="cp-page cp-grid">
     <div class="cp-top">
       <img class="cp-tpic" src="${art.finPic}" alt="">
-      <div class="cp-tt"><h1>${esc(kid.name)}'s week</h1><div class="cp-sub">My plan, my way. Tick each box when it's done.</div></div>
+      <div class="cp-tt"><h1 style="font-size:${titleSize(`${kid.name}'s week`).toFixed(3)}in">${esc(kid.name)}'s week</h1><div class="cp-sub">My plan, my way. Tick each box when it's done.</div></div>
     </div>
     <table class="cp-table" style="--rh:${rowHeight(groups).toFixed(3)}in">
       <thead><tr><th></th>${DAY_ORDER.map((d) => `<th>${DAY_NAMES[d]}</th>`).join('')}</tr></thead>
@@ -707,14 +710,19 @@ function gridPageHtml(kid, art) {
   </section>`;
 }
 
+/** Stickers on one sheet: three rows of five fill the page. */
+const STICKERS_PER_PAGE = 15;
 function stickerPageHtml(kid, art) {
   const list = stickers(kid);
   if (!list.length) return '';
-  return `<section class="cp-page cp-stickers">
+  const all = [...list.map((c) => `<div class="cp-sticker" style="--c:${c.color}">${chartIcon(art, c)}<small>${esc(c.name)}${c.kind === 'teeth-night' ? ' 🌙' : ''}</small></div>`), `<div class="cp-sticker" style="--c:#3b2235"><img src="${art.facePic}" alt=""><small>${esc(kid.name)}</small></div>`];
+  const sheets = [];
+  for (let i = 0; i < all.length; i += STICKERS_PER_PAGE) sheets.push(all.slice(i, i + STICKERS_PER_PAGE));
+  return sheets.map((sheet) => `<section class="cp-page cp-stickers">
     <h2>Token stickers for ${esc(kid.name)}</h2>
     <p class="cp-cut">Print on full-sheet sticker paper, cut out each 2-inch circle and stick it on a token. Each token belongs to one page of the chart.</p>
-    <div class="cp-stk">${list.map((c) => `<div class="cp-sticker" style="--c:${c.color}">${chartIcon(art, c)}<small>${esc(c.name)}${c.kind === 'teeth-night' ? ' 🌙' : ''}</small></div>`).join('')}<div class="cp-sticker" style="--c:#3b2235"><img src="${art.facePic}" alt=""><small>${esc(kid.name)}</small></div></div>
-  </section>`;
+    <div class="cp-stk">${sheet.join('')}</div>
+  </section>`).join('');
 }
 
 function chartsHtml(kid) {

@@ -89,6 +89,61 @@ export function tokenPages(kid) {
   return pages;
 }
 
+// Type sizes for a token page (inches), from the text's width in 'Jersey 10', the pixel font the
+// pages are drawn in: each letter's advance in ems, as the browser lays it out.
+const NARROW = new Set("iIl.,:;!'|");
+const SLIM = new Set('j1 ');
+const THIN = new Set('ftL');
+const SMALL = new Set('krsyEFJKT?-04573');
+const BROAD = new Set('NYZ');
+const WIDE = new Set('mwW&');
+function glyph(ch) {
+  if (ch.codePointAt(0) > 0x2000) return 1; // an emoji or other wide sign
+  if (NARROW.has(ch)) return 0.21;
+  if (SLIM.has(ch)) return 0.28;
+  if (THIN.has(ch)) return 0.41;
+  if (SMALL.has(ch)) return 0.48;
+  if (BROAD.has(ch)) return 0.62;
+  if (ch === 'M') return 0.69;
+  if (WIDE.has(ch)) return 0.76;
+  return 0.55;
+}
+/** A text's width in ems. */
+export const textWidth = (text) => [...String(text)].reduce((w, ch) => w + glyph(ch), 0);
+
+/** The title's size, so it stays on one line beside the pictures (7.85in, less "1 of 2"). */
+export function titleSize(title, parts = 1) {
+  const room = 7.85 - (parts > 1 ? 1.1 : 0);
+  return Math.min(0.78, room / Math.max(1, textWidth(title) + 0.01 * title.length)); // h1 letter-spacing 0.01em
+}
+
+/** Lines a label takes in a column of the given width (inches) at a type size: greedy wrapping, a word too long broken. */
+export function labelLines(name, width, size) {
+  const space = glyph(' ') * size;
+  let lines = 0;
+  let line = 0;
+  for (const word of String(name).trim().split(/\s+/)) {
+    const w = textWidth(word) * size;
+    if (line && line + space + w <= width) { line += space + w; continue; }
+    lines += Math.max(1, Math.ceil(w / width));
+    line = w > width ? w % width : w;
+  }
+  return Math.max(1, lines);
+}
+
+/**
+ * A chore label's type size on a page of n tokens: 0.32in, smaller only for a name that would
+ * otherwise take more than 1.6in of the column or break a word (the picture gives way first).
+ */
+export function labelSize(name, n) {
+  const col = (10.3 - n * 0.25) / (n + 1.08); // the page's grid: n chores and the finish column
+  const width = col - 0.4; // less the icon
+  const longest = Math.max(...String(name).trim().split(/\s+/).map(textWidth));
+  let size = 0.32;
+  while (size > 0.2 && (labelLines(name, width, size) * size > 1.6 || longest * size > width)) size -= 0.02;
+  return +size.toFixed(2);
+}
+
 /** Every token the kid's pages use (one per chore), for the sticker sheet. */
 export const stickers = (kid) => tokenPages(kid).flatMap((p) => p.chores);
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { defaultTasks, addDays, choreWords } from '../js/logic.js';
 import { applySet } from '../js/choresets.js';
 import { planDraft, moveChore, signPlan } from '../js/planrules.js';
-import { chartRoutines, tokenPages, stickers, chartSignature, chartOutdated, defaultStyle, daysShort, choreKind, PER_PAGE } from '../js/charts.js';
+import { chartRoutines, tokenPages, stickers, chartSignature, chartOutdated, defaultStyle, daysShort, choreKind, titleSize, labelLines, labelSize, PER_PAGE } from '../js/charts.js';
 
 let n = 0;
 const newId = (p) => `${p}_${(n += 1)}`;
@@ -77,4 +77,17 @@ test('small words: days, kinds and how a chore is said', () => {
   assert.equal(choreWords({ name: 'Chore of the week' }), 'do my chore of the week');
   assert.equal(choreWords({ name: 'Chore of the week: deep clean' }), 'do the deep clean');
   assert.equal(choreWords({ name: 'Make bed' }), 'make bed');
+});
+
+test('type sizes on a token page: titles on one line, smaller labels only for very long names', () => {
+  assert.equal(titleSize('Good morning, Ava!'), 0.78);
+  assert.ok(titleSize('Goodnight routine, Maximiliana!') < 0.6, 'a long title gets smaller');
+  assert.ok(titleSize('After school, Ava!', 2) < titleSize('After school, Ava!', 1) + 1e-9, 'room is left for "1 of 2"');
+  assert.equal(labelLines('Chore of the week', 2, 0.32), 2);
+  assert.equal(labelLines('Supercalifragilistic', 1, 0.2), 2, 'a long word is broken');
+  for (const t of kidWith('little').tasks.concat(kidWith('big').tasks)) for (let n = 1; n <= PER_PAGE; n += 1) assert.equal(labelSize(t.name, n), 0.32, `${t.name} keeps its size`);
+  const forty = 'Practice the piano with the metronome on';
+  assert.equal(labelSize(forty, 1), 0.32);
+  assert.ok(labelSize(forty, 4) < 0.32 && labelSize(forty, 4) >= 0.24, 'forty letters on a page of four: a little smaller, no word broken');
+  assert.ok(labelSize('x '.repeat(100), 4) >= 0.2, 'never below 0.2in');
 });
