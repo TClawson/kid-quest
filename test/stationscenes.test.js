@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 globalThis.ImageData ??= class { constructor(data, w, h) { this.data = data; this.width = w; this.height = h; } };
 
-const { SCENE, sceneRoles, sceneFor, PHASES, paintScene, drawScene, sceneWindow } = await import('../js/stationscenes.js');
+const { SCENE, sceneRoles, sceneFor, sceneCycle, PHASES, paintScene, drawScene, sceneWindow } = await import('../js/stationscenes.js');
 const { SPECIES } = await import('../js/items.js');
 const { ROOM } = await import('../js/houseart.js');
 
@@ -35,6 +35,14 @@ test('the chore roles map to the three scenes; the rest have none yet', () => {
     assert.equal(paintScene({ role, kid: kidOf('fox'), t: 0 }), null);
     assert.equal(sceneWindow({ role }), null);
   }
+});
+
+test('a cycle of work beats lasts 20 to 30 seconds', () => {
+  for (const role of sceneRoles) {
+    const s = sceneCycle(role) / 12;
+    assert.ok(s >= 20 && s <= 30, `${role}: ${s} s`);
+  }
+  assert.equal(sceneCycle('floor'), 0);
 });
 
 test('every role, phase and species draws a whole, opaque frame', () => {

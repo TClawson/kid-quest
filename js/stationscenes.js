@@ -1408,6 +1408,12 @@ export function drawScene(ctx, o) {
   return true;
 }
 
+/** How long one cycle of a scene's work beats is, in frames (12 a second), or 0 for a role with no scene. */
+export function sceneCycle(role) {
+  const id = sceneFor(role);
+  return id ? SCENES[id].plan.flat().reduce((s, [, n]) => s + n, 0) : 0;
+}
+
 /** The scene's window on the room (room pixels), for tests and previews. */
 export function sceneWindow(o) {
   const id = sceneFor(o.role);
