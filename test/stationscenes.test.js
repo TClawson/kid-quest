@@ -13,6 +13,7 @@ const { ROOM } = await import('../js/houseart.js');
 const kidOf = (species, extra = {}) => ({ id: 'k1', color: '#4dabf7', owned: [], home: {}, buddy: { species, outfit: {} }, ...extra });
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const species = SPECIES.map((s) => s.id);
+const SCENE_IDS = [...new Set(sceneRoles.map(sceneFor))];
 
 test('the scene is a square of 64 art pixels, inside the room', () => {
   assert.deepEqual(SCENE, { w: 64, h: 64 });
@@ -24,13 +25,14 @@ test('the scene is a square of 64 art pixels, inside the room', () => {
 });
 
 test('the chore roles map to the three scenes; the rest have none yet', () => {
-  assert.deepEqual([...sceneRoles].sort(), ['bed', 'dressed', 'pajamas', 'teeth', 'teeth-night']);
+  assert.deepEqual([...sceneRoles].sort(), ['bed', 'books', 'clothes', 'dressed', 'floor', 'pajamas', 'teeth', 'teeth-night']);
   assert.equal(sceneFor('bed'), 'bed');
   assert.equal(sceneFor('teeth'), 'teeth');
   assert.equal(sceneFor('teeth-night'), 'teeth');
   assert.equal(sceneFor('dressed'), 'dressed');
   assert.equal(sceneFor('pajamas'), 'dressed');
-  for (const role of ['floor', 'clothes', 'toys', 'books', '', undefined, null, 'constructor', '__proto__']) {
+  for (const role of ['clothes', 'floor', 'books']) assert.equal(sceneFor(role), role);
+  for (const role of ['toys', 'laundry', 'chore-of-the-week', '', undefined, null, 'constructor', '__proto__']) {
     assert.equal(sceneFor(role), null, String(role));
     assert.equal(paintScene({ role, kid: kidOf('fox'), t: 0 }), null);
     assert.equal(sceneWindow({ role }), null);
@@ -42,7 +44,7 @@ test('a cycle of work beats lasts 20 to 30 seconds', () => {
     const s = sceneCycle(role) / 12;
     assert.ok(s >= 20 && s <= 30, `${role}: ${s} s`);
   }
-  assert.equal(sceneCycle('floor'), 0);
+  assert.equal(sceneCycle('laundry'), 0);
 });
 
 test('every role, phase and species draws a whole, opaque frame', () => {
@@ -66,7 +68,7 @@ test('a frame is a pure function of its inputs: no clock, no Math.random', () =>
   Date.now = () => { throw new Error('Date.now'); };
   performance.now = () => { throw new Error('performance.now'); };
   try {
-    for (const role of ['bed', 'teeth', 'dressed']) {
+    for (const role of SCENE_IDS) {
       for (const phase of PHASES) {
         const o = { kid: kidOf('puppy'), role, t: 12345, part: 0.4, phase, finishT: 1800, phaseT: 400, seed: 7 };
         assert.ok(same(paintScene(o), paintScene({ ...o })), `${role} ${phase} repeats exactly`);
@@ -78,7 +80,7 @@ test('a frame is a pure function of its inputs: no clock, no Math.random', () =>
 });
 
 test('the seed changes which silly beat comes when, not whether the frame draws', () => {
-  for (const role of ['bed', 'teeth', 'dressed']) {
+  for (const role of SCENE_IDS) {
     let differ = 0;
     for (let t = 0; t < 120000; t += 2500) {
       const o = { kid: kidOf('fox'), role, t, part: 0.5, phase: 'work' };
@@ -122,6 +124,18 @@ test('drawScene puts the frame on a canvas at one art pixel per canvas pixel', (
   assert.equal(put.length, 2);
   assert.equal(put[0][0], put[1][0], 'the image is made once and reused');
   assert.deepEqual([put[0][0].width, put[0][0].height, put[0][1], put[0][2]], [64, 64, 0, 0]);
-  assert.equal(drawScene(ctx, { role: 'floor', kid: kidOf('fox') }), false);
+  assert.equal(drawScene(ctx, { role: 'laundry', kid: kidOf('fox') }), false);
   assert.equal(put.length, 2);
+});
+
+test('picking up: the pile shrinks with the song but its last things wait for the finish', () => {
+  // the frame at the very end of the song differs from the finish's held pose, where the floor is clear
+  for (const role of ['clothes', 'floor', 'books']) {
+    const kid = kidOf('fox');
+    const early = paintScene({ kid, role, t: 9000, part: 0, phase: 'work' });
+    const late = paintScene({ kid, role, t: 9000, part: 1, phase: 'work' });
+    const done = paintScene({ kid, role, t: 9000, part: 1, phase: 'finish', finishT: 3500 });
+    assert.ok(!same(early, late), `${role}: progress shows`);
+    assert.ok(!same(late, done), `${role}: not finished before the finish`);
+  }
 });

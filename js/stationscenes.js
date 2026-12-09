@@ -19,7 +19,7 @@
 // of the thing's own color, ink only where it meets the floor), one art pixel per room pixel, at the
 // buddy's scale. paintScene() paints bytes (no DOM: node tests it); drawScene() puts them on a canvas.
 
-import { ROOM, DRESSER, INK, paintRoom, sprite, shadow, bedArt, dresserArt, fabric, rampOf, edgeOf, backWall, floors, mirrorArt, towelArt, WD, PORC, CHROME } from './houseart.js';
+import { ROOM, DRESSER, INK, MESS_ART, paintRoom, sprite, shadow, bedArt, dresserArt, fabric, rampOf, edgeOf, backWall, floors, mirrorArt, towelArt, WD, PORC, CHROME } from './houseart.js';
 import { homeLayout } from './furniture.js';
 import { buildRig, render } from './rig.js';
 import { h2, inEll, grid } from './pixelkit.js';
@@ -31,7 +31,7 @@ const FPS = 12;
 const FRAME = 1000 / FPS;
 
 // house chore role -> scene (teeth-night is the same brushing; pajamas are the dressing scene in pajamas)
-const ROLE_SCENE = { bed: 'bed', teeth: 'teeth', 'teeth-night': 'teeth', dressed: 'dressed', pajamas: 'dressed' };
+const ROLE_SCENE = { bed: 'bed', teeth: 'teeth', 'teeth-night': 'teeth', dressed: 'dressed', pajamas: 'dressed', clothes: 'clothes', floor: 'floor', books: 'books' };
 /** The house chore roles (houserules.js HOUSE_CHORES ids) that have a scene. */
 export const sceneRoles = Object.keys(ROLE_SCENE);
 /** The scene for a house chore role ('bed', 'teeth', 'dressed'), or null when it has none yet. */
@@ -123,8 +123,20 @@ function roomBytes(look) {
   let r = rooms.get(look.roomKey);
   if (!r) {
     const c = byteCanvas();
-    paintRoom(c, { layout: { ...look.layout, bed: null }, made: true, teeth: false, dresser: false, books: true, mess: 0, shelf: 0, gear: {}, color: look.color });
+    const res = paintRoom(c, { layout: { ...look.layout, bed: null }, made: true, teeth: false, dresser: false, books: true, mess: 0, shelf: 0, gear: {}, color: look.color });
     r = c.data;
+    // the standing pieces (table, chair, corner piece, gear rack, laundry basket) come on their own
+    // canvases for the house to sort with the buddy: here they go onto the room, back to front
+    for (const pc of [...res.pieces].sort((a, b) => a.foot - b.foot)) {
+      const d = pc.canvas.data; if (!d) continue;
+      for (let y = 0; y < pc.h; y += 1) for (let x = 0; x < pc.w; x += 1) {
+        const X = pc.x + x; const Y = pc.y + y; const i = (y * pc.w + x) * 4;
+        if (X < 0 || Y < 0 || X >= ROOM.W || Y >= ROOM.H || !d[i + 3]) continue;
+        const j = (Y * ROOM.W + X) * 4; const a = d[i + 3] / 255;
+        for (let k = 0; k < 3; k += 1) r[j + k] = Math.round(r[j + k] * (1 - a) + d[i + k] * a);
+        r[j + 3] = 255;
+      }
+    }
     if (rooms.size > 6) rooms.clear();
     rooms.set(look.roomKey, r);
   }
@@ -1428,7 +1440,398 @@ DRESSED.draw = function dressedDraw(px, st, look, o) {
 };
 DRESSED.background = (st) => st.bg;
 
-const SCENES = { bed: BED, teeth: TEETH, dressed: DRESSED };
+// ---------- picking up: clothes into the basket, toys into the toy box, books onto the shelf ----------
+// The buddy runs back and forth between a pile and where things go, one thing at a time (carried
+// over its head), and gets up to mischief on the way. The pile shrinks with the song's progress and
+// what left it shows where it went (on the basket's heap, peeking out of the toy box, on the
+// shelf), but the last two always stay until the finish, where the buddy takes them in one go and
+// does a ta-da on the clear floor.
+
+const TRIP = 36;
+const KEEP = 2;
+const leftFor = (part, n) => n - Math.floor(clamp(part, 0, 1) * (n - KEEP) + 1e-6);
+const EXCL = ['K', 'K', 'K', '.', 'K'];
+
+/** Fills in what every pick-up scene shares; S gives its window, pile, spots and target. */
+function pickScene(S) {
+  S.plan = [
+    [['trip', TRIP], ['trip', TRIP], ['gag', 44]],
+    [['trip', TRIP], ['trip2', TRIP], ['gag', 44]],
+    [['trip', TRIP], ['trip', TRIP], ['gag', 44]],
+  ];
+  S.window = () => S.win;
+  S.frame = (o, look) => pickFrame(S, o, look);
+  S.draw = (px, st, look, o) => pickDraw(S, px, st, look, o);
+  S.background = (st) => st.bg;
+  return S;
+}
+
+function pickFrame(S, o, look) {
+  const f = o.f; const p = pose();
+  const n = S.items.length;
+  const left = leftFor(o.phase === 'work' ? o.part : 1, n);
+  const b = { x: S.P.x, y: S.P.y, face: S.side, pose: p, f };
+  const st = { b, n, left, placed: n - left, carry: null, hide: 0, fx: {}, bg: 'work' };
+  if (o.phase === 'finish') return pickFinish(S, o, st, look);
+  if (o.phase === 'quiet') return pickQuiet(S, o, st);
+  const { beat, lf } = locate(f, S.plan, S.gags, o.seed);
+  alive(p, f, o.seed, { tail: 20 });
+  // (always the top of the pile: what is carried is what is missing from it)
+  if (beat === 'trip' || beat === 'trip2') trip(S, lf, st, beat === 'trip2' && left > 1 ? [left - 1, left - 2] : [left - 1]);
+  else GAGS[beat](S, lf, st, look, left - 1);
+  if (o.phase === 'over' && (beat === 'trip' || beat === 'trip2')) { st.hum = true; if (p.face.eye === 'open' && f % 24 < 8) p.face.eye = 'happy'; }
+  if (f < 10 && o.phase === 'work') { hop(p, f, 10, 3); p.face.eye = 'happy'; p.face.mouth = 'excited'; st.carry = null; st.hide = 0; b.x = S.P.x; b.y = S.P.y; b.face = S.side; }
+  return st;
+}
+
+const toward = (from, to) => (to.x >= from.x ? 1 : -1);
+// running from a to b over frames [t0, t1): the feet going, a bob, facing the way it runs
+function run(st, a, c, lf, t0, t1, o = {}) {
+  const { b } = st; const p = b.pose;
+  const u = clamp((lf - t0) / Math.max(1, t1 - t0 - 1), 0, 1);
+  const e = o.linear ? u : ease(u);
+  b.x = Math.round(lerp(a.x, c.x, e)); b.y = Math.round(lerp(a.y, c.y, e));
+  b.face = toward(a, c);
+  (lf % 4 < 2 ? p.footL : p.footR).dy = -1;
+  p.root.dy = lf % 2 ? -1 : 0;
+  p.face.mouth = 'excited';
+  return u;
+}
+// bending down at the pile, the thing coming up into the paws
+function pickUp(S, st, lf, idx) {
+  const { b } = st; const p = b.pose;
+  b.x = S.P.x; b.y = S.P.y; b.face = S.side;
+  p.armL.rot = 45; p.armR.rot = -45; p.body.stretch -= 1; p.body.widen = 1; p.head.dy = 1; p.face.lookY = 1;
+  if (lf >= 2) { st.carry = { idx, mode: 'low' }; st.hide = idx.length; }
+}
+// over the head, running
+function carryOver(st, idx) { const p = st.b.pose; p.armL.rot = 180; p.armR.rot = 180; st.carry = { idx, mode: 'over' }; st.hide = idx.length; }
+// into where it goes: tossed into the basket or the box; on the shelf, a hop to put it there
+function putIn(S, st, lf, t0, idx) {
+  const { b } = st; const p = b.pose;
+  b.x = S.T.x; b.y = S.T.y; b.face = toward(S.P, S.T);
+  const u = clamp((lf - t0) / 4, 0, 1);
+  st.carry = { idx, mode: 'fly', u }; st.hide = idx.length;
+  if (S.hopIn) { hop(p, lf - t0, 5, 6); p.armL.rot = 180; p.armR.rot = 180; p.face.lookY = -1; }
+  else { p.armL.rot = u < 0.5 ? 180 : 135; p.armR.rot = u < 0.5 ? 180 : -135; }
+  p.face.mouth = 'excited';
+}
+
+function trip(S, lf, st, idx) {
+  const { b } = st; const p = b.pose;
+  if (!idx.length) idx = [0];
+  if (lf < 5) pickUp(S, st, lf, idx);
+  else if (lf < 15) { run(st, S.P, S.T, lf, 5, 15); carryOver(st, idx); }
+  else if (lf < 20) putIn(S, st, lf, 15, idx);
+  else if (lf < 30) { st.hide = idx.length; run(st, S.T, S.P, lf, 20, 30); p.armL.rot = lf % 4 < 2 ? 45 : 90; p.armR.rot = lf % 4 < 2 ? -90 : -45; }
+  else { st.hide = idx.length; b.face = S.side; p.face.eye = 'happy'; p.face.mouth = 'happy'; if (lf < 33) p.root.dy = -1; }
+  if (S.id === 'books' && lf >= 18 && lf < 30) st.slotted = idx; // (the book just put on the shelf shows there for the trip)
+}
+
+function pickQuiet(S, o, st) {
+  const { b } = st; const p = b.pose; const f = o.f; const pt = fr(o.phaseT ?? 1e9);
+  b.x = S.P.x + S.side * -2; b.y = S.P.y + 2; b.face = S.side;
+  alive(p, f, o.seed, { wag: 0.25, tail: 12, still: true });
+  if (pt < 14) { p.armL.rot = 135; p.armR.rot = -135; p.body.stretch = 1; p.face.eye = 'closed'; p.face.mouth = 'o'; return st; }
+  // a rest by the pile: sitting, humming (a book open in its lap, by the books)
+  sit(p);
+  p.body.stretch += f % 36 < 18 ? 0 : 0.6;
+  p.face.eye = S.id === 'books' ? 'half' : 'happy'; p.face.mouth = f % 30 < 15 ? 'o' : 'happy'; p.face.lookY = S.id === 'books' ? 1 : 0;
+  p.head.dx = f % 48 < 24 ? 0 : 1;
+  if (S.id === 'books') { st.carry = { idx: [st.left - 1], mode: 'lap' }; st.hide = 1; p.armL.rot = 45; p.armR.rot = -45; }
+  st.hum = { period: 24, life: 36 };
+  return st;
+}
+
+function pickFinish(S, o, st) {
+  const { b } = st; const p = b.pose; const f = fr(o.finishT);
+  alive(p, f, o.seed, { still: f > 26 });
+  const all = [...Array(st.left).keys()].reverse();
+  if (f < 5) pickUp(S, st, f, all);
+  else if (f < 13) { run(st, S.P, S.T, f, 5, 13); carryOver(st, all); }
+  else if (f < 18) putIn(S, st, f, 13, all);
+  else {
+    // everything in: the floor clear, a ta-da
+    st.left = 0; st.placed = st.n; st.carry = null; st.hide = 0; st.bg = 'done';
+    if (f < 23) run(st, S.T, S.M, f, 18, 23);
+    else { b.x = S.M.x; b.y = S.M.y; b.face = 1; tada(p, f - 23, o.seed); st.sparkles = f - 23; }
+  }
+  return st;
+}
+
+// ---------- the silly beats ----------
+const GAGS = {
+  // clothes: a shirt flops onto its head; it wanders about blind, pulls it off, and in it goes
+  hat(S, lf, st, look, i) {
+    const { b } = st; const p = b.pose; const idx = ['towel'];
+    // (a towel off the floor: not one of the pile)
+    if (lf < 5) { pickUp(S, st, lf, idx); st.hide = 0; }
+    else if (lf < 9) { carryOver(st, idx); st.hide = 0; p.root.dy = -1; st.carry.lift = (lf - 5) * 2; p.face.lookY = -1; }
+    else if (lf < 31) {
+      const w = lf - 9;
+      st.carry = { idx, mode: 'head' }; st.hide = 0;
+      b.x = S.P.x + Math.round(Math.sin(w * 0.3) * 6) * -S.side; b.face = Math.sin(w * 0.3) > 0 ? -S.side : S.side;
+      p.armL.rot = 90; p.armR.rot = -90; (w % 4 < 2 ? p.footL : p.footR).dy = -1; p.root.dx = w % 6 < 3 ? -1 : 1;
+      p.face.mouth = 'o';
+    } else if (lf < 35) { carryOver(st, idx); st.hide = 0; b.x = S.P.x; p.face.eye = 'wide'; p.face.mouth = 'o'; p.face.browUp = true; st.fx.pop = lf - 31; }
+    else if (lf < 40) { run(st, S.P, S.T, lf, 35, 40); carryOver(st, idx); st.hide = 0; p.face.eye = 'happy'; }
+    else { putIn(S, st, lf, 40, idx); st.hide = 0; }
+  },
+  // clothes: a run, a big jump, and a SLAM DUNK
+  dunk(S, lf, st, look, i) {
+    const { b } = st; const p = b.pose; const idx = [i];
+    if (lf < 5) pickUp(S, st, lf, idx);
+    else if (lf < 13) { run(st, S.P, S.T, lf, 5, 13); carryOver(st, idx); }
+    else if (lf < 22) {
+      b.x = S.T.x; b.y = S.T.y; b.face = toward(S.P, S.T);
+      const k = lf - 13;
+      p.root.dy = -Math.round(Math.sin((k / 8) * Math.PI) * 11); p.armL.rot = 180; p.armR.rot = 180; p.earL.rot = -30; p.earR.rot = -30;
+      p.face.eye = 'wide'; p.face.mouth = 'excited';
+      if (k < 4) carryOver(st, idx); else { st.carry = { idx, mode: 'fly', u: clamp((k - 4) / 2, 0, 1), fast: true }; st.hide = 1; p.armL.rot = 135; p.armR.rot = 135; }
+      if (k >= 6) st.fx.swish = k - 6;
+    } else if (lf < 32) { b.x = S.T.x; b.y = S.T.y; st.hide = 1; tada(p, lf - 22, 1); st.fx.star = lf - 22; }
+    else { st.hide = 1; run(st, S.T, S.P, lf, 32, 42); }
+  },
+  // clothes: too fast! skids right past, comes back a bit pink in the face
+  skid(S, lf, st, look, i) {
+    const { b } = st; const p = b.pose; const idx = [i];
+    const d = toward(S.P, S.T); const past = { x: S.T.x + d * 15, y: S.T.y };
+    if (lf < 5) pickUp(S, st, lf, idx);
+    else if (lf < 12) { run(st, S.P, S.T, lf, 5, 12, { linear: true }); carryOver(st, idx); p.earL.rot = -30; p.earR.rot = -30; }
+    else if (lf < 20) {
+      const u = ease((lf - 12) / 7);
+      b.x = Math.round(lerp(S.T.x, past.x, u)); b.y = S.T.y; b.face = d;
+      carryOver(st, idx); p.root.dx = -d; p.body.stretch = -1; p.face.eye = 'wide'; p.face.mouth = 'o'; p.footL.dx = d; p.footR.dx = d;
+      if (lf % 4 < 2) { p.armL.rot = 135; p.armR.rot = -45; } else { p.armL.rot = 45; p.armR.rot = -135; } st.carry = { idx, mode: 'over', lift: 2 };
+      st.fx.dust = lf - 12;
+    } else if (lf < 28) { b.x = Math.round(lerp(past.x, S.T.x, (lf - 20) / 7)); b.y = S.T.y; b.face = -d; carryOver(st, idx); p.face.blush = true; p.face.eye = 'happy'; (lf % 4 < 2 ? p.footL : p.footR).dy = -1; }
+    else if (lf < 33) putIn(S, st, lf, 28, idx);
+    else { st.hide = 1; run(st, S.T, S.P, lf, 33, 43); }
+  },
+  // toys, books: a tower too tall, wobbling about; the top one drops on its head. Bonk! Giggles.
+  tower(S, lf, st) {
+    const { b } = st; const p = b.pose;
+    const idx = [...Array(Math.min(4, Math.max(1, st.left))).keys()].map((k) => st.left - 1 - k).filter((k) => k >= 0);
+    if (lf < 6) pickUp(S, st, lf, idx);
+    else if (lf < 26) {
+      const u = run(st, S.P, { x: (S.P.x + S.T.x) / 2, y: (S.P.y + S.T.y) / 2 }, lf, 6, 26, { linear: true });
+      carryOver(st, idx); st.carry.sway = Math.sin(lf * 0.5) * (0.6 + u); p.face.lookY = -1; p.face.mouth = 'proud';
+      p.root.dx = st.carry.sway > 0.5 ? 1 : st.carry.sway < -0.5 ? -1 : 0;
+    } else if (lf < 38) {
+      // the top one tumbles off: bonk
+      const mid = { x: Math.round((S.P.x + S.T.x) / 2), y: Math.round((S.P.y + S.T.y) / 2) };
+      b.x = mid.x; b.y = mid.y;
+      carryOver(st, idx.slice(0, -1)); st.hide = idx.length;
+      st.fall = { idx: idx[idx.length - 1], k: lf - 26 };
+      if (lf < 29) { p.face.eye = 'wide'; p.face.mouth = 'o'; }
+      else if (lf < 33) { st.dizzy = lf - 29; p.face.eye = 'closed'; p.body.stretch = -1; p.body.widen = 1; }
+      else { p.face.eye = 'happy'; p.face.mouth = 'excited'; p.face.blush = true; p.root.dy = lf % 4 < 2 ? -1 : 0; }
+    } else {
+      const mid = { x: Math.round((S.P.x + S.T.x) / 2), y: Math.round((S.P.y + S.T.y) / 2) };
+      st.fall = { idx: idx[idx.length - 1], k: 12 };
+      run(st, mid, S.T, lf, 38, 40); carryOver(st, idx.slice(0, -1)); st.hide = idx.length;
+      if (lf >= 40) { putIn(S, st, lf, 40, idx.slice(0, -1)); st.hide = idx.length; }
+    }
+  },
+  // toys: steps on the toy car and rides it across like a skateboard; hops off, puts it away
+  slide(S, lf, st) {
+    const { b } = st; const p = b.pose;
+    const start = { x: S.P.x, y: S.P.y }; const end = { x: S.T.x, y: S.T.y + 6 };
+    if (lf < 4) { run(st, S.P, start, lf, 0, 4); st.car = { x: start.x, y: start.y }; p.face.lookY = 1; p.face.mouth = 'o'; }
+    else if (lf < 22) {
+      const u = (lf - 4) / 17;
+      b.x = Math.round(lerp(start.x, end.x, u)); b.y = Math.round(lerp(start.y, end.y, u)); b.face = toward(start, end);
+      st.car = { x: b.x, y: b.y }; p.root.dy = -2;
+      p.armL.rot = 90; p.armR.rot = -90; p.earL.rot = -30; p.earR.rot = -30; p.face.eye = 'happy'; p.face.mouth = 'excited';
+      p.root.dx = lf % 8 < 4 ? 0 : 1; p.tail.rot = 30;
+      if (lf % 3 === 0) st.fx.dust = 1;
+    } else if (lf < 28) { b.x = end.x; b.y = end.y; st.car = { x: end.x + 4, y: end.y }; hop(p, lf - 22, 6, 4); p.face.eye = 'happy'; p.face.mouth = 'excited'; }
+    else if (lf < 33) { b.x = end.x; b.y = end.y; st.car = null; p.armL.rot = 45; p.armR.rot = -45; p.body.stretch = -1; st.carry = { idx: ['car'], mode: 'low' }; st.extraCarry = true; }
+    else if (lf < 37) { run(st, end, S.T, lf, 33, 37); carryOver(st, ['car']); st.hide = 0; st.extraCarry = true; }
+    else if (lf < 41) { putIn(S, st, lf, 37, ['car']); st.hide = 0; st.extraCarry = true; }
+    else { st.carry = null; b.x = S.T.x; b.y = S.T.y; p.face.eye = 'happy'; }
+  },
+  // toys: a squeaky toy: squeak! it jumps; squeak, squeak; giggles; a hug, and in it goes
+  squeak(S, lf, st) {
+    const { b } = st; const p = b.pose; const idx = ['duck'];
+    if (lf < 4) { pickUp(S, st, lf, idx); st.hide = 0; st.extraCarry = true; }
+    else if (lf < 12) {
+      st.carry = { idx, mode: 'low' }; st.extraCarry = true; st.fx.squeak = lf - 4; st.fx.excl = lf - 4;
+      hop(p, lf - 4, 8, 6); p.face.eye = 'wide'; p.face.mouth = 'o'; p.earL.rot = -40; p.earR.rot = -40; p.face.browUp = true; p.armL.rot = 90; p.armR.rot = -90;
+      if (lf >= 6) st.carry = { idx, mode: 'over', lift: 4 };
+    } else if (lf < 22) {
+      st.carry = { idx, mode: 'low' }; st.extraCarry = true; p.armL.rot = 45; p.armR.rot = -45; p.face.lookY = 1;
+      if (lf % 5 < 2) { st.fx.squeak = 1; p.body.stretch = -1; p.face.eye = 'happy'; p.face.mouth = 'excited'; } else p.face.mouth = 'happy';
+    } else if (lf < 30) { st.carry = { idx, mode: 'low' }; st.extraCarry = true; p.armL.rot = 45; p.armR.rot = -45; p.face.eye = 'happy'; p.face.blush = true; p.head.dx = lf % 8 < 4 ? 0 : 1; p.body.widen = 1; }
+    else if (lf < 36) { run(st, S.P, S.T, lf, 30, 36); carryOver(st, idx); st.hide = 0; st.extraCarry = true; }
+    else if (lf < 40) { putIn(S, st, lf, 36, idx); st.hide = 0; st.extraCarry = true; }
+    else { b.x = S.T.x; b.y = S.T.y; p.face.eye = 'happy'; }
+  },
+  // books: sits down for a peek in a book, upside down; then remembers! and up it goes
+  read(S, lf, st, look, i) {
+    const { b } = st; const p = b.pose; const idx = [i];
+    if (lf < 4) pickUp(S, st, lf, idx);
+    else if (lf < 28) {
+      b.x = S.P.x - S.side * 3; b.y = S.P.y + 1; b.face = -S.side; sit(p);
+      st.carry = { idx, mode: 'lap', upside: true }; st.hide = 1; p.armL.rot = 45; p.armR.rot = -45;
+      p.face.lookY = 1; p.face.eye = lf % 16 < 12 ? 'open' : 'half'; p.head.dx = (lf >> 3) % 2; p.face.mouth = lf % 12 < 6 ? 'o' : 'happy';
+    } else if (lf < 33) { b.x = S.P.x - S.side * 3; b.y = S.P.y + 1; b.face = -S.side; st.fx.excl = lf - 28; hop(p, lf - 28, 5, 5); p.face.eye = 'wide'; p.face.mouth = 'o'; p.face.browUp = true; carryOver(st, idx); }
+    else if (lf < 38) { run(st, { x: S.P.x - S.side * 3, y: S.P.y + 1 }, S.T, lf, 33, 38); carryOver(st, idx); }
+    else if (lf < 43) putIn(S, st, lf, 38, idx);
+    else { b.x = S.T.x; b.y = S.T.y; st.hide = 1; }
+  },
+  // books: the shelf is high! boing, boing, BOING, each hop higher, till it's on
+  boing(S, lf, st, look, i) {
+    const { b } = st; const p = b.pose; const idx = [i];
+    if (lf < 4) pickUp(S, st, lf, idx);
+    else if (lf < 10) { run(st, S.P, S.T, lf, 4, 10); carryOver(st, idx); }
+    else if (lf < 34) {
+      b.x = S.T.x; b.y = S.T.y; b.face = toward(S.P, S.T);
+      const k = lf - 10; const j = Math.floor(k / 6); const h = [3, 5, 7, 11][j];
+      hop(p, k % 6, 6, h); carryOver(st, idx); p.face.lookY = -1; p.face.mouth = j < 3 ? 'proud' : 'excited'; p.face.brow = j < 3 ? -0.6 : 0;
+      if (j === 3 && k % 6 >= 3) { st.carry = { idx, mode: 'fly', u: 1 }; st.slotted = idx; p.face.eye = 'happy'; }
+    } else { b.x = S.T.x; b.y = S.T.y; st.hide = 1; st.slotted = idx; tada(p, lf - 34, 1); }
+  },
+};
+
+// what a carried thing looks like: its own art (a flat book for the books), or the scene's extra toys
+const artOf = (S, i) => S.extra?.[i] || S.carryArt?.(i) || S.items[i].a;
+
+function pickDraw(S, px, st, look, o) {
+  const { b } = st;
+  S.drawTarget(px, look, st.placed, st);
+  const shown = st.left - (st.extraCarry ? 0 : st.hide);
+  for (let i = 0; i < shown; i += 1) { const it = S.items[i]; put(px, art(`${S.id}${i}`, it.a[0], it.a[1]), it.x, it.y); }
+  if (st.car) put(px, art(`${S.id}ccar`, ...artOf(S, 'car')), st.car.x - 3, st.car.y - 3);
+  if (st.fall) {
+    // the one that tumbled: off the top of the tower, onto the head, and down to the floor
+    const a = art(`${S.id}c${st.fall.idx}`, ...artOf(S, st.fall.idx));
+    const u = clamp(st.fall.k / 6, 0, 1); const [hx, hy] = at(b, 12, headTop(look.rig), 'neck');
+    const x = Math.round(hx - a.w / 2 + u * 7 * b.face); const y = Math.round(u < 0.5 ? hy - 12 + u * 20 : lerp(hy - 2, b.y - a.h, (u - 0.5) * 2));
+    put(px, a, x, y);
+  }
+  drawBuddy(px, look.rig, b);
+  if (st.carry) {
+    const c = st.carry; const arts = c.idx.map((i) => art(`${S.id}c${i}`, ...artOf(S, i)));
+    const [hx, hy] = at(b, 12, headTop(look.rig), 'neck');
+    if (c.mode === 'low') {
+      const [lx, ly] = paw(b, 'L'); const [rx, ry] = paw(b, 'R');
+      let y = Math.round(Math.max(ly, ry)) - 1;
+      for (const a of arts) { y -= a.h; put(px, a, Math.round((lx + rx) / 2 - a.w / 2), y + a.h - 1); }
+    } else if (c.mode === 'over') {
+      let y = hy - (c.lift || 0);
+      arts.forEach((a, k) => { y -= a.h; put(px, a, Math.round(hx - a.w / 2 + (c.sway || 0) * k), y); });
+    } else if (c.mode === 'fly' && c.u < 1) {
+      let y0 = hy;
+      arts.forEach((a, k) => {
+        y0 -= a.h;
+        const [tx, ty] = S.dropAt(st, k);
+        const u = c.u; const arc = c.fast ? 0 : Math.sin(u * Math.PI) * 6;
+        put(px, a, Math.round(lerp(hx - a.w / 2, tx - a.w / 2, u)), Math.round(lerp(y0, ty - a.h, u) - arc));
+      });
+    } else if (c.mode === 'head') {
+      // flopped over the head, down over the eyes
+      const a = arts[0]; put(px, a, Math.round(hx - a.w / 2), hy + 2);
+    } else if (c.mode === 'lap') {
+      const [x, y] = at(b, 12, 19, 'root');
+      put(px, c.upside ? art('bookopenU', BOOK_OPEN.slice().reverse(), BOOK_OPEN_PAL) : art('bookopen', BOOK_OPEN, BOOK_OPEN_PAL), x - 5, y - 2);
+    }
+  }
+  const [hx, hy] = at(b, 12, headTop(look.rig), 'neck');
+  if (st.fx.pop != null && st.fx.pop < 3) for (const [dx, dy] of [[-6, -2], [6, -2], [-4, -5], [4, -5]]) px(hx + dx, hy + dy - st.fx.pop, '#fff9db');
+  if (st.fx.dust != null) for (let i = 0; i < 3; i += 1) { const a = (st.fx.dust + i * 2) % 8; if (a < 6) put(px, art(a < 3 ? 'puff' : 'puffs', a < 3 ? ['.dd.', 'dDDd', '.dd.'] : ['d.d', '.d.'], { d: '#e9e2d4', D: '#fffaf0' }), b.x - b.face * (7 + a) - 2, b.y - 3 - (a >> 1)); }
+  if (st.fx.swish != null && st.fx.swish < 4) { const [tx, ty] = S.dropAt(st, 0); for (let i = 0; i < 3; i += 1) px(tx - 3 + i * 3, ty - 4 - st.fx.swish, '#fff9db'); }
+  if (st.fx.star != null) { const [tx, ty] = S.dropAt(st, 0); sparkle(px, tx, ty - 6, Math.floor(st.fx.star / 5) % 2 === 0); }
+  if (st.fx.squeak != null && st.fx.squeak < 4) { const [lx, ly] = paw(b, 'L'); for (const [dx, dy] of [[-4, -3], [4, -3], [-5, 0], [5, 0], [0, -5]]) px(lx + 2 + dx, ly - 3 + dy, '#fff9db'); }
+  if (st.fx.excl != null) put(px, art('excl', EXCL, { K: '#e8590c' }, { edges: false }), hx + 6, hy - 7);
+  if (st.dizzy != null && st.dizzy < 8) { const a = st.dizzy / 2; for (let i = 0; i < 2; i += 1) sparkle(px, Math.round(hx + Math.cos(a + i * Math.PI) * 7), Math.round(hy - 3 + Math.sin(a + i * Math.PI) * 2), false); }
+  if (st.hum) notes(px, b, o.f, st.hum === true ? {} : st.hum);
+  if (st.sparkles != null) S.shine.forEach(([x, y], i) => { const a = st.sparkles - i * 4; if (a >= 0) sparkle(px, x, y, Math.floor((a + i * 5) / 9) % 2 === 0); });
+}
+
+const BOOK_OPEN = ['.wwwkwww.', 'wwwwkwwww', 'wkkwkwkkw', 'cccccccccc'];
+const BOOK_OPEN_PAL = { w: '#fffaf0', k: '#b0948a', c: '#1c7ed6' };
+
+// clothes: from a heap on the bathroom floor into the laundry basket (houseart.js draws the basket)
+const BASKET = ROOM.at.basket;
+const CLOTHES = pickScene({
+  id: 'clothes',
+  win: { x0: 250, y0: 116 },
+  P: { x: 276, y: 148 }, side: -1, T: { x: 285, y: 167 }, M: { x: 277, y: 160 },
+  items: [
+    { a: MESS_ART.pants, x: 256, y: 138 }, { a: MESS_ART.sock3, x: 255, y: 144 }, { a: MESS_ART.shirt, x: 261, y: 139 },
+    { a: MESS_ART.sock2, x: 261, y: 145 }, { a: MESS_ART.shirt2, x: 258, y: 134 }, { a: MESS_ART.sock, x: 265, y: 134 },
+  ],
+  spots: [[293, 145], [299, 146], [295, 142], [301, 142], [293, 140], [298, 138]],
+  extra: { towel: [['ttttttttt', 'tTTTTTTTt', 'tTTTTTTTt', 'tttttttt.', 'w.w.w.w..'], { t: '#3bc9db', T: '#99e9f2', w: '#fffaf0' }] },
+  dropAt: (st) => [BASKET.x + 8, BASKET.y + 4],
+  drawTarget(px, look, placed) { for (let j = 0; j < placed; j += 1) { const i = this.items.length - 1 - j; const it = this.items[i]; const [x, y] = this.spots[j]; put(px, art(`clothes${i}`, it.a[0], it.a[1]), x, y); } },
+  shine: [[BASKET.x + 3, BASKET.y - 4], [BASKET.x + 14, BASKET.y + 2], [262, 150]],
+  gags: ['hat', 'dunk', 'skid'],
+});
+
+// floor: toys (and the odd thing that is not a toy) into a toy box; the scene brings the box
+const TOYS_AT = { x: 172, y: 58 };
+const block = (c, C) => [['ccc', 'cCc', 'ccc'], { c, C }];
+function toyBoxArt(color) {
+  const C = rampOf(color);
+  return sprite(16, 11, (b) => {
+    for (let y = 0; y < 11; y += 1) for (let x = 0; x < 16; x += 1) {
+      let c = y === 0 ? WD[4] : y === 1 ? (x === 0 || x === 15 ? WD[3] : WD[0]) : x === 0 ? WD[3] : x === 15 ? WD[1] : WD[2];
+      if (y >= 4 && y <= 6 && x > 0 && x < 15) c = y === 4 ? C[4] : C[3]; // a band in the kid's color
+      if (y === 10) c = WD[1];
+      b.set(x, y, c);
+    }
+    for (const [x, y] of [[7, 5], [8, 5]]) b.set(x, y, '#fff4c8');
+  }, { ground: true });
+}
+const FLOOR = pickScene({
+  id: 'floor',
+  win: { x0: 132, y0: 40 },
+  P: { x: 158, y: 90 }, side: -1, T: { x: 166, y: 72 }, M: { x: 158, y: 86 },
+  items: [
+    { a: MESS_ART.puzzle, x: 138, y: 84 }, { a: MESS_ART.dino, x: 147, y: 82 }, { a: block('#3e6ab0', '#6ea0f0'), x: 141, y: 79 },
+    { a: MESS_ART.sock2, x: 139, y: 76 }, { a: MESS_ART.ball, x: 147, y: 75 }, { a: block('#d8443a', '#ff8a7a'), x: 137, y: 79 }, { a: MESS_ART.teddy, x: 143, y: 70 },
+  ],
+  // the toy car it rides and the squeaky duck: extra toys, not from the pile
+  extra: { car: MESS_ART.car, duck: [['.yy.', 'yyYo', '.yy.', 'yyyy', '.yy.'], { y: '#fcc419', Y: '#3b2235', o: '#f76707' }] },
+  spots: [[174, 54], [179, 55], [184, 54], [176, 52], [181, 51], [186, 53], [179, 48]],
+  dropAt: () => [TOYS_AT.x + 8, TOYS_AT.y + 1],
+  still(px, look) { shadow(px, TOYS_AT.x + 8, TOYS_AT.y + 11, 9, 1.4, 0.22); toyBoxArt(look.color).blit(px, TOYS_AT.x, TOYS_AT.y); },
+  drawTarget(px, look, placed) {
+    for (let j = 0; j < placed; j += 1) { const i = this.items.length - 1 - j; const it = this.items[i]; const [x, y] = this.spots[j]; put(px, art(`floor${i}`, it.a[0], it.a[1]), x, y); }
+    // the box's front over what is in it
+    const box = toyBoxArt(look.color); box.each((x, y) => { if (y >= 2) px(TOYS_AT.x + x, TOYS_AT.y + y, box.get(x, y)); });
+  },
+  shine: [[TOYS_AT.x + 2, TOYS_AT.y - 6], [146, 80], [TOYS_AT.x + 15, TOYS_AT.y + 4]],
+  gags: ['tower', 'slide', 'squeak'],
+});
+
+// books: from two stacks on the floor back onto the shelf's bottom board (houseart.js shelfArt)
+const SHELF = ROOM.at.shelf;
+const BOOK_C = [['#c92a2a', '#ff8787'], ['#1971c2', '#74c0fc'], ['#2b8a3e', '#8ce99a'], ['#e67700', '#ffd43b'], ['#6741d9', '#b197fc'], ['#c2255c', '#faa2c1'], ['#0b7285', '#66d9e8'], ['#5c940d', '#c0eb75']];
+const bookFlat = (k) => [['ccccCc', 'wwwwwc'], { c: BOOK_C[k][0], C: BOOK_C[k][1], w: '#fffaf0' }];
+const bookUp = (k) => [['cc', 'CC', 'cc', 'cc', 'yy', 'cc', 'cc', 'cc'], { c: BOOK_C[k][0], C: BOOK_C[k][1], y: '#fff4c8' }];
+const BOOKS = pickScene({
+  id: 'books',
+  win: { x0: 76, y0: 8 },
+  P: { x: 106, y: 66 }, side: 1, T: { x: 96, y: 64 }, M: { x: 102, y: 64 },
+  hopIn: true,
+  items: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ a: bookFlat(k), x: k % 2 ? 121 : 114, y: 62 - Math.floor(k / 2) * 3 })),
+  carryArt: (i) => bookFlat(i),
+  // the shelf's bottom board: books stand there from the left
+  slotX: (j) => SHELF.x + 4 + j * 3,
+  dropAt(st) { return [this.slotX(st.placed) + 1, SHELF.y + 40]; },
+  drawTarget(px, look, placed, st) {
+    const up = (i, j) => put(px, art(`booksU${i}`, ...bookUp(i % 8)), this.slotX(j), SHELF.y + 32);
+    for (let j = 0; j < placed; j += 1) up(this.items.length - 1 - j, j);
+    if (st.slotted && st.placed < this.items.length) up(st.slotted[0], placed);
+  },
+  shine: [[SHELF.x + 6, SHELF.y + 36], [SHELF.x + 26, SHELF.y + 32], [118, 60]],
+  gags: ['tower', 'read', 'boing'],
+});
+
+const SCENES = { bed: BED, teeth: TEETH, dressed: DRESSED, clothes: CLOTHES, floor: FLOOR, books: BOOKS };
 BED.background = (st) => (st.made ? 'done' : 'work');
 TEETH.background = () => 'work';
 

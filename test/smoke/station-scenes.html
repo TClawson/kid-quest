@@ -25,8 +25,9 @@
 <div class="controls" id="controls">
   <div class="line">
     <select id="scene" aria-label="Scene">
-      <option value="all">All three scenes</option>
+      <option value="all">All scenes</option>
       <option value="bed">Bed</option><option value="teeth">Teeth</option><option value="dressed">Dressed</option><option value="pajamas">Pajamas (dressed)</option>
+      <option value="clothes">Clothes away</option><option value="floor">Floor / toys</option><option value="books">Books away</option>
     </select>
     <select id="phase" aria-label="Phase"><option>work</option><option>over</option><option>quiet</option><option>finish</option></select>
     <button id="play" type="button">Play</button>
@@ -43,11 +44,11 @@
 <script type="module">
 // A preview sheet of the buddy station's chore scenes (js/stationscenes.js), each in a ring the size
 // of the station's on a phone (the hole about 250 CSS px). Scrub the time, the progress and the
-// phase. URL: ?scene=all|bed|teeth|dressed|pajamas&species=puppy,fox&phase=work&t=0&part=0.3
+// phase. URL: ?scene=all|<role>&species=puppy,fox&phase=work&t=0&part=0.3
 // &finishT=0&phaseT=0&seed=1&color=%23e64980&play=1
 // The canvas is 64 x 64 at a whole number of screen pixels per art pixel (rounded up, so the round
 // hole is always filled; the scene keeps what matters inside the circle).
-import { SCENE, drawScene } from '../../js/stationscenes.js';
+import { SCENE, drawScene, sceneRoles, sceneFor } from '../../js/stationscenes.js';
 import { SPECIES } from '../../js/items.js';
 
 const q = new URLSearchParams(location.search);
@@ -64,7 +65,8 @@ let cells = [];
 $('species').innerHTML = SPECIES.map((s) => `<label><input type="checkbox" value="${s.id}">${s.name}</label>`).join('');
 
 function build() {
-  const roles = state.scene === 'all' ? ['bed', 'teeth', 'dressed'] : [state.scene];
+  // all: one ring per scene (the roles that share a scene show it once)
+  const roles = state.scene === 'all' ? [...new Set(sceneRoles.map(sceneFor))] : [state.scene];
   const grid = $('grid'); grid.textContent = '';
   cells = [];
   const dpr = window.devicePixelRatio || 1;
