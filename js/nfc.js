@@ -7,12 +7,21 @@
 // showing and the screen on and unlocked.
 //
 // One scan at a time: start() with a new listener hands the running scan to that listener.
+// station.js decides who that is: the Buddy station card while a parent links or checks a token,
+// the station screen, or the game's own listener for tokens on any screen (onTap). None of them
+// asks for the NFC permission without a parent's tap: the game's listener starts only once the
+// permission is already 'granted'.
+//
+// Web NFC gives no readings while the page is hidden. A phone that drops the scan then wouldn't
+// say so (scanning would still look true here), so station.js checks the permission again and
+// starts the game's scan afresh each time the page shows.
 
 const R = {
   abort: null,      // AbortController of the running scan
   scanning: false,
   starting: null,   // the start() promise while it runs
   listener: null,   // (serial, at) => void
+  gen: 0,           // counts stops: a start that finishes after a stop gives up its scan
   perm: '',         // 'granted' | 'prompt' | 'denied' | '' (unknown)
   error: '',
   watchers: new Set(), // () => void, told when anything above changes
@@ -65,7 +74,9 @@ export async function startNfc(listener) {
   if (R.starting) return R.starting;
   if (!nfcSupported()) return false;
   R.error = '';
-  R.starting = (async () => {
+  const gen = R.gen;
+  const run = (async () => {
+    await null; // run below only once R.starting is set
     const abort = new AbortController();
     try {
       const reader = new window.NDEFReader();
@@ -76,22 +87,25 @@ export async function startNfc(listener) {
       };
       reader.onreadingerror = () => {};
       await reader.scan({ signal: abort.signal });
+      if (gen !== R.gen) { abort.abort(); return false; } // stopped while it was starting
       R.abort = abort;
       R.scanning = true;
       R.perm = 'granted';
       return true;
     } catch (e) {
       abort.abort();
+      if (gen !== R.gen) return false;
       R.error = nfcError(e);
       if (e?.name === 'NotAllowedError') R.perm = 'denied';
       return false;
     } finally {
-      R.starting = null;
+      if (R.starting === run) R.starting = null;
       changed();
     }
   })();
+  R.starting = run;
   changed();
-  return R.starting;
+  return run;
 }
 
 /** Start reading only if NFC is already allowed (no tap needed then). Resolves to whether it is reading. */
@@ -105,9 +119,11 @@ export async function startNfcIfAllowed(listener) {
 /** Stop reading (and forget the listener). */
 export function stopNfc() {
   R.abort?.abort();
-  const was = R.scanning;
+  const was = R.scanning || Boolean(R.starting);
+  R.gen += 1;
   R.abort = null;
   R.scanning = false;
+  R.starting = null;
   R.listener = null;
   if (was) changed();
 }

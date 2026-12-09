@@ -58,7 +58,7 @@ import { viewSongbook, mountSongbook, songbookActions, openSongbook, printCardHt
 import { viewStudio, mountStudio, studioActions, openStudio } from './studio.js';
 import { mountTestRec } from './testrec.js';
 import { viewNfc, mountNfcTest } from './nfctest.js';
-import { stationCard, mountStationCard, stationActions, viewStation, leaveStation } from './station.js';
+import { stationCard, mountStationCard, stationActions, viewStation, leaveStation, isVisit, closeVisit } from './station.js';
 import { tokenNote } from './stationrules.js';
 import { viewLab, mountLab, labActions, openLab } from './notolab.js';
 import { viewCompose, mountCompose, composeActions, openCompose } from './composedesk.js';
@@ -4035,8 +4035,10 @@ actions.visitor = (el) => {
 // the leaderboard's This week / All time tabs
 Object.assign(actions, songbookActions);
 Object.assign(actions, stationActions); // Parents › Settings › Buddy station and the station screen (station.js)
-// leaving the buddy station always takes the parent PIN, even on a parent's own phone
+// leaving the buddy station a parent started always takes the parent PIN, even on a parent's own
+// phone; a visit (a token tapped elsewhere in the game) goes back to that screen without it
 actions['station-exit'] = () => {
+  if (isVisit()) { closeVisit(); return; }
   const out = () => { leaveStation(); ui.view = 'parent'; ui.tab = 'settings'; render(); window.scrollTo(0, 0); };
   if (!state.settings.pinHash) { out(); return; }
   pinPad({ title: 'Leave the station', subtitle: 'Type the parent PIN', onSuccess: out });

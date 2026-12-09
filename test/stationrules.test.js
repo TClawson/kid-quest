@@ -1,14 +1,15 @@
 // The buddy station's tap rules (js/stationrules.js): one test for each row of the tap table in
 // the build plan, the five-second rule, the 20-second minimum, token links, the song's phases
 // (playing, over with the music still going, quiet after the cap) and which kid's music plays,
-// the chore scene's timing and seed, and the write plan (one tap sends only that chore's record; one
+// the chore scene's timing and seed, a token tapped outside the station (which screens jump, which
+// stay quiet, which say why not; when a visit ends and where it goes back to), and the write plan (one tap sends only that chore's record; one
 // link sends only that token's field).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   REPEAT_MS, MIN_MS, OVER_MS, defaultSong, linkable, findToken, tokensFor, linkToken, unlinkToken, setSong,
   freshTap, inPlayFrom, decideTap, finishRecord, songProgress, songPhase, songLead, endPart, tookText, tokenNote,
-  sceneTiming, sceneSeed,
+  sceneTiming, sceneSeed, TAP_JUMP, TAP_QUIET, tapScreen, outsideTap, visitOver, backView,
 } from '../js/stationrules.js';
 import { emptyState, applyTaskChange } from '../js/logic.js';
 import { splitState, diffDocs, planWrites, migrate } from '../js/store.js';
@@ -286,4 +287,69 @@ test('a chore scene\'s seed: the same all day for one kid\'s chore, different fo
   // over a month, the days don't all land on the same few seeds
   const month = new Set(Array.from({ length: 30 }, (_, i) => sceneSeed('kid_ava', 't_bed', `2026-12-${String(i + 1).padStart(2, '0')}`)));
   assert.ok(month.size >= 28, `${month.size} seeds in 30 days`);
+});
+
+// ---------- a token tapped outside the station ----------
+
+test('which screens a token jumps from, which ignore it silently, and which say why not', () => {
+  for (const view of ['home', 'kid', 'wardrobe']) assert.equal(tapScreen({ view }), 'jump', view);
+  // the piano timer, the listening screen and the piano watch run the mic or a practice timer; the NFC test page has its own reader
+  for (const view of ['timer', 'listen', 'watch', 'nfc']) assert.equal(tapScreen({ view }), 'quiet', view);
+  for (const view of ['timer', 'listen', 'watch']) assert.equal(tapScreen({ view, overlay: true }), 'quiet', `${view} with a dialog`);
+  assert.equal(tapScreen({ view: 'parent' }), 'parent');
+  // a game, a recording, a song being made, the songbook's music, setup: finish it first
+  for (const view of ['studio', 'lab', 'compose', 'songbook', 'setup']) assert.equal(tapScreen({ view }), 'screen', view);
+  // a dialog (the PIN pad, a party) or a full-screen game over a screen that would jump
+  for (const view of TAP_JUMP) assert.equal(tapScreen({ view, overlay: true }), 'screen', `${view} under a dialog`);
+  // a screen nobody told the rules about doesn't jump
+  assert.equal(tapScreen({ view: 'something-new' }), 'screen');
+  assert.equal(tapScreen({ view: undefined }), 'screen');
+  assert.equal(tapScreen({ view: 'station' }), 'station');
+  assert.equal(TAP_JUMP.some((v) => TAP_QUIET.includes(v)), false);
+});
+
+test('a token outside the station: a start or a finish jumps; anything else is a note or nothing', () => {
+  const start = tap();
+  const finish = tap({ playing: { serial: 's', task: 't_bed', startedAt: T0 - MIN_MS, song: 60 } });
+  assert.equal(finish.kind, 'finish');
+  const go = (over) => outsideTap({ fresh: true, screen: 'jump', behind: false, tap: start, ...over });
+  assert.deepEqual(go(), { kind: 'jump' });
+  assert.deepEqual(go({ tap: finish }), { kind: 'jump' });
+  // a token resting on the phone, or a quiet screen: nothing, not even a note
+  assert.deepEqual(go({ fresh: false }), { kind: 'ignore' });
+  assert.deepEqual(go({ fresh: false, screen: 'screen' }), { kind: 'ignore' });
+  assert.deepEqual(go({ screen: 'quiet' }), { kind: 'ignore' });
+  assert.deepEqual(go({ screen: 'quiet', tap: { kind: 'unlinked' } }), { kind: 'ignore' });
+  assert.deepEqual(go({ screen: 'station' }), { kind: 'ignore' }, 'the station takes its own taps');
+  // a screen with something in progress, or Parents open: a note, never a jump
+  assert.deepEqual(go({ screen: 'screen' }), { kind: 'toast', reason: 'screen' });
+  assert.deepEqual(go({ screen: 'parent', tap: finish }), { kind: 'toast', reason: 'parent' });
+  // waiting for the family's latest copy: a note, as the station says
+  assert.deepEqual(go({ behind: true }), { kind: 'toast', reason: 'behind' });
+  assert.deepEqual(go({ behind: true, tap: { kind: 'unlinked' } }), { kind: 'toast', reason: 'behind' });
+  // the station's waves become notes
+  assert.deepEqual(go({ tap: { kind: 'unlinked' } }), { kind: 'toast', reason: 'unlinked' });
+  assert.deepEqual(go({ tap: tap({ record: { status: 'done' } }) }), { kind: 'toast', reason: 'done' });
+  assert.deepEqual(go({ tap: tap({ record: { status: 'pending' } }) }), { kind: 'toast', reason: 'done' });
+  assert.deepEqual(go({ tap: tap({ onToday: false }) }), { kind: 'toast', reason: 'not-today' });
+  assert.deepEqual(go({ tap: tap({ playing: { serial: 's', task: 't_bed', startedAt: T0 - 5000, song: 60 } }) }), { kind: 'toast', reason: 'soon' });
+  assert.deepEqual(go({ tap: tap({ playing: { serial: 's', task: 't_dish', startedAt: T0 - 60_000, song: 60 } }) }), { kind: 'toast', reason: 'busy' });
+  assert.deepEqual(go({ tap: { kind: 'ignore' } }), { kind: 'ignore' });
+});
+
+test('a visit ends by itself once the party is over, nothing is in play and no note is showing', () => {
+  assert.equal(visitOver({ party: null, playing: 0, msg: null }), true);
+  assert.equal(visitOver({ party: { kidId: 'a' }, playing: 0, msg: null }), false, 'the party card first');
+  assert.equal(visitOver({ party: null, playing: 1, msg: null }), false, 'another kid\'s chore still in play: stay');
+  assert.equal(visitOver({ party: null, playing: 0, msg: { text: 'hi' } }), false, 'a note still showing');
+});
+
+test('a visit goes back to the screen the game was on, or home when that can\'t be shown', () => {
+  assert.equal(backView({ view: 'home' }, false), 'home');
+  assert.equal(backView({ view: 'kid', kidId: 'a' }, true), 'kid');
+  assert.equal(backView({ view: 'wardrobe', kidId: 'a' }, true), 'wardrobe');
+  assert.equal(backView({ view: 'kid', kidId: 'gone' }, false), 'home', 'the kid is gone');
+  assert.equal(backView({ view: 'wardrobe', kidId: 'gone' }, false), 'home');
+  assert.equal(backView({ view: 'timer', kidId: 'a' }, true), 'home', 'never a screen a token doesn\'t jump from');
+  assert.equal(backView(null, true), 'home');
 });
