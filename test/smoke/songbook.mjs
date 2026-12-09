@@ -182,6 +182,21 @@ async function litBar(page, n, ms = 8000) {
   assert.equal(await page.locator('.sv-bar').isVisible(), false, 'printing: no buttons');
   assert.equal(await page.locator('#app').isVisible(), false, 'printing: only the sheet');
   assert.ok(await page.locator('.sv-music svg').first().isVisible(), 'printing: the music');
+  // on paper: upright Letter with music.css's margins, both when the page's own size is used
+  // and with the defaults (the printed chart's landscape page is a named page of its own)
+  const pageRule = await page.evaluate(() => {
+    const found = [];
+    const walk = (rules) => { for (const r of rules) { if (r instanceof CSSPageRule && !r.selectorText) found.push({ size: r.style.size, margin: r.style.margin }); else if (r instanceof CSSMediaRule && r.media.mediaText.includes('print')) walk(r.cssRules); } };
+    for (const sh of document.styleSheets) walk(sh.cssRules);
+    return found.at(-1);
+  });
+  assert.deepEqual(pageRule, { size: 'letter', margin: '0.55in 0.6in 0.6in' }, 'the sheet asks for upright Letter with margins');
+  for (const opts of [{ preferCSSPageSize: true }, {}]) {
+    const pdf = await page.pdf({ printBackground: true, ...opts, ...(opts.preferCSSPageSize ? { path: `${out}/2c-print-sheet.pdf` } : {}) });
+    const sizes = [...pdf.toString('latin1').matchAll(/\/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\]/g)].map((m) => [Math.round(m[3] - m[1]), Math.round(m[4] - m[2])]);
+    assert.ok(sizes.length >= 1, 'the sheet prints');
+    for (const sz of sizes) assert.deepEqual(sz, [612, 792], `the sheet prints on upright Letter (${JSON.stringify(opts)})`);
+  }
   await page.emulateMedia({ media: 'screen' });
   await page.evaluate(() => { window.printed = 0; window.print = () => { window.printed += 1; }; });
   await page.click('.sv-print');
