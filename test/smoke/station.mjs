@@ -16,6 +16,14 @@
 //    about 40% and once its time is up (ring-40.png, ring-over.png). Leaving takes the PIN (Cancel
 //    keeps the station). The parents' Today view says "Done with a token" and how long it took,
 //    and "Started" for a chore in play. The day changing drops a chore in play.
+//    Chore scenes (js/stationscenes.js): Ava's bed and teeth are linked to the house ('bed',
+//    'teeth'), Ben's toys is not. Ava's ring shows the buddy making the bed in its room (a 64 x 64
+//    canvas, not blank, centred in the ring at 4 CSS px an art pixel alone and 3 with Ben working
+//    too) and no swaying buddy; the picture moves on with the clock; over and quiet still get their
+//    classes; her second tap shows the scene's finish beat in a full ring in the party card. Ben's
+//    toys keeps the swaying buddy and the cheering party buddy.
+// 3. The same scenes on a 412 x 860 phone at device scale 2.625 (the family's likely phone):
+//    scene-work.png, scene-two.png, scene-over.png, scene-quiet.png, scene-finish.png.
 // Screenshots go to SHOTS_DIR (or previews/station).
 // Run: node test/smoke/station.mjs
 import { chromium } from 'playwright';
@@ -38,7 +46,7 @@ s.settings.allowance = { start: addDays(TEST_DAY, 30), startFixed: true };
 const kidBase = { startDate: '2024-01-01', seenUnlocks: [], seenMoves: [], owned: [], spent: 0 };
 s.kids.push({
   ...kidBase, id: 'kid_ava', name: 'Ava', color: '#ff6b6b', buddy: { species: 'fox', outfit: { background: 'bg-meadow' } },
-  tasks: [task('t_bed', 'Make bed', '🛏️'), task('t_teeth', 'Brush teeth', '🪥'), task('t_sun', 'Sunday chore', '🧽', { days: [] }), task('t_piano', 'Piano practice', '🎹', { verify: 'parent', minutes: 30 })],
+  tasks: [task('t_bed', 'Make bed', '🛏️', { house: 'bed' }), task('t_teeth', 'Brush teeth', '🪥', { house: 'teeth' }), task('t_sun', 'Sunday chore', '🧽', { days: [] }), task('t_piano', 'Piano practice', '🎹', { verify: 'parent', minutes: 30 })],
 });
 s.kids.push({
   ...kidBase, id: 'kid_ben', name: 'Ben', color: '#4dabf7', buddy: { species: 'panda', outfit: { background: 'bg-space' } },
@@ -49,13 +57,13 @@ const site = await serve('.');
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 const errors = [];
 
-async function open(ctx) {
+async function open(ctx, st = s) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|ERR_|net::/.test(m.text())) errors.push(m.text()); });
   await useTestDay(page, { time: '07:30' });
   await page.goto(site.url);
-  await page.evaluate((st) => { localStorage.setItem('kidquest.v1', JSON.stringify(st)); Storage.prototype.setItem = () => {}; }, s);
+  await page.evaluate((x) => { localStorage.setItem('kidquest.v1', JSON.stringify(x)); Storage.prototype.setItem = () => {}; }, st);
   await page.reload();
   await page.waitForSelector('[data-action="parent"]');
   await page.click('[data-action="parent"]');
@@ -91,6 +99,61 @@ const plan = (page) => page.evaluate(async () => {
 const station = (page) => page.evaluate(async () => (await import('./js/station.js')).stationState());
 // how full a kid's ring is (its --p, 0 to 1)
 const ringP = (page, kid) => page.locator(`[data-station-ring="${kid}"]`).evaluate((el) => Number(el.style.getPropertyValue('--p')));
+// a chore scene's canvas pixels, once the station has drawn the frame for the page's time now:
+// its size, how many colours, and a hash of the picture (null when there is no such canvas)
+const scenePic = (page, sel) => page.evaluate(async (q) => {
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const c = document.querySelector(q);
+  if (!c) return null;
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  const colours = new Set();
+  let hash = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const v = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
+    if (d[i + 3]) colours.add(v);
+    hash = (Math.imul(hash, 31) + v + d[i + 3]) | 0;
+  }
+  return { w: c.width, h: c.height, colours: colours.size, hash };
+}, sel);
+// a scene canvas's box and its ring's: the scene is a whole number of CSS px an art pixel, centred
+async function sceneFit(page, card) {
+  const scene = await page.locator(`${card} canvas.bs-scene`).boundingBox();
+  const ring = await page.locator(`${card} .bs-ring`).boundingBox();
+  assert.equal(scene.width, scene.height);
+  assert.ok(Number.isInteger(scene.width / 64), `${card}: whole CSS px an art pixel (${scene.width})`);
+  assert.ok(Math.abs(scene.x + scene.width / 2 - (ring.x + ring.width / 2)) < 0.6 && Math.abs(scene.y + scene.height / 2 - (ring.y + ring.height / 2)) < 0.6, `${card}: centred ${JSON.stringify([scene, ring])}`);
+  assert.ok(ring.width - scene.width >= 16 && ring.width - scene.width <= 30, `${card}: the ring's band round the scene ${ring.width - scene.width}`);
+  return scene.width / 64;
+}
+// a stand-in NDEFReader (Chrome on Android's API) with NFC allowed, and a stand-in wake lock
+function fakeNfc() {
+  window.kq = { readers: [], scans: 0, aborted: 0, locks: 0, released: 0 };
+  class FakeReader extends EventTarget {
+    constructor() { super(); window.kq.readers.push(this); this.onreading = null; }
+    async scan({ signal } = {}) {
+      window.kq.scans += 1;
+      this.signal = signal;
+      signal?.addEventListener('abort', () => { window.kq.aborted += 1; });
+    }
+  }
+  window.NDEFReader = FakeReader;
+  window.kqTap = (serial) => {
+    const r = window.kq.readers.find((x) => x.signal && !x.signal.aborted);
+    if (!r) throw new Error('not reading');
+    const ev = new Event('reading');
+    ev.serialNumber = serial;
+    ev.message = { records: [] };
+    r.onreading?.(ev);
+  };
+  const query = navigator.permissions.query.bind(navigator.permissions);
+  navigator.permissions.query = async (d) => (d.name === 'nfc' ? Object.assign(new EventTarget(), { state: 'granted', onchange: null }) : query(d));
+  const sentinel = () => {
+    const t = new EventTarget();
+    t.release = async () => { window.kq.released += 1; t.dispatchEvent(new Event('release')); };
+    return t;
+  };
+  Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { window.kq.locks += 1; return sentinel(); } } });
+}
 
 try {
   // ---------- 1. desktop Chromium: no Web NFC ----------
@@ -105,34 +168,7 @@ try {
 
   // ---------- 2. a stand-in NDEFReader ----------
   const ctx = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 2 });
-  await ctx.addInitScript(() => {
-    window.kq = { readers: [], scans: 0, aborted: 0, locks: 0, released: 0 };
-    class FakeReader extends EventTarget {
-      constructor() { super(); window.kq.readers.push(this); this.onreading = null; }
-      async scan({ signal } = {}) {
-        window.kq.scans += 1;
-        this.signal = signal;
-        signal?.addEventListener('abort', () => { window.kq.aborted += 1; });
-      }
-    }
-    window.NDEFReader = FakeReader;
-    window.kqTap = (serial) => {
-      const r = window.kq.readers.find((x) => x.signal && !x.signal.aborted);
-      if (!r) throw new Error('not reading');
-      const ev = new Event('reading');
-      ev.serialNumber = serial;
-      ev.message = { records: [] };
-      r.onreading?.(ev);
-    };
-    const query = navigator.permissions.query.bind(navigator.permissions);
-    navigator.permissions.query = async (d) => (d.name === 'nfc' ? Object.assign(new EventTarget(), { state: 'granted', onchange: null }) : query(d));
-    const sentinel = () => {
-      const t = new EventTarget();
-      t.release = async () => { window.kq.released += 1; t.dispatchEvent(new Event('release')); };
-      return t;
-    };
-    Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { window.kq.locks += 1; return sentinel(); } } });
-  });
+  await ctx.addInitScript(fakeNfc);
   const page = await open(ctx);
   const tap = async (serial) => { await page.evaluate((x) => window.kqTap(x), serial); await page.waitForTimeout(50); };
   const wait = (ms) => page.clock.fastForward(ms);
@@ -210,14 +246,26 @@ try {
   assert.equal(JSON.stringify(p1[0]).includes('t_teeth'), false);
   assert.deepEqual(p1[0].op === 'merge' ? Object.keys(p1[0].data.entry.tasks) : p1[0].fields.map(([f]) => f.join('.')), p1[0].op === 'merge' ? ['t_bed'] : ['entry.tasks.t_bed']);
   assert.match(await page.locator('[data-station-working="kid_ava"]').innerText(), /Make bed/);
-  assert.equal(await page.locator('[data-station-working="kid_ava"] .bs-ring[role="img"] + canvas.live-buddy').count(), 1, 'the buddy sits in its ring');
+  // Ava's bed is linked to the house: the buddy makes the bed in its room inside the ring, no swaying buddy
+  const avaScene = '[data-station-working="kid_ava"] canvas.bs-scene';
+  assert.equal(await page.locator('[data-station-working="kid_ava"] .bs-ring[role="img"] + canvas.bs-scene').count(), 1, 'the scene sits in its ring');
+  assert.equal(await page.locator('[data-station-working="kid_ava"] canvas.live-buddy').count(), 0, 'no swaying buddy');
+  assert.equal(await page.locator(avaScene).getAttribute('role'), 'img');
+  assert.equal(await page.locator(avaScene).getAttribute('aria-label'), 'Ava\'s buddy, making the bed');
+  const pic0 = await scenePic(page, avaScene);
+  assert.deepEqual([pic0.w, pic0.h], [64, 64]);
+  assert.ok(pic0.colours >= 24, `the scene is drawn (${pic0.colours} colours)`);
+  assert.equal(await sceneFit(page, '[data-station-working="kid_ava"]'), 4, 'one kid: 4 CSS px an art pixel');
   assert.match(await page.locator('[data-station-ring="kid_ava"]').getAttribute('aria-label'), /seconds of song left/);
   const p0 = await ringP(page, 'kid_ava');
   assert.ok(p0 < 0.05, `the ring starts empty (${p0})`);
   await page.screenshot({ path: `${out}/3-one-working.png` });
 
   // a token resting on the phone, read every second for a minute: nothing more
-  for (let i = 0; i < 6; i += 1) { await wait(1000); await tap(A); }
+  // (and the scene moves on with the clock)
+  const pics = new Set([pic0.hash]);
+  for (let i = 0; i < 6; i += 1) { await wait(1000); await tap(A); pics.add((await scenePic(page, avaScene)).hash); }
+  assert.ok(pics.size >= 3, `the scene moves on with the clock (${pics.size} pictures in 7 s)`);
   st = await station(page);
   assert.equal(st.playing.length, 1);
   assert.equal(st.party, null);
@@ -235,6 +283,10 @@ try {
   await tap(B);
   await page.waitForSelector('[data-station-working="kid_ben"]');
   assert.equal(await page.locator('.bs-big').count(), 2);
+  // Ben's toys has no house link: his buddy sways in his ring as before
+  assert.equal(await page.locator('[data-station-working="kid_ben"] .bs-ring[role="img"] + canvas.live-buddy').count(), 1, 'Ben\'s buddy sits in its ring');
+  assert.equal(await page.locator('[data-station-working="kid_ben"] canvas.bs-scene').count(), 0);
+  assert.equal(await sceneFit(page, '[data-station-working="kid_ava"]'), 3, 'two kids: 3 CSS px an art pixel');
   assert.equal(await page.locator('.bs-big.lead').getAttribute('data-station-working'), 'kid_ava');
   assert.equal((await station(page)).lead, 'kid_ava');
   // Ava's ring fills as her song's time runs (about 18 s of 60 now)
@@ -257,6 +309,7 @@ try {
   await wait(43_000);
   await page.waitForSelector('[data-station-working="kid_ava"].over');
   assert.equal(await page.locator('[data-station-working="kid_ava"].humming').count(), 0);
+  assert.ok((await scenePic(page, avaScene)).colours >= 24, 'the scene goes on past the song\'s time');
   assert.equal(await ringP(page, 'kid_ava'), 1, 'the ring stays full');
   assert.match(await page.locator('[data-station-ring="kid_ava"]').getAttribute('aria-label'), /time is up/);
   assert.match(await page.locator('[data-station-working="kid_ava"] .bs-sub').innerText(), /Tap again when it's done/);
@@ -273,6 +326,9 @@ try {
   assert.equal(toys.by, 'token');
   assert.equal((await station(page)).party.flourish, true);
   assert.match(await page.locator('[data-station-party]').innerText(), /a parent will check it/);
+  // no scene for Ben's toys: the cheering buddy
+  assert.equal(await page.locator('[data-station-party="kid_ben"] > canvas.live-buddy').count(), 1, 'Ben\'s buddy cheers');
+  assert.equal(await page.locator('[data-station-party="kid_ben"] canvas.bs-scene').count(), 0);
   await wait(5500);
   await page.waitForSelector('[data-station-party]', { state: 'detached' });
 
@@ -291,6 +347,8 @@ try {
   assert.equal(await page.locator('[data-station-working="kid_ava"].over').count(), 0);
   assert.equal(await ringP(page, 'kid_ava'), 1);
   assert.match(await page.locator('[data-station-working="kid_ava"] .bs-sub').innerText(), /Humming/);
+  assert.equal(await page.locator(avaScene).getAttribute('aria-label'), 'Ava\'s buddy, humming by the bed');
+  assert.ok((await scenePic(page, avaScene)).colours >= 24, 'the scene, quiet');
   st = await station(page);
   assert.equal(st.phases.kid_ava, 'quiet');
   assert.equal(st.lead, null);
@@ -313,8 +371,23 @@ try {
   assert.equal(st.playing.length, 0);
   await page.waitForSelector('[data-station-party="kid_ava"]');
   assert.match(await page.locator('[data-station-party]').innerText(), /done!/);
-  await page.screenshot({ path: `${out}/6-celebrate.png` });
-  await wait(5500);
+  // the bed scene's finish beat in a full ring, not the cheering buddy
+  const finScene = '[data-station-party="kid_ava"] canvas.bs-scene[data-mode="finish"]';
+  assert.equal(await page.locator(finScene).count(), 1, 'the finish scene in the party card');
+  assert.equal(await page.locator('[data-station-party="kid_ava"] canvas.live-buddy').count(), 0, 'no cheering buddy');
+  assert.equal(await page.locator('[data-station-party="kid_ava"] .bs-ring').getAttribute('style'), '--p:1');
+  assert.match(await page.locator(finScene).getAttribute('aria-label'), /Ava's buddy, the bed is made/);
+  assert.equal(await sceneFit(page, '[data-station-party="kid_ava"]'), 4);
+  const fin = new Set();
+  for (let i = 0; i < 4; i += 1) {
+    const pic = await scenePic(page, finScene);
+    assert.ok(pic.colours >= 24, `the finish is drawn (${pic.colours} colours)`);
+    fin.add(pic.hash);
+    if (i === 1) await page.screenshot({ path: `${out}/6-celebrate.png` });
+    await wait(500);
+  }
+  assert.ok(fin.size >= 2, `the finish beat moves (${fin.size} pictures in 2 s)`);
+  await wait(3500);
   await page.waitForSelector('[data-station-party]', { state: 'detached' });
 
   // done, not today and unlinked tokens: waves and a puzzled look, nothing saved
@@ -332,6 +405,7 @@ try {
   await tap(D);
   await page.waitForSelector('[data-station-working="kid_ava"]');
   await wait(48_000);
+  assert.equal(await page.locator('[data-station-working="kid_ava"] canvas.bs-scene').getAttribute('aria-label'), 'Ava\'s buddy, brushing its teeth');
   const p40 = await ringP(page, 'kid_ava');
   assert.ok(Math.abs(p40 - 0.4) < 0.02, `the ring at 40% (${p40})`);
   await page.screenshot({ path: `${out}/ring-40.png` });
@@ -380,6 +454,58 @@ try {
   await page.waitForSelector('.screen.station.rest');
   assert.equal((await station(page)).playing.length, 0, 'a new day drops the chore in play');
   await ctx.close();
+
+  // ---------- 3. the scenes on the family's likely phone: 412 x 860 at device scale 2.625 ----------
+  {
+    const s3 = structuredClone(s);
+    s3.kids[0].tokens = { [A]: { task: 't_bed', song: 60 }, [D]: { task: 't_teeth', song: 120 } };
+    s3.kids[1].tokens = { [B]: { task: 't_toys', song: 60 } };
+    const ctx3 = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 2.625 });
+    await ctx3.addInitScript(fakeNfc);
+    const pg = await open(ctx3, s3);
+    const tap3 = async (serial) => { await pg.evaluate((x) => window.kqTap(x), serial); await pg.waitForTimeout(50); };
+    const wait3 = (ms) => pg.clock.fastForward(ms);
+    const shot = async (name) => { await scenePic(pg, 'canvas.bs-scene'); await pg.screenshot({ path: `${out}/${name}.png` }); };
+    await pg.click('[data-action="station-start"]');
+    await pg.waitForSelector('.screen.station.rest');
+    // Ava makes her bed, part way through her song
+    await tap3(A);
+    await pg.waitForSelector('[data-station-working="kid_ava"] canvas.bs-scene');
+    await wait3(25_000);
+    assert.equal(await sceneFit(pg, '[data-station-working="kid_ava"]'), 4);
+    await shot('scene-work');
+    // Ben's toys too (no scene): both rings on the screen
+    await tap3(B);
+    await pg.waitForSelector('[data-station-working="kid_ben"] canvas.live-buddy');
+    await wait3(2000);
+    assert.equal(await sceneFit(pg, '[data-station-working="kid_ava"]'), 3);
+    for (const k of ['kid_ava', 'kid_ben']) {
+      const box = await pg.locator(`[data-station-working="${k}"] .bs-orbit`).boundingBox();
+      const sub = await pg.locator(`[data-station-working="${k}"] .bs-sub`).boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= PHONE.width && box.y >= 0 && sub.y + sub.height <= PHONE.height, `${k}'s ring on screen ${JSON.stringify([box, sub])}`);
+    }
+    assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.screen.station').scrollHeight <= innerHeight), true, 'nothing overflows');
+    await shot('scene-two');
+    // Ben finishes; Ava's song's time is up, the music going on
+    await wait3(20_000);
+    await tap3(B);
+    await wait3(5500);
+    await pg.waitForSelector('[data-station-party]', { state: 'detached' });
+    await wait3(20_000);
+    await pg.waitForSelector('[data-station-working="kid_ava"].over');
+    await shot('scene-over');
+    // ten minutes on: quiet, the buddy settled down by the bed, humming
+    await wait3(10 * 60_000);
+    await pg.waitForSelector('[data-station-working="kid_ava"].humming');
+    await wait3(3000);
+    await shot('scene-quiet');
+    // the second tap: the bed made, in the party card
+    await tap3(A);
+    await pg.waitForSelector('[data-station-party="kid_ava"] canvas.bs-scene[data-mode="finish"]');
+    await wait3(4200);
+    await shot('scene-finish');
+    await ctx3.close();
+  }
 } finally {
   await browser.close();
   await site.close();

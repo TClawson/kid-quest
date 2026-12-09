@@ -1,12 +1,14 @@
 // The buddy station's tap rules (js/stationrules.js): one test for each row of the tap table in
 // the build plan, the five-second rule, the 20-second minimum, token links, the song's phases
 // (playing, over with the music still going, quiet after the cap) and which kid's music plays,
-// and the write plan (one tap sends only that chore's record; one link sends only that token's field).
+// the chore scene's timing and seed, and the write plan (one tap sends only that chore's record; one
+// link sends only that token's field).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   REPEAT_MS, MIN_MS, OVER_MS, defaultSong, linkable, findToken, tokensFor, linkToken, unlinkToken, setSong,
   freshTap, inPlayFrom, decideTap, finishRecord, songProgress, songPhase, songLead, endPart, tookText, tokenNote,
+  sceneTiming, sceneSeed,
 } from '../js/stationrules.js';
 import { emptyState, applyTaskChange } from '../js/logic.js';
 import { splitState, diffDocs, planWrites, migrate } from '../js/store.js';
@@ -261,4 +263,27 @@ test('the write plan: linking a token sends only that token\'s field, even the k
   assert.equal(ka.fields.length, 1);
   assert.deepEqual(ka.fields[0][0], ['tokens', '04:a1:b2']);
   assert.deepEqual(kb.fields, [[['tokens', '04:a1:b2'], { task: 't_dish', song: 120 }]]);
+});
+
+test('a chore scene\'s timing: work while the song lasts, over, then quiet, each with its own phase clock', () => {
+  const p = { startedAt: T0, song: 60 };
+  assert.deepEqual(sceneTiming(p, T0), { phase: 'work', t: 0, part: 0, phaseT: 0 });
+  assert.deepEqual(sceneTiming(p, T0 + 30_000), { phase: 'work', t: 30_000, part: 0.5, phaseT: 30_000 });
+  assert.deepEqual(sceneTiming(p, T0 + 60_000), { phase: 'over', t: 60_000, part: 1, phaseT: 0 });
+  assert.deepEqual(sceneTiming(p, T0 + 65_000), { phase: 'over', t: 65_000, part: 1, phaseT: 5000 });
+  assert.deepEqual(sceneTiming(p, T0 + 60_000 + OVER_MS), { phase: 'quiet', t: 60_000 + OVER_MS, part: 1, phaseT: 0 });
+  assert.deepEqual(sceneTiming(p, T0 + 60_000 + OVER_MS + 2500), { phase: 'quiet', t: 60_000 + OVER_MS + 2500, part: 1, phaseT: 2500 });
+  // a clock a little behind the first tap (another phone's) never goes below zero
+  assert.deepEqual(sceneTiming(p, T0 - 500), { phase: 'work', t: 0, part: 0, phaseT: 0 });
+});
+
+test('a chore scene\'s seed: the same all day for one kid\'s chore, different for another chore, kid or day', () => {
+  const s = sceneSeed('kid_ava', 't_bed', '2026-12-09');
+  assert.ok(Number.isInteger(s) && s >= 1 && s <= 9973, String(s));
+  assert.equal(sceneSeed('kid_ava', 't_bed', '2026-12-09'), s);
+  const others = [sceneSeed('kid_ava', 't_bed', '2026-12-10'), sceneSeed('kid_ava', 't_teeth', '2026-12-09'), sceneSeed('kid_ben', 't_bed', '2026-12-09')];
+  for (const o of others) assert.notEqual(o, s);
+  // over a month, the days don't all land on the same few seeds
+  const month = new Set(Array.from({ length: 30 }, (_, i) => sceneSeed('kid_ava', 't_bed', `2026-12-${String(i + 1).padStart(2, '0')}`)));
+  assert.ok(month.size >= 28, `${month.size} seeds in 30 days`);
 });

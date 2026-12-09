@@ -14,6 +14,15 @@
 //   (OVER_MS) with no tap the music stops and the buddy hums and waits. Nothing nags. Two kids
 //   can work at once; one song plays (songLead: the first started that still has time, else the
 //   first started that isn't quiet yet).
+// - Chore scenes (stationscenes.js): a chore linked to a house role that has a scene (the bed,
+//   either brushing, getting dressed, pajamas: houseRole + sceneFor) shows the buddy doing that
+//   chore in its own room inside the ring instead of swaying: 'work' while the song lasts, 'over'
+//   (humming along), 'quiet' (resting by the chore), and at the second tap the party card shows
+//   the scene's finish beat in a full ring instead of the cheering buddy. A 64 x 64 canvas at a
+//   whole number of CSS px per art pixel (4 for one kid on a phone, 3 for two), clipped by the
+//   round hole; sceneLoop redraws them 12 times a second (finding the canvases afresh, since
+//   render rebuilds the page), only when the frame changes and never while the page is hidden.
+//   Other chores keep the swaying and cheering buddy.
 //   Leaving takes the parent PIN (app.js 'station-exit'). The station opens no other screen.
 //
 // Every tap comes in through onTap(serial), so a WiFi reader can feed the same screen later.
@@ -25,16 +34,20 @@ import { state, ui, save, render, today, esc, kidById, taskById, liveKey, dresse
 import { applyTaskChange, entryFor, tasksForDay } from './logic.js';
 import { sounds, confetti } from './fx.js';
 import { liveHtml, live, partyAll } from './live.js';
+import { houseRole } from './houserules.js';
+import { sceneFor, drawScene } from './stationscenes.js';
 import { startMusic, stopMusic, musicContext, isMusicPlaying } from './music.js';
 import { nfcSupported, nfcState, nfcPermission, startNfc, startNfcIfAllowed, stopNfc, onNfcChange } from './nfc.js';
 import {
   SONG_MINUTES, defaultSong, linkable, findToken, tokensFor, linkToken, unlinkToken, setSong,
-  freshTap, inPlayFrom, decideTap, songProgress, songLead,
+  freshTap, inPlayFrom, decideTap, songProgress, songLead, sceneTiming, sceneSeed,
 } from './stationrules.js';
 
 const PARTY_MS = 5000;
 const MSG_MS = 4000;
 const CHIME_EVERY = 2000;
+/** The chore scenes are drawn at 12 frames a second (stationscenes.js). */
+const SCENE_FRAME = 1000 / 12;
 
 const S = {
   // the station screen
@@ -42,9 +55,10 @@ const S = {
   playing: new Map(), // kidId -> { serial, task, startedAt, song }
   phases: new Map(),  // kidId -> the phase last drawn ('playing' | 'over' | 'quiet'): the end chime and redraws
   reads: new Map(),   // serial -> last reading (the five-second rule)
-  party: null,        // { kidId, task, until, flourish, pending }
+  party: null,        // { kidId, task, at, until, flourish, pending, startedAt }
   msg: null,          // { kidId, text, until }
   tick: 0,
+  anim: 0,            // the chore scenes' frame loop (requestAnimationFrame)
   chimeAt: 0,
   wake: null,
   wantWake: false,
@@ -121,7 +135,7 @@ export function stationCard() {
 /** After each redraw: keep the card up to date while it's on screen; stop reading when it's gone. */
 export function mountStationCard(root) {
   const card = root.querySelector('[data-station-card="ready"]');
-  if (ui.view === 'station') return;
+  if (ui.view === 'station') { drawScenes(Date.now()); return; } // the station's fresh scene canvases, before they show blank
   if (!card) {
     if (S.unwatch || S.linkWant || nfcState().scanning) { stopNfc(); S.linkWant = null; S.last = null; S.unwatch?.(); S.unwatch = null; }
     return;
@@ -211,6 +225,8 @@ export function openStation() {
   takeWake();
   clearInterval(S.tick);
   S.tick = setInterval(tick, 500);
+  cancelAnimationFrame(S.anim);
+  S.anim = requestAnimationFrame(sceneLoop);
   render();
   window.scrollTo(0, 0);
 }
@@ -219,6 +235,8 @@ export function openStation() {
 export function leaveStation() {
   clearInterval(S.tick);
   S.tick = 0;
+  cancelAnimationFrame(S.anim);
+  S.anim = 0;
   stopNfc();
   S.unwatch?.(); S.unwatch = null;
   stopMusic();
@@ -298,7 +316,7 @@ export function onTap(serial, now = Date.now()) {
     const flourish = Boolean(p) && songProgress(p, now).left > 0;
     S.playing.delete(kid.id);
     S.phases.delete(kid.id);
-    S.party = { kidId: kid.id, task: taskId, until: now + PARTY_MS, flourish, pending: r.save.status === 'pending' };
+    S.party = { kidId: kid.id, task: taskId, at: now, until: now + PARTY_MS, flourish, pending: r.save.status === 'pending', startedAt: p?.startedAt ?? now };
     S.msg = null;
     partyAll([liveKey(kid)], PARTY_MS);
     sounds.task();
@@ -374,6 +392,59 @@ const REST = { valence: 0.45, arousal: 0.2, sleep: 0.25 };
 const WORK = { valence: 0.65, arousal: 0.45, dance: 0.35 };
 const HUM = { valence: 0.5, arousal: 0.25, sing: 0.6, notes: true };
 
+// what the buddy in a chore scene is doing, for its label: [working, quiet, finished]
+const SCENE_SAYS = {
+  bed: ['making the bed', 'humming by the bed', 'the bed is made'],
+  teeth: ['brushing its teeth', 'humming by the sink', 'teeth sparkling'],
+  'teeth-night': ['brushing its teeth', 'humming by the sink', 'teeth sparkling'],
+  dressed: ['getting dressed', 'humming by the dresser', 'all dressed'],
+  pajamas: ['putting on pajamas', 'humming by the dresser', 'pajamas on'],
+};
+const sceneSays = (role, i) => (SCENE_SAYS[role] || ['doing the chore', 'humming, waiting', 'all done'])[i];
+
+/** The house role of a kid's chore when it has a chore scene (stationscenes.js), else null. */
+function sceneRole(kid, taskId) {
+  const role = houseRole(taskById(kid, today(), taskId));
+  return sceneFor(role) ? role : null;
+}
+
+/** A chore scene's canvas (sceneLoop draws it; mode 'work' for a chore in play, 'finish' in the party card). */
+const sceneHtml = (kid, taskId, role, mode, label) => `<canvas class="bs-scene" width="64" height="64" data-station-scene="${kid.id}" data-task="${esc(taskId)}" data-role="${esc(role)}" data-mode="${mode}" role="img" aria-label="${esc(label)}"></canvas>`;
+
+/**
+ * Draws every chore scene on the page at the time now, each only when its frame (12 a second)
+ * changed since it was last drawn on that canvas. render() makes new canvases, so they are found
+ * afresh each time.
+ */
+function drawScenes(now) {
+  for (const c of document.querySelectorAll('canvas[data-station-scene]')) {
+    const kid = kidById(c.dataset.stationScene);
+    const taskId = c.dataset.task;
+    let o;
+    if (c.dataset.mode === 'finish') {
+      if (!kid || S.party?.kidId !== kid.id) continue;
+      const finishT = Math.max(0, now - S.party.at);
+      o = { phase: 'finish', t: Math.max(0, now - S.party.startedAt), part: 1, finishT, phaseT: finishT, clock: finishT };
+    } else {
+      const p = kid && S.playing.get(kid.id);
+      if (!p || p.task !== taskId) continue;
+      const g = sceneTiming(p, now);
+      o = { ...g, clock: g.t };
+    }
+    const key = `${o.phase} ${Math.floor(o.clock / SCENE_FRAME)}`;
+    if (c.kqFrame === key) continue;
+    c.kqFrame = key;
+    drawScene(c.getContext('2d'), { kid, role: c.dataset.role, t: o.t, part: o.part, phase: o.phase, finishT: o.finishT, phaseT: o.phaseT, seed: sceneSeed(kid.id, taskId, S.day || today()) });
+  }
+}
+
+/** The chore scenes' frame loop, from opening the station to leaving it; nothing is drawn while the page is hidden. */
+function sceneLoop() {
+  if (ui.view !== 'station') { S.anim = 0; return; }
+  S.anim = requestAnimationFrame(sceneLoop);
+  if (document.visibilityState === 'visible') drawScenes(Date.now());
+}
+
 const ringLabel = (g) => (g.phase === 'playing' ? `${Math.ceil(g.left)} seconds of song left` : 'The song\'s time is up');
 const SUB = { over: '♪ Tap again when it\'s done', quiet: '♪ Humming… tap again when it\'s done' };
 
@@ -386,8 +457,14 @@ export function viewStation() {
   const lead = songLead(S.playing, now);
   const big = [];
   if (party) {
+    const role = sceneRole(party, S.party.task);
     big.push(`<div class="bs-big bs-party" data-station-party="${party.id}" style="--kid:${party.color}">
-        ${liveHtml(liveKey(party), dressed(party), { label: `${party.name}'s buddy, cheering` })}
+        ${role
+    ? `<div class="bs-orbit scene">
+          <div class="bs-ring" aria-hidden="true" style="--p:1"><div class="bs-ring-inner"></div></div>
+          ${sceneHtml(party, S.party.task, role, 'finish', `${party.name}'s buddy, ${sceneSays(role, 2)}!`)}
+        </div>`
+    : liveHtml(liveKey(party), dressed(party), { label: `${party.name}'s buddy, cheering` })}
         <b class="bs-name">${esc(party.name)}</b>
         <p class="bs-chore">🎉 ${esc(taskName(party, S.party.task))}${S.party.pending ? ' · a parent will check it' : ' · done!'}</p>
       </div>`);
@@ -395,10 +472,13 @@ export function viewStation() {
   for (const { kid, p } of working) {
     const g = songProgress(p, now);
     const quiet = g.phase === 'quiet';
+    const role = sceneRole(kid, p.task);
     big.push(`<div class="bs-big bs-work ${quiet ? 'humming' : g.phase === 'over' ? 'over' : ''} ${lead === kid.id ? 'lead' : ''}" data-station-working="${kid.id}" style="--kid:${kid.color}">
-        <div class="bs-orbit">
+        <div class="bs-orbit ${role ? 'scene' : ''}">
           <div class="bs-ring" role="img" aria-label="${ringLabel(g)}" data-station-ring="${kid.id}" style="--p:${g.part.toFixed(3)}"><div class="bs-ring-inner"></div></div>
-          ${liveHtml(liveKey(kid), dressed(kid), { feel: quiet ? HUM : WORK, label: `${kid.name}'s buddy, ${quiet ? 'humming' : 'working along'}` })}
+          ${role
+    ? sceneHtml(kid, p.task, role, 'work', `${kid.name}'s buddy, ${sceneSays(role, quiet ? 1 : 0)}`)
+    : liveHtml(liveKey(kid), dressed(kid), { feel: quiet ? HUM : WORK, label: `${kid.name}'s buddy, ${quiet ? 'humming' : 'working along'}` })}
         </div>
         <b class="bs-name">${esc(kid.name)}</b>
         <p class="bs-chore">${esc(taskName(kid, p.task))}</p>

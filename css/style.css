@@ -662,6 +662,16 @@ body:has(.approve-bar) .toast { bottom: calc(var(--pnav-h, 64px) + 86px + env(sa
 .bs-ring-inner { width: calc(100% - 2 * var(--band)); height: calc(100% - 2 * var(--band)); border-radius: 50%; background: #0d0b1f; }
 .bs-orbit canvas.live-buddy { width: calc(100% - 2 * (var(--band) + var(--gap))); height: auto; aspect-ratio: 1; image-rendering: pixelated; border-radius: 50%; position: relative; }
 .bs-stage:has(.bs-big + .bs-big) .bs-orbit { --size: min(48vw, 236px); --band: 11px; --gap: 5px; }
+/* a chore scene (stationscenes.js) instead: its 64 x 64 art pixels at a whole number of CSS px each
+   (--px), the ring sized round it so the round hole is exactly the scene's width and crops only its
+   corners. 4 px for one kid on a phone, 3 for two at once; less on small screens. Never a CSS
+   url() filter on this canvas (blank on the kids' tablet). */
+.bs-orbit.scene { --px: 4px; --size: calc(64 * var(--px) + 2 * var(--band)); }
+.bs-stage:has(.bs-big + .bs-big) .bs-orbit.scene { --px: 3px; --size: calc(64 * var(--px) + 2 * var(--band)); }
+.bs-orbit canvas.bs-scene { width: calc(64 * var(--px)); height: calc(64 * var(--px)); image-rendering: pixelated; border-radius: 50%; position: relative; background: #0d0b1f; }
+@media (max-width: 379px) { .bs-orbit.scene { --px: 3px; } }
+@media (max-height: 759px) { .bs-stage:has(.bs-big + .bs-big) .bs-orbit.scene { --px: 2px; } }
+@media (max-width: 299px) { .bs-orbit.scene, .bs-stage:has(.bs-big + .bs-big) .bs-orbit.scene { --px: 2px; } }
 /* the song's time is up: the full ring glows softly while the music keeps going */
 .bs-work.over .bs-ring { animation: bs-ring-glow 3.2s ease-in-out infinite; }
 @keyframes bs-ring-glow { 0%, 100% { box-shadow: 0 0 28px color-mix(in srgb, var(--kid) 35%, transparent); } 50% { box-shadow: 0 0 60px color-mix(in srgb, var(--kid) 75%, transparent); } }
