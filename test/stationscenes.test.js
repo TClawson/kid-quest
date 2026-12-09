@@ -6,18 +6,19 @@ import assert from 'node:assert/strict';
 
 globalThis.ImageData ??= class { constructor(data, w, h) { this.data = data; this.width = w; this.height = h; } };
 
-const { SCENE, sceneRoles, sceneFor, sceneCycle, PHASES, paintScene, drawScene, sceneWindow } = await import('../js/stationscenes.js');
+const { SCENE, sceneRoles, sceneFor, sceneCycle, PHASES, GENERIC, paintScene, drawScene, sceneWindow } = await import('../js/stationscenes.js');
 const { SPECIES } = await import('../js/items.js');
 const { ROOM } = await import('../js/houseart.js');
 
 const kidOf = (species, extra = {}) => ({ id: 'k1', color: '#4dabf7', owned: [], home: {}, buddy: { species, outfit: {} }, ...extra });
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const species = SPECIES.map((s) => s.id);
-const SCENE_IDS = [...new Set(sceneRoles.map(sceneFor))];
+const ALL = [...sceneRoles, GENERIC];
+const SCENE_IDS = [...new Set(ALL.map(sceneFor))];
 
 test('the scene is a square of 64 art pixels, inside the room', () => {
   assert.deepEqual(SCENE, { w: 64, h: 64 });
-  for (const role of sceneRoles) {
+  for (const role of ALL) {
     const w = sceneWindow({ role, kid: kidOf('fox') });
     assert.equal(w.w, SCENE.w); assert.equal(w.h, SCENE.h);
     assert.ok(w.x >= 0 && w.y >= 0 && w.x + w.w <= ROOM.W && w.y + w.h <= ROOM.H, `${role}: the window ${JSON.stringify(w)} is inside the room`);
@@ -40,7 +41,7 @@ test('the chore roles map to the three scenes; the rest have none yet', () => {
 });
 
 test('a cycle of work beats lasts 20 to 30 seconds', () => {
-  for (const role of sceneRoles) {
+  for (const role of ALL) {
     const s = sceneCycle(role) / 12;
     assert.ok(s >= 20 && s <= 30, `${role}: ${s} s`);
   }
@@ -48,7 +49,7 @@ test('a cycle of work beats lasts 20 to 30 seconds', () => {
 });
 
 test('every role, phase and species draws a whole, opaque frame', () => {
-  for (const role of sceneRoles) {
+  for (const role of ALL) {
     for (const sp of species) {
       const kid = kidOf(sp);
       for (const phase of PHASES) {
@@ -109,7 +110,7 @@ test('a buddy in its outfit draws; gear, instruments and the wand stay at home',
 });
 
 test('odd inputs still draw: no kid, progress past the end, an unknown phase, no times', () => {
-  for (const role of sceneRoles) {
+  for (const role of ALL) {
     for (const o of [{}, { part: 7, phase: 'nope' }, { t: -50, part: -1 }, { phase: 'finish' }, { phase: 'quiet' }, { t: NaN, part: NaN, seed: 'x' }]) {
       assert.equal(paintScene({ role, ...o }).length, SCENE.w * SCENE.h * 4, `${role} ${JSON.stringify(o)}`);
     }
@@ -138,4 +139,16 @@ test('picking up: the pile shrinks with the song but its last things wait for th
     assert.ok(!same(early, late), `${role}: progress shows`);
     assert.ok(!same(late, done), `${role}: not finished before the finish`);
   }
+});
+
+test('the generic helper scene is there when asked for, and never picked by itself', () => {
+  assert.equal(GENERIC, 'generic');
+  assert.equal(sceneFor(GENERIC), 'generic');
+  assert.ok(!sceneRoles.includes(GENERIC), 'not one of the house roles');
+  assert.equal(sceneFor('feed-the-cat'), null);
+  assert.equal(paintScene({ role: 'feed-the-cat', kid: kidOf('fox'), t: 0 }), null);
+  const kid = kidOf('fox');
+  const late = paintScene({ kid, role: GENERIC, t: 5000, part: 1, phase: 'work' });
+  const done = paintScene({ kid, role: GENERIC, t: 5000, part: 1, phase: 'finish', finishT: 3500 });
+  assert.ok(!same(late, done), 'the last star waits for the finish');
 });

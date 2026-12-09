@@ -34,6 +34,13 @@ const FRAME = 1000 / FPS;
 const ROLE_SCENE = { bed: 'bed', teeth: 'teeth', 'teeth-night': 'teeth', dressed: 'dressed', pajamas: 'dressed', clothes: 'clothes', floor: 'floor', books: 'books' };
 /** The house chore roles (houserules.js HOUSE_CHORES ids) that have a scene. */
 export const sceneRoles = Object.keys(ROLE_SCENE);
+/**
+ * The generic helper scene, for any chore without a scene of its own (a parent's own chore, a
+ * chore with no house link): pass it as the role. It is never chosen by itself: sceneFor() of an
+ * unknown role stays null, and the caller decides when to show this instead.
+ */
+export const GENERIC = 'generic';
+ROLE_SCENE[GENERIC] = GENERIC;
 /** The scene for a house chore role ('bed', 'teeth', 'dressed'), or null when it has none yet. */
 export const sceneFor = (role) => (Object.hasOwn(ROLE_SCENE, role) ? ROLE_SCENE[role] : null);
 /** The phases a scene draws. */
@@ -1831,7 +1838,149 @@ const BOOKS = pickScene({
   gags: ['tower', 'read', 'boing'],
 });
 
-const SCENES = { bed: BED, teeth: TEETH, dressed: DRESSED, clothes: CLOTHES, floor: FLOOR, books: BOOKS };
+// ---------- the generic helper (any chore without a scene of its own) ----------
+// The buddy busy in its room with a broom, in a way that says "I'm working too" whatever the job:
+// sweeping back and forth, marching with the broom on its shoulder, pointing at its sticker strip
+// under the wall chart. Progress is the strip: a star for each part of the song, one short of full
+// until the finish, when the buddy hops up and slaps the last one on.
+
+const CHART = ROOM.at.chart;
+const STRIP = { x: CHART.x - 2, y: CHART.y + 28, n: 5 };
+const BROOM_SWEEP = ['h........', '.h.......', '..h......', '...h.....', '..bbbbb..', '.bBbBbBb.', 'bbbbbbbbb'];
+const BROOM_UP = ['.bbb.', 'bBbBb', 'bbbbb', '.bbb.', '..h..', '..h..', '..h..', '..h..', '..h..', '..h..', '..h..'];
+const BROOM_FLAT = ['........bbbb', 'hhhhhhhhbBbB', '........bbbb'];
+const BROOM_GUITAR = ['.........h', '........h.', '.......h..', '......h...', '.....h....', '.bbbh.....', 'bBbBb.....', 'bbbbb.....', '.bbb......'];
+// (a painted handle, so it shows against every buddy's fur)
+const BROOM_PAL = { h: '#1098ad', b: '#d9a441', B: '#f5d47a' };
+const STAR = ['..Y..', '.YYY.', 'YYWYY', '.YYY.', '.Y.Y.'];
+const STAR_EMPTY = ['..k..', '.k.k.', 'k...k', '.k.k.', '.k.k.'];
+function stripArt() {
+  return sprite(STRIP.n * 6 + 1, 8, (b) => {
+    for (let y = 0; y < 8; y += 1) for (let x = 0; x < STRIP.n * 6 + 1; x += 1) b.set(x, y, y === 0 ? '#fffdf4' : y === 7 ? '#d8c8a8' : x === STRIP.n * 6 ? '#efe2c4' : '#fbf4e2');
+  });
+}
+
+const GEN_X = [CHART.x - 8, CHART.x + 26]; // the sweeping goes back and forth between these
+const GEN_Y = 62;
+const GENERIC_SCENE = {
+  id: 'generic',
+  window: () => ({ x0: CHART.x - 21, y0: 6 }),
+  still(px) { stripArt().blit(px, STRIP.x, STRIP.y); },
+  plan: [
+    [['sweep', 40], ['march', 24], ['gag', 44]],
+    [['sweep', 32], ['look', 20], ['sweep', 20], ['gag', 44]],
+    [['march', 24], ['sweep', 40], ['gag', 44]],
+  ],
+  gags: ['guitar', 'balance', 'ride'],
+  background: () => 'work',
+};
+const starsFor = (part) => Math.min(STRIP.n - 1, Math.floor(clamp(part, 0, 1) * (STRIP.n - 1) + 1e-6));
+
+GENERIC_SCENE.frame = function genericFrame(o) {
+  const f = o.f; const p = pose();
+  const b = { x: GEN_X[0] + 6, y: GEN_Y, face: 1, pose: p, f };
+  const st = { b, stars: starsFor(o.phase === 'work' ? o.part : 1), broom: 'sweep', fx: {} };
+  if (o.phase === 'finish') return genericFinish(o, st);
+  if (o.phase === 'quiet') return genericQuiet(o, st);
+  const { beat, lf, n } = locate(f, GENERIC_SCENE.plan, GENERIC_SCENE.gags, o.seed);
+  alive(p, f, o.seed, { tail: 20 });
+  const humming = o.phase === 'over';
+  const walk = (u) => { b.x = Math.round(lerp(GEN_X[0], GEN_X[1], u)); };
+  if (beat === 'sweep') {
+    // sweep, sweep: back and forth across the floor, the broom swishing, a puff of dust now and then
+    const u = tri(lf, n); walk(ease(u));
+    b.face = (lf % n) < n / 2 ? 1 : -1;
+    p.armR.rot = -45; p.armL.rot = 45;
+    st.swish = lf % 6 < 3 ? 1 : 0; if (lf % 6 === 0) st.fx.dust = 0; else if (lf % 6 < 4) st.fx.dust = lf % 6;
+    (lf % 4 < 2 ? p.footL : p.footR).dy = -1; p.face.mouth = humming && lf % 12 < 6 ? 'o' : 'happy';
+    if (humming) st.hum = true;
+  } else if (beat === 'march') {
+    // marching, the broom on its shoulder, knees up
+    const u = lf / (n - 1); walk(1 - u); b.face = -1;
+    st.broom = 'shoulder'; p.armR.rot = 180; p.armL.rot = lf % 8 < 4 ? 45 : -45;
+    (lf % 8 < 4 ? p.footL : p.footR).dy = -2; p.root.dy = lf % 4 < 2 ? -1 : 0;
+    p.face.mouth = 'proud'; p.face.brow = -0.4;
+  } else if (beat === 'look') {
+    // over to the chart: look, the stars so far! a point, a little hop
+    b.x = STRIP.x + 14; b.face = 1; st.broom = 'lean';
+    p.armR.rot = 135; p.face.lookY = -1; p.face.eye = lf > 10 ? 'happy' : 'open'; p.face.mouth = 'excited';
+    if (lf >= 8 && lf < 14) hop(p, lf - 8, 6, 3);
+  } else if (beat === 'guitar') {
+    // the broom's a guitar: strum, strum, a head bob, notes flying
+    b.x = STRIP.x + 14; b.face = 1; st.broom = 'guitar';
+    p.armL.rot = 90; p.armR.rot = lf % 4 < 2 ? -45 : -90; p.head.dx = lf % 8 < 4 ? 0 : 1; p.root.dy = lf % 8 < 4 ? 0 : -1;
+    p.face.eye = 'happy'; p.face.mouth = lf % 8 < 4 ? 'excited' : 'o'; p.earL.rot = lf % 8 < 4 ? 20 : -20; p.earR.rot = -p.earL.rot;
+    (lf % 8 < 4 ? p.footL : p.footR).dy = -1;
+    st.hum = { period: 8, life: 20 };
+    if (lf >= 36) { p.armL.rot = 135; p.armR.rot = -135; st.broom = 'up'; st.upAt = 'paw'; p.face.mouth = 'excited'; }
+  } else if (beat === 'balance') {
+    // balancing the broom on its nose: wobble... wobble... whoops! caught it
+    b.x = STRIP.x + 14; b.face = 1; st.broom = 'nose';
+    const w = Math.round(Math.sin(lf * 0.45) * (lf < 28 ? 1 + lf / 14 : 0));
+    st.wob = w; b.x += -w; p.armL.rot = 90; p.armR.rot = -90; p.face.lookY = -1; p.face.mouth = 'o'; p.face.eye = 'wide';
+    (lf % 6 < 3 ? p.footL : p.footR).dy = -1;
+    if (lf >= 28 && lf < 34) { st.broom = 'falling'; st.fallK = lf - 28; p.face.mouth = 'o'; p.face.browUp = true; p.armR.rot = -135; }
+    else if (lf >= 34) { st.broom = 'sweep'; p.face.eye = 'happy'; p.face.mouth = 'excited'; p.face.blush = true; p.root.dy = lf % 4 < 2 ? -1 : 0; p.armR.rot = -45; p.armL.rot = 45; }
+  } else if (beat === 'ride') {
+    // the broom's a pony: gallop, gallop round the room
+    st.broom = 'ride';
+    const a = (lf / 44) * Math.PI * 2;
+    b.x = Math.round(STRIP.x + 14 - Math.cos(a) * 14); b.y = GEN_Y + Math.round(Math.sin(a) * 3);
+    b.face = Math.sin(a) >= 0 ? 1 : -1;
+    hop(p, lf % 6, 6, 3); p.armL.rot = 45; p.armR.rot = -45; p.earL.rot = -30; p.earR.rot = -30; p.face.eye = 'happy'; p.face.mouth = 'excited'; p.tail.rot = 30;
+  }
+  if (f < 10 && o.phase === 'work') { hop(p, f, 10, 3); p.face.eye = 'happy'; p.face.mouth = 'excited'; }
+  return st;
+};
+
+function genericQuiet(o, st) {
+  const { b } = st; const p = b.pose; const f = o.f; const pt = fr(o.phaseT ?? 1e9);
+  b.x = STRIP.x + 12; b.face = 1; st.broom = 'lean';
+  alive(p, f, o.seed, { wag: 0.25, tail: 12, still: true });
+  if (pt < 14) { p.armL.rot = 135; p.armR.rot = -135; p.body.stretch = 1; p.face.eye = 'closed'; p.face.mouth = 'o'; st.broom = 'up'; st.upAt = 'paw'; return st; }
+  sit(p); p.body.stretch += f % 36 < 18 ? 0 : 0.6;
+  p.face.eye = 'happy'; p.face.mouth = f % 30 < 15 ? 'o' : 'happy'; p.head.dx = f % 48 < 24 ? 0 : 1;
+  st.hum = { period: 24, life: 36 };
+  return st;
+}
+
+function genericFinish(o, st) {
+  const { b } = st; const p = b.pose; const f = fr(o.finishT);
+  alive(p, f, o.seed, { still: f > 26 });
+  b.x = STRIP.x + 6 * (STRIP.n - 1) + 3; b.face = 1;
+  if (f < 4) { (f % 2 ? p.footL : p.footR).dy = -1; st.broom = 'lean'; p.face.lookY = -1; }
+  else if (f < 12) {
+    // a big hop up, and the last star goes on: slap!
+    hop(p, f - 4, 8, 10); p.armR.rot = 180; p.face.eye = 'wide'; p.face.mouth = 'excited'; st.broom = 'lean';
+    if (f >= 8) { st.stars = STRIP.n; st.fx.slap = f - 8; }
+  } else { st.stars = STRIP.n; st.broom = 'up'; st.upAt = 'paw'; tada(p, f - 12, o.seed); st.sparkles = f - 12; }
+  return st;
+}
+
+GENERIC_SCENE.draw = function genericDraw(px, st, look, o) {
+  const { b } = st;
+  // the stars so far on the strip
+  for (let i = 0; i < STRIP.n; i += 1) put(px, i < st.stars ? art('gstar', STAR, { Y: '#fcc419', W: '#fff9db' }) : art('gstar0', STAR_EMPTY, { k: '#d8c8a8' }, { edges: false }), STRIP.x + 1 + i * 6, STRIP.y + 1);
+  if (st.broom === 'lean') put(px, art('broomup', BROOM_UP, BROOM_PAL), STRIP.x - 6, GEN_Y - 11);
+  drawBuddy(px, look.rig, b);
+  // riding: the broom between its legs, the bristles out behind
+  if (st.broom === 'ride') { const [x, y] = at(b, 12, 20, 'root'); put(px, art('broomflat', BROOM_FLAT, BROOM_PAL), b.face > 0 ? x - 8 : x - 3, y, b.face > 0); }
+  const [rx, ry] = paw(b, 'R');
+  if (st.broom === 'sweep') {
+    const a = art('broomsweep', BROOM_SWEEP, BROOM_PAL);
+    put(px, a, b.face > 0 ? rx - 1 + (st.swish || 0) : rx - a.w + 2 - (st.swish || 0), ry - 1, b.face < 0);
+  } else if (st.broom === 'shoulder') put(px, art('broomup', BROOM_UP, BROOM_PAL), rx - 2, ry - 9);
+  else if (st.broom === 'up') put(px, art('broomup', BROOM_UP, BROOM_PAL), rx - 2, ry - 10);
+  else if (st.broom === 'guitar') { const [x, y] = at(b, 12, 19, 'neck'); put(px, art('broomguitar', BROOM_GUITAR, BROOM_PAL), x - 6, y - 6); }
+  else if (st.broom === 'nose') { const [hx, hy] = at(b, 12, headTop(look.rig), 'head'); put(px, art('broomup', BROOM_UP, BROOM_PAL), hx - 2 + (st.wob || 0), hy - 11); }
+  else if (st.broom === 'falling') { const [hx, hy] = at(b, 12, headTop(look.rig), 'head'); const k = st.fallK; put(px, art('broomflat', BROOM_FLAT, BROOM_PAL), hx - 4 + k * 2, Math.round(hy - 8 + k * k * 0.5)); }
+  if (st.fx.dust != null) { const [x, y] = [b.x + b.face * 9, b.y - 1]; put(px, art('gpuff', ['.dd.', 'dDDd'], { d: '#e9e2d4', D: '#fffaf0' }), x - 2 + b.face * st.fx.dust, y - 1 - (st.fx.dust >> 1)); }
+  if (st.fx.slap != null && st.fx.slap < 4) { const x = STRIP.x + 1 + (STRIP.n - 1) * 6 + 2; for (const [dx, dy] of [[-4, -2], [4, -2], [-4, 4], [4, 4], [0, -4]]) px(x + dx, STRIP.y + 3 + dy, '#fff9db'); }
+  if (st.hum) notes(px, b, o.f, st.hum === true ? {} : st.hum);
+  if (st.sparkles != null) [[STRIP.x - 3, STRIP.y + 2], [STRIP.x + STRIP.n * 6 + 3, STRIP.y + 6], [b.x - 10, b.y - 12]].forEach(([x, y], i) => { const a = st.sparkles - i * 4; if (a >= 0) sparkle(px, x, y, Math.floor((a + i * 5) / 9) % 2 === 0); });
+};
+
+const SCENES = { bed: BED, teeth: TEETH, dressed: DRESSED, clothes: CLOTHES, floor: FLOOR, books: BOOKS, generic: GENERIC_SCENE };
 BED.background = (st) => (st.made ? 'done' : 'work');
 TEETH.background = () => 'work';
 
