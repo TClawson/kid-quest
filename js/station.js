@@ -6,10 +6,14 @@
 //   each chore's song length, check what a token is linked to, and start the station.
 // - The station screen (viewStation): the kids' buddies resting on a dark screen. The first tap
 //   of a token starts that chore and a work song (a placeholder: the kid's map song, with a soft
-//   chime over its last part); the buddy sways along and a bar shows the song left. The second tap,
-//   20 seconds or more later, checks the chore off as the kid's own "I did it" would, with
-//   by: 'token', and the buddy dances. A song that ends first leaves the buddy humming and
-//   waiting; nothing nags. Two kids can work at once; one song plays, the first started.
+//   chime over its last part); the buddy sways along inside a ring in the kid's colour that fills
+//   as the song's time runs (like the piano timer's). The second tap, 20 seconds or more later,
+//   checks the chore off as the kid's own "I did it" would, with by: 'token', and the buddy
+//   dances. When the song's time is up a chime plays, the ring stays full and glows softly, and
+//   the music keeps going (the buddy still working) until the second tap; 10 minutes past it
+//   (OVER_MS) with no tap the music stops and the buddy hums and waits. Nothing nags. Two kids
+//   can work at once; one song plays (songLead: the first started that still has time, else the
+//   first started that isn't quiet yet).
 //   Leaving takes the parent PIN (app.js 'station-exit'). The station opens no other screen.
 //
 // Every tap comes in through onTap(serial), so a WiFi reader can feed the same screen later.
@@ -21,7 +25,7 @@ import { state, ui, save, render, today, esc, kidById, taskById, liveKey, dresse
 import { applyTaskChange, entryFor, tasksForDay } from './logic.js';
 import { sounds, confetti } from './fx.js';
 import { liveHtml, live, partyAll } from './live.js';
-import { startMusic, stopMusic, musicContext } from './music.js';
+import { startMusic, stopMusic, musicContext, isMusicPlaying } from './music.js';
 import { nfcSupported, nfcState, nfcPermission, startNfc, startNfcIfAllowed, stopNfc, onNfcChange } from './nfc.js';
 import {
   SONG_MINUTES, defaultSong, linkable, findToken, tokensFor, linkToken, unlinkToken, setSong,
@@ -36,7 +40,7 @@ const S = {
   // the station screen
   day: '',
   playing: new Map(), // kidId -> { serial, task, startedAt, song }
-  ended: new Set(),   // kidIds whose song has ended (humming)
+  phases: new Map(),  // kidId -> the phase last drawn ('playing' | 'over' | 'quiet'): the end chime and redraws
   reads: new Map(),   // serial -> last reading (the five-second rule)
   party: null,        // { kidId, task, until, flourish, pending }
   msg: null,          // { kidId, text, until }
@@ -194,7 +198,7 @@ export function openStation() {
   S.linkWant = null; S.last = null;
   S.day = today();
   S.playing = inPlayFrom(state.kids, recordsOf, todayIds);
-  S.ended = new Set();
+  S.phases = new Map();
   S.reads = new Map();
   S.party = null; S.msg = null;
   // the parent's tap lets sound play later, when a token (not a tap) starts a song
@@ -229,7 +233,9 @@ export function stationState() {
   return {
     open: ui?.view === 'station',
     playing: [...S.playing].map(([kidId, p]) => ({ kidId, ...p })),
-    ended: [...S.ended],
+    phases: Object.fromEntries(S.phases),
+    lead: songLead(S.playing, Date.now()),
+    music: isMusicPlaying(),
     party: S.party && { ...S.party },
     msg: S.msg?.text || '',
     wake: Boolean(S.wake),
@@ -279,7 +285,7 @@ export function onTap(serial, now = Date.now()) {
     applyTaskChange(state, kid.id, t, taskId, r.save);
     save();
     S.playing.set(kid.id, { serial, task: taskId, startedAt: now, song: found.link.song || defaultSong(task) });
-    S.ended.delete(kid.id);
+    S.phases.set(kid.id, 'playing');
     if (S.party?.kidId === kid.id) S.party = null;
     live(liveKey(kid)).surprise();
     sounds.catch();
@@ -291,7 +297,7 @@ export function onTap(serial, now = Date.now()) {
     const p = S.playing.get(kid.id);
     const flourish = Boolean(p) && songProgress(p, now).left > 0;
     S.playing.delete(kid.id);
-    S.ended.delete(kid.id);
+    S.phases.delete(kid.id);
     S.party = { kidId: kid.id, task: taskId, until: now + PARTY_MS, flourish, pending: r.save.status === 'pending' };
     S.msg = null;
     partyAll([liveKey(kid)], PARTY_MS);
@@ -312,13 +318,13 @@ function newDay() {
   if (S.day === today()) return false;
   S.day = today();
   S.playing = new Map();
-  S.ended = new Set();
+  S.phases = new Map();
   S.party = null;
   syncSong(Date.now());
   return true;
 }
 
-/** The song: the chore in play started first, while its song lasts; a soft chime over its last part. */
+/** The music: songLead's kid's (on past the song's time, until the cap); a soft chime over the song's last part. */
 function syncSong(now) {
   if (ui.view !== 'station') return;
   const lead = songLead(S.playing, now);
@@ -338,17 +344,18 @@ function tick() {
   // a chore checked off elsewhere (a parent's tick on another phone) is no longer in play
   for (const [kidId, p] of S.playing) {
     const kid = kidById(kidId);
-    if (!kid || recordsOf(kid)[p.task]?.status) { S.playing.delete(kidId); S.ended.delete(kidId); redraw = true; }
+    if (!kid || recordsOf(kid)[p.task]?.status) { S.playing.delete(kidId); S.phases.delete(kidId); redraw = true; }
   }
   for (const [kidId, p] of S.playing) {
     const g = songProgress(p, now);
-    const bar = document.querySelector(`[data-station-bar="${kidId}"]`);
-    if (bar) bar.style.width = `${Math.round((1 - g.part) * 100)}%`;
-    if (g.left <= 0 && !S.ended.has(kidId)) {
-      S.ended.add(kidId);
-      sounds.chime();
-      redraw = true;
-    }
+    const ring = document.querySelector(`[data-station-ring="${kidId}"]`);
+    if (ring) { ring.style.setProperty('--p', g.part.toFixed(3)); ring.setAttribute('aria-label', ringLabel(g)); }
+    const was = S.phases.get(kidId);
+    if (g.phase === was) continue;
+    S.phases.set(kidId, g.phase);
+    // the end chime, once, when the song's time is up (not for a chore found already past it when the station opens)
+    if (g.phase !== 'playing' && (was === 'playing' || (!was && g.phase === 'over'))) sounds.chime();
+    redraw = true;
   }
   if (S.party && now >= S.party.until) { S.party = null; redraw = true; }
   if (S.msg && now >= S.msg.until) { S.msg = null; redraw = true; }
@@ -367,6 +374,9 @@ const REST = { valence: 0.45, arousal: 0.2, sleep: 0.25 };
 const WORK = { valence: 0.65, arousal: 0.45, dance: 0.35 };
 const HUM = { valence: 0.5, arousal: 0.25, sing: 0.6, notes: true };
 
+const ringLabel = (g) => (g.phase === 'playing' ? `${Math.ceil(g.left)} seconds of song left` : 'The song\'s time is up');
+const SUB = { over: '♪ Tap again when it\'s done', quiet: '♪ Humming… tap again when it\'s done' };
+
 /** The station screen. */
 export function viewStation() {
   const now = Date.now();
@@ -384,13 +394,15 @@ export function viewStation() {
   }
   for (const { kid, p } of working) {
     const g = songProgress(p, now);
-    const humming = S.ended.has(kid.id) || g.left <= 0;
-    big.push(`<div class="bs-big bs-work ${humming ? 'humming' : ''} ${lead === kid.id ? 'lead' : ''}" data-station-working="${kid.id}" style="--kid:${kid.color}">
-        ${liveHtml(liveKey(kid), dressed(kid), { feel: humming ? HUM : WORK, label: `${kid.name}'s buddy, working along` })}
+    const quiet = g.phase === 'quiet';
+    big.push(`<div class="bs-big bs-work ${quiet ? 'humming' : g.phase === 'over' ? 'over' : ''} ${lead === kid.id ? 'lead' : ''}" data-station-working="${kid.id}" style="--kid:${kid.color}">
+        <div class="bs-orbit">
+          <div class="bs-ring" role="img" aria-label="${ringLabel(g)}" data-station-ring="${kid.id}" style="--p:${g.part.toFixed(3)}"><div class="bs-ring-inner"></div></div>
+          ${liveHtml(liveKey(kid), dressed(kid), { feel: quiet ? HUM : WORK, label: `${kid.name}'s buddy, ${quiet ? 'humming' : 'working along'}` })}
+        </div>
         <b class="bs-name">${esc(kid.name)}</b>
         <p class="bs-chore">${esc(taskName(kid, p.task))}</p>
-        <div class="bs-bar" role="img" aria-label="${humming ? 'Song over' : `${Math.ceil(g.left)} seconds of song left`}"><i data-station-bar="${kid.id}" style="width:${Math.round((1 - g.part) * 100)}%"></i></div>
-        <small class="bs-sub">${humming ? '♪ Humming… tap again when it\'s done' : lead === kid.id ? '♪' : '♪ (next song)'}</small>
+        <small class="bs-sub">${SUB[g.phase] || (lead === kid.id ? '♪' : '♪ (next song)')}</small>
       </div>`);
   }
   const resting = restingKids();
