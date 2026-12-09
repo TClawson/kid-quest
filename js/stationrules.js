@@ -254,3 +254,72 @@ export function tokenNote(record) {
   const took = record.took != null ? ` · took ${tookText(record.took)}` : '';
   return `Done with a token${took}${record.by === 'parent' ? ' · approved' : ''}`;
 }
+
+// ---------- a token tapped outside the station (tokens on any screen) ----------
+//
+// With "Tokens work on any screen" on (this device's switch on the Buddy station card), a token
+// tapped anywhere in the game is heard. A tap that starts or finishes a chore opens the station
+// as a visit: the parent PIN isn't needed to close it, and it goes back to the screen the game
+// was on. Anything else is a short note (a toast), or nothing at all on screens where the
+// microphone or a practice timer runs.
+
+/** Screens a token may jump away from: nothing is lost there, and the game can come back to them as they were. */
+export const TAP_JUMP = ['home', 'kid', 'wardrobe'];
+/**
+ * Screens that ignore tokens without a word: the piano timer, the listening screen and the piano
+ * watch (the microphone or a practice timer is running), and the NFC test page (its own reader).
+ */
+export const TAP_QUIET = ['timer', 'listen', 'watch', 'nfc'];
+
+/**
+ * What a screen does with a token: 'station' (the station takes it as always), 'quiet' (ignored
+ * silently), 'parent' (Parents is open: a note to close it first), 'screen' (something is in
+ * progress that a jump would lose: a game, a recording, a song being made, an open dialog such
+ * as the PIN pad, setup; a note to finish it first) or 'jump'. Any screen not known here counts
+ * as 'screen'. overlay: a dialog or a full-screen game is open over the screen.
+ */
+export function tapScreen({ view, overlay = false }) {
+  if (view === 'station') return 'station';
+  if (TAP_QUIET.includes(view)) return 'quiet';
+  if (view === 'parent') return 'parent';
+  if (overlay || !TAP_JUMP.includes(view)) return 'screen';
+  return 'jump';
+}
+
+/**
+ * What a token tapped outside the station does. fresh: freshTap's answer; screen: tapScreen's;
+ * behind: this device is still waiting for the family's latest copy; tap: decideTap's answer for
+ * the token (with the kid's chore in play rebuilt from today's records). Returns:
+ * - { kind: 'ignore' }: nothing at all (a token resting on the phone, a quiet screen).
+ * - { kind: 'toast', reason }: a short note and no jump. reason is 'screen' | 'parent' | 'behind'
+ *   | 'unlinked', or decideTap's wave reason ('done' | 'not-today' | 'soon' | 'busy').
+ * - { kind: 'jump' }: open the station as a visit and let it take the tap (a start or a finish).
+ */
+export function outsideTap({ fresh, screen, behind, tap }) {
+  if (!fresh || screen === 'quiet' || screen === 'station') return { kind: 'ignore' };
+  if (screen !== 'jump') return { kind: 'toast', reason: screen };
+  if (behind) return { kind: 'toast', reason: 'behind' };
+  if (tap.kind === 'start' || tap.kind === 'finish') return { kind: 'jump' };
+  if (tap.kind === 'unlinked') return { kind: 'toast', reason: 'unlinked' };
+  if (tap.kind === 'wave') return { kind: 'toast', reason: tap.reason };
+  return { kind: 'ignore' };
+}
+
+/**
+ * Whether a visit to the station is over and the game goes back by itself: no party card, no
+ * chore in play (any kid's) and no note still showing. playing: the number of chores in play.
+ */
+export function visitOver({ party, playing, msg }) {
+  return !party && !playing && !msg;
+}
+
+/**
+ * The screen a visit goes back to: the one the game was on (back: { view, kidId }), or home when
+ * that can't be shown again (a kid's screen whose kid is gone, or a screen a token never jumps
+ * from). kidThere: whether back.kidId is still one of the kids.
+ */
+export function backView(back, kidThere) {
+  if (!back || !TAP_JUMP.includes(back.view)) return 'home';
+  if (back.view !== 'home' && !kidThere) return 'home';
+  return back.view;
+}
