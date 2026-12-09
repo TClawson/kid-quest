@@ -2,7 +2,7 @@
 // each scene in the station's ring on a phone (412 x 860), for the puppy and the fox, at a few
 // moments of the work, the over and quiet phases and the finish; and the cost of a frame in the
 // browser. Fails on any console error.
-// Run: node test/smoke/station-scenes-preview.mjs <outDir>
+// Run: node test/smoke/station-scenes-preview.mjs <outDir> [role,role]
 // (needs `ln -s /opt/node-tools/node_modules node_modules` when node_modules is missing)
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -28,7 +28,8 @@ const shots = [
   ['quiet', { phase: 'quiet', t: 700000, phaseT: 4000 }],
   ['finish', { phase: 'finish', t: 30000, finishT: 3000 }],
 ];
-for (const scene of ['bed', 'teeth', 'dressed']) {
+const only = process.argv[3] ? process.argv[3].split(',') : null;
+for (const scene of only || ['bed', 'teeth', 'dressed', 'clothes', 'floor', 'books', 'shower', 'vacuum', 'dust', 'generic']) {
   for (const [name, o] of shots) {
     await page.evaluate((s) => window.__scenes.set(s), { scene, play: false, ...o });
     await page.screenshot({ path: `${out}/${scene}-${name}.png`, fullPage: true });

@@ -997,7 +997,7 @@ const MESS = [
   [3, 172, 114, 'ball'], [3, 128, 52, 'sock'], [3, 60, 122, 'book'], [3, 166, 124, 'car'], [3, 40, 160, 'paper'], [3, 152, 116, 'crayons'], [3, 216, 106, 'sock2'], [3, 14, 102, 'toybox'], [3, 30, 136, 'heap2'],
   [3, 186, 58, 'book2'], [3, 106, 66, 'paper3'], [3, 188, 70, 'dino'], [3, 64, 92, 'blocks2'], [3, 116, 156, 'sock3'], [3, 222, 92, 'shirt2'],
 ];
-const MESS_ART = {
+export const MESS_ART = {
   shirt: [['.yy.yy.', 'yyYYYyy', 'yYYYYYy', '.yYYYy.', '.yyyyy.', '.yyyyy.'], { y: '#e8823a', Y: '#ffb070' }],
   shirt2: [['.gg.gg.', 'ggGGGgg', '.gGwGg.', '.gGGGg.', '..ggg..'], { g: '#7a4ab0', G: '#a07ee0', w: '#ffd23f' }],
   sock: [['.ww.', '.wr.', '.ww.', 'wwww', 'rww.'], { w: '#fffaf0', r: '#e0546a' }],

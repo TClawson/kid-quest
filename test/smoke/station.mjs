@@ -16,14 +16,16 @@
 //    about 40% and once its time is up (ring-40.png, ring-over.png). Leaving takes the PIN (Cancel
 //    keeps the station). The parents' Today view says "Done with a token" and how long it took,
 //    and "Started" for a chore in play. The day changing drops a chore in play.
-//    Chore scenes (js/stationscenes.js): Ava's bed and teeth are linked to the house ('bed',
-//    'teeth'), Ben's toys is not. Ava's ring shows the buddy making the bed in its room (a 64 x 64
-//    canvas, not blank, centred in the ring at 4 CSS px an art pixel alone and 3 with Ben working
-//    too) and no swaying buddy; the picture moves on with the clock; over and quiet still get their
-//    classes; her second tap shows the scene's finish beat in a full ring in the party card. Ben's
-//    toys keeps the swaying buddy and the cheering party buddy.
+//    Chore scenes (js/stationscenes.js): every chore in play shows one, never a swaying buddy.
+//    Ava's bed and teeth are linked to the house ('bed', 'teeth'), Ben's toys is not. Ava's ring
+//    shows the buddy making the bed in its room (a 64 x 64 canvas, not blank, centred in the ring
+//    at 4 CSS px an art pixel alone and 3 with Ben working too); the picture moves on with the
+//    clock; over and quiet still get their classes; her second tap shows the scene's finish beat in
+//    a full ring in the party card. Ben's toys (no house link) shows the general helper scene
+//    (role 'generic') in his ring, and its finish beat in his party card.
 // 3. The same scenes on a 412 x 860 phone at device scale 2.625 (the family's likely phone):
-//    scene-work.png, scene-two.png, scene-over.png, scene-quiet.png, scene-finish.png.
+//    scene-work.png, scene-two.png, scene-over.png, scene-quiet.png, scene-finish.png; then Ben's
+//    books away (house 'books', one of the newer scenes): scene-books.png.
 // Screenshots go to SHOTS_DIR (or previews/station).
 // Run: node test/smoke/station.mjs
 import { chromium } from 'playwright';
@@ -283,9 +285,13 @@ try {
   await tap(B);
   await page.waitForSelector('[data-station-working="kid_ben"]');
   assert.equal(await page.locator('.bs-big').count(), 2);
-  // Ben's toys has no house link: his buddy sways in his ring as before
-  assert.equal(await page.locator('[data-station-working="kid_ben"] .bs-ring[role="img"] + canvas.live-buddy').count(), 1, 'Ben\'s buddy sits in its ring');
-  assert.equal(await page.locator('[data-station-working="kid_ben"] canvas.bs-scene').count(), 0);
+  // Ben's toys has no house link: the general helper scene in his ring, no swaying buddy
+  const benScene = '[data-station-working="kid_ben"] canvas.bs-scene';
+  assert.equal(await page.locator('[data-station-working="kid_ben"] .bs-ring[role="img"] + canvas.bs-scene[data-role="generic"]').count(), 1, 'Ben\'s helper scene sits in its ring');
+  assert.equal(await page.locator('.bs-stage canvas.live-buddy').count(), 0, 'no swaying buddy on the stage');
+  assert.equal(await page.locator(benScene).getAttribute('aria-label'), 'Ben\'s buddy, doing the chore');
+  assert.ok((await scenePic(page, benScene)).colours >= 24, 'the helper scene is drawn');
+  assert.equal(await sceneFit(page, '[data-station-working="kid_ben"]'), 3);
   assert.equal(await sceneFit(page, '[data-station-working="kid_ava"]'), 3, 'two kids: 3 CSS px an art pixel');
   assert.equal(await page.locator('.bs-big.lead').getAttribute('data-station-working'), 'kid_ava');
   assert.equal((await station(page)).lead, 'kid_ava');
@@ -326,9 +332,12 @@ try {
   assert.equal(toys.by, 'token');
   assert.equal((await station(page)).party.flourish, true);
   assert.match(await page.locator('[data-station-party]').innerText(), /a parent will check it/);
-  // no scene for Ben's toys: the cheering buddy
-  assert.equal(await page.locator('[data-station-party="kid_ben"] > canvas.live-buddy').count(), 1, 'Ben\'s buddy cheers');
-  assert.equal(await page.locator('[data-station-party="kid_ben"] canvas.bs-scene').count(), 0);
+  // Ben's toys: the helper scene's finish beat in a full ring, no cheering buddy
+  const benFin = '[data-station-party="kid_ben"] canvas.bs-scene[data-mode="finish"][data-role="generic"]';
+  assert.equal(await page.locator(benFin).count(), 1, 'the helper\'s finish in the party card');
+  assert.equal(await page.locator('[data-station-party="kid_ben"] canvas.live-buddy').count(), 0, 'no cheering buddy');
+  assert.equal(await page.locator(benFin).getAttribute('aria-label'), 'Ben\'s buddy, all done!');
+  assert.ok((await scenePic(page, benFin)).colours >= 24, 'the helper\'s finish is drawn');
   await wait(5500);
   await page.waitForSelector('[data-station-party]', { state: 'detached' });
 
@@ -459,7 +468,8 @@ try {
   {
     const s3 = structuredClone(s);
     s3.kids[0].tokens = { [A]: { task: 't_bed', song: 60 }, [D]: { task: 't_teeth', song: 120 } };
-    s3.kids[1].tokens = { [B]: { task: 't_toys', song: 60 } };
+    s3.kids[1].tasks.push(task('t_books', 'Books away', '📚', { house: 'books' }));
+    s3.kids[1].tokens = { [B]: { task: 't_toys', song: 60 }, [C]: { task: 't_books', song: 120 } };
     const ctx3 = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 2.625 });
     await ctx3.addInitScript(fakeNfc);
     const pg = await open(ctx3, s3);
@@ -474,9 +484,9 @@ try {
     await wait3(25_000);
     assert.equal(await sceneFit(pg, '[data-station-working="kid_ava"]'), 4);
     await shot('scene-work');
-    // Ben's toys too (no scene): both rings on the screen
+    // Ben's toys too (the helper scene): both rings on the screen
     await tap3(B);
-    await pg.waitForSelector('[data-station-working="kid_ben"] canvas.live-buddy');
+    await pg.waitForSelector('[data-station-working="kid_ben"] canvas.bs-scene[data-role="generic"]');
     await wait3(2000);
     assert.equal(await sceneFit(pg, '[data-station-working="kid_ava"]'), 3);
     for (const k of ['kid_ava', 'kid_ben']) {
@@ -504,6 +514,18 @@ try {
     await pg.waitForSelector('[data-station-party="kid_ava"] canvas.bs-scene[data-mode="finish"]');
     await wait3(4200);
     await shot('scene-finish');
+    await wait3(1500);
+    await pg.waitForSelector('[data-station-party]', { state: 'detached' });
+    // Ben's books away (a newer scene): the buddy shelving books in his ring
+    await wait3(6000);
+    await tap3(C);
+    const books = '[data-station-working="kid_ben"] canvas.bs-scene[data-role="books"]';
+    await pg.waitForSelector(books);
+    assert.equal(await pg.locator(books).getAttribute('aria-label'), 'Ben\'s buddy, putting books away');
+    assert.ok((await scenePic(pg, books)).colours >= 24, 'the books scene is drawn');
+    assert.equal(await sceneFit(pg, '[data-station-working="kid_ben"]'), 4);
+    await wait3(30_000);
+    await shot('scene-books');
     await ctx3.close();
   }
 } finally {

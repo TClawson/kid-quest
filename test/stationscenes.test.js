@@ -6,31 +6,36 @@ import assert from 'node:assert/strict';
 
 globalThis.ImageData ??= class { constructor(data, w, h) { this.data = data; this.width = w; this.height = h; } };
 
-const { SCENE, sceneRoles, sceneFor, sceneCycle, PHASES, paintScene, drawScene, sceneWindow } = await import('../js/stationscenes.js');
+const { SCENE, sceneRoles, sceneFor, sceneCycle, PHASES, GENERIC, paintScene, drawScene, sceneWindow } = await import('../js/stationscenes.js');
 const { SPECIES } = await import('../js/items.js');
 const { ROOM } = await import('../js/houseart.js');
+const { HOUSE_CHORES } = await import('../js/houserules.js');
+const { SET_CHORES } = await import('../js/choresets.js');
 
 const kidOf = (species, extra = {}) => ({ id: 'k1', color: '#4dabf7', owned: [], home: {}, buddy: { species, outfit: {} }, ...extra });
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const species = SPECIES.map((s) => s.id);
+const ALL = [...sceneRoles, GENERIC];
+const SCENE_IDS = [...new Set(ALL.map(sceneFor))];
 
 test('the scene is a square of 64 art pixels, inside the room', () => {
   assert.deepEqual(SCENE, { w: 64, h: 64 });
-  for (const role of sceneRoles) {
+  for (const role of ALL) {
     const w = sceneWindow({ role, kid: kidOf('fox') });
     assert.equal(w.w, SCENE.w); assert.equal(w.h, SCENE.h);
     assert.ok(w.x >= 0 && w.y >= 0 && w.x + w.w <= ROOM.W && w.y + w.h <= ROOM.H, `${role}: the window ${JSON.stringify(w)} is inside the room`);
   }
 });
 
-test('the chore roles map to the three scenes; the rest have none yet', () => {
-  assert.deepEqual([...sceneRoles].sort(), ['bed', 'dressed', 'pajamas', 'teeth', 'teeth-night']);
+test('the chore roles map to their scenes; the rest have none', () => {
+  assert.deepEqual([...sceneRoles].sort(), ['bed', 'books', 'clothes', 'dressed', 'dust', 'floor', 'pajamas', 'shower', 'teeth', 'teeth-night', 'vacuum']);
   assert.equal(sceneFor('bed'), 'bed');
   assert.equal(sceneFor('teeth'), 'teeth');
   assert.equal(sceneFor('teeth-night'), 'teeth');
   assert.equal(sceneFor('dressed'), 'dressed');
   assert.equal(sceneFor('pajamas'), 'dressed');
-  for (const role of ['floor', 'clothes', 'toys', 'books', '', undefined, null, 'constructor', '__proto__']) {
+  for (const role of ['clothes', 'floor', 'books', 'shower', 'vacuum', 'dust']) assert.equal(sceneFor(role), role);
+  for (const role of ['toys', 'laundry', 'chore-of-the-week', '', undefined, null, 'constructor', '__proto__']) {
     assert.equal(sceneFor(role), null, String(role));
     assert.equal(paintScene({ role, kid: kidOf('fox'), t: 0 }), null);
     assert.equal(sceneWindow({ role }), null);
@@ -38,15 +43,15 @@ test('the chore roles map to the three scenes; the rest have none yet', () => {
 });
 
 test('a cycle of work beats lasts 20 to 30 seconds', () => {
-  for (const role of sceneRoles) {
+  for (const role of ALL) {
     const s = sceneCycle(role) / 12;
     assert.ok(s >= 20 && s <= 30, `${role}: ${s} s`);
   }
-  assert.equal(sceneCycle('floor'), 0);
+  assert.equal(sceneCycle('laundry'), 0);
 });
 
 test('every role, phase and species draws a whole, opaque frame', () => {
-  for (const role of sceneRoles) {
+  for (const role of ALL) {
     for (const sp of species) {
       const kid = kidOf(sp);
       for (const phase of PHASES) {
@@ -66,7 +71,7 @@ test('a frame is a pure function of its inputs: no clock, no Math.random', () =>
   Date.now = () => { throw new Error('Date.now'); };
   performance.now = () => { throw new Error('performance.now'); };
   try {
-    for (const role of ['bed', 'teeth', 'dressed']) {
+    for (const role of SCENE_IDS) {
       for (const phase of PHASES) {
         const o = { kid: kidOf('puppy'), role, t: 12345, part: 0.4, phase, finishT: 1800, phaseT: 400, seed: 7 };
         assert.ok(same(paintScene(o), paintScene({ ...o })), `${role} ${phase} repeats exactly`);
@@ -78,7 +83,7 @@ test('a frame is a pure function of its inputs: no clock, no Math.random', () =>
 });
 
 test('the seed changes which silly beat comes when, not whether the frame draws', () => {
-  for (const role of ['bed', 'teeth', 'dressed']) {
+  for (const role of SCENE_IDS) {
     let differ = 0;
     for (let t = 0; t < 120000; t += 2500) {
       const o = { kid: kidOf('fox'), role, t, part: 0.5, phase: 'work' };
@@ -107,7 +112,7 @@ test('a buddy in its outfit draws; gear, instruments and the wand stay at home',
 });
 
 test('odd inputs still draw: no kid, progress past the end, an unknown phase, no times', () => {
-  for (const role of sceneRoles) {
+  for (const role of ALL) {
     for (const o of [{}, { part: 7, phase: 'nope' }, { t: -50, part: -1 }, { phase: 'finish' }, { phase: 'quiet' }, { t: NaN, part: NaN, seed: 'x' }]) {
       assert.equal(paintScene({ role, ...o }).length, SCENE.w * SCENE.h * 4, `${role} ${JSON.stringify(o)}`);
     }
@@ -122,6 +127,35 @@ test('drawScene puts the frame on a canvas at one art pixel per canvas pixel', (
   assert.equal(put.length, 2);
   assert.equal(put[0][0], put[1][0], 'the image is made once and reused');
   assert.deepEqual([put[0][0].width, put[0][0].height, put[0][1], put[0][2]], [64, 64, 0, 0]);
-  assert.equal(drawScene(ctx, { role: 'floor', kid: kidOf('fox') }), false);
+  assert.equal(drawScene(ctx, { role: 'laundry', kid: kidOf('fox') }), false);
   assert.equal(put.length, 2);
+});
+
+test('every house chore, and the house link of every chore in a set, has a scene', () => {
+  for (const c of HOUSE_CHORES) assert.notEqual(sceneFor(c.id), null, c.id);
+  for (const c of Object.values(SET_CHORES)) if (c.house) assert.notEqual(sceneFor(c.house), null, c.key);
+});
+
+test('the mess shrinks with the song but its last bit waits for the finish', () => {
+  // the frame at the very end of the song differs from the finish's held pose, where it is all done
+  for (const role of ['clothes', 'floor', 'books', 'shower', 'vacuum', 'dust']) {
+    const kid = kidOf('fox');
+    const early = paintScene({ kid, role, t: 9000, part: 0, phase: 'work' });
+    const late = paintScene({ kid, role, t: 9000, part: 1, phase: 'work' });
+    const done = paintScene({ kid, role, t: 9000, part: 1, phase: 'finish', finishT: 3500 });
+    assert.ok(!same(early, late), `${role}: progress shows`);
+    assert.ok(!same(late, done), `${role}: not finished before the finish`);
+  }
+});
+
+test('the generic helper scene is there when asked for, and never picked by itself', () => {
+  assert.equal(GENERIC, 'generic');
+  assert.equal(sceneFor(GENERIC), 'generic');
+  assert.ok(!sceneRoles.includes(GENERIC), 'not one of the house roles');
+  assert.equal(sceneFor('feed-the-cat'), null);
+  assert.equal(paintScene({ role: 'feed-the-cat', kid: kidOf('fox'), t: 0 }), null);
+  const kid = kidOf('fox');
+  const late = paintScene({ kid, role: GENERIC, t: 5000, part: 1, phase: 'work' });
+  const done = paintScene({ kid, role: GENERIC, t: 5000, part: 1, phase: 'finish', finishT: 3500 });
+  assert.ok(!same(late, done), 'the last star waits for the finish');
 });
