@@ -1,11 +1,12 @@
 // The buddy station's tap rules (js/stationrules.js): one test for each row of the tap table in
-// the build plan, the five-second rule, the 20-second minimum, token links, and the write plan
-// (one tap sends only that chore's record; one link sends only that token's field).
+// the build plan, the five-second rule, the 20-second minimum, token links, the song's phases
+// (playing, over with the music still going, quiet after the cap) and which kid's music plays,
+// and the write plan (one tap sends only that chore's record; one link sends only that token's field).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  REPEAT_MS, MIN_MS, defaultSong, linkable, findToken, tokensFor, linkToken, unlinkToken, setSong,
-  freshTap, inPlayFrom, decideTap, finishRecord, songProgress, songLead, endPart, tookText, tokenNote,
+  REPEAT_MS, MIN_MS, OVER_MS, defaultSong, linkable, findToken, tokensFor, linkToken, unlinkToken, setSong,
+  freshTap, inPlayFrom, decideTap, finishRecord, songProgress, songPhase, songLead, endPart, tookText, tokenNote,
 } from '../js/stationrules.js';
 import { emptyState, applyTaskChange } from '../js/logic.js';
 import { splitState, diffDocs, planWrites, migrate } from '../js/store.js';
@@ -132,15 +133,65 @@ test('chores in play are rebuilt from today\'s records: linked, on today\'s list
   assert.deepEqual(out.get('a'), { serial: 's1', task: 't_bed', startedAt: T0, song: 60 });
 });
 
-test('two kids at once: the song that started first plays; when it ends the other\'s carries on', () => {
+test('two kids at once: the song that started first plays; when its time is up the other\'s carries on', () => {
   const playing = new Map([
     ['b', { task: 't_bed', startedAt: T0 + 10_000, song: 120 }],
     ['a', { task: 't_bed', startedAt: T0, song: 60 }],
   ]);
   assert.equal(songLead(playing, T0 + 30_000), 'a');
-  assert.equal(songLead(playing, T0 + 61_000), 'b');
-  assert.equal(songLead(playing, T0 + 131_000), null);
+  assert.equal(songLead(playing, T0 + 61_000), 'b', 'a chore with time left goes before one past its time');
+  // both past their time: the one started first keeps its music on, until the cap
+  assert.equal(songLead(playing, T0 + 131_000), 'a');
+  assert.equal(songLead(playing, T0 + 60_000 + OVER_MS - 1), 'a');
+  assert.equal(songLead(playing, T0 + 60_000 + OVER_MS), 'b', 'a quiet chore plays nothing');
+  assert.equal(songLead(playing, T0 + 130_000 + OVER_MS - 1), 'b');
+  assert.equal(songLead(playing, T0 + 130_000 + OVER_MS), null, 'everything quiet: no music');
   assert.equal(songLead(new Map(), T0), null);
+});
+
+test('one kid: the music keeps going after the song\'s time is up, until the cap', () => {
+  const playing = new Map([['a', { task: 't_bed', startedAt: T0, song: 60 }]]);
+  assert.equal(songLead(playing, T0), 'a');
+  assert.equal(songLead(playing, T0 + 60_000), 'a');
+  assert.equal(songLead(playing, T0 + 5 * 60_000), 'a');
+  assert.equal(songLead(playing, T0 + 60_000 + OVER_MS), null);
+  assert.equal(OVER_MS, 10 * 60_000);
+});
+
+test('a later start whose time is up waits behind an earlier one still past its time, but not behind a quiet one', () => {
+  // c started last and is still playing: it leads over both
+  const playing = new Map([
+    ['a', { startedAt: T0, song: 60 }],
+    ['b', { startedAt: T0 + 30_000, song: 60 }],
+    ['c', { startedAt: T0 + 80_000, song: 120 }],
+  ]);
+  assert.equal(songLead(playing, T0 + 100_000), 'c');
+  assert.equal(songLead(playing, T0 + 200_000), 'a');
+  assert.equal(songLead(playing, T0 + 60_000 + OVER_MS), 'b');
+});
+
+test('the phases: playing while the song\'s time lasts, over until the cap, quiet after', () => {
+  const p = { startedAt: T0, song: 60 };
+  assert.equal(songPhase(p, T0), 'playing');
+  assert.equal(songPhase(p, T0 + 59_999), 'playing');
+  assert.equal(songPhase(p, T0 + 60_000), 'over');
+  assert.equal(songPhase(p, T0 + 60_000 + OVER_MS - 1), 'over');
+  assert.equal(songPhase(p, T0 + 60_000 + OVER_MS), 'quiet');
+  assert.equal(songPhase(p, T0 + 3 * 3600_000), 'quiet');
+  // songProgress carries the phase; the ring stays full and the soft end chime stops once the time is up
+  assert.deepEqual(songProgress(p, T0 + 30_000), { left: 30, part: 0.5, ending: false, phase: 'playing' });
+  assert.deepEqual(songProgress(p, T0 + 90_000), { left: 0, part: 1, ending: false, phase: 'over' });
+  assert.deepEqual(songProgress(p, T0 + 60_000 + OVER_MS), { left: 0, part: 1, ending: false, phase: 'quiet' });
+  // no song length saved: 2 minutes, as before
+  assert.equal(songPhase({ startedAt: T0 }, T0 + 119_000), 'playing');
+  assert.equal(songPhase({ startedAt: T0 }, T0 + 120_000), 'over');
+});
+
+test('a second tap checks off in every phase', () => {
+  const playing = { serial: 's1', task: 't_bed', startedAt: T0, song: 60 };
+  for (const now of [T0 + 30_000, T0 + 90_000, T0 + 60_000 + OVER_MS + 1]) {
+    assert.equal(tap({ playing, now }).kind, 'finish', songPhase(playing, now));
+  }
 });
 
 test('the song\'s last part, and how long a chore took', () => {

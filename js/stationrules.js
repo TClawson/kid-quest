@@ -12,11 +12,19 @@
 // that one chore's record for the day (no status, so every screen still shows it as not done).
 // The second, at least MIN_MS later, checks it off as the kid's own "I did it" would, with
 // by: 'token': waiting for a parent when the chore is one a parent checks, else done.
+//
+// A chore in play goes through three phases (songPhase): 'playing' while its song time lasts,
+// 'over' once that time is up (a chime marks it; the music keeps going so the kid keeps working),
+// and 'quiet' once it has been in play OVER_MS past its song time with no second tap (the music
+// stops and the buddy hums, so a forgotten chore doesn't play music all morning). A second tap
+// checks it off in any phase.
 
 /** A reading is a new tap only when that tag hasn't been read for this long (a token resting on the phone never counts). */
 export const REPEAT_MS = 5000;
 /** The second tap counts only this long after the first. */
 export const MIN_MS = 20000;
+/** How long the music keeps going after a chore's song time is up, with no second tap. */
+export const OVER_MS = 10 * 60 * 1000;
 /** Song lengths a parent can pick, in minutes. */
 export const SONG_MINUTES = [1, 2, 3, 4, 5];
 
@@ -158,12 +166,26 @@ export function finishRecord(task, now, startedAt) {
   return out;
 }
 
-/** How far through its song a chore in play is: { left (seconds, 0 at the end), part (0 to 1), ending (in the last part) }. */
+/**
+ * How far through its song a chore in play is: { left (seconds, 0 once the time is up), part (0
+ * to 1, and 1 after), ending (in the last part), phase ('playing' | 'over' | 'quiet', songPhase) }.
+ */
 export function songProgress(playing, now) {
   const len = Math.max(1, playing.song || 120);
   const gone = Math.max(0, (now - playing.startedAt) / 1000);
   const left = Math.max(0, len - gone);
-  return { left, part: Math.min(1, gone / len), ending: left > 0 && left <= endPart(len) };
+  return { left, part: Math.min(1, gone / len), ending: left > 0 && left <= endPart(len), phase: songPhase(playing, now) };
+}
+
+/**
+ * A chore in play's phase: 'playing' while its song time lasts, 'over' once it is up (the music
+ * still goes), 'quiet' from OVER_MS after that (the music stops, the buddy hums).
+ */
+export function songPhase(playing, now) {
+  const len = Math.max(1, playing.song || 120) * 1000;
+  const gone = now - playing.startedAt;
+  if (gone < len) return 'playing';
+  return gone < len + OVER_MS ? 'over' : 'quiet';
 }
 
 /** The last part of a song, which sounds different so the end can be heard coming: a quarter, 10 to 20 seconds. */
@@ -171,12 +193,18 @@ export function endPart(len) {
   return Math.max(10, Math.min(20, len / 4));
 }
 
-/** Which kid's song plays: the chore started first whose song hasn't ended. Returns the kidId or null. */
+/**
+ * Which kid's music plays (only one at a time): the chore in play started first among those whose
+ * song time isn't up yet; when every one is past its time, the one started first among those not
+ * yet quiet. Returns the kidId, or null when nothing is in play or everything is quiet.
+ */
 export function songLead(playing, now) {
   let lead = null;
   for (const [kidId, p] of playing) {
-    if (songProgress(p, now).left <= 0) continue;
-    if (!lead || p.startedAt < lead.startedAt) lead = { kidId, startedAt: p.startedAt };
+    const phase = songPhase(p, now);
+    if (phase === 'quiet') continue;
+    const rank = phase === 'playing' ? 0 : 1;
+    if (!lead || rank < lead.rank || (rank === lead.rank && p.startedAt < lead.startedAt)) lead = { kidId, rank, startedAt: p.startedAt };
   }
   return lead?.kidId ?? null;
 }

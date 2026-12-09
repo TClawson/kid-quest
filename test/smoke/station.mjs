@@ -5,13 +5,17 @@
 //    to a kid's chore (one field of that kid sent); a linked token says what it is; the song
 //    length changes; timer chores take no token. The station opens dark with the buddies resting
 //    and the screen kept awake. First tap: the chore starts (startedAt only, one chore's record
-//    sent), the buddy fills the screen with a song bar. A resting token read every second does
-//    nothing. A second tap under 20 s waves. A second kid starts a chore that a parent checks:
-//    both work at once. The song ends: humming. Second taps check both off (done, and waiting
-//    for a parent, by 'token'), with a dance. Done, not-today and unlinked tokens wave or puzzle.
-//    Leaving takes the PIN (Cancel keeps the station). The parents' Today view says "Done with a
-//    token" and how long it took, and "Started" for a chore in play. The day changing drops a
-//    chore in play.
+//    sent), the buddy fills the screen inside a ring that fills as the song's time runs. A resting
+//    token read every second does nothing. A second tap under 20 s waves. A second kid starts a
+//    chore that a parent checks: both work at once. The first song's time is up: a full ring
+//    ('over'), the buddy still working and the other kid's song now. The second kid's tap, with
+//    time left, checks it off (waiting for a parent, by 'token') with a flourish; the first kid's
+//    music then keeps going on its own past its time, until the cap (OVER_MS): then quiet, the
+//    music stops and the buddy hums. Its second tap still checks it off (done, by 'token'), with a
+//    dance. Done, not-today and unlinked tokens wave or puzzle. A chore starts again: the ring at
+//    about 40% and once its time is up (ring-40.png, ring-over.png). Leaving takes the PIN (Cancel
+//    keeps the station). The parents' Today view says "Done with a token" and how long it took,
+//    and "Started" for a chore in play. The day changing drops a chore in play.
 // Screenshots go to SHOTS_DIR (or previews/station).
 // Run: node test/smoke/station.mjs
 import { chromium } from 'playwright';
@@ -85,6 +89,8 @@ const plan = (page) => page.evaluate(async () => {
     .filter((w) => !w.fields || w.fields.length);
 });
 const station = (page) => page.evaluate(async () => (await import('./js/station.js')).stationState());
+// how full a kid's ring is (its --p, 0 to 1)
+const ringP = (page, kid) => page.locator(`[data-station-ring="${kid}"]`).evaluate((el) => Number(el.style.getPropertyValue('--p')));
 
 try {
   // ---------- 1. desktop Chromium: no Web NFC ----------
@@ -204,6 +210,10 @@ try {
   assert.equal(JSON.stringify(p1[0]).includes('t_teeth'), false);
   assert.deepEqual(p1[0].op === 'merge' ? Object.keys(p1[0].data.entry.tasks) : p1[0].fields.map(([f]) => f.join('.')), p1[0].op === 'merge' ? ['t_bed'] : ['entry.tasks.t_bed']);
   assert.match(await page.locator('[data-station-working="kid_ava"]').innerText(), /Make bed/);
+  assert.equal(await page.locator('[data-station-working="kid_ava"] .bs-ring[role="img"] + canvas.live-buddy').count(), 1, 'the buddy sits in its ring');
+  assert.match(await page.locator('[data-station-ring="kid_ava"]').getAttribute('aria-label'), /seconds of song left/);
+  const p0 = await ringP(page, 'kid_ava');
+  assert.ok(p0 < 0.05, `the ring starts empty (${p0})`);
   await page.screenshot({ path: `${out}/3-one-working.png` });
 
   // a token resting on the phone, read every second for a minute: nothing more
@@ -226,35 +236,35 @@ try {
   await page.waitForSelector('[data-station-working="kid_ben"]');
   assert.equal(await page.locator('.bs-big').count(), 2);
   assert.equal(await page.locator('.bs-big.lead').getAttribute('data-station-working'), 'kid_ava');
+  assert.equal((await station(page)).lead, 'kid_ava');
+  // Ava's ring fills as her song's time runs (about 18 s of 60 now)
+  const p1r = await ringP(page, 'kid_ava');
+  assert.ok(p1r > p0 + 0.2 && p1r < 0.5, `Ava's ring grows (${p0} -> ${p1r})`);
+  await wait(2000);
+  assert.ok(await ringP(page, 'kid_ava') > p1r, 'and keeps growing between redraws');
   // Ava taps teeth while her bed is in play: a wave and which token is in play
   await tap(D);
   assert.match((await station(page)).msg, /Ava, finish 🛏️ Make bed first/);
+  // two rings fit the phone side by side or stacked, nothing off the screen
+  for (const k of ['kid_ava', 'kid_ben']) {
+    const box = await page.locator(`[data-station-working="${k}"] .bs-orbit`).boundingBox();
+    const sub = await page.locator(`[data-station-working="${k}"] .bs-sub`).boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= PHONE.width && box.y >= 0 && sub.y + sub.height <= PHONE.height, `${k}'s ring on screen ${JSON.stringify([box, sub])}`);
+  }
   await page.screenshot({ path: `${out}/4-two-working.png` });
 
-  // Ava's 1-minute song ends: she hums and waits
-  await wait(45_000);
-  await page.waitForSelector('[data-station-working="kid_ava"].humming');
+  // Ava's 1-minute song's time is up: a full ring, still working (not humming), Ben's song now
+  await wait(43_000);
+  await page.waitForSelector('[data-station-working="kid_ava"].over');
+  assert.equal(await page.locator('[data-station-working="kid_ava"].humming').count(), 0);
+  assert.equal(await ringP(page, 'kid_ava'), 1, 'the ring stays full');
+  assert.match(await page.locator('[data-station-ring="kid_ava"]').getAttribute('aria-label'), /time is up/);
+  assert.match(await page.locator('[data-station-working="kid_ava"] .bs-sub').innerText(), /Tap again when it's done/);
   assert.equal(await page.locator('.bs-big.lead').getAttribute('data-station-working'), 'kid_ben', 'Ben\'s song now');
-  await page.screenshot({ path: `${out}/5-humming.png` });
-
-  // second tap: Ava's bed done with a token, a dance
-  await snap(page);
-  await tap(A);
-  const done = await rec(page, 'kid_ava', 't_bed');
-  assert.equal(done.status, 'done');
-  assert.equal(done.by, 'token');
-  assert.ok(done.took >= 60_000 && done.took < 90_000, `took ${done.took}`);
-  const p2 = await plan(page);
-  assert.equal(p2.length, 1);
-  assert.deepEqual(p2[0].fields.map(([f]) => f.join('.')), ['entry.tasks.t_bed']);
   st = await station(page);
-  assert.equal(st.party.kidId, 'kid_ava');
-  assert.equal(st.party.flourish, false, 'the song had ended: no extra flourish');
-  await page.waitForSelector('[data-station-party="kid_ava"]');
-  assert.match(await page.locator('[data-station-party]').innerText(), /done!/);
-  await page.screenshot({ path: `${out}/6-celebrate.png` });
-  await wait(5500);
-  await page.waitForSelector('[data-station-party]', { state: 'detached' });
+  assert.equal(st.phases.kid_ava, 'over');
+  assert.equal(st.lead, 'kid_ben');
+  await page.screenshot({ path: `${out}/5-over-two.png` });
 
   // Ben's second tap, while his song still plays: waiting for a parent, with a flourish
   await tap(B);
@@ -264,6 +274,48 @@ try {
   assert.equal((await station(page)).party.flourish, true);
   assert.match(await page.locator('[data-station-party]').innerText(), /a parent will check it/);
   await wait(5500);
+  await page.waitForSelector('[data-station-party]', { state: 'detached' });
+
+  // Ava alone, past her song's time: her music keeps going
+  st = await station(page);
+  assert.equal(st.phases.kid_ava, 'over');
+  assert.equal(st.lead, 'kid_ava', 'the music is still wanted after the song\'s time is up');
+  assert.equal(st.music, true, 'and playing');
+  await page.waitForSelector('[data-station-working="kid_ava"].over.lead');
+  await wait(5 * 60_000);
+  assert.equal((await station(page)).lead, 'kid_ava', 'still going five minutes on');
+
+  // ten minutes past the song's time (OVER_MS), no second tap: the music stops, Ava hums and waits
+  await wait(5 * 60_000);
+  await page.waitForSelector('[data-station-working="kid_ava"].humming');
+  assert.equal(await page.locator('[data-station-working="kid_ava"].over').count(), 0);
+  assert.equal(await ringP(page, 'kid_ava'), 1);
+  assert.match(await page.locator('[data-station-working="kid_ava"] .bs-sub').innerText(), /Humming/);
+  st = await station(page);
+  assert.equal(st.phases.kid_ava, 'quiet');
+  assert.equal(st.lead, null);
+  assert.equal(st.music, false, 'the music stopped');
+  await page.screenshot({ path: `${out}/5-humming.png` });
+
+  // second tap, quiet: Ava's bed done with a token, a dance
+  await snap(page);
+  await tap(A);
+  const done = await rec(page, 'kid_ava', 't_bed');
+  assert.equal(done.status, 'done');
+  assert.equal(done.by, 'token');
+  assert.ok(done.took >= 660_000 && done.took < 700_000, `took ${done.took}`);
+  const p2 = await plan(page);
+  assert.equal(p2.length, 1);
+  assert.deepEqual(p2[0].fields.map(([f]) => f.join('.')), ['entry.tasks.t_bed']);
+  st = await station(page);
+  assert.equal(st.party.kidId, 'kid_ava');
+  assert.equal(st.party.flourish, false, 'the song\'s time was up: no extra flourish');
+  assert.equal(st.playing.length, 0);
+  await page.waitForSelector('[data-station-party="kid_ava"]');
+  assert.match(await page.locator('[data-station-party]').innerText(), /done!/);
+  await page.screenshot({ path: `${out}/6-celebrate.png` });
+  await wait(5500);
+  await page.waitForSelector('[data-station-party]', { state: 'detached' });
 
   // done, not today and unlinked tokens: waves and a puzzled look, nothing saved
   await wait(6000);
@@ -275,9 +327,18 @@ try {
   assert.match((await station(page)).msg, /isn't linked yet/);
   assert.equal(await rec(page, 'kid_ava', 't_sun'), null);
 
-  // Ava starts teeth: in play when a parent looks
+  // Ava starts teeth (a 2-minute song): in play when a parent looks. The ring at about 40%, and
+  // once its time is up
   await tap(D);
   await page.waitForSelector('[data-station-working="kid_ava"]');
+  await wait(48_000);
+  const p40 = await ringP(page, 'kid_ava');
+  assert.ok(Math.abs(p40 - 0.4) < 0.02, `the ring at 40% (${p40})`);
+  await page.screenshot({ path: `${out}/ring-40.png` });
+  await wait(75_000);
+  await page.waitForSelector('[data-station-working="kid_ava"].over');
+  assert.equal((await station(page)).lead, 'kid_ava');
+  await page.screenshot({ path: `${out}/ring-over.png` });
 
   // leaving takes the PIN; Cancel keeps the station
   await page.click('[data-action="station-exit"]');
@@ -303,7 +364,7 @@ try {
   const ava = page.locator('.kc[data-kid="kid_ava"]');
   assert.match(await ava.innerText(), /Started at .* with a token/);
   await page.click('.kc[data-kid="kid_ava"] [data-action="today-show-done"]');
-  assert.match(await ava.locator('.pr.done').innerText(), /Done with a token · took 1 min/);
+  assert.match(await ava.locator('.pr.done').innerText(), /Done with a token · took 11 min/);
   // approving keeps how long it took
   await ben.locator('[data-action="approve"]').click();
   await page.click('.kc[data-kid="kid_ben"] [data-action="today-kid"]');
