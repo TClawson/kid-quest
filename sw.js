@@ -44,6 +44,7 @@ const SHELL = [
   'js/nfc.js',
   'js/station.js',
   'js/stationrules.js',
+  'js/stationscenes.js',
   'js/avatar.js',
   'js/placecards.js',
   'js/placeminis.js',

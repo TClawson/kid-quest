@@ -1,0 +1,1423 @@
+// The buddy station's chore scenes: inside the progress ring, a close-up of the kid's own room
+// (houseart.js, the kid's furniture and colors) at the spot for the chore, with the kid's buddy
+// (rig.js) doing the same chore as the kid: making the bed, brushing its teeth, getting dressed.
+//
+// The buddy works WITH the kid: most of the time it plainly, rhythmically does the chore, with a
+// silly beat every 9 seconds or so (each scene has three, taken in a seeded order, so a long song
+// never looks the same twice round). It never finishes before the kid: what shows progress (the
+// blanket coming up, how far the head gets through the shirt) stops short of done until the second
+// tap, and the finished look (bed made, teeth sparkling, shirt on) is its own short finish beat,
+// played at the second tap and ending on a held proud pose.
+//
+// Phases: 'work' (the ring filling, part 0 to 1), 'over' (the song's time is up but the music plays
+// on: the same work, humming along, no nagging), 'quiet' (ten minutes later: resting by the chore,
+// humming), 'finish' (the second tap: finishT ms since it).
+//
+// Everything is a pure function of its inputs (t, part, phase, finishT, phaseT, seed): no clock, no
+// Math.random, so films and tests repeat exactly. The pose changes 12 times a second (style A, as
+// live.js); the room and the props are style B (houseart.js: warm ramps, outlines in a darker shade
+// of the thing's own color, ink only where it meets the floor), one art pixel per room pixel, at the
+// buddy's scale. paintScene() paints bytes (no DOM: node tests it); drawScene() puts them on a canvas.
+
+import { ROOM, DRESSER, INK, paintRoom, sprite, shadow, bedArt, dresserArt, fabric, rampOf, edgeOf, backWall, floors, mirrorArt, towelArt, WD, PORC, CHROME } from './houseart.js';
+import { homeLayout } from './furniture.js';
+import { buildRig, render } from './rig.js';
+import { h2, inEll, grid } from './pixelkit.js';
+
+/** The scene's size in art pixels: square, shown inside the round ring (keep what matters in the circle). */
+export const SCENE = { w: 64, h: 64 };
+const N = SCENE.w;
+const FPS = 12;
+const FRAME = 1000 / FPS;
+
+// house chore role -> scene (teeth-night is the same brushing; pajamas are the dressing scene in pajamas)
+const ROLE_SCENE = { bed: 'bed', teeth: 'teeth', 'teeth-night': 'teeth', dressed: 'dressed', pajamas: 'dressed' };
+/** The house chore roles (houserules.js HOUSE_CHORES ids) that have a scene. */
+export const sceneRoles = Object.keys(ROLE_SCENE);
+/** The scene for a house chore role ('bed', 'teeth', 'dressed'), or null when it has none yet. */
+export const sceneFor = (role) => (Object.hasOwn(ROLE_SCENE, role) ? ROLE_SCENE[role] : null);
+/** The phases a scene draws. */
+export const PHASES = ['work', 'over', 'quiet', 'finish'];
+
+// ---------- painting bytes ----------
+
+const RGBA = new Map();
+function rgba(c) {
+  let v = RGBA.get(c);
+  if (v) return v;
+  if (c[0] === '#') { const n = parseInt(c.slice(1, 7), 16); v = [n >> 16, (n >> 8) & 255, n & 255, c.length >= 9 ? parseInt(c.slice(7, 9), 16) / 255 : 1]; }
+  else { const m = c.match(/[\d.]+/g).map(Number); v = [m[0], m[1], m[2], m.length > 3 ? m[3] : 1]; }
+  RGBA.set(c, v);
+  return v;
+}
+
+/** px(x, y, color) in room pixels, onto a scene's bytes whose top-left is the room's (x0, y0). */
+function painter(data, x0, y0, W = N, H = N) {
+  return (x, y, c) => {
+    if (!c) return;
+    const X = Math.round(x) - x0; const Y = Math.round(y) - y0;
+    if (X < 0 || Y < 0 || X >= W || Y >= H) return;
+    const v = rgba(c); const i = (Y * W + X) * 4;
+    if (v[3] >= 1) { data[i] = v[0]; data[i + 1] = v[1]; data[i + 2] = v[2]; data[i + 3] = 255; return; }
+    const a = v[3];
+    data[i] = data[i] * (1 - a) + v[0] * a; data[i + 1] = data[i + 1] * (1 - a) + v[1] * a; data[i + 2] = data[i + 2] * (1 - a) + v[2] * a; data[i + 3] = 255;
+  };
+}
+
+/** A little prop from letter rows, outlined like houseart.js sprites (a darker shade of its own color; ink at the floor if ground). Cached. */
+const ARTS = new Map();
+function art(key, rows, pal, o = {}) {
+  let a = ARTS.get(key);
+  if (a) return a;
+  const w = Math.max(...rows.map((r) => r.length)); const h = rows.length;
+  const b = sprite(w, h, (bf) => grid((x, y, c) => bf.set(x, y, c), 0, 0, rows, pal), { ground: o.ground === true, pad: 2 });
+  const cells = [];
+  b.each((x, y) => { const c = b.get(x, y); if (c && (o.edges !== false || b.tag(x, y) !== 'edge')) cells.push([x, y, c]); });
+  a = { cells, w, h, flip: cells.map(([x, y, c]) => [w - 1 - x, y, c]) };
+  ARTS.set(key, a);
+  return a;
+}
+const put = (px, a, x, y, flip = false) => { for (const [dx, dy, c] of flip ? a.flip : a.cells) px(x + dx, y + dy, c); };
+
+// ---------- the kid: buddy, furniture, colors ----------
+
+// gear and instruments stay at home while the buddy does a chore (the paws are busy), and so does the wand
+function choreBuddy(buddy) {
+  const o = { ...(buddy?.outfit || {}) };
+  delete o.sport; delete o.music; delete o.background;
+  if (o.hand === 'hand-wand') delete o.hand;
+  return { species: buddy?.species || 'bear', outfit: o };
+}
+
+const rigs = new Map();
+function rigOf(buddy) {
+  const key = JSON.stringify([buddy.species, buddy.outfit]);
+  let r = rigs.get(key);
+  if (!r) { r = buildRig(buddy, { background: false }); if (rigs.size > 24) rigs.clear(); rigs.set(key, r); }
+  return r;
+}
+
+/** What a scene needs from the kid: o.kid (the app's kid) or o.buddy / o.layout / o.color given directly. */
+function lookOf(o) {
+  const kid = o.kid || {};
+  const buddy = choreBuddy(o.buddy || kid.buddy);
+  const layout = o.layout || homeLayout(kid);
+  const color = /^#[0-9a-f]{6}$/i.test(o.color || kid.color || '') ? (o.color || kid.color) : '#e03131';
+  const ids = Object.fromEntries(Object.entries(layout).map(([k, v]) => [k, v?.id || null]));
+  return { buddy, layout, color, roomKey: JSON.stringify([ids, color]), rig: rigOf(buddy) };
+}
+
+// ---------- the room (cached per kid) ----------
+
+// paintRoom wants a canvas: this stand-in takes the bytes instead (no DOM, so node can paint it too)
+function byteCanvas() {
+  const c = { width: 0, height: 0, data: null };
+  c.getContext = () => ({ canvas: c, putImageData: (img) => { c.data = img.data; } });
+  c.ownerDocument = { createElement: byteCanvas };
+  return c;
+}
+const rooms = new Map();
+// The room as the house paints it, without the bed (the bed scene paints its own, blanket and all):
+// the dresser's top drawer open, the floor tidy (the chore's own stage), no December tree.
+function roomBytes(look) {
+  let r = rooms.get(look.roomKey);
+  if (!r) {
+    const c = byteCanvas();
+    paintRoom(c, { layout: { ...look.layout, bed: null }, made: true, teeth: false, dresser: false, books: true, mess: 0, shelf: 0, gear: {}, color: look.color });
+    r = c.data;
+    if (rooms.size > 6) rooms.clear();
+    rooms.set(look.roomKey, r);
+  }
+  return r;
+}
+
+/** A scene background: the room cut out round the scene's spot, plus the scene's still props. Cached. */
+const backs = new Map();
+function background(scene, look, which) {
+  const key = `${scene.id}|${which}|${look.roomKey}|${scene.key?.(look) || ''}`;
+  let bg = backs.get(key);
+  if (!bg) {
+    const { x0, y0 } = scene.window(look);
+    const room = roomBytes(look);
+    bg = new Uint8ClampedArray(N * N * 4);
+    for (let y = 0; y < N; y += 1) {
+      const ry = Math.min(ROOM.H - 1, Math.max(0, y + y0));
+      const rx = Math.max(0, x0);
+      bg.set(room.subarray((ry * ROOM.W + rx) * 4, (ry * ROOM.W + rx + N) * 4), y * N * 4);
+    }
+    scene.still?.(painter(bg, x0, y0), look, which);
+    if (backs.size > 24) backs.clear();
+    backs.set(key, bg);
+  }
+  return bg;
+}
+
+// ---------- time ----------
+
+const fr = (ms) => Math.max(0, Math.floor((ms || 0) / FRAME));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = (t) => { const u = clamp(t, 0, 1); return u * u * (3 - 2 * u); };
+const tri = (f, period) => { const p = ((f % period) + period) % period; return p < period / 2 ? p / (period / 2) : 2 - p / (period / 2); };
+
+/**
+ * Where frame f is in a scene's loop. A cycle is three phrases; each phrase is its work beats then
+ * a silly beat (gag). The three gags come in a seeded order each cycle (never the same one twice
+ * running across cycles), so a five-minute song shows them in many orders.
+ * plan: [[beat, frames]...] for each phrase (the gag last, as 'gag').
+ */
+function locate(f, plan, gags, seed) {
+  const lens = plan.map((p) => p.reduce((s, [, n]) => s + n, 0));
+  const cycleLen = lens.reduce((a, b) => a + b, 0);
+  const c = Math.floor(f / cycleLen);
+  let lf = f - c * cycleLen;
+  let k = 0;
+  while (lf >= lens[k]) { lf -= lens[k]; k += 1; }
+  const order = gagOrder(c, gags.length, seed);
+  for (const [beat, n] of plan[k]) {
+    if (lf < n) return { beat: beat === 'gag' ? gags[order[k % order.length]] : beat, lf, n, cycle: c, phrase: k, slot: c * plan.length + k };
+    lf -= n;
+  }
+  return { beat: plan[k][0][0], lf: 0, n: plan[k][0][1], cycle: c, phrase: k, slot: c * plan.length + k };
+}
+function gagOrder(c, n, seed) {
+  const perm = (cc) => {
+    const p = [...Array(n).keys()];
+    for (let i = n - 1; i > 0; i -= 1) { const j = Math.floor(h2(cc, i, seed * 31 + 7) * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+    return p;
+  };
+  const p = perm(c);
+  // the last gag of the cycle before never comes again straight away
+  if (c > 0 && n > 1 && p[0] === perm(c - 1)[n - 1]) p.push(p.shift());
+  return p;
+}
+
+// ---------- poses (rig.js render takes these) ----------
+
+function pose() {
+  return {
+    root: { dx: 0, dy: 0 }, body: { stretch: 0, widen: 0 }, head: { dx: 0, dy: 0, rot: 0 },
+    earL: { dy: 0, rot: 0 }, earR: { dy: 0, rot: 0 }, armL: { rot: 0 }, armR: { rot: 0 },
+    footL: { dx: 0, dy: 0 }, footR: { dx: 0, dy: 0 }, tail: { rot: 0 },
+    face: { eye: 'open', mouth: 'happy', lookX: 0, lookY: 0, brow: 0, browUp: false, blush: false, tear: 0 },
+    fx: [],
+  };
+}
+/** Alive: a blink every few seconds (seeded), a breath, a tail that wags. */
+function alive(p, f, seed, o = {}) {
+  const span = 34 + Math.floor(h2(Math.floor(f / 40), 3, seed) * 20);
+  if (f % span === 0 && ['open', 'wide', 'half'].includes(p.face.eye)) p.face.eye = 'closed';
+  if (!o.still) p.body.stretch += f % 24 < 12 ? 0 : 0.6;
+  p.tail.rot = Math.sin(f * (o.wag || 0.7)) * (o.tail ?? 22);
+  return p;
+}
+// a hop: dy over n frames (squash on landing)
+function hop(p, lf, n, height = 3) {
+  const u = lf / n;
+  if (u < 0.15) { p.body.stretch -= 1; p.body.widen = 1; return p; }
+  if (u > 0.9) { p.body.stretch -= 1; p.body.widen = 1; return p; }
+  p.root.dy -= Math.round(Math.sin(((u - 0.15) / 0.75) * Math.PI) * height);
+  p.body.stretch += 0.6;
+  return p;
+}
+function sit(p) { p.body.stretch -= 1; p.root.dy += 1; p.footL.dx = -1; p.footR.dx = 1; return p; }
+function tada(p, lf, seed) {
+  p.armL.rot = 135; p.armR.rot = -135;
+  p.face.eye = 'happy'; p.face.mouth = lf < 14 ? 'excited' : 'proud'; p.face.blush = true;
+  if (lf < 10) hop(p, lf, 10, 3);
+  p.tail.rot = Math.sin(lf * 0.9) * 26;
+  if (lf > 14) p.body.stretch += lf % 36 < 18 ? 0 : 0.6;
+  return p;
+}
+
+// ---------- the buddy in the scene ----------
+
+const SH = 'rgba(42,24,56,0.22)';
+/**
+ * Draws the buddy: b = { x, y (its feet, room pixels), face: 1 right / -1 left, pose, f }. The 24 x 24
+ * drawing stands on its feet like the house's (.v-buddy: centered, feet at the bottom). Returns the
+ * drawing's colors (for props that sit on the face).
+ */
+function drawBuddy(px, rig, b, o = {}) {
+  const buf = render(rig, b.pose, b.f || 0);
+  const X = Math.round(b.x) - 12; const Y = Math.round(b.y) - 23;
+  if (!o.noShadow) {
+    const lift = Math.max(0, -Math.round(b.pose.root.dy));
+    for (let x = -5 + Math.min(2, lift); x <= 5 - Math.min(2, lift); x += 1) px(b.x + x, b.y, SH);
+  }
+  const clipY = o.clipBelow ?? Infinity;
+  for (let i = 0; i < 576; i += 1) {
+    const c = buf[i];
+    if (!c) continue;
+    const x = i % 24; const y = (i - x) / 24;
+    if (Y + y >= clipY) continue;
+    px(X + (b.face < 0 ? 23 - x : x), Y + y, c);
+  }
+  return buf;
+}
+
+/** Where a point of the 24 x 24 drawing (sx, sy) lands in the room, the head's offsets applied (part: 'head' | 'neck' | 'root'). */
+function at(b, sx, sy, part = 'head') {
+  const p = b.pose; const q = Math.round;
+  let dx = q(p.root.dx); let dy = q(p.root.dy);
+  if (part !== 'root') dy -= q(p.body.stretch);
+  if (part === 'head') { dx += q(p.head.dx) + q(p.head.rot / 9); dy += q(p.head.dy); }
+  const x = sx + dx;
+  return [Math.round(b.x) - 12 + (b.face < 0 ? 23 - x : x), Math.round(b.y) - 23 + sy + dy];
+}
+/** The tip of an arm (side 'L' or 'R' in the drawing), in the room. */
+function paw(b, side) {
+  const a = side === 'L' ? b.pose.armL : b.pose.armR;
+  const r = (Math.round(a.rot / 45) * 45 * Math.PI) / 180;
+  const [px0, py0] = side === 'L' ? [7.5, 19.5] : [16.5, 19.5];
+  return at(b, px0 - 4 * Math.sin(r), py0 + 4 * Math.cos(r), 'neck');
+}
+const MOUTH = [11.5, 16];
+
+// ---------- little props shared by the scenes ----------
+
+const NOTE = ['.KK', '.KK', '.K.', 'KK.', 'KK.'];
+/** Humming: a note rises from the head every period frames, drifting a little, gone after life frames. */
+function notes(px, b, f, o = {}) {
+  const period = o.period || 18; const life = o.life || 30;
+  for (let k = Math.floor((f - life) / period) + 1; k <= Math.floor(f / period); k += 1) {
+    const age = f - k * period;
+    if (age < 0 || age >= life) continue;
+    const [hx, hy] = at(b, 12, 8);
+    const side = h2(k, 5, 3) < 0.5 ? -1 : 1;
+    const x = hx + side * (5 + Math.round(age / 10)) + Math.round(Math.sin(age / 4));
+    const y = hy - 3 - Math.round(age / 3);
+    const col = k % 3 === 2 ? '#c2255c' : '#5f3dc4';
+    const a = art(`note${col}`, NOTE, { K: col });
+    if (age > life - 6 && age % 2) continue; // fading out: every other frame (calm, a few frames only)
+    put(px, a, x - 1, y - 4);
+  }
+}
+const SPARK = ['..Y..', '.YWY.', 'YWWWY', '.YWY.', '..Y..'];
+const SPARK_S = ['.Y.', 'YWY', '.Y.'];
+/** A sparkle at (x, y): big, or small; twinkling slowly between the two (never flashing). */
+function sparkle(px, x, y, big) {
+  put(px, art(big ? 'spark' : 'sparks', big ? SPARK : SPARK_S, { Y: '#ffd43b', W: '#fff9db' }, { edges: false }), x - (big ? 2 : 1), y - (big ? 2 : 1));
+}
+/** A soft round bubble of radius r (1 to 4) at (x, y): foam white, a pale blue edge, a shine. */
+function bubble(px, x, y, r) {
+  if (r <= 1) { px(x, y, '#ffffff'); px(x + 1, y, '#9cc4dc'); px(x, y + 1, '#9cc4dc'); return; }
+  const R = Math.ceil(r);
+  for (let dy = -R; dy <= R; dy += 1) for (let dx = -R; dx <= R; dx += 1) {
+    const d = Math.hypot(dx, dy);
+    if (d > r + 0.2) continue;
+    const rim = d > r - 0.9;
+    px(x + dx, y + dy, rim ? (dx + dy > 0 ? '#8fb6d0' : '#d8eef8') : 'rgba(255,255,255,0.4)');
+  }
+  px(x - Math.floor(r / 2), y - Math.floor(r / 2), '#ffffff');
+}
+/**
+ * Foam: round puffs ([x, y, r]...) merged into one white clump, bluish in its lower right, a few
+ * tiny bubbles in it, and outlined in a darker shade of itself (so it shows on a white muzzle too).
+ */
+function foamBlob(px, circles, f = 0) {
+  const cells = new Map();
+  for (const [cx, cy, r] of circles) {
+    for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y += 1) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x += 1) {
+      const dx = x - cx; const dy = y - cy;
+      if (dx * dx + dy * dy <= r * r + 0.3) cells.set(`${x},${y}`, [x, y, dx + dy > r * 0.6 ? '#dcebf5' : '#ffffff']);
+    }
+  }
+  for (const [x, y, c] of cells.values()) px(x, y, h2(x, y, 40 + (f >> 2)) < 0.1 ? '#c6dcea' : c);
+  const has = (x, y) => cells.has(`${x},${y}`);
+  for (const [x, y, c] of cells.values()) {
+    if (!has(x, y + 1)) px(x, y + 1, edgeOf(c, 'bottom'));
+    if (!has(x + 1, y)) px(x + 1, y, edgeOf(c, 'right'));
+    if (!has(x - 1, y)) px(x - 1, y, edgeOf(c, 'left'));
+    if (!has(x, y - 1)) px(x, y - 1, edgeOf(c, 'top'));
+  }
+}
+
+/**
+ * Short folds in cloth, a few pixels long and slanting: -1 on a fold's shaded line, +1 on the lit
+ * line just above it, else 0. amt (0 to 1) is how many of the little 7 x 4 cells have one.
+ */
+function crease(x, y, amt, s = 0) {
+  const cx = Math.floor(x / 7); const lx = x - cx * 7;
+  if (lx < 1 || lx > 5) return 0;
+  const row = (cy) => {
+    if (h2(cx, cy, s) >= amt) return null;
+    const slope = h2(cx, cy, s + 1) < 0.5 ? 0.5 : -0.5;
+    return cy * 4 + 1 + Math.floor(h2(cx, cy, s + 2) * 2) + Math.round((lx - 3) * slope);
+  };
+  if (row(Math.floor(y / 4)) === y) return -1;
+  if (row(Math.floor((y + 1) / 4)) === y + 1) return 1;
+  return 0;
+}
+
+// ---------- the bed ----------
+// The buddy stands at the bed's side and pulls the blanket up toward the pillow, tug by tug, pats
+// it flat, and gets up to mischief with it. Progress: the blanket's edge comes up from a heap at the
+// foot to a hand's width under the pillow (never the folded-over sheet of a made bed: that is the finish).
+
+function bedGeom(look) {
+  const item = look.layout.bed;
+  const kind = item?.art || 'bed';
+  const w = kind === 'canopy' ? 34 : kind === 'quilt' ? 32 : 30;
+  const top = kind === 'canopy' ? 8 : 4;
+  const bx = ROOM.at.bed.x; const by = ROOM.at.bed.y;
+  const my0 = by + top + 16; const by0 = my0 + 12;
+  const g = { item, kind, w, top, bx, by, my0, by0, last: by + 73, foot: by + 74, heap: by + 50 };
+  g.side = bx + w + 9; // where the buddy stands (its feet): just off the bed's right side
+  g.x0 = Math.round((bx + g.side + 8) / 2) - 32;
+  g.y0 = by0 - 16;
+  return g;
+}
+
+const bareBeds = new Map();
+/** The bed without its blanket (the sheet rumpled where the blanket was) and the footboard on its own, to draw over the blanket. */
+function bareBed(g) {
+  const key = g.item?.id || 'basic';
+  let v = bareBeds.get(key);
+  if (v) return v;
+  const made = bedArt(g.item, true);
+  const b = bedArt(g.item, true);
+  const ry = (y) => y - g.by; // room row -> the sprite's row
+  const keep = (x, y) => g.kind === 'canopy' && (x <= 1 || x >= g.w - 2) && y >= 72; // the canopy's posts
+  const side0 = made.get(0, ry(g.my0) + 2); const side1 = made.get(g.w - 1, ry(g.my0) + 2);
+  for (let y = ry(g.by0); y <= ry(g.last); y += 1) {
+    for (let x = -1; x <= g.w; x += 1) {
+      if (keep(x, y)) continue;
+      if (x < 0 || x >= g.w) { b.del(x, y); continue; }
+      if (x === 0) { b.set(x, y, side0); continue; }
+      if (x === g.w - 1) { b.set(x, y, side1); continue; }
+      // the sheet, slept in: creased
+      const k = crease(x, y, 0.75, 21);
+      let c = x < 2 ? PORC[4] : x >= g.w - 2 ? PORC[1] : PORC[3];
+      if (k < 0) c = x >= g.w - 3 ? PORC[1] : PORC[2]; else if (k > 0) c = PORC[5];
+      b.set(x, y, c);
+    }
+  }
+  const foot = [];
+  made.each((x, y) => { const c = made.get(x, y); if (c && (y >= 74 || keep(x, y))) foot.push([x, y, c]); });
+  v = { b, made, foot };
+  bareBeds.set(key, v);
+  return v;
+}
+
+/**
+ * The blanket on the bed. s: { cover 0..1 (its edge from the heap up to the made line), wrinkle 0..1,
+ * pull: px the corner by the buddy is lifted, wave: { a, ph } a flap travelling along it, lump: { x, y }
+ * something wriggling under it }.
+ */
+function drawBlanket(px, g, look, s) {
+  const look2 = g.item?.look || { c: 'teal', p: 'plain' };
+  const L = lerp(g.heap, g.by0, clamp(s.cover, 0, 1));
+  const off = Math.round(L - g.by0); // the pattern slides with the blanket
+  const lumpy = Math.max(0, 1 - s.cover / 0.55);
+  const tops = [];
+  for (let x = 0; x < g.w; x += 1) {
+    const u = x / (g.w - 1);
+    let t = L - (s.pull || 0) * u ** 1.6;
+    t += lumpy * (Math.sin(x * 0.9) * 2 + Math.sin(x * 0.37 + 1) * 2);
+    if (s.wave?.a) t += Math.sin(x * 0.55 + s.wave.ph) * s.wave.a * (0.3 + 0.7 * u);
+    tops.push(Math.round(clamp(t, g.my0 + 2, g.last)));
+  }
+  // drooping over the side by the buddy while it is still a heap
+  const droop = Math.round(3 * lumpy);
+  const cells = new Map();
+  const set = (x, y, c) => cells.set(`${x},${y}`, [x, y, c]);
+  for (let x = 0; x < g.w + droop; x += 1) {
+    const top = x < g.w ? tops[x] : Math.max(tops[g.w - 1] + 6 + (x - g.w) * 3, g.last - 14);
+    for (let y = top; y <= g.last + (x >= g.w ? 2 : 0); y += 1) {
+      const lx = x; const ly = y - g.by - off;
+      // folds, fewer as it is smoothed (they slide with the blanket)
+      let k = crease(lx, ly, 0.1 + 0.7 * clamp(s.wrinkle, 0, 1), 5);
+      if (lumpy > 0.3 && Math.sin(lx * 0.75 + ly * 0.5) + Math.sin(ly * 0.95 - lx * 0.4) * 0.8 > 1.1) k = 1;
+      if (x < 2) k = Math.max(k, 1);
+      if (x >= g.w - 2) k = -1;
+      if (y === top) k = 2; else if (y === top + 1) k = Math.max(k, 1);
+      if (s.wave?.a && y > top + 1) {
+        // a flap runs across it in bands of light and shade
+        const w = Math.sin(x * 0.45 + y * 0.25 + s.wave.ph);
+        if (w > 0.55) k = Math.min(2, k + 1); else if (w < -0.7) k = Math.max(-1, k - 1);
+      }
+      if (s.lump) {
+        // something under the blanket: a bump, lit on its upper left, shaded down its lower right
+        const dx = (x + g.bx - s.lump.x) / (s.lump.rx || 7); const dy = (y - s.lump.y) / (s.lump.ry || 4.5);
+        const d = dx * dx + dy * dy;
+        if (d < 1) { const l = -(dx + dy * 1.3); k = d > 0.6 && l < -0.2 ? -1 : l > 0.45 ? 2 : 1; }
+        else if (d < 1.5 && dx + dy > 0.4) k = -2;
+      }
+      set(g.bx + x, y, fabric(look2, lx, ly, k));
+    }
+  }
+  // the lump pushes the edge up where it is close to it
+  // outline: a darker shade of the blanket all round, on the sheet and the floor
+  const has = (x, y) => cells.has(`${x},${y}`);
+  for (const [x, y, c] of cells.values()) px(x, y, c);
+  for (const [x, y, c] of cells.values()) {
+    if (!has(x, y - 1) && y - 1 >= g.my0) px(x, y - 1, edgeOf(c, 'top'));
+    if (!has(x + 1, y)) px(x + 1, y, edgeOf(c, 'right'));
+    if (!has(x - 1, y)) px(x - 1, y, edgeOf(c, 'left'));
+  }
+  return tops;
+}
+
+/** The blanket lump over the buddy (tangled): a dome of blanket wobbling where the buddy is. */
+function drawLump(px, g, look, x, y, o = {}) {
+  const look2 = g.item?.look || { c: 'teal', p: 'plain' };
+  const w = 8 + (o.wide || 0); const h = o.h || 16;
+  const cells = [];
+  for (let dy = -h; dy <= 0; dy += 1) {
+    const v = (dy + h) / h; // 0 at the top
+    const half = Math.round(w * Math.sqrt(clamp(v * 1.25, 0, 1)) * (v > 0.75 ? 1 + (v - 0.75) * 0.6 : 1));
+    for (let dx = -half; dx <= half; dx += 1) {
+      const fold = Math.sin(dx * 0.8 + dy * 0.6 + (o.ph || 0)) + Math.sin(dy * 1.1 - dx * 0.5);
+      let k = dx < -half + 2 ? 1 : dx > half - 2 ? -1 : fold > 1 ? 1 : fold < -1 ? -1 : 0;
+      if (v < 0.15) k = 2;
+      if (dy === 0 && (dx + (o.ph || 0) * 3) % 3 === 0) continue; // a wavy hem
+      cells.push([x + dx, y + dy, fabric(look2, dx + 40, dy + 40, k)]);
+    }
+  }
+  const has = new Set(cells.map(([a, b]) => `${a},${b}`));
+  for (const [a, b, c] of cells) px(a, b, c);
+  for (const [a, b, c] of cells) {
+    if (!has.has(`${a},${b - 1}`)) px(a, b - 1, edgeOf(c, 'top'));
+    if (!has.has(`${a + 1},${b}`)) px(a + 1, b, edgeOf(c, 'right'));
+    if (!has.has(`${a - 1},${b}`)) px(a - 1, b, edgeOf(c, 'left'));
+    if (!has.has(`${a},${b + 1}`) && b === y) px(a, b + 1, INK);
+  }
+}
+
+const BED = {
+  id: 'bed',
+  key: (look) => look.layout.bed?.id || 'basic',
+  window: (look) => { const g = bedGeom(look); return { x0: g.x0, y0: g.y0 }; },
+  still(px, look, which) {
+    const g = bedGeom(look);
+    const v = bareBed(g);
+    shadow(px, g.bx + g.w / 2 + 2, g.by + 78, g.w / 2 + 1, 2, 0.22);
+    (which === 'done' ? v.made : v.b).blit(px, g.bx, g.by);
+  },
+  plan: [
+    [['tug', 40], ['pat', 30], ['gag', 48]],
+    [['pat', 30], ['tug', 40], ['gag', 48]],
+    [['tug', 28], ['smooth', 24], ['tug', 18], ['gag', 48]],
+  ],
+  gags: ['tangle', 'sneak', 'flap'],
+};
+
+// The blanket's cover for the song's progress: from the heap (0.08) to just under the pillow (0.78).
+const bedCover = (part) => 0.08 + 0.7 * clamp(part, 0, 1);
+
+BED.frame = function bedFrame(o, look) {
+  const g = bedGeom(look);
+  const f = o.f;
+  const p = pose();
+  const s = { cover: bedCover(o.phase === 'work' ? o.part : 1), wrinkle: 1 - 0.75 * clamp(o.phase === 'work' ? o.part : 1, 0, 1), pull: 0 };
+  const L = lerp(g.heap, g.by0, s.cover);
+  const st = { blanket: s, b: { x: g.side, y: Math.round(L) + 4, face: -1, pose: p, f }, fx: [] };
+  const b = st.b;
+  const humming = o.phase === 'over';
+  if (o.phase === 'finish') return bedFinish(o, g, st);
+  if (o.phase === 'quiet') return bedQuiet(o, g, st);
+  const at0 = locate(f, BED.plan, BED.gags, o.seed);
+  const { beat, lf, n } = at0;
+  alive(p, f, o.seed);
+  p.face.lookX = 1;
+  if (beat === 'tug') {
+    // grab the blanket's edge and tug it up toward the pillow, again and again
+    const tp = lf % 10;
+    const pulls = [0, 0, 2, 4, 5, 4, 3, 2, 1, 0];
+    s.pull = pulls[tp];
+    p.armL.rot = -90; p.armR.rot = -90;
+    if (tp >= 2 && tp <= 6) { p.armL.rot = -135; p.armR.rot = -135; p.root.dx = -1; p.body.stretch = 1; p.face.brow = -0.8; p.face.mouth = 'proud'; }
+    if (tp === 7) p.footL.dy = -1;
+    b.y = Math.round(L - s.pull * 0.6) + 4;
+    if (humming && tp < 2) p.face.eye = 'happy';
+  } else if (beat === 'pat' || beat === 'smooth') {
+    // walk down the bed's side patting the blanket flat, and back up
+    const u = lf / (n - 1);
+    const down = beat === 'pat' ? tri(lf, n) : u;
+    b.y = Math.round(lerp(L + 4, g.last + 2, ease(down)));
+    if (beat === 'smooth') b.y = Math.round(L + 4 + Math.sin(u * Math.PI) * 6);
+    const pt = lf % 6;
+    p.armR.rot = pt < 3 ? -90 : -45; p.armL.rot = pt < 3 ? -45 : -90;
+    (lf % 4 < 2 ? p.footL : p.footR).dy = -1;
+    p.face.mouth = humming ? (lf % 12 < 6 ? 'o' : 'happy') : 'happy';
+    s.wrinkle *= 0.9;
+  } else if (beat === 'tangle') bedTangle(lf, g, st, look);
+  else if (beat === 'sneak') bedSneak(lf, g, st, L);
+  else if (beat === 'flap') bedFlap(lf, g, st, L);
+  if (humming && !['tangle', 'sneak', 'flap'].includes(beat)) st.hum = true;
+  // the very first second: a hop, ready to go
+  if (f < 12 && o.phase === 'work') { hop(p, f, 12, 3); p.face.eye = 'happy'; p.face.mouth = 'excited'; }
+  return st;
+};
+
+function bedTangle(lf, g, st, look) {
+  const { b, blanket: s } = st; const p = b.pose;
+  if (lf < 6) {
+    // a big wind-up
+    p.armL.rot = -135; p.armR.rot = -135; p.root.dx = -1; p.body.stretch = 1;
+    p.face.brow = -0.8; p.face.mouth = 'proud';
+    s.pull = lf;
+    b.y -= Math.round(lf * 0.4);
+  } else if (lf < 8) {
+    // YANK: the blanket flies up off the bed and over the buddy
+    p.armL.rot = 180; p.armR.rot = 180; p.root.dx = -1; p.root.dy = -1;
+    p.face.eye = 'wide'; p.face.mouth = 'o';
+    st.flying = lf - 6;
+    s.off = true;
+  } else if (lf < 33) {
+    // all tangled up: a blanket lump wobbling about, the tail sticking out
+    s.off = true;
+    const w = lf - 8;
+    st.lump = { dx: w % 8 < 4 ? 0 : 1, hop: w >= 10 && w < 18 ? Math.round(Math.sin(((w - 10) / 8) * Math.PI) * 2) : 0, ph: Math.floor(w / 3) };
+    p.root.dx = st.lump.dx * (b.face < 0 ? -1 : 1); p.root.dy = -st.lump.hop;
+    (w % 6 < 3 ? p.footL : p.footR).dy = -1;
+    p.tail.rot = Math.sin(lf * 1.3) * 30;
+  } else if (lf < 39) {
+    // POP: the head comes out the top
+    s.off = true;
+    st.cape = lf - 33;
+    p.face.eye = lf < 36 ? 'wide' : 'open'; p.face.mouth = 'o'; p.face.browUp = true;
+    p.root.dy = lf < 35 ? -2 : 0; p.armL.rot = 135; p.armR.rot = -135;
+    p.earL.rot = -20; p.earR.rot = -20;
+  } else {
+    // shake it off back onto the bed, and bounce: that was fun
+    if (lf < 41) { s.off = true; st.flying = 3 + (lf - 39); }
+    hop(p, (lf - 39) % 5, 5, 2);
+    p.face.eye = 'happy'; p.face.mouth = 'excited';
+    p.armL.rot = 45; p.armR.rot = -45;
+  }
+}
+
+function bedSneak(lf, g, st, L) {
+  const { b, blanket: s } = st; const p = b.pose;
+  const mid = g.bx + Math.round(g.w / 2);
+  if (lf < 5) {
+    // a hop up onto the bed, diving under the blanket
+    b.x = Math.round(lerp(g.side, g.bx + g.w - 6, lf / 4));
+    b.y = Math.round(lerp(L + 4, g.last - 2, lf / 4));
+    hop(p, lf, 5, 4); p.face.eye = 'happy'; p.face.mouth = 'excited';
+    if (lf >= 3) st.under = true;
+  } else if (lf < 20) {
+    // a lump wriggles up the bed under the blanket
+    st.hidden = true;
+    const u = (lf - 5) / 14;
+    s.lump = { x: Math.round(lerp(g.bx + g.w - 7, mid, u)) + (lf % 4 < 2 ? 1 : 0), y: Math.round(lerp(g.last - 4, L + 7, u)), rx: lf % 4 < 2 ? 7 : 6, ry: lf % 4 < 2 ? 4.5 : 5 };
+  } else if (lf < 34) {
+    // peekaboo! the head pops out at the top
+    st.under = true;
+    b.x = mid; b.y = Math.round(L) + 4 + (lf < 22 ? 22 - lf : 0) * 3;
+    p.face.lookX = lf < 27 ? (lf % 6 < 3 ? -1 : 1) : 0;
+    p.face.eye = lf < 27 ? 'open' : 'happy';
+    p.face.mouth = lf < 27 ? 'happy' : 'excited';
+    if (lf >= 27) p.head.dx = lf % 4 < 2 ? 0 : 1;
+    s.lump = { x: mid, y: Math.round(L) + 6 };
+  } else if (lf < 42) {
+    // back under, and the lump wriggles down again
+    st.hidden = true;
+    const u = (lf - 34) / 7;
+    s.lump = { x: Math.round(lerp(mid, g.bx + g.w - 6, u)), y: Math.round(lerp(L + 7, g.last - 4, u)), rx: lf % 4 < 2 ? 7 : 6, ry: lf % 4 < 2 ? 4.5 : 5 };
+  } else {
+    // out on the side again, with a shake
+    hop(p, lf - 42, 6, 3);
+    p.face.eye = 'happy'; p.face.mouth = 'excited';
+    p.armL.rot = 45; p.armR.rot = -45;
+  }
+}
+
+function bedFlap(lf, g, st) {
+  const { b, blanket: s } = st; const p = b.pose;
+  p.armL.rot = -90; p.armR.rot = -90;
+  if (lf < 36) {
+    // flap flap: a wave runs along the blanket, ears blown back
+    const up = lf % 6 < 3;
+    s.pull = up ? 5 : 0;
+    s.wave = { a: lf < 4 ? lf * 0.75 : 3, ph: lf * 1.1 };
+    p.armL.rot = up ? -135 : -45; p.armR.rot = up ? -135 : -45;
+    p.root.dy = up ? -1 : 0;
+    p.face.eye = 'happy'; p.face.mouth = 'excited';
+    p.earL.rot = -40; p.earR.rot = -40;
+    p.tail.rot = Math.sin(lf * 1.6) * 30;
+  } else {
+    // and smooth it down again
+    s.wave = { a: Math.max(0, 2 - (lf - 36) * 0.3), ph: lf * 1.1 };
+    const pt = lf % 6;
+    p.armR.rot = pt < 3 ? -90 : -45; p.armL.rot = pt < 3 ? -45 : -90;
+    p.face.mouth = 'happy';
+  }
+}
+
+function bedQuiet(o, g, st) {
+  const { b, blanket: s } = st; const p = b.pose; const f = o.f;
+  const pt = fr(o.phaseT ?? 1e9);
+  // sitting with its back to the bed, humming; a stretch and a yawn first
+  b.x = g.side - 1; b.y = Math.round(lerp(g.heap, g.by0, s.cover)) + 12;
+  alive(p, f, o.seed, { wag: 0.25, tail: 14, still: true });
+  if (pt < 14) {
+    p.armL.rot = 135; p.armR.rot = -135; p.body.stretch = 1; p.face.eye = 'closed'; p.face.mouth = 'o';
+    return st;
+  }
+  sit(p);
+  p.body.stretch += f % 36 < 18 ? 0 : 0.6;
+  p.face.eye = 'happy'; p.face.mouth = f % 30 < 15 ? 'o' : 'happy';
+  p.head.dx = f % 48 < 24 ? 0 : 1;
+  b.face = 1;
+  st.hum = { period: 24, life: 36 };
+  return st;
+}
+
+function bedFinish(o, g, st) {
+  const { b, blanket: s } = st; const p = b.pose; const f = fr(o.finishT);
+  const L0 = lerp(g.heap, g.by0, s.cover);
+  alive(p, f, o.seed, { still: f > 20 });
+  s.wrinkle = 0.25;
+  if (f < 3) { p.armL.rot = -90; p.armR.rot = -90; b.y = Math.round(L0) + 4; p.face.brow = -0.8; p.face.mouth = 'proud'; }
+  else if (f < 7) {
+    // WHOOSH: the blanket goes all the way up, smooth
+    const u = (f - 2) / 4;
+    s.cover = lerp(s.cover, 1, u); s.wrinkle = 0.25 * (1 - u); s.pull = 3 * (1 - u);
+    p.armL.rot = -135; p.armR.rot = -135; p.root.dx = -1; p.body.stretch = 1;
+    b.y = Math.round(lerp(L0, g.by0, u)) + 4;
+    p.face.eye = 'happy'; p.face.mouth = 'excited';
+  } else {
+    st.made = true;
+    b.y = Math.round(g.by0 + 12);
+    b.face = 1;
+    tada(p, f - 7, o.seed);
+    st.sparkles = f - 7;
+  }
+  return st;
+}
+
+BED.draw = function bedDraw(px, st, look, o) {
+  const g = bedGeom(look);
+  const v = bareBed(g);
+  const { b, blanket: s } = st;
+  if (!st.made) {
+    if (st.under && !st.hidden) drawBuddy(px, look.rig, b, { noShadow: true });
+    if (!s.off) drawBlanket(px, g, look, s);
+    for (const [x, y, c] of v.foot) px(g.bx + x, g.by + y, c);
+  }
+  if (!st.hidden && !st.under) drawBuddy(px, look.rig, b);
+  if (st.flying != null) {
+    // the blanket in the air: a big sail from the bed over the buddy, then dropping on it
+    const k = st.flying;
+    if (k <= 1) drawLump(px, g, look, b.x - 4, b.y - 8 - (1 - k) * 6, { h: 12, wide: 6, ph: k });
+    else drawLump(px, g, look, b.x - 8 - (k - 2) * 6, b.y - 6, { h: 9, wide: 4, ph: k });
+  }
+  // (a little toward the bed, so the tail sticks out behind, and the feet shuffle underneath)
+  if (st.lump) drawLump(px, g, look, b.x + b.face * (1 + st.lump.dx), b.y - 2 - st.lump.hop, { ph: st.lump.ph });
+  if (st.cape != null) drawLump(px, g, look, b.x, b.y - 1, { h: 6, wide: 2, ph: st.cape });
+  if (st.hum) notes(px, b, o.f, st.hum === true ? {} : st.hum);
+  if (st.sparkles != null) {
+    const spots = [[g.bx + 6, g.by0 + 4], [g.bx + g.w - 6, g.by0 + 12], [g.bx + g.w / 2, g.last - 6]];
+    spots.forEach(([x, y], i) => { const a = st.sparkles - i * 4; if (a >= 0) sparkle(px, Math.round(x), y, Math.floor((a + i * 5) / 9) % 2 === 0); });
+  }
+};
+
+// ---------- the teeth ----------
+
+const SINK = ROOM.at.sink;
+// the buddy on its step stool in front of the sink
+const TEETH_AT = { x: SINK.x + 10, y: 52 };
+const STOOL = { x: TEETH_AT.x - 7, y: TEETH_AT.y, w: 14, h: 10 };
+
+/** The sink as houseart.js paints it, without its cup and toothbrush (they are the scene's to move). */
+function sinkBare() {
+  return sprite(20, 46, (b) => {
+    for (let y = 18; y < 28; y += 1) for (let x = 0; x < 20; x += 1) {
+      if (!inEll(x, y, 10, 22, 10, 6)) continue;
+      const bowl = inEll(x, y, 10, 21.5, 7, 3.4);
+      b.set(x, y, bowl ? (y < 21 ? PORC[1] : PORC[2]) : y < 21 ? PORC[5] : y > 25 ? PORC[2] : PORC[4]);
+    }
+    b.set(9, 22, CHROME[1]); b.set(10, 22, CHROME[0]);
+    grid((x, y, c) => b.set(x, y, c), 8, 15, ['.hh.', 'cccc', '..c.', '..c.'], { h: '#e03131', c: CHROME[3] });
+    for (let y = 28; y < 46; y += 1) for (let x = 7; x < 13; x += 1) { const flare = y > 42 ? 1 : 0; b.set(x, y, x === 7 ? PORC[4] : x === 12 ? PORC[1] : PORC[3]); if (flare) { b.set(6, y, PORC[3]); b.set(13, y, PORC[1]); } }
+    grid((x, y, c) => b.set(x, y, c), 2, 16, ['bbbbbr', 'bwwbbr', 'bbbbbr'], { b: '#ffffff', w: '#4dabf7', r: '#e03131' });
+  });
+}
+const CUP = { x: SINK.x + 15, y: SINK.y + 15 };
+const CUP_ROWS = ['cCc', 'cCc', 'ccc'];
+const CUP_PAL = { c: '#6ea0f0', C: '#c0dcff' };
+// the cup standing on the sink: outlined on its top and sides only, as in the sink's own drawing
+function cupHome(px) {
+  grid(px, CUP.x, CUP.y, CUP_ROWS, CUP_PAL);
+  for (let i = 0; i < 3; i += 1) px(CUP.x + i, CUP.y - 1, edgeOf(i === 1 ? CUP_PAL.C : CUP_PAL.c, 'top'));
+  for (let j = 0; j < 2; j += 1) { px(CUP.x - 1, CUP.y + j, edgeOf(CUP_PAL.c, 'left')); px(CUP.x + 3, CUP.y + j, edgeOf(CUP_PAL.c, 'right')); }
+}
+// the toothbrush lying on the basin's front edge (as the room shows it before brushing)
+const BRUSH_DOWN = ['.......ww', 'gggggggWW', '.......pp'];
+const BRUSH_PAL = { g: '#4ac0a0', w: '#9ad8ff', W: '#ffffff', p: '#ffffff', G: '#8ae0c4' };
+// in the paw: bristles (with paste) in the mouth, the handle out to the side
+const BRUSH_HAND = ['pp.....', 'WWgGggg'];
+// back in its cup (the room's look once teeth are brushed)
+const BRUSH_CUP = ['..w', '.wg', '.g.', 'g..', 'g..', 'g..'];
+
+function stoolArt(color) {
+  const C = rampOf(color);
+  return sprite(STOOL.w, STOOL.h, (b) => {
+    for (let x = 0; x < STOOL.w; x += 1) { b.set(x, 0, C[5]); b.set(x, 1, x < 2 ? C[4] : x > STOOL.w - 3 ? C[2] : C[3]); b.set(x, 2, C[1]); }
+    // a little star painted on the step
+    for (const [x, y] of [[6, 1], [7, 1]]) b.set(x, y, '#fff4c8');
+    for (const [lx, d] of [[1, 0], [STOOL.w - 3, 1]]) for (let y = 3; y < STOOL.h; y += 1) { b.set(lx, y, d ? WD[2] : WD[3]); b.set(lx + 1, y, d ? WD[1] : WD[2]); }
+    for (let x = 3; x < STOOL.w - 3; x += 1) b.set(x, 6, WD[2]);
+  });
+}
+
+const TEETH = {
+  id: 'teeth',
+  window: () => ({ x0: SINK.x - 20, y0: 5 }),
+  still(px, look, which) {
+    // the sink's corner painted again, without the cup and the brush the scene moves
+    const x0 = SINK.x - 3; const x1 = SINK.x + 23; const y0 = SINK.y - 3; const y1 = SINK.y + 49;
+    const clip = (x, y, c) => { if (x >= x0 && x < x1 && y >= y0 && y < y1) px(x, y, c); };
+    backWall(clip); floors(clip);
+    mirrorArt().blit(px, SINK.x + 2, SINK.y + 1);
+    sinkBare().blit(px, SINK.x, SINK.y);
+    towelArt().blit(clip, ROOM.at.towel.x, ROOM.at.towel.y);
+    shadow(px, STOOL.x + STOOL.w / 2, STOOL.y + STOOL.h, STOOL.w / 2, 1.2, 0.22);
+    stoolArt(look.color).blit(px, STOOL.x, STOOL.y);
+    if (which === 'done') { const a = art('brushcup', BRUSH_CUP, BRUSH_PAL); put(px, a, CUP.x, CUP.y - 6); }
+  },
+  plan: [
+    [['front', 30], ['side+', 30], ['gag', 42]],
+    [['side-', 30], ['spit', 22], ['front', 24], ['gag', 42]],
+    [['updown', 30], ['gargle', 60]],
+  ],
+  gags: ['beard', 'bubble', 'dance'],
+};
+
+TEETH.frame = function teethFrame(o) {
+  const f = o.f;
+  const p = pose();
+  const b = { x: TEETH_AT.x, y: TEETH_AT.y, face: 1, pose: p, f };
+  const st = { b, brush: 'hand', cup: 'home', foam: 0, fx: [] };
+  if (o.phase === 'finish') return teethFinish(o, st);
+  if (o.phase === 'quiet') return teethQuiet(o, st);
+  const { beat, lf, n } = locate(f, TEETH.plan, TEETH.gags, o.seed);
+  alive(p, f, o.seed, { tail: 16 });
+  const humming = o.phase === 'over';
+  // brushing: the brush in the right paw, at the mouth; foam builds up as it goes
+  const brushing = (side, vertical) => {
+    p.armR.rot = 135;
+    const sc = lf % 4;
+    st.brushAt = { dx: side * 2 + (vertical ? 0 : [0, 1, 0, -1][sc]), dy: vertical ? [0, -1, 0, 1][sc] : 0 };
+    p.head.dx = side ? -side : 0;
+    p.face.lookX = side; p.face.mouth = 'excited';
+    if (lf % 8 < 4) p.head.dx += vertical ? 0 : 1;
+    st.foam = Math.min(1, 0.25 + lf / n);
+    if (humming && lf % 16 < 8) p.face.eye = 'happy';
+  };
+  if (beat === 'front') brushing(0, false);
+  else if (beat === 'side+') brushing(1, false);
+  else if (beat === 'side-') brushing(-1, false);
+  else if (beat === 'updown') brushing(0, true);
+  else if (beat === 'spit') teethSpit(lf, st);
+  else if (beat === 'gargle') teethGargle(lf, st);
+  else if (beat === 'beard') teethBeard(lf, st);
+  else if (beat === 'bubble') teethBubble(lf, st);
+  else if (beat === 'dance') { brushing(0, false); hop(p, lf % 12, 12, 2); p.face.eye = 'happy'; p.tail.rot = Math.sin(lf * 2) * 30; p.earL.rot = lf % 12 < 6 ? 20 : -20; p.earR.rot = -p.earL.rot; st.dance = lf; }
+  if (humming && ['front', 'side+', 'side-', 'updown'].includes(beat)) st.hum = true;
+  if (f < 12 && o.phase === 'work') { st.brush = 'down'; st.foam = 0; hop(p, f, 12, 3); p.face.eye = 'happy'; p.face.mouth = 'excited'; if (f > 7) { st.brush = 'hand'; p.armR.rot = 135; st.brushAt = { dx: 0, dy: 0 }; } }
+  return st;
+};
+
+function teethSpit(lf, st) {
+  const p = st.b.pose;
+  st.brushAt = { dx: 4, dy: 3 }; p.armR.rot = 90;
+  if (lf < 6) { st.foam = 1; p.face.mouth = 'happy'; p.head.dy = -1; p.root.dy = -1; p.body.stretch = 1; }
+  else if (lf < 12) { p.face.mouth = 'o'; p.root.dy = -2; p.body.stretch = 1; st.spit = lf - 6; st.foam = 0.4; p.face.eye = 'closed'; }
+  else { st.foam = 0; st.splash = lf - 12; p.face.eye = lf < 16 ? 'happy' : 'open'; p.face.mouth = 'happy'; p.head.dx = lf % 4 < 2 ? 1 : -1; }
+}
+
+function teethGargle(lf, st) {
+  const p = st.b.pose;
+  st.brush = 'down';
+  if (lf < 8) {
+    // hop up for the cup
+    p.armR.rot = lf < 3 ? -135 : 180; p.root.dy = lf >= 2 && lf < 6 ? -2 : 0; p.face.lookY = -1; p.face.lookX = 1;
+    st.cup = lf < 3 ? 'home' : 'fetch'; st.cupT = (lf - 3) / 4;
+  } else if (lf < 14) {
+    // a sip
+    p.armR.rot = 135; st.cup = 'sip'; p.face.eye = 'closed'; p.face.mouth = 'o';
+  } else if (lf < 42) {
+    // the big gargle: head back, eyes shut, bubbles burbling up, bouncing along
+    p.armR.rot = 45; p.armL.rot = lf % 8 < 4 ? 90 : 135; st.cup = 'low';
+    p.head.dy = -1; p.face.lookY = -1; p.face.eye = 'closed'; p.face.mouth = 'o';
+    p.head.dx = lf % 4 < 2 ? 0 : 1; p.root.dy = lf % 6 < 3 ? -1 : 0;
+    st.gargle = lf - 14;
+    p.earL.rot = lf % 6 < 3 ? 15 : -15; p.earR.rot = -p.earL.rot;
+    p.tail.rot = Math.sin(lf * 1.4) * 30;
+  } else if (lf < 50) {
+    // and spit it out in the sink
+    p.armR.rot = 45; st.cup = 'low';
+    p.face.mouth = 'o'; p.root.dy = -2; p.body.stretch = 1; st.spit = lf - 42;
+  } else {
+    // cup back, brush up
+    st.cup = lf < 54 ? 'fetch' : 'home'; st.cupT = 1 - (lf - 50) / 4;
+    p.armR.rot = lf < 54 ? 180 : 135; st.brush = lf < 55 ? 'down' : 'hand'; st.brushAt = { dx: 0, dy: 0 };
+    p.face.eye = 'happy'; p.face.mouth = 'excited';
+    st.splash = lf - 50;
+  }
+}
+
+function teethBeard(lf, st) {
+  const p = st.b.pose;
+  p.armR.rot = 135; st.brushAt = { dx: [0, 1, 0, -1][lf % 4], dy: 0 };
+  p.face.mouth = 'excited';
+  if (lf < 16) st.beard = lf / 15;
+  else if (lf < 30) {
+    st.beard = 1; st.brushAt = { dx: 3, dy: 2 }; p.armR.rot = 90;
+    p.face.eye = lf < 22 ? 'wide' : 'happy'; p.face.mouth = lf < 22 ? 'o' : 'excited'; p.face.browUp = lf < 22;
+    if (lf >= 22) { p.root.dy = lf % 4 < 2 ? -1 : 0; p.face.blush = true; }
+    if (lf < 22) p.root.dy = -1;
+  } else { st.beard = 1 - (lf - 30) / 11; st.pops = lf - 30; p.face.eye = 'happy'; }
+}
+
+function teethBubble(lf, st) {
+  const p = st.b.pose;
+  p.armR.rot = 90; st.brushAt = { dx: 3, dy: 2 }; st.foam = 0.5;
+  const [mx, my] = at(st.b, MOUTH[0], MOUTH[1]);
+  if (lf < 10) { p.face.mouth = 'o'; st.bubble = { x: mx, y: my - 1, r: 1 + Math.floor(lf / 3) }; }
+  else if (lf < 30) {
+    const u = (lf - 10) / 20;
+    st.bubble = { x: mx + Math.round(Math.sin(u * 6) * 3), y: Math.round(my - 2 - Math.sin(u * Math.PI) * 14), r: 3 };
+    p.face.lookY = -1; p.face.lookX = Math.sin(u * 6) > 0.3 ? 1 : Math.sin(u * 6) < -0.3 ? -1 : 0; p.face.mouth = 'happy';
+  } else if (lf < 33) { st.pop = { x: mx, y: my - 4, k: lf - 30 }; p.face.eye = 'closed'; p.head.dy = 1; }
+  else { p.face.eye = 'happy'; p.face.mouth = 'excited'; p.root.dy = lf % 4 < 2 ? -1 : 0; p.face.blush = true; }
+}
+
+function teethQuiet(o, st) {
+  const p = st.b.pose; const f = o.f; const pt = fr(o.phaseT ?? 1e9);
+  st.brush = 'down'; st.foam = 0;
+  alive(p, f, o.seed, { wag: 0.25, tail: 12, still: true });
+  if (pt < 14) { p.armL.rot = 135; p.armR.rot = -135; p.body.stretch = 1; p.face.eye = 'closed'; p.face.mouth = 'o'; return st; }
+  sit(p);
+  p.body.stretch += f % 36 < 18 ? 0 : 0.6;
+  // swinging its feet on the stool, humming
+  p.footL.dy = f % 24 < 12 ? -1 : 0; p.footR.dy = f % 24 < 12 ? 0 : -1;
+  p.face.eye = 'happy'; p.face.mouth = f % 30 < 15 ? 'o' : 'happy';
+  st.hum = { period: 24, life: 36 };
+  return st;
+}
+
+function teethFinish(o, st) {
+  const p = st.b.pose; const f = fr(o.finishT);
+  alive(p, f, o.seed, { still: f > 24 });
+  if (f < 6) { p.face.mouth = 'o'; p.root.dy = -2; p.body.stretch = 1; st.spit = f; st.brushAt = { dx: 4, dy: 3 }; p.armR.rot = 90; }
+  else if (f < 12) { st.brush = f < 9 ? 'reach' : 'cup'; st.reach = (f - 6) / 3; p.armR.rot = 180; p.root.dy = f < 10 ? -2 : 0; st.splash = f - 6; p.face.eye = 'happy'; }
+  else {
+    st.brush = 'cup';
+    tada(p, f - 12, o.seed);
+    p.face.mouth = 'excited';
+    st.grin = f - 12;
+  }
+  return st;
+}
+
+TEETH.draw = function teethDraw(px, st, look, o) {
+  const { b } = st; const p = b.pose;
+  if (st.cup === 'home') cupHome(px);
+  if (st.brush === 'down') put(px, art('brushdown', BRUSH_DOWN, BRUSH_PAL, { edges: false }), SINK.x + 1, SINK.y + 23);
+  if (st.brush === 'cup') put(px, art('brushcup', BRUSH_CUP, BRUSH_PAL), CUP.x, CUP.y - 6);
+  if (st.brush === 'cup') cupHome(px);
+  drawBuddy(px, look.rig, b);
+  const [mx, my] = at(b, MOUTH[0], MOUTH[1]);
+  // foam round the mouth, more as the brushing goes on, spilling past the muzzle; a big beard in the gag
+  if (st.foam > 0 || st.beard) {
+    const puffs = [[-3, 1, 1.6], [3, 1, 1.6], [0, 2, 1.4], [-5, 2, 1.2], [5, 2, 1.3], [-2, 3, 1.2], [2, 4, 1.1], [6, 0, 1]];
+    const nShow = Math.round(puffs.length * Math.min(1, st.foam || 0));
+    const wob = Math.floor(o.f / 3) % 2;
+    const circles = puffs.slice(0, nShow).map(([dx, dy, r], i) => [mx + dx, my + dy + (i % 2 ? wob : 0), r]);
+    if (st.beard) {
+      const k = st.beard;
+      circles.push([mx, my + 2 + k * 2, 2 + k * 2.6], [mx - 3 - k * 2, my + 2 + k, 1.5 + k * 1.6], [mx + 3 + k * 2, my + 2 + k, 1.5 + k * 1.6], [mx, my + 4 + k * 4, 1.2 + k * 2]);
+    }
+    foamBlob(px, circles, o.f);
+    if (st.pops != null) for (let i = 0; i < 3; i += 1) { const a = st.pops - i * 3; if (a >= 0 && a < 9) bubble(px, mx - 4 + i * 4, my - 2 - a, a < 6 ? 2 : 1); }
+  }
+  if (st.brush === 'reach') {
+    // on its way to the cup, upright in the paw
+    const [cx, cy] = paw(b, 'R');
+    put(px, art('brushcup', BRUSH_CUP, BRUSH_PAL), Math.round(lerp(cx - 1, CUP.x, st.reach)), Math.round(lerp(cy - 5, CUP.y - 6, st.reach)));
+  }
+  if (st.brush === 'hand') {
+    const ba = st.brushAt || { dx: 0, dy: 0 };
+    put(px, art('brushhand', BRUSH_HAND, BRUSH_PAL), mx - 1 + ba.dx, my - 1 + ba.dy);
+  }
+  if (st.cup === 'fetch' || st.cup === 'sip' || st.cup === 'low') {
+    const [cx, cy] = paw(b, 'R');
+    const a = art('cup', CUP_ROWS, CUP_PAL);
+    if (st.cup === 'sip') put(px, art('cuptip', ['cc.', 'cCc', '.cC'], CUP_PAL), mx + 1, my - 1);
+    else if (st.cup === 'fetch') {
+      // from the sink to the paw in a little arc
+      const u = clamp(st.cupT, 0, 1);
+      put(px, a, Math.round(lerp(CUP.x, cx - 1, u)), Math.round(lerp(CUP.y, cy - 2, u) - Math.sin(u * Math.PI) * 3));
+    } else put(px, a, cx - 1, cy - 2);
+  }
+  if (st.spit != null && st.spit < 6) {
+    // a blob of foam arcs up into the basin
+    const u = st.spit / 5;
+    const x = Math.round(lerp(mx, SINK.x + 10, u)); const y = Math.round(my - Math.sin(u * Math.PI) * 6 - u * (my - (SINK.y + 22)));
+    foamBlob(px, [[x, y, 1.3]]);
+  }
+  if (st.splash != null && st.splash >= 0 && st.splash < 6) {
+    const k = st.splash; const cx = SINK.x + 10; const cy = SINK.y + 22;
+    for (const [dx, dy] of k < 3 ? [[-2, -1], [2, -1], [0, -2]] : [[-3, 0], [3, 0]]) px(cx + dx, cy + dy, '#d8eef8');
+  }
+  if (st.gargle != null) {
+    // bubbles burble up out of the mouth and pop
+    for (let i = 0; i < 5; i += 1) {
+      const a = (st.gargle * 2 + i * 5) % 24;
+      const x = mx + Math.round(Math.sin(i * 2.1 + a * 0.4) * 2) + (i - 2);
+      const y = my - 2 - Math.round(a * 0.6);
+      if (a < 20) bubble(px, x, y, a < 4 ? 1 : i % 2 ? 2 : 1.5);
+      else if (a < 22) for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) px(x + dx, y + dy, '#ffffff');
+    }
+  }
+  if (st.bubble) bubble(px, st.bubble.x, st.bubble.y, st.bubble.r);
+  if (st.pop) { const k = st.pop.k; for (const [dx, dy] of [[-2, -2], [2, -2], [-2, 2], [2, 2], [0, -3]]) px(st.pop.x + dx * (k + 1) / 2, st.pop.y + dy * (k + 1) / 2, '#ffffff'); }
+  if (st.hum) notes(px, b, o.f, st.hum === true ? {} : st.hum);
+  if (st.grin != null && st.grin >= 2) {
+    sparkle(px, mx + 4, my, Math.floor(st.grin / 9) % 2 === 0);
+    if (st.grin > 8) sparkle(px, mx - 9, my - 9, Math.floor(st.grin / 11) % 2 === 1);
+  }
+};
+
+// ---------- getting dressed ----------
+// The buddy at the dresser with the shirt from its open top drawer: holds it up against itself,
+// pulls it over its head and gets stuck, sleeves up and paws waving, wriggling it down. Progress:
+// how far the head has got through the collar (ears out, then the eyes peeking over it); the pop
+// all the way through, the shirt on, is the finish.
+
+const DR = ROOM.at.dresser;
+// the buddy's feet: on the floor in front of the dresser's left side (the top drawer is far above
+// its reach, so the shirt comes out of it on a hop at the start)
+const DRESS_AT = { x: DR.x - 9, y: 64 };
+
+/** The dresser with its top drawer out and the shirt gone from it (the buddy has it): the sock still spills over. */
+let dresserOpen = null;
+function dresserNoShirt() {
+  if (dresserOpen) return dresserOpen;
+  const b = dresserArt(true);
+  const shirt = new Set(['#e0546a', '#ff9a9a']);
+  b.each((x, y) => { if (shirt.has(b.get(x, y))) b.set(x, y, y === 0 ? WD[5] : y <= 2 ? WD[4] : y === 4 ? WD[0] : WD[3]); });
+  dresserOpen = b;
+  return b;
+}
+
+// A T-shirt in the kid's own color, with a little star on its front: held up, stuck on the head, worn.
+const TEE = [
+  '....sSnnnSc....',
+  '..ssSSSnSSScc..',
+  '.ssSSSSSSSSScc.',
+  'ssSSSSSSSSSSScc',
+  'hhhsSSSySSSchhh',
+  '...sSSyyySSc...',
+  '...sSSSySSSc...',
+  '...sSSSSSSSc...',
+  '...hhhhhhhhh...',
+];
+const TEE_LAP = ['.sSSSSSSc.', 'ssSSySSSSc', '.hhhhhhhh.'];
+// the pajama top: paler, with cream stripes instead of the star
+const PJ = TEE.map((r, i) => (i % 3 === 1 ? r.replace(/[Sy]/g, 'y') : r.replace(/y/g, 'S')));
+const PJ_LAP = ['.sSSSSSSc.', 'syyyyyyyc', '.hhhhhhhh.'];
+function teePal(color, pj) {
+  const C = rampOf(color);
+  return pj ? { S: C[4], s: C[5], c: C[3], n: C[2], h: C[2], y: '#fff4c8', rib: C[2], pj: true } : { S: C[3], s: C[4], c: C[2], n: C[1], h: C[2], y: '#fff4c8', rib: C[1] };
+}
+
+// where the top of the buddy's head (ears and all) is in its 24 x 24 drawing, per species
+const tops = new WeakMap();
+function headTop(rig) {
+  let t = tops.get(rig);
+  if (t == null) {
+    const buf = render(rig, pose(), 0);
+    t = 24;
+    for (let i = 0; i < 576 && t === 24; i += 1) { const x = i % 24; if (buf[i] && x >= 5 && x <= 18) t = (i - x) / 24; }
+    tops.set(rig, t);
+  }
+  return t;
+}
+
+const DRESSED = {
+  id: 'dressed',
+  window: () => ({ x0: DR.x - 41, y0: 16 }),
+  still(px, look, which) {
+    if (which === 'done') dresserArt(false).blit(px, DR.x, DR.y);
+    else if (which === 'work') dresserNoShirt().blit(px, DR.x, DR.y);
+    // 'start': the room as it is, the shirt still in the drawer
+  },
+  plan: [
+    [['hold', 16], ['lift', 6], ['pull', 8], ['wriggle', 40], ['gag', 44]],
+    [['wriggle', 30], ['tug', 20], ['wriggle', 20], ['gag', 44]],
+    [['off', 16], ['hold', 12], ['lift', 6], ['pull', 8], ['wriggle', 30], ['gag', 44]],
+  ],
+  gags: ['bonk', 'spin', 'peekaboo'],
+};
+
+// how far the head has got through the collar for the song's progress: 0 all covered, ears and all,
+// 1 the eyes peeking over it (never through: that is the finish)
+const collarFor = (rig, level) => Math.round(lerp(headTop(rig) - 1, 15, clamp(level, 0, 1)));
+
+DRESSED.frame = function dressedFrame(o, look) {
+  const f = o.f;
+  const p = pose();
+  const b = { x: DRESS_AT.x, y: DRESS_AT.y, face: 1, pose: p, f };
+  const level = o.phase === 'work' ? o.part : 1;
+  const top = headTop(look.rig);
+  const st = { b, shirt: 'held', T: collarFor(look.rig, level), H: 18, bg: 'work' };
+  if (o.phase === 'finish') return dressedFinish(o, st, look);
+  if (o.phase === 'quiet') return dressedQuiet(o, st);
+  const { beat, lf, n } = locate(f, DRESSED.plan, DRESSED.gags, o.seed);
+  alive(p, f, o.seed, { tail: 18 });
+  const humming = o.phase === 'over';
+  const stuck = (creep = true) => {
+    // stuck: the collar creeps down the head a little as the beat goes on
+    st.shirt = 'stuck';
+    if (creep) st.T = Math.round(lerp(collarFor(look.rig, level - 0.2), st.T, lf / Math.max(1, n - 1)));
+    p.armL.rot = 180; p.armR.rot = 180;
+    p.face.eye = st.T >= 14 ? (humming ? 'happy' : 'open') : 'closed';
+    p.face.lookY = -1;
+  };
+  if (beat === 'hold') {
+    // holds the shirt up against itself, looking down at it, and gives it a little shake
+    st.shirt = 'held'; st.held = { dx: lf % 6 < 3 ? 0 : 1, dy: lf % 6 < 3 ? 0 : -1 };
+    p.armL.rot = 135; p.armR.rot = -135;
+    p.face.lookY = 1; p.face.mouth = lf < 6 ? 'happy' : 'excited';
+    if (humming) st.hum = true;
+  } else if (beat === 'lift') {
+    // up it goes, over the face
+    st.shirt = 'held'; st.held = { dx: 0, dy: -Math.round(((lf + 1) / n) * (21 - top)) };
+    p.armL.rot = 180; p.armR.rot = 180; p.face.eye = 'closed'; p.root.dy = lf < 3 ? -1 : 0;
+  } else if (beat === 'pull') {
+    // and down over the head: the hem comes down to the shoulders
+    const u = (lf + 1) / n;
+    st.shirt = 'stuck'; st.T = Math.round(lerp(top - 6, top - 1, u)); st.H = Math.round(lerp(top + 5, 18, u));
+    p.armL.rot = 180; p.armR.rot = 180; p.body.stretch = lf < 4 ? 1 : 0; st.reach = true;
+  } else if (beat === 'wriggle') {
+    // stuck! wriggle, wriggle, and a hop now and then; sleeves waving
+    stuck();
+    const w = lf % 12;
+    p.root.dx = w < 6 ? -1 : 1;
+    if (w === 0 || w === 6) { p.body.stretch -= 1; p.body.widen = 1; }
+    if (lf % 24 >= 18) hop(p, lf % 24 - 18, 6, 2);
+    st.wave = w < 6 ? 1 : -1;
+    (w < 6 ? p.footL : p.footR).dy = -1;
+    p.face.mouth = 'happy';
+    if (humming && lf % 24 < 12) st.hum = true;
+  } else if (beat === 'tug') {
+    // paws in the sleeves, hopping it down: boing, boing (a squash with each, the collar jumping)
+    stuck(false);
+    const k = lf % 10;
+    if (k < 3) { p.body.stretch -= 1; p.body.widen = 1; st.T += 1; st.H = 19; } else if (k < 7) { p.root.dy = -Math.round(Math.sin(((k - 3) / 4) * Math.PI) * 3); st.wave = 1; } else st.wave = -1;
+    p.face.mouth = 'proud';
+  } else if (beat === 'off') {
+    // pop! pulled back off, ears shaken out, and the shirt caught again
+    if (lf < 4) { st.shirt = 'stuck'; st.H = 18 - lf * 3; st.T = st.T - lf * 3; p.armL.rot = 180; p.armR.rot = 180; p.root.dy = -lf; }
+    else if (lf < 10) {
+      st.shirt = 'flying'; st.fly = (lf - 4) / 5;
+      p.face.eye = 'closed'; p.head.dx = lf % 2 ? 1 : -1; p.earL.rot = lf % 2 ? 30 : -30; p.earR.rot = -p.earL.rot; p.face.mouth = 'excited';
+      p.armL.rot = 135; p.armR.rot = -135;
+    } else { st.shirt = 'held'; st.held = { dx: 0, dy: lf < 12 ? -1 : 0 }; p.armL.rot = 135; p.armR.rot = -135; p.face.lookY = 1; p.face.mouth = 'happy'; }
+  } else if (beat === 'bonk') dressedBonk(lf, st, stuck);
+  else if (beat === 'spin') dressedSpin(lf, st, stuck);
+  else if (beat === 'peekaboo') dressedPeek(lf, st, look, stuck);
+  // the very start: a hop by the dresser, and the shirt slides out of the drawer into the paws
+  if (f < 18 && o.phase === 'work') {
+    p.armL.rot = 135; p.armR.rot = -135; p.face.eye = 'open'; p.face.lookX = 1; p.face.lookY = -1; p.face.mouth = 'excited';
+    if (f < 6) { st.shirt = 'none'; st.bg = 'start'; hop(p, f, 6, 3); }
+    else if (f < 14) { st.shirt = 'falling'; st.fall = (f - 6) / 7; }
+    else { st.shirt = 'held'; st.held = { dx: 0, dy: 0 }; p.face.lookY = 1; p.face.mouth = 'excited'; p.face.eye = 'happy'; }
+  }
+  return st;
+};
+
+function dressedBonk(lf, st, stuck) {
+  const { b } = st; const p = b.pose;
+  stuck(false);
+  if (lf < 12) {
+    // off it goes, blind, toward the dresser
+    b.x = DRESS_AT.x + Math.round(lf / 3); b.y = DRESS_AT.y - Math.round(lf / 4);
+    (lf % 4 < 2 ? p.footL : p.footR).dy = -1; st.wave = lf % 4 < 2 ? 1 : -1;
+  } else if (lf < 16) {
+    // bonk!
+    b.x = DRESS_AT.x + 4; b.y = DRESS_AT.y - 3;
+    p.root.dx = -1; p.body.stretch = -1; p.body.widen = 1; st.bonk = lf - 12;
+  } else {
+    // a sock tumbles out of the drawer onto its head: a hat! (wobbling, then a happy jig)
+    b.x = DRESS_AT.x + 4 - Math.min(4, Math.round((lf - 16) / 3)); b.y = DRESS_AT.y - 3 + Math.min(3, Math.round((lf - 16) / 3));
+    st.sock = lf - 16;
+    if (lf < 28) { st.dizzy = lf - 16; p.root.dx = lf % 6 < 3 ? -1 : 0; } else { hop(p, (lf - 28) % 8, 8, 2); st.wave = lf % 8 < 4 ? 1 : -1; p.face.mouth = 'excited'; }
+  }
+}
+function dressedSpin(lf, st, stuck) {
+  const { b } = st; const p = b.pose;
+  stuck(false);
+  if (lf < 24) {
+    // spinning round and round, blind (the drawing turns every three frames)
+    b.face = Math.floor(lf / 3) % 2 ? -1 : 1; st.wave = b.face;
+    p.root.dy = lf % 6 < 3 ? -1 : 0; (lf % 6 < 3 ? p.footL : p.footR).dy = -1;
+  } else {
+    // dizzy: wobbling, stars round its head
+    b.face = 1; p.root.dx = lf % 8 < 4 ? -1 : 1; st.dizzy = lf - 24; st.wave = 0;
+    if (lf > 38) { p.body.stretch -= 1; p.body.widen = 1; }
+  }
+}
+function dressedPeek(lf, st, look, stuck) {
+  const p = st.b.pose;
+  stuck(false);
+  // peekaboo! the collar tugged down over the eyes and back up: hidden, BOO, hidden, BOO...
+  const k = lf % 11;
+  const boo = k >= 5 && lf < 33;
+  st.T = boo ? 15 : collarFor(look.rig, 0.15);
+  if (boo) st.H = 20;
+  if (boo) {
+    p.face.eye = k < 8 ? 'wide' : 'happy'; p.face.mouth = 'excited'; p.face.browUp = k < 7; p.face.lookY = 0;
+    p.root.dy = k < 7 ? -2 : -1; p.armL.rot = 135; p.armR.rot = -135;
+  } else if (lf >= 33) {
+    // a giggle
+    st.T = 15; p.face.eye = 'happy'; p.face.mouth = 'excited'; p.face.blush = true; p.root.dy = lf % 4 < 2 ? -1 : 0; p.face.lookY = 0;
+  } else { st.wave = k < 3 ? 1 : -1; p.root.dx = k < 3 ? 0 : 1; }
+}
+
+function dressedQuiet(o, st) {
+  const p = st.b.pose; const f = o.f; const pt = fr(o.phaseT ?? 1e9);
+  alive(p, f, o.seed, { wag: 0.25, tail: 12, still: true });
+  st.shirt = 'lap';
+  if (pt < 14) { p.armL.rot = 135; p.armR.rot = -135; p.body.stretch = 1; p.face.eye = 'closed'; p.face.mouth = 'o'; st.shirt = 'held'; st.held = { dx: 0, dy: 0 }; return st; }
+  // sitting by the dresser, the shirt in its lap, humming
+  sit(p);
+  p.body.stretch += f % 36 < 18 ? 0 : 0.6;
+  p.face.eye = 'happy'; p.face.mouth = f % 30 < 15 ? 'o' : 'happy';
+  p.head.dx = f % 48 < 24 ? 0 : 1;
+  st.hum = { period: 24, life: 36 };
+  return st;
+}
+
+function dressedFinish(o, st, look) {
+  const { b } = st; const p = b.pose; const f = fr(o.finishT);
+  alive(p, f, o.seed, { still: f > 26 });
+  if (f < 4) {
+    // one last wriggle...
+    st.shirt = 'stuck'; st.T = Math.min(15, st.T + f); p.armL.rot = 180; p.armR.rot = 180; p.root.dx = f % 2 ? 1 : -1; p.face.eye = 'closed'; p.face.mouth = 'proud';
+  } else if (f < 10) {
+    // POP: head through, arms through, the shirt on
+    st.shirt = 'on'; st.pop = f - 4;
+    p.root.dy = f < 7 ? -3 : -1; p.face.eye = 'wide'; p.face.mouth = 'o'; p.face.browUp = true; p.armL.rot = 135; p.armR.rot = -135;
+    p.earL.rot = -30; p.earR.rot = -30;
+  } else if (f < 18) {
+    // over to the dresser, and a bump with the hip: the drawer goes shut
+    st.shirt = 'on';
+    const u = clamp((f - 10) / 4, 0, 1);
+    b.x = Math.round(lerp(DRESS_AT.x, DR.x - 5, u)); b.y = Math.round(lerp(DRESS_AT.y, DR.y + 36, u));
+    p.face.eye = 'happy'; p.face.mouth = 'excited';
+    if (f < 14) (f % 2 ? p.footL : p.footR).dy = -1;
+    if (f >= 14) { b.face = -1; p.root.dx = f < 16 ? 1 : 0; st.bg = 'done'; st.thunk = f - 14; }
+  } else {
+    st.shirt = 'on'; st.bg = 'done';
+    b.x = DR.x - 5; b.y = DR.y + 36;
+    tada(p, f - 18, o.seed); st.sparkles = f - 18;
+  }
+  return st;
+}
+
+/**
+ * The shirt stuck on the head, in the drawing's own grid (rows T, the collar, to H, the hem):
+ * stretched over the head and ears (their bumps show through), the collar a band where the head
+ * is coming through, the sleeves out to the sides with the paws poking from the cuffs, and the
+ * star on the front.
+ */
+function shirtStuck(px, b, buf, look, pal, st) {
+  const T = st.T; const H = st.H;
+  const cells = new Map();
+  const set = (x, y, c) => cells.set(`${x},${y}`, [x, y, c]);
+  const top = headTop(look.rig);
+  // the head's own outline, one pixel out (the cloth over the ears and the crown)
+  const shape = (y) => {
+    let a = 99; let z = -1;
+    for (let x = 4; x <= 19; x += 1) if (buf[y * 24 + x] && buf[y * 24 + x] !== 'skip') { a = Math.min(a, x); z = Math.max(z, x); }
+    return z < 0 ? null : [a - 1, z + 1];
+  };
+  const q = Math.round; const s = b.pose;
+  const oy = q(s.root.dy) - q(s.body.stretch) + q(s.head.dy); const ox = q(s.root.dx) + q(s.head.dx) + q(s.head.rot / 9);
+  for (let y = T; y <= H; y += 1) {
+    let span = y >= top + 4 ? [5, 18] : null;
+    const sy = y + oy; // the buffer row (the drawing moves with the pose)
+    const sh = sy >= 0 && sy < 24 ? shape(sy) : null;
+    if (sh) { const [a, z] = [sh[0] - ox, sh[1] - ox]; span = span ? [Math.min(span[0], a), Math.max(span[1], z)] : [a, z]; }
+    if (!span) continue;
+    if (y === T && y < top + 4) span = [span[0] + 1, span[1] - 1];
+    for (let x = span[0]; x <= span[1]; x += 1) {
+      let c = x <= span[0] + 1 ? pal.s : x >= span[1] - 1 ? pal.c : pal.S;
+      if (y >= H - 1) c = y === H ? pal.c : pal.h;
+      else if (y === T && T >= top) c = pal.rib; // the collar, round the head
+      else if (pal.pj && (H - y) % 3 === 0 && c === pal.S) c = pal.y; // pajama stripes
+      else if (y > T + 1) { const k = crease(x + 3, y - T, 0.55, 9); if (k < 0) c = pal.c; else if (k > 0 && c === pal.S) c = pal.s; }
+      set(x, y, c);
+    }
+  }
+  // the star on the front, low on the shirt
+  const sy = Math.max(T + 2, H - 4);
+  if (sy + 1 < H && !pal.pj) for (const [dx, dy] of [[0, 0], [-1, 1], [0, 1], [1, 1], [0, 2]]) if (sy + dy < H) set(12 + dx, sy + dy, pal.y);
+  // sleeves out to the sides from the shoulders, a paw out of each cuff, waving: the T of a
+  // T-shirt, with somebody in it
+  const sl = T >= top ? T + 1 : top + 3;
+  const arm = look.rig.armL.c; const fur = arm[0][1]; const pawC = arm[3][1];
+  for (const side of [-1, 1]) {
+    let edge = side < 0 ? 99 : -1;
+    for (const [x, y] of cells.values()) if (y === sl) edge = side < 0 ? Math.min(edge, x) : Math.max(edge, x);
+    if (edge === 99 || edge === -1) continue;
+    const up = (st.wave || 0) * side > 0 ? 1 : 0;
+    for (let i = 1; i <= 4; i += 1) {
+      const lift = i >= 3 ? up : 0;
+      for (let j = 0; j < 3; j += 1) set(edge + side * i, sl + j - lift, i === 4 ? pal.h : j === 0 ? pal.s : j === 2 ? pal.c : pal.S);
+    }
+    // the paw, out of the cuff
+    const x = edge + side * 5; const y = sl - up;
+    set(x, y, fur); set(x, y + 1, pawC); set(x, y + 2, fur);
+    set(x + side, y + 1, pawC);
+  }
+  const out = (x, y) => at(b, x, y, 'root');
+  drawCells(px, cells, out, { bottom: true });
+}
+
+/** Cells [x, y, c] in the drawing's grid onto the room, outlined in a darker shade of each cell's color. */
+function drawCells(px, cells, out, o = {}) {
+  const has = (x, y) => cells.has(`${x},${y}`);
+  for (const [x, y, c] of cells.values()) { const [X, Y] = out(x, y); px(X, Y, c); }
+  for (const [x, y, c] of cells.values()) {
+    const e = [];
+    if (!has(x, y - 1)) e.push([x, y - 1, 'top']);
+    if (!has(x + 1, y)) e.push([x + 1, y, 'right']);
+    if (!has(x - 1, y)) e.push([x - 1, y, 'left']);
+    if (o.bottom && !has(x, y + 1)) e.push([x, y + 1, 'bottom']);
+    for (const [ex, ey, side] of e) { const [X, Y] = out(ex, ey); px(X, Y, edgeOf(c, side)); }
+  }
+}
+
+/** The shirt worn: the body's fur and belly in the shirt's colors, the outline and the feet as they were. */
+function shirtOn(px, b, buf, pal) {
+  const q = Math.round; const p = b.pose;
+  const dy = q(p.root.dy); const dx = q(p.root.dx); const s = q(p.body.stretch);
+  const X = Math.round(b.x) - 12; const Y = Math.round(b.y) - 23;
+  for (let y = 19 - s + dy; y <= 21 + dy; y += 1) {
+    for (let x = 6 + dx; x <= 17 + dx; x += 1) {
+      const c = buf[y * 24 + x];
+      if (!c || c === INK) continue;
+      const lx = x - dx;
+      const row = y - (19 - s + dy);
+      let k = lx <= 7 ? pal.s : lx >= 16 ? pal.c : row === 0 ? pal.s : pal.S;
+      if (y === 21 + dy) k = pal.h;
+      if (pal.pj ? row === 1 && k === pal.S : lx === 12 && row === 1) k = pal.y;
+      px(X + (b.face < 0 ? 23 - x : x), Y + y, k);
+    }
+  }
+}
+
+DRESSED.draw = function dressedDraw(px, st, look, o) {
+  const { b } = st;
+  const pal = teePal(look.color, o.variant === 'pajamas');
+  const tee = art(`tee${pal.S}`, pal.pj ? PJ : TEE, pal);
+  const buf = drawBuddy(px, look.rig, b);
+  if (st.shirt === 'held') {
+    // held up at the shoulders, in front of the body (the face above it)
+    const [X, Y] = at(b, 12, 16, 'neck');
+    put(px, tee, X - 7 + (st.held?.dx || 0) * b.face, Y + (st.held?.dy || 0));
+  } else if (st.shirt === 'stuck') shirtStuck(px, b, buf, look, pal, st);
+  else if (st.shirt === 'on') shirtOn(px, b, buf, pal);
+  else if (st.shirt === 'lap') { const [x, y] = at(b, 12, 19, 'root'); put(px, art(`teelap${pal.S}`, pal.pj ? PJ_LAP : TEE_LAP, pal), x - 5, y); }
+  else if (st.shirt === 'falling') {
+    // out of the drawer, tumbling down into the paws
+    const u = st.fall; const [X, Y] = at(b, 12, 16, 'neck');
+    const x = Math.round(lerp(DR.x + 1, X - 7, u)); const y = Math.round(lerp(DR.y + 1, Y, u * u) - Math.sin(u * Math.PI) * 4);
+    put(px, tee, x, y, Math.floor(u * 4) % 2 === 1);
+  } else if (st.shirt === 'flying') {
+    // tossed up off the head and caught again
+    const u = st.fly; const [X, Y] = at(b, 12, 16, 'neck');
+    put(px, tee, X - 7, Math.round(Y - Math.sin(u * Math.PI) * 12) - 4 * (1 - u));
+  }
+  if (st.pop != null && st.pop < 5) {
+    // pop! little lines out from the head
+    const [hx, hy] = at(b, 12, 12, 'neck'); const r = 8 + st.pop;
+    for (const [dx, dy] of [[-1, -0.6], [1, -0.6], [-0.5, -1], [0.5, -1]]) { px(hx + dx * r, hy + dy * r, '#fff9db'); px(hx + dx * (r + 1), hy + dy * (r + 1), '#fff9db'); }
+  }
+  if (st.dizzy != null && st.dizzy < 14) {
+    const [hx, hy] = at(b, 12, headTop(look.rig), 'neck'); const a = st.dizzy / 2;
+    for (let i = 0; i < 2; i += 1) sparkle(px, Math.round(hx + Math.cos(a + i * Math.PI) * 7), Math.round(hy - 3 + Math.sin(a + i * Math.PI) * 2), false);
+  }
+  if (st.bonk != null && st.bonk < 3) {
+    // the bump: three little lines off the dresser's side
+    for (const [dx, dy] of [[0, -3], [-1, 0], [0, 3]]) for (let i = 0; i < 2; i += 1) px(DR.x - 2 - i + dx, b.y - 9 + dy - (dy ? Math.sign(dy) * i : 0), '#fff9db');
+  }
+  if (st.sock != null) {
+    // a sock tumbles out of the drawer onto the buddy's head, and sits there
+    const u = clamp(st.sock / 8, 0, 1);
+    const [hx, hy] = at(b, 12, headTop(look.rig), 'neck');
+    const tx = hx - 1; const ty = Math.min(hy, at(b, 12, st.T, 'root')[1]) - 4;
+    const x = Math.round(lerp(DR.x + 6, tx, u)); const y = Math.round(lerp(DR.y + 3, ty, u) - Math.sin(u * Math.PI) * 6);
+    put(px, art('sock', ['.ww', '.ww', 'wwB', 'BB.'], { w: '#6ea0f0', B: '#c0dcff' }), x, y);
+  }
+  if (st.hum) notes(px, b, o.f, st.hum === true ? {} : st.hum);
+  if (st.thunk != null && st.thunk < 3) for (const [dx, dy] of [[1, -1], [1, 1]]) for (let i = 0; i < 2; i += 1) px(DR.x + DRESSER.w + 1 + i + st.thunk, DR.y + 7 + dy * (1 + i), '#fff9db');
+  if (st.sparkles != null) {
+    const [hx, hy] = at(b, 12, 19, 'root');
+    [[-10, -4], [10, -9], [-2, -20]].forEach(([dx, dy], i) => { const a = st.sparkles - i * 4; if (a >= 0) sparkle(px, hx + dx, hy + dy, Math.floor((a + i * 5) / 9) % 2 === 0); });
+  }
+};
+DRESSED.background = (st) => st.bg;
+
+const SCENES = { bed: BED, teeth: TEETH, dressed: DRESSED };
+BED.background = (st) => (st.made ? 'done' : 'work');
+TEETH.background = () => 'work';
+
+// ---------- drawing a frame ----------
+
+/**
+ * Paints one frame of a chore scene into data (SCENE.w x SCENE.h RGBA bytes; a new array when not
+ * given). o: {
+ *   kid: the app's kid (its buddy, its furniture via furniture.js homeLayout, its color), or
+ *   buddy / layout / color given directly,
+ *   role: a house chore role (sceneFor), t: ms since the first tap, part: 0 to 1 (the song so far),
+ *   phase: 'work' | 'over' | 'quiet' | 'finish', finishT: ms since the second tap (finish),
+ *   phaseT: ms since the phase began (quiet: the buddy settles down first; optional),
+ *   seed: which silly beats come in which order (any whole number),
+ * }. Returns data, or null for a role with no scene.
+ */
+export function paintScene(o, data = new Uint8ClampedArray(N * N * 4)) {
+  const id = sceneFor(o.role);
+  if (!id) return null;
+  const scene = SCENES[id];
+  const look = lookOf(o);
+  const phase = PHASES.includes(o.phase) ? o.phase : 'work';
+  const f = fr(phase === 'finish' && o.finishT == null ? 0 : o.t);
+  const opts = { ...o, phase, f, part: clamp(Number(o.part) || 0, 0, 1), seed: (o.seed | 0) || 1, variant: o.role === 'pajamas' ? 'pajamas' : '' };
+  const st = scene.frame(opts, look);
+  data.set(background(scene, look, scene.background(st)));
+  const { x0, y0 } = scene.window(look);
+  scene.draw(painter(data, x0, y0), st, look, opts);
+  return data;
+}
+
+/** Draws a frame on a canvas's 2D context at one art pixel per canvas pixel (SCENE.w x SCENE.h). */
+export function drawScene(ctx, o) {
+  let img = ctx.__kqScene;
+  if (!img || img.width !== N) { img = ctx.createImageData(N, N); ctx.__kqScene = img; }
+  if (!paintScene(o, img.data)) return false;
+  ctx.putImageData(img, 0, 0);
+  return true;
+}
+
+/** How long one cycle of a scene's work beats is, in frames (12 a second), or 0 for a role with no scene. */
+export function sceneCycle(role) {
+  const id = sceneFor(role);
+  return id ? SCENES[id].plan.flat().reduce((s, [, n]) => s + n, 0) : 0;
+}
+
+/** The scene's window on the room (room pixels), for tests and previews. */
+export function sceneWindow(o) {
+  const id = sceneFor(o.role);
+  if (!id) return null;
+  const { x0, y0 } = SCENES[id].window(lookOf(o));
+  return { x: x0, y: y0, w: N, h: N };
+}

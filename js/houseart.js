@@ -16,14 +16,14 @@ import { displayPic } from './digart.js';
 import { treeArt, TREE, giftArt, GIFT_AT } from './xmasart.js';
 
 export const INK = '#3b2235';
-const WD = ['#4a2a36', '#7a4436', '#a8663e', '#cc8a50', '#e8b674', '#f8dca0'];
+export const WD = ['#4a2a36', '#7a4436', '#a8663e', '#cc8a50', '#e8b674', '#f8dca0'];
 const FLR = ['#5e3832', '#82523c', '#a46e48', '#bc8654', '#d4a066', '#e8be84', '#f6dca8'];
 const WP = ['#b0948a', '#d2b6a4', '#e8d2bc', '#f4e4cc', '#fdf2e0'];
 const SAGE = ['#3e5650', '#56705e', '#6e8a70', '#8aa686', '#a8c2a0', '#cadcbc'];
 const CAP = ['#2e1e2a', '#46303a', '#5e4044', '#78564e', '#94705e'];
 const TILE = ['#4e7a8a', '#78aab4', '#a6d0d2', '#cce8e4', '#eaf8f4', '#ffffff'];
-const CHROME = ['#4a4560', '#6e6a86', '#9894aa', '#c0bcc8', '#e2ddde', '#ffffff'];
-const PORC = ['#94788c', '#c9aeb2', '#e8d6cc', '#fbf0e0', '#fffaf0', '#ffffff'];
+export const CHROME = ['#4a4560', '#6e6a86', '#9894aa', '#c0bcc8', '#e2ddde', '#ffffff'];
+export const PORC = ['#94788c', '#c9aeb2', '#e8d6cc', '#fbf0e0', '#fffaf0', '#ffffff'];
 const LEAF = ['#244a40', '#33704a', '#4a9450', '#6cb85a', '#9ed46a', '#d0ec8c'];
 const GOLD = ['#7a4a1e', '#a8701e', '#d89a2a', '#f0c040', '#ffe27a', '#fff6c8'];
 const SILVER = ['#5a5670', '#86829c', '#b0aec0', '#d8d6e0', '#f4f2f8'];
@@ -82,7 +82,7 @@ export function xtreeAt(layout = {}) {
 
 const edgeCache = new Map();
 /** A darker shade of a color for its outline: deeper on the shaded (bottom, right) sides. */
-function edgeOf(c, side) {
+export function edgeOf(c, side) {
   const k = `${c}|${side}`;
   if (!edgeCache.has(k)) edgeCache.set(k, mix(c.slice(0, 7), INK, side === 'bottom' || side === 'right' ? 0.55 : 0.36));
   return edgeCache.get(k);
@@ -123,7 +123,7 @@ export function shadow(px, cx, cy, rx, ry, a = 0.22) {
 
 const rampCache = new Map();
 /** The shaded ramp for a furniture color name (or a hex color): 6 shades, base at 3. */
-function rampOf(c) {
+export function rampOf(c) {
   const hex = HOME_COLORS[c]?.c || c;
   if (!rampCache.has(hex)) rampCache.set(hex, ramp(hex, 3, 2));
   return rampCache.get(hex);
@@ -135,7 +135,7 @@ const PARTNER = { red: 'cream', orange: 'cream', yellow: 'orange', green: 'yello
  * Fabric: the color of cloth with a look { c, p } at (x, y), shade k (-2 deep shadow .. +2
  * light). Patterns: plain, stripes, checks, dots, flowers, patch, stars.
  */
-function fabric(look, x, y, k = 0) {
+export function fabric(look, x, y, k = 0) {
   const F = rampOf(look.c);
   const P = rampOf(PARTNER[look.c] || 'cream');
   const s = (i) => F[Math.max(0, Math.min(5, 3 + k + i))];
@@ -154,7 +154,7 @@ function fabric(look, x, y, k = 0) {
 // ---------- the room itself ----------
 
 /** The back wall: a wood cap along the top, warm wallpaper, a sage wainscot and baseboard. */
-function backWall(px) {
+export function backWall(px) {
   const { W } = R; const ft = R.floorTop;
   const px0 = R.partition.x; const px1 = px0 + R.partition.w;
   for (let y = 0; y < ft; y += 1) {
@@ -192,7 +192,7 @@ function backWall(px) {
 }
 
 /** The floors: honey planks in the room, checked tiles in the bathroom, a shadow along the walls. */
-function floors(px) {
+export function floors(px) {
   const ft = R.floorTop; const fb = R.floorBottom;
   const px1 = R.partition.x + R.partition.w;
   for (let y = ft; y < fb; y += 1) {
@@ -392,7 +392,7 @@ export function galleryArt(ramp4 = ['#5a3418', '#8b5a2b', '#b07a45', '#d9a066'])
 }
 
 /** The bathroom mirror over the sink. */
-function mirrorArt() {
+export function mirrorArt() {
   return sprite(16, 13, (b) => {
     for (let y = 0; y < 13; y += 1) for (let x = 0; x < 16; x += 1) {
       if (!inEll(x, y, 8, 6.5, 8, 6.5)) continue;
@@ -402,7 +402,7 @@ function mirrorArt() {
   }, { ground: false });
 }
 
-function towelArt() {
+export function towelArt() {
   return sprite(13, 20, (b) => {
     b.rect(0, 0, 13, 2, CHROME[3]); b.rect(0, 1, 13, 1, CHROME[2]);
     const T = rampOf('#e8846a');
@@ -472,7 +472,7 @@ export function shelfArt(level = 0) {
 // Each piece: (look, state) -> a sprite. The bed shows if it's made.
 
 /** A bed seen from above with its headboard on the wall; made or messy. */
-function bedArt(item, made) {
+export function bedArt(item, made) {
   const look = item.look;
   const kind = item.art;
   const w = kind === 'canopy' ? 34 : kind === 'quilt' ? 32 : 30;
@@ -933,7 +933,7 @@ function showerArt() {
 export const DRESSER = { w: 15, h: 34 };
 
 /** A narrow chest of drawers. open: the top drawer is pulled out, clothes hanging over its edge. */
-function dresserArt(open) {
+export function dresserArt(open) {
   return sprite(DRESSER.w, DRESSER.h, (b) => {
     for (let y = 0; y < DRESSER.h; y += 1) for (let x = 0; x < DRESSER.w; x += 1) {
       const top = y < 3;

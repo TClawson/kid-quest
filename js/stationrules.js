@@ -209,6 +209,34 @@ export function songLead(playing, now) {
   return lead?.kidId ?? null;
 }
 
+// The chore scenes (stationscenes.js) draw a chore in play in the buddy's room instead of the
+// swaying buddy, for chores linked to a house role that has one. Their phase names differ.
+const SCENE_PHASE = { playing: 'work', over: 'over', quiet: 'quiet' };
+
+/**
+ * What a chore in play's scene draws now: { phase ('work' | 'over' | 'quiet'), t (ms since the
+ * first tap), part (songProgress's), phaseT (ms since that phase began: the first tap, the song's
+ * time running out, or the music stopping) }.
+ */
+export function sceneTiming(playing, now) {
+  const len = Math.max(1, playing.song || 120) * 1000;
+  const t = Math.max(0, now - playing.startedAt);
+  const g = songProgress(playing, now);
+  const began = { playing: 0, over: len, quiet: len + OVER_MS }[g.phase];
+  return { phase: SCENE_PHASE[g.phase], t, part: g.part, phaseT: Math.max(0, t - began) };
+}
+
+/**
+ * Which silly beats a scene shows in which order: a whole number from 1 to 9973, the same for one
+ * kid's chore all day (a redraw, or the station opened again, looks the same) and different the
+ * next day.
+ */
+export function sceneSeed(kidId, taskId, day) {
+  let h = 0x811c9dc5;
+  for (const ch of `${kidId}|${taskId}|${day}`) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
+  return ((h >>> 0) % 9973) + 1;
+}
+
 /** "3 min", "45 s", "1 h 5 min": how long a chore took. */
 export function tookText(ms) {
   const s = Math.max(0, Math.round(ms / 1000));

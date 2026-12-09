@@ -1,0 +1,148 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station scenes</title>
+<style>
+  :root { --bg: #0d0a14; --panel: #1b1626; --ink: #f2ecff; --dim: #a99fc0; --track: #3a3350; --fill: #ffd43b; }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--ink); margin: 0; padding: 12px 16px 40px; font: 13px/1.35 system-ui, sans-serif; }
+  .controls { position: sticky; top: 0; z-index: 2; background: var(--panel); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; margin-bottom: 14px; }
+  .controls label { display: grid; grid-template-columns: 74px 1fr 56px; align-items: center; gap: 8px; }
+  .controls .line { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+  .controls output { color: var(--dim); font-variant-numeric: tabular-nums; text-align: right; }
+  .controls select, .controls input[type=number], .controls button { background: #2a2338; color: var(--ink); border: 1px solid #463d5c; border-radius: 8px; padding: 4px 8px; font: inherit; }
+  .controls input[type=range] { width: 100%; }
+  .species label { display: inline-flex; gap: 4px; align-items: center; grid-template-columns: none; }
+  .grid { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; }
+  .cell { display: grid; justify-items: center; gap: 6px; }
+  /* the station's ring: progress round the edge, the scene in the round hole */
+  .ring { --p: 0; position: relative; width: 274px; height: 274px; border-radius: 50%; background: conic-gradient(var(--fill) calc(var(--p) * 1turn), var(--track) 0); }
+  .hole { position: absolute; inset: 12px; border-radius: 50%; overflow: hidden; background: #000; display: grid; place-items: center; }
+  .hole canvas { image-rendering: pixelated; display: block; flex: none; }
+  .cap { color: var(--dim); font-size: 12px; }
+</style></head>
+<body>
+<div class="controls" id="controls">
+  <div class="line">
+    <select id="scene" aria-label="Scene">
+      <option value="all">All three scenes</option>
+      <option value="bed">Bed</option><option value="teeth">Teeth</option><option value="dressed">Dressed</option><option value="pajamas">Pajamas (dressed)</option>
+    </select>
+    <select id="phase" aria-label="Phase"><option>work</option><option>over</option><option>quiet</option><option>finish</option></select>
+    <button id="play" type="button">Play</button>
+    <span class="species" id="species"></span>
+  </div>
+  <label>Time <input id="t" type="range" min="0" max="40000" step="83"><output id="tOut"></output></label>
+  <label>Progress <input id="part" type="range" min="0" max="1" step="0.01"><output id="partOut"></output></label>
+  <label>Finish <input id="finishT" type="range" min="0" max="3500" step="83"><output id="finishOut"></output></label>
+  <label>Quiet for <input id="phaseT" type="range" min="0" max="4000" step="83"><output id="phaseOut"></output></label>
+  <div class="line">Seed <input id="seed" type="number" min="1" max="999" style="width:64px">
+    Color <select id="color"><option value="#e64980">pink</option><option value="#4dabf7">blue</option><option value="#40c057">green</option><option value="#fab005">yellow</option><option value="#7950f2">purple</option><option value="#e03131">red</option></select></div>
+</div>
+<div class="grid" id="grid"></div>
+<script type="module">
+// A preview sheet of the buddy station's chore scenes (js/stationscenes.js), each in a ring the size
+// of the station's on a phone (the hole about 250 CSS px). Scrub the time, the progress and the
+// phase. URL: ?scene=all|bed|teeth|dressed|pajamas&species=puppy,fox&phase=work&t=0&part=0.3
+// &finishT=0&phaseT=0&seed=1&color=%23e64980&play=1
+// The canvas is 64 x 64 at a whole number of screen pixels per art pixel (rounded up, so the round
+// hole is always filled; the scene keeps what matters inside the circle).
+import { SCENE, drawScene } from '../../js/stationscenes.js';
+import { SPECIES } from '../../js/items.js';
+
+const q = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+const state = {
+  scene: q.get('scene') || 'all', phase: q.get('phase') || 'work',
+  species: (q.get('species') || 'puppy,fox').split(','),
+  t: Number(q.get('t') || 0), part: Number(q.get('part') ?? 0.3), finishT: Number(q.get('finishT') || 0), phaseT: Number(q.get('phaseT') ?? 4000),
+  seed: Number(q.get('seed') || 1), color: q.get('color') || '#e64980', play: q.get('play') === '1',
+};
+const HOLE = 250;
+let cells = [];
+
+$('species').innerHTML = SPECIES.map((s) => `<label><input type="checkbox" value="${s.id}">${s.name}</label>`).join('');
+
+function build() {
+  const roles = state.scene === 'all' ? ['bed', 'teeth', 'dressed'] : [state.scene];
+  const grid = $('grid'); grid.textContent = '';
+  cells = [];
+  const dpr = window.devicePixelRatio || 1;
+  const k = Math.ceil((HOLE * dpr) / SCENE.w); // screen pixels per art pixel
+  for (const role of roles) {
+    for (const species of state.species) {
+      const cell = document.createElement('div'); cell.className = 'cell';
+      const ring = document.createElement('div'); ring.className = 'ring';
+      const hole = document.createElement('div'); hole.className = 'hole';
+      const c = document.createElement('canvas'); c.width = SCENE.w; c.height = SCENE.h;
+      c.style.width = c.style.height = `${(k * SCENE.w) / dpr}px`;
+      hole.append(c); ring.append(hole);
+      const cap = document.createElement('div'); cap.className = 'cap'; cap.textContent = `${role} - ${species}`;
+      cell.append(ring, cap); grid.append(cell);
+      cells.push({ role, species, ring, ctx: c.getContext('2d') });
+    }
+  }
+}
+
+function draw() {
+  for (const c of cells) {
+    const kid = { color: state.color, owned: [], home: {}, buddy: { species: c.species, outfit: {} } };
+    const part = state.phase === 'work' ? state.part : 1;
+    c.ring.style.setProperty('--p', String(state.phase === 'finish' ? 1 : Math.min(0.97, part)));
+    drawScene(c.ctx, { kid, role: c.role, t: state.t, part, phase: state.phase, finishT: state.finishT, phaseT: state.phaseT, seed: state.seed });
+  }
+  $('tOut').textContent = `${(state.t / 1000).toFixed(1)}s`;
+  $('partOut').textContent = state.part.toFixed(2);
+  $('finishOut').textContent = `${(state.finishT / 1000).toFixed(1)}s`;
+  $('phaseOut').textContent = `${(state.phaseT / 1000).toFixed(1)}s`;
+}
+
+function sync() {
+  $('scene').value = state.scene; $('phase').value = state.phase;
+  $('t').value = state.t; $('part').value = state.part; $('finishT').value = state.finishT; $('phaseT').value = state.phaseT;
+  $('seed').value = state.seed; $('color').value = state.color; $('play').textContent = state.play ? 'Pause' : 'Play';
+  for (const box of $('species').querySelectorAll('input')) box.checked = state.species.includes(box.value);
+}
+
+$('controls').addEventListener('input', (e) => {
+  const id = e.target.id;
+  if (['t', 'part', 'finishT', 'phaseT', 'seed'].includes(id)) state[id] = Number(e.target.value);
+  else if (id === 'color' || id === 'phase') state[id] = e.target.value;
+  else if (id === 'scene') { state.scene = e.target.value; build(); }
+  else if (e.target.type === 'checkbox') { state.species = [...$('species').querySelectorAll('input:checked')].map((b) => b.value); build(); }
+  draw();
+});
+$('play').addEventListener('click', () => { state.play = !state.play; sync(); });
+
+// play: 12 frames a second, advancing the clock of the phase showing (finish stops on its held pose)
+let last = 0;
+function tick(now) {
+  if (state.play && now - last >= 1000 / 12) {
+    last = now;
+    if (state.phase === 'finish') state.finishT = Math.min(3500, state.finishT + 1000 / 12);
+    else { state.t = (state.t + 1000 / 12) % 40000; if (state.phase === 'quiet') state.phaseT += 1000 / 12; }
+    sync(); draw();
+  }
+  requestAnimationFrame(tick);
+}
+
+// for the preview script: set a state; time n frames of every scene showing
+window.__scenes = {
+  set(o) { const rebuild = 'scene' in o || 'species' in o; Object.assign(state, o); if (rebuild) build(); sync(); draw(); },
+  bench(n = 600) {
+    const out = {};
+    for (const c of cells) {
+      const kid = { color: state.color, owned: [], home: {}, buddy: { species: c.species, outfit: {} } };
+      drawScene(c.ctx, { kid, role: c.role, t: 0, part: 0, phase: 'work', seed: 1 });
+      const t0 = performance.now();
+      for (let f = 0; f < n; f += 1) drawScene(c.ctx, { kid, role: c.role, t: (f * 1000) / 12, part: f / n, phase: 'work', seed: 1 });
+      out[`${c.role}-${c.species}`] = (performance.now() - t0) / n;
+    }
+    return out;
+  },
+};
+
+build(); sync(); draw();
+requestAnimationFrame(tick);
+</script>
+</body></html>
