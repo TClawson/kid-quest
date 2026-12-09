@@ -1019,6 +1019,20 @@ const TEE = [
   '...hhhhhhhhh...',
 ];
 const TEE_LAP = ['.sSSSSSSc.', 'ssSSySSSSc', '.hhhhhhhh.'];
+// the shirt hanging off one side of the head, its sleeve's cuff round the neck (the head came out of a sleeve)
+const SLEEVE_HANG = [
+  '.......hhhhhhh',
+  '......sSSSSSc.',
+  '....sSSSSSSc..',
+  '..sSSSSSSSc...',
+  'sSSSnnSSSc....',
+  'hSSSSnSSSc....',
+  '..sSSySSSc....',
+  '..sSSSSSSc....',
+  '..hhhhhhhh....',
+];
+const QMARK = ['.KK.', 'K..K', '..K.', '.K..', '....', '.K..'];
+const q1 = (v) => Math.round(v || 0);
 // the pajama top: paler, with cream stripes instead of the star
 const PJ = TEE.map((r, i) => (i % 3 === 1 ? r.replace(/[Sy]/g, 'y') : r.replace(/y/g, 'S')));
 const PJ_LAP = ['.sSSSSSSc.', 'syyyyyyyc', '.hhhhhhhh.'];
@@ -1053,12 +1067,14 @@ const DRESSED = {
     [['wriggle', 30], ['tug', 20], ['wriggle', 20], ['gag', 44]],
     [['off', 16], ['hold', 12], ['lift', 6], ['pull', 8], ['wriggle', 30], ['gag', 44]],
   ],
-  gags: ['bonk', 'spin', 'peekaboo'],
+  gags: ['pants', 'sleeve', 'sockhop'],
 };
 
 // how far the head has got through the collar for the song's progress: 0 all covered, ears and all,
 // 1 the eyes peeking over it (never through: that is the finish)
-const collarFor = (rig, level) => Math.round(lerp(headTop(rig) - 1, 15, clamp(level, 0, 1)));
+// (from the eyes just covered, the ears and the crown out, to the eyes and the nose out, the collar
+// snug under them: the face shows for most of the song)
+const collarFor = (rig, level) => Math.round(lerp(13, 16.4, clamp(level, 0, 1)));
 
 DRESSED.frame = function dressedFrame(o, look) {
   const f = o.f;
@@ -1078,7 +1094,8 @@ DRESSED.frame = function dressedFrame(o, look) {
     if (creep) st.T = Math.round(lerp(collarFor(look.rig, level - 0.2), st.T, lf / Math.max(1, n - 1)));
     p.armL.rot = 180; p.armR.rot = 180;
     p.face.eye = st.T >= 14 ? (humming ? 'happy' : 'open') : 'closed';
-    p.face.lookY = -1;
+    // peeking out over the collar, looking about
+    p.face.lookY = st.T >= 14 ? 0 : -1; p.face.lookX = st.T >= 14 ? [0, -1, 0, 1][Math.floor(f / 10) % 4] : 0;
   };
   if (beat === 'hold') {
     // holds the shirt up against itself, looking down at it, and gives it a little shake
@@ -1120,9 +1137,11 @@ DRESSED.frame = function dressedFrame(o, look) {
       p.face.eye = 'closed'; p.head.dx = lf % 2 ? 1 : -1; p.earL.rot = lf % 2 ? 30 : -30; p.earR.rot = -p.earL.rot; p.face.mouth = 'excited';
       p.armL.rot = 135; p.armR.rot = -135;
     } else { st.shirt = 'held'; st.held = { dx: 0, dy: lf < 12 ? -1 : 0 }; p.armL.rot = 135; p.armR.rot = -135; p.face.lookY = 1; p.face.mouth = 'happy'; }
-  } else if (beat === 'bonk') dressedBonk(lf, st, stuck);
-  else if (beat === 'spin') dressedSpin(lf, st, stuck);
-  else if (beat === 'peekaboo') dressedPeek(lf, st, look, stuck);
+  } else if (beat === 'pants') dressedPants(lf, st, look, stuck);
+  else if (beat === 'sleeve') dressedSleeve(lf, st, look, stuck);
+  else if (beat === 'sockhop') dressedSockHop(lf, st, look, stuck);
+  // with the head most of the way through, the shirt is bunched up round the neck, the tummy bare
+  if (st.shirt === 'stuck' && st.T >= 14 && st.H === 18) st.H = 19;
   // the very start: a hop by the dresser, and the shirt slides out of the drawer into the paws
   if (f < 18 && o.phase === 'work') {
     p.armL.rot = 135; p.armR.rot = -135; p.face.eye = 'open'; p.face.lookX = 1; p.face.lookY = -1; p.face.mouth = 'excited';
@@ -1133,52 +1152,77 @@ DRESSED.frame = function dressedFrame(o, look) {
   return st;
 };
 
-function dressedBonk(lf, st, stuck) {
+// the shirt slipping off the head and caught on it again (the end of a gag): T from above the head down to where it was
+function backOn(st, look, u) {
+  st.shirt = 'stuck'; st.T = Math.round(lerp(headTop(look.rig) - 5, st.T, clamp(u, 0, 1)));
+}
+function dressedPants(lf, st, look, stuck) {
   const { b } = st; const p = b.pose;
-  stuck(false);
-  if (lf < 12) {
-    // off it goes, blind, toward the dresser
-    b.x = DRESS_AT.x + Math.round(lf / 3); b.y = DRESS_AT.y - Math.round(lf / 4);
-    (lf % 4 < 2 ? p.footL : p.footR).dy = -1; st.wave = lf % 4 < 2 ? 1 : -1;
-  } else if (lf < 16) {
-    // bonk!
-    b.x = DRESS_AT.x + 4; b.y = DRESS_AT.y - 3;
-    p.root.dx = -1; p.body.stretch = -1; p.body.widen = 1; st.bonk = lf - 12;
+  if (lf < 4) {
+    // whoops, off it comes...
+    stuck(false); st.H = 18 - lf * 3; st.T -= lf * 3; p.root.dy = -lf;
+  } else if (lf < 12) {
+    // ...down it drops, and the buddy hops in
+    st.shirt = 'dropping'; st.drop = (lf - 4) / 7;
+    p.armL.rot = 135; p.armR.rot = -135; p.face.lookY = 1; p.face.mouth = 'o';
+    if (lf >= 8) hop(p, lf - 8, 4, 3);
+  } else if (lf < 38) {
+    // wearing it as pants, legs through the sleeves: a puzzled look down, a waddle, then giggles
+    st.shirt = 'pants';
+    const w = lf - 12;
+    p.face.lookY = 1; p.face.lookX = w < 8 ? (w % 6 < 3 ? -1 : 1) : 0;
+    p.armL.rot = 45; p.armR.rot = -45;
+    if (w < 10) { p.face.mouth = 'o'; p.face.browUp = true; st.what = true; }
+    else if (w < 18) { b.x += w % 8 < 4 ? -1 : 1; (w % 4 < 2 ? p.footL : p.footR).dy = -1; p.root.dx = w % 4 < 2 ? -1 : 1; p.face.mouth = 'happy'; }
+    else { p.face.eye = 'happy'; p.face.mouth = 'excited'; p.face.blush = true; p.root.dy = w % 4 < 2 ? -1 : 0; p.face.lookY = 0; }
   } else {
-    // a sock tumbles out of the drawer onto its head: a hat! (wobbling, then a happy jig)
-    b.x = DRESS_AT.x + 4 - Math.min(4, Math.round((lf - 16) / 3)); b.y = DRESS_AT.y - 3 + Math.min(3, Math.round((lf - 16) / 3));
-    st.sock = lf - 16;
-    if (lf < 28) { st.dizzy = lf - 16; p.root.dx = lf % 6 < 3 ? -1 : 0; } else { hop(p, (lf - 28) % 8, 8, 2); st.wave = lf % 8 < 4 ? 1 : -1; p.face.mouth = 'excited'; }
+    // a kick: up it flies, and lands on the head again
+    if (lf < 41) { st.shirt = 'flying'; st.fly = (lf - 38) / 3; p.footR.dy = -2; p.armL.rot = 135; p.armR.rot = -135; p.face.lookY = -1; }
+    else { backOn(st, look, (lf - 40) / 3); p.armL.rot = 180; p.armR.rot = 180; p.face.eye = 'closed'; }
   }
 }
-function dressedSpin(lf, st, stuck) {
-  const { b } = st; const p = b.pose;
-  stuck(false);
-  if (lf < 24) {
-    // spinning round and round, blind (the drawing turns every three frames)
-    b.face = Math.floor(lf / 3) % 2 ? -1 : 1; st.wave = b.face;
-    p.root.dy = lf % 6 < 3 ? -1 : 0; (lf % 6 < 3 ? p.footL : p.footR).dy = -1;
-  } else {
-    // dizzy: wobbling, stars round its head
-    b.face = 1; p.root.dx = lf % 8 < 4 ? -1 : 1; st.dizzy = lf - 24; st.wave = 0;
-    if (lf > 38) { p.body.stretch -= 1; p.body.widen = 1; }
-  }
-}
-function dressedPeek(lf, st, look, stuck) {
+function dressedSleeve(lf, st, look, stuck) {
   const p = st.b.pose;
+  if (lf < 6) {
+    // a big wriggle...
+    stuck(false); p.root.dx = lf % 2 ? 1 : -1; st.wave = lf % 2 ? 1 : -1; p.body.stretch = lf % 2;
+  } else if (lf < 38) {
+    // POP: the head comes out of a SLEEVE, the shirt dangling off one side. Hm? A flap, a giggle.
+    st.shirt = 'sleeve';
+    const w = lf - 6;
+    p.armL.rot = w >= 14 && w < 24 ? (w % 4 < 2 ? 90 : 135) : 45; p.armR.rot = -45;
+    if (w < 3) { p.root.dy = -2; p.face.eye = 'wide'; p.face.mouth = 'o'; p.earL.rot = -30; p.earR.rot = -30; st.pop = w; }
+    else if (w < 14) { p.face.lookX = -1; p.face.lookY = 1; p.face.mouth = 'o'; p.face.browUp = true; st.what = true; p.head.dx = w % 6 < 3 ? 0 : -1; }
+    else if (w < 24) { p.face.eye = 'happy'; p.face.mouth = 'excited'; st.flap = w % 4 < 2; p.root.dy = w % 4 < 2 ? -1 : 0; }
+    else { p.face.eye = 'happy'; p.face.mouth = 'excited'; p.face.blush = true; p.root.dy = w % 4 < 2 ? -1 : 0; }
+  } else { backOn(st, look, (lf - 38) / 5); p.armL.rot = 180; p.armR.rot = 180; p.face.eye = 'closed'; }
+}
+function dressedSockHop(lf, st, look, stuck) {
+  const { b } = st; const p = b.pose;
   stuck(false);
-  // peekaboo! the collar tugged down over the eyes and back up: hidden, BOO, hidden, BOO...
-  const k = lf % 11;
-  const boo = k >= 5 && lf < 33;
-  st.T = boo ? 15 : collarFor(look.rig, 0.15);
-  if (boo) st.H = 20;
-  if (boo) {
-    p.face.eye = k < 8 ? 'wide' : 'happy'; p.face.mouth = 'excited'; p.face.browUp = k < 7; p.face.lookY = 0;
-    p.root.dy = k < 7 ? -2 : -1; p.armL.rot = 135; p.armR.rot = -135;
-  } else if (lf >= 33) {
-    // a giggle
-    st.T = 15; p.face.eye = 'happy'; p.face.mouth = 'excited'; p.face.blush = true; p.root.dy = lf % 4 < 2 ? -1 : 0; p.face.lookY = 0;
-  } else { st.wave = k < 3 ? 1 : -1; p.root.dx = k < 3 ? 0 : 1; }
+  if (lf < 8) {
+    // a sock tumbles out of the drawer; the buddy spots it
+    st.sock = { k: 'fall', u: lf / 7 };
+    p.face.lookX = 1; p.face.mouth = 'o';
+  } else if (lf < 30) {
+    // pulling it on, hopping on one foot, wobbling about
+    const w = lf - 8;
+    st.sock = { k: 'foot' };
+    p.footR.dy = -2; p.footR.dx = 1;
+    hop(p, w % 6, 6, 3);
+    b.x += Math.round(Math.sin(w * 0.45) * 3);
+    p.root.dx = w % 6 < 3 ? -1 : 1;
+    p.face.mouth = 'proud'; p.face.brow = -0.6; st.wave = w % 6 < 3 ? 1 : -1;
+  } else if (lf < 36) {
+    // ...and over it goes: bump, on its bottom, feet in the air
+    sit(p); p.root.dy += 1; p.footL.dy = -2; p.footR.dy = -3; p.body.widen = 1;
+    st.sock = { k: 'foot' }; st.dizzy = lf - 30; p.face.eye = 'dizzy'; p.face.mouth = 'o';
+  } else {
+    // giggles, and kicks the sock back into the drawer
+    sit(p); p.footL.dy = -1; p.face.eye = 'happy'; p.face.mouth = 'excited'; p.face.blush = true;
+    st.sock = lf < 39 ? { k: 'foot' } : { k: 'kick', u: (lf - 39) / 4 };
+    if (lf >= 39) p.footR.dy = -3;
+  }
 }
 
 function dressedQuiet(o, st) {
@@ -1252,6 +1296,7 @@ function shirtStuck(px, b, buf, look, pal, st) {
       let c = x <= span[0] + 1 ? pal.s : x >= span[1] - 1 ? pal.c : pal.S;
       if (y >= H - 1) c = y === H ? pal.c : pal.h;
       else if (y === T && T >= top) c = pal.rib; // the collar, round the head
+      else if (T >= 14 && y > T && y < H - 1 && (y - T) % 2 === 0 && x > span[0] + 1 && x < span[1] - 1) c = pal.c; // bunched up: folds across
       else if (pal.pj && (H - y) % 3 === 0 && c === pal.S) c = pal.y; // pajama stripes
       else if (y > T + 1) { const k = crease(x + 3, y - T, 0.55, 9); if (k < 0) c = pal.c; else if (k > 0 && c === pal.S) c = pal.s; }
       set(x, y, c);
@@ -1332,6 +1377,20 @@ DRESSED.draw = function dressedDraw(px, st, look, o) {
     const u = st.fall; const [X, Y] = at(b, 12, 16, 'neck');
     const x = Math.round(lerp(DR.x + 1, X - 7, u)); const y = Math.round(lerp(DR.y + 1, Y, u * u) - Math.sin(u * Math.PI) * 4);
     put(px, tee, x, y, Math.floor(u * 4) % 2 === 1);
+  } else if (st.shirt === 'dropping') {
+    // dropped: falling from the head to the floor at its feet
+    const u = st.drop; const [X, Y] = at(b, 12, 16, 'neck');
+    put(px, tee, X - 7, Math.round(lerp(Y - 12, b.y - 6, u * u)), Math.floor(u * 3) % 2 === 1);
+  } else if (st.shirt === 'pants') {
+    // worn as pants: upside down, the hem round the tummy, a foot out of each sleeve
+    const [X, Y] = at(b, 12, 18, 'root');
+    put(px, art(`teeup${pal.S}`, (pal.pj ? PJ : TEE).slice().reverse(), pal), X - 7, Y);
+    const arm = look.rig.armL.c;
+    for (const [dx, f] of [[-8, b.pose.footL], [7, b.pose.footR]]) { const fx = X + dx + (dx < 0 ? -1 : 1); const fy = Y + 5 + q1(f.dy); px(fx, fy, arm[0][1]); px(fx + (dx < 0 ? -1 : 1), fy, arm[3][1]); px(fx, fy + 1, arm[3][1]); }
+  } else if (st.shirt === 'sleeve') {
+    // the head out of a sleeve: its cuff round the neck, the shirt dangling off one side
+    const [X, Y] = at(b, 12, 17, 'neck');
+    put(px, art(`teesleeve${pal.S}`, SLEEVE_HANG, pal), b.face > 0 ? X - 11 : X - 3 + (st.flap ? 0 : 0), Y - (st.flap ? 1 : 0), b.face < 0);
   } else if (st.shirt === 'flying') {
     // tossed up off the head and caught again
     const u = st.fly; const [X, Y] = at(b, 12, 16, 'neck');
@@ -1346,18 +1405,20 @@ DRESSED.draw = function dressedDraw(px, st, look, o) {
     const [hx, hy] = at(b, 12, headTop(look.rig), 'neck'); const a = st.dizzy / 2;
     for (let i = 0; i < 2; i += 1) sparkle(px, Math.round(hx + Math.cos(a + i * Math.PI) * 7), Math.round(hy - 3 + Math.sin(a + i * Math.PI) * 2), false);
   }
-  if (st.bonk != null && st.bonk < 3) {
-    // the bump: three little lines off the dresser's side
-    for (const [dx, dy] of [[0, -3], [-1, 0], [0, 3]]) for (let i = 0; i < 2; i += 1) px(DR.x - 2 - i + dx, b.y - 9 + dy - (dy ? Math.sign(dy) * i : 0), '#fff9db');
+  if (st.sock) {
+    // the sock: out of the drawer to the floor, on the raised foot, kicked back in
+    const sock = art('sock', ['.ww', '.ww', 'wwB', 'BB.'], { w: '#6ea0f0', B: '#c0dcff' });
+    const [fx, fy] = at(b, b.face > 0 ? 16 : 7, 21, 'root');
+    const foot = [fx + q1(b.pose.footR.dx) * b.face - 1, fy + q1(b.pose.footR.dy) - 2];
+    const drawer = [DR.x + 6, DR.y + 3]; const floor = [b.x + 7, b.y - 4];
+    const k = st.sock.k; const u = clamp(st.sock.u ?? 0, 0, 1);
+    let x; let y;
+    if (k === 'fall') { x = lerp(drawer[0], floor[0], u); y = lerp(drawer[1], floor[1], u * u) - Math.sin(u * Math.PI) * 4; }
+    else if (k === 'kick') { x = lerp(foot[0], drawer[0], u); y = lerp(foot[1], drawer[1], u) - Math.sin(u * Math.PI) * 8; }
+    else [x, y] = foot;
+    if (k !== 'kick' || u < 1) put(px, sock, Math.round(x), Math.round(y));
   }
-  if (st.sock != null) {
-    // a sock tumbles out of the drawer onto the buddy's head, and sits there
-    const u = clamp(st.sock / 8, 0, 1);
-    const [hx, hy] = at(b, 12, headTop(look.rig), 'neck');
-    const tx = hx - 1; const ty = Math.min(hy, at(b, 12, st.T, 'root')[1]) - 4;
-    const x = Math.round(lerp(DR.x + 6, tx, u)); const y = Math.round(lerp(DR.y + 3, ty, u) - Math.sin(u * Math.PI) * 6);
-    put(px, art('sock', ['.ww', '.ww', 'wwB', 'BB.'], { w: '#6ea0f0', B: '#c0dcff' }), x, y);
-  }
+  if (st.what) { const [hx, hy] = at(b, 12, headTop(look.rig), 'neck'); put(px, art('what', QMARK, { K: '#3b5bdb' }, { edges: false }), hx + 7, hy - 6); }
   if (st.hum) notes(px, b, o.f, st.hum === true ? {} : st.hum);
   if (st.thunk != null && st.thunk < 3) for (const [dx, dy] of [[1, -1], [1, 1]]) for (let i = 0; i < 2; i += 1) px(DR.x + DRESSER.w + 1 + i + st.thunk, DR.y + 7 + dy * (1 + i), '#fff9db');
   if (st.sparkles != null) {

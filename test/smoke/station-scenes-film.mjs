@@ -2,7 +2,7 @@
 // buddy, one whole work cycle (the progress going from 0 to 0.95 across it), the finish, and the
 // over and quiet phases, as lossless animated WebP at one art pixel per pixel and 12 frames a
 // second; and a contact sheet per scene (key frames at 4x, each with its frame number).
-// Run: node test/smoke/station-scenes-film.mjs <outDir> [species,species] (needs ffmpeg)
+// Run: node test/smoke/station-scenes-film.mjs <outDir> [species,species] [role,role] (needs ffmpeg)
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
@@ -12,6 +12,7 @@ const { SCENE, paintScene, sceneCycle } = await import('../../js/stationscenes.j
 
 const out = (process.argv[2] || 'previews/station-scenes').replace(/\/$/, '');
 const buddies = (process.argv[3] || 'puppy,fox').split(',');
+const roles = (process.argv[4] || 'bed,teeth,dressed').split(',');
 fs.mkdirSync(out, { recursive: true });
 const N = SCENE.w; const FPS = 12; const MS = 1000 / FPS;
 const kidOf = (species) => ({ color: '#e64980', owned: [], home: {}, buddy: { species, outfit: {} } });
@@ -94,7 +95,7 @@ function sheet(file, rows, cols = 8) {
 }
 
 const report = [];
-for (const role of ['bed', 'teeth', 'dressed']) {
+for (const role of roles) {
   const rows = [];
   for (const species of buddies) {
     const kid = kidOf(species);
