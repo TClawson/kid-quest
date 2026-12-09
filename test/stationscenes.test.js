@@ -9,6 +9,8 @@ globalThis.ImageData ??= class { constructor(data, w, h) { this.data = data; thi
 const { SCENE, sceneRoles, sceneFor, sceneCycle, PHASES, GENERIC, paintScene, drawScene, sceneWindow } = await import('../js/stationscenes.js');
 const { SPECIES } = await import('../js/items.js');
 const { ROOM } = await import('../js/houseart.js');
+const { HOUSE_CHORES } = await import('../js/houserules.js');
+const { SET_CHORES } = await import('../js/choresets.js');
 
 const kidOf = (species, extra = {}) => ({ id: 'k1', color: '#4dabf7', owned: [], home: {}, buddy: { species, outfit: {} }, ...extra });
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
@@ -25,14 +27,14 @@ test('the scene is a square of 64 art pixels, inside the room', () => {
   }
 });
 
-test('the chore roles map to the three scenes; the rest have none yet', () => {
-  assert.deepEqual([...sceneRoles].sort(), ['bed', 'books', 'clothes', 'dressed', 'floor', 'pajamas', 'teeth', 'teeth-night']);
+test('the chore roles map to their scenes; the rest have none', () => {
+  assert.deepEqual([...sceneRoles].sort(), ['bed', 'books', 'clothes', 'dressed', 'dust', 'floor', 'pajamas', 'shower', 'teeth', 'teeth-night', 'vacuum']);
   assert.equal(sceneFor('bed'), 'bed');
   assert.equal(sceneFor('teeth'), 'teeth');
   assert.equal(sceneFor('teeth-night'), 'teeth');
   assert.equal(sceneFor('dressed'), 'dressed');
   assert.equal(sceneFor('pajamas'), 'dressed');
-  for (const role of ['clothes', 'floor', 'books']) assert.equal(sceneFor(role), role);
+  for (const role of ['clothes', 'floor', 'books', 'shower', 'vacuum', 'dust']) assert.equal(sceneFor(role), role);
   for (const role of ['toys', 'laundry', 'chore-of-the-week', '', undefined, null, 'constructor', '__proto__']) {
     assert.equal(sceneFor(role), null, String(role));
     assert.equal(paintScene({ role, kid: kidOf('fox'), t: 0 }), null);
@@ -129,9 +131,14 @@ test('drawScene puts the frame on a canvas at one art pixel per canvas pixel', (
   assert.equal(put.length, 2);
 });
 
-test('picking up: the pile shrinks with the song but its last things wait for the finish', () => {
-  // the frame at the very end of the song differs from the finish's held pose, where the floor is clear
-  for (const role of ['clothes', 'floor', 'books']) {
+test('every house chore, and the house link of every chore in a set, has a scene', () => {
+  for (const c of HOUSE_CHORES) assert.notEqual(sceneFor(c.id), null, c.id);
+  for (const c of Object.values(SET_CHORES)) if (c.house) assert.notEqual(sceneFor(c.house), null, c.key);
+});
+
+test('the mess shrinks with the song but its last bit waits for the finish', () => {
+  // the frame at the very end of the song differs from the finish's held pose, where it is all done
+  for (const role of ['clothes', 'floor', 'books', 'shower', 'vacuum', 'dust']) {
     const kid = kidOf('fox');
     const early = paintScene({ kid, role, t: 9000, part: 0, phase: 'work' });
     const late = paintScene({ kid, role, t: 9000, part: 1, phase: 'work' });

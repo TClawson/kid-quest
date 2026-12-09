@@ -29,7 +29,7 @@ const shots = [
   ['finish', { phase: 'finish', t: 30000, finishT: 3000 }],
 ];
 const only = process.argv[3] ? process.argv[3].split(',') : null;
-for (const scene of only || ['bed', 'teeth', 'dressed', 'clothes', 'floor', 'books', 'generic']) {
+for (const scene of only || ['bed', 'teeth', 'dressed', 'clothes', 'floor', 'books', 'shower', 'vacuum', 'dust', 'generic']) {
   for (const [name, o] of shots) {
     await page.evaluate((s) => window.__scenes.set(s), { scene, play: false, ...o });
     await page.screenshot({ path: `${out}/${scene}-${name}.png`, fullPage: true });

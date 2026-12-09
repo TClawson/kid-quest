@@ -1,6 +1,8 @@
 // The buddy station's chore scenes: inside the progress ring, a close-up of the kid's own room
 // (houseart.js, the kid's furniture and colors) at the spot for the chore, with the kid's buddy
-// (rig.js) doing the same chore as the kid: making the bed, brushing its teeth, getting dressed.
+// (rig.js) doing the same chore as the kid: making the bed, brushing its teeth, getting dressed,
+// clothes, toys and books away, a shower, vacuuming, dusting; and a generic helper scene (a broom
+// and a strip of stars) for any other chore, when the caller asks for it.
 //
 // The buddy works WITH the kid: most of the time it plainly, rhythmically does the chore, with a
 // silly beat every 9 seconds or so (each scene has three, taken in a seeded order, so a long song
@@ -31,7 +33,7 @@ const FPS = 12;
 const FRAME = 1000 / FPS;
 
 // house chore role -> scene (teeth-night is the same brushing; pajamas are the dressing scene in pajamas)
-const ROLE_SCENE = { bed: 'bed', teeth: 'teeth', 'teeth-night': 'teeth', dressed: 'dressed', pajamas: 'dressed', clothes: 'clothes', floor: 'floor', books: 'books' };
+const ROLE_SCENE = { bed: 'bed', teeth: 'teeth', 'teeth-night': 'teeth', dressed: 'dressed', pajamas: 'dressed', clothes: 'clothes', floor: 'floor', books: 'books', shower: 'shower', vacuum: 'vacuum', dust: 'dust' };
 /** The house chore roles (houserules.js HOUSE_CHORES ids) that have a scene. */
 export const sceneRoles = Object.keys(ROLE_SCENE);
 /**
@@ -258,8 +260,10 @@ const SH = 'rgba(42,24,56,0.22)';
  * drawing's colors (for props that sit on the face).
  */
 function drawBuddy(px, rig, b, o = {}) {
-  const buf = render(rig, b.pose, b.f || 0);
-  const X = Math.round(b.x) - 12; const Y = Math.round(b.y) - 23;
+  // a big jump would leave the 24 x 24 drawing at the top: draw it lower, and lift the whole drawing instead
+  const extra = Math.min(0, Math.round(b.pose.root.dy) + 2);
+  const buf = render(rig, extra ? { ...b.pose, root: { ...b.pose.root, dy: b.pose.root.dy - extra } } : b.pose, b.f || 0);
+  const X = Math.round(b.x) - 12; const Y = Math.round(b.y) - 23 + extra;
   if (!o.noShadow) {
     const lift = Math.max(0, -Math.round(b.pose.root.dy));
     for (let x = -5 + Math.min(2, lift); x <= 5 - Math.min(2, lift); x += 1) px(b.x + x, b.y, SH);
@@ -1980,7 +1984,407 @@ GENERIC_SCENE.draw = function genericDraw(px, st, look, o) {
   if (st.sparkles != null) [[STRIP.x - 3, STRIP.y + 2], [STRIP.x + STRIP.n * 6 + 3, STRIP.y + 6], [b.x - 10, b.y - 12]].forEach(([x, y], i) => { const a = st.sparkles - i * 4; if (a >= 0) sparkle(px, x, y, Math.floor((a + i * 5) / 9) % 2 === 0); });
 };
 
-const SCENES = { bed: BED, teeth: TEETH, dressed: DRESSED, clothes: CLOTHES, floor: FLOOR, books: BOOKS, generic: GENERIC_SCENE };
+// ---------- the shower ----------
+// In the shower stall, the water on: scrubbing up a foam hairdo, singing into the shower head,
+// a rinse. Progress: how sudsy it is. Finish: water off, a shake-dry, a towel round its shoulders.
+
+const SHOWER = ROOM.at.shower;
+const SH_AT = { x: SHOWER.x + 13, y: SHOWER.y + 60 }; // the buddy's feet in the tray, under the head
+const DUCK_AT = { x: SHOWER.x + 18, y: SHOWER.y + 62 };
+const DUCK = [['.yy.', 'yeyo', 'yyy.', 'yyyy'], { y: '#ffd23f', e: '#3b2235', o: '#f08c3a' }];
+const SOAP = [['pppp', 'pPPp'], { p: '#f783ac', P: '#fcc2d7' }];
+// a fluffy white towel wrapped round it, a stripe in the kid's color, one end hanging
+const TOWEL_WRAP = ['TTTTTTTTTTTTTT', 'ssssssssssssss', 'TTTTTTTTTTtTTT', '..........TtT.', '..........TTT.'];
+const SHOWER_SCENE = {
+  id: 'shower',
+  window: () => ({ x0: ROOM.W - 64, y0: 14 }),
+  // the stall's duck is the scene's to move: the tray painted again where it sat
+  still(px) { for (let y = 0; y < 4; y += 1) for (let x = 0; x < 4; x += 1) { const sx = 18 + x; const sy = 62 + y; px(SHOWER.x + sx, SHOWER.y + sy, (sx + sy) % 4 === 0 ? PORC[1] : PORC[3]); } },
+  plan: [
+    [['scrub', 36], ['sing', 30], ['gag', 44]],
+    [['scrub', 30], ['rinse', 24], ['scrub', 20], ['gag', 44]],
+    [['sing', 24], ['scrub', 40], ['gag', 44]],
+  ],
+  gags: ['hairdo', 'duck', 'slip'],
+  background: () => 'work',
+};
+const sudsFor = (part) => 0.2 + 0.7 * clamp(part, 0, 1);
+
+SHOWER_SCENE.frame = function showerFrame(o) {
+  const f = o.f; const p = pose();
+  const b = { x: SH_AT.x, y: SH_AT.y, face: -1, pose: p, f };
+  const st = { b, suds: sudsFor(o.phase === 'work' ? o.part : 1), water: true, duck: 'tray', fx: {} };
+  if (o.phase === 'finish') return showerFinish(o, st);
+  if (o.phase === 'quiet') return showerQuiet(o, st);
+  const { beat, lf } = locate(f, SHOWER_SCENE.plan, SHOWER_SCENE.gags, o.seed);
+  alive(p, f, o.seed, { tail: 16 });
+  const scrub = () => { p.armL.rot = lf % 6 < 3 ? 180 : 135; p.armR.rot = lf % 6 < 3 ? -135 : 180; p.face.eye = 'happy'; p.face.mouth = 'happy'; p.head.dx = lf % 6 < 3 ? 0 : 1; st.wob = lf % 6 < 3 ? 0 : 1; if (lf % 10 === 0) st.fx.bub = 0; };
+  if (beat === 'scrub') { scrub(); if (o.phase === 'over') st.hum = true; }
+  else if (beat === 'sing') {
+    // singing into the shower head
+    p.face.lookY = -1; p.face.mouth = lf % 8 < 4 ? 'o' : 'excited'; p.armR.rot = 135; p.armL.rot = lf % 12 < 6 ? 90 : 45;
+    p.root.dx = lf % 12 < 6 ? 0 : 1; p.face.eye = lf % 16 < 12 ? 'happy' : 'closed'; st.hum = { period: 8, life: 22 };
+  } else if (beat === 'rinse') {
+    // under the water, eyes shut, the foam dripping off; a shake of the head
+    p.face.eye = 'closed'; p.face.mouth = 'o'; p.face.lookY = -1; st.suds *= 0.75; st.drip = lf;
+    if (lf > 16) { p.head.dx = lf % 2 ? 1 : -1; p.earL.rot = lf % 2 ? 30 : -30; p.earR.rot = -p.earL.rot; st.fx.fling = lf - 16; }
+  } else if (beat === 'hairdo') {
+    // the foam pushed up into a tall hairdo: proud! it wobbles... and flops over
+    if (lf < 12) { p.armL.rot = 180; p.armR.rot = 180; st.tower = { h: Math.round(lf * 0.75), lean: 0 }; p.face.eye = 'happy'; }
+    else if (lf < 26) { st.tower = { h: 9, lean: Math.round(Math.sin(lf * 0.5)) }; p.armL.rot = 135; p.armR.rot = -135; p.face.eye = 'happy'; p.face.mouth = 'proud'; p.face.blush = true; p.face.lookY = -1; }
+    else if (lf < 32) { st.tower = { h: 9 - (lf - 26), lean: (lf - 25) * 2 }; p.face.eye = 'wide'; p.face.mouth = 'o'; }
+    else { st.tower = { h: 3, lean: 7 }; p.face.eye = 'happy'; p.face.mouth = 'excited'; p.root.dy = lf % 4 < 2 ? -1 : 0; }
+  } else if (beat === 'duck') {
+    // the rubber duck: squeak! a jump; then it rides on top of the foam
+    if (lf < 6) { p.armL.rot = 45; p.armR.rot = -45; p.body.stretch = -1; p.face.lookY = 1; b.x = SH_AT.x + 2; if (lf >= 3) st.duck = 'paw'; }
+    else if (lf < 14) { st.duck = 'paw'; st.fx.squeak = lf - 6; st.fx.excl = lf - 6; hop(p, lf - 6, 8, 5); p.face.eye = 'wide'; p.face.mouth = 'o'; p.earL.rot = -40; p.earR.rot = -40; p.armL.rot = 90; p.armR.rot = -90; }
+    else if (lf < 32) { st.duck = lf < 17 ? 'paw' : 'head'; p.armL.rot = lf < 17 ? 180 : 45; p.armR.rot = lf < 17 ? 180 : -45; p.face.lookY = -1; p.face.eye = 'happy'; p.face.mouth = 'excited'; p.face.blush = lf > 20; st.duckWob = lf % 6 < 3 ? 0 : 1; }
+    else { st.duck = 'hop'; st.duckK = (lf - 32) / 8; p.face.eye = 'happy'; p.face.mouth = 'excited'; p.root.dy = lf % 4 < 2 ? -1 : 0; }
+  } else if (beat === 'slip') {
+    // a step on the soap: whoa, whoa! arms going round; a grab at the curtain; phew
+    if (lf < 6) { scrub(); st.soap = { x: SH_AT.x + 2, y: SH_AT.y - 1 }; }
+    else if (lf < 22) {
+      const k = lf - 6;
+      b.x = SH_AT.x + Math.round(Math.sin(k * 0.8) * 3); p.footL.dx = -1 - (k % 4 < 2 ? 1 : 0); p.footR.dx = 1 + (k % 4 < 2 ? 0 : 1); p.footR.dy = k % 4 < 2 ? -2 : 0;
+      p.armL.rot = k % 4 < 2 ? 135 : 45; p.armR.rot = k % 4 < 2 ? -45 : -135; p.face.eye = 'wide'; p.face.mouth = 'o'; p.earL.rot = -30; p.earR.rot = -30;
+      st.soap = { x: Math.round(SH_AT.x + 2 - k * 1.1), y: SH_AT.y - 1 };
+    } else if (lf < 30) { b.x = SH_AT.x - 2; p.armL.rot = 90; p.armR.rot = -45; p.face.eye = 'wide'; p.face.browUp = true; st.soap = { x: SH_AT.x - 15, y: SH_AT.y - 1 }; }
+    else { st.soap = { x: SH_AT.x - 15, y: SH_AT.y - 1 }; p.face.eye = 'happy'; p.face.mouth = 'excited'; p.face.blush = true; p.root.dy = lf % 4 < 2 ? -1 : 0; }
+  }
+  if (f < 10 && o.phase === 'work') { hop(p, f, 10, 3); p.face.eye = 'happy'; p.face.mouth = 'excited'; }
+  return st;
+};
+
+function showerQuiet(o, st) {
+  const { b } = st; const p = b.pose; const f = o.f; const pt = fr(o.phaseT ?? 1e9);
+  st.water = false; st.duck = 'lap';
+  alive(p, f, o.seed, { wag: 0.25, tail: 12, still: true });
+  if (pt < 14) { p.armL.rot = 135; p.armR.rot = -135; p.body.stretch = 1; p.face.eye = 'closed'; p.face.mouth = 'o'; st.duck = 'tray'; return st; }
+  // sitting in the tray with the duck, humming
+  sit(p); p.body.stretch += f % 36 < 18 ? 0 : 0.6; p.armL.rot = 45; p.armR.rot = -45;
+  p.face.eye = 'happy'; p.face.mouth = f % 30 < 15 ? 'o' : 'happy'; p.head.dx = f % 48 < 24 ? 0 : 1;
+  st.hum = { period: 24, life: 36 };
+  return st;
+}
+
+function showerFinish(o, st) {
+  const { b } = st; const p = b.pose; const f = fr(o.finishT);
+  alive(p, f, o.seed, { still: f > 26 });
+  if (f < 8) { st.suds *= 1 - f / 8; st.drip = f; p.face.eye = 'closed'; p.face.mouth = 'o'; p.face.lookY = -1; st.water = f < 5; }
+  else if (f < 16) {
+    // water off: a big shake, drops flying
+    st.water = false; st.suds = 0; p.root.dx = f % 2 ? 1 : -1; p.head.dx = f % 2 ? -1 : 1; p.earL.rot = f % 2 ? 30 : -30; p.earR.rot = -p.earL.rot; p.face.eye = 'closed'; p.face.mouth = 'excited'; st.fx.fling = f - 8; p.tail.rot = f % 2 ? 30 : -30;
+  } else { st.water = false; st.suds = 0; st.towel = true; tada(p, f - 16, o.seed); st.sparkles = f - 16; }
+  return st;
+}
+
+SHOWER_SCENE.draw = function showerDraw(px, st, look, o) {
+  const { b } = st; const f = o.f;
+  if (st.water) for (let k = 0; k < 7; k += 1) { const x = SHOWER.x + 10 + ((k * 3) % 8); const y = SHOWER.y + 16 + ((f * 4 + k * 13) % 48); px(x, y, '#9ad8ff'); px(x, y + 1, 'rgba(154,216,255,0.5)'); }
+  if (st.duck === 'tray') put(px, art('duck', ...DUCK), DUCK_AT.x, DUCK_AT.y);
+  if (st.soap) put(px, art('soap', ...SOAP), st.soap.x, st.soap.y);
+  drawBuddy(px, look.rig, b);
+  const [hx, hy] = at(b, 12, headTop(look.rig), 'head');
+  // the suds: a foam hairdo, more as it goes, and a few puffs on the body
+  const s = st.suds;
+  if (s > 0.05) {
+    const w = st.wob || 0; const c = [[hx + w, hy, 1.5 + 2 * s], [hx - 3, hy + 1, 1 + 1.5 * s], [hx + 3 + w, hy + 1, 1 + 1.5 * s]];
+    if (st.tower) for (let i = 1; i <= st.tower.h; i += 2) c.push([hx + Math.round((st.tower.lean * i) / 9), hy - i, 2.2 - i * 0.08]);
+    if (s > 0.45) { const [bx, by] = at(b, 12, 20, 'root'); c.push([bx - 4, by, 1.2], [bx + 4, by + 1, 1]); }
+    foamBlob(px, c, f);
+  }
+  if (st.drip != null) for (let i = 0; i < 3; i += 1) { const a = (st.drip * 2 + i * 5) % 12; px(hx - 4 + i * 4, hy + 4 + a, '#ffffff'); }
+  if (st.fx.bub != null || (st.water && s > 0.3)) for (let i = 0; i < 2; i += 1) { const a = (f + i * 11) % 22; if (a < 16) bubble(px, hx - 6 + i * 12 + Math.round(Math.sin(a / 3)), hy - 2 - a, a < 5 ? 1 : 1.5); }
+  if (st.fx.fling != null) { const k = st.fx.fling; for (let i = 0; i < 6; i += 1) { const a = (i / 6) * Math.PI * 2 + k; px(Math.round(hx + Math.cos(a) * (6 + k)), Math.round(hy + 6 + Math.sin(a) * (4 + k / 2)), '#9ad8ff'); } }
+  if (st.duck === 'paw') { const [x, y] = paw(b, 'L'); put(px, art('duck', ...DUCK), x - 2, y - 3); }
+  else if (st.duck === 'head') put(px, art('duck', ...DUCK), hx - 2 + (st.duckWob || 0), hy - 6 - (st.tower?.h || 0));
+  else if (st.duck === 'hop') { const u = clamp(st.duckK, 0, 1); put(px, art('duck', ...DUCK), Math.round(lerp(hx - 2, DUCK_AT.x, u)), Math.round(lerp(hy - 6, DUCK_AT.y, u) - Math.sin(u * Math.PI) * 6)); }
+  else if (st.duck === 'lap') { const [x, y] = at(b, 12, 19, 'root'); put(px, art('duck', ...DUCK), x - 2, y - 2); }
+  if (st.fx.squeak != null && st.fx.squeak < 4) { const [lx, ly] = paw(b, 'L'); for (const [dx, dy] of [[-4, -3], [4, -3], [-5, 0], [5, 0]]) px(lx + dx, ly - 3 + dy, '#fff9db'); }
+  if (st.fx.excl != null) put(px, art('excl', EXCL, { K: '#e8590c' }, { edges: false }), hx + 6, hy - 7);
+  if (st.towel) { const xs = [at(b, 5, 19, 'neck')[0], at(b, 18, 19, 'neck')[0]]; put(px, art(`towelwrap${look.color}`, TOWEL_WRAP, { T: '#fffaf0', t: '#dee2e6', s: look.color }), Math.min(...xs), at(b, 5, 19, 'neck')[1], b.face < 0); }
+  if (st.hum) notes(px, b, o.f, st.hum === true ? {} : st.hum);
+  if (st.sparkles != null) [[hx - 9, hy + 2], [hx + 9, hy - 2], [hx + 1, hy - 9]].forEach(([x, y], i) => { const a = st.sparkles - i * 4; if (a >= 0) sparkle(px, x, y, Math.floor((a + i * 5) / 9) % 2 === 0); });
+};
+
+// ---------- vacuuming ----------
+// A round canister vacuum in the kid's color waits at the back of the floor, its hose running to
+// the wand in the buddy's paw: vroom, back and forth. A little too strong for the buddy.
+// Progress: the dust bunnies and specks go; the last two bunnies wait for the finish.
+
+const VAC_FLOOR = { x0: 132, y0: 40 };
+const BUNNY = [['.gg.', 'gGgg', '.gg.'], { g: '#a59aa8', G: '#d6cfd8' }];
+// the first two are the last left: the finish zooms over them
+const BUNNIES = [[155, 91], [174, 90], [140, 81], [184, 79], [160, 97], [146, 70]];
+const SPECKS = [[146, 86], [168, 84], [158, 94], [178, 70], [141, 88], [186, 88], [152, 78], [170, 78], [180, 95], [155, 99]];
+const CAN = { x: 164, y: 67 }; // where the canister waits (its bottom middle)
+const CAN_ROWS = ['...hhh....', '..BBBBB...', '.BWWBBBB..', 'BBWBBBBBbs', 'BBBBBBBBbs', 'BBBBBBBBb.', '.bbbbbbb..', '.kk...kk..'];
+const canPal = (color) => { const C = rampOf(color); return { h: '#5c5470', B: C[3], b: C[2], W: C[5], s: '#5c5470', k: '#2a1838' }; };
+const NOZZLE = [['nnnnnn', 'kKkKkK'], { n: '#5c5470', k: '#2a1838', K: '#8f86a0' }];
+const HOSE = '#4c4766';
+const WAND = '#6f6a85';
+const VAC_HOME = { x: 148, y: 90 };
+const VAC_X = [148, 176];
+const VACUUM_SCENE = {
+  id: 'vacuum',
+  window: () => VAC_FLOOR,
+  plan: [
+    [['push', 40], ['around', 28], ['gag', 44]],
+    [['push', 32], ['push', 32], ['gag', 44]],
+    [['around', 28], ['push', 40], ['gag', 44]],
+  ],
+  gags: ['drag', 'tail', 'pony'],
+  background: () => 'work',
+};
+function vline(px, x0, y0, x1, y1, c) {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+  for (let i = 0; i <= n; i += 1) px(Math.round(lerp(x0, x1, i / n)), Math.round(lerp(y0, y1, i / n)), c);
+}
+
+VACUUM_SCENE.frame = function vacuumFrame(o) {
+  const f = o.f; const p = pose();
+  const b = { x: VAC_HOME.x, y: VAC_HOME.y, face: 1, pose: p, f };
+  const part = o.phase === 'work' ? o.part : 1;
+  const st = { b, bunnies: leftFor(part, BUNNIES.length), gone: [], specks: Math.max(3, Math.round(SPECKS.length * (1 - part))), can: { x: CAN.x, y: CAN.y }, on: true, wand: 'push', fx: {} };
+  if (o.phase === 'finish') return vacuumFinish(o, st);
+  if (o.phase === 'quiet') return vacuumQuiet(o, st);
+  const { beat, lf, n } = locate(f, VACUUM_SCENE.plan, VACUUM_SCENE.gags, o.seed);
+  alive(p, f, o.seed, { tail: 18 });
+  const push = () => { p.armR.rot = -90; p.armL.rot = -45; (lf % 4 < 2 ? p.footL : p.footR).dy = -1; p.face.mouth = 'happy'; st.suck = true; };
+  if (beat === 'push') {
+    // vroom, vroom: back and forth across the floor
+    const u = tri(lf, n); b.x = Math.round(lerp(VAC_X[0], VAC_X[1], ease(u))); b.face = lf % n < n / 2 ? 1 : -1;
+    push(); if (o.phase === 'over') { st.hum = true; p.face.eye = 'happy'; }
+  } else if (beat === 'around') {
+    // a loop round the floor, the hose trailing
+    const a = (lf / n) * Math.PI * 2; b.x = Math.round(162 - Math.cos(a) * 14); b.y = Math.round(VAC_HOME.y - Math.sin(a) * 5); b.face = Math.sin(a) >= 0 ? 1 : -1;
+    push(); p.face.eye = 'happy';
+  } else if (beat === 'drag') {
+    // too strong! the wand zooms off with the buddy hanging on, feet flying; a bump; dizzy; back again
+    if (lf < 6) { push(); st.shake = true; p.face.eye = lf < 3 ? 'open' : 'wide'; p.face.mouth = 'o'; }
+    else if (lf < 22) {
+      const u = (lf - 6) / 15; b.x = Math.round(lerp(VAC_HOME.x, 180, u)); st.can.x = CAN.x + Math.round(u * 6);
+      p.armR.rot = -90; p.armL.rot = -90; p.root.dy = -2; p.footL.dy = -2; p.footR.dy = -1; p.footL.dx = -2;
+      p.earL.rot = -40; p.earR.rot = -40; p.face.eye = 'wide'; p.face.mouth = 'o'; p.tail.rot = 30; st.fx.zoom = lf; st.suck = true; st.shake = true;
+    } else if (lf < 30) { b.x = 180; st.can.x = CAN.x + 6; p.root.dx = 1; p.body.stretch = -1; p.body.widen = 1; st.dizzy = lf - 22; p.face.eye = 'dizzy'; p.armR.rot = -45; p.armL.rot = -45; st.on = false; }
+    else {
+      const u = (lf - 30) / 13; b.x = Math.round(lerp(180, VAC_HOME.x, u)); b.face = -1; st.can.x = CAN.x + Math.round(6 * (1 - u));
+      push(); st.dizzy = lf - 22; p.face.eye = lf < 34 ? 'dizzy' : 'happy'; p.face.mouth = 'excited'; p.face.blush = true;
+    }
+  } else if (beat === 'tail') {
+    // a look back... the wand swung round, and it's got the tip of its own tail! tug, tug, POP
+    if (lf < 8) { b.x = VAC_HOME.x + lf; push(); }
+    else if (lf < 12) { b.x = VAC_HOME.x + 8; st.wand = 'back'; p.armL.rot = 45; p.face.lookX = -1; p.face.mouth = 'happy'; }
+    else if (lf < 28) {
+      b.x = VAC_HOME.x + 8; st.wand = 'back'; st.onTail = true; p.armL.rot = 45; p.armR.rot = -90; p.root.dx = lf % 4 < 2 ? 0 : 1;
+      (lf % 4 < 2 ? p.footL : p.footR).dy = -1; p.face.eye = 'wide'; p.face.mouth = 'o'; p.face.browUp = true; p.face.lookX = -1; st.fx.excl = lf - 12; st.shake = true;
+    } else if (lf < 32) { b.x = VAC_HOME.x + 9; st.wand = 'back'; p.armL.rot = 45; hop(p, lf - 28, 4, 3); st.fx.pop = lf - 28; p.face.eye = 'wide'; p.face.mouth = 'excited'; }
+    else {
+      const u = (lf - 32) / 11; b.x = Math.round(lerp(VAC_HOME.x + 9, VAC_HOME.x, u)); b.face = -1; push();
+      p.tail.rot = Math.sin(lf * 2) * 30; p.face.eye = 'happy'; p.face.mouth = 'excited'; p.face.blush = true;
+    }
+  } else if (beat === 'pony') {
+    // up on the canister and riding it like a pony, the wand twirling overhead: yee-haw!
+    const top = (cx, cy, d = 1) => [cx - d * 4, cy - 5];
+    if (lf < 5) {
+      const u = lf / 4; const [tx, ty] = top(CAN.x, CAN.y); b.x = Math.round(lerp(VAC_HOME.x, tx, u)); b.y = Math.round(lerp(VAC_HOME.y, ty, u) - Math.sin(u * Math.PI) * 6);
+      p.armR.rot = 180; p.armL.rot = 90; p.face.eye = 'happy'; p.face.mouth = 'excited'; st.wand = 'lasso'; st.suck = false;
+    } else if (lf < 39) {
+      const a = ((lf - 5) / 34) * Math.PI * 2;
+      st.can.x = CAN.x + Math.round(Math.sin(a) * 13); st.can.y = CAN.y + Math.round((1 - Math.cos(a)) * 5); st.canFace = Math.cos(a) >= 0 ? 1 : -1;
+      [b.x, b.y] = top(st.can.x, st.can.y, st.canFace); b.face = st.canFace; st.riding = true;
+      sit(p); hop(p, lf % 6, 6, 2); p.armR.rot = 180; p.armL.rot = 45; p.earL.rot = -30; p.earR.rot = -30;
+      p.face.eye = 'happy'; p.face.mouth = 'excited'; p.tail.rot = 30; st.wand = 'lasso';
+    } else {
+      const u = (lf - 39) / 4; const [tx, ty] = top(CAN.x, CAN.y); b.x = Math.round(lerp(tx, VAC_HOME.x, u)); b.y = Math.round(lerp(ty, VAC_HOME.y, u) - Math.sin(u * Math.PI) * 5);
+      p.armL.rot = 135; p.armR.rot = -135; p.face.eye = 'happy'; p.face.mouth = 'excited'; p.face.blush = true; st.wand = 'push';
+    }
+  }
+  if (f < 10 && o.phase === 'work') { hop(p, f, 10, 3); p.face.eye = 'happy'; p.face.mouth = 'excited'; st.suck = false; }
+  return st;
+};
+function vacuumQuiet(o, st) {
+  const { b } = st; const p = b.pose; const f = o.f; const pt = fr(o.phaseT ?? 1e9);
+  st.on = false; b.x = CAN.x - 9; b.y = CAN.y + 6; b.face = 1; st.wand = 'down';
+  alive(p, f, o.seed, { wag: 0.25, tail: 12, still: true });
+  if (pt < 14) { p.armL.rot = 135; p.armR.rot = -135; p.body.stretch = 1; p.face.eye = 'closed'; p.face.mouth = 'o'; return st; }
+  // a sit by the canister, humming
+  sit(p); p.body.stretch += f % 36 < 18 ? 0 : 0.6; p.face.eye = 'happy'; p.face.mouth = f % 30 < 15 ? 'o' : 'happy'; p.head.dx = f % 48 < 24 ? 0 : 1;
+  st.hum = { period: 24, life: 36 };
+  return st;
+}
+function vacuumFinish(o, st) {
+  const { b } = st; const p = b.pose; const f = fr(o.finishT);
+  alive(p, f, o.seed, { still: f > 26 });
+  if (f < 14) {
+    // zoom! over the last two bunnies: gone
+    b.x = Math.round(lerp(143, 184, f / 13)); b.y = 92; b.face = 1;
+    p.armR.rot = -90; p.armL.rot = -45; (f % 4 < 2 ? p.footL : p.footR).dy = -1; p.face.eye = 'happy'; p.face.mouth = 'excited'; st.suck = true; st.fx.zoom = f;
+    const tip = b.x + 13; st.gone = [tip >= BUNNIES[0][0] + 2, tip >= BUNNIES[1][0] + 2]; st.specks = 0;
+  } else { st.bunnies = 0; st.specks = 0; st.on = false; st.wand = 'down'; b.x = 150; b.y = 90; b.face = 1; tada(p, f - 14, o.seed); st.sparkles = f - 14; }
+  return st;
+}
+VACUUM_SCENE.draw = function vacuumDraw(px, st, look, o) {
+  const { b } = st; const f = o.f;
+  for (let i = 0; i < st.specks; i += 1) px(SPECKS[i][0], SPECKS[i][1], '#9a8f9c');
+  for (let i = 0; i < st.bunnies; i += 1) if (!st.gone[i]) put(px, art('bunny', ...BUNNY), BUNNIES[i][0], BUNNIES[i][1]);
+  // where the wand is: in a paw (pushing, swung back, twirling) or down on the floor
+  let hand; let tip;
+  if (st.wand === 'down') { hand = [b.x + b.face * 6, b.y + 1]; tip = [b.x + b.face * 11, b.y + 1]; }
+  else if (st.wand === 'back') { hand = paw(b, 'L'); const [tx, ty] = at(b, 2, 17, 'root'); tip = st.onTail ? [tx - b.face * 1, ty - 1] : [hand[0] - b.face * 4, hand[1] - 1]; }
+  else if (st.wand === 'lasso') { hand = paw(b, 'R'); const a = f * 0.9; tip = [Math.round(hand[0] + Math.cos(a) * 6), Math.round(hand[1] - 3 + Math.sin(a) * 2)]; }
+  else { hand = paw(b, 'R'); tip = [hand[0] + b.face * 4, hand[1] + 3]; }
+  // the canister, facing the buddy, its motor going (a little bob); the hose along the floor to the wand
+  const cx = st.can.x + (st.shake ? f % 2 : 0); const cy = st.can.y - (st.on && f % 6 < 3 ? 1 : 0);
+  const cf = st.canFace ?? (hand[0] < cx ? -1 : 1);
+  const sock = [cf > 0 ? cx + 4 : cx - 5, cy - 4];
+  const ctl = [(sock[0] + hand[0]) / 2, Math.max(sock[1], hand[1]) + (st.riding ? 2 : 6)];
+  for (let i = 0; i <= 28; i += 1) { const t = i / 28; const u = 1 - t; px(Math.round(u * u * sock[0] + 2 * u * t * ctl[0] + t * t * hand[0]), Math.round(u * u * sock[1] + 2 * u * t * ctl[1] + t * t * hand[1]), HOSE); }
+  const can = () => put(px, art(`can${look.color}`, CAN_ROWS, canPal(look.color)), cx - 5, cy - 7, cf < 0);
+  const front = b.y >= st.can.y || st.riding;
+  if (front) can();
+  drawBuddy(px, look.rig, b);
+  if (!front) can();
+  // the wand and its nozzle
+  vline(px, hand[0], hand[1], tip[0], tip[1], WAND);
+  if (st.wand === 'lasso') { px(tip[0], tip[1], '#2a1838'); px(tip[0] + 1, tip[1], '#2a1838'); px(tip[0], tip[1] + 1, '#5c5470'); }
+  else {
+    const nf = st.wand === 'back' ? -b.face : b.face;
+    put(px, art('nozzle', ...NOZZLE), st.onTail ? tip[0] - 3 : nf > 0 ? tip[0] - 1 : tip[0] - 4, tip[1], nf < 0);
+    if (st.onTail && st.on) for (const [dx, dy] of [[-5, -1], [4, -1], [-4, 3], [3, 3]]) if ((f + dx) % 4 < 2) px(tip[0] + dx, tip[1] + dy, '#fff9db');
+    if (st.suck && st.on) for (let i = 0; i < 3; i += 1) { const a = (f * 2 + i * 3) % 8; px(tip[0] + nf * (12 - a), tip[1] + (i % 2), '#b8adb9'); }
+  }
+  if (st.fx.zoom != null) for (let i = 0; i < 3; i += 1) px(b.x - b.face * (9 + i * 2 + (f % 2)), b.y - 8 + i * 3, '#fff9db');
+  const [hx, hy] = at(b, 12, headTop(look.rig), 'head');
+  if (st.fx.excl != null) put(px, art('excl', EXCL, { K: '#e8590c' }, { edges: false }), hx - b.face * 8, hy - 6);
+  if (st.fx.pop != null) { const [tx, ty] = at(b, 2, 17, 'root'); for (const [dx, dy] of [[-2, -2], [2, -2], [-2, 2], [2, 2], [0, -3]]) px(tx + Math.round(dx * (1 + st.fx.pop / 2)), ty + Math.round(dy * (1 + st.fx.pop / 2)), '#fff9db'); }
+  if (st.dizzy != null && st.dizzy < 14) { const a = st.dizzy / 2; for (let i = 0; i < 2; i += 1) sparkle(px, Math.round(hx + Math.cos(a + i * Math.PI) * 7), Math.round(hy - 3 + Math.sin(a + i * Math.PI) * 2), false); }
+  if (st.hum) notes(px, b, o.f, st.hum === true ? {} : st.hum);
+  if (st.sparkles != null) [[BUNNIES[0][0] + 2, BUNNIES[0][1]], [BUNNIES[1][0] + 2, BUNNIES[1][1] - 2], [BUNNIES[4][0] + 2, BUNNIES[4][1] - 3]].forEach(([x, y], i) => { const a = st.sparkles - i * 4; if (a >= 0) sparkle(px, x, y, Math.floor((a + i * 5) / 9) % 2 === 0); });
+};
+
+// ---------- dusting ----------
+// A feather duster on the shelf (houseart.js shelfArt: compartments at rows 3-13, 16-26, 29-39, its
+// boards under them), grey fuzz on the boards and cobwebs in the corners going as the song goes;
+// the last of it, up in the middle compartment, waits for the finish and two big hops.
+
+// k: fuzz (a grey heap on a board; x, y its left end, on the board) or web (a corner cobweb; x, y the corner, d its side)
+const DUST = [
+  { k: 'web', x: SHELF.x + 3, y: SHELF.y + 16, d: 1 },
+  { k: 'fuzz', x: SHELF.x + 19, y: SHELF.y + 26 },
+  { k: 'fuzz', x: SHELF.x + 4, y: SHELF.y + 39 },
+  { k: 'web', x: SHELF.x + 30, y: SHELF.y + 29, d: -1 },
+  { k: 'fuzz', x: SHELF.x + 13, y: SHELF.y + 39 },
+  { k: 'fuzz', x: SHELF.x + 22, y: SHELF.y + 39 },
+];
+// a corner web: threads out from the corner and two rings across them
+const WEB = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [1, 1], [2, 2], [3, 3], [2, 1], [1, 2], [4, 1], [4, 2], [3, 4], [2, 4], [1, 4]];
+const DUSTER = [['.pPp.', 'pPpPp', '.pPp.', '..h..', '..h..', '..h..', '..h..'], { p: '#e64980', P: '#faa2c1', h: '#8a5530' }];
+const DUST_X = [SHELF.x + 4, SHELF.x + 26];
+const DUST_Y = 58; // right in front of the shelf: the bottom compartment is in reach
+const DUST_SCENE = {
+  id: 'dust',
+  window: () => ({ x0: 72, y0: 8 }),
+  plan: [
+    [['swish', 36], ['hop', 28], ['gag', 44]],
+    [['swish', 30], ['swish', 30], ['gag', 44]],
+    [['hop', 28], ['swish', 36], ['gag', 44]],
+  ],
+  gags: ['sneeze', 'tickle', 'spin'],
+  background: () => 'work',
+};
+const DUST_MID = SHELF.x + 15;
+DUST_SCENE.frame = function dustFrame(o) {
+  const f = o.f; const p = pose();
+  const b = { x: DUST_MID, y: DUST_Y, face: 1, pose: p, f };
+  const st = { b, dust: leftFor(o.phase === 'work' ? o.part : 1, DUST.length), duster: 'up', fx: {} };
+  if (o.phase === 'finish') return dustFinish(o, st);
+  if (o.phase === 'quiet') return dustQuiet(o, st);
+  const { beat, lf, n } = locate(f, DUST_SCENE.plan, DUST_SCENE.gags, o.seed);
+  alive(p, f, o.seed, { tail: 18 });
+  if (beat === 'swish') {
+    // along the bottom compartment, swish swish, a puff now and then
+    const u = tri(lf, n); b.x = Math.round(lerp(DUST_X[0], DUST_X[1], ease(u))); b.face = lf % n < n / 2 ? 1 : -1;
+    p.armR.rot = lf % 6 < 3 ? -135 : -90; p.armL.rot = 45; st.swish = lf % 4 < 2 ? -1 : 1; p.face.lookY = -1; p.face.mouth = 'happy';
+    (lf % 4 < 2 ? p.footL : p.footR).dy = -1; if (lf % 8 < 3) st.fx.puff = lf % 8;
+    if (o.phase === 'over') { st.hum = true; p.face.eye = 'happy'; }
+  } else if (beat === 'hop') {
+    // up to the middle compartment: hop, swish, hop, along and back
+    const u = tri(lf, n); b.x = Math.round(lerp(DUST_MID - 8, DUST_MID + 8, u)); b.face = lf % n < n / 2 ? 1 : -1;
+    hop(p, lf % 7, 7, 10); p.armR.rot = 180; p.armL.rot = 135; st.swish = lf % 4 < 2 ? -1 : 1; p.face.lookY = -1; p.face.mouth = 'excited';
+    if (lf % 7 === 3) st.fx.puff = 0;
+  } else if (beat === 'sneeze') {
+    // a puff of dust in its face: ah... ah... AH-CHOO! (the dust blown right off) a sniff, a giggle
+    b.x = DUST_MID; b.face = 1; p.armR.rot = -135;
+    if (lf < 6) { st.swish = lf % 4 < 2 ? -1 : 1; p.face.lookY = -1; }
+    else if (lf < 20) { st.cloud = { k: lf - 6 }; p.face.eye = lf < 12 ? 'half' : 'closed'; p.face.mouth = 'o'; p.head.dy = -1; p.body.stretch = 1; p.face.browUp = true; p.armR.rot = -90; }
+    else if (lf < 26) { st.cloud = { k: 14, blow: lf - 20 }; b.x = DUST_MID - (lf < 22 ? 2 : 3); p.root.dy = lf < 23 ? -2 : 0; p.body.stretch = -1; p.body.widen = 1; p.face.eye = 'closed'; p.face.mouth = 'excited'; p.earL.rot = 40; p.earR.rot = 40; st.fx.choo = lf - 20; }
+    else if (lf < 34) { p.armL.rot = 135; p.face.eye = 'half'; p.face.mouth = 'happy'; p.head.dx = lf % 4 < 2 ? 0 : 1; }
+    else { p.face.eye = 'happy'; p.face.mouth = 'excited'; p.face.blush = true; p.root.dy = lf % 4 < 2 ? -1 : 0; }
+  } else if (beat === 'tickle') {
+    // dusting its own tummy... it tickles! giggles, down on its bottom, feet kicking
+    b.x = DUST_MID; b.face = 1; st.duster = 'tummy';
+    if (lf < 10) { p.armR.rot = 45; st.swish = lf % 4 < 2 ? -1 : 1; p.face.lookY = 1; p.face.mouth = lf < 6 ? 'happy' : 'excited'; }
+    else if (lf < 34) { sit(p); p.footL.dy = lf % 4 < 2 ? -2 : 0; p.footR.dy = lf % 4 < 2 ? 0 : -2; p.body.stretch += lf % 2; p.face.eye = 'happy'; p.face.mouth = 'excited'; p.face.blush = true; p.armR.rot = 45; p.armL.rot = lf % 4 < 2 ? 90 : 45; st.swish = lf % 2 ? 1 : -1; p.head.dx = lf % 6 < 3 ? 0 : 1; }
+    else { p.face.eye = 'happy'; p.face.mouth = 'happy'; p.armL.rot = 135; st.duster = 'up'; p.armR.rot = 180; }
+  } else if (beat === 'spin') {
+    // after its own tail with the duster: round and round, dizzy
+    b.x = DUST_MID; st.duster = 'up'; p.armR.rot = 180;
+    if (lf < 24) { b.face = Math.floor(lf / 3) % 2 ? -1 : 1; p.root.dy = lf % 6 < 3 ? -1 : 0; p.face.lookX = -1; p.face.mouth = 'excited'; p.tail.rot = 30; st.swish = lf % 2 ? 1 : -1; }
+    else { b.face = 1; st.dizzy = lf - 24; p.face.eye = lf < 36 ? 'dizzy' : 'happy'; p.root.dx = lf % 8 < 4 ? -1 : 1; p.face.mouth = 'excited'; }
+  }
+  if (f < 10 && o.phase === 'work') { hop(p, f, 10, 3); p.face.eye = 'happy'; p.face.mouth = 'excited'; }
+  return st;
+};
+function dustQuiet(o, st) {
+  const { b } = st; const p = b.pose; const f = o.f; const pt = fr(o.phaseT ?? 1e9);
+  b.x = DUST_MID; b.face = 1; st.duster = 'lap';
+  alive(p, f, o.seed, { wag: 0.25, tail: 12, still: true });
+  if (pt < 14) { p.armL.rot = 135; p.armR.rot = -135; p.body.stretch = 1; p.face.eye = 'closed'; p.face.mouth = 'o'; st.duster = 'up'; return st; }
+  // a sit against the shelf, the duster in its lap, humming
+  sit(p); p.body.stretch += f % 36 < 18 ? 0 : 0.6; p.face.eye = 'happy'; p.face.mouth = f % 30 < 15 ? 'o' : 'happy'; p.head.dx = f % 48 < 24 ? 0 : 1;
+  st.hum = { period: 24, life: 36 };
+  return st;
+}
+function dustFinish(o, st) {
+  const { b } = st; const p = b.pose; const f = fr(o.finishT);
+  alive(p, f, o.seed, { still: f > 28 });
+  if (f < 16) {
+    // two big hops, a swish at the top of each: the fuzz, then the web, gone
+    const k = f < 8 ? 0 : 1; const lf = f % 8;
+    b.x = DUST_MID - 1; b.face = k ? -1 : 1; hop(p, lf, 8, 15); p.armR.rot = 180; st.swish = f % 2 ? 1 : -1; p.face.mouth = 'excited'; p.face.lookY = -1;
+    st.dust = f < 4 ? 2 : f < 12 ? 1 : 0; if (lf === 4) st.fx.puff = 0;
+  } else { st.dust = 0; b.x = DUST_MID; b.face = 1; tada(p, f - 16, o.seed); st.sparkles = f - 16; st.duster = 'up'; }
+  return st;
+}
+DUST_SCENE.draw = function dustDraw(px, st, look, o) {
+  const { b } = st;
+  for (let i = 0; i < st.dust; i += 1) {
+    const d = DUST[i];
+    if (d.k === 'web') for (const [wx, wy] of WEB) px(d.x + d.d * wx, d.y + wy, 'rgba(255,255,255,0.7)');
+    else for (let k = 0; k < 6; k += 1) { px(d.x + k, d.y, 'rgba(160,150,162,0.9)'); if (k > 0 && k < 5) px(d.x + k, d.y - 1, 'rgba(205,198,208,0.85)'); if (k === 2) px(d.x + k, d.y - 2, 'rgba(225,220,228,0.7)'); }
+  }
+  drawBuddy(px, look.rig, b);
+  const d = art('duster', ...DUSTER);
+  const [rx, ry] = paw(b, 'R');
+  if (st.duster === 'up') put(px, d, rx - 2 + (st.swish || 0), ry - 7);
+  else if (st.duster === 'tummy') { const [x, y] = at(b, 12, 20, 'root'); put(px, art('dusterflat', ['pPp....', 'pPphhhh', 'pPp....'], DUSTER[1]), b.face > 0 ? x - 4 + (st.swish || 0) : x - 2 - (st.swish || 0), y - 1, b.face < 0); }
+  else if (st.duster === 'lap') { const [x, y] = at(b, 12, 20, 'root'); put(px, art('dusterflat', ['pPp....', 'pPphhhh', 'pPp....'], DUSTER[1]), x - 3, y - 1); }
+  const [hx, hy] = at(b, 12, headTop(look.rig), 'head');
+  if (st.fx.puff != null) put(px, art('gpuff', ['.dd.', 'dDDd'], { d: '#c9c0cc', D: '#ece6ee' }), rx - 2 + (st.swish || 0) + st.fx.puff, ry - 9 - st.fx.puff);
+  if (st.cloud) {
+    // the dust round its nose (ah... ah...), then blown off in a fan by the sneeze
+    const c = st.cloud; const P = art('gpuff', ['.dd.', 'dDDd'], { d: '#c9c0cc', D: '#ece6ee' });
+    if (c.blow == null) for (let i = 0; i < 3; i += 1) { const a = i * 2.1 + c.k * 0.35; put(px, P, Math.round(hx - 2 + Math.cos(a) * 7), Math.round(hy + 9 + Math.sin(a) * 2)); }
+    else for (let i = 0; i < 4; i += 1) { const d = 7 + c.blow * 3 + (i % 2) * 2; put(px, P, Math.round(hx - 2 + b.face * d), Math.round(hy + 6 + (i - 1.5) * (2.5 + c.blow * 0.8))); }
+  }
+  if (st.fx.choo != null && st.fx.choo < 4) for (const [dx, dy] of [[8, -3], [9, 0], [8, 3]]) for (let i = 0; i < 2; i += 1) px(hx + b.face * (dx + i + st.fx.choo), hy + 7 + dy, '#fff9db');
+  if (st.dizzy != null && st.dizzy < 14) { const a = st.dizzy / 2; for (let i = 0; i < 2; i += 1) sparkle(px, Math.round(hx + Math.cos(a + i * Math.PI) * 7), Math.round(hy - 3 + Math.sin(a + i * Math.PI) * 2), false); }
+  if (st.hum) notes(px, b, o.f, st.hum === true ? {} : st.hum);
+  if (st.sparkles != null) [[SHELF.x + 6, SHELF.y + 19], [SHELF.x + 22, SHELF.y + 23], [SHELF.x + 9, SHELF.y + 35], [SHELF.x + 27, SHELF.y + 33]].forEach(([x, y], i) => { const a = st.sparkles - i * 4; if (a >= 0) sparkle(px, x, y, Math.floor((a + i * 5) / 9) % 2 === 0); });
+};
+
+const SCENES = { bed: BED, teeth: TEETH, dressed: DRESSED, clothes: CLOTHES, floor: FLOOR, books: BOOKS, shower: SHOWER_SCENE, vacuum: VACUUM_SCENE, dust: DUST_SCENE, generic: GENERIC_SCENE };
 BED.background = (st) => (st.made ? 'done' : 'work');
 TEETH.background = () => 'work';
 
