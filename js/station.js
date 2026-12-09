@@ -6,23 +6,25 @@
 //   each chore's song length, check what a token is linked to, and start the station.
 // - The station screen (viewStation): the kids' buddies resting on a dark screen. The first tap
 //   of a token starts that chore and a work song (a placeholder: the kid's map song, with a soft
-//   chime over its last part); the buddy sways along inside a ring in the kid's colour that fills
-//   as the song's time runs (like the piano timer's). The second tap, 20 seconds or more later,
-//   checks the chore off as the kid's own "I did it" would, with by: 'token', and the buddy
-//   dances. When the song's time is up a chime plays, the ring stays full and glows softly, and
-//   the music keeps going (the buddy still working) until the second tap; 10 minutes past it
-//   (OVER_MS) with no tap the music stops and the buddy hums and waits. Nothing nags. Two kids
-//   can work at once; one song plays (songLead: the first started that still has time, else the
-//   first started that isn't quiet yet).
-// - Chore scenes (stationscenes.js): a chore linked to a house role that has a scene (the bed,
-//   either brushing, getting dressed, pajamas: houseRole + sceneFor) shows the buddy doing that
-//   chore in its own room inside the ring instead of swaying: 'work' while the song lasts, 'over'
-//   (humming along), 'quiet' (resting by the chore), and at the second tap the party card shows
-//   the scene's finish beat in a full ring instead of the cheering buddy. A 64 x 64 canvas at a
-//   whole number of CSS px per art pixel (4 for one kid on a phone, 3 for two), clipped by the
-//   round hole; sceneLoop redraws them 12 times a second (finding the canvases afresh, since
-//   render rebuilds the page), only when the frame changes and never while the page is hidden.
-//   Other chores keep the swaying and cheering buddy.
+//   chime over its last part); the buddy does the chore in a scene inside a ring in the kid's
+//   colour that fills as the song's time runs (like the piano timer's). The second tap, 20 seconds
+//   or more later, checks the chore off as the kid's own "I did it" would, with by: 'token', and
+//   the party card shows the scene's finish beat. When the song's time is up a chime plays, the
+//   ring stays full and glows softly, and the music keeps going (the buddy still working) until
+//   the second tap; 10 minutes past it (OVER_MS) with no tap the music stops and the buddy hums
+//   and waits. Nothing nags. Two kids can work at once; one song plays (songLead: the first
+//   started that still has time, else the first started that isn't quiet yet).
+// - Chore scenes (stationscenes.js): every chore in play has one. A chore linked to a house role
+//   with a scene of its own (the bed, either brushing, getting dressed, pajamas, clothes, the
+//   floor, books, the shower, vacuuming, dusting: houseRole + sceneFor) shows the buddy doing that
+//   chore in its own room; any other chore (no house link) shows the general helper scene
+//   (GENERIC: the buddy busy with a broom and a sticker strip). 'work' while the song lasts,
+//   'over' (humming along), 'quiet' (resting by the chore), and at the second tap the party card
+//   shows the scene's finish beat in a full ring. A 64 x 64 canvas at a whole number of CSS px per
+//   art pixel (4 for one kid on a phone, 3 for two), clipped by the round hole; sceneLoop redraws
+//   them 12 times a second (finding the canvases afresh, since render rebuilds the page), only
+//   when the frame changes and never while the page is hidden. Only the resting buddies are live
+//   (live.js) buddies.
 //   Leaving takes the parent PIN (app.js 'station-exit'). The station opens no other screen.
 //
 // Every tap comes in through onTap(serial), so a WiFi reader can feed the same screen later.
@@ -33,9 +35,9 @@
 import { state, ui, save, render, today, esc, kidById, taskById, liveKey, dressed, toast, cloud, cloudCfg, kidTheme } from './ctx.js';
 import { applyTaskChange, entryFor, tasksForDay } from './logic.js';
 import { sounds, confetti } from './fx.js';
-import { liveHtml, live, partyAll } from './live.js';
+import { liveHtml, live } from './live.js';
 import { houseRole } from './houserules.js';
-import { sceneFor, drawScene } from './stationscenes.js';
+import { sceneFor, drawScene, GENERIC } from './stationscenes.js';
 import { startMusic, stopMusic, musicContext, isMusicPlaying } from './music.js';
 import { nfcSupported, nfcState, nfcPermission, startNfc, startNfcIfAllowed, stopNfc, onNfcChange } from './nfc.js';
 import {
@@ -305,7 +307,6 @@ export function onTap(serial, now = Date.now()) {
     S.playing.set(kid.id, { serial, task: taskId, startedAt: now, song: found.link.song || defaultSong(task) });
     S.phases.set(kid.id, 'playing');
     if (S.party?.kidId === kid.id) S.party = null;
-    live(liveKey(kid)).surprise();
     sounds.catch();
     S.msg = null;
     setTimeout(() => syncSong(Date.now()), 700);
@@ -318,7 +319,6 @@ export function onTap(serial, now = Date.now()) {
     S.phases.delete(kid.id);
     S.party = { kidId: kid.id, task: taskId, at: now, until: now + PARTY_MS, flourish, pending: r.save.status === 'pending', startedAt: p?.startedAt ?? now };
     S.msg = null;
-    partyAll([liveKey(kid)], PARTY_MS);
     sounds.task();
     if (flourish) setTimeout(() => sounds.fanfare(), 350);
     confetti(flourish ? 140 : 90, 2400);
@@ -389,23 +389,32 @@ function restingKids() {
 }
 
 const REST = { valence: 0.45, arousal: 0.2, sleep: 0.25 };
-const WORK = { valence: 0.65, arousal: 0.45, dance: 0.35 };
-const HUM = { valence: 0.5, arousal: 0.25, sing: 0.6, notes: true };
 
 // what the buddy in a chore scene is doing, for its label: [working, quiet, finished]
+// (floor is both "Toys away" and "Clean up your room"; generic is any other chore)
 const SCENE_SAYS = {
   bed: ['making the bed', 'humming by the bed', 'the bed is made'],
   teeth: ['brushing its teeth', 'humming by the sink', 'teeth sparkling'],
   'teeth-night': ['brushing its teeth', 'humming by the sink', 'teeth sparkling'],
   dressed: ['getting dressed', 'humming by the dresser', 'all dressed'],
   pajamas: ['putting on pajamas', 'humming by the dresser', 'pajamas on'],
+  clothes: ['putting clothes in the basket', 'humming by the laundry basket', 'clothes all away'],
+  floor: ['tidying up', 'humming by the toys', 'all tidy'],
+  books: ['putting books away', 'humming by the books', 'books all away'],
+  shower: ['washing in the shower', 'humming in the shower', 'clean and dry'],
+  vacuum: ['vacuuming the floor', 'humming by the vacuum', 'all vacuumed'],
+  dust: ['dusting the shelf', 'humming by the shelf', 'all dusted'],
+  [GENERIC]: ['doing the chore', 'humming, waiting', 'all done'],
 };
-const sceneSays = (role, i) => (SCENE_SAYS[role] || ['doing the chore', 'humming, waiting', 'all done'])[i];
+const sceneSays = (role, i) => (SCENE_SAYS[role] || SCENE_SAYS[GENERIC])[i];
 
-/** The house role of a kid's chore when it has a chore scene (stationscenes.js), else null. */
+/**
+ * The chore scene for a kid's chore: its house role when that has a scene of its own
+ * (stationscenes.js), else the general helper (GENERIC: no house link, or a role with no scene).
+ */
 function sceneRole(kid, taskId) {
   const role = houseRole(taskById(kid, today(), taskId));
-  return sceneFor(role) ? role : null;
+  return role && sceneFor(role) ? role : GENERIC;
 }
 
 /** A chore scene's canvas (sceneLoop draws it; mode 'work' for a chore in play, 'finish' in the party card). */
@@ -459,12 +468,10 @@ export function viewStation() {
   if (party) {
     const role = sceneRole(party, S.party.task);
     big.push(`<div class="bs-big bs-party" data-station-party="${party.id}" style="--kid:${party.color}">
-        ${role
-    ? `<div class="bs-orbit scene">
+        <div class="bs-orbit">
           <div class="bs-ring" aria-hidden="true" style="--p:1"><div class="bs-ring-inner"></div></div>
           ${sceneHtml(party, S.party.task, role, 'finish', `${party.name}'s buddy, ${sceneSays(role, 2)}!`)}
-        </div>`
-    : liveHtml(liveKey(party), dressed(party), { label: `${party.name}'s buddy, cheering` })}
+        </div>
         <b class="bs-name">${esc(party.name)}</b>
         <p class="bs-chore">🎉 ${esc(taskName(party, S.party.task))}${S.party.pending ? ' · a parent will check it' : ' · done!'}</p>
       </div>`);
@@ -474,11 +481,9 @@ export function viewStation() {
     const quiet = g.phase === 'quiet';
     const role = sceneRole(kid, p.task);
     big.push(`<div class="bs-big bs-work ${quiet ? 'humming' : g.phase === 'over' ? 'over' : ''} ${lead === kid.id ? 'lead' : ''}" data-station-working="${kid.id}" style="--kid:${kid.color}">
-        <div class="bs-orbit ${role ? 'scene' : ''}">
+        <div class="bs-orbit">
           <div class="bs-ring" role="img" aria-label="${ringLabel(g)}" data-station-ring="${kid.id}" style="--p:${g.part.toFixed(3)}"><div class="bs-ring-inner"></div></div>
-          ${role
-    ? sceneHtml(kid, p.task, role, 'work', `${kid.name}'s buddy, ${sceneSays(role, quiet ? 1 : 0)}`)
-    : liveHtml(liveKey(kid), dressed(kid), { feel: quiet ? HUM : WORK, label: `${kid.name}'s buddy, ${quiet ? 'humming' : 'working along'}` })}
+          ${sceneHtml(kid, p.task, role, 'work', `${kid.name}'s buddy, ${sceneSays(role, quiet ? 1 : 0)}`)}
         </div>
         <b class="bs-name">${esc(kid.name)}</b>
         <p class="bs-chore">${esc(taskName(kid, p.task))}</p>

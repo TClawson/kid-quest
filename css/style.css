@@ -652,26 +652,21 @@ body:has(.approve-bar) .toast { bottom: calc(var(--pnav-h, 64px) + 86px + env(sa
 .bs-exit { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.45); font-size: 1.1rem; }
 .bs-stage { flex: 1; width: 100%; display: flex; gap: 16px; align-items: center; justify-content: center; flex-wrap: wrap; min-height: 0; }
 .bs-big { flex: 1 1 260px; max-width: 420px; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.bs-big > canvas.live-buddy { width: min(62vw, 300px); height: auto; aspect-ratio: 1; image-rendering: pixelated; border-radius: 24px; box-shadow: 0 0 0 4px var(--kid), 0 0 40px color-mix(in srgb, var(--kid) 45%, transparent); }
-.screen.station.busy .bs-big:nth-child(2) > canvas.live-buddy, .bs-stage:has(.bs-big + .bs-big) .bs-big > canvas.live-buddy { width: min(40vw, 220px); }
-/* the working buddy sits in a ring in the kid's colour that fills as the song's time runs (like the
-   piano timer's .ring, but its own classes: pixel.css restyles .ring for the light screens) */
-.bs-orbit { --size: min(72vw, 330px); --band: 14px; --gap: 6px; width: var(--size); height: var(--size); display: grid; place-items: center; }
+/* the buddy's chore scene (stationscenes.js) sits in a ring in the kid's colour that fills as the
+   song's time runs (like the piano timer's .ring, but its own classes: pixel.css restyles .ring for
+   the light screens). The scene's 64 x 64 art pixels are a whole number of CSS px each (--px), the
+   ring sized round it so the round hole is exactly the scene's width and crops only its corners.
+   4 px for one kid on a phone, 3 for two at once; less on small screens. Never a CSS url() filter
+   on this canvas (blank on the kids' tablet). */
+.bs-orbit { --px: 4px; --band: 14px; --size: calc(64 * var(--px) + 2 * var(--band)); width: var(--size); height: var(--size); display: grid; place-items: center; }
 .bs-orbit > * { grid-area: 1 / 1; }
 .bs-ring { --p: 0; width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--kid) calc(var(--p) * 360deg), rgba(255, 255, 255, 0.12) 0); box-shadow: 0 0 36px color-mix(in srgb, var(--kid) 35%, transparent); }
 .bs-ring-inner { width: calc(100% - 2 * var(--band)); height: calc(100% - 2 * var(--band)); border-radius: 50%; background: #0d0b1f; }
-.bs-orbit canvas.live-buddy { width: calc(100% - 2 * (var(--band) + var(--gap))); height: auto; aspect-ratio: 1; image-rendering: pixelated; border-radius: 50%; position: relative; }
-.bs-stage:has(.bs-big + .bs-big) .bs-orbit { --size: min(48vw, 236px); --band: 11px; --gap: 5px; }
-/* a chore scene (stationscenes.js) instead: its 64 x 64 art pixels at a whole number of CSS px each
-   (--px), the ring sized round it so the round hole is exactly the scene's width and crops only its
-   corners. 4 px for one kid on a phone, 3 for two at once; less on small screens. Never a CSS
-   url() filter on this canvas (blank on the kids' tablet). */
-.bs-orbit.scene { --px: 4px; --size: calc(64 * var(--px) + 2 * var(--band)); }
-.bs-stage:has(.bs-big + .bs-big) .bs-orbit.scene { --px: 3px; --size: calc(64 * var(--px) + 2 * var(--band)); }
+.bs-stage:has(.bs-big + .bs-big) .bs-orbit { --px: 3px; --band: 11px; }
 .bs-orbit canvas.bs-scene { width: calc(64 * var(--px)); height: calc(64 * var(--px)); image-rendering: pixelated; border-radius: 50%; position: relative; background: #0d0b1f; }
-@media (max-width: 379px) { .bs-orbit.scene { --px: 3px; } }
-@media (max-height: 759px) { .bs-stage:has(.bs-big + .bs-big) .bs-orbit.scene { --px: 2px; } }
-@media (max-width: 299px) { .bs-orbit.scene, .bs-stage:has(.bs-big + .bs-big) .bs-orbit.scene { --px: 2px; } }
+@media (max-width: 379px) { .bs-orbit { --px: 3px; } }
+@media (max-height: 759px) { .bs-stage:has(.bs-big + .bs-big) .bs-orbit { --px: 2px; } }
+@media (max-width: 299px) { .bs-orbit, .bs-stage:has(.bs-big + .bs-big) .bs-orbit { --px: 2px; } }
 /* the song's time is up: the full ring glows softly while the music keeps going */
 .bs-work.over .bs-ring { animation: bs-ring-glow 3.2s ease-in-out infinite; }
 @keyframes bs-ring-glow { 0%, 100% { box-shadow: 0 0 28px color-mix(in srgb, var(--kid) 35%, transparent); } 50% { box-shadow: 0 0 60px color-mix(in srgb, var(--kid) 75%, transparent); } }

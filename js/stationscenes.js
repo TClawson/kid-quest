@@ -1864,7 +1864,7 @@ function stripArt() {
   });
 }
 
-const GEN_X = [CHART.x - 8, CHART.x + 26]; // the sweeping goes back and forth between these
+const GEN_X = [CHART.x - 2, CHART.x + 23]; // the sweeping goes back and forth between these (the buddy, tail and all, inside the ring's round hole)
 const GEN_Y = 62;
 const GENERIC_SCENE = {
   id: 'generic',
