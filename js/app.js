@@ -2079,7 +2079,6 @@ function statusMe(kid) {
   const prog = progressFor(kid);
   const info = streakInfo(state, kid, t);
   const mood = moodFor(kid);
-  const shop = storeOpen(state, kid, t);
   const exTasks = kid.tasks.some(isExercise);
   const tile = (pic, n, what) => `<div class="s-tile"><b>${icon(pic)} ${n}</b><small>${what}</small></div>`;
   const lines = [
@@ -2091,7 +2090,7 @@ function statusMe(kid) {
       <div class="s-me">
         <div class="s-left">
           <button class="s-big buddy-tap" data-action="buddy-move" data-kid="${kid.id}" aria-label="Tap ${esc(kid.name)}'s buddy">${buddyHtml(kid, mood, 'xl', { live: true, idle: true })}</button>
-          <button class="btn ghost s-outfit" data-action="status-outfit"><span>${icon('shirt')} Change outfit${shop.open ? '' : ` ${icon('lock', { label: 'shut for now' })}`}</span></button>
+          <button class="btn ghost s-outfit" data-action="status-outfit"><span>${icon('shirt')} Change outfit</span></button>
         </div>
         <div class="s-main">
           <p class="s-say"><span>${esc(buddyLine(mood, kid.name))}</span></p>
@@ -2346,6 +2345,8 @@ function viewWardrobe() {
     .sort((a, b) => Boolean(b.species) - Boolean(a.species));
   const nextItem = ITEMS.filter((i) => i.need && !isUnlocked(i, prog)).sort((a, b) => needGap(a, prog) - needGap(b, prog))[0];
   const sportTab = ui.slot === 'sport';
+  const lock = storeOpen(state, kid, day);
+  const shut = lock.open ? null : lock; // buying waits for today's chores; owned things still work
   return `
     <div class="screen wardrobe" style="--kid:${kid.color}">
       <header class="kid-head">
@@ -2365,6 +2366,7 @@ function viewWardrobe() {
           ${nextItem ? `<p class="muted">Next ${nextItem.need.pianoWeeks ? 'piano' : 'streak prize'}: <b>${esc(nextItem.name)}</b> at ${esc(needLabel(nextItem, prog))}</p>` : ''}`}
         </div>
       </div>
+      ${shut ? `<p class="shop-shut">${icon('lock-s', { label: 'shut for now' })} ${esc(storeLockText(shut))}. Until then you can wear, use and switch to anything you already own.</p>` : ''}
       ${shopTabs()}
       <div class="items">
         ${items.map((item) => {
@@ -2488,6 +2490,7 @@ function buyGarden(kid, kind, id, prog) {
   if (!item) return;
   if (!item.price) { toggleDecor(kid, item); return; }
   if (kind === 'decor' && prog.owned.includes(item.id)) { toggleDecor(kid, item); return; }
+  if (shopShut(kid)) return;
   if (prog.coins < item.price) {
     sounds.error();
     toast(`${item.price - prog.coins} more coins to go! Finish tasks to earn them.`);
@@ -3248,7 +3251,20 @@ function buyGear(kid, item, prog) {
     </div>`);
 }
 
+/**
+ * Is the shop shut for buying today? Until today's chores are done and approved the kid can
+ * still open the shop to wear, place and switch to what they already own (maps too); only
+ * buying waits. Says why and returns true when shut.
+ */
+function shopShut(kid, quiet = false) {
+  const lock = storeOpen(state, kid, today());
+  if (lock.open) return false;
+  if (!quiet) { sounds.error(); toast(`🔒 Buying waits: ${storeLockText(lock)}`); }
+  return true;
+}
+
 function buyItem(kid, item, prog) {
+  if (shopShut(kid)) return;
   if (item.gems) { buyGear(kid, item, prog); return; }
   if (prog.coins < item.price) {
     sounds.error();
@@ -3277,6 +3293,7 @@ function buyItem(kid, item, prog) {
 
 /** Buy a new kind of buddy with coins. It's the kid's for good, and they switch to it right away. */
 function buySpecies(kid, sp, prog) {
+  if (shopShut(kid)) return;
   if (prog.coins < sp.price) {
     sounds.error();
     toast(`${sp.price - prog.coins} more coins to go for the ${sp.name.toLowerCase()}! Finish tasks to earn them.`);
@@ -3364,8 +3381,6 @@ function render() {
     ui.autoKid = false;
     if (state.kids.length === 1 && !parentDevice()) { ui.view = 'kid'; ui.kidId = state.kids[0].id; setTimeout(() => { if (ui.view === 'kid') celebrateIfDue(kidById(ui.kidId)); }, 300); }
   }
-  // the store closes again on a new day, even if the wardrobe was left open overnight
-  if (ui.view === 'wardrobe' && !storeOpen(state, kidById(ui.kidId), today()).open) ui.view = 'kid';
   const keepScroll = ui.view === 'parent' || ui.view === 'wardrobe' || ui.view === 'songbook' || ui.view === 'studio' || ui.view === 'lab' || ui.view === 'compose';
   if (ui.view === 'kid' && lastView !== 'kid') partyDue = true; // the map just opened
   const html = withMemo(() => { reconcile(); return (views[ui.view] || viewHome)(); });
@@ -3549,8 +3564,9 @@ const actions = {
     changeSpecies(kid, sp.id); save(); render();
   },
   wardrobe: () => {
+    // a shut shop still opens, to wear and switch to what the kid already owns; only buying waits
     const lock = storeOpen(state, kidById(ui.kidId), today());
-    if (!lock.open) { sounds.error(); toast(`🔒 ${storeLockText(lock)}`); return; }
+    if (!lock.open) toast(`🔒 ${storeLockText(lock)}. You can still use what you own!`);
     ui.view = 'wardrobe'; ui.speciesOpen = false; render(); window.scrollTo(0, 0);
   },
   'wardrobe-back': () => { ui.view = 'kid'; ui.speciesOpen = false; render(); },
@@ -3568,7 +3584,7 @@ const actions = {
     const kid = kidById(ui.kidId);
     const sp = speciesById(el.dataset.val);
     const prog = kid && progressFor(kid);
-    if (!kid || !sp?.price || hasSpecies(kid, sp.id) || prog.coins < sp.price || !storeOpen(state, kid, today()).open) { closeModal(); return; }
+    if (!kid || !sp?.price || hasSpecies(kid, sp.id) || prog.coins < sp.price || shopShut(kid)) { closeModal(); return; }
     kid.spent = (kid.spent || 0) + sp.price;
     kid.owned = [...(kid.owned || []), buddyOwnedId(sp.id)];
     changeSpecies(kid, sp.id);
@@ -3626,7 +3642,7 @@ const actions = {
     const kind = el.dataset.kind;
     const item = kind === 'seed' ? seedById(el.dataset.id) : decorById(el.dataset.id);
     const prog = kid && progressFor(kid);
-    if (!kid || !item?.price || prog.coins < item.price) { closeModal(); return; }
+    if (!kid || !item?.price || prog.coins < item.price || shopShut(kid)) { closeModal(); return; }
     if (kind === 'seed') buySeed(kid, item.id);
     else {
       if (prog.owned.includes(item.id)) { closeModal(); return; }
@@ -3667,6 +3683,7 @@ const actions = {
     const item = itemById(el.dataset.id);
     const prog = progressFor(kid);
     if (!item || prog.owned.includes(item.id) || !fitsSpecies(item, kid.buddy.species)) { closeModal(); return; }
+    if (shopShut(kid)) { closeModal(); return; } // the day turned over with the box open
     if (needsMusicHouse(item) && !musicTier(prog)) { closeModal(); return; }
     if (comingSoon(item)) { closeModal(); return; }
     if (needsGear(item, prog.owned)) { closeModal(); return; } // the boat: a fishing rod first

@@ -97,6 +97,7 @@ try {
   await page.click('.k-hud [data-action="wardrobe"]');
   await page.waitForTimeout(200);
   assert.match(await page.locator('.toast').innerText(), /Shower was missed last night, so today the shop waits for every chore, evening ones too/);
+  assert.equal(await page.locator('.screen.wardrobe .shop-shut').count(), 1, 'it opens for what the kid owns, buying shut');
   if (shots) await page.screenshot({ path: `${shots}/4-locked-toast.png` });
   assert.deepEqual(errors, []);
   console.log('evening chores: ok');

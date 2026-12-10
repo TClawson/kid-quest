@@ -37,9 +37,28 @@ try {
   // chores left: the buddy store stays shut
   // the padlock is drawn twice (lock-s for wide screens, lock-b for phones); one of them shows
   if (!/\{lock-[sb]\}/.test(await iconText(page, '[data-action="wardrobe"]', { shown: true }))) throw new Error('store button should show the lock');
+  // ...for buying only: it still opens, to switch maps and wear what the kid owns
   await page.click('[data-action="wardrobe"]');
-  await page.waitForTimeout(300);
-  if (await page.$('.screen.wardrobe')) throw new Error('store opened with chores left');
+  await page.waitForSelector('.screen.wardrobe .shop-shut');
+  assert.match(await page.textContent('.shop-shut'), /Finish today's chores first/);
+  await page.click('[data-action="wardrobe-slot"][data-slot="background"]');
+  await page.click('[data-action="wardrobe-item"][data-id="bg-meadow"]'); // a free map: switch to it
+  let shut = await page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.v1')).kids[0]);
+  assert.equal(shut.buddy.outfit.background, 'bg-meadow', 'switched maps with the shop shut');
+  await page.click('[data-action="wardrobe-item"][data-id="bg-ocean"]'); // an owned map: back to it
+  await page.click('[data-action="wardrobe-slot"][data-slot="hat"]');
+  await page.click('[data-action="wardrobe-item"][data-id="hat-cap"]'); // take the owned cap off
+  shut = await page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.v1')).kids[0]);
+  assert.deepEqual(shut.buddy.outfit, { background: 'bg-ocean' }, 'the cap comes off with the shop shut');
+  await page.click('[data-action="wardrobe-item"][data-id="hat-cap"]'); // and back on
+  await page.click('[data-action="wardrobe-item"][data-id="hat-beanie"]'); // not owned: buying waits
+  assert.equal(await page.locator('#modal:not([hidden]) [data-action="buy-confirm"]').count(), 0, 'no buying with the shop shut');
+  assert.match(await page.textContent('.toast'), /Buying waits/);
+  shut = await page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.v1')).kids[0]);
+  assert.deepEqual(shut.buddy.outfit, { background: 'bg-ocean', hat: 'hat-cap' });
+  assert.equal(shut.spent, -200, 'nothing spent');
+  if (shots) { await page.click('[data-action="wardrobe-slot"][data-slot="background"]'); await page.waitForTimeout(800); await page.screenshot({ path: `${shots}/shop-shut-maps.png` }); }
+  await page.click('[data-action="wardrobe-back"]');
   // an excused day opens it (done-and-approved days are covered by the unit test)
   await page.evaluate((key) => {
     const st = JSON.parse(localStorage.getItem('kidquest.v1'));

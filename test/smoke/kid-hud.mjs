@@ -248,14 +248,17 @@ try {
     await page.click('[data-action="status-outfit"]');
     assert.equal(await page.locator('#modal:not([hidden])').count(), 0, 'Status closes');
     assert.match(await toastText(page), /Finish today's chores|parent/, 'and the shut shop says why');
+    assert.equal(await page.locator('.wardrobe .shop-shut').count(), 1, 'but opens to change into owned things');
+    await page.click('[data-action="wardrobe-back"]');
     await page.clock.runFor(3000);
 
     // the locked shop button says why
     assert.ok(await page.locator('.k-shop.locked .k-lock').count(), 'a padlock on the shop');
     await page.click('.k-shop');
-    assert.equal(await page.locator('.wardrobe').count(), 0, 'no shop yet');
     assert.match(await toastText(page), /🔒 .*(Finish today's chores first \(\d+ to go|approves)/, 'the lock explains itself');
+    assert.equal(await page.locator('.wardrobe .shop-shut').count(), 1, 'the shop opens for owned things only');
     await shot(page, 'shop-locked');
+    await page.click('[data-action="wardrobe-back"]');
     await page.clock.runFor(3000);
 
     // the family pill
