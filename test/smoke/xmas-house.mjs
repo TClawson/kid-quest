@@ -124,9 +124,27 @@ const shot = async (page, name) => { if (out) await page.screenshot({ path: `${o
   assert.equal(await page.locator('#modal [data-action="xgift-for"]').count(), 3, 'a present for each sibling');
   await shot(page, 'book');
   // an ornament's page
-  await page.click('#modal [data-action="ornament-page"][data-orn="orn-owl"]');
+  await page.click('#modal .ob-orn[data-action="ornament-page"][data-orn="orn-owl"]');
   assert.match(await page.locator('#modal .ornpage').innerText(), /Owl lantern[\s\S]*Forest Village[\s\S]*Super rare/);
   await shot(page, 'ornament-page');
+  // hang it big on the tree: back in the book, it's in the On your tree row and tagged
+  await page.click('#modal .ornpage [data-action="tree-hang"][data-orn="orn-owl"]');
+  await page.waitForSelector('#modal .ob-hang .ob-hung[data-orn="orn-owl"]');
+  assert.equal(await page.locator('#modal .ob-orn.hung[data-orn="orn-owl"]').count(), 1, 'its card is tagged');
+  s = await saved(page);
+  assert.deepEqual(kidIn(s, 'kid_ava').xmas.hung, ['orn-owl'], 'saved on the kid');
+  await shot(page, 'book-hung');
+  // take it down again from its page (the row's button opens it)
+  await page.click('#modal .ob-hang [data-orn="orn-owl"]');
+  await page.click('#modal .ornpage [data-action="tree-hang"][data-orn="orn-owl"]');
+  await page.waitForSelector('#modal .ob-hang .ob-hung.empty');
+  assert.equal(await page.locator('#modal .ob-hang .ob-hung[data-orn]').count(), 0, 'taken down');
+  // and up again, so her tree shows it for the rest of the walk-through
+  await page.click('#modal .ob-orn[data-orn="orn-owl"]');
+  await page.click('#modal .ornpage [data-action="tree-hang"][data-orn="orn-owl"]');
+  await page.waitForSelector('#modal .ob-hang .ob-hung[data-orn="orn-owl"]');
+  await page.click('#modal .ob-orn[data-orn="orn-owl"]');
+  assert.match(await page.locator('#modal .ornpage').innerText(), /Hanging big on your tree/);
   await page.click('#modal [data-action="xmas-book"]');
   // tinsel: Pick one, a locked map's super-rare
   await page.click('#modal [data-action="tinsel-swap"]');
@@ -138,7 +156,7 @@ const shot = async (page, name) => { if (out) await page.screenshot({ path: `${o
   assert.ok(kidIn(s, 'kid_ava').xmas.found.includes('orn-starwhale'), 'tinsel bought the star whale');
   assert.equal(kidIn(s, 'kid_ava').xmas.tinsel || 0, tinsel0 - 3);
   assert.equal(await page.locator('.orn-pop').count(), 1, 'the small reveal');
-  assert.equal(await page.locator('#modal [data-action="ornament-page"][data-orn="orn-starwhale"]').count(), 1, 'in the book now');
+  assert.equal(await page.locator('#modal .ob-orn[data-action="ornament-page"][data-orn="orn-starwhale"]').count(), 1, 'in the book now');
 
   // wrap a present for Ben: a copy of one of her ornaments
   const spent0 = kidIn(s, 'kid_ava').spent || 0;

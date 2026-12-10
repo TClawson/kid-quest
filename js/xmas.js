@@ -292,6 +292,38 @@ export function tinselSwap(kid, id) {
 /** Is day (YYYY-MM-DD, Denver) in the December event? */
 export const isXmas = (day) => /^\d{4}-12-/.test(day || '');
 
+/** How many ornaments a kid can pick to hang on the tree as big pictures (xmasart.js BIG_AT). */
+export const HANG_MAX = 4;
+
+/** The ornaments a kid picked to hang as big pictures: found ones only (no stars), at most HANG_MAX. */
+export function hungOf(kid) {
+  const x = kid?.xmas || {};
+  const found = new Set(x.found || []);
+  const ok = (id) => found.has(id) && byId.get(id) && byId.get(id).rarity !== 'star';
+  return [...new Set(Array.isArray(x.hung) ? x.hung : [])].filter(ok).slice(0, HANG_MAX);
+}
+
+/**
+ * Hang an ornament the kid found on the tree as a big picture, or take it down (it stays a little
+ * bauble). out: one hung already to take down in its place, when the tree's spots are full.
+ * Changes kid.xmas.hung. Returns 'hung', 'down', 'full' (no spot left and no out) or null.
+ */
+export function toggleHung(kid, id, out = null) {
+  if (!kid || !(kid.xmas?.found || []).includes(id) || !byId.get(id) || byId.get(id).rarity === 'star') return null;
+  const hung = hungOf(kid);
+  if (hung.includes(id)) {
+    kid.xmas = { ...kid.xmas, hung: hung.filter((h) => h !== id) };
+    return 'down';
+  }
+  if (hung.length >= HANG_MAX) {
+    if (!out || !hung.includes(out)) return 'full';
+    kid.xmas = { ...kid.xmas, hung: hung.map((h) => (h === out ? id : h)) };
+    return 'hung';
+  }
+  kid.xmas = { ...kid.xmas, hung: [...hung, id] };
+  return 'hung';
+}
+
 /** The ornaments the 3-year-old's tree shows as big pictures, after any she was given. */
 export const BIG_BAUBLES = ['orn-starpup', 'orn-clown', 'orn-sheep', 'orn-frog', 'orn-acorn'];
 
@@ -302,6 +334,8 @@ export const BIG_BAUBLES = ['orn-starpup', 'orn-clown', 'orn-sheep', 'orn-frog',
  * full. From 1 Jan the tree is packed away (tree null), but presents not yet opened still sit there
  * all January. The presents: kid.xmasGifts (xmasgifts.js), this December's (or last December's,
  * in January), not opened yet; open: it can be unwrapped today (25 Dec on).
+ * The ornaments the kid picked to hang (kid.xmas.hung, hungOf) show as big pictures, the rest as
+ * little baubles round them.
  * opts.little: the 3-year-old's tree, with big picture baubles instead of little ones.
  */
 export function xmasHouse(state, kid, day, opts = {}) {
@@ -327,7 +361,7 @@ export function xmasHouse(state, kid, day, opts = {}) {
   const star = won.includes(x.star) ? x.star : won[0] || null;
   const level = treeLevel(found);
   const tree = opts.little
-    ? { ornaments: [], big: [...new Set([...found, ...BIG_BAUBLES])].slice(0, 4), star, garland: 1 }
-    : { ornaments: found, star, garland: level >= 2 ? 1 : 0 };
+    ? { ornaments: [], big: [...new Set([...hungOf(kid), ...found, ...BIG_BAUBLES])].slice(0, HANG_MAX), star, garland: 1, little: true }
+    : { ornaments: found, big: hungOf(kid), star, garland: level >= 2 ? 1 : 0 };
   return { tree, found: found.length, total: ORNAMENTS.length, gifts };
 }

@@ -1147,15 +1147,26 @@ function miniStar(b, cx, cy, id) {
 /**
  * The little tree in the buddy's room. o: { ornaments: ids hung on it (xmas.js ORNAMENTS, in
  * the order they were found), star: a star topper id or null, garland: 0 none, 1 gold beads,
- * big: ids hung as big pictures (the 3-year-old's tree) }.
+ * big: ids hung as big pictures (the ones a kid picked, or the 3-year-old's tree), up to 4 }.
  * Returns { body, lights }: body is the tree (outlined, its foot at TREE.foot) with every bulb
  * unlit; lights are three twinkle frames (see-through, no outline) to lay over it in turn, with
  * the star's warm glow in each.
  */
 export function treeArt(o = {}) {
-  const orns = (o.ornaments || []).filter((id) => BAUBLE[id]).slice(0, SLOTS.length);
+  // the big pictures (the ornaments a kid picked to hang, or the 3-year-old's), each in its box;
+  // the little baubles and bulbs keep out from under them (a pixel's margin round each)
+  const bigs = (o.big || []).slice(0, BIG_AT.length).map((id, i) => {
+    const g = ornamentArt(id, 0);
+    if (!g) return null;
+    const [cx, cy] = BIG_AT[i];
+    return { g, x: Math.round(cx - g.w / 2), y: Math.round(cy - g.h / 2) };
+  }).filter(Boolean);
+  const under = (x, y, m = 1) => bigs.some((k) => x >= k.x - m && x <= k.x + k.g.w + m - 1 && y >= k.y - m && y <= k.y + k.g.h + m - 1);
+  const slots = SLOTS.filter(([x, y]) => !under(x, y) && !under(x + 1, y + 1));
+  const bigIds = new Set(o.big || []);
+  const orns = (o.ornaments || []).filter((id) => BAUBLE[id] && !bigIds.has(id)).slice(0, slots.length);
   // past half full the ornaments carry the color, so the string of lights thins to about 12 bulbs
-  const bulbs = orns.length > 20 ? BULBS.filter((_, i) => i % 2 === 0).slice(0, 12) : BULBS;
+  const bulbs = (orns.length + bigs.length > 20 ? BULBS.filter((_, i) => i % 2 === 0).slice(0, 12) : BULBS).filter((l) => !under(l.x, l.y));
   // the star topper, drawn on its own first: the tree needs its cells for its outline and glow
   const star = new Map();
   if (o.star) {
@@ -1207,7 +1218,7 @@ export function treeArt(o = {}) {
     // not confetti (the book shows the rarity)
     const busy = orns.length > 20;
     orns.forEach((id, i) => {
-      const [x, y] = SLOTS[i];
+      const [x, y] = slots[i];
       const r = BAUBLE_RAMP[id];
       b.set(x, y, r[busy ? 4 : 5]); b.set(x + 1, y, r[3]); b.set(x, y + 1, r[3]); b.set(x + 1, y + 1, r[busy ? 2 : 1]);
       // a little shadow on the needles under it, so it hangs in front of the branch
@@ -1232,15 +1243,9 @@ export function treeArt(o = {}) {
       }
     },
   });
-  // the 3-year-old's tree (o.big): a few ornaments hung as big pictures in their own art (about
-  // 13 x 15 each), so she can see what they are, instead of the little 2 x 2 baubles
-  (o.big || []).slice(0, BIG_AT.length).forEach((id, i) => {
-    const g = ornamentArt(id, 0);
-    if (!g) return;
-    const [cx, cy] = BIG_AT[i];
-    const gx = Math.round(cx - g.w / 2); const gy = Math.round(cy - g.h / 2);
-    g.each((x, y) => { const c = g.get(x, y); if (c) body.set(gx + x, gy + y, c, g.tag(x, y)); });
-  });
+  // the big pictures (o.big): the ornaments a kid picked to hang, or the 3-year-old's few, in their
+  // own art (about 13 x 15 each), so anyone can see what they are, over the little 2 x 2 baubles
+  for (const { g, x: gx, y: gy } of bigs) g.each((x, y) => { const c = g.get(x, y); if (c) body.set(gx + x, gy + y, c, g.tag(x, y)); });
   // the star's warm glow: two pixels round it, outside its outline (soft, see-through)
   const glow = [];
   if (o.star) {
@@ -1266,7 +1271,7 @@ export function treeArt(o = {}) {
         for (const [dx, dy] of [[1, 1], [-1, -1], [1, -1], [-1, 1]]) b.set(l.x + dx, l.y + dy, `${l.c}40`, 'soft');
       } else if (l.phase === (f + 1) % 3) b.set(l.x, l.y, l.c, 'soft');
     }
-    orns.forEach((id, i) => { if (ORN_RARITY[id] === 'super' && (i + f) % 3 === 0) { const [x, y] = SLOTS[i]; b.set(x, y, '#ffffff', 'soft'); b.set(x - 1, y - 1, '#fff6c880', 'soft'); } });
+    orns.forEach((id, i) => { if (ORN_RARITY[id] === 'super' && (i + f) % 3 === 0) { const [x, y] = slots[i]; b.set(x, y, '#ffffff', 'soft'); b.set(x - 1, y - 1, '#fff6c880', 'soft'); } });
     if (o.star) {
       const tw = [[20, -1], [25, 4], [15, 6]][f];
       twinkle(b, tw[0], tw[1], false, '#fff6c8');

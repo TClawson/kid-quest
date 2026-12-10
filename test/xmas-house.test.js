@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ORNAMENTS, TINSEL_PRICE, DROP_ODDS, mapOrnaments, addOrnament, grantOrnament, chestOrnament, nextRoll, playDrop,
-  photoOrnament, tinselSwap, pickMissing, missingOrnaments, xmasHouse,
+  photoOrnament, tinselSwap, pickMissing, missingOrnaments, xmasHouse, hungOf, toggleHung, HANG_MAX,
 } from '../js/xmas.js';
 import {
   canWrap, canUnwrap, giftCatalogue, wrapGift, receiveGift, unwrapGift, giftList, giftSent, GIFT_MIN, GIFT_MAX,
@@ -284,6 +284,32 @@ test('the house: presents under the tree in December, still there in January wit
   const little = xmasHouse({ kids: [] }, kid('l', { xmas: { found: ['orn-owl'] } }), '2026-12-14', { little: true });
   assert.equal(little.tree.big[0], 'orn-owl');
   assert.equal(little.tree.big.length, 4);
+  assert.equal(little.tree.little, true);
+  // her picks hang first
+  const lk = kid('l', { xmas: { found: ['orn-owl', 'orn-frog'], hung: ['orn-frog'] } });
+  assert.equal(xmasHouse({ kids: [] }, lk, '2026-12-14', { little: true }).tree.big[0], 'orn-frog');
+});
+
+test('a kid picks a few ornaments to hang big on the tree', () => {
+  const k = kid('k', { xmas: { found: [...meadow, 'orn-shell', 'star-meadow'] } });
+  assert.deepEqual(hungOf(k), []);
+  assert.equal(toggleHung(k, 'orn-crab'), null, 'not found yet');
+  assert.equal(toggleHung(k, 'star-meadow'), null, 'a star sits on top, not hung');
+  for (const id of meadow) assert.equal(toggleHung(k, id), 'hung');
+  assert.equal(hungOf(k).length, HANG_MAX);
+  assert.equal(toggleHung(k, 'orn-shell'), 'full', 'every spot taken');
+  assert.equal(toggleHung(k, 'orn-shell', meadow[1]), 'hung', 'swapped for one hanging');
+  assert.deepEqual(hungOf(k), [meadow[0], 'orn-shell', meadow[2], meadow[3]], 'in the same spot');
+  assert.equal(toggleHung(k, meadow[0]), 'down');
+  assert.deepEqual(hungOf(k), ['orn-shell', meadow[2], meadow[3]]);
+  // the house: hung ones as big pictures, every one found still counted
+  const h = xmasHouse({ kids: [] }, k, '2026-12-14');
+  assert.deepEqual(h.tree.big, ['orn-shell', meadow[2], meadow[3]]);
+  assert.equal(h.tree.ornaments.length, 5);
+  assert.equal(h.found, 5);
+  assert.ok(!h.tree.little);
+  // a hung list from another device with junk in it is cleaned
+  assert.deepEqual(hungOf({ xmas: { found: ['orn-acorn'], hung: ['orn-acorn', 'orn-acorn', 'orn-crab', 'nope'] } }), ['orn-acorn']);
 });
 
 test('ornaments, photo maps and tinsel sync as additions and changes, never a whole old list', () => {
