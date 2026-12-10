@@ -28,7 +28,7 @@ import { kidHudHtml, statusHtml, menuHtml } from './hud.js';
 import { icon, iconize } from './iconart.js';
 import { houseChores, shelfLevel, placeOf, setPlace, setInside, HOUSE_CHORES, HOUSE_SLOTS, houseChoreById, setHouseRole, houseTask, linkRoomChores } from './houserules.js';
 import { CHORE_SETS, SET_CHORES, choreSetById, setChanges, applySet, routineOfTask } from './choresets.js';
-import { tokenPages, chartRoutines, stickers, defaultStyle, chartSignature, chartOutdated, titleSize, labelSize, DAY_ORDER } from './charts.js';
+import { tokenPages, chartRoutines, stickers, defaultStyle, chartSignature, chartOutdated, titleSize, labelSize, hasFinish, columnWidth, DAY_ORDER } from './charts.js';
 import { chartArt } from './chartart.js';
 import { ROUTINES, FREE_SEEDS, planDraft, routineList, moveChore, nudgeChore, flexTasks, dayCheck, toggleDay, growable, growTurns, canGrow, signPlan, signedThisWeek, seedThisWeek } from './planrules.js';
 import { musicHouseHtml, mountMusicHouses, cameInMusic } from './musichouse.js';
@@ -661,7 +661,10 @@ function tokenPageHtml(kid, art, p) {
   const title = `${p.title}, ${kid.name}!`;
   const titlePic = p.routine === 'morning' ? art.sleepPic : art.humPic;
   const corner = p.routine === 'evening' ? art.moonIcon : p.routine === 'morning' ? art.sunIcon : art.noteIcon;
-  return `<section class="cp-page cp-tokens" style="--n:${p.chores.length}">
+  const n = p.chores.length;
+  const fin = hasFinish(n); // a full page has no finish column: its steps go in a line at the bottom
+  const steps = ['Tap to start', 'Do it together', 'Tap again!'].map((t, i) => `<div class="cp-ln"><b>${i + 1}</b>${t}</div>`).join('');
+  return `<section class="cp-page cp-tokens${fin ? '' : ' cp-nofin'}" style="--n:${n};--col:${columnWidth(n).toFixed(4)}in">
     <div class="cp-top">
       <img class="cp-tpic" src="${titlePic}" alt="">
       <div class="cp-tt"><h1 style="font-size:${titleSize(title, p.parts).toFixed(3)}in">${esc(title)}${p.parts > 1 ? ` <small>${p.part} of ${p.parts}</small>` : ''}</h1><div class="cp-sub"${p.sentence.length > 80 ? ' style="font-size:0.22in;line-height:0.25in"' : ''}>${esc(p.sentence)}</div></div>
@@ -670,20 +673,16 @@ function tokenPageHtml(kid, art, p) {
     <div class="cp-cols">
       ${p.chores.map((c) => `<div class="cp-col" style="--c:${c.color}">
         <div class="cp-pic${c.grow ? ' cp-pic-grow' : ''}"><div class="cp-frame">${chartPicture(art, c)}<span class="cp-num">${c.n}</span>${c.grow ? '<span class="cp-grow">🌱 Growing!</span>' : ''}</div></div>
-        <div class="cp-label"${labelStyle(c.name, p.chores.length)}>${chartIcon(art, c)}<span>${esc(c.name)}</span></div>
+        <div class="cp-label"${labelStyle(c.name, n)}>${chartIcon(art, c)}<span>${esc(c.name)}</span></div>
         ${c.daysText ? `<div class="cp-days">${esc(c.daysText)}</div>` : ''}
         <div class="cp-spot"><img src="${art.starIcon}" alt=""></div>
       </div>`).join('')}
-      <div class="cp-col cp-fin">
+      ${fin ? `<div class="cp-col cp-fin">
         <div class="cp-pic"><div class="cp-frame"><img src="${art.finPic}" alt=""><div class="cp-yay">All done!</div></div></div>
-        <div class="cp-feed">
-          <div class="cp-cap">With each token:</div>
-          <div class="cp-ln"><b>1</b>Tap to start</div>
-          <div class="cp-ln"><b>2</b>Do it together</div>
-          <div class="cp-ln"><b>3</b>Tap again!</div>
-        </div>
-      </div>
+        <div class="cp-feed"><div class="cp-cap">With each token:</div>${steps}</div>
+      </div>` : ''}
     </div>
+    ${fin ? '' : `<div class="cp-steps"><div class="cp-cap">With each token:</div>${steps}</div>`}
     <div class="cp-night"><img src="${art.moonIcon}" alt=""><span>At bedtime, tokens go back on the stars.</span><span class="cp-sp"></span>${p.chores.map((c) => `<span class="cp-mini" style="--c:${c.color}">${chartIcon(art, c)}</span>`).join('')}<img src="${art.starIcon}" alt=""><span>Goodnight!</span></div>
     <div class="cp-foot"><span>Kid Quest · made from ${esc(kid.name)}'s plan</span><span>Week of ${esc(shortDate(weekStart(today())))}</span></div>
   </section>`;

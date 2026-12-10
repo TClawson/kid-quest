@@ -35,6 +35,16 @@ export const ROUTINE_PAGES = {
 /** Most tokens on one page (a longer routine goes on two pages). */
 export const PER_PAGE = 4;
 
+/**
+ * Whether a token page of n chores has the finish column ("All done!" and the three steps). A
+ * full page leaves it out: five columns would put the circles closer than a token is wide.
+ * There the steps go in one line above the bedtime strip instead.
+ */
+export const hasFinish = (n) => n < PER_PAGE;
+
+/** A chore column's width (inches) on a token page of n: 10.3in less the 0.25in gaps, the finish column taking 1.08 shares. */
+export const columnWidth = (n) => (hasFinish(n) ? (10.3 - n * 0.25) / (n + 1.08) : (10.3 - (n - 1) * 0.25) / n);
+
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 /** "Every day", "Mon–Fri", "Wed": which days a chore is on, short. */
 export function daysShort(days) {
@@ -134,13 +144,14 @@ export function labelLines(name, width, size) {
 /**
  * A chore label's type size on a page of n tokens: 0.32in, smaller only for a name that would
  * otherwise take more than 1.6in of the column or break a word (the picture gives way first).
+ * On a full page the steps line takes room from the column, so a label gets 1.28in (four lines).
  */
 export function labelSize(name, n) {
-  const col = (10.3 - n * 0.25) / (n + 1.08); // the page's grid: n chores and the finish column
-  const width = col - 0.4; // less the icon
+  const width = columnWidth(n) - 0.4; // less the icon
+  const tall = hasFinish(n) ? 1.6 : 1.28;
   const longest = Math.max(...String(name).trim().split(/\s+/).map(textWidth));
   let size = 0.32;
-  while (size > 0.2 && (labelLines(name, width, size) * size > 1.6 || longest * size > width)) size -= 0.02;
+  while (size > 0.2 && (labelLines(name, width, size) * size > tall || longest * size > width)) size -= 0.02;
   return +size.toFixed(2);
 }
 
