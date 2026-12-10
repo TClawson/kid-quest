@@ -18,7 +18,7 @@ import { ornamentBookHtml } from './xmasbook.js';
 import { ornamentArt, ornamentSilhouette, artCanvas, giftArt } from './xmasart.js';
 import {
   XMAS_MAPS, RARITY, TINSEL_PRICE, GIFT_PAPERS, ornamentById, starsWon, missingOrnaments, tinselSwap, isXmas,
-  nextRoll, playDrop, photoOrnament, chestOrnament,
+  nextRoll, playDrop, photoOrnament, chestOrnament, hungOf, toggleHung, HANG_MAX,
 } from './xmas.js';
 import {
   canWrap, giftCatalogue, wrapGift, takeBackGift, wrappedFor, gotAlready, refundOf, receiveGift, unwrapGift, giftList, giftShape, AISLES, aisleOf, WRAP_LAST,
@@ -117,8 +117,23 @@ export function openOrnamentPage(kid, id) {
       <h2>${esc(o.name)}</h2>
       <p class="op-tags"><span class="op-tag">${esc(mapName(o.map))}</span><span class="op-tag ${o.rarity}">${esc(rarity)}</span></p>
       <p class="muted small">${o.rarity === 'super' ? 'Super rare! Only 1 in 10 drops is this one.' : o.rarity === 'rare' ? 'Rare: 1 in 5 drops on its map.' : 'Common: easy to find on its map.'}</p>
-      <button class="btn" data-action="xmas-book">Back to the book</button>
+      ${hangHtml(kid, id)}
+      <button class="btn ghost" data-action="xmas-book">Back to the book</button>
     </div>`);
+}
+
+/**
+ * An ornament's page: hang it big on the tree, or take it down. When all HANG_MAX spots are taken,
+ * the ones hanging show instead, to tap the one it should swap with.
+ */
+function hangHtml(kid, id) {
+  const o = ornamentById(id);
+  if (!o || o.rarity === 'star') return '';
+  const hung = hungOf(kid);
+  if (hung.includes(id)) return '<p class="op-on">🎄 Hanging big on your tree</p><button class="btn ghost small-btn" data-action="tree-hang" data-orn="' + esc(id) + '">Take it down</button>';
+  if (hung.length < HANG_MAX) return `<button class="btn" data-action="tree-hang" data-orn="${esc(id)}">🎄 Hang it on my tree</button>`;
+  return `<div class="op-swap"><p class="small"><b>Your tree's ${HANG_MAX} spots are full.</b> Tap one to swap it for the ${esc(o.name)}:</p>
+    <div class="ob-hang-row">${hung.map((h) => `<button class="ob-hung" data-action="tree-hang" data-orn="${esc(id)}" data-out="${esc(h)}" aria-label="Swap out the ${esc(ornamentById(h).name)}">${ornPic(h)}</button>`).join('')}</div></div>`;
 }
 
 /** Tinsel's Pick one: every missing ornament, from any map. */
@@ -475,6 +490,18 @@ export const xmasActions = {
     const o = ui.xgift;
     ui.xgift = null;
     if (o?.byParent) closeModal(); else openOrnamentBook(kidById(o?.from || ui.kidId), ui.xmasScroll || 0);
+  },
+  // an ornament's page: hang it big on the tree, take it down, or swap it for one hanging
+  'tree-hang': (el) => {
+    const kid = kidById(ui.kidId);
+    const id = el.dataset.orn;
+    const res = kid && toggleHung(kid, id, el.dataset.out || null);
+    if (!res || res === 'full') return;
+    if (res === 'hung') sounds.day(); else sounds.tap();
+    save();
+    openOrnamentBook(kid, ui.xmasScroll || 0);
+    toast(res === 'hung' ? `The ${ornamentById(id).name} is on your tree!` : `The ${ornamentById(id).name} is back with the little ones.`);
+    render();
   },
   // the ornament book: put a won star topper on top of the tree (a map's 4 ornaments, or door 25)
   'tree-star': (el) => {

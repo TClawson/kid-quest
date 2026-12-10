@@ -114,7 +114,7 @@ const DONE_SAY = {
  */
 function xmasSpots(x, layout) {
   const T = xtreeAt(layout);
-  const tree = !x.tree ? '' : `<button class="h-spot" data-spot="xtree" style="left:${T.x + 5}px;top:${T.y + 2}px;width:${TREE.w - 10}px;height:${TREE.h - 2}px" aria-label="Ornament tree: ${x.found} of ${x.total} ornaments"><span class="h-tag${x.tree?.big ? ' solo' : ''}">${x.tree?.big ? icon('tree-s') : `${icon('tree-s')} ${x.found}/${x.total}`}</span></button>`;
+  const tree = !x.tree ? '' : `<button class="h-spot" data-spot="xtree" style="left:${T.x + 5}px;top:${T.y + 2}px;width:${TREE.w - 10}px;height:${TREE.h - 2}px" aria-label="Ornament tree: ${x.found} of ${x.total} ornaments"><span class="h-tag${x.tree?.little ? ' solo' : ''}">${x.tree?.little ? icon('tree-s') : `${icon('tree-s')} ${x.found}/${x.total}`}</span></button>`;
   const gifts = (x.gifts || []).map((g, i) => {
     const p = GIFT_AT[i % GIFT_AT.length]; const [w, hh] = GIFT_SIZE[g.shape] || GIFT_SIZE.small;
     return `<button class="h-spot h-gift" data-spot="gift" data-gift="${i}" style="left:${T.x + p.x - Math.floor(w / 2)}px;top:${T.y + p.y - hh}px;width:${w}px;height:${hh}px" aria-label="A present from ${esc(g.from)}"><span class="h-tag">${icon('gift-t')} ${esc(g.from)}</span></button>`;

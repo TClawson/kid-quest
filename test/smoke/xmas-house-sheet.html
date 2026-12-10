@@ -64,7 +64,10 @@ if (mode === 'ornaments') {
 }
 // the tree at its three fill levels: few, half, full (ornaments picked from every map)
 const pickOrns = (n) => { const all = ORNAMENTS.map((o) => o.id); const out = []; for (let i = 0; out.length < n && i < 400; i += 1) { const id = all[(i * 17 + 3) % all.length]; if (!out.includes(id)) out.push(id); } return out; };
-const LEVELS = [{ name: 'A few', o: { ornaments: pickOrns(6), garland: 0 } }, { name: 'About half', o: { ornaments: pickOrns(20), garland: 1 } }, { name: 'Full, with its star', o: { ornaments: pickOrns(40), garland: 1, star: 'star-fjord' } }];
+const LEVELS = q.get('hung')
+  // the kid's own picks hung as big pictures over the little baubles (1, 2, then all 4 spots)
+  ? [{ name: 'A few, 1 hung', o: { ornaments: pickOrns(6), big: pickOrns(6).slice(2, 3), garland: 0 } }, { name: 'Half, 2 hung', o: { ornaments: pickOrns(20), big: pickOrns(20).slice(5, 7), garland: 1 } }, { name: 'Full, 4 hung', o: { ornaments: pickOrns(40), big: ['orn-unicorn', 'orn-rocket', 'orn-puffin', 'orn-dragonegg'], garland: 1, star: 'star-fjord' } }]
+  : [{ name: 'A few', o: { ornaments: pickOrns(6), garland: 0 } }, { name: 'About half', o: { ornaments: pickOrns(20), garland: 1 } }, { name: 'Full, with its star', o: { ornaments: pickOrns(40), garland: 1, star: 'star-fjord' } }];
 const layered = (t, f, s) => { const c = artCanvas(t.body); const l = artCanvas(t.lights[f]); c.getContext('2d').drawImage(l, 0, 0); c.style.width = `${c.width * s}px`; return c; };
 if (mode === 'tree') {
   const row = document.createElement('div'); row.className = 'row'; row.style.background = q.get('bg') || '#bc8654'; row.style.padding = '10px'; out.append(row);
