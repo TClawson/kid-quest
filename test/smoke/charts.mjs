@@ -3,7 +3,9 @@
 // growing), switches to the week grid, adds the sticker sheet, and prints to a PDF. On paper:
 // every page is Letter landscape with no margin (the sheet music's upright Letter in music.css
 // must not win), and on every token page each token circle is whole, round, at least 1.6in and
-// above the bedtime strip, for the full Little and Big sets and for long chore names.
+// above the bedtime strip, for the full Little and Big sets and for long chore names. A page of
+// four tokens has no finish column: its circles sit more than a token's width apart, with the
+// three steps in one line between them and the bedtime strip.
 // Run: node test/smoke/charts.mjs  (SHOTS=dir also saves screenshots and the PDFs)
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -31,7 +33,12 @@ async function printsLandscape(page, what, path) {
     for (const sz of sizes) assert.deepEqual(sz, [792, 612], `${what}: Letter landscape (${JSON.stringify(opts)})`);
   }
 }
-/** Under print media: every token circle round, at least 1.6in, whole and above the bedtime strip; nothing in a column overlaps; the finish column ends above the strip. */
+/**
+ * Under print media: every token circle round, at least 1.6in, whole and above the bedtime strip;
+ * nothing in a column overlaps; nothing spills off the page. A page of up to three tokens has the
+ * finish column, ending above the strip; a page of four has none, its circle centres at least
+ * 2.5in apart (a token is 2.2in wide), and the steps line between the circles and the strip.
+ */
 async function tokensFit(page, what) {
   const bad = await page.$$eval('.cp-tokens', (pages, IN) => {
     const out = [];
@@ -57,8 +64,29 @@ async function tokensFit(page, what) {
           if (kids[i].getBoundingClientRect().top < bottom(kids[i - 1]) - 0.5) out.push(`${title}: ${kids[i - 1].className} overlaps ${kids[i].className} (${c.textContent.trim().slice(0, 30)})`);
         }
       }
-      const fin = bottom(p.querySelector('.cp-fin'));
-      if (fin > strip - 0.05 * IN) out.push(`${title}: the finish column ends at ${((fin - pr.top) / IN).toFixed(2)}in`);
+      const spots = [...p.querySelectorAll('.cp-spot')].map((s) => s.getBoundingClientRect());
+      const steps = p.querySelector('.cp-steps');
+      if (spots.length < 4) {
+        if (!p.querySelector('.cp-fin') || steps) out.push(`${title}: a page of ${spots.length} should have the finish column and no steps line`);
+        const fin = bottom(p.querySelector('.cp-fin'));
+        if (fin > strip - 0.05 * IN) out.push(`${title}: the finish column ends at ${((fin - pr.top) / IN).toFixed(2)}in`);
+      } else if (p.querySelector('.cp-fin') || !steps) {
+        out.push(`${title}: a page of four has a finish column or no steps line`);
+      } else {
+        const centre = (r) => (r.left + r.right) / 2;
+        for (let i = 1; i < spots.length; i += 1) {
+          const gap = centre(spots[i]) - centre(spots[i - 1]);
+          if (gap < 2.5 * IN) out.push(`${title}: token circles ${(gap / IN).toFixed(2)}in apart`);
+        }
+        const sr = steps.getBoundingClientRect();
+        const low = Math.max(...spots.map((r) => r.bottom));
+        if (low > sr.top - 0.05 * IN) out.push(`${title}: a token circle ends at ${((low - pr.top) / IN).toFixed(2)}in, the steps line starts at ${((sr.top - pr.top) / IN).toFixed(2)}in`);
+        if (bottom(steps) > strip - 0.05 * IN) out.push(`${title}: the steps line ends at ${((bottom(steps) - pr.top) / IN).toFixed(2)}in, the strip starts at ${((strip - pr.top) / IN).toFixed(2)}in`);
+        if (sr.left < pr.left || sr.right > pr.right) out.push(`${title}: the steps line is off the page`);
+        if (steps.scrollWidth > steps.clientWidth + 1) out.push(`${title}: the steps don't fit their line`);
+        if (!/With each token:.*1.*Tap to start.*2.*Do it together.*3.*Tap again!/.test(steps.textContent.replace(/\s+/g, ' '))) out.push(`${title}: the steps line says "${steps.textContent}"`);
+      }
+      if (p.scrollHeight > p.clientHeight + 1 || p.scrollWidth > p.clientWidth + 1) out.push(`${title}: the page overflows`);
       if (p.querySelector('.cp-top').getBoundingClientRect().bottom > p.querySelector('.cp-cols').getBoundingClientRect().top + 0.5) out.push(`${title}: the title runs into the chores`);
     }
     return out;
@@ -189,7 +217,7 @@ try {
   await page.click('[data-action="chart-close"]');
 
   // the full sets and the long names, printed: whole token circles above the bedtime strip
-  for (const [id, pages, sheets] of [['kid_lil', 5, 1], ['kid_big', 4, 1], ['kid_long', 5, 2]]) {
+  for (const [id, pages, sheets, full] of [['kid_lil', 5, 1, 2], ['kid_big', 4, 1, 1], ['kid_long', 5, 2, 2]]) {
     await page.click(`[data-action="charts"][data-kid="${id}"]`);
     await page.waitForSelector('.chart-view .cp-page');
     if (await page.locator('.cp-grid').count()) await page.click('[data-action="chart-style"][data-style="tokens"]');
@@ -197,6 +225,8 @@ try {
     await page.check('[data-chartstickers]');
     assert.equal(await page.locator('.cp-tokens').count(), pages, `${id}: token pages`);
     assert.equal(await page.locator('.cp-stickers').count(), sheets, `${id}: sticker sheets`);
+    assert.equal(await page.locator('.cp-tokens.cp-nofin').count(), full, `${id}: pages of four, without the finish column`);
+    assert.equal(await page.locator('.cp-tokens .cp-fin').count(), pages - full, `${id}: the other pages keep it`);
     await page.emulateMedia({ media: 'print' });
     await tokensFit(page, `${id}'s token pages`);
     // every sticker is on its sheet

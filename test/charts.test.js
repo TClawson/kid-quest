@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { defaultTasks, addDays, choreWords } from '../js/logic.js';
 import { applySet } from '../js/choresets.js';
 import { planDraft, moveChore, signPlan } from '../js/planrules.js';
-import { chartRoutines, tokenPages, stickers, chartSignature, chartOutdated, defaultStyle, daysShort, choreKind, titleSize, labelLines, labelSize, PER_PAGE } from '../js/charts.js';
+import { chartRoutines, tokenPages, stickers, chartSignature, chartOutdated, defaultStyle, daysShort, choreKind, titleSize, labelLines, labelSize, hasFinish, columnWidth, PER_PAGE } from '../js/charts.js';
 
 let n = 0;
 const newId = (p) => `${p}_${(n += 1)}`;
@@ -88,6 +88,21 @@ test('type sizes on a token page: titles on one line, smaller labels only for ve
   for (const t of kidWith('little').tasks.concat(kidWith('big').tasks)) for (let n = 1; n <= PER_PAGE; n += 1) assert.equal(labelSize(t.name, n), 0.32, `${t.name} keeps its size`);
   const forty = 'Practice the piano with the metronome on';
   assert.equal(labelSize(forty, 1), 0.32);
+  assert.equal(labelSize(forty, 3), 0.32, 'five lines on a page of three');
+  // a page of four has wider columns but its steps line takes height, so a label gets four lines there
   assert.ok(labelSize(forty, 4) < 0.32 && labelSize(forty, 4) >= 0.24, 'forty letters on a page of four: a little smaller, no word broken');
+  assert.ok(labelLines(forty, columnWidth(4) - 0.4, labelSize(forty, 4)) * labelSize(forty, 4) <= 1.28);
   assert.ok(labelSize('x '.repeat(100), 4) >= 0.2, 'never below 0.2in');
+});
+
+test('a full token page leaves out the finish column, so its four tokens sit further apart', () => {
+  assert.deepEqual([1, 2, 3, 4].map(hasFinish), [true, true, true, false]);
+  assert.equal(hasFinish(PER_PAGE), false);
+  // with the finish column: n columns, n gaps and the finish column's 1.08 shares fill 10.3in
+  for (const n of [1, 2, 3]) assert.ok(Math.abs(n * columnWidth(n) + n * 0.25 + 1.08 * columnWidth(n) - 10.3) < 1e-9, `a page of ${n}`);
+  // without it: four columns and three gaps fill 10.3in
+  assert.ok(Math.abs(columnWidth(4) - 2.3875) < 1e-9);
+  assert.ok(columnWidth(4) > columnWidth(3), 'a page of four is no narrower than a page of three');
+  // circle centres a column and a gap apart: more than a 56mm (2.2in) token is wide
+  assert.ok(columnWidth(4) + 0.25 > 2.6, `centres ${(columnWidth(4) + 0.25).toFixed(3)}in apart`);
 });

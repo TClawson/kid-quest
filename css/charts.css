@@ -27,19 +27,28 @@ html.charts-open, html.charts-open body { overflow: hidden; }
    four rows (subgrid): picture, label, days, token circle. The label, the days line and the
    1.8in circle keep their size, so the circles line up and always fit; the picture row (at
    most the frame's natural height, --pic) is what gives way, and the frames, sized from it by
-   container units, keep their shape. */
+   container units, keep their shape. The column width (--col) comes from charts.js
+   (columnWidth), so the label sizes there and the pictures here agree. */
 .cp-tokens { display: flex; flex-direction: column; padding-bottom: 1.08in; }
 .cp-tokens .cp-top { flex: none; }
-.cp-cols { --pic: calc(min((10.3in - var(--n) * 0.25in) / (var(--n) + 1.08), 2.1in) * 3.164 / 2.3); flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)) minmax(0, 1.08fr); grid-template-rows: minmax(0.8in, var(--pic)) auto auto auto; align-content: start; column-gap: 0.25in; margin-top: 0.1in; }
+.cp-cols { --pic: calc(min(var(--col), 2.1in) * 3.164 / 2.3); flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)) minmax(0, 1.08fr); grid-template-rows: minmax(0.8in, var(--pic)) auto auto auto; align-content: start; column-gap: 0.25in; margin-top: 0.1in; }
+/* A full page (charts.js hasFinish) has no finish column, so the four tokens have room to sit
+   apart; its steps take one line above the bedtime strip, and the columns give up that height. */
+.cp-nofin .cp-cols { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.cp-steps { flex: none; display: flex; align-items: center; justify-content: center; gap: 0.45in; height: 0.42in; margin-top: 0.12in; border: 0.05in solid #3b2235; padding: 0 0.14in; box-sizing: border-box; white-space: nowrap; }
+.cp-steps .cp-ln { padding: 0; }
+.cp-steps .cp-ln + .cp-ln { border-top: 0; }
 .cp-col { display: grid; grid-row: 1 / span 4; grid-template-rows: subgrid; justify-items: center; min-width: 0; position: relative; }
 .cp-pic { grid-row: 1; align-self: stretch; width: 100%; min-height: 0; container-type: size; }
 .cp-frame { width: min(100cqw, 2.1in, 100cqh * 2.3 / 3.164); margin: 0 auto; aspect-ratio: 2.3 / 3.164; border: 0.07in solid var(--c); background: #fff; position: relative; box-sizing: border-box; }
 .cp-frame > img { width: 100%; height: 100%; }
 .cp-num { position: absolute; left: -0.16in; top: -0.16in; width: 0.58in; height: 0.58in; background: var(--c); color: #fff; font-size: 0.56in; line-height: 0.56in; text-align: center; border: 0.05in solid #3b2235; }
 .cp-grow { position: absolute; right: -0.08in; bottom: -0.14in; background: #2b8a3e; color: #fff; font-size: 0.24in; padding: 0.02in 0.08in; border: 0.04in solid #3b2235; }
-.cp-generic { width: 100%; height: 100%; background: color-mix(in srgb, var(--c) 16%, #fff); display: flex; align-items: center; justify-content: center; position: relative; }
-.cp-emoji { font-size: 1.25in; line-height: 1; font-family: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif; }
-.cp-face { position: absolute; right: 0.08in; bottom: 0.08in; width: 0.8in; height: auto; }
+/* the icon and the buddy keep their size in a full-size frame and shrink with a smaller one,
+   so they stay inside it when the picture row gives way */
+.cp-generic { width: 100%; height: 100%; background: color-mix(in srgb, var(--c) 16%, #fff); display: flex; align-items: center; justify-content: center; position: relative; container-type: size; }
+.cp-emoji { font-size: min(1.25in, 64cqw); line-height: 1; font-family: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif; }
+.cp-face { position: absolute; right: min(0.08in, 4cqw); bottom: min(0.08in, 4cqw); width: min(0.8in, 41cqw); height: auto; }
 /* the label is a grid with its two-line minimum as a row, not a min-height: a min-height would
    stand in for its real height when the rows above the circles share out the room */
 .cp-label { grid-row: 2; justify-self: stretch; font-size: 0.32in; line-height: 0.32in; margin-top: 0.08in; display: grid; grid-auto-flow: column; grid-template-rows: minmax(0.64in, auto); align-items: center; justify-content: center; column-gap: 0.06in; min-width: 0; text-align: center; }
