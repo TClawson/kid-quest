@@ -240,6 +240,7 @@ label { color: var(--ink); }
 @keyframes px-blink { 0% { opacity: 1; } 50% { opacity: 0.25; } }
 
 .wardrobe-top { display: flex; gap: 16px; align-items: center; background: var(--card); border-radius: var(--radius); padding: 14px; margin-bottom: 4px; }
+.shop-shut { background: var(--card); border-radius: var(--radius); padding: 10px 14px; margin: 8px 0 4px; font-weight: 700; color: var(--muted); }
 .buddy-side { display: grid; gap: 12px; flex: 1; min-width: 0; }
 .celebrate-emoji.small { font-size: 3rem; margin-top: -8px; animation: none; }
 
