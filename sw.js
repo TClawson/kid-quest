@@ -128,6 +128,7 @@ const SHELL = [
   'js/notolab.js',
   'js/composerules.js',
   'js/composedesk.js',
+  'js/composesynth.js',
   'js/composesheet.js',
   'js/composestudio.js',
   'js/mixsound.js',
