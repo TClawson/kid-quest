@@ -208,6 +208,24 @@ button.fb-fish:hover, button.fb-fish:focus-visible { border-color: var(--px-ink)
 @keyframes tt-spin { to { transform: rotate(360deg); } }
 .tt-vol { display: flex; align-items: center; gap: 8px; font-size: 1.3rem; }
 .tt-vol input { flex: 1; min-height: 44px; accent-color: #7a4ab0; }
+.tt-btns { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tt-btns > .btn { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 56px; margin: 0; padding: 6px 4px; font-size: 0.85rem; line-height: 1.1; }
+.tt-sign { font-size: 1.15rem; line-height: 1; }
+/* the playlist */
+.tt-pl { padding: 6px 10px 10px; border-radius: 12px; background: #fff8e7; border: 2px dashed #c9a96a; }
+.tt-pl h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tt-pl h3 small { font-weight: 400; color: var(--muted, #6b6b80); }
+.tt-pl-empty { margin: 0; color: var(--muted, #6b6b80); }
+.tt-pl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.tt-pl-row { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 10px; border: 2px solid transparent; }
+.tt-pl-row.on { border-color: #7a4ab0; background: rgba(122, 74, 176, 0.08); }
+.tt-pl-row .tt-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-num { flex: none; width: 28px; text-align: center; font-weight: 700; color: #7a4ab0; }
+.tt-num .tt-disc { display: inline-block; vertical-align: middle; }
+.tt-icon-btn { flex: none; width: 44px; min-height: 44px; margin: 0; padding: 0; }
+.tt-icon-btn:disabled { opacity: 0.3; }
+.tt-pl-go { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tt-pl-go > .btn { flex: 1 1 120px; min-height: 44px; margin: 0; }
 
 /* the trick book: bike trick cards (js/trickbook-ui.js) */
 .trickbook h2 { margin: 0 0 4px; }

@@ -1,7 +1,8 @@
 // How a recording-studio mix sounds: each clip's sound (a song's part, a backing track, the
 // kid's notes) rendered once through, and a whole mix rendered into one piece of sound (for
 // the turntable in the buddy's house, turntable.js). The studio (studio.js) plays its mixes
-// clip by clip, live, from the same renderings. Also a Note-o-Matic tune as one piece of sound.
+// clip by clip, live, from the same renderings. Also a Note-o-Matic tune, and a song from the
+// composing desk, each as one piece of sound.
 
 import { renderPart, renderEvents, partStyle } from './music.js';
 import {
@@ -11,6 +12,8 @@ import {
 import { LOOPS, BACKING, backingEvents } from './studiokit.js';
 import { partEvents, clipSound, backingKey, keyTonic } from './remix.js';
 import { softClip } from './studio-audio.js';
+import { songEvents, loopSeconds } from './composerules.js';
+import { piano, drum, SYNTH } from './composesynth.js';
 
 /**
  * What a ready-made clip sounds like, in a mix in key `mixKey`: { kind, song, part, pattern,
@@ -159,6 +162,33 @@ export async function renderTune(tune, { rate = 44100 } = {}) {
     src.buffer = b;
     src.connect(off.destination);
     src.start(0);
+  }
+  return level(await off.startRendering());
+}
+
+/** How loud the composing desk plays (composedesk.js play), so a kept song sounds as it did there. */
+export const DESK_LEVEL = 0.6;
+const SONG_TAIL = 1.2; // the last notes ring on after the loop's end
+
+/**
+ * A song from the composing desk (composerules.js), both times through as the desk plays it
+ * (the kid's groove, sound, drums and second-time change), as one AudioBuffer. The notes are
+ * made in an OfflineAudioContext, quicker than they'd play: nothing is scheduled on the live
+ * sound. Null when it has no notes or can't be made.
+ */
+export async function renderSong(song, { rate = 44100 } = {}) {
+  if (!song?.tune?.some(Number.isInteger)) return null;
+  const events = songEvents(song);
+  if (!events.length) return null;
+  const seconds = loopSeconds(song.meter, song.bpm) + SONG_TAIL;
+  const off = new OfflineAudioContext(1, Math.ceil(seconds * rate), rate);
+  const master = off.createGain();
+  master.gain.value = DESK_LEVEL;
+  master.connect(off.destination);
+  const lead = 0.02; // a breath before the first note, so its attack isn't cut
+  for (const e of events) {
+    if (e.drum) drum(off, master, e.drum, lead + e.t, e.v);
+    else (SYNTH[e.voice] || piano)(off, master, e.m, lead + e.t, e.d, e.v);
   }
   return level(await off.startRendering());
 }

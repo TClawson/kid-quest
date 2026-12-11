@@ -1,10 +1,12 @@
 // The turntable in the buddy's house (js/turntable.js) in the real app: the shop keeps it locked
 // until the music house opens, then sells it for 300 coins, and it stands under the window.
-// Walking up to it opens its pop-up with the kid's kept mixes, the mix on the studio desk and
-// the Note-o-Matic's tunes. Play once plays a record (the record goes round, notes float up)
+// Walking up to it opens its pop-up with the kid's songs from the composing desk, kept mixes,
+// the mix on the studio desk and the Note-o-Matic's tunes. Play once plays a record (the record goes round, notes float up)
 // and the village song makes way; House music puts one on repeat, which comes back on by
 // itself the next time the buddy is in. Tapping it again goes back to the village song,
-// muffled as if from outside, and walking out the door makes it clear again. The music house
+// muffled as if from outside, and walking out the door makes it clear again. A playlist: songs
+// added, moved and played through in order (the next follows by itself, Next skips), and on
+// repeat as the house music, which comes back by itself too. The music house
 // muffles it too; the garden, outdoors, doesn't. Saves screenshots.
 // Run: node test/smoke/turntable.mjs [outDir]
 // (needs `ln -s /opt/node-tools/node_modules node_modules` when node_modules is missing)
@@ -89,6 +91,12 @@ const records = (page) => page.evaluate(async (kid) => {
   await S.saveMix(kid, 2, w);
   await S.saveMix(kid, 'draft', R.addPart(R.newMix(), 0, 'bg-meadow', 'arp').mix);
   const notes = [60, 64, 67, 72, 67, 64, 60, 64].map((midi, i) => ({ at: i * 2, len: 2, midi }));
+  // a song written at the composing desk, kept on its shelf (and one there with no notes yet)
+  const C = await import('./js/composerules.js');
+  const song = { ...C.newSong(), name: 'Sea song', drums: 'both', second: 'echo' };
+  [60, 62, 64, 65, 67, 65, 64, 62].forEach((n, i) => { song.tune[i * 8] = n; });
+  await S.saveSong(kid, 1, song);
+  await S.saveSong(kid, 3, C.newSong());
   await S.saveTune(kid, 1, { v: 1, id: 'tune-smoke', made: Date.now(), reading: 'tidy', bpm: 110, meter: 4, key: 'C', beats: 8, parts: [{ role: 'tune', notes, beats: 8 }], voice: 'flute', shift: 0 });
 }, KID);
 async function shot(page, name, sel = null) {
@@ -146,7 +154,7 @@ try {
     await tap(page, '.h-spot[data-spot="music"]');
     await page.waitForSelector('#modal .tt-row', { timeout: 15000 });
     const names = await page.locator('#modal .tt-row .tt-name b').allTextContents();
-    assert.deepEqual(names, ['Rocket jam', 'Waltz party', 'On the studio desk', 'Tune 2']);
+    assert.deepEqual(names, ['Sea song', 'Rocket jam', 'Waltz party', 'On the studio desk', 'Tune 2']);
     await shot(page, '5-turntable-popup', '#modal .modal-card');
     // play the tune once: the village song makes way, the record goes round
     await page.locator('#modal .tt-row', { hasText: 'Tune 2' }).locator('[data-tt="once"]').click();
@@ -206,6 +214,57 @@ try {
     await ctx.close();
   }
 
+  // ---- 4a. a composed song plays; a playlist plays through in order, then as the house music ----
+  {
+    const { ctx, page } = await start(TABLET, family({ turntable: true }), 'house');
+    await mods(page);
+    await records(page);
+    await tap(page, '.h-spot[data-spot="music"]');
+    await page.waitForSelector('#modal .tt-row', { timeout: 15000 });
+    assert.match(await page.locator('#modal .tt-pl').textContent(), /Tap ➕ Playlist/, 'an empty playlist says how to fill it');
+    // the composed song, once: made from its notes, then it goes round
+    await page.locator('#modal .tt-row', { hasText: 'Sea song' }).locator('[data-tt="once"]').click();
+    await page.waitForFunction(() => window.kqTT.nowPlaying().key === 'song:1' && !window.kqTT.nowPlaying().loading, null, { timeout: 30000 });
+    assert.equal((await now(page)).map, false, 'no village song over it');
+    assert.ok(await page.evaluate(() => window.kqTT.spinning('kid_ava')), 'the composed song is playing');
+    await shot(page, '10-song-playing', '#modal .modal-card');
+    // a playlist: the tune, the song, the mix; then the mix moved up to second
+    for (const name of ['Tune 2', 'Sea song', 'Rocket jam']) await page.locator('#modal .tt-row', { hasText: name }).locator('[data-tt="add"]').click();
+    let pl = await page.locator('#modal .tt-pl-row .tt-name b').allTextContents();
+    assert.deepEqual(pl, ['Tune 2', 'Sea song', 'Rocket jam']);
+    await page.locator('#modal .tt-pl-row').nth(2).locator('[data-tt="up"]').click();
+    pl = await page.locator('#modal .tt-pl-row .tt-name b').allTextContents();
+    assert.deepEqual(pl, ['Tune 2', 'Rocket jam', 'Sea song']);
+    const kept = await page.evaluate((id) => JSON.parse(localStorage.getItem('kidquest.turntable'))[id].list, KID);
+    assert.deepEqual(kept, ['tune:1', 'mix:0', 'song:1'], 'kept on the tablet for this kid');
+    // play it: the tune first, then the mix follows by itself
+    await page.locator('#modal [data-tt="list"]').click();
+    await page.waitForFunction(() => { const n = window.kqTT.nowPlaying(); return n.mode === 'list' && n.at === 0 && !n.loading; }, null, { timeout: 20000 });
+    await shot(page, '11-playlist-playing', '#modal .modal-card');
+    await page.waitForFunction(() => { const n = window.kqTT.nowPlaying(); return n.mode === 'list' && n.at === 1 && n.key === 'mix:0'; }, null, { timeout: 30000 });
+    // Next skips to the song
+    await page.locator('#modal [data-tt="next"]').click();
+    await page.waitForFunction(() => { const n = window.kqTT.nowPlaying(); return n.at === 2 && n.key === 'song:1' && !n.loading; }, null, { timeout: 30000 });
+    assert.match(await page.locator('#modal .tt-status').textContent(), /Sea song.*3 of 3/);
+    // the playlist as the house music
+    await page.locator('#modal [data-tt="listloop"]').click();
+    await page.waitForFunction(() => window.kqTT.nowPlaying().mode === 'listloop' && !window.kqTT.nowPlaying().loading, null, { timeout: 20000 });
+    assert.equal(await page.evaluate((id) => JSON.parse(localStorage.getItem('kidquest.turntable'))[id].loop, KID), 'list');
+    await shot(page, '12-playlist-house-music', '#modal .modal-card');
+    // taking one off while it plays: the list follows
+    await page.locator('#modal .tt-pl-row').nth(1).locator('[data-tt="drop"]').click();
+    assert.deepEqual(await page.locator('#modal .tt-pl-row .tt-name b').allTextContents(), ['Tune 2', 'Sea song']);
+    await closeModals(page);
+    // the next visit: the playlist comes back on by itself
+    await page.reload();
+    await openKid(page, `[data-action="open-kid"][data-id="${KID}"]`);
+    await mods(page);
+    await page.waitForFunction(() => { const n = window.kqTT.nowPlaying(); return n.mode === 'listloop' && n.key === 'tune:1' && !n.loading; }, null, { timeout: 30000 });
+    assert.equal((await now(page)).map, false);
+    await closeModals(page);
+    await ctx.close();
+  }
+
   // ---- 4b. every building muffles the village song (the music house too); the garden is outdoors ----
   for (const [place, inside] of [['music', true], ['garden', false]]) {
     const { ctx, page } = await start(TABLET, family(), place);
@@ -223,10 +282,11 @@ try {
     await records(page);
     await tap(page, '.h-spot[data-spot="music"]');
     await page.waitForSelector('#modal .tt-row', { timeout: 15000 });
+    for (const name of ['Sea song', 'Tune 2']) await page.locator('#modal .tt-row', { hasText: name }).locator('[data-tt="add"]').click();
     await page.waitForTimeout(1200); // the pop-up has risen
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);
     assert.ok(wide <= 412, `no sideways scroll: ${wide}`);
-    const small = await page.$$eval('#modal .tt-row .btn', (els) => els.map((e) => e.getBoundingClientRect().height).filter((h) => h < 43.5));
+    const small = await page.$$eval('#modal .tt-row .btn, #modal .tt-pl .btn', (els) => els.map((e) => e.getBoundingClientRect().height).filter((h) => h < 43.5));
     assert.deepEqual(small, [], 'buttons are at least 44 px tall');
     await shot(page, '9-phone-popup');
     await ctx.close();

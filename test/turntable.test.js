@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FURNITURE, TURNTABLE_ID, needsMusicHouse, hasTurntable, homeLayout, HOME_SPOTS } from '../js/furniture.js';
-import { shapePass, volGain, validRecord, recordList, deckOf, setDeck, LOOP, VOL_START, VOL_TOP } from '../js/turntable.js';
+import { shapePass, volGain, validRecord, recordList, deckOf, setDeck, LOOP, VOL_START, VOL_TOP, LIST, LIST_MOST, addToList, moveInList, dropFromList, keepFound } from '../js/turntable.js';
+import { newSong } from '../js/composerules.js';
 import { newMix, addPart } from '../js/studiorules.js';
 
 const memStore = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
@@ -66,14 +67,58 @@ test('records: kept mixes, the mix on the desk, kept tunes; empty ones are left 
 
 test('what is on repeat and how loud are kept per kid on this tablet', () => {
   const s = memStore();
-  assert.deepEqual(deckOf('a', s), { loop: null, vol: VOL_START });
+  assert.deepEqual(deckOf('a', s), { loop: null, vol: VOL_START, list: [] });
   setDeck('a', { loop: 'tune:1' }, s);
   setDeck('a', { vol: 3 }, s);
   setDeck('b', { loop: 'mix:0' }, s);
-  assert.deepEqual(deckOf('a', s), { loop: 'tune:1', vol: 3 });
-  assert.deepEqual(deckOf('b', s), { loop: 'mix:0', vol: VOL_START });
+  assert.deepEqual(deckOf('a', s), { loop: 'tune:1', vol: 3, list: [] });
+  assert.deepEqual(deckOf('b', s), { loop: 'mix:0', vol: VOL_START, list: [] });
   s.setItem('kidquest.turntable', JSON.stringify({ a: { loop: 'mix:9', vol: 40 } }));
-  assert.deepEqual(deckOf('a', s), { loop: null, vol: VOL_START }, 'nonsense is ignored');
+  assert.deepEqual(deckOf('a', s), { loop: null, vol: VOL_START, list: [] }, 'nonsense is ignored');
   s.setItem('kidquest.turntable', '{oops');
-  assert.deepEqual(deckOf('a', s), { loop: null, vol: VOL_START });
+  assert.deepEqual(deckOf('a', s), { loop: null, vol: VOL_START, list: [] });
+});
+
+test('songs from the composing desk are records too, listed first; ones without notes are left out', () => {
+  assert.ok(validRecord('song:0') && validRecord('song:5'));
+  assert.ok(!validRecord('song:6') && !validRecord('song:x'));
+  const song = { ...newSong(), name: 'Sea song' };
+  song.tune[0] = 60;
+  const empty = newSong();
+  const m = addPart(newMix('Rocket jam'), 0, 'bg-meadow', 'lead').mix;
+  const list = recordList({ slots: [m] }, [], [empty, song, null]);
+  assert.deepEqual(list.map((r) => r.key), ['song:1', 'mix:0']);
+  assert.equal(list[0].name, 'Sea song');
+  assert.equal(list[0].group, 'song');
+  assert.match(list[0].about, /^My song, C major, 30 seconds$/);
+  const unnamed = { ...song, name: '' };
+  assert.equal(recordList(null, null, [unnamed])[0].name, 'Song 1');
+});
+
+test('a playlist: add, move up and down, take off; at most LIST_MOST; kept per kid', () => {
+  let l = addToList([], 'song:0');
+  l = addToList(l, 'mix:1');
+  l = addToList(l, 'song:0');
+  assert.deepEqual(l, ['song:0', 'mix:1', 'song:0'], 'the same record twice is fine');
+  assert.deepEqual(addToList(l, 'nope'), l);
+  assert.deepEqual(moveInList(l, 1, -1), ['mix:1', 'song:0', 'song:0']);
+  assert.deepEqual(moveInList(l, 0, 1), ['mix:1', 'song:0', 'song:0']);
+  assert.deepEqual(moveInList(l, 0, -1), l, 'the first cannot go higher');
+  assert.deepEqual(moveInList(l, 2, 1), l, 'the last cannot go lower');
+  assert.deepEqual(dropFromList(l, 1), ['song:0', 'song:0']);
+  const full = Array(LIST_MOST).fill('song:0');
+  assert.equal(addToList(full, 'mix:0').length, LIST_MOST);
+  assert.deepEqual(keepFound(['song:0', 'mix:2', 'tune:1'], [{ key: 'tune:1' }, { key: 'song:0' }]), ['song:0', 'tune:1']);
+
+  const s = memStore();
+  setDeck('a', { list: ['song:0', 'tune:2'], loop: LIST }, s);
+  assert.deepEqual(deckOf('a', s), { loop: LIST, vol: VOL_START, list: ['song:0', 'tune:2'] });
+  assert.deepEqual(deckOf('b', s).list, [], 'each kid has their own');
+  s.setItem('kidquest.turntable', JSON.stringify({ a: { loop: LIST, list: [] } }));
+  assert.equal(deckOf('a', s).loop, null, 'an empty playlist is not the house music');
+  s.setItem('kidquest.turntable', JSON.stringify({ a: { list: ['song:0', 'bad', 'mix:7', ...Array(20).fill('tune:0')] } }));
+  const d = deckOf('a', s).list;
+  assert.equal(d.length, LIST_MOST);
+  assert.equal(d[0], 'song:0');
+  assert.ok(d.every(validRecord));
 });
