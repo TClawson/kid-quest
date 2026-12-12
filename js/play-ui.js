@@ -166,6 +166,8 @@ export function playWith(kid, v, kind) {
     },
     onStart: () => {
       const kid = currentKid(kid0);
+      // rides on the bike: the trick book's bigger hints for rare cards open up as they add up
+      if (kind === 'tricks') kid.bikeRides = (kid.bikeRides || 0) + 1;
       // a vacation day's games aren't counted (no limit that day)
       if (!vacationToday()) {
         if (borrows(kid, kind)) kid.lendLog = logLend(kid, today(), GEAR_KEY[kind]);

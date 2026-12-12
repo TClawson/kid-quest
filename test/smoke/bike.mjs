@@ -103,8 +103,16 @@ try {
       const out = {};
       let g = make(); toLip(g); air(g); g.step(0.1); g.down('R', g.W - 1); out.longTap = g.kid.air.spinsQueued; run(g, 0.5); g.up('R');
       g = make(); toLip(g); air(g); g.down('L', 1); g.step(0.2); g.down('R', g.W - 1); out.withLeft = g.kid.air.spinsQueued; g.up('R'); g.up('L');
-      g = make(); toLip(g); air(g); g.step(0.1); g.down('R', g.W - 1); g.step(1 / 60); g.down('L', 1); const a = g.kid.air; g.step(0.3); out.together = { spins: a.spinsQueued, grab: a.grabMax, flip: a.flip }; g.up('L'); g.up('R');
+      const steps = (g, s) => { for (let i = 0; i < Math.round(s * 60); i += 1) g.step(1 / 60); };
+      g = make(); toLip(g); air(g); g.step(0.1); g.down('R', g.W - 1); g.step(1 / 60); g.down('L', 1); const a = g.kid.air; steps(g, 0.35); out.together = { spins: a.spinsQueued, grab: a.grabMax, flip: a.flip }; g.up('L'); g.up('R');
       g = make(); toLip(g, 0.3); g.down('R', g.W - 1); g.up('R'); out.early = air(g)?.spinsQueued;
+      // the new moves: a quick left tap whips, a quick tap of both spins the bars, hold left
+      // with a quick right tap is still a flip and a spin, a flip let go early eases back level
+      g = make(); toLip(g); air(g); steps(g, 0.15); g.down('L', 1); steps(g, 0.15); g.up('L'); const w = g.kid.air; steps(g, 0.1); out.whip = { q: w.whipsQueued, flip: w.flip };
+      g = make(); toLip(g); air(g); steps(g, 0.15); g.down('L', 1); g.down('R', g.W - 1); steps(g, 0.12); g.up('L'); g.up('R'); const bs = g.kid.air; steps(g, 0.1); out.bar = { q: bs.barsQueued, spins: bs.spinsQueued, grab: bs.grabMax };
+      g = make(); toLip(g); air(g); steps(g, 0.15); g.down('L', 1); steps(g, 0.05); g.down('R', g.W - 1); steps(g, 0.1); g.up('R'); const fs = g.kid.air; steps(g, 0.5); out.flipSpin = { spins: fs.spinsQueued, flip: fs.flip, bars: fs.barsQueued || 0 }; g.up('L');
+      g = make(); toLip(g); air(g); steps(g, 0.15); g.down('L', 1); steps(g, 0.4); g.up('L'); const eb = g.kid.air; steps(g, 0.4); out.easeBack = eb.flip;
+      g = make(); g.down('R', g.W - 1); let manual = 0; for (let i = 0; i < 4 * 60; i += 1) { g.step(1 / 60); if (g.kid.state === 'ground' && g.kid.manualT > manual) manual = g.kid.manualT; } g.up('R'); out.manual = manual;
       g = make(); toLip(g); const b = air(g); g.down('L', 1); for (let i = 0; i < 120 && b.flip < 220; i += 1) g.step(1 / 60); g.up('L'); g.step(0.5); out.finish = b.flip;
       // the meadow's logs: let go of the left thumb just before one and hop it
       let hopped = 0; let bonks = 0;
@@ -133,6 +141,14 @@ try {
     assert.equal(r.together.spins, 0, 'both together is not a spin');
     assert.ok(r.together.grab > 0.2 && r.together.flip < 30, `both together is a no-hander (${JSON.stringify(r.together)})`);
     assert.equal(r.early, 1, 'a right press just before the lip spins on take-off');
+    assert.equal(r.whip.q, 1, `a quick left tap is a tailwhip (${JSON.stringify(r.whip)})`);
+    assert.ok(r.whip.flip < 5, 'and the bike tips back from the start of a flip');
+    assert.equal(r.bar.q, 1, `a quick tap of both is a barspin (${JSON.stringify(r.bar)})`);
+    assert.equal(r.bar.spins, 0, 'not a spin'); assert.equal(r.bar.grab, 0, 'not a no-hander');
+    assert.equal(r.flipSpin.spins, 1, `hold left and tap right is still a spin (${JSON.stringify(r.flipSpin)})`);
+    assert.ok(r.flipSpin.flip > 150 && r.flipSpin.bars === 0, 'and the flip goes on');
+    assert.ok(r.easeBack < 5, `a flip let go short of half eases back level (${r.easeBack})`);
+    assert.ok(r.manual > 1.5, `the right thumb alone on the ground rides a nose manual (${r.manual})`);
     assert.ok(r.finish >= 355, `a flip let go past half a turn finishes (${r.finish})`);
     assert.deepEqual(errors, []);
     await page.close();
@@ -213,6 +229,24 @@ try {
     await page.waitForTimeout(600);
     assert.match(await page.locator('.trickbook').innerText(), /\d+ of \d+ trick cards/);
     if (shots) await page.screenshot({ path: `${shots}/bike-book-${name}.png` });
+    // a card not landed yet: a silhouette with a riddle, and Show me how gives the thumbs
+    assert.equal(await page.locator('.tb-card[data-trick="kitchensink"]').count(), 0, 'secret cards are hidden');
+    assert.equal(await page.locator('.tb-secret').count(), 1);
+    await page.click('.tb-card[data-trick="tailwhip"]');
+    await page.waitForSelector('.tb-page .tb-riddle');
+    await page.click('.tb-page [data-action="trick-how"]');
+    await page.waitForSelector('.tb-page .tb-how');
+    assert.match(await page.locator('.tb-page .tb-how').innerText(), /quick tap/);
+    const hints = await page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.cloud.cache')).kids[0].trickHints);
+    assert.ok(hints?.tailwhip, 'the hint is remembered as seen');
+    await page.click('.tb-page [data-action="trick-book"]');
+    await page.waitForSelector('.tb-card[data-trick="flipwhip"]');
+    await page.click('.tb-card[data-trick="flipwhip"]');
+    await page.waitForSelector('.tb-page .tb-riddle');
+    assert.equal(await page.locator('.tb-page [data-action="trick-how"]').count(), 0, 'a legendary hint waits for more rides');
+    assert.match(await page.locator('.tb-page').innerText(), /more rides/);
+    await page.click('.tb-page [data-action="trick-book"]');
+    await page.waitForSelector('.tb-card[data-trick="backflip"]');
     await page.click('.tb-card[data-trick="backflip"]');
     await page.waitForSelector('.tb-page');
     assert.match(await page.locator('.tb-page').innerText(), /Highest: 3\.5 m, as high as a giraffe|Highest: 3\.5 m, as high as a basketball hoop/);

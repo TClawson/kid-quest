@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   landGrade, popGrade, comboCards, trickName, recordTrick, trickOfDay, fold, likeA, HEIGHTS,
-  TRICKS, TRICK, TWISTS, RARITY, BIKES, LAND, POP_WIN,
+  TRICKS, TRICK, TWISTS, RARITY, BIKES, LAND, POP_WIN, HINTS, tryNext,
 } from '../js/bike.js';
 import { HILLS, SNOW_KINDS } from '../js/slopes.js';
 import { gameFor, GAME_NAMES } from '../js/play.js';
@@ -105,4 +105,88 @@ test('the west: red rock ramps over gorges, with the train trestle to roll over 
   const jump = (to) => { k.state = 'ground'; k.x = m.lip; k.y = g.ground(m.lip); k.v = 120; g.launch(k, m); k.air.t = 1.2; k.x = to; k.angle = flat(); g.land(k, g.ground(k.x), flat(), null); return g.got.map((c) => c.id); };
   assert.ok(!jump(m.gorge.x + m.gorge.w / 2).includes('gorgejump'), 'landing on the trestle: no card');
   assert.ok(jump(m.gorge.x + m.gorge.w + 8).includes('gorgejump'), 'clear across: Gorge jumper');
+});
+
+test('tailwhips and barspins: their own cards, combos with the old moves, and the secret Kitchen sink', () => {
+  assert.deepEqual(comboCards(0, 0, 0, 1, 0), ['tailwhip']);
+  assert.deepEqual(comboCards(0, 0, 0, 0, 2), ['doublebar']);
+  assert.deepEqual(comboCards(0, 1, 0, 1, 0), ['whip360']);
+  assert.deepEqual(comboCards(0, 1, 0, 0, 1), ['truckdriver']);
+  assert.deepEqual(comboCards(1, 0, 0, 1, 0), ['flipwhip']);
+  assert.deepEqual(comboCards(1, 2, 0), ['flip720'], 'hold left, tap right twice');
+  assert.deepEqual(comboCards(2, 0, 0, 1, 0), ['double', 'tailwhip'], 'no card for it: each part');
+  assert.deepEqual(comboCards(1, 1, 0, 1, 1), ['backflip', 'spin', 'tailwhip', 'barspin', 'kitchensink']);
+  assert.equal(trickName(0, 1, 0, 1, 0), '360 + tailwhip');
+  assert.equal(trickName(0, 0, 0, 0, 2), 'Double barspin');
+  assert.equal(trickName(0, 0, 1, 0, 1), 'Barspin + no-hander');
+  assert.equal(TRICKS.length, 47);
+});
+
+test('every card but the secret ones has a riddle and the thumbs that do it; try next needs the parts', () => {
+  for (const t of TRICKS) {
+    if (t.secret) { assert.equal(HINTS[t.id], undefined, `${t.id} stays secret`); continue; }
+    assert.ok(HINTS[t.id]?.riddle && HINTS[t.id].how.length, `${t.id} has a hint`);
+    for (const st of HINTS[t.id].how) if (typeof st !== 'string') assert.ok(['L', 'R', 'B'].includes(st[0]), `${t.id}: a thumb`);
+  }
+  assert.equal(tryNext({}), null, 'nothing landed: no parts yet');
+  assert.equal(tryNext({ spin: {} }).id, 'tailwhip');
+  const got = tryNext({ spin: {}, tailwhip: {} });
+  assert.ok(got && !['spin', 'tailwhip'].includes(got.id));
+});
+
+// A pretend kid with wobbly thumbs: each move many times with random timing, on the meadow.
+async function wobblyThumbs() {
+  // a drawing context that does nothing (the riders paint themselves as they go)
+  const ctx = new Proxy({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), createLinearGradient: () => ({ addColorStop() {} }) }, { get: (o, k) => o[k] ?? (() => {}), set: () => true });
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
+  const { Bike } = await import('../js/bike.js');
+  let seed = 1;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const gauss = () => { let s = 0; for (let i = 0; i < 6; i += 1) s += rnd(); return (s - 3) / Math.sqrt(0.5); };
+  const J = (m, sd) => Math.max(0.005, m + gauss() * sd);
+  const make = () => {
+    const g = new Bike({ W: 213, H: 120, map: 'bg-meadow', seed: 7, day: '2026-11-21', season: 'summer', onTrick: () => null, kid: { name: 'A', buddy: { species: 'fox', outfit: {} }, gear: { bike: 1 } }, visitor: { name: 'B', buddy: { species: 'bear', outfit: {} }, gear: { bike: 1 } } });
+    g.down('s', 1); g.up('s');
+    return g;
+  };
+  const jump = (sched) => {
+    const g = make();
+    g.down('L', 1);
+    for (let i = 0; i < 3000; i += 1) { const k = g.kid; const kk = g.nextKicker(k.x); if (k.state === 'ground' && kk && kk.kind === 'kicker' && (kk.lip - k.x) / k.vx < 0.03) break; g.step(1 / 60); }
+    g.up('L');
+    for (let i = 0; i < 120 && g.kid.state !== 'air'; i += 1) g.step(1 / 60);
+    const t0 = g.t; let got = null;
+    const earn = g.earn.bind(g); g.earn = (k, ids, info) => { if (k === g.kid && !got) got = ids; return earn(k, ids, info); };
+    const ev = [...sched].sort((a, b) => a[0] - b[0]);
+    for (let i = 0; i < 400 && g.kid.state === 'air'; i += 1) {
+      while (ev.length && g.t - t0 >= ev[0][0]) { const [, e] = ev.shift(); if (e[0] === 'd') g.down(e[1], e[1] === 'L' ? 1 : g.W - 1); else g.up(e[1]); }
+      g.step(1 / 60);
+    }
+    return got || [];
+  };
+  const plans = {
+    spin: [() => { const a = J(0.2, 0.06); return [[a, 'dR'], [a + J(0.12, 0.08), 'uR']]; }, 'spin'],
+    backflip: [() => { const a = J(0.12, 0.05); return [[a, 'dL'], [a + J(0.8, 0.12), 'uL']]; }, 'backflip'],
+    flipspin: [() => { const a = J(0.12, 0.05); const b = a + J(0.15, 0.12); return [[a, 'dL'], [b, 'dR'], [b + J(0.12, 0.06), 'uR'], [a + J(0.85, 0.12), 'uL']]; }, 'flipspin'],
+    tailwhip: [() => { const a = J(0.25, 0.08); return [[a, 'dL'], [a + J(0.14, 0.06), 'uL']]; }, 'tailwhip'],
+    barspin: [() => { const a = J(0.25, 0.08); const gap = Math.abs(gauss() * 0.05); const d = J(0.15, 0.06); return [[a, 'dL'], [a + gap, 'dR'], [a + d, 'uL'], [Math.max(a + gap + 0.01, a + gap + d + gauss() * 0.04), 'uR']]; }, 'barspin'],
+    nohander: [() => { const a = J(0.2, 0.06); const gap = Math.abs(gauss() * 0.05); return [[a, 'dL'], [a + gap, 'dR'], [a + 0.6, 'uL'], [a + 0.62, 'uR']]; }, 'nohander'],
+  };
+  const out = {};
+  for (const [name, [plan, want]] of Object.entries(plans)) {
+    const res = { ok: 0, whip: 0, bar: 0 }; const N = 120;
+    for (let i = 0; i < N; i += 1) { const got = jump(plan()); if (got.includes(want)) res.ok += 1; if (got.includes('tailwhip')) res.whip += 1; if (got.includes('barspin')) res.bar += 1; }
+    out[name] = { ok: res.ok / N, whip: res.whip / N, bar: res.bar / N };
+  }
+  return out;
+}
+
+test('wobbly thumbs: the new moves are easy to land and never steal the old ones', async () => {
+  const r = await wobblyThumbs();
+  for (const m of ['spin', 'backflip', 'flipspin', 'nohander']) assert.ok(r[m].ok >= 0.95, `${m} still lands (${JSON.stringify(r[m])})`);
+  assert.ok(r.tailwhip.ok >= 0.85, `tailwhip (${JSON.stringify(r.tailwhip)})`);
+  assert.ok(r.barspin.ok >= 0.8, `barspin (${JSON.stringify(r.barspin)})`);
+  assert.ok(r.backflip.whip < 0.05, 'a flip is not taken for a whip');
+  assert.ok(r.flipspin.bar < 0.05, 'a flip 360 is not taken for a barspin');
+  assert.ok(r.nohander.bar < 0.05, 'a no-hander is not taken for a barspin');
 });

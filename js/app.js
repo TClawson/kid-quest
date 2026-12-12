@@ -4453,6 +4453,7 @@ Object.assign(actions, {
   'status-tricks': () => openTrickBook(kidById(ui.kidId)),
   'trick-book': () => openTrickBook(kidById(ui.kidId)),
   'trick-page': (el) => openTrickPage(kidById(ui.kidId), el.dataset.trick),
+  'trick-how': (el) => openTrickPage(kidById(ui.kidId), el.dataset.trick, true),
   'status-album': () => openCritterAlbum(kidById(ui.kidId)),
   menu: () => { sounds.tap(); openMenu(kidById(ui.kidId)); },
   'menu-music': () => {
