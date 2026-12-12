@@ -71,7 +71,23 @@ const CHASE_JUMP = 1.25; // a fright makes for bigger jumps while chased
 const CHASE_REACH = 12;
 const CHASE_BODY = 22; // how tall it is, for bumping into it // the lunge is this long: from its front reaching the rider to its back passing
 const CHASE_MAX_SPEED = 420;
+// Jump tricks (Taylor 2026-12-12: "basic tricks like a spin or backflip ... if you land it you get a
+// short speed boost"). In the air, a press that STARTS in the air: let go quickly = a 360 spin
+// (self-finishing, like the bike's), keep holding = a backflip turning while held (one per press).
+// Let go past half and the flip finishes itself; before half it eases back level. Land within
+// 45 degrees of level and it counts; a flip caught further round is the normal tumble. A spin never
+// crashes: one the ground catches early just snaps round, with no boost.
+export const FLIP_RATE = 1.25; // turns a second while held (450 degrees)
+export const SPIN_TIME = 0.42; // seconds for a 360 (the bike's)
+export const TAP_SPIN = 0.25; // let go before the flip has turned this far: it was a tap, so a spin
+const EASE_RATE = 2.5; // turns a second, a flip finishing itself or easing back
+const LAND_OK = 0.125; // a flip lands if it is within this much of a whole turn (45 degrees)
+export const TRICK_BOOST = { 1: { k: 0.2, t: 1.5 }, 2: { k: 0.3, t: 2 } }; // speed x(1+k), fading over t s (two tricks or more: the 2)
+export const TRICK_BUILD = 250; // and momentum, so it still pays at top speed
+export const TRICK_POINTS = 10;
 
+/** A landed trick's speed factor now (it fades). */
+const boostMul = (R) => (R?.boostT > 0 ? 1 + R.boostK * (R.boostT / R.boostDur) : 1);
 const tierOf = (gear) => clamp(gear?.sled || 1, 1, 3);
 const lerp = (a, b, k) => a + (b - a) * k;
 
@@ -141,7 +157,7 @@ export class Sledding {
     this.phase = 'ready';
     this.runs = (this.runs || 0) + 1;
     this.r = rng(hash(`${this.seed0}:${this.runs}`));
-    this.points = { kid: 0, vis: 0 };
+    this.points = { kid: 0, vis: 0 }; this.tricks = 0;
     this.newBest = false; this.overAt = 0;
     this.haul = []; this.records = 0;
     this.streak = 0; this.bestStreak = 0;
@@ -162,7 +178,7 @@ export class Sledding {
   }
 
   newRider(x) {
-    return { x, y: this.groundAt(x), vy: 0, v: 0, build: 0, on: 'g', jumps: 0, holdT: 0, held: false, tumble: 0, spin: 0, guard: this.tier >= 2, airT: 0, swing: null, highFived: false };
+    return { x, y: this.groundAt(x), vy: 0, v: 0, build: 0, on: 'g', jumps: 0, holdT: 0, held: false, tumble: 0, spin: 0, guard: this.tier >= 2, airT: 0, swing: null, highFived: false, tk: null, boostT: 0, boostK: 0, boostDur: 1 };
   }
 
   get score() { return this.points.kid; }
@@ -296,10 +312,77 @@ export class Sledding {
     const R = this.rider;
     R.held = true; R.holdT = 0; this.lastPress = this.t;
     if (this.meter && !this.meter.zone) { this.meter.zone = zoneAt(needle(this.t - this.meter.at, 0.55), 0.12, 0.3); this.meter.m = needle(this.t - this.meter.at, 0.55); return; }
+    const inAir = !R.on && !R.swing && R.tumble <= 0;
     this.jump(R);
+    if (inAir) this.trickPress(R);
   }
 
-  release() { this.rider.held = false; }
+  release() {
+    const R = this.rider;
+    R.held = false;
+    this.trickLetGo(R);
+  }
+
+  // ---------- jump tricks ----------
+  /** A press that starts in the air: a flip while it is held (a quick one becomes a spin on letting go). */
+  trickPress(R) {
+    if (this.big && R.vy >= 0) return; // the Big Jump: tricks on the way up only
+    const tk = R.tk || (R.tk = { flip: 0, flipTo: null, spin: 0, spinTo: 0, press: null, spark: [] });
+    if (tk.press) return;
+    // a bubble stream lifts while held: a press there is a spin, never a flip
+    if (this.bubbles.some((b) => Math.abs(b.x - R.x) < b.w / 2)) { tk.spinTo = Math.max(tk.spinTo, Math.floor(tk.spin + 1e-6)) + 1; return; }
+    const from = tk.flipTo != null ? tk.flipTo : Math.round(tk.flip);
+    tk.flipTo = null; tk.flip = Math.min(tk.flip, from + 0.999);
+    tk.press = { at: this.t, from };
+  }
+
+  /** Letting go: a quick press is a spin; a flip past half finishes itself, before half eases back. */
+  trickLetGo(R) {
+    const tk = R.tk; if (!tk?.press) return;
+    const turned = tk.flip - tk.press.from;
+    if (turned < TAP_SPIN) { tk.flipTo = tk.press.from; tk.spinTo = Math.max(tk.spinTo, Math.floor(tk.spin + 1e-6)) + 1; }
+    else tk.flipTo = turned >= 0.5 ? tk.press.from + 1 : tk.press.from;
+    tk.press = null;
+  }
+
+  stepTrick(R, dt) {
+    const tk = R.tk; if (!tk || R.on) return;
+    if (tk.press) { if (R.held) tk.flip = Math.min(tk.press.from + 1, tk.flip + FLIP_RATE * dt); else this.trickLetGo(R); }
+    if (tk.flipTo != null) {
+      const d = tk.flipTo - tk.flip; const s = EASE_RATE * dt;
+      tk.flip = Math.abs(d) <= s ? tk.flipTo : tk.flip + Math.sign(d) * s;
+      if (tk.flip === tk.flipTo) tk.flipTo = null;
+    }
+    if (tk.spin < tk.spinTo) tk.spin = Math.min(tk.spinTo, tk.spin + dt / SPIN_TIME);
+    const turning = tk.press || tk.flipTo != null || tk.spin < tk.spinTo;
+    if (turning && Math.floor(this.t * 20) !== Math.floor((this.t - dt) * 20)) tk.spark.push({ x: R.x - 6, y: R.y - 12, at: this.t });
+    tk.spark = tk.spark.filter((p) => this.t - p.at < 0.5);
+  }
+
+  /** Touching down with a trick on: count it (and boost), or tumble when a flip is caught too far round. */
+  landTrick(R) {
+    const tk = R.tk; if (!tk) return;
+    R.tk = null;
+    const off = Math.abs(tk.flip - Math.round(tk.flip));
+    // the Big Jump's flip finishes itself and cannot crash there
+    if (off > LAND_OK && !this.big) { this.pop('Wipeout!', R.x, R.y - 30, '#ffc9c9', true); R.guard = false; this.tumble(R); return; }
+    const flips = Math.max(0, Math.round(tk.flip)); const spins = Math.floor(tk.spin + 1e-6);
+    const n = flips + spins;
+    if (!n) return;
+    const word = flips && spins ? 'Flip spin!' : flips >= 2 ? 'Double backflip!' : flips ? 'Backflip!' : spins >= 2 ? '720!' : 'Spin!';
+    this.trickBoost(R, n);
+    this.points.kid += TRICK_POINTS * n;
+    this.tricks = (this.tricks || 0) + n;
+    this.pop(`${word} Boost! +${TRICK_POINTS * n}`, R.x, R.y - 34, '#ffd43b', true);
+    this.sound = 'catch';
+  }
+
+  trickBoost(R, n) {
+    const b = TRICK_BOOST[Math.min(2, n)];
+    R.v *= 1 + b.k; R.build += TRICK_BUILD; R.boostK = b.k; R.boostT = b.t; R.boostDur = b.t;
+  }
+
+
   drag() {}
   press() {}
 
@@ -340,7 +423,7 @@ export class Sledding {
     if (this.twist === 'glide') v *= 1 + 0.3 * clamp(x / RUN_LEN, 0, 1);
     if (x > ACT3) v *= 1.1;
     if (this.chase?.fast) v *= SPEED_UP;
-    return v;
+    return v * boostMul(this.rider);
   }
 
   /** Momentum: speed up with clean riding and on steep bits, slow on rises, puddles and crashes. */
@@ -353,12 +436,14 @@ export class Sledding {
     if (R.on && this.puddles.some((p) => R.x > p.x0 && R.x < p.x1)) a -= 2.5 * R.v;
     // chased: twice as fast, and quick to get there (the fright)
     if (this.chase?.fast) a = Math.max(a, (this.targetSpeed(R.x, R.build) - R.v) * 3);
-    R.v = clamp(R.v + a * dt, MIN_SPEED, this.chase?.fast ? CHASE_MAX_SPEED : Math.max(MAX_SPEED, R.v - 300 * dt));
+    R.v = clamp(R.v + a * dt, MIN_SPEED, (this.chase?.fast ? CHASE_MAX_SPEED : Math.max(MAX_SPEED, R.v - 300 * dt)) * boostMul(R));
   }
 
   stepRider(R, dt) {
     if (R.held) R.holdT += dt;
+    R.boostT = Math.max(0, R.boostT - dt);
     if (R.tumble > 0) { R.tumble -= dt; R.spin += dt; }
+    this.stepTrick(R, dt);
     this.stepSpeed(R, dt);
     // swinging on a vine: carried across the gully
     if (R.swing) {
@@ -427,12 +512,14 @@ export class Sledding {
 
   launch(R, kick, big = false, slope = this.base.slope(R.x)) {
     R.on = null; R.vy = slope * R.v - kick; R.jumps = 1; R.airT = 0; R.highFived = false;
+    R.tk = null;
     if (big) this.startBig(R);
   }
 
   land(R, c) {
     const slope = this.base.slope(R.x);
     R.on = c.on; R.y = c.y; const fall = R.vy; R.vy = 0; R.jumps = 0;
+    this.landTrick(R);
     // the dunes: landing going downhill whooshes, landing on an upslope slows
     if (this.twist === 'dunes' && fall > 60) {
       if (slope > 0.2) { R.v *= 1.3; this.pop('Whoosh!', R.x, R.y - 24, '#ffe066'); }
@@ -450,7 +537,7 @@ export class Sledding {
     if (R.tumble > 0) return;
     // a good sled shrugs off the first bump of the run
     if (!soft && R.guard) { R.guard = false; R.v *= 0.7; R.build *= 0.5; this.pop('Wobble!', R.x, R.y - 26, '#ffe066'); this.buzz = 30; return; }
-    R.tumble = TUMBLE; R.spin = 0; R.v *= 0.4; R.build = 0;
+    R.tumble = TUMBLE; R.spin = 0; R.v *= 0.4; R.build = 0; R.tk = null; R.boostT = 0;
     this.sound = 'drop'; this.buzz = 80;
     if (this.streak >= 2) this.pop('Streak over', R.x, R.y - 34, '#ffc9c9');
     this.streak = 0;
@@ -692,7 +779,7 @@ export class Sledding {
     const lost = Math.min(SLED_SCORE.hit, Math.max(0, this.points.kid));
     this.points.kid -= lost;
     this.pop(`Bonk! -${SLED_SCORE.hit}`, R.x, R.y - 30, '#ff8787', true);
-    R.tumble = TUMBLE; R.spin = 0; R.v *= 0.4; R.build = 0;
+    R.tumble = TUMBLE; R.spin = 0; R.v *= 0.4; R.build = 0; R.tk = null; R.boostT = 0;
     if (this.streak >= 2) this.pop('Streak over', R.x, R.y - 46, '#ffc9c9');
     this.streak = 0;
     this.kidP.brain.impulse('dizzy', 1, 1.4); this.kidP.brain.set({ ...HAPPY, valence: 0.3 });
@@ -894,7 +981,8 @@ export class Sledding {
     else this.drawRider(ctx, this.visP, this.rider.x - 22 - cx, this.groundAt(this.rider.x - 22) - cy, this.visTier, 0, P);
     const R = this.rider;
     this.drawChaser(ctx, cx, cy, P);
-    this.drawRider(ctx, this.kidP, R.x - cx, R.y - cy, this.tier, R.tumble > 0 ? R.spin : 0, P, R.swing);
+    if (R.tk) for (const sp of R.tk.spark) { const k = (this.t - sp.at) / 0.5; P(k < 0.5 ? '#fff3bf' : '#ffd43b', sp.x - cx - Math.round(k * 4), sp.y - cy + Math.round(k * 3)); }
+    this.drawRider(ctx, this.kidP, R.x - cx, R.y - cy, this.tier, R.tumble > 0 ? R.spin : 0, P, R.swing, R.tk);
     if (R.swing) { const v = this.vines.find((n) => n.gap.x1 + 12 === R.swing.x1); if (v) { const top = Math.round(this.groundAt(v.x) - 60 - cy); drawLine(P, v.x - cx, top, R.x - cx, R.y - 20 - cy, '#2b8a3e'); } }
     // the finish line
     const fx = RUN_LEN - cx;
@@ -963,9 +1051,10 @@ export class Sledding {
     if (this.hill.id === 'bg-ocean') for (let i = 0; i < 14; i += 1) P('rgba(165,216,255,0.5)', Math.round(((i * 71 - this.camX * 0.4) % W + W) % W), Math.round(((i * 29 - this.t * 16) % H + H) % H), 1, 1);
   }
 
-  drawRider(ctx, p, x, y, tier, spin, P, swing = null) {
+  drawRider(ctx, p, x, y, tier, spin, P, swing = null, tk = null) {
     x = Math.round(x); y = Math.round(y);
     p.paint(this.t);
+    if (tk && (tk.flip % 1 || tk.spin % 1)) { this.drawTrick(ctx, p, x, y, tier, tk); return; }
     // the sled under the buddy, following the slope a little
     const s = this.base.slope(x + this.camX);
     if (!swing) outlined(P, (Q) => drawSled(Q, x, y, tier, spin ? 0 : s));
@@ -974,6 +1063,22 @@ export class Sledding {
       const turn = Math.floor(spin * 8) % 4;
       ctx.translate(x, y - 10); ctx.rotate((turn * Math.PI) / 2); ctx.drawImage(p.pic, -12, -14);
     } else ctx.drawImage(p.pic, x - 12, y - FEET - 3);
+    ctx.restore();
+  }
+
+  /** The sled and rider mid-trick: a flip turns them together in 45 degree steps; a spin seen side-on squashes and mirrors. */
+  drawTrick(ctx, p, x, y, tier, tk) {
+    const c = this.trickCanvas || (this.trickCanvas = document.createElement('canvas'));
+    c.width = 44; c.height = 44;
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    const Q = (col, xx, yy, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(Math.round(xx), Math.round(yy), w, h); };
+    outlined(Q, (q) => drawSled(q, 22, 32, tier, 0));
+    g.drawImage(p.pic, 22 - 12, 32 - FEET - 3);
+    const turn = Math.round(-tk.flip * 8) / 8; // a backflip turns back (anticlockwise, the sled heading right)
+    const sx = [1, 0.5, 0.15, -0.5, -1, -0.5, 0.15, 0.5][Math.floor((tk.spin % 1) * 8) % 8];
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.translate(x, y - 10); ctx.rotate(turn * Math.PI * 2); ctx.scale(sx, 1);
+    ctx.drawImage(c, -22, -22);
     ctx.restore();
   }
 
@@ -1053,7 +1158,7 @@ export class Sledding {
     }
     // before the run: today's snow, the find of the day and the hill's twist
     if (this.phase === 'ready') {
-      const cw = Math.min(W * 0.86, u * 40); const ch = u * 11.5; const cx = W / 2 - cw / 2; const cy = H * 0.42 - ch / 2;
+      const cw = Math.min(W * 0.86, u * 40); const ch = u * 13; const cx = W / 2 - cw / 2; const cy = H * 0.42 - ch / 2;
       ctx.fillStyle = 'rgba(27,20,48,0.96)'; ctx.fillRect(cx, cy, cw, ch);
       ctx.strokeStyle = '#74c0fc'; ctx.lineWidth = S; ctx.strokeRect(cx, cy, cw, ch);
       const fod = findByKey(this.today);
@@ -1061,7 +1166,8 @@ export class Sledding {
       text(`Find of the day: ${fod.name}`, W / 2, cy + u * 3.9, u * 1.3, '#ffd43b');
       text(TWIST_TIPS[this.twist], W / 2, cy + u * 5.9, u * 1.15, '#d0ebff');
       text('Tap to jump · hold over a ramp for big air', W / 2, cy + u * 7.6, u * 1.15, '#ffffff');
-      if (Math.floor(this.t * 2) % 3) text(this.locked ? "That's all our games today!" : 'Tap to go!', W / 2, cy + u * 9.4, u * 1.4, '#ffd43b');
+      text('In the air: tap to spin · hold to backflip', W / 2, cy + u * 9.1, u * 1.15, '#ffe066');
+      if (Math.floor(this.t * 2) % 3) text(this.locked ? "That's all our games today!" : 'Tap to go!', W / 2, cy + u * 10.9, u * 1.4, '#ffd43b');
     }
     // the end of the run: everything found
     if (this.phase === 'over' && this.t - this.overAt > 0.3) {

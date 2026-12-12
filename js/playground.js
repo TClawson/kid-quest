@@ -145,7 +145,7 @@ export function openPlay(opts) {
     listen();
   };
   // (a game that steers by the finger's own move gets it in CSS pixels too: slide)
-  const onMove = (e) => { if (down === e.pointerId) { const dx = e.clientX - (lastXY ? lastXY[0] : e.clientX); lastXY = [e.clientX, e.clientY]; game.drag(...at(e)); game.slide?.(dx); } };
+  const onMove = (e) => { if (down === e.pointerId) { const dx = e.clientX - (lastXY ? lastXY[0] : e.clientX); const dy = e.clientY - (lastXY ? lastXY[1] : e.clientY); lastXY = [e.clientX, e.clientY]; game.drag(...at(e)); game.slide?.(dx, dy); } };
   const letGo = (isButton, isDown) => {
     if (isButton) { button = null; game.release(); listen(); }
     if (isDown) { down = null; game.up?.(); if (game.holdAnywhere) { game.release(); listen(); } }

@@ -1103,7 +1103,18 @@ export class SkiView {
     const sea = this.P.sea;
     oval(8, 1.9, sea ? 'rgba(70,45,10,0.26)' : 'rgba(40,60,120,0.26)');
     oval(5.5, 1.2, sea ? 'rgba(60,35,5,0.36)' : 'rgba(30,40,90,0.36)');
-    ctx.drawImage(pic.c, pr.x - pic.ax, pr.y - pic.ay - lift);
+    const tr = p.trick;
+    if (tr) {
+      // a trick: a sparkle trail, and a backflip squashes the picture and turns it upside down (the front half)
+      const u = Math.max(1, Math.round(pr.s));
+      ctx.fillStyle = '#ffe066';
+      for (let i = 0; i < 4; i += 1) { const a = tr.u * 9 + i * 1.6; ctx.fillRect(pr.x + Math.round(Math.cos(a) * pic.w * 0.6), pr.y - pic.ay - lift + Math.round(pic.h * (0.3 + 0.12 * i)), u, u); }
+    }
+    if (tr?.kind === 'flip') {
+      const c = Math.cos(tr.u * Math.PI * 2); const sy = Math.sign(c || 1) * [0.25, 0.5, 0.75, 1][Math.min(3, Math.floor(Math.abs(c) * 4))];
+      const cy = pr.y - lift - pic.ay + pic.h / 2;
+      ctx.save(); ctx.translate(0, cy); ctx.scale(1, sy); ctx.drawImage(pic.c, pr.x - pic.ax, -pic.h / 2); ctx.restore();
+    } else ctx.drawImage(pic.c, pr.x - pic.ax, pr.y - pic.ay - lift);
     // the visitor knows a shortcut and heads for it: a "!" over its head (follow it in); not when it
     // is behind you
     const race = this.race; const sec = p.called ? race.S.sections[p.called - 1] : null;

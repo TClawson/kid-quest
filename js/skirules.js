@@ -41,11 +41,27 @@ const AIR_STEER = 45; // px a second across, steering in the air over the trees 
 const CLUMSY = { pad: 2, after: [3, 4.5, 6] };
 export const GAIN = 0.55; // the finger: px on the hill for each CSS px slid, the same on every screen
 const KEY_RATE = 1.2; // the arrow keys move the place this much a second
+// Jump tricks (Taylor 2026-12-12): off a kicker or a vent, the finger stays down and FLICKS: sideways
+// = a 360 spin that way, up = a backflip (with 0.59 s of air or more; on a plain kicker any flick is a
+// spin). While flying off a kicker the finger's slide feeds the flick, not the place (the flight goes
+// straight anyway). A flick counts through the first half of the air (an up-flick from 0.3 s before
+// the lip too), and the trick's speed fits the air left, so it always lands: a short boost.
+export const FLICK = { px: 36, secs: 0.15 }; // CSS px within this long
+export const TRICK_EARLY = 0.3; // an up-flick this long before the lip counts
+export const FLIP_AIR = 0.59; // a backflip needs this much air (a vent's; plain kickers have 0.42)
+export const TRICKS = { spin: { dur: 0.4, k: 1.15, t: 1.0, word: 'Spin!' }, flip: { dur: 0.55, k: 1.3, t: 1.2, word: 'Backflip!' } };
 export const SPEEDS = { tunnel: 1.3, jump: 1.35, ice: 1.5, bridge: 1.32, ride: 1.6 };
 /** The skis' colors by tier (Regular red, Good blue, Super gold). */
 export const SKI_COLORS = ['#e03131', '#e03131', '#1c7ed6', '#fab005'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
+
+/** A trick's picture: a spin shows the back, a side, the front, the other side; a flip the back, then the front upside down (skiview.js flips it). */
+export function trickPose(tr) {
+  const q = Math.min(3, Math.floor(tr.u * 4));
+  if (tr.kind === 'spin') return ['air', tr.dir < 0 ? 'left' : 'right', 'spinB', tr.dir < 0 ? 'right' : 'left'][q];
+  return Math.cos(tr.u * Math.PI * 2) < 0 ? 'spinB' : 'air';
+}
 
 function rider(who, tier, x, z = 0) {
   const gear = skiGear(tier);
@@ -55,6 +71,7 @@ function rider(who, tier, x, z = 0) {
     lane: null, clean: true, laneIn: 0, laneT: 0, laneStart: 0, runs: [], burst: 0, boostT: 0, chain: 0,
     done: null, marks: [], whoosh: 0, wallT: 0, boosts: gear.boosts, pose: 'straight', tuck: false, called: 0,
     ice: false, powder: false, offBand: false, deep: false, tide: false, walled: false, pads: new Set(),
+    trick: null, trickT: 0, trickK: 1,
   };
 }
 
@@ -91,7 +108,7 @@ export class SkiRules {
     this.kid = rider('kid', this.o.tier || 1, S.center(0) + 14);
     this.vis = rider('vis', this.o.visTier || 1, S.center(0) - 14);
     this.kid.place = this.kid.mp = S.aAt(this.kid.x, 0); // the kid steers by its place; the visitor and the autopilot by a world x
-    this.kid.fac = this.vis.fac = this.o.pin || PACE.low; this.topAt = null; this.hits = 0;
+    this.kid.fac = this.vis.fac = this.o.pin || PACE.low; this.topAt = null; this.hits = 0; this.tricks = 0; this.upAt = -9; this.moves = [];
     this.phase = 'ready'; this.raceT = 0; this.startT = 0; this.countAt = 0; this.overAt = 0; this.finishAt = 0;
     this.touch = null; this.keys = { L: false, R: false, D: false, on: false };
     this.camA = S.aAt(this.kid.x - 6, 0); this.camX = this.kid.x - 6; this.result = null; this.pops = []; this.fx = []; this.log = []; this.path = [];
@@ -112,10 +129,53 @@ export class SkiRules {
     this.touch = {};
   }
 
-  /** The finger moved dx CSS pixels: the place moves with it, step by step (no anchor). */
-  slide(dx) {
-    if (!this.touch || !dx || this.phase === 'over') return;
-    this.shift(this.kid, dx * GAIN);
+  /** The finger moved dx (and dy) CSS pixels: the place moves with it, step by step (no anchor); off a kicker, a flick is a trick. */
+  slide(dx, dy = 0) {
+    if (!this.touch || (!dx && !dy) || this.phase === 'over') return;
+    const k = this.kid;
+    const flying = this.phase === 'play' && k.air > 0 && k.jump && !k.lane && !k.done;
+    if (this.phase === 'play' && !k.done) this.flick(k, dx, dy, flying);
+    if (dx && !flying) this.shift(k, dx * GAIN);
+  }
+
+  // ---------- jump tricks ----------
+  /** The finger's last moves (CSS px): a flick is FLICK.px within FLICK.secs. */
+  flick(p, dx, dy, flying) {
+    const now = this.t;
+    const m = (this.moves || (this.moves = [])); m.push({ t: now, dx, dy });
+    while (m.length && now - m[0].t > FLICK.secs) m.shift();
+    const sx = m.reduce((a, q) => a + q.dx, 0); const sy = m.reduce((a, q) => a + q.dy, 0);
+    const up = -sy >= FLICK.px && -sy > Math.abs(sx);
+    const side = Math.abs(sx) >= FLICK.px && Math.abs(sx) >= Math.abs(sy);
+    if (!up && !side) return;
+    m.length = 0;
+    if (!flying) { if (up) this.upAt = now; return; } // (before the lip: an up-flick waits for the launch)
+    this.startTrick(p, up ? 'flip' : 'spin', sx < 0 ? -1 : 1);
+  }
+
+  /** A trick off this kicker, if there is still time (the first half of the air), at a speed that fits the air left. */
+  startTrick(p, kind, dir = 1) {
+    if (p.trick || p.air <= 0 || !p.jump || p.lane) return;
+    if (p.airMax - p.air > p.airMax / 2) return;
+    if (kind === 'flip' && p.airMax < FLIP_AIR) kind = 'spin';
+    const T = TRICKS[kind];
+    p.trick = { kind, dir, u: 0, dur: Math.max(0.12, Math.min(T.dur, p.air - 0.03)) };
+    this.note(p, 'trick', kind);
+  }
+
+  stepTrick(p, dt) {
+    const tr = p.trick; if (!tr) return;
+    tr.u = Math.min(1, tr.u + dt / tr.dur);
+  }
+
+  /** Touching down: a trick done is a short boost. */
+  landTrick(p) {
+    const tr = p.trick; if (!tr) return;
+    p.trick = null;
+    const T = TRICKS[tr.kind];
+    p.trickK = T.k; p.trickT = T.t; p.v *= T.k;
+    this.tricks = (this.tricks || 0) + 1;
+    if (p.who === 'kid') { this.pop(`${T.word} Boost!`, p, '#ffd43b', true); this.note(p, 'trick landed', tr.kind); this.sound = 'catch'; }
   }
 
   /** Moves a rider's place by d px on the hill at its depth (in a chute: its offset from the chute's line). */
@@ -402,7 +462,7 @@ export class SkiRules {
     if (p.done) { p.v = lerp(p.v, 0, 1 - Math.exp(-dt * 2)); p.z += p.v * dt; p.pose = 'straight'; return; }
     const g = p.gear;
     p.safe = Math.max(0, p.safe - dt); p.wallT = Math.max(0, p.wallT - dt);
-    p.boostT = Math.max(0, p.boostT - dt); p.burst = Math.max(0, p.burst - dt); p.whoosh = Math.max(0, p.whoosh - dt);
+    p.boostT = Math.max(0, p.boostT - dt); p.burst = Math.max(0, p.burst - dt); p.trickT = Math.max(0, p.trickT - dt); p.whoosh = Math.max(0, p.whoosh - dt);
     const c = S.center(p.z); const pw = S.pw(p.z); const dw = S.dw(p.z);
     const lane = p.lane;
     // where it is: on ice, in powder, off the snow band
@@ -443,6 +503,7 @@ export class SkiRules {
     vt *= 1 + Math.min(0.12, 0.03 * p.chain);
     if (p.boostT > 0) vt *= 1.35;
     if (p.burst > 0) vt *= 1.3;
+    else if (p.trickT > 0) vt *= p.trickK;
     if (p.whoosh > 0) vt *= 1.06;
     if (p.ice) vt *= 1.3; // a burst on the ice, with less grip
     if (p.powder) vt *= 0.85;
@@ -477,7 +538,7 @@ export class SkiRules {
     // up a ramp, then in the air (lift: how high the skis are; ground: how high what is under them)
     p.ground = 0;
     if (p.air > 0) {
-      p.air -= dt;
+      p.air -= dt; this.stepTrick(p, dt);
       const u = 1 - Math.max(0, p.air) / p.airMax;
       p.lift = (p.lift0 || 0) * (1 - u) + Math.sin(Math.PI * u) * (p.jump?.rise || 12);
       if (p.air <= 0) { p.air = 0; p.lift = 0; this.land(p); }
@@ -492,6 +553,7 @@ export class SkiRules {
     // (sliding on the mud, it leans the way it slides: a longer lean)
     const lean = slide ? p.head + clamp(-slide / 20, -0.3, 0.3) * (Math.abs(p.mpv) > 0.05 ? 1 : 0) : p.head;
     p.pose = p.spin > 0 ? (Math.floor(this.t * 14) % 2 ? 'spinB' : 'spinA') : p.air > 0 ? 'air' : !ctl.touching ? 'plough' : tuck && Math.abs(slide) < 6 ? 'tuck' : lean < -0.15 ? 'left' : lean > 0.15 ? 'right' : 'straight';
+    if (p.trick) p.pose = trickPose(p.trick);
     if (p === this.kid && this.chase?.phase === 'appear' && p.spin <= 0 && p.air <= 0) p.pose = 'scared'; // (the fright: it looks back, its scared face)
     this.lanes(p, pz);
     if (p.air <= 0 && p.spin <= 0) this.bumps(p, pz, off, dw);
@@ -670,6 +732,7 @@ export class SkiRules {
       if (off > 4) { const side = Math.sign(p.x - c); p.x = c + side * (S.pw(p.z) + 2); this.tumble(p, 'Crash!'); this.aimAt(p, c + side * (S.pw(p.z) - 6)); return; }
     }
     if (S.float > 1) this.dust(p, 22);
+    this.landTrick(p);
     // a clean landing gives a little speed; in a line of kickers each landing adds to the chain, as a gate does
     p.combo = j && j.group != null ? j.n + 1 : 0; p.comboG = j?.group;
     if (j && j.group != null) p.chain += 1;
@@ -709,7 +772,8 @@ export class SkiRules {
       if (pz < kk.z && p.z >= kk.z && Math.abs(p.x - kk.x) < kk.hw) {
         // a double, a triple: this kicker follows the one it last landed from, in the same line
         const n = kk.group != null && p.comboG === kk.group && p.combo === kk.n ? kk.n + 1 : 1;
-        p.airMax = p.air = kk.air; p.lift0 = kk.h; p.jump = kk;
+        p.airMax = p.air = kk.air; p.lift0 = kk.h; p.jump = kk; p.trick = null;
+        if (p === this.kid && this.t - (this.upAt ?? -9) <= TRICK_EARLY) { this.upAt = -9; this.startTrick(p, 'flip'); }
         if (S.float > 1) this.dust(p, 12);
         p.head *= 0.25; // the ramp points you down its own line: the flight goes straight
         if (p.who === 'kid' && kk.vent != null) { this.pop('Steam lift!', p, '#e9ecef', true); this.note(p, 'jump', 'vent'); this.sound = 'kick'; }
@@ -729,6 +793,7 @@ export class SkiRules {
 
   tumble(p, word) {
     if (p.spin > 0) return;
+    p.trick = null; p.trickT = 0;
     p.spin = p.gear.recover * (this.S.snow === 'powder' ? 0.8 : 1); p.v *= 0.5; p.safe = p.spin + 0.8; p.chain = 0; p.head = 0; p.combo = 0;
     this.hit(p);
     if (p.lane) p.clean = false;
