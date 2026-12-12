@@ -236,7 +236,18 @@ button.fb-fish:hover, button.fb-fish:focus-visible { border-color: var(--px-ink)
 .tb-card { display: grid; justify-items: center; gap: 2px; padding: 4px; background: none; border: 0; cursor: pointer; font: inherit; color: inherit; min-width: 0; }
 .tb-card img { width: 100%; max-width: 110px; image-rendering: pixelated; image-rendering: crisp-edges; }
 .tb-card small { font-size: 0.75rem; color: var(--muted); line-height: 1.2; text-align: center; }
-.tb-card.none img { filter: grayscale(1) brightness(0.45); }
+.tb-card.none img { filter: saturate(0.35) brightness(0.8); }
+.tb-card { position: relative; }
+.tb-badge { position: absolute; top: 2px; right: 2px; background: #ffd43b; color: var(--px-ink); font-size: 0.7rem; font-weight: 800; padding: 0 4px; border-radius: 3px; }
+.tb-secret { display: grid; justify-items: center; align-content: center; gap: 4px; border: 2px dashed var(--muted); border-radius: 6px; padding: 8px; min-height: 120px; text-align: center; }
+.tb-secret span { font-size: 2.4rem; line-height: 1; color: var(--muted); }
+.tb-secret small { font-size: 0.75rem; color: var(--muted); line-height: 1.2; }
+.tb-next { display: block; width: 100%; margin: 6px 0 10px; padding: 8px 10px; text-align: left; font: inherit; background: #fff3bf; color: var(--px-ink); border: 2px solid var(--px-ink); cursor: pointer; }
+.tb-riddle { font-weight: 700; font-size: 1.05rem; text-align: center !important; }
+.tb-how { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; justify-content: center; margin: 8px 0; padding: 8px; background: rgba(0, 0, 0, 0.06); border-radius: 6px; }
+.tb-step { display: inline-flex; align-items: center; gap: 3px; }
+.tb-pad { display: inline-grid; place-items: center; width: 22px; height: 30px; border-radius: 4px; font-style: normal; font-size: 0.7rem; font-weight: 800; color: #fff; }
+.tb-pad.l { background: #1c7ed6; } .tb-pad.r { background: #e03131; }
 .tb-card:focus-visible { outline: 3px solid var(--px-ink); }
 .tb-page { text-align: center; }
 .tb-page .tb-big { width: 148px; image-rendering: pixelated; image-rendering: crisp-edges; }

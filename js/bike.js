@@ -62,7 +62,7 @@ export const LAND_X = { perfect: 1.5, good: 1, sketchy: 0.5 };
 export const CHAIN_MAX = 5;
 export const CRASH_TIME = 1;
 /** A held grab: a no-hander from this long, a Superman from SUPERMAN. */
-export const GRAB_MIN = 0.2;
+export const GRAB_MIN = 0.3;
 /** Letting go of the left thumb away from a ramp (this many seconds from its lip) hops. */
 export const HOP_CLEAR = 0.8;
 /** A bunny hop's speed up: about a meter high, half a second in the air. */
@@ -71,17 +71,28 @@ export const HOP_V = 72;
 export const TOGETHER = 0.15;
 /** A right press this soon before take-off spins once the bike is in the air. */
 export const SPIN_EARLY = 0.35;
-/** Let go of a flip past this much of a turn and it finishes by itself. */
+/** Let go of a flip past this much of a turn and it finishes by itself; less, and it eases back. */
 export const FLIP_FINISH = 0.5;
-/** Let go this little past a whole flip and it pulls back to the whole flip. */
-export const FLIP_BACK = 0.25;
 export const SUPERMAN = 0.8;
+/** A left press in the air shorter than this is a tailwhip, not a flip. */
+export const WHIP_TAP = 0.28;
+/** A left press this soon after take-off is never a whip (a thumb bouncing off the pop). */
+export const WHIP_IGNORE = 0.1;
+/** Both thumbs together, both let go within this long: a barspin (still both down: a no-hander). */
+export const PAIR_UP = 0.3;
+/** Both thumbs let go this close together is one tap of both (a barspin). */
+export const PAIR_GAP = 0.15;
+/** Seconds one tailwhip or barspin takes (they go on at the same time as a flip or a spin). */
+export const MOVE_TIME = 0.3;
+/** Right thumb alone on the ground this long: a nose manual. */
+export const MANUAL_TIME = 2;
 
 // ---------- the trick cards ----------
 /**
  * rarity: common, uncommon, rare, legend; 'map' cards need one map, 'day' cards one snow
  * kind, 'grind' cards a good bike's pegs. note: a real fact about the trick.
- * Combo cards are found by flips-spins-grab (grab 1 is a no-hander, 2 a Superman).
+ * Combo cards are found by flips-spins-grab (grab 1 is a no-hander, 2 a Superman), and
+ * flips-spins-grab-whips-barspins when there is a tailwhip or a barspin in it.
  */
 export const RARITY = {
   common: { name: 'Common', color: '#adb5bd', pts: 50 },
@@ -108,6 +119,22 @@ export const TRICKS = [
   { id: 'spin1080', combo: '0-3-0', name: '1080', rarity: 'legend', note: 'Three whole turns. Only a few riders in the world have ever landed one.' },
   { id: 'triple', combo: '3-0-0', name: 'Triple backflip', rarity: 'legend', note: 'Three backflips! It needs a giant ramp, or the floaty gravity of the moon.' },
   { id: 'golden', name: 'Golden air', rarity: 'rare', note: 'Any trick off a golden ramp. Real riders call a huge, high jump "big air".' },
+  // the second batch (2026-12): a quick left tap whips the frame round, both thumbs tapped spin the bars
+  { id: 'nosemanual', name: 'Nose manual', rarity: 'common', note: 'Riding on the front wheel only, without using the brakes. It is much harder than a wheelie!' },
+  { id: 'tailwhip', combo: '0-0-0-1-0', name: 'Tailwhip', rarity: 'uncommon', note: 'The rider kicks the frame so it whips all the way round the handlebars, then lands back on the pedals.' },
+  { id: 'barspin', combo: '0-0-0-0-1', name: 'Barspin', rarity: 'uncommon', note: 'The rider spins the handlebars a whole turn and catches them again. BMX bikes have special brakes so the cables do not tangle.' },
+  { id: 'spinsuperman', combo: '0-1-2', name: '360 Superman', rarity: 'uncommon', note: 'A whole turn, then a Superman on the way down. Riders mix tricks to make new ones all the time.' },
+  { id: 'manualdrop', name: 'Manual drop', rarity: 'uncommon', note: 'Riding a nose manual right off the edge of a ramp. Trials riders hop down ledges taller than they are.' },
+  { id: 'doublewhip', combo: '0-0-0-2-0', name: 'Double whip', rarity: 'rare', note: 'Two tailwhips in one jump. The frame has to go round twice before the wheels touch down.' },
+  { id: 'doublebar', combo: '0-0-0-0-2', name: 'Double barspin', rarity: 'rare', note: 'Spinning the bars twice. The rider lets go and grabs them again two times in the air.' },
+  { id: 'whip360', combo: '0-1-0-1-0', name: '360 whip', rarity: 'rare', note: 'A whole turn while the frame whips round. Riders say it looks like a tornado.' },
+  { id: 'truckdriver', combo: '0-1-0-0-1', name: 'Truckdriver', rarity: 'rare', note: 'A 360 with a barspin. It is named for a truck driver turning a giant steering wheel.' },
+  { id: 'bartonohander', combo: '0-0-1-0-1', name: 'Bar-to-no-hander', rarity: 'rare', note: 'Spin the bars, then let go of them altogether. Two tricks at once makes a combo.' },
+  { id: 'flip720', combo: '1-2-0', name: 'Flip 720', rarity: 'rare', note: 'A backflip with two whole turns at the same time. Spinning sideways while flipping is called a corkscrew.' },
+  { id: 'nohander720', combo: '0-2-1', name: '720 no-hander', rarity: 'rare', note: 'Two turns, then both hands off the bars.' },
+  { id: 'flipwhip', combo: '1-0-0-1-0', name: 'Flip whip', rarity: 'legend', note: 'A backflip with a tailwhip. Freestyle motocross riders do it on motorbikes weighing 100 kilograms!' },
+  { id: 'flipspinnohander', combo: '1-1-1', name: 'Flip 360 no-hander', rarity: 'legend', note: 'Flip, turn and let go of the bars, all in one jump.' },
+  { id: 'kitchensink', secret: true, name: 'Kitchen sink', rarity: 'legend', note: 'A flip, a 360, a tailwhip and a barspin in one jump: everything but the kitchen sink!' },
   // map tricks
   { id: 'loghop', map: 'bg-meadow', name: 'Log hop', rarity: 'map', note: 'Hop clean over a fallen log. Mountain bikers on forest trails hop logs all the time.' },
   { id: 'drawbridge', map: 'bg-castle', name: 'Drawbridge launch', rarity: 'map', note: 'Pop off the drawbridge while it is raised up high. Real drawbridges let castles shut out invaders.' },
@@ -130,6 +157,77 @@ export const TRICKS = [
   { id: 'flipgrind', name: 'Flip to grind', rarity: 'grind', note: 'Land a backflip right onto a rail. Very few riders try this one!' },
 ];
 export const TRICK = Object.fromEntries(TRICKS.map((t) => [t.id, t]));
+
+/**
+ * Hints for the trick book's cards not landed yet: a riddle to work out, then (Show me how) the
+ * thumbs that do it. A step is [thumb, what] (thumb L, R or B for both) or plain words.
+ * Secret cards have no hints at all.
+ */
+export const HINTS = {
+  hop: { riddle: 'Sometimes the simplest jump counts.', how: [['L', 'let go'], 'on flat ground'] },
+  nohander: { riddle: 'Two thumbs held together let go of the bars.', how: [['B', 'hold'], 'in the air'] },
+  spin: { riddle: 'Your right thumb likes to go round and round.', how: [['R', 'tap'], 'in the air'] },
+  backflip: { riddle: 'Keep your left thumb down after the jump...', how: [['L', 'hold'], 'in the air'] },
+  wheelie: { riddle: 'Both thumbs down on the ground lift the front wheel.', how: [['B', 'hold'], 'on the ground for 2 seconds'] },
+  superman: { riddle: 'Hold the no-hander long enough and you fly.', how: [['B', 'hold'], 'a long time in the air'] },
+  spinnohander: { riddle: 'Turn, then let go of the bars.', how: [['R', 'tap'], 'then', ['B', 'hold']] },
+  flipnohander: { riddle: 'Upside down with no hands!', how: [['L', 'hold'], 'then add', ['R', 'hold']] },
+  spin720: { riddle: 'Once round is good. Twice is better.', how: [['R', 'tap'], ['R', 'tap'], 'quickly'] },
+  flipspin: { riddle: 'Flip and turn at the same time.', how: [['L', 'hold'], 'and', ['R', 'tap']] },
+  supermanflip: { riddle: 'Flip, then fly on the way down.', how: [['L', 'hold'], 'then add', ['R', 'hold'], 'a long time'] },
+  double: { riddle: 'Don’t let go so soon. Big jumps help.', how: [['L', 'hold'], 'for two whole flips'] },
+  spin1080: { riddle: 'Three turns need a big jump.', how: [['R', 'tap'], ['R', 'tap'], ['R', 'tap']] },
+  triple: { riddle: 'Three flips. Maybe somewhere floaty?', how: [['L', 'hold'], 'for three flips', 'on a huge jump'] },
+  golden: { riddle: 'Watch for a shiny ramp. Better bikes find more.', how: ['Any trick off a golden ramp'] },
+  nosemanual: { riddle: 'The front wheel can carry you too. Only one thumb on the ground...', how: [['R', 'hold'], 'alone on the ground for 2 seconds'] },
+  tailwhip: { riddle: 'Your left thumb can do more than flip. Try it quick!', how: [['L', 'quick tap'], 'in the air'] },
+  barspin: { riddle: 'Two thumbs together, but only for a blink.', how: [['B', 'quick tap'], 'in the air'] },
+  spinsuperman: { riddle: 'Turn first, then fly.', how: [['R', 'tap'], 'then', ['B', 'hold'], 'a long time'] },
+  manualdrop: { riddle: 'Ride the front wheel right off the ramp.', how: [['R', 'hold'], 'on the ground', 'all the way off a ramp'] },
+  doublewhip: { riddle: 'One whip was quick. Can you do two?', how: [['L', 'tap'], ['L', 'tap'], 'in the air'] },
+  doublebar: { riddle: 'Spin the bars, then spin them again.', how: [['B', 'tap'], ['B', 'tap'], 'in the air'] },
+  whip360: { riddle: 'Turn the bike while its tail whips round.', how: [['R', 'tap'], 'then', ['L', 'quick tap']] },
+  truckdriver: { riddle: 'Steer like a truck: turn, then spin the wheel.', how: [['R', 'tap'], 'then', ['B', 'quick tap']] },
+  bartonohander: { riddle: 'Spin the bars, then let go of them.', how: [['B', 'quick tap'], 'then', ['B', 'hold']] },
+  flip720: { riddle: 'Hold one thumb while the other turns you twice.', how: [['L', 'hold'], 'and', ['R', 'tap'], ['R', 'tap']] },
+  nohander720: { riddle: 'Two turns, then no hands.', how: [['R', 'tap'], ['R', 'tap'], 'then', ['B', 'hold']] },
+  flipwhip: { riddle: 'Flip... let go... then whip, quick!', how: [['L', 'hold'], 'past half a flip, let go, then', ['L', 'quick tap']] },
+  flipspinnohander: { riddle: 'Flip, turn and let go, all in one jump.', how: [['L', 'hold'], 'and', ['R', 'tap'], 'then', ['B', 'hold']] },
+  powderbomb: { riddle: 'Soft ground makes flips safer.', how: ['On a powder day:', ['L', 'hold'], 'for a backflip'] },
+  iceskater: { riddle: 'Skaters spin on ice.', how: ['On an icy day:', ['R', 'tap'], 'for a 360'] },
+  slushsplash: { riddle: 'Fly into the slush.', how: ['On a slushy day:', ['B', 'hold'], 'a long time'] },
+  grind: { riddle: 'Pegs love metal rails.', how: ['Good bike: come down onto a rail'] },
+  longgrind: { riddle: 'Start to end, don’t fall off.', how: ['Good bike: land at the very start of a rail'] },
+  flipgrind: { riddle: 'Upside down, then onto the rail.', how: ['Good bike:', ['L', 'hold'], 'for a flip, land on a rail'] },
+  loghop: { riddle: 'Fallen logs are for hopping.', how: [['L', 'let go'], 'just before a log'] },
+  drawbridge: { riddle: 'Wait for the bridge to rise.', how: ['Pop off the drawbridge while it is up high'] },
+  dunesurf: { riddle: 'One dune is not enough.', how: ['A trick on three dunes in a row'] },
+  waverider: { riddle: 'Catch the wave at its biggest.', how: ['Pop off the wave just as it curls white'] },
+  geyser: { riddle: 'Steam pushes you up.', how: ['Fly over a puffing vent and land a trick'] },
+  mudskipper: { riddle: 'Hands up, splash down.', how: [['B', 'hold'], 'and land in a mud puddle'] },
+  gorgejump: { riddle: 'Don’t fall in the canyon!', how: ['A perfect pop off a red rock ramp'] },
+  icecomet: { riddle: 'Go far on the glacier.', how: ['Fly 25 meters off a glacier ramp'] },
+  moonwalk: { riddle: 'Float like an astronaut.', how: ['Stay in the air for 3 seconds'] },
+  rainbowloop: { riddle: 'Too slow and you can’t go round.', how: [['L', 'hold'], 'to pedal hard into the loop'] },
+  starcatcher: { riddle: 'Stars float over the jumps.', how: ['Fly through a star ring and land a trick'] },
+};
+
+/** Cards whose parts a kid has to land first: the end of a ride suggests one of these to try next. */
+const PARTS = {
+  tailwhip: ['spin'], barspin: ['nohander'], nosemanual: ['wheelie'], spin720: ['spin'], superman: ['nohander'],
+  flipspin: ['backflip', 'spin'], spinnohander: ['spin', 'nohander'], flipnohander: ['backflip', 'nohander'],
+  whip360: ['spin', 'tailwhip'], truckdriver: ['spin', 'barspin'], doublewhip: ['tailwhip'], doublebar: ['barspin'],
+  bartonohander: ['barspin', 'nohander'], spinsuperman: ['spin', 'superman'], manualdrop: ['nosemanual'],
+  double: ['backflip'], flip720: ['flipspin', 'spin720'], nohander720: ['spin720', 'nohander'],
+  supermanflip: ['backflip', 'superman'], flipwhip: ['backflip', 'tailwhip'], flipspinnohander: ['flipspin', 'flipnohander'],
+};
+
+/** One card to try next: not landed yet, every part of it landed already (the first in that order). */
+export function tryNext(book = {}) {
+  const id = Object.keys(PARTS).find((c) => !book[c] && PARTS[c].every((p) => book[p]));
+  return id ? TRICK[id] : null;
+}
+
 const BY_COMBO = Object.fromEntries(TRICKS.filter((t) => t.combo).map((t) => [t.combo, t]));
 
 /** The trick of the day (double points): one of the common and uncommon combos, the same for everyone. */
@@ -139,25 +237,37 @@ export function trickOfDay(day) {
   return pool[Math.floor(r() * pool.length)].id;
 }
 
-/** Which combo cards a landing earns: the exact combo if there's a card for it, or each part. */
-export function comboCards(flips, spins, grab) {
-  const exact = BY_COMBO[`${flips}-${spins}-${grab}`];
-  if (exact) return [exact.id];
+/** The combo key of a landing: flips-spins-grab, plus -whips-barspins when it has either. */
+export const comboKey = (flips, spins, grab, whips = 0, bars = 0) => (whips || bars ? `${flips}-${spins}-${grab}-${whips}-${bars}` : `${flips}-${spins}-${grab}`);
+
+/**
+ * Which combo cards a landing earns: the exact combo if there's a card for it, or each part.
+ * A flip, a spin, a whip and a barspin all in one jump is the secret Kitchen sink as well.
+ */
+export function comboCards(flips, spins, grab, whips = 0, bars = 0) {
+  const sink = flips && spins && whips && bars ? ['kitchensink'] : [];
+  const exact = BY_COMBO[comboKey(flips, spins, grab, whips, bars)];
+  if (exact) return [exact.id, ...sink];
   const out = [];
   if (flips) out.push((BY_COMBO[`${Math.min(flips, 3)}-0-0`] || TRICK.backflip).id);
   if (spins) out.push((BY_COMBO[`0-${Math.min(spins, 3)}-0`] || TRICK.spin).id);
+  if (whips) out.push(whips >= 2 ? 'doublewhip' : 'tailwhip');
+  if (bars) out.push(bars >= 2 ? 'doublebar' : 'barspin');
   if (grab) out.push(grab === 2 ? 'superman' : 'nohander');
-  return out;
+  return [...out, ...sink];
 }
 
-/** The name of what was landed, like "Double backflip + 360". */
-export function trickName(flips, spins, grab) {
+/** The name of what was landed, like "Double backflip + 360 + tailwhip". */
+export function trickName(flips, spins, grab, whips = 0, bars = 0) {
   const parts = [];
   if (flips) parts.push(flips === 1 ? 'Backflip' : flips === 2 ? 'Double backflip' : flips === 3 ? 'Triple backflip' : `${flips}x backflip`);
   if (spins) parts.push(String(spins * 360));
+  if (whips) parts.push(whips === 1 ? 'tailwhip' : whips === 2 ? 'double whip' : `${whips}x whip`);
+  if (bars) parts.push(bars === 1 ? 'barspin' : bars === 2 ? 'double barspin' : `${bars}x barspin`);
   if (grab) parts.push(grab === 2 ? 'Superman' : 'no-hander');
   if (!parts.length) return 'Bunny hop';
-  return parts.join(' + ');
+  const name = parts.join(' + ');
+  return name[0].toUpperCase() + name.slice(1);
 }
 
 /**
@@ -328,15 +438,26 @@ export class Rider {
     const s = this.sprite.getContext('2d');
     s.clearRect(0, 0, 36, 36);
     const superman = a && a.grabT > SUPERMAN;
-    s.drawImage(this.bikePic, 5, 20);
+    // a tailwhip: the frame swings round the front wheel (squeezed side on, then mirrored)
+    const whip = a && (a.whipsQueued || 0) > (a.whip || 0) ? (a.whip || 0) % 1 : 0;
+    if (whip) {
+      const sx = Math.cos(whip * Math.PI * 2);
+      s.save(); s.translate(18, 0); s.scale(Math.abs(sx) < 0.2 ? 0.2 * Math.sign(sx || 1) : sx, 1); s.drawImage(this.bikePic, -13, 20); s.restore();
+      s.fillStyle = '#ffffff'; for (const dx of [-14, 13]) s.fillRect(18 + dx, 27 + Math.round(Math.sin(whip * Math.PI * 2) * 2) * Math.sign(dx), 2, 1);
+    } else s.drawImage(this.bikePic, 5, 20);
     if (superman) {
       // stretched out behind the bars, like flying
       s.save(); s.translate(19, 22); s.rotate(-1.25); s.drawImage(this.buddyPic, -12, -21); s.restore();
     } else {
       s.drawImage(this.buddyPic, 3, grab ? 0 : 4);
     }
-    // the bars over the hands
-    if (!grab) { s.fillStyle = INK; s.fillRect(19, 21, 6, 1); }
+    // the bars over the hands (a barspin turns them: narrow side on, with a white flick)
+    const bar = a && (a.barsQueued || 0) > (a.bar || 0) ? (a.bar || 0) % 1 : 0;
+    if (bar) {
+      const w = Math.max(1, Math.round(6 * Math.abs(Math.cos(bar * Math.PI * 2))));
+      s.fillStyle = INK; s.fillRect(22 - Math.floor(w / 2), 21, w, 1);
+      s.fillStyle = '#ffffff'; s.fillRect(bar < 0.5 ? 25 : 18, 18, 1, 3); s.fillRect(bar < 0.5 ? 23 : 18, 17, 3, 1);
+    } else if (!grab) { s.fillStyle = INK; s.fillRect(19, 21, 6, 1); }
   }
 }
 
@@ -490,29 +611,52 @@ export class Bike {
     if (side === 'R') {
       k.rDown = this.t;
       if (!a) return;
-      // the left thumb went down a moment ago: both together is a no-hander, not a flip
-      if (this.t - (k.lDown ?? -9) < TOGETHER && a.flipping) { this.together(k); return; }
+      // the left thumb went down a moment ago: both together, not a flip
+      if (this.t - (k.lDown ?? -9) < TOGETHER && a.flipping && !a.pair) { this.together(k); return; }
       this.spin(k);
       a.spinAt = this.t;
     } else {
       k.lDown = this.t;
       if (!a) return;
-      // the right thumb went down a moment ago: take back its spin, it's a no-hander
-      if (this.t - (a.spinAt ?? -9) < TOGETHER) { this.together(k); return; }
-      if (!a.grabMode) { a.flipping = true; a.flipTo = undefined; }
+      // the right thumb went down a moment ago: take back its spin, both together
+      if (this.t - (a.spinAt ?? -9) < TOGETHER && !a.pair) { this.together(k); return; }
+      if (a.grabMode || a.pair) return;
+      // a left press starts the flip at once; let go quickly and it was a tailwhip instead
+      a.flipFrom = a.flip; a.flipTo0 = a.flipTo; a.whipOk = a.t >= WHIP_IGNORE;
+      a.flipping = true; a.flipTo = undefined;
     }
   }
 
-  /** Both thumbs pressed together in the air: a no-hander (it undoes the flip or spin it began as). */
+  /**
+   * Both thumbs pressed together in the air. What it is waits for the thumbs: both let go
+   * quickly (within PAIR_UP) is a barspin, both still down then is a no-hander (held long, a
+   * Superman), and only the right one let go (the left still held) was a flip and a spin.
+   * Until then the flip or spin it began as is taken back.
+   */
   together(k) {
     const a = k.air;
-    if (a.spinAt !== undefined && this.t - a.spinAt < TOGETHER && a.spinsQueued >= 1) {
-      a.spinsQueued -= 1;
-      a.spin = Math.min(a.spin, a.spinsQueued);
-    }
-    if (a.flipping) { a.flip = Math.max(0, a.flip - k.bike.flip * Math.max(0, this.t - (k.lDown ?? this.t))); a.flipping = false; }
+    const spun = a.spinAt !== undefined && this.t - a.spinAt < TOGETHER && a.spinsQueued >= 1;
+    if (spun) { a.spinsQueued -= 1; a.spin = Math.min(a.spin, a.spinsQueued); }
+    if (a.flipping) { a.flip = a.flipFrom ?? 0; a.flipTo = a.flipTo0; a.flipping = false; }
     a.spinAt = undefined;
-    a.grabMode = true;
+    a.pair = { at: this.t, lAt: k.lDown ?? this.t, firstUp: null };
+  }
+
+  /** A pair of thumbs still being decided (see together): settle it once the time is up. */
+  settlePair(k) {
+    const a = k.air; const p = a?.pair;
+    if (!p || p.grab) return;
+    const age = this.t - p.at;
+    // one thumb let go a while ago, the other is still down: it was not a tap of both
+    if (p.firstUp && this.t - p.firstUp.t > PAIR_GAP) {
+      a.pair = null;
+      a.whipOk = false;
+      if (p.firstUp.side === 'R') { a.flipping = true; a.flipFrom = a.flip; a.flip += k.bike.flip * (this.t - p.lAt); this.spin(k); }
+      else this.spin(k);
+      return;
+    }
+    // both still down: a no-hander, counted from when they went down
+    if (this.L && this.R && age >= PAIR_UP) { p.grab = true; a.grabMode = true; a.grabT = age; a.grabMax = Math.max(a.grabMax, age); }
   }
 
   up(id) {
@@ -520,9 +664,22 @@ export class Bike {
     if (!side) return;
     this.fingers.delete(id);
     const k = this.kid;
+    const a = k.air;
+    if (a?.pair && !a.pair.grab) {
+      const p = a.pair;
+      if (!this.L && !this.R) {
+        // both up: quick enough and close enough together is a tap of both, a barspin
+        a.pair = null;
+        if (this.t - p.at <= PAIR_UP + PAIR_GAP && (!p.firstUp || this.t - p.firstUp.t <= PAIR_GAP)) this.barspin(k);
+        else this.spin(k);
+        return;
+      }
+      if (!p.firstUp && (side === 'L' ? !this.L : !this.R)) p.firstUp = { side, t: this.t };
+      return;
+    }
     if (side === 'L' && !this.L) this.releaseLeft(k);
     // letting go of either thumb ends a no-hander
-    if (k.air && (!this.L || !this.R)) k.air.grabMode = false;
+    if (k.air && (!this.L || !this.R)) { k.air.grabMode = false; if (k.air.pair) k.air.pair = null; }
   }
 
   // one-finger fallbacks (mouse, tests): tap = down + up at once
@@ -582,16 +739,34 @@ export class Bike {
     if (k === this.kid) this.sound = 'bikePop';
   }
 
-  /** The left thumb lets go in the air: past half a flip, the flip finishes by itself. */
+  /**
+   * The left thumb lets go in the air. A quick tap was a tailwhip: the bike tips back to where
+   * it was (a flip still finishing keeps finishing). Otherwise past half a flip the flip
+   * finishes by itself, and short of half it eases back to the last whole flip.
+   */
   endFlip(k) {
     const a = k.air;
     if (a.flipping) {
-      const turns = a.flip / 360;
-      if (turns % 1 >= FLIP_FINISH) a.flipTo = Math.ceil(turns) * 360;
-      // a little past a whole flip: it pulls back to it
-      else if (turns >= 1 && turns % 1 <= FLIP_BACK) a.flipTo = Math.floor(turns) * 360;
+      if (a.whipOk && this.t - (k.lDown ?? -9) < WHIP_TAP) {
+        a.flip = a.flipFrom ?? 0; a.flipTo = a.flipTo0;
+        this.whip(k);
+      } else {
+        const turns = a.flip / 360;
+        a.flipTo = (turns % 1 >= FLIP_FINISH ? Math.ceil(turns) : Math.floor(turns)) * 360;
+      }
     }
     a.flipping = false;
+  }
+
+  whip(k) {
+    k.air.whipsQueued = (k.air.whipsQueued || 0) + 1;
+    if (k === this.kid) this.sound = 'bikeWhoosh';
+  }
+
+  barspin(k) {
+    k.air.barsQueued = (k.air.barsQueued || 0) + 1;
+    k.air.grabT = 0;
+    if (k === this.kid) this.sound = 'bikeWhoosh';
   }
 
   pop(k, grade) {
@@ -636,8 +811,15 @@ export class Bike {
     // a right press just before the lip: the spin starts now
     if (k === this.kid && this.t - (k.rDown ?? -9) < SPIN_EARLY) {
       k.rDown0 = k.rDown; k.rDown = -9;
-      if (this.L && this.R && Math.abs(k.rDown0 - (k.lDown ?? -9)) < TOGETHER) k.air.grabMode = true;
+      if (this.L && this.R && Math.abs(k.rDown0 - (k.lDown ?? -9)) < TOGETHER) k.air.pair = { at: Math.min(k.rDown0, k.lDown), lAt: this.t, firstUp: null };
       else { this.spin(k); k.air.spinAt = this.t; }
+    }
+    // a nose manual ridden off the lip, still on the front wheel
+    if (k === this.kid && k.manualT >= 1 && this.R && !this.L) k.air.manualDrop = true;
+    // the right thumb still resting on the glass can't press to spin: say so, once a ride
+    else if (k === this.kid && this.R && !this.L && !k.air.pair && this.t - (k.rDown ?? this.t) > 0.6 && !this.toldLift) {
+      this.toldLift = true;
+      addPop(this, 'Lift your right thumb to spin!', k.x - this.camX, k.y - this.camY - 30, '#ffc9c9');
     }
     if (k.pending && kk && k.pending.k === kk) this.pop(k, k.pending.grade);
     else if (kk && Math.abs(kk.lip - k.x) < 8 && k === this.kid && this.L) k.air.popOpen = 0.2; // still holding: a late release still pops
@@ -681,6 +863,9 @@ export class Bike {
     const pedal = k.ai ? k.aiPedal : this.L && !this.R;
     k.pedal = pedal;
     const wheelie = !k.ai && this.L && this.R;
+    // the right thumb alone: riding on the front wheel (not right at a ramp, where it's a spin)
+    const nearLip = (() => { const kk = this.nextKicker(k.x); return kk && (kk.lip - k.x) / Math.max(20, k.vx || k.v) < SPIN_EARLY; })();
+    const manual = !k.ai && this.R && !this.L && (!nearLip || k.manualT >= 1);
     // gravity along the slope, pedaling, and a little drag; the fjord's ice never slows you
     let acc = G * this.grav * s * cos * 0.7 + (pedal ? 80 : 0) - k.v * (this.hill.id === 'bg-fjord' ? 0.05 : 0.22);
     if (this.twist.feature === 'dune') acc += pedal && s > 0 ? 60 : !pedal && s < 0 ? 20 : pedal && s < 0 ? -40 : 0; // pump: pedal down, glide up
@@ -709,13 +894,18 @@ export class Bike {
     const dune = lip && lip.kind === 'dune' && k.x - k.vx * dt < lip.lip && k.x >= lip.lip;
     if ((atLip && gy > fall + 1.2) || dune) { this.launch(k, lip); return; }
     k.y = gy;
-    const want = Math.atan(this.slope(k.x)) * DEG + (wheelie ? -20 : 0);
+    const want = Math.atan(this.slope(k.x)) * DEG + (wheelie ? -20 : manual ? 14 : 0);
     k.angle += (want - k.angle) * Math.min(1, dt * 14);
     if (wheelie) {
       k.wheelieT += dt;
       if (Math.floor(k.wheelieT * 2) !== Math.floor((k.wheelieT - dt) * 2) && k.wheelieT > 0.5) { this.points.kid += 10; addPop(this, '+10', k.x - this.camX, k.y - this.camY - 26, '#e9ecef'); }
       if (k.wheelieT >= 2 && !k.wheelieCard) { k.wheelieCard = true; this.earn(k, ['wheelie'], { h: 0, d: 0, grade: 'good' }); }
     } else { k.wheelieT = 0; k.wheelieCard = false; }
+    if (manual) {
+      k.manualT = (k.manualT || 0) + dt;
+      if (Math.floor(k.manualT * 2) !== Math.floor((k.manualT - dt) * 2) && k.manualT > 0.5) { this.points.kid += 10; addPop(this, '+10', k.x - this.camX, k.y - this.camY - 26, '#e9ecef'); }
+      if (k.manualT >= MANUAL_TIME && !k.manualCard) { k.manualCard = true; this.earn(k, ['nosemanual'], { h: 0, d: 0, grade: 'good' }); }
+    } else { k.manualT = 0; k.manualCard = false; }
     // the ramp ring sound rises as the lip comes
     if (k === this.kid) {
       const kk = this.nextKicker(k.x);
@@ -752,6 +942,10 @@ export class Bike {
         a.flip = a.flipTo > a.flip ? Math.min(a.flipTo, a.flip + step) : Math.max(a.flipTo, a.flip - step);
       }
     }
+    if (k === this.kid) this.settlePair(k);
+    // tailwhips and barspins go round on their own, alongside a flip or a spin
+    if ((a.whipsQueued || 0) > (a.whip || 0)) a.whip = Math.min(a.whipsQueued, (a.whip || 0) + dt / MOVE_TIME);
+    if ((a.barsQueued || 0) > (a.bar || 0)) a.bar = Math.min(a.barsQueued, (a.bar || 0) + dt / MOVE_TIME);
     if (a.spinsQueued > 0 || a.spin % 1 > 0) {
       a.spin += dt / SPIN_TIME;
       if (a.spin >= Math.floor(a.spin) && a.spinsQueued <= Math.floor(a.spin)) { if (a.spin % 1 < dt / SPIN_TIME * 1.01) a.spin = Math.floor(a.spin); }
@@ -790,8 +984,11 @@ export class Bike {
     const spins = Math.floor(a.spinsQueued);
     const spinLeft = a.spinsQueued - a.spin; // a spin still going: it finishes, a grade lower
     const grab = a.grabMax >= SUPERMAN ? 2 : a.grabMax >= GRAB_MIN ? 1 : 0;
+    // a whip or barspin at least half way round counts (still going: a grade lower)
+    const whips = Math.floor((a.whip || 0) + 0.5); const bars = Math.floor((a.bar || 0) + 0.5);
+    const moveLeft = Math.max((a.whipsQueued || 0) - (a.whip || 0), (a.barsQueued || 0) - (a.bar || 0));
     let grade = landGrade(fold(k.angle - gAng));
-    if (spinLeft > 0.25 && grade !== 'crash') grade = grade === 'perfect' ? 'good' : 'sketchy';
+    if ((spinLeft > 0.25 || moveLeft > 0.05) && grade !== 'crash') grade = grade === 'perfect' ? 'good' : 'sketchy';
     if (a.grabT > 0.05 && grade !== 'crash') grade = grade === 'perfect' ? 'good' : 'sketchy'; // still letting go of the bars
     // soft ground: sketchy counts as good; sticky (slushy) ground: a wider perfect
     if (this.snow === 'powder' && grade === 'sketchy') grade = 'good';
@@ -823,9 +1020,10 @@ export class Bike {
     if (h > this.bestAir.h) this.bestAir.h = h;
     if (d > this.bestAir.d) this.bestAir.d = d;
     // which cards: the combo, plus whatever this map, today's snow, a golden ramp or a rail add
-    const ids = a.offRail ? [] : comboCards(flips, spins, grab);
+    const ids = a.offRail ? [] : comboCards(flips, spins, grab, whips, bars);
     const kk = a.k;
-    const trick = flips || spins || grab;
+    const trick = flips || spins || grab || whips || bars;
+    if (a.manualDrop) ids.push('manualdrop');
     if (kk?.kind === 'gold') ids.push('golden');
     if (a.overLog && !trick) ids.push('loghop');
     if (a.overLog && this.map === 'bg-meadow' && !ids.includes('loghop')) ids.push('loghop');
@@ -850,7 +1048,7 @@ export class Bike {
     if (!ids.length) base = 20;
     const pts = Math.round((base + h * 10) * LAND_X[grade] * mult);
     this.points.kid += pts;
-    const name = trickName(flips, spins, grab);
+    const name = trickName(flips, spins, grab, whips, bars);
     const color = grade === 'perfect' ? '#b2f2bb' : grade === 'good' ? '#ffe066' : '#ffc078';
     // what was landed, big in the middle under the clock
     this.called = { name: `${a.offRail ? 'Off the rail' : name}${ids.includes(this.trickDay) ? ' (trick of the day!)' : ''}`, line: `${grade === 'perfect' ? 'Stomped it!' : grade === 'good' ? 'Nice!' : 'Sketchy...'} +${pts}`, color, at: this.t };
@@ -976,6 +1174,7 @@ export class Bike {
 
   finish() {
     this.phase = 'over'; this.overAt = this.t;
+    this.next = undefined;
     this.newBest = this.score > this.best;
     if (this.newBest) this.best = this.score;
   }
@@ -1291,6 +1490,9 @@ export class Bike {
       ctx.restore();
     });
     if (cards.length > perRow) text(`+${cards.length - perRow} more in your trick book`, W / 2, by + bh - u * 3, u * 1.2, '#e9ecef');
+    // a riddle for a card whose parts the kid already has (the trick book shows how)
+    const next = this.next === undefined ? (this.next = tryNext(this.book)) : this.next;
+    if (next && HINTS[next.id]) text(`Try next: ${HINTS[next.id].riddle}`, W / 2, by + u * 20.4, u * 1.3, '#ffe066');
     if (this.t - this.overAt > 1.2) text('Tap to ride again', W / 2, by + bh - u * 1.3, u * 1.4, '#ffffff');
   }
 }
@@ -1307,7 +1509,7 @@ export function drawCard(ctx, trick, x, y, w, h, S, info = {}) {
   const g = ctx.createLinearGradient(0, py, 0, py + ph);
   g.addColorStop(0, sky[0]); g.addColorStop(1, sky[1]);
   ctx.fillStyle = g; ctx.fillRect(px, py, pw, ph);
-  const pic = trickPic(trick, info.sprite);
+  const pic = info.locked ? silhouette(trickPic(trick, info.sprite)) : trickPic(trick, info.sprite);
   ctx.imageSmoothingEnabled = false;
   const ps = Math.max(1, Math.min(pw / pic.width, ph / pic.height));
   ctx.drawImage(pic, px + pw / 2 - (pic.width * ps) / 2, py + ph - pic.height * ps, pic.width * ps, pic.height * ps);
@@ -1324,10 +1526,20 @@ export function drawCard(ctx, trick, x, y, w, h, S, info = {}) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = `${Math.round(S * 4.2)}px "Jersey 10", monospace`;
   ctx.fillStyle = INK;
-  ctx.fillText(trick.name, x + w / 2, y + h - S * 11, w - S * 2);
+  ctx.fillText(info.locked ? '???' : trick.name, x + w / 2, y + h - S * 11, w - S * 2);
   ctx.font = `${Math.round(S * 3.4)}px "Jersey 10", monospace`;
   ctx.fillStyle = '#ffffff';
   ctx.fillText(info.first ? `NEW! ${rar.name}` : info.h ? `Record ${info.h.toFixed(1)} m` : rar.name, x + w / 2, y + h - S * 4, w - S * 2);
+}
+
+/** A card picture for a trick not landed yet: the rider and the ground as one dark shape. */
+function silhouette(pic) {
+  const c = canvas(pic.width, pic.height);
+  const x = c.getContext('2d');
+  x.drawImage(pic, 0, 0);
+  x.globalCompositeOperation = 'source-in';
+  x.fillStyle = '#1b1d2e'; x.fillRect(0, 0, c.width, c.height);
+  return c;
 }
 
 /** Pixel art of a trick, 40 x 30: the rider (the kid's own, or a plain bike) caught mid-trick, with ghosts, swooshes and sparkles. */
@@ -1337,7 +1549,7 @@ export function trickPic(trick, sprite) {
   const x = c.getContext('2d');
   x.imageSmoothingEnabled = false;
   const rider = sprite || (() => { const s = canvas(36, 36); s.getContext('2d').drawImage(bikePic(trick.rarity === 'legend' ? 3 : trick.rarity === 'rare' ? 2 : 1), 5, 20); return s; })();
-  const [flips, spins, grab] = (trick.combo || '0-0-0').split('-').map(Number);
+  const [flips, spins, grab, whips = 0, bars = 0] = (trick.combo || (trick.id === 'kitchensink' ? '1-1-0-1-1' : '0-0-0')).split('-').map(Number);
   // the map's ground along the bottom
   const hill = trick.map ? hillFor(trick.map) : null;
   const gcol = hill ? hill.pal.ground : ['#69db7c', '#40a046', '#2b7a30'];
@@ -1352,9 +1564,20 @@ export function trickPic(trick, sprite) {
   } else if (spins) {
     put(9, 22, 0, 1, 0.35); put(20, 21, 0, 0.5, 0.6); put(31, 22, 0, -1, 1);
     x.fillStyle = '#ffffff'; for (let i = 0; i < 12; i += 1) x.fillRect(14 + i, Math.round(6 + Math.sin(i / 3.5) * 2), 1, 1); x.fillRect(26, 5, 1, 3);
+  } else if (whips) {
+    // the frame whipping round: a faint mirrored ghost behind, and a curl of wind under the wheels
+    put(18, 21, 0, -1, 0.35); put(22, 21, 0, 1, 1);
+    x.fillStyle = '#ffffff'; for (let i = 0; i < 10; i += 1) x.fillRect(Math.round(20 + Math.cos(i * 0.6) * 12), Math.round(24 + Math.sin(i * 0.6) * 2), 1, 1);
   } else {
-    put(20, 22, trick.id === 'wheelie' ? -0.4 : 0, 1, 1);
+    const nose = trick.id === 'nosemanual' || trick.id === 'manualdrop';
+    put(20, 22, trick.id === 'wheelie' ? -0.4 : nose ? 0.4 : 0, 1, 1);
+    if (trick.id === 'manualdrop') { x.fillStyle = '#8b5a2b'; x.fillRect(0, H - 9, 12, 5); }
   }
+  if (bars) {
+    // a little white whirl over the bars
+    x.fillStyle = '#ffffff'; for (let i = 0; i < 8; i += 1) x.fillRect(Math.round(27 + Math.cos(i * 0.8) * 4), Math.round(9 + Math.sin(i * 0.8) * 2), 1, 1);
+  }
+  if (trick.id === 'kitchensink') { x.fillStyle = '#ffd43b'; for (const [sx, sy] of [[4, 4], [36, 3], [5, 18], [35, 16]]) { x.fillRect(sx - 1, sy, 3, 1); x.fillRect(sx, sy - 1, 1, 3); } }
   if (grab) { x.fillStyle = '#ffe066'; for (const [sx, sy] of [[8, 4], [32, 6]]) { x.fillRect(sx - 2, sy, 5, 1); x.fillRect(sx, sy - 2, 1, 5); } }
   // the special bits
   const f = (col, a, b, w, h) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
