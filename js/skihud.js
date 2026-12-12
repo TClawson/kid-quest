@@ -330,6 +330,7 @@ export function drawHud(ctx, race, view, S) {
       [`Today: ${words.name}`, 1.6, '#ffffff', snowIcon(words.kind)],
       [sl.course.twist, 1.3, '#e9ecef'], ...(sl.full ? [] : [['Stay on the snow!', 1.3, '#e9ecef']]),
       ...(narrow ? [['Slide to steer. Hold still to tuck.', 1.3, '#e9ecef'], ['Lift your finger to slow down.', 1.3, '#e9ecef']] : [['Slide your finger to steer. Hold still to tuck. Lift it to slow down.', 1.3, '#e9ecef']]),
+      [narrow ? 'In the air: flick to spin or flip!' : 'In the air: flick sideways to spin, flick up to backflip!', 1.3, '#ffe066'],
       [`Shortcuts found: ${n.found} of ${n.total}${best ? `   Best ${best.toFixed(1)} s` : ''}`, 1.3, '#b2f2bb'],
     ];
     if (race.rare) lines.push(['Something rare is hiding on the hill today...', 1.3, '#ffd43b']);
@@ -348,6 +349,7 @@ export function drawHud(ctx, race, view, S) {
     // the chase's lines, with the rule's true numbers: they add up to the time on the card
     const C = race.chase; const R = race.rule; const secs = (v) => String(Math.round(v * 10) / 10);
     if (C) lines.push([C.hits ? `${C.c.name} bonk: +${secs(R.hit)} s${C.escaped ? `, got away -${secs(R.escape)} s` : ''}` : `Outran the ${C.c.name.toLowerCase()}! -${secs(R.escape)} s`, 1.3, C.hits ? '#ffc9c9' : '#b2f2bb']);
+    if (race.tricks) lines.push([`Tricks landed: ${race.tricks}`, 1.3, '#ffe066']);
     if (C && race.chaseSaved() > 0) lines.push([`Chased ${secs(race.chasedT)} s: -${secs(race.chaseSaved())} s`, 1.3, '#b2f2bb']);
     if (!(r.news || []).length && !kid.runs.length) lines.push([`Look for clues at the edge of the ${sl.look.woods}!`, 1.3, '#e9ecef']);
     card(lines);
