@@ -417,3 +417,50 @@ export function keptCanvas(w = 0, h = 0) {
   c.getContext('2d', { willReadFrequently: true });
   return c;
 }
+
+/**
+ * Watch a canvas on the screen that is painted once (the village's land) and paint it again if it
+ * comes up blank. 2026-12-13 the home map's land went blank on Esther's phone for the fourth time
+ * while everything drawn each frame stayed: Chrome on Android can drop a big GPU canvas's pixels
+ * (all at once, under memory pressure from the whole phone, not from this app's pictures) without
+ * telling the page, or tell it only with a contextrestored that comes when nobody repaints. So:
+ * a few pixels that were painted are noted, and every few seconds (and whenever the app comes back
+ * to the front) they are read again; all gone means the canvas was wiped, and paint() puts it back.
+ * Reading a pixel is cheap on a canvas kept in memory (getContext('2d', { willReadFrequently: true })).
+ * Returns { note(), check(), stop() }: note() after painting, check() to look now.
+ */
+export function watchPainted(canvases, paint, { every = 2000, alive = () => true } = {}) {
+  const spots = new Map();
+  const at = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]];
+  const px = (c, x, y) => { try { return c.getContext('2d').getImageData(x, y, 1, 1).data[3]; } catch { return -1; } };
+  const note = () => {
+    for (const c of canvases()) {
+      if (!c?.width || !c.height) continue;
+      spots.set(c, at.map(([fx, fy]) => [Math.floor(c.width * fx), Math.floor(c.height * fy)]).filter(([x, y]) => px(c, x, y) > 0));
+    }
+  };
+  const wiped = (c) => { const s = spots.get(c); return Boolean(s?.length) && s.every(([x, y]) => px(c, x, y) === 0); };
+  let timer = null;
+  const stop = () => {
+    clearInterval(timer); timer = null;
+    document.removeEventListener('visibilitychange', onFront);
+    globalThis.removeEventListener?.('pageshow', onFront);
+    globalThis.removeEventListener?.('focus', onFront);
+  };
+  const check = () => {
+    if (!alive()) { stop(); return false; }
+    if (document.visibilityState === 'hidden') return false;
+    const cs = canvases().filter(Boolean);
+    if (cs.some(lostCanvas)) return false; // Chrome is still getting it back: contextrestored, or the next look
+    if (!cs.some(wiped)) return false;
+    paint();
+    note();
+    return true;
+  };
+  function onFront() { if (document.visibilityState !== 'hidden') check(); }
+  timer = setInterval(check, every);
+  document.addEventListener('visibilitychange', onFront);
+  globalThis.addEventListener?.('pageshow', onFront);
+  globalThis.addEventListener?.('focus', onFront);
+  return { note, check, stop };
+}

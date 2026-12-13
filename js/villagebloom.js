@@ -12,6 +12,7 @@
 // The painted layers are cached per (map, today, garden hash), so a redraw doesn't repaint them.
 
 import { nightSprite } from './nightfx.js';
+import { keptCanvas, lostCanvas } from './pixelkit.js';
 import { villageGarden, critterLevel, familyMark } from './familygarden.js';
 import { addDays } from './logic.js';
 
@@ -76,14 +77,14 @@ const layerCache = new Map(); // map|today|hash -> { ground, trees: Map(spot -> 
 function layersFor(mapId, bloom, se) {
   const key = `${mapId}|${bloom.today}|${bloom.hash}|${se.season}${Math.round(se.progress * 20)}`;
   let hit = layerCache.get(key);
-  if (hit) return hit;
+  // a kept layer the phone dropped (pixelkit.js lostCanvas) is painted again
+  if (hit && ![hit.ground, ...hit.trees.map((t) => t.c)].some(lostCanvas)) return hit;
   const spots = bloomSpotsFor(mapId);
   const flowers = bloom.flowers
     .map(([spot, kind, stage, age]) => ({ spot, at: spots.flowers[spot], kind, stage, age }))
     .filter((f) => f.at)
     .sort((a, b) => a.at.y - b.at.y);
-  const ground = document.createElement('canvas');
-  ground.width = 448; ground.height = 700; // the biggest village; only what is drawn matters
+  const ground = keptCanvas(448, 700); // the biggest village; only what is drawn matters
   const ctx = ground.getContext('2d');
   for (const f of flowers) {
     const c = flowerArt(mapId, f.kind, f.stage, bloom.wilt, f.age, f.spot);
@@ -266,7 +267,7 @@ function startCritters(section, L, bloom, spots, cam, night = false) {
  */
 export function mountBloom(section, L, data, ground, se, cam) {
   const bloom = data.bloom;
-  if (!bloom || (!bloom.trees.length && !bloom.flowers.length)) return;
+  if (!bloom || (!bloom.trees.length && !bloom.flowers.length)) return null;
   const layers = layersFor(L.id, bloom, se);
   // flowers go flat on the ground
   // (at night, nightfx.js: the flowers in the night's colors, like the land under them)
@@ -274,14 +275,27 @@ export function mountBloom(section, L, data, ground, se, cam) {
   // trees stand where the buddy and villagers stand: sorted by their feet
   const world = section.querySelector('.village-world');
   const before = section.querySelector('.v-buddy');
+  const trees = [];
   for (const { at, c } of layers.trees) {
     const el = document.createElement('canvas');
     el.className = 'v-tree';
     el.width = c.width; el.height = c.height;
     el.style.cssText = `left:${Math.round(at.x - c.ax)}px;top:${Math.round(at.y - c.ay)}px;z-index:${Math.round(at.y)}`;
     el.setAttribute('aria-hidden', 'true');
-    el.getContext('2d').drawImage(se?.night ? nightSprite(c, L.id) : c, 0, 0);
+    el.getContext('2d', { willReadFrequently: true }).drawImage(se?.night ? nightSprite(c, L.id) : c, 0, 0);
     world.insertBefore(el, before);
+    trees.push({ el });
   }
   startCritters(section, L, bloom, layers.spots, cam, Boolean(se?.night));
+  // painted again after the land was (village.js repaint: Chrome wiped the land or the trees)
+  // (the layers are asked for again: the kept ones are painted afresh if the phone dropped them)
+  return () => {
+    const now = layersFor(L.id, bloom, se);
+    ground.getContext('2d').drawImage(se?.night ? nightSprite(now.ground, L.id) : now.ground, 0, 0);
+    trees.forEach(({ el }, i) => {
+      const c = now.trees[i]?.c;
+      const g = el.getContext('2d'); g.clearRect(0, 0, el.width, el.height);
+      if (c) g.drawImage(se?.night ? nightSprite(c, L.id) : c, 0, 0);
+    });
+  };
 }

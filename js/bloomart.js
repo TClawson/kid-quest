@@ -28,7 +28,7 @@
 // 23-61 tall above their foot (glows and sparkles a little more); flower clumps about 10-22 by
 // 8-17; critters 3-21 px.
 
-import { ramp, mix, h2, vnoise, bayer, Buf, grid, inEll, clamp, line, hexRgb, pixelBuffer } from './pixelkit.js';
+import { ramp, mix, h2, vnoise, bayer, Buf, grid, inEll, clamp, line, hexRgb, pixelBuffer, lostCanvas } from './pixelkit.js';
 
 // ---------- the maps' inks and ground shadows ----------
 
@@ -3263,7 +3263,8 @@ CRITTERS_ART['bg-west'] = {
 // ---------- the API ----------
 
 const cache = new Map();
-const cached = (key, make) => { let c = cache.get(key); if (!c) { c = make(); cache.set(key, c); } return c; };
+// a kept picture the phone dropped (pixelkit.js lostCanvas) is painted again
+const cached = (key, make) => { let c = cache.get(key); if (!c || lostCanvas(c)) { c = make(); cache.set(key, c); } return c; };
 
 /** A tree for a spot, grown to a stage (0 sapling .. 5 grand), wilted 0..3. Anchored at its foot. */
 export function treeArt(mapId, spot, stage, wilt = 0) {

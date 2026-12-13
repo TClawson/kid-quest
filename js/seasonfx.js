@@ -31,7 +31,7 @@
 //   drawParticles(ctx, state)                    draws them (clears the canvas first)
 // Everything comes from fixed seeds: the same day looks the same each time.
 
-import { h2, vnoise, bayer, rng } from './pixelkit.js';
+import { h2, vnoise, bayer, rng, lostCanvas } from './pixelkit.js';
 import { villageLayout } from './villagemaps.js';
 import { PROPS, waterDepth, skyline } from './villageprops.js';
 
@@ -1179,6 +1179,9 @@ function newCanvas(w, h, like) {
   const d = like?.ownerDocument || globalThis.document;
   const c = d ? d.createElement('canvas') : new OffscreenCanvas(w, h);
   c.width = w; c.height = h;
+  // kept in memory, not on the GPU (pixelkit.js keptCanvas): these are kept and drawn again, and
+  // Chrome on the phones drops a GPU canvas's pixels when memory runs short
+  c.getContext('2d', { willReadFrequently: true });
   return c;
 }
 
@@ -1197,7 +1200,7 @@ export function seasonTint(canvas, season, mapId = 'bg-meadow', progress = 0.5, 
   if (!per) { per = new Map(); tintKept.set(canvas, per); }
   const key = `${mapId}|${season}|${b}|${top}`;
   const hit = per.get(key);
-  if (hit) return hit;
+  if (hit && !lostCanvas(hit)) return hit;
   const W = canvas.width; const H = canvas.height;
   const out = newCanvas(W, H, canvas);
   const ctx = out.getContext('2d');
@@ -1234,7 +1237,7 @@ export function seasonSprite(canvas, season, progress = 0.5, mapId = 'bg-meadow'
     per = spriteKept.get(canvas);
     if (!per) { per = new Map(); spriteKept.set(canvas, per); }
     const hit = per.get(key);
-    if (hit) return hit;
+    if (hit && !lostCanvas(hit)) return hit;
   }
   const W = canvas.width; const H = canvas.height;
   const out = newCanvas(W, H, canvas);
