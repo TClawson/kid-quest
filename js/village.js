@@ -19,7 +19,7 @@ import { villageLayout, BEYOND } from './villagemaps.js';
 import { MAP_THEMES } from './maparts.js';
 import { startMapLife } from './maplife.js';
 import { startAmbient } from './ambient.js';
-import { liveSmoke, lostCanvas, keptCanvas } from './pixelkit.js';
+import { liveSmoke, lostCanvas, keptCanvas, watchPainted } from './pixelkit.js';
 import { mountBloom, bloomHint } from './villagebloom.js';
 import { OAK, startOak } from './oakart.js';
 import { WRECK, startWreck } from './wreckart.js';
@@ -947,7 +947,10 @@ function mount(section, handlers) {
   // December's lights and the night (xmasvillage.js): the land at night, and what stands on it
   const dressed = dressLand(L, landCache, { today: data.today, snow: se.season === 'winter' });
   se.night = dressed.night;
-  canvas.getContext('2d').drawImage(dressed.land, 0, 0);
+  // kept in memory, not on the GPU (willReadFrequently, the first getContext decides): Chrome on the
+  // phones and the tablet drops a big GPU canvas's pixels when the phone runs short of memory
+  // (2026-12-13, the fourth time the land went blank); one in memory keeps them
+  canvas.getContext('2d', { willReadFrequently: true }).drawImage(dressed.land, 0, 0);
   // over the top edge (where the view goes past it, to bring the house's name out from under the
   // HUD) the land carries on: the strip painted along with it (land() above), in the night's
   // colors when it is dark
@@ -956,7 +959,8 @@ function mount(section, handlers) {
   fringe.setAttribute('aria-hidden', 'true');
   fringe.width = W; fringe.height = FRINGE;
   fringe.style.cssText = `top:${-FRINGE}px;width:${W}px;height:${FRINGE}px`;
-  if (dressed.beyond) fringe.getContext('2d').drawImage(dressed.beyond, 0, 0);
+  const fringeCtx = fringe.getContext('2d', { willReadFrequently: true }); // kept in memory, like the land
+  if (dressed.beyond) fringeCtx.drawImage(dressed.beyond, 0, 0);
   canvas.after(fringe);
   dressed.mount(section, world, { xmas: handlers.xmas }); // handlers.xmas: Santa and the advent house (advent-ui.js)
   const paintSprite = (el, kind, happy) => {
@@ -974,19 +978,26 @@ function mount(section, handlers) {
   };
   paintFolk();
   // Chrome on the tablet can wipe a canvas on the screen too when memory runs short (it fires
-  // contextrestored, the canvas blank): the land and the villagers are painted only when the village
-  // opens, so they are painted again then, and whenever the app comes back to the front
+  // contextrestored, the canvas blank, or on the phones sometimes nothing at all): the land, the
+  // villagers and the family's flowers are painted only when the village opens, so they are painted
+  // again then, whenever the app comes back to the front, and whenever a look finds the land blank
+  let bloomPaint = null; // the family's flowers on the land and their trees (villagebloom.js), once mounted
   const repaint = () => {
-    if (!section.isConnected) return;
+    if (!section.isConnected || lostCanvas(canvas)) return; // a lost canvas: painted on contextrestored
+    if ([dressed.land, dressed.beyond].some((c) => c && lostCanvas(c))) {
+      // the kept land itself was dropped: paint it afresh (land() above), and its night
+      land(L, data.color || '#e03131', data.areas, se);
+      const fresh = dressLand(L, landCache, { today: data.today, snow: se.season === 'winter' });
+      dressed.land = fresh.land; dressed.beyond = fresh.beyond;
+    }
     const lc = canvas.getContext('2d');
-    if (lostCanvas(dressed.land)) return; // the next redraw paints the land afresh (land() above)
     lc.clearRect(0, 0, canvas.width, canvas.height); lc.drawImage(dressed.land, 0, 0);
-    if (dressed.beyond && !lostCanvas(dressed.beyond)) { const fc = fringe.getContext('2d'); fc.clearRect(0, 0, fringe.width, fringe.height); fc.drawImage(dressed.beyond, 0, 0); }
+    if (dressed.beyond) { fringeCtx.clearRect(0, 0, fringe.width, fringe.height); fringeCtx.drawImage(dressed.beyond, 0, 0); }
     paintFolk();
+    bloomPaint?.();
   };
-  for (const c of [canvas, fringe, ...section.querySelectorAll('.villager .v-sprite')]) c.addEventListener('contextrestored', repaint);
-  const onFront = () => { if (!section.isConnected) document.removeEventListener('visibilitychange', onFront); else if (document.visibilityState === 'visible') repaint(); };
-  document.addEventListener('visibilitychange', onFront);
+  for (const c of [canvas, fringe, ...section.querySelectorAll('.villager .v-sprite')]) c.addEventListener('contextrestored', () => { repaint(); landWatch?.note(); });
+  let landWatch = null; // started once everything is on the land (below, after the flowers)
   // under the sea and on the moon, everyone wears a fishbowl to breathe (over any hat)
   if (BOWL_THEMES.includes(L.id)) {
     const urls = new Map();
@@ -1705,7 +1716,10 @@ function mount(section, handlers) {
   // the land's own small motions: glints on the water, smoke from the chimneys, stars that flare
   startAmbient({ L, land: dressed.land, beyond: dressed.beyond, night: dressed.night, smoke: landCache.smoke, areas: data.areas, season: se, after: fringe, view: () => ({ top: cam.y, bottom: cam.y + vh / S }) });
   // the family's trees and flowers, and the critters they bring
-  mountBloom(section, L, data, canvas, se, { host: view, toMap: (e) => { const r = world.getBoundingClientRect(); return { x: (e.clientX - r.left) / S, y: (e.clientY - r.top) / S }; } });
+  bloomPaint = mountBloom(section, L, data, canvas, se, { host: view, toMap: (e) => { const r = world.getBoundingClientRect(); return { x: (e.clientX - r.left) / S, y: (e.clientY - r.top) / S }; } });
+  // the land is looked at every few seconds and when the app comes back: blank, it is painted again
+  landWatch = watchPainted(() => [canvas, fringe], repaint, { alive: () => section.isConnected });
+  landWatch.note();
   // the season's weather, above everything in the world
   mountWeather(world, { season: se, mapId: L.id, W, H, z: 9500 });
   // what the landmark's show leaves behind (linger.js): on while the kid stays outside today
