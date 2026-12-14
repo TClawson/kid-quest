@@ -162,3 +162,22 @@
   .little *, .little *::before, .little *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
   .v-bakery-sign { animation: none; }
 }
+/* puzzle Level 2: jigsaw pieces carry their own edge (drawn in the canvas), so no square frame */
+.lt-piece.jig, .lt-piece.jig.done { box-shadow: none; image-rendering: pixelated; }
+.lt-piece.jig.picked { box-shadow: none; filter: drop-shadow(0 0 0.6cqw #ffd43b); }
+.lt-piece.done { pointer-events: none; }
+.lt-board .lt-fullghost { position: absolute; inset: 0; opacity: 0; transition: opacity 1s; }
+.lt-board .lt-fullghost.on { opacity: 1; }
+/* the shadow match */
+.lt-shadow { position: absolute; z-index: 2; }
+.lt-shadow img, .lt-critter img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.lt-shadow img { filter: brightness(0); opacity: 0.45; }
+.lt-shadow.filled img { opacity: 0; }
+.lt-piece.lt-critter { box-shadow: none; }
+.lt-piece.lt-critter.picked { box-shadow: none; filter: drop-shadow(0 0 0.8cqw #ffd43b); }
+/* the buddy's hand showing how, and the ribbon on the puzzle door from Level 2 on */
+.lt-hand.lt-demohand { animation: none; transition: left 0.45s ease-in-out, top 0.45s ease-in-out; }
+.lt-ribbon { position: absolute; left: -1.6cqw; bottom: -1.2cqw; width: 5.6cqw; height: 5.6cqw; border-radius: 50%; background: radial-gradient(circle, #ffe066 0 38%, #f08c00 39% 52%, #ffd43b 53%); border: 0.5cqw solid #2a1838; }
+.lt-ribbon::before, .lt-ribbon::after { content: ""; position: absolute; top: 80%; width: 1.8cqw; height: 3.2cqw; background: #e8590c; border: 0.4cqw solid #2a1838; z-index: -1; }
+.lt-ribbon::before { left: 0.6cqw; rotate: 18deg; } .lt-ribbon::after { right: 0.6cqw; rotate: -18deg; }
+.lt-door.levelup { animation: lt-hop 0.45s 4; }

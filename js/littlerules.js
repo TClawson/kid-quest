@@ -215,6 +215,96 @@ export function puzzleSize(done = 0) {
   return done < 3 ? [2, 1] : done < 8 ? [2, 2] : [3, 2];
 }
 
+// ---- puzzle levels (the levels plan, https://claude.ai/artifact/33D26bhrCPBu3cisuQTxce) ----
+// Level 1 is today's square pieces (2, 4, then 6). Level 2 comes in three small steps:
+//   2a  real jigsaw shapes, 6 pieces, the full picture faint underneath
+//   2b  the same, with only a grey outline of the animal underneath
+//   2c  9 pieces (3 x 3), outline underneath
+// kid.little.pstage is where she is ('1' when unset); kid.little.pHold (a parent's) keeps her there.
+// Each puzzle round is recorded with its stage; a "familiar" round (one step easier, never shown
+// as going down) and the shadow-match rounds don't count toward moving up.
+export const PUZZLE_STAGES = ['1', '2a', '2b', '2c'];
+export const STAGE_NAMES = { 1: 'Level 1: square pieces', '2a': 'Level 2a: jigsaw shapes', '2b': 'Level 2b: jigsaw, outline only', '2c': 'Level 2c: 9 jigsaw pieces' };
+export const SHADOW_CHANCE = 1 / 3; // a shadow-match round now and then from Level 2 on
+export const DEMO_ROUNDS = 3; // the buddy's hand shows a new kind of round its first three times
+
+export const puzzleStage = (kid) => (PUZZLE_STAGES.includes(kid?.little?.pstage) ? kid.little.pstage : '1');
+const stageOf = (r) => r.stage || '1';
+// rounds that count toward moving up at a stage: played there, not familiar, not a shadow match
+const counted = (list, stage) => list.filter((r) => stageOf(r) === stage && !r.familiar && !r.shadow);
+
+/** The pieces of a stage: { cols, rows, jigsaw, ghost: 'full' | 'outline' }. Level 1 grows with puzzles done. */
+export function stageLayout(stage, done = 0) {
+  if (stage === '2a') return { cols: 3, rows: 2, jigsaw: true, ghost: 'full' };
+  if (stage === '2b') return { cols: 3, rows: 2, jigsaw: true, ghost: 'outline' };
+  if (stage === '2c') return { cols: 3, rows: 3, jigsaw: true, ghost: 'outline' };
+  const [cols, rows] = puzzleSize(done);
+  return { cols, rows, jigsaw: false, ghost: 'full' };
+}
+
+/**
+ * Whether she's ready for the next stage. Level 1 to 2a: on six pieces, at least 12 rounds at
+ * Level 1 over 3 or more days, and 8 of the last 10 clean. Each step of Level 2: 4 clean rounds.
+ */
+export function readyToMoveUp(kid) {
+  const L = kid?.little || {};
+  const stage = puzzleStage(kid);
+  if (L.pHold || stage === '2c') return false;
+  const list = counted(L.rounds?.puzzle || [], stage);
+  if (stage === '1') {
+    if ((L.puzzles || 0) < 8 || list.length < 12) return false;
+    if (new Set(list.map((r) => r.day)).size < 3) return false;
+    return list.slice(-10).filter((r) => r.ok).length >= 8;
+  }
+  return list.filter((r) => r.ok).length >= 4;
+}
+
+/** After a puzzle round: moves her up a step when she's ready. Returns the new stage, or null. */
+export function advancePuzzle(kid) {
+  if (!readyToMoveUp(kid)) return null;
+  const next = PUZZLE_STAGES[PUZZLE_STAGES.indexOf(puzzleStage(kid)) + 1];
+  kid.little.pstage = next;
+  kid.little.pNew = next; // the hub has a little party, then clears it
+  return next;
+}
+
+/**
+ * The next puzzle round: { stage, familiar, shadow, demo, ...stageLayout }.
+ * round: which round of the visit (0, 1, 2). roll: a random number for the shadow match.
+ * - Familiar (one step easier) when the last round was left in the middle, or the last two at
+ *   this stage weren't clean, and as the last round of a visit while she's new to Level 2
+ *   (her first six rounds there).
+ * - From Level 2 on, about one round in three is a shadow match (once the jigsaw is known).
+ * - demo: the buddy's hand shows how, the first DEMO_ROUNDS jigsaw or shadow rounds.
+ */
+export function nextPuzzle(kid, round = 0, roll = Math.random()) {
+  const L = kid?.little || {};
+  const stage = puzzleStage(kid);
+  const all = L.rounds?.puzzle || [];
+  const plain = (st, extra = {}) => ({ stage: st, familiar: false, shadow: false, demo: false, ...stageLayout(st, L.puzzles || 0), ...extra });
+  if (stage === '1') return plain('1');
+  const easier = PUZZLE_STAGES[PUZZLE_STAGES.indexOf(stage) - 1];
+  const real = all.filter((r) => !r.shadow);
+  const last = real[real.length - 1];
+  const lastTwo = real.slice(-2);
+  const struggling = last && !last.familiar && (last.left || (lastTwo.length === 2 && lastTwo.every((r) => !r.ok && !r.familiar && stageOf(r) === stage)));
+  const newToTwo = all.filter((r) => stageOf(r).startsWith('2') && !r.familiar && !r.shadow).length < 6;
+  if (struggling || (newToTwo && round === 2)) return plain(easier === '1' ? '1' : easier, { familiar: true, ...(easier === '1' ? { ...stageLayout('1', 8) } : {}) });
+  const jigsaws = all.filter((r) => stageOf(r).startsWith('2') && !r.shadow && !r.familiar).length;
+  if (jigsaws >= DEMO_ROUNDS && roll < SHADOW_CHANCE) {
+    return { stage, familiar: false, shadow: true, demo: all.filter((r) => r.shadow).length < DEMO_ROUNDS };
+  }
+  return plain(stage, { demo: jigsaws < DEMO_ROUNDS && stage === '2a' });
+}
+
+/** A parent sets her puzzle stage (up or down), and whether she stays there. */
+export function setPuzzleStage(kid, stage, hold) {
+  const L = kid.little || (kid.little = newLittle(null));
+  if (PUZZLE_STAGES.includes(stage)) L.pstage = stage;
+  if (hold) L.pHold = true; else delete L.pHold;
+  delete L.pNew;
+}
+
 // ---- guest maps ----
 // A parent can pick up to GUEST_MAX maps (Places backgrounds) a little-games kid may visit without
 // owning them (kid.guestMaps). They go on and off like her own maps, but never count as hers: when

@@ -19,7 +19,7 @@ import { mapParty } from './maplife.js';
 import { dailySummaries } from './familygarden.js';
 import { bloomData, gardenLine } from './villagebloom.js';
 import { openLittle } from './little.js';
-import { playsLittle, jarStars, spendStar, earnSticker, newLittle, recordRound, roundStats, guestMaps, isGuestMap, toggleGuestMap, leaveGuestMap, GUEST_MAX } from './littlerules.js';
+import { playsLittle, jarStars, spendStar, earnSticker, newLittle, recordRound, roundStats, nextPuzzle, advancePuzzle, puzzleStage, setPuzzleStage, PUZZLE_STAGES, STAGE_NAMES, guestMaps, isGuestMap, toggleGuestMap, leaveGuestMap, GUEST_MAX } from './littlerules.js';
 import { villageHtml, mountVillages, markRedrawn, cameOut, cameOutOfMusic, cameOutOfGarden, placeVillagers, villagerName, villageGoal } from './village.js';
 import { villageLayout } from './villagemaps.js';
 import { houseHtml, mountHouses, cameIn, houseGoal } from './house.js';
@@ -1897,7 +1897,14 @@ function littleStatsLine(kid) {
   const b = roundStats(kid, 'bakery'); const p = roundStats(kid, 'puzzle');
   if (!b.played && !p.played) return '<small class="muted little-stats">How the little games go will show here once they play.</small>';
   const line = (name, st, kind, good) => (st.played ? `${name} <span class="little-dots">${dots(kind)}</span> ${st.ok} of the last ${st.played} ${good}${st.left ? `, left ${st.left} early` : ''}` : `${name}: not played yet`);
-  return `<small class="muted little-stats">${line('Bakery', b, 'bakery', 'wishes matched')}<br>${line('Puzzles', p, 'puzzle', 'clean')}</small>`;
+  return `<small class="muted little-stats">${line('Bakery', b, 'bakery', 'wishes matched')}<br>${line('Puzzles', p, 'puzzle', 'clean')}</small>${puzzleLevelPicker(kid)}`;
+}
+
+// The puzzle level (she moves up by herself; a parent can move her or keep her at one level).
+function puzzleLevelPicker(kid) {
+  const st = puzzleStage(kid);
+  return `<div class="row wrap little-level"><label>🧩 Puzzles <select data-little-pstage aria-label="Puzzle level">${PUZZLE_STAGES.map((x) => `<option value="${x}" ${x === st ? 'selected' : ''}>${esc(STAGE_NAMES[x])}</option>`).join('')}</select></label>
+    <label class="row"><input type="checkbox" data-little-phold ${kid.little?.pHold ? 'checked' : ''}> Keep at this level</label></div>`;
 }
 
 // For the parent, under the Little games switch: up to GUEST_MAX maps the kid may visit without owning.
@@ -1943,11 +1950,26 @@ function openLittleGames(start) {
       if (kind === 'puzzle') k.little.puzzles = (k.little.puzzles || 0) + 1;
       save();
     },
-    onResult: ({ kind, ok, left, pieces }) => {
+    onResult: ({ kind, ok, left, pieces, stage, familiar, shadow }) => {
       const k = kidById(id);
       if (!k?.little) return;
-      recordRound(k, kind, { day: today(), ok: Boolean(ok), ...(left ? { left: true } : {}), ...(pieces ? { pieces } : {}) });
+      recordRound(k, kind, {
+        day: today(), ok: Boolean(ok), ...(left ? { left: true } : {}), ...(pieces ? { pieces } : {}),
+        ...(stage ? { stage } : {}), ...(familiar ? { familiar: true } : {}), ...(shadow ? { shadow: true } : {}),
+      });
+      if (kind === 'puzzle') advancePuzzle(k);
       save();
+    },
+    // the next puzzle round (its level, a familiar one, a shadow match) and the puzzle level
+    nextPuzzle: (round) => nextPuzzle(kidById(id), round),
+    puzzleStage: () => puzzleStage(kidById(id)),
+    // she just moved up a puzzle level: the hub has a little party (once)
+    takeLevelUp: () => {
+      const k = kidById(id);
+      const up = k?.little?.pNew;
+      if (!up) return null;
+      delete k.little.pNew; save();
+      return up;
     },
     // her siblings' maps: now and then an animal from one of them visits
     visitors: state.kids.filter((k) => k.id !== id).map((k) => kidTheme(k)),
@@ -3941,6 +3963,13 @@ document.addEventListener('change', (e) => {
     const a = state.settings.allowance || defaultAllowance(today());
     // switching back on counts from today, so days earned while it was off stay as they were
     state.settings.allowance = el.checked ? { ...a, on: true, since: a.on ? a.since : today() } : { ...a, on: false };
+    save(); render(); return;
+  }
+  if ('littlePstage' in el.dataset || 'littlePhold' in el.dataset) {
+    const kid = kidById(ui.editKidId);
+    if (!kid?.little) return;
+    const box = el.closest('.little-level');
+    setPuzzleStage(kid, box.querySelector('[data-little-pstage]').value, box.querySelector('[data-little-phold]').checked);
     save(); render(); return;
   }
   if (el.dataset.kidflag) {

@@ -18,7 +18,7 @@
 
 import { critterById } from './critters.js';
 import { critterPic } from './critterart.js';
-import { LITTLE_MAPS, littleMap, voiceOf, roundAnimal, mapOf, cleanPuzzle, puzzleSize, VISIT_ROUNDS, GOLD_CHANCE, JAR_MAX } from './littlerules.js';
+import { LITTLE_MAPS, littleMap, voiceOf, roundAnimal, mapOf, cleanPuzzle, stageLayout, VISIT_ROUNDS, GOLD_CHANCE, JAR_MAX } from './littlerules.js';
 import { keptCanvas } from './pixelkit.js';
 import { paintOutdoor, paintPuzzleScene, paintKitchen, paintGhost, paintBookStrip, littleProps, stickerUrl, haloUrl, glowUrl, paintIcon } from './littleart.js';
 
@@ -272,7 +272,8 @@ export function openLittle(opts) {
   const clearIntervals = () => { intervals.forEach(clearInterval); intervals = []; };
   let cur = 'hub';
   let visit = null;
-  let live = null; // the game of a counted round that's still going (for "left in the middle")
+  let firstHub = true; // the hub shown as it opens
+  let live = null; // a counted round that's still going, { kind, stage, ... } (for "left in the middle")
 
   // the stage fills the screen at 16:10
   const fit = () => {
@@ -327,7 +328,7 @@ export function openLittle(opts) {
     b.setAttribute('aria-label', hold ? 'Hold to go back' : 'Go back');
     const leave = () => {
       SFX.pop();
-      if (live) { opts.onResult?.({ kind: live, ok: false, left: true }); live = null; }
+      if (live) { opts.onResult?.({ ...live, ok: false, left: true }); live = null; }
       if (cur === 'hub') close(); else showHub();
     };
     if (!hold) { b.onclick = leave; return b; }
@@ -413,6 +414,18 @@ export function openLittle(opts) {
     };
     door('8cqw', cookieIcon(), 'Little bakery', 'bakery');
     door('70cqw', puzzleIcon(), 'Animal puzzles', 'puzzle');
+    const pd = $('.lt-door[data-kind="puzzle"]');
+    if ((opts.puzzleStage?.() || '1') !== '1') { const r = document.createElement('div'); r.className = 'lt-ribbon'; pd.appendChild(r); }
+    // (not on the hub that's only passed through on the way into a game)
+    const passing = firstHub && !(opts.newStars > 0) && (opts.start === 'bakery' || opts.start === 'puzzle');
+    firstHub = false;
+    if (!passing && opts.takeLevelUp?.()) {
+      later(() => {
+        confetti(40); SFX.chime(); pd.classList.add('levelup');
+        bud.classList.remove('jump'); void bud.offsetWidth; bud.classList.add('jump');
+        for (let i = 0; i < 6; i += 1) later(() => popUp(A.sparkle, 68 + rnd(22), 50 + rnd(14)), i * 140);
+      }, 500);
+    }
     const bk = document.createElement('button'); bk.className = 'lt-btn lt-bookbtn'; bk.setAttribute('aria-label', 'Sticker book'); bk.innerHTML = BOOK;
     bk.onclick = () => { SFX.pop(); showBook(); }; screen.appendChild(bk);
     screen.appendChild(backBtn(false));
@@ -459,7 +472,7 @@ export function openLittle(opts) {
     }
     screen.appendChild(cust);
     const voice = () => (free ? VOICES.squeak() : call(id));
-    live = free ? null : 'bakery';
+    live = free ? null : { kind: 'bakery' };
     later(() => { cust.classList.remove(`enter-${enter}`); if (['swim', 'float', 'beam'].includes(enter)) cust.classList.add('floaty'); voice(); }, 1600);
     if (enter === 'swim') {
       dress('bub');
@@ -583,13 +596,74 @@ export function openLittle(opts) {
   const nextFor = () => roundAnimal({ little: { stickers: opts.stickers() } }, theme, visitors);
 
   // ---- the puzzles ----
+  // Each round's plan comes from the rules (littlerules.js nextPuzzle): its stage and pieces
+  // (square or jigsaw, the picture or just an outline underneath), a familiar round (one step
+  // easier), a shadow match, and whether the buddy's hand shows how first.
+  const S = 4; // a jigsaw piece is drawn at 4 canvas pixels a picture pixel, so its edge is smooth
+  const KNOB = 0.28; // a knob's room around a piece, as a part of its shorter side
+
+  /** The outline of a jigsaw piece (w x h, at 0,0) with each side's knob: 1 out, -1 in, 0 flat. */
+  function piecePath(x, w, h, m, [top, right, bottom, left]) {
+    const side = (x0, y0, x1, y1, sign) => {
+      const L = Math.hypot(x1 - x0, y1 - y0); const ux = (x1 - x0) / L; const uy = (y1 - y0) / L;
+      const nx = uy; const ny = -ux; const k = sign * m * 0.9;
+      const P = (t, d) => [x0 + ux * L * t + nx * d, y0 + uy * L * t + ny * d];
+      if (!sign) { x.lineTo(x1, y1); return; }
+      x.lineTo(...P(0.38, 0));
+      x.bezierCurveTo(...P(0.42, k * 0.45), ...P(0.3, k), ...P(0.5, k));
+      x.bezierCurveTo(...P(0.7, k), ...P(0.58, k * 0.45), ...P(0.62, 0));
+      x.lineTo(x1, y1);
+    };
+    x.beginPath(); x.moveTo(0, 0);
+    side(0, 0, w, 0, top); side(w, 0, w, h, right); side(w, h, 0, h, bottom); side(0, h, 0, 0, left);
+    x.closePath();
+  }
+
+  /** A puzzle's knobs: for each piece [top, right, bottom, left], neighbours always fitting. */
+  function knobs(cols, rows) {
+    const rnd2 = () => (Math.random() < 0.5 ? 1 : -1);
+    const across = []; const down = []; // across[j][i]: between (i, j) and (i + 1, j); down[j][i]: between (i, j) and (i, j + 1)
+    for (let j = 0; j < rows; j += 1) { across.push([]); down.push([]); for (let i = 0; i < cols; i += 1) { across[j].push(rnd2()); down[j].push(rnd2()); } }
+    return (i, j) => [
+      j > 0 ? -down[j - 1][i] : 0,
+      i < cols - 1 ? across[j][i] : 0,
+      j < rows - 1 ? down[j][i] : 0,
+      i > 0 ? -across[j][i - 1] : 0,
+    ];
+  }
+
+  // where loose pieces wait: a grid right of the board, kept clear of the screen's edges
+  // (an Android edge swipe goes back), each piece shrunk to fit its cell
+  const trayCells = (n, fw, fh, sw, sh) => {
+    const tc = n > 6 ? 3 : 2; const tr = Math.ceil(n / tc);
+    const x0 = sw * 0.6; const w = sw * 0.34; const y0 = sh * 0.16; const h = sh * 0.76;
+    const cw = w / tc; const ch = h / tr;
+    const pk = Math.min(1, (cw * 0.92) / fw, (ch * 0.92) / fh);
+    const spots = [];
+    for (let n2 = 0; n2 < n; n2 += 1) { const c = n2 % tc; const r = Math.floor(n2 / tc); spots.push([x0 + c * cw + (cw - fw * pk) / 2, y0 + r * ch + (ch - fh * pk) / 2]); }
+    return { pk, spots: spots.sort(() => Math.random() - 0.5) };
+  };
+
+  // the buddy's hand shows how: it sits on `el`, then the two glide to (x, y) and `done` runs
+  const demoMove = (el, x, y, fw, fh, done) => {
+    const hand = document.createElement('div'); hand.className = 'lt-hand lt-demohand'; hand.innerHTML = HAND;
+    const at = (hx, hy) => { hand.style.left = `${hx}px`; hand.style.top = `${hy}px`; };
+    later(() => { at(el.offsetLeft + fw * 0.4, el.offsetTop + fh * 0.4); screen.appendChild(hand); SFX.pop(); }, 700);
+    later(() => {
+      el.classList.add('flying'); el.style.setProperty('--s', 1); el.style.left = `${x}px`; el.style.top = `${y}px`;
+      at(x + fw * 0.5, y + fh * 0.5);
+    }, 1500);
+    later(() => { hand.remove(); done(); }, 2050);
+  };
+
   function showPuzzle() {
     reset(); cur = 'puzzle'; jar.hidden = true; dress('puzzle');
     paintOutdoor(sceneCv, theme); screen.appendChild(backBtn()); screen.appendChild(visitBar());
+    const plan = opts.nextPuzzle?.(visit ? visit.done : 0) || { stage: '1', ...stageLayout('1', opts.puzzles?.() || 0) };
+    if (plan.shadow) { showShadows(plan); return; }
     const { id, theme: from } = nextFor(); // a visitor's picture is of its own map
     const gold = Math.random() < GOLD_CHANCE;
-    const level = puzzleSize(opts.puzzles());
-    live = 'puzzle';
+    live = { kind: 'puzzle', stage: plan.stage, ...(plan.familiar ? { familiar: true } : {}) };
     const PW = 120; const PH = 80;
     const pic = mk(PW, PH); const bare = mk(PW, PH);
     for (const c of [pic, bare]) paintPuzzleScene(c, from);
@@ -601,28 +675,40 @@ export function openLittle(opts) {
       const s = Math.max(1, Math.floor(Math.min(PH * 0.78 / a.height, PW * 0.8 / a.width)));
       const ax = Math.round(PW / 2 - a.width * s / 2); const ay = Math.round(PH * 0.9 - a.height * s);
       x.drawImage(a, ax, ay, a.width * s, a.height * s);
+      // the outline levels: the scene with the animal as a grey shape, nothing more
+      const sil = mk(PW, PH); const sx = sil.getContext('2d'); sx.imageSmoothingEnabled = false;
+      sx.drawImage(bare, 0, 0);
+      const shape = mk(PW, PH); const shx = shape.getContext('2d'); shx.imageSmoothingEnabled = false;
+      shx.drawImage(a, ax, ay, a.width * s, a.height * s); shx.globalCompositeOperation = 'source-in'; shx.fillStyle = '#8a8078'; shx.fillRect(0, 0, PW, PH);
+      sx.drawImage(shape, 0, 0);
       if (gold) [x, bare.getContext('2d')].forEach((g) => { g.strokeStyle = '#ffd43b'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, PW - 3, PH - 3); });
-      build({ ax, ay, aw: a.width * s });
+      build({ ax, ay, aw: a.width * s }, sil);
     };
     a.src = animalPic(id).url;
 
-    function build(apos) {
+    function build(apos, sil) {
       const sw = screen.clientWidth; const sh = screen.clientHeight; const bd = 0.6 * sw / 100;
       const bw = sw * 0.5; const bh = bw * PH / PW; const bx = sw * 0.07; const by = (sh - bh) / 2 + sh * 0.04;
-      const [cols, rows] = level; const pw = PW / cols; const ph = PH / rows; const k = bw / PW;
+      const { cols, rows, jigsaw } = plan; const pw = PW / cols; const ph = PH / rows; const k = bw / PW;
+      const m = jigsaw ? Math.min(pw, ph) * KNOB : 0; // room for the knobs, in picture pixels
+      const fw = (pw + 2 * m) * k; const fh = (ph + 2 * m) * k; // a piece's whole size on the board
       const board = document.createElement('div'); board.className = 'lt-board';
       Object.assign(board.style, { left: `${bx}px`, top: `${by}px`, width: `${bw + 2 * bd}px`, height: `${bh + 2 * bd}px` });
       const ghost = mk(PW, PH); ghost.classList.add('ghost');
-      paintGhost(ghost, pic, level[0], level[1]);
+      paintGhost(ghost, plan.ghost === 'outline' ? sil : pic, cols, rows);
       board.appendChild(ghost);
+      // on the outline levels the faint picture waits underneath, to come back if she gets stuck
+      let full = null;
+      if (plan.ghost === 'outline') { full = mk(PW, PH); full.classList.add('ghost', 'lt-fullghost'); paintGhost(full, pic, cols, rows); board.appendChild(full); }
       const slotsEl = document.createElement('div'); slotsEl.className = 'lt-slots';
       slotsEl.style.gridTemplate = `repeat(${rows}, 1fr) / repeat(${cols}, 1fr)`; slotsEl.style.inset = `${bd}px`;
       board.appendChild(slotsEl); screen.appendChild(board);
-      const pieces = []; let done = 0;
+      const pieces = []; let done = 0; let demoing = false;
       // how it went: wrong = a piece put on another piece's spot, helped = placed after its spot glowed
       let wrong = 0; let helped = 0;
-      // loose pieces wait a bit smaller in the tray, two columns, never past the edge
-      const pk = Math.min(1, (sw * 0.16) / (pw * k), (sh * 0.27) / (ph * k));
+      // more help when it's hard: after 2 wrong drops a picked piece's spot glows sooner, after 4 the picture comes back
+      const oops = () => { wrong += 1; if (wrong >= 4 && full) full.classList.add('on'); };
+      const { pk, spots } = trayCells(cols * rows, fw, fh, sw, sh);
       let picked = null; let helpTimer = null;
       const unpick = () => { if (picked) picked.classList.remove('picked'); picked = null; clearTimeout(helpTimer); slotsEl.querySelectorAll('.pulse').forEach((d) => d.classList.remove('pulse')); };
       const home = (c) => { c.classList.add('flying'); c.style.setProperty('--s', pk); c.style.left = `${c.dataset.hx}px`; c.style.top = `${c.dataset.hy}px`; setTimeout(() => c.classList.remove('flying'), 460); };
@@ -630,21 +716,36 @@ export function openLittle(opts) {
         if (!picked) return;
         const c = picked; unpick();
         const cell = slotsEl.children[i].getBoundingClientRect(); const sr = screen.getBoundingClientRect();
-        c.style.setProperty('--s', 1); c.classList.add('flying'); c.style.left = `${cell.left - sr.left}px`; c.style.top = `${cell.top - sr.top}px`;
+        c.style.setProperty('--s', 1); c.classList.add('flying'); c.style.left = `${cell.left - sr.left - m * k}px`; c.style.top = `${cell.top - sr.top - m * k}px`;
         if (Number(c.dataset.idx) === i) { setTimeout(c.snap, 460); return; }
-        wrong += 1;
+        oops();
         // the wrong spot: a little wiggle, then it hops back to the tray to try again
         setTimeout(() => { c.animate([{ rotate: '0deg' }, { rotate: '-8deg' }, { rotate: '8deg' }, { rotate: '0deg' }], 350); SFX.soft(); }, 460);
         setTimeout(() => home(c), 900);
       };
       for (let i = 0; i < cols * rows; i += 1) { const d = document.createElement('div'); d.addEventListener('pointerdown', () => placePicked(i)); slotsEl.appendChild(d); }
+      const edges = jigsaw ? knobs(cols, rows) : null;
       const slots = []; for (let j = 0; j < rows; j += 1) for (let i = 0; i < cols; i += 1) slots.push([i, j]);
-      const spots = slots.map((_, n) => [sw * 0.63 + (n % 2) * sw * 0.18, sh * 0.16 + Math.floor(n / 2) * sh * 0.29]);
-      spots.sort(() => Math.random() - 0.5);
       slots.forEach(([i, j], n) => {
-        const c = mk(Math.round(pw), Math.round(ph)); c.getContext('2d').drawImage(pic, i * pw, j * ph, pw, ph, 0, 0, pw, ph);
-        c.classList.add('lt-piece'); c.style.width = `${pw * k}px`; c.style.height = `${ph * k}px`;
-        const tx = bx + bd + i * pw * k; const ty = by + bd + j * ph * k;
+        let c;
+        if (jigsaw) {
+          // a jigsaw piece: the picture cut along its knobs, with a light rim and a dark edge
+          c = mk(Math.round((pw + 2 * m) * S), Math.round((ph + 2 * m) * S));
+          const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+          x.scale(S, S); x.translate(m, m);
+          x.save(); piecePath(x, pw, ph, m, edges(i, j)); x.clip();
+          x.drawImage(pic, -i * pw, -j * ph, PW, PH);
+          x.restore();
+          piecePath(x, pw, ph, m, edges(i, j));
+          x.lineJoin = 'round'; x.strokeStyle = 'rgba(255, 248, 231, 0.9)'; x.lineWidth = 0.9; x.stroke();
+          x.strokeStyle = INK; x.lineWidth = 0.45; x.stroke();
+          c.classList.add('lt-piece', 'jig');
+        } else {
+          c = mk(Math.round(pw), Math.round(ph)); c.getContext('2d').drawImage(pic, i * pw, j * ph, pw, ph, 0, 0, pw, ph);
+          c.classList.add('lt-piece');
+        }
+        c.style.width = `${fw}px`; c.style.height = `${fh}px`;
+        const tx = bx + bd + (i * pw - m) * k; const ty = by + bd + (j * ph - m) * k;
         c.style.setProperty('--s', pk);
         const [x0, y0] = spots[n];
         Object.assign(c.dataset, { idx: j * cols + i, hx: x0, hy: y0, tx, ty });
@@ -657,7 +758,7 @@ export function openLittle(opts) {
           done += 1; if (done === pieces.length) finish();
         };
         c.addEventListener('pointerdown', (e) => {
-          if (c.classList.contains('done') || c.classList.contains('flying')) return;
+          if (demoing || c.classList.contains('done') || c.classList.contains('flying')) return;
           drag = true; sx = e.clientX; sy = e.clientY; try { c.setPointerCapture(e.pointerId); } catch { /* fine */ } c.classList.add('dragging');
           const sc = parseFloat(c.style.getPropertyValue('--s')) || 1; c.style.setProperty('--s', 1);
           ox = (e.clientX - c.offsetLeft) / sc; oy = (e.clientY - c.offsetTop) / sc;
@@ -671,7 +772,7 @@ export function openLittle(opts) {
             // a tap picks the piece up; then she taps the spot where it goes
             const was = picked === c; unpick();
             c.style.left = `${c.dataset.hx}px`; c.style.top = `${c.dataset.hy}px`; c.style.setProperty('--s', pk);
-            if (!was) { picked = c; c.classList.add('picked'); helpTimer = setTimeout(() => { slotsEl.children[Number(c.dataset.idx)].classList.add('pulse'); c.dataset.helped = '1'; }, 8000); }
+            if (!was) { picked = c; c.classList.add('picked'); helpTimer = setTimeout(() => { slotsEl.children[Number(c.dataset.idx)].classList.add('pulse'); c.dataset.helped = '1'; }, wrong >= 2 ? 4000 : 8000); }
             return;
           }
           unpick();
@@ -679,19 +780,24 @@ export function openLittle(opts) {
           if (Math.hypot(c.offsetLeft - tx, c.offsetTop - ty) < Math.max(pw, ph) * k * 0.6) c.snap();
           else {
             // let go over another piece's spot: that's a wrong drop (anywhere else is just putting it down)
-            const sr = screen.getBoundingClientRect(); const cx = c.offsetLeft + pw * k / 2 + sr.left; const cy = c.offsetTop + ph * k / 2 + sr.top;
+            const sr = screen.getBoundingClientRect(); const cx = c.offsetLeft + fw / 2 + sr.left; const cy = c.offsetTop + fh / 2 + sr.top;
             const over = [...slotsEl.children].findIndex((d) => { const r = d.getBoundingClientRect(); return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom; });
-            if (over >= 0 && over !== Number(c.dataset.idx)) wrong += 1;
+            if (over >= 0 && over !== Number(c.dataset.idx)) oops();
             home(c);
           }
         };
         c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
       });
       hint(() => pieces.find((p) => !p.classList.contains('done')));
+      // the first jigsaws: the buddy's hand puts one piece in to show how
+      if (plan.demo) {
+        demoing = true; const c = pieces[0];
+        demoMove(c, Number(c.dataset.tx), Number(c.dataset.ty), fw * pk, fh * pk, () => { demoing = false; c.snap(); });
+      }
       function finish() {
         hint(null); clearTimeout(helpTimer);
+        opts.onResult?.({ ...live, ok: cleanPuzzle({ pieces: pieces.length, wrong, helped }), pieces: pieces.length });
         live = null;
-        opts.onResult?.({ kind: 'puzzle', ok: cleanPuzzle({ pieces: pieces.length, wrong, helped }), pieces: pieces.length });
         later(() => {
           call(id); confetti(26);
           win('puzzle', id, gold);
@@ -707,6 +813,101 @@ export function openLittle(opts) {
           later(() => { if (cur === 'puzzle') roundDone(); }, 3000);
         }, 250);
       }
+    }
+  }
+
+  // ---- the shadow match: four of the map's animals go into their dark shadows in the scene ----
+  function showShadows(plan) {
+    const { id, theme: from } = nextFor(); // the round's own animal (its sticker) is one of the four
+    const gold = Math.random() < GOLD_CHANCE;
+    const others = littleMap(from).animals.filter((x) => x !== id).sort(() => Math.random() - 0.5).slice(0, 3);
+    const four = [id, ...others].sort(() => Math.random() - 0.5);
+    live = { kind: 'puzzle', stage: plan.stage, shadow: true };
+    const sw = screen.clientWidth; const sh = screen.clientHeight; const bd = 0.6 * sw / 100;
+    const PW = 120; const PH = 80;
+    const bw = sw * 0.5; const bh = bw * PH / PW; const bx = sw * 0.07; const by = (sh - bh) / 2 + sh * 0.04;
+    const board = document.createElement('div'); board.className = 'lt-board';
+    Object.assign(board.style, { left: `${bx}px`, top: `${by}px`, width: `${bw + 2 * bd}px`, height: `${bh + 2 * bd}px` });
+    const scene = mk(PW, PH); paintPuzzleScene(scene, from); board.appendChild(scene); screen.appendChild(board);
+    // every animal and its shadow are the same size, so the shape is what matches
+    const boxW = bw * 0.42; const boxH = bh * 0.42;
+    const holes = four.map((a, n) => {
+      const hx = bx + bd + (n % 2) * bw / 2 + (bw / 2 - boxW) / 2; const hy = by + bd + Math.floor(n / 2) * bh / 2 + (bh / 2 - boxH) / 2;
+      const d = document.createElement('div'); d.className = 'lt-shadow'; d.dataset.idx = n;
+      Object.assign(d.style, { left: `${hx}px`, top: `${hy}px`, width: `${boxW}px`, height: `${boxH}px` });
+      const im = img(animalPic(a).url); im.className = 'lt-pix'; d.appendChild(im); screen.appendChild(d);
+      return { d, x: hx, y: hy };
+    });
+    const { pk, spots } = trayCells(4, boxW, boxH, sw, sh);
+    let wrong = 0; let done = 0; let picked = null; let demoing = false;
+    const animals = [];
+    const home = (c) => { c.classList.add('flying'); c.style.setProperty('--s', pk); c.style.left = `${c.dataset.hx}px`; c.style.top = `${c.dataset.hy}px`; setTimeout(() => c.classList.remove('flying'), 460); };
+    const unpick = () => { if (picked) picked.classList.remove('picked'); picked = null; };
+    const placePicked = (n) => {
+      if (!picked) return;
+      const c = picked; unpick();
+      c.style.setProperty('--s', 1); c.classList.add('flying'); c.style.left = `${holes[n].x}px`; c.style.top = `${holes[n].y}px`;
+      if (Number(c.dataset.idx) === n) { setTimeout(c.snap, 460); return; }
+      wrong += 1;
+      setTimeout(() => { c.animate([{ rotate: '0deg' }, { rotate: '-8deg' }, { rotate: '8deg' }, { rotate: '0deg' }], 350); SFX.soft(); }, 460);
+      setTimeout(() => home(c), 900);
+    };
+    holes.forEach((h, n) => h.d.addEventListener('pointerdown', () => placePicked(n)));
+    four.forEach((a, n) => {
+      const c = document.createElement('div'); c.className = 'lt-piece lt-critter';
+      const im = img(animalPic(a).url); im.className = 'lt-pix'; c.appendChild(im);
+      Object.assign(c.style, { width: `${boxW}px`, height: `${boxH}px` });
+      const [x0, y0] = spots[n];
+      Object.assign(c.dataset, { idx: n, hx: x0, hy: y0 });
+      c.style.setProperty('--s', pk); c.style.left = `${x0}px`; c.style.top = `${y0}px`;
+      screen.appendChild(c); animals.push(c);
+      c.snap = () => {
+        c.classList.remove('flying'); c.classList.add('done'); c.style.left = `${holes[n].x}px`; c.style.top = `${holes[n].y}px`;
+        holes[n].d.classList.add('filled'); SFX.snap(); call(a);
+        done += 1; if (done === 4) finish();
+      };
+      let ox = 0; let oy = 0; let drag = false; let sx = 0; let sy = 0;
+      c.addEventListener('pointerdown', (e) => {
+        if (demoing || c.classList.contains('done') || c.classList.contains('flying')) return;
+        drag = true; sx = e.clientX; sy = e.clientY; try { c.setPointerCapture(e.pointerId); } catch { /* fine */ } c.classList.add('dragging');
+        const sc = parseFloat(c.style.getPropertyValue('--s')) || 1; c.style.setProperty('--s', 1);
+        ox = (e.clientX - c.offsetLeft) / sc; oy = (e.clientY - c.offsetTop) / sc;
+        c.style.left = `${e.clientX - ox}px`; c.style.top = `${e.clientY - oy}px`; SFX.pop();
+      });
+      c.addEventListener('pointermove', (e) => { if (!drag) return; c.style.left = `${e.clientX - ox}px`; c.style.top = `${e.clientY - oy}px`; });
+      const up = (e) => {
+        if (!drag) return;
+        drag = false; c.classList.remove('dragging');
+        if (Math.hypot(e.clientX - sx, e.clientY - sy) < 10) {
+          const was = picked === c; unpick();
+          c.style.left = `${c.dataset.hx}px`; c.style.top = `${c.dataset.hy}px`; c.style.setProperty('--s', pk);
+          if (!was) { picked = c; c.classList.add('picked'); }
+          return;
+        }
+        unpick();
+        const cx = c.offsetLeft + boxW / 2; const cy = c.offsetTop + boxH / 2;
+        const near = holes.findIndex((h) => Math.abs(cx - (h.x + boxW / 2)) < boxW * 0.5 && Math.abs(cy - (h.y + boxH / 2)) < boxH * 0.5);
+        if (near === n) c.snap();
+        else { if (near >= 0 && !holes[near].d.classList.contains('filled')) wrong += 1; home(c); }
+      };
+      c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    });
+    hint(() => animals.find((p) => !p.classList.contains('done')));
+    if (plan.demo) {
+      demoing = true; const c = animals[0]; const h = holes[Number(c.dataset.idx)];
+      demoMove(c, h.x, h.y, boxW * pk, boxH * pk, () => { demoing = false; c.snap(); });
+    }
+    function finish() {
+      hint(null);
+      opts.onResult?.({ ...live, ok: wrong <= 1, pieces: 4 });
+      live = null;
+      later(() => {
+        confetti(26);
+        win('puzzle', id, gold);
+        animals.forEach((c, n) => later(() => c.animate([{ translate: '0 0' }, { translate: '0 -3cqw' }, { translate: '0 0' }], 400), n * 150));
+        later(() => showSticker(id), 1000);
+        later(() => { if (cur === 'puzzle') roundDone(); }, 3000);
+      }, 250);
     }
   }
 
