@@ -1267,6 +1267,193 @@ export const CRITTERS = [
     eats: 'Leaves, buds, fruit and fungi, pulled off with a long blue tongue.',
     wow: 'The okapi has zebra stripes on its legs, but it is really the giraffe\'s closest cousin! Scientists in Europe didn\'t know okapis existed until about 1901.',
   },
+  // ---------- Zoomers (Taylor, 2026-12-14): lightning-quick animals, two a map ----------
+  // One may come in a ride (js/phototrain.js startZoomer): it zips from hiding spot to hiding spot
+  // along a row, far too fast to photograph, and only a treat tossed in the middle of a gap ahead
+  // of it makes it stop, just long enough for one shot. zoom: { stride: game pixels between its
+  // hiding spots, hide: seconds in each, streak: its speed lines' color, speed: its top speed }.
+  {
+    id: 'meadow-ermine', map: 'bg-meadow', name: 'Ermine', rarity: 'zoomer', how: ['zip'], from: 'log',
+    zoom: { stride: 34, hide: 1.0, streak: '#ffffff', speed: 'Bounds about 8 miles an hour, and turns on a dime' },
+    look: { plan: 'small', len: 22, fur: '#a5743f', belly: '#fff8e8', dark: '#212529', tail: 'long', tailTag: 'dark', ears: 'round', bodyH: 0.18, headR: 0.18 },
+    winterLook: { fur: '#e9ecef', belly: '#ffffff' },
+    where: 'Ermines (also called stoats or short-tailed weasels) live in woods, meadows and riverbanks across the northern parts of North America, Europe and Asia.',
+    eats: 'Mice and voles most of all. An ermine is so thin it can chase a mouse right down its tunnel.',
+    wow: 'An ermine turns snow white in winter, all but the black tip of its tail. Its heart beats about 400 times a minute, and it zigzags so fast it is hard to follow with your eyes.',
+  },
+  {
+    id: 'meadow-darner', map: 'bg-meadow', name: 'Green darner', rarity: 'zoomer', how: ['zip'], from: 'reeds',
+    zoom: { stride: 44, hide: 1.2, streak: '#8ce99a', speed: 'Flies up to 35 miles an hour' },
+    look: { plan: 'bug', len: 22, fur: '#40c057', belly: '#d0ebff', dark: '#212529', mark: 'stripes', accent: '#d0ebff', dragon: true },
+    where: 'Green darners are big dragonflies that zoom over ponds, marshes and fields all across North America.',
+    eats: 'Mosquitoes, flies and other flying bugs, caught in the air with its spiny legs held like a basket.',
+    wow: 'A dragonfly can fly forward, backward, sideways and even hover. Its huge eyes see almost all the way around, and green darners fly south in the fall like monarch butterflies.',
+  },
+  {
+    id: 'fjord-pika', map: 'bg-fjord', name: 'Collared pika', rarity: 'zoomer', how: ['zip'], from: 'rock', land: true,
+    zoom: { stride: 30, hide: 1.0, streak: '#e9ecef', speed: 'Darts rock to rock faster than you can blink' },
+    look: { plan: 'small', len: 20, fur: '#a58a6a', belly: '#dee2e6', dark: '#343a40', tail: 'none', ears: 'round', sits: true, headR: 0.26, bodyH: 0.3, mark: 'collar', accent: '#f1f3f5' },
+    where: 'Collared pikas live on rocky mountain slopes in Alaska and northwest Canada, in the cracks between big boulders.',
+    eats: 'Grasses and flowers. All summer it makes little haypiles under the rocks to eat in winter.',
+    wow: 'A pika is a cousin of the rabbit, not a mouse. It never hibernates: it lives all winter under the snow on the hay it saved. It squeaks a loud "eep!" to warn its neighbors.',
+  },
+  {
+    id: 'fjord-porpoise', map: 'bg-fjord', name: 'Dall\'s porpoise', rarity: 'zoomer', how: ['zip'], from: 'water', sea: true,
+    zoom: { stride: 48, hide: 1.3, streak: '#e7f5ff', speed: 'Swims up to 34 miles an hour' },
+    look: { plan: 'swim', swim: 'back', len: 34, fur: '#212529', belly: '#ffffff', accent: '#f8f9fa', fin: 'tall', mark: 'patch', dark: '#111111', spout: false, back: 0.24 },
+    where: 'Dall\'s porpoises live in the cold North Pacific Ocean, from Japan to Alaska to California, often in deep water near coasts.',
+    eats: 'Small fish like herring, and squid, often caught deep down at night.',
+    wow: 'Dall\'s porpoises are some of the fastest small whales. They swim so fast at the surface that they throw up a "rooster tail" of spray, and they love to race alongside boats.',
+  },
+  {
+    id: 'west-collared', map: 'bg-west', name: 'Collared lizard', rarity: 'zoomer', how: ['zip'], from: 'rock',
+    zoom: { stride: 40, hide: 1.1, streak: '#ffd43b', speed: 'Runs about 16 miles an hour, on its back legs!' },
+    look: { plan: 'lizard', len: 34, fur: '#3bc9db', dark: '#212529', face: '#ffd43b', mark: 'spots', accent: '#fff3bf', bodyH: 0.13, tailW: 0.09, collar: true },
+    where: 'Collared lizards live on rocky hills and canyons in the deserts and dry grasslands of the western United States and Mexico.',
+    eats: 'Grasshoppers, crickets, beetles and even smaller lizards.',
+    wow: 'When a collared lizard really runs, it lifts its front legs off the ground and sprints on its back legs, like a tiny dinosaur!',
+  },
+  {
+    id: 'west-kangaroorat', map: 'bg-west', name: 'Merriam\'s kangaroo rat', rarity: 'zoomer', how: ['zip'], from: 'burrow',
+    zoom: { stride: 38, hide: 1.0, streak: '#ffe8cc', speed: 'Jumps up to 9 feet in one hop' },
+    look: { plan: 'hop', len: 18, fur: '#b9814a', belly: '#ffffff', dark: '#5c3d1e', ears: 'round', tail: 'long', tall: 0.36, tailTag: 'dark', snout: 0.5 },
+    where: 'Merriam\'s kangaroo rats live in the sandy deserts of the southwestern United States and Mexico, in burrows under bushes.',
+    eats: 'Seeds, carried home in fur-lined cheek pouches.',
+    wow: 'A kangaroo rat can live its whole life without drinking water: it gets all it needs from its seeds. When a snake strikes, it leaps away and kicks sand in the snake\'s face.',
+  },
+  {
+    id: 'space-shrew', map: 'bg-space', name: 'Rocket shrew', rarity: 'zoomer', how: ['zip'], from: 'rock', cousin: 'Etruscan shrew',
+    zoom: { stride: 32, hide: 1.0, streak: '#74c0fc', speed: 'Its heart beats up to 1,500 times a minute' },
+    look: { plan: 'small', len: 20, fur: '#da77f2', belly: '#e5dbff', dark: '#3b2a6e', tail: 'long', ears: 'round', snout: 1.4, headR: 0.2, bodyH: 0.22, mark: 'glow', accent: '#74c0fc' },
+    where: 'Its real cousin, the Etruscan shrew, lives in warm, dry places around the Mediterranean Sea and across southern Asia.',
+    eats: 'Crickets, spiders and other bugs, all day and all night.',
+    wow: 'The Etruscan shrew is one of the smallest mammals in the world: it weighs less than a dime. It must eat about twice its own weight every day, so it is always in a hurry.',
+    fun: 'On the moon a rocket shrew zooms so fast it leaves little blue sparks behind it.',
+  },
+  {
+    id: 'space-beetle', map: 'bg-space', name: 'Comet beetle', rarity: 'zoomer', how: ['zip'], from: 'rock', cousin: 'Australian tiger beetle',
+    zoom: { stride: 42, hide: 1.2, streak: '#b2f2bb', speed: 'Runs 125 of its own body lengths a second' },
+    look: { plan: 'bug', len: 20, fur: '#12b886', belly: '#087f5b', dark: '#212529', mark: 'spots', accent: '#fff3bf', beetle: true },
+    where: 'Its real cousin, the tiger beetle, lives on sunny sand and salt flats. The fastest one lives in Australia.',
+    eats: 'Other bugs, chased down and grabbed with big curved jaws.',
+    wow: 'A tiger beetle runs so fast that its eyes cannot keep up and everything goes blurry. It has to stop for a moment to look around before it runs again. Stopping is when you get your photo!',
+  },
+  {
+    id: 'castle-kingfisher', map: 'bg-castle', name: 'Common kingfisher', rarity: 'zoomer', how: ['zip'], from: 'reeds',
+    zoom: { stride: 46, hide: 1.2, streak: '#3bc9db', speed: 'Dives into the water at about 25 miles an hour' },
+    look: { plan: 'bird', len: 18, fur: '#1c7ed6', belly: '#ff922b', beak: '#212529', bill: 0.35, mark: 'cap', accent: '#66d9e8', dark: '#1864ab' },
+    where: 'Kingfishers live by slow rivers, streams, ponds and castle moats across Europe and Asia.',
+    eats: 'Small fish, caught with a headfirst dive from a branch over the water.',
+    wow: 'A kingfisher is usually seen as just a flash of electric blue zooming low over the water. Its pointed beak slices into the water with hardly a splash, and Japan\'s fastest bullet train has a nose shaped like it!',
+  },
+  {
+    id: 'castle-hare', map: 'bg-castle', name: 'European brown hare', rarity: 'zoomer', how: ['zip'], from: 'bush',
+    zoom: { stride: 48, hide: 1.3, streak: '#ffe8cc', speed: 'Runs up to 45 miles an hour' },
+    look: { plan: 'hop', len: 22, fur: '#a0673a', belly: '#f1e3c8', dark: '#212529', ears: 'long', tall: 0.32 },
+    where: 'Brown hares live in open fields, meadows and farmland across Europe and western Asia.',
+    eats: 'Grass, herbs and crops in summer; twigs and bark in winter.',
+    wow: 'In spring, brown hares stand up on their back legs and "box" each other with their front paws. A hare zigzags so fast that even a fox can\'t keep up.',
+  },
+  {
+    id: 'sunset-racerunner', map: 'bg-sunset', name: 'Six-lined racerunner', rarity: 'zoomer', how: ['zip'], from: 'reeds',
+    zoom: { stride: 38, hide: 1.0, streak: '#ffec99', speed: 'Runs about 18 miles an hour' },
+    look: { plan: 'lizard', len: 30, fur: '#7a6040', dark: '#1b1430', face: '#94d82d', mark: 'stripes', accent: '#fff3bf', bodyH: 0.1, tailW: 0.07 },
+    where: 'Six-lined racerunners live in sunny, sandy places across the southeastern and central United States, including Florida\'s beach dunes.',
+    eats: 'Grasshoppers, crickets, spiders and other bugs, found by poking its nose into the sand.',
+    wow: 'Racerunners are some of the fastest lizards in the world for their size. They love the hottest part of the day, when other animals are hiding in the shade.',
+  },
+  {
+    id: 'sunset-flyingfish', map: 'bg-sunset', name: 'Atlantic flying fish', rarity: 'zoomer', how: ['zip'], from: 'water', sea: true,
+    zoom: { stride: 50, hide: 1.3, streak: '#c5f6fa', speed: 'Glides up to 40 miles an hour above the waves' },
+    look: { plan: 'fish', len: 22, fur: '#1971c2', belly: '#e7f5ff', dark: '#0b3d6e', accent: '#a5d8ff', depth: 0.22, wings: true },
+    where: 'Flying fish live near the surface of warm oceans all around the world, including the waters off Florida.',
+    eats: 'Plankton, the tiny animals and plants that drift in the sea.',
+    wow: 'A flying fish beats its tail super fast to shoot out of the water, then spreads its big wing-like fins and glides over the waves for as far as a football field to escape hungry fish.',
+  },
+  {
+    id: 'ocean-mantis', map: 'bg-ocean', name: 'Peacock mantis shrimp', rarity: 'zoomer', how: ['zip'], from: 'rock',
+    zoom: { stride: 34, hide: 1.0, streak: '#ffd8a8', speed: 'Punches as fast as a bullet from a slingshot' },
+    look: { plan: 'lizard', len: 26, fur: '#2f9e44', dark: '#1b1430', face: '#e8590c', mark: 'spots', accent: '#ff8787', bodyH: 0.14, tailW: 0.12, mantis: true },
+    where: 'Peacock mantis shrimp live in burrows on coral reefs in the warm Indian and Pacific Oceans.',
+    eats: 'Crabs, snails and clams, smashed open with a punch.',
+    wow: 'A mantis shrimp\'s club-shaped arms punch faster than the blink of an eye, so hard they can crack a snail\'s shell (or an aquarium glass!). Its eyes can see colors that people can\'t even imagine.',
+  },
+  {
+    id: 'ocean-sailfish', map: 'bg-ocean', name: 'Sailfish', rarity: 'zoomer', how: ['zip'], from: 'coral',
+    zoom: { stride: 52, hide: 1.3, streak: '#a5d8ff', speed: 'One of the fastest fish: up to 68 miles an hour in short bursts' },
+    look: { plan: 'fish', len: 34, fur: '#1864ab', belly: '#e7f5ff', dark: '#0b3d6e', accent: '#4dabf7', depth: 0.15, beak: '#1864ab', bill: 0.3, sail: true, mark: 'spots' },
+    where: 'Sailfish live in warm and tropical oceans all over the world, near the surface.',
+    eats: 'Sardines, anchovies, mackerel and squid. Sailfish hunt in teams, herding fish into a tight ball.',
+    wow: 'A sailfish can fold its huge sail flat against its body to go even faster, then raise it to look bigger. It even changes color, flashing stripes when it is excited.',
+  },
+  {
+    id: 'volcano-lavalizard', map: 'bg-volcano', name: 'Lava lizard', rarity: 'zoomer', how: ['zip'], from: 'rock',
+    zoom: { stride: 34, hide: 1.0, streak: '#ffa94d', speed: 'Darts between lava rocks in a flash' },
+    look: { plan: 'lizard', len: 30, fur: '#c9b8a0', dark: '#1b1430', face: '#e03131', mark: 'spots', accent: '#ffd8a8', bodyH: 0.15, tailW: 0.08 },
+    where: 'Lava lizards live only on the Galápagos Islands, on black lava rocks, sandy beaches and cactus scrub.',
+    eats: 'Flies, beetles, ants and spiders, plus the odd flower or leaf.',
+    wow: 'Lava lizards do push-ups! Males bob up and down on their front legs to show off. The girls have bright red throats, and the boys can change color when they are excited.',
+  },
+  {
+    id: 'volcano-mockingbird', map: 'bg-volcano', name: 'Galápagos mockingbird', rarity: 'zoomer', how: ['zip'], from: 'bush',
+    zoom: { stride: 40, hide: 1.1, streak: '#f1f3f5', speed: 'Runs on the ground instead of flying, very fast' },
+    look: { plan: 'bird', len: 20, fur: '#868e96', belly: '#f1f3f5', dark: '#343a40', beak: '#212529', bill: 0.3, mark: 'mask', runs: true },
+    where: 'Galápagos mockingbirds live only on the Galápagos Islands, in dry scrub and along the shore.',
+    eats: 'Bugs, seeds, fruit, eggs, and sometimes drops of water licked from the skin of sea lions!',
+    wow: 'The mockingbirds were one of the clues that helped Charles Darwin think up his ideas about how animals change: each island had its own kind of mockingbird.',
+  },
+  {
+    id: 'rainforest-basilisk', map: 'bg-rainforest', name: 'Green basilisk', rarity: 'zoomer', how: ['zip'], from: 'bush',
+    zoom: { stride: 44, hide: 1.1, streak: '#c0eb75', speed: 'Runs across the water at about 7 miles an hour' },
+    look: { plan: 'lizard', len: 38, fur: '#94d82d', throat: '#ffd43b', extra: 'crest', accent: '#a9e34b', mark: 'spots', dark: '#1b4d1b', face: '#ffd43b', bodyH: 0.12, tailW: 0.08 },
+    where: 'Green basilisks live in rainforests of Central America, always close to rivers and streams.',
+    eats: 'Bugs, spiders, flowers, fruit and small fish.',
+    wow: 'A basilisk can run on top of the water! It slaps its big back feet down so fast that it doesn\'t have time to sink, and runs on two legs right across a stream.',
+  },
+  {
+    id: 'rainforest-agouti', map: 'bg-rainforest', name: 'Central American agouti', rarity: 'zoomer', how: ['zip'], from: 'log',
+    zoom: { stride: 42, hide: 1.2, streak: '#ffe8cc', speed: 'Sprints and leaps up to 6 feet high' },
+    look: { plan: 'quad', len: 26, fur: '#b5651d', belly: '#e0a060', dark: '#3b2a20', legs: 0.3, ears: 'round', tail: 'none', headR: 0.22, snout: 1.1, muzzle: true },
+    where: 'Agoutis live on the floors of rainforests from southern Mexico to Colombia.',
+    eats: 'Fruit, nuts and seeds that fall from the trees.',
+    wow: 'An agouti is one of the few animals that can open the rock-hard Brazil nut with its teeth. It buries extra nuts and forgets some, which grow into new giant trees!',
+  },
+  {
+    id: 'rainbow-cheetah', map: 'bg-rainbow', name: 'Taffy cheetah', rarity: 'zoomer', how: ['zip'], from: 'tree', cousin: 'cheetah',
+    zoom: { stride: 52, hide: 1.3, streak: '#ffc9c9', speed: 'Its real cousin runs up to 70 miles an hour' },
+    look: { plan: 'quad', len: 28, fur: '#ffd43b', belly: '#fff9db', dark: '#e64980', legs: 0.45, tailTag: 'dark', ears: 'round', tail: 'long', mark: 'spots', headR: 0.17, muzzle: true },
+    where: 'Real cheetahs live on the open grasslands of Africa, and a few in Iran.',
+    eats: 'Gazelles and other small antelope, caught after a short, super fast chase.',
+    wow: 'The cheetah is the fastest land animal. It can go from standing still to as fast as a car on the highway in about three seconds, but it can only keep it up for a short sprint.',
+    fun: 'Taffy cheetahs have pink jellybean spots, and they leave a sweet stripe of pink in the air when they run.',
+  },
+  {
+    id: 'rainbow-hummingbird', map: 'bg-rainbow', name: 'Sherbet hummingbird', rarity: 'zoomer', how: ['zip'], from: 'tree', cousin: 'Anna\'s hummingbird',
+    zoom: { stride: 40, hide: 1.0, streak: '#eebefa', speed: 'Its wings beat about 50 times a second' },
+    look: { plan: 'bird', len: 14, fur: '#20c997', belly: '#fcc2d7', dark: '#c2255c', beak: '#343a40', bill: 0.5, mark: 'cap', accent: '#f06595' },
+    where: 'Its real cousin, Anna\'s hummingbird, lives along the west coast of North America, in gardens, parks and scrub.',
+    eats: 'Flower nectar and tiny bugs.',
+    wow: 'Hummingbirds can fly backwards and hover in one spot. Diving to show off, an Anna\'s hummingbird goes faster, for its size, than a fighter jet!',
+    fun: 'A sherbet hummingbird sips only from lollipop flowers, and its wings hum a little tune.',
+  },
+  {
+    id: 'galaxy-swift', map: 'bg-galaxy', name: 'Nova swift', rarity: 'zoomer', how: ['zip'], from: 'tree', cousin: 'white-throated needletail',
+    zoom: { stride: 54, hide: 1.2, streak: '#fff3bf', speed: 'Its real cousin flies about 70 miles an hour' },
+    look: { plan: 'bird', len: 18, fur: '#5f3dc4', belly: '#fcc419', dark: '#1a0f40', beak: '#212529', bill: 0.15, mark: 'cap', accent: '#fff3bf' },
+    where: 'Its real cousin, the white-throated needletail, nests in northern Asia and spends the winter in Australia.',
+    eats: 'Flying bugs, caught high in the air.',
+    wow: 'Swifts spend almost their whole lives flying. Some swifts stay in the air for ten months without landing, eating and even sleeping on the wing!',
+    fun: 'A nova swift is said to fly once around a planet before breakfast.',
+  },
+  {
+    id: 'galaxy-ostrich', map: 'bg-galaxy', name: 'Meteor ostrich', rarity: 'zoomer', how: ['zip'], from: 'tree', cousin: 'ostrich',
+    zoom: { stride: 54, hide: 1.3, streak: '#ffc078', speed: 'Its real cousin runs up to 43 miles an hour' },
+    look: { plan: 'wader', len: 28, fur: '#212529', beak: '#ffe3e3', dark: '#1a0f40', bill: 0.2, face: '#fcc419', accent: '#fff3bf', mark: 'cap' },
+    where: 'Real ostriches live on the dry plains and deserts of Africa.',
+    eats: 'Plants, seeds, roots and the odd bug or lizard.',
+    wow: 'The ostrich is the biggest bird and the fastest runner on two legs. One stride can be as long as a car! It can\'t fly, but it can outrun a horse.',
+    fun: 'A meteor ostrich runs so fast its tail feathers glow like a shooting star.',
+  },
 ];
 
 export const RARITIES = {
@@ -1276,6 +1463,8 @@ export const RARITIES = {
   legend: { name: 'Legend', weight: 0.35, points: 100 },
   // secret animals come only by a fixed share of each pick (NIGHT_SHARE / SECRET_SHARE), not by weight
   secret: { name: 'Secret', weight: 0, points: 150 },
+  // zoomers never come by weight: at most one a ride, by its own plan (phototrain.js startZoomer)
+  zoomer: { name: 'Zoomer', weight: 0, points: 200 },
 };
 
 export const critterById = (id) => CRITTERS.find((c) => c.id === id);
@@ -1317,7 +1506,7 @@ export function weatherOf(day, season) {
 
 /** The day's Wanted animal on a map: the same one for the whole family (never the legend). */
 export function wantedOf(day, map, season) {
-  const pool = mapCritters(map).filter((c) => isOut(c, season, day) && c.rarity !== 'legend' && c.rarity !== 'secret' && !c.how.every((h) => h === 'far') && !c.tunnel);
+  const pool = mapCritters(map).filter((c) => isOut(c, season, day) && c.rarity !== 'legend' && c.rarity !== 'secret' && c.rarity !== 'zoomer' && !c.how.every((h) => h === 'far') && !c.tunnel);
   return pool.length ? pool[Math.floor(hash(`${day}|${map}|wanted`) * pool.length)].id : null;
 }
 
@@ -1346,7 +1535,7 @@ export const SECRET_SHARE = 0.00066;
 export const ROUTE_SHARE = 0.015;
 
 export function oddsFor(map, season, weather, { tier = 1, clue = 0, day = null } = {}) {
-  return mapCritters(map).filter((c) => isOut(c, season, day) && !c.tunnel).map((c) => {
+  return mapCritters(map).filter((c) => isOut(c, season, day) && !c.tunnel && c.rarity !== 'zoomer').map((c) => {
     let w = RARITIES[c.rarity].weight;
     if (c.weather?.includes(weather)) w *= 3;
     if ((c.rarity === 'rare' || c.rarity === 'legend') && tier >= 3) w *= 1.75;

@@ -110,6 +110,8 @@ button.fb-fish:hover, button.fb-fish:focus-visible { border-color: var(--px-ink)
 .fb-fish.none.deep { background: #dceaf6; border-style: dashed; }
 .fb-grid.mini .fb-fish.deep::after { content: '🌊'; top: 1px; right: 2px; }
 .fp-deep { padding: 6px 10px; background: #e7f5ff; border: 2px dashed #4dabf7; border-radius: 6px; font-size: 0.9rem; }
+.fp-zoomer { padding: 6px 10px; background: #fff9db; border: 2px solid #fab005; border-radius: 6px; font-size: 0.9rem; }
+.ca-card.zoomer { border-color: #fab005; box-shadow: 0 0 0 2px #ffe066 inset; }
 .fp-december { padding: 6px 10px; background: #fff5f5; border: 2px dashed #ff8787; border-radius: 6px; font-size: 0.9rem; }
 .fp-pretend { padding: 6px 10px; background: #f3f0ff; border: 2px dashed #b197fc; border-radius: 6px; font-size: 0.9rem; }
 .fp-scale { position: relative; margin: 6px 0 4px; padding-top: 16px; }

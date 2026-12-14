@@ -15,7 +15,7 @@ import { spawn } from 'node:child_process';
 const SECONDS = {
   smoke: 6, linger: 460, timer: 231, rewards: 7, buddies: 5, redraw: 10, sports: 17, specials: 11,
   arcticfox: 19, wizard: 35, allowance: 12, turns: 3, layout: 41, listen: 110,
-  play: 184, fishing: 48, phototrain: 179, prints: 11, bike: 34, dig: 33,
+  play: 184, fishing: 48, phototrain: 179, zoomers: 4, prints: 11, bike: 34, dig: 33,
   sledding: 32, football: 33, mapvariants: 5, skirace: 27, saturday: 10,
   treasure: 16, habits: 45, music: 57, songbook: 99, studio: 161, notomatic: 34,
   notolab: 68, compose: 38, testrec: 7, nfc: 7, station: 18, 'station-anywhere': 13, 'reward-reminder': 5,
