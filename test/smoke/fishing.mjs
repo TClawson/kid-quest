@@ -92,6 +92,56 @@ try {
     assert.ok(big.t > 15, `a big fish far out takes more than 15 s to reel in (${big.t.toFixed(1)} s)`);
     assert.equal(big.caught, 1, 'time\'s up does not cut off a big fish being reeled in');
     assert.equal(big.phase, 'over', 'the game ends once it is landed');
+    // reeled in close, a big fish comes up and jumps or dives (Taylor, 2026-12-14): reeling through
+    // a jump often shakes the hook, letting go rarely does; a dive pulls line out
+    const close = await page.evaluate(async () => {
+      const { Fishing } = await import('./js/fishing.js');
+      const fight = (seed, kind = 'pike', size = 1) => {
+        const g = new Fishing({ W: 213, H: 133, map: 'bg-meadow', seed, day: '2026-11-27', kid: { name: 'A', buddy: { species: 'fox', outfit: {} }, gear: { rod: 1 } }, visitor: { name: 'B', buddy: { species: 'bear', outfit: {} }, gear: { rod: 1 } } });
+        g.phase = 'play'; g.step(1 / 30);
+        const f = g.makeFish(kind, 0, 0, 'cruise'); f.size = size; f.pick = Math.min(1, size); g.fish = [f];
+        const L = g.lines.kid; L.state = 'water'; L.x = g.homeX + 90; L.y = g.surface + 30; f.x = L.x; f.y = L.y;
+        g.hook(L, f);
+        return { g, L, f };
+      };
+      const out = { surfaced: 0, events: { jump: 0, dive: 0 }, shook: { reeling: 0, still: 0 }, diveOut: 0, dives: 0, smallEvents: 0 };
+      for (let seed = 1; seed <= 40; seed += 1) {
+        // reel it in close and watch it come up and jump or dive
+        for (const [kind, size] of [['pike', 1], ['bluegill', 0.5]]) {
+          const { g, L } = fight(seed, kind, size);
+          L.x = g.homeX + 30; L.held = false;
+          let saw = null; let up = false;
+          for (let i = 0; i < 30 * 8 && L.state === 'fight' && !saw; i += 1) {
+            g.step(1 / 30); L.tension = 0.3; if (!L.dive) L.x = g.homeX + 30; // the kid keeps it about here
+            if (L.close && L.y <= g.surface + 10) up = true;
+            if (L.jump) saw = 'jump'; else if (L.dive) saw = 'dive';
+          }
+          if (kind === 'pike') { out.surfaced += up ? 1 : 0; if (saw) out.events[saw] += 1; } else if (saw) out.smallEvents += 1;
+        }
+        // a jump, reeled through or let alone
+        for (const how of ['reeling', 'still']) {
+          const { g, L } = fight(seed);
+          L.x = g.homeX + 20; L.y = g.surface + 2; L.close = true; L.evAt = 1e9; L.tension = 0.3;
+          L.jump = { phase: 'warn', at: g.t, held: 0, x: L.x, h: 18 };
+          L.held = how === 'reeling'; L.downAt = g.t - 1;
+          for (let i = 0; i < 40 && L.jump; i += 1) g.step(1 / 30);
+          if (L.state !== 'fight' && L.lostTo === 'jump') out.shook[how] += 1;
+        }
+        // a dive pulls line out, even with the line let alone
+        const { g, L } = fight(seed);
+        L.x = g.homeX + 20; L.y = g.surface + 2; L.close = true; L.evAt = 1e9; L.held = false; L.dive = g.t + 1.5;
+        const x0 = L.x; const y0 = L.y;
+        for (let i = 0; i < 30; i += 1) g.step(1 / 30);
+        out.dives += 1; if (L.x > x0 + 5 && L.y > y0 + 5) out.diveOut += 1;
+      }
+      return out;
+    });
+    assert.ok(close.surfaced >= 35, `a big fish reeled in close comes up to the surface (${close.surfaced}/40)`);
+    assert.ok(close.events.jump >= 8 && close.events.dive >= 8, `and then jumps or dives (${JSON.stringify(close.events)})`);
+    assert.ok(close.smallEvents < close.events.jump + close.events.dive, `little fish jump and dive less (${close.smallEvents})`);
+    assert.ok(close.shook.reeling >= 25, `reeling through a jump often shakes the hook (${close.shook.reeling}/40)`);
+    assert.ok(close.shook.still <= 6, `letting go during a jump rarely does (${close.shook.still}/40)`);
+    assert.equal(close.diveOut, close.dives, 'a dive pulls line out and down');
     // the boat rows (Taylor, 2026-11-27): out to the deep water and back, only with the line in;
     // the deep water's giant swims only out past the drop-off, only with the boat
     const boat = await page.evaluate(async () => {

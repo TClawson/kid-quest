@@ -23,7 +23,9 @@
 // bait works best changes a little every day (the same for everyone that day).
 //
 // Fish on: hold to reel, let go when the line gets too tight or it snaps. Big
-// fish pull harder and make runs. A better rod gives a wider green, a
+// fish pull harder and make runs, and each pull of a big one fills the line at its own rate
+// (pullFactor). Reeled in close, a fish comes up and now and then jumps (reeling through it can
+// shake the hook) or dives (it pulls line out). Measured with test/smoke/fight-sim.mjs. A better rod gives a wider green, a
 // stronger line, twitches that hook more often instead of spooking, and (the
 // kid's rod) more visits from the map's rare fish. Points for each catch: more for rarer and bigger fish.
 //
@@ -89,6 +91,48 @@ export function twitchOutcome(r, size, tier, nerves) {
   const b = Math.min(1 - s - q, BORED);
   return r < s ? 'hook' : r < s + q ? 'spook' : r < s + q + b ? 'bored' : 'watch';
 }
+/**
+ * The fight (Taylor, 2026-12-14: harder to reel in big fish, hardly harder for little ones).
+ * heft: how big a fight a fish puts up, 0 for a bluegill or a little bass, 1 for a big pike or
+ * catfish (and the deep water's giant). Small fish fight as before; the rest grows with heft.
+ */
+export const fightHeft = (pull, size, deep = false) => Math.max(deep ? HEFT_DEEP : 0, clamp((pull * (0.5 + Math.min(1.2, size)) - HEFT_FROM) / HEFT_SPAN, 0, 1));
+export const HEFT_FROM = 0.4;
+export const HEFT_SPAN = 0.9;
+export const HEFT_DEEP = 0.8;
+/**
+ * Every pull is different: each time the kid starts reeling, the line fills at this many times its
+ * usual rate (r 0-1). A heavy fish can pull up to HOT times harder; each better rod takes away
+ * HOT_ROD of that, so a super rod's pulls stay close to steady.
+ */
+export const pullFactor = (r, heft, tier = 1) => 1 - PULL_EASY * heft + r * r * heft * HOT * Math.max(0, 1 - HOT_ROD * (clamp(tier, 1, 3) - 1));
+export const PULL_EASY = 0.35;
+export const HOT = 1.3;
+export const HOT_ROD = 0.35;
+/** Reeled in close (this share of the way, or within CLOSE_NEAR of home), the fish comes up to the surface. */
+export const CLOSE_AT = 0.45;
+export const CLOSE_NEAR = 24;
+/** At the surface it jumps or dives now and then: the chance it does, each time it might (every 1 to 3 s). */
+export const surfaceChance = (heft) => SURFACE_MIN + SURFACE_HEFT * heft;
+export const SURFACE_MIN = 0.12;
+export const SURFACE_HEFT = 0.7;
+/** Of those, this share are jumps; the rest are dives. */
+export const JUMP_SHARE = 0.55;
+/** A jump: a moment's warning at the surface, then it is in the air. Seconds. */
+export const JUMP_WARN = 0.3;
+export const JUMP_AIR = 0.8;
+/**
+ * The chance it shakes the hook in a jump, by how much of the jump the line was being reeled (0-1):
+ * very low with the line left alone, high reeled the whole way. Lighter fish shake it less; each
+ * better rod takes SHAKE_ROD of it away.
+ */
+export const shakeChance = (reeled, heft, tier = 1) => clamp((SHAKE_SLACK + SHAKE_REEL * reeled) * (0.4 + 0.6 * heft) * (1 - SHAKE_ROD * (clamp(tier, 1, 3) - 1)), 0, 1);
+export const SHAKE_SLACK = 0.04;
+export const SHAKE_REEL = 0.85;
+export const SHAKE_ROD = 0.15;
+/** A dive pulls line out for this long (s), longer for heavier fish, hard enough to snap a line being reeled. */
+export const diveTime = (r, heft) => 0.7 + 0.8 * heft + 0.4 * r;
+export const DIVE_PULL = 1.6;
 /** Each better rod (the kid's): the map's rare fish turns up this much more often (+75%, then +150%). */
 export const RODS_RARE = 0.75;
 /**
@@ -121,10 +165,9 @@ export const DEEP_WHEN = [12, 55];
 export const deepChance = (tier = 1) => DEEP_CHANCE + DEEP_ROD * (clamp(tier, 1, 3) - 1);
 /**
  * How a giant swims, bites and fights, over the kind it swims like: much longer, slow, sees bait
- * farther off, and a steady pull with a lot of fight in it. Measured with test/smoke/giant-sim.mjs:
- * a careful kid (lets go 0.3 s after the line passes 0.75) lands about 3 in 5 with a regular rod,
- * 2 in 3 with a good rod and 5 in 6 with a super rod, in about 14 s; a kid who lets go a little
- * sooner lands them all.
+ * farther off, and a steady pull with a lot of fight in it. Since 2026-12-14 it fights like the
+ * heaviest fish (HEFT_DEEP): test/smoke/fight-sim.mjs has a kid who watches how fast the line
+ * fills land about 3 in 5 with a regular rod, 7 in 10 with a good rod and 5 in 6 with a super rod.
  */
 export const DEEP_BASE = { len: [50, 78], speed: 5, reach: 42, pull: 0.45 };
 /** A giant is picky like a middling fish (so it does bite), and has this much more fight in it. */
@@ -1263,6 +1306,8 @@ export class Fishing {
     f.state = 'hooked'; f.dir = -1; f.face = -1; L.fish = f;
     f.x = L.x + f.pw / 2 - 1; f.y = L.y + 1; // nose on the bait
     L.state = 'fight'; L.tension = 0.2; f.stamina = 0.4 + f.size * 1.2 + f.pull * 0.6 + (f.deep ? DEEP_STAMINA : 0); f.runAt = this.t + 1 + this.r() * 2;
+    f.heft = fightHeft(f.pull, f.size, f.deep);
+    L.pf = 1; L.was = false; L.close = false; L.jump = null; L.dive = 0; L.lostTo = null; L.out = Math.max(1, L.x - this.homeX); // how far out it took the bait
     for (const o of this.fish) if (o.line === L && o !== f && o.state === 'interest') { o.state = 'swim'; o.line = null; }
     this.pop('Fish on!', L.x, L.y - 6, '#ffd43b', true);
     if (L === this.lines.kid) { this.sound = 'tag'; this.buzz = [40]; }
@@ -1356,16 +1401,43 @@ export class Fishing {
     this.pop(`Snagged on ${what}!`, L.x, L.y - 6, '#ffa94d', true);
   }
 
-  // Hold to reel: the line gets tighter. Fish make runs; let go before it snaps.
+  // Hold to reel: the line gets tighter. Fish make runs; let go before it snaps. Every pull of a
+  // heavy fish is different (pullFactor), and reeled in close it comes up and jumps or dives.
   stepFight(L, dt, holding) {
     const f = L.fish;
     const S = this.surface;
-    const running = this.t >= f.runAt && this.t < f.runAt + 1.2;
+    const tier = L === this.lines.vis ? this.visTier : this.rodTier;
+    const heft = f.heft ?? 0;
+    // a new pull: how hard this one pulls
+    if (holding && !L.was) L.pf = pullFactor(this.r(), heft, tier);
+    L.was = holding;
+    // close in, it comes up to the surface; runs give way to jumps and dives
+    const near = L.x - this.homeX < CLOSE_AT * L.out || L.x - this.homeX < CLOSE_NEAR * this.zoom;
+    if (near && !L.close) L.evAt = this.t + 0.6 + this.r() * 1.2;
+    L.close = near;
+    if (L.jump) return this.stepJump(L, f, dt, holding, tier, heft);
+    if (L.close && !L.dive && this.t >= L.evAt) {
+      L.evAt = this.t + 1 + this.r() * 2;
+      if (L.y < S + 10 * this.zoom && this.r() < surfaceChance(heft)) {
+        if (this.r() < JUMP_SHARE) { L.jump = { phase: 'warn', at: this.t, held: 0, x: L.x, h: (9 + 9 * heft) * this.zoom }; this.splash(L.x); this.pop('!', L.x, S - 6, '#ffffff'); return; }
+        L.dive = this.t + diveTime(this.r(), heft); this.pop('Dive!', L.x, L.y - 6, '#74c0fc', true); this.splash(L.x);
+      }
+    }
+    const diving = L.dive && this.t < L.dive;
+    if (L.dive && !diving) { L.dive = 0; L.evAt = Math.max(L.evAt, this.t + 1); }
+    const running = !L.close && this.t >= f.runAt && this.t < f.runAt + 1.2;
     if (this.t > f.runAt + 1.2) f.runAt = this.t + 1.5 + this.r() * 3;
     const pull = f.pull * (0.5 + Math.min(1.2, f.size)) * (running ? 1.8 : 1) * Math.min(1, 0.4 + f.stamina);
-    if (holding) {
-      const strong = 1 - 0.12 * ((L === this.lines.vis ? this.visTier : this.rodTier) - 1);
-      L.tension += (pull * 0.9 * strong - 0.15) * dt;
+    const strong = 1 - 0.12 * (tier - 1);
+    if (diving) {
+      // it pulls line out and down; reeling against it fills the line fast
+      if (holding) L.tension += (DIVE_PULL * (0.5 + heft) * L.pf * strong - 0.15) * dt;
+      else L.tension -= 0.3 * dt;
+      const sp = (holding ? 6 : 12 + 10 * heft) * this.zoom * dt;
+      L.x = Math.min(L.x + sp, this.camX + this.fieldW - 6); L.y = Math.min(this.bottomAt(L.x) - 2, L.y + sp * 0.9);
+      f.stamina = Math.max(0, f.stamina - dt * 0.1);
+    } else if (holding) {
+      L.tension += (pull * 0.9 * strong * L.pf - 0.15) * dt;
       const sp = Math.max(4, 22 - pull * 14) * this.zoom * dt;
       const tx = this.homeX + 3; const ty = S + 1;
       const dx = tx - L.x; const dy = ty - L.y; const d = Math.hypot(dx, dy);
@@ -1375,18 +1447,46 @@ export class Fishing {
       f.stamina = Math.max(0, f.stamina - dt * (0.25 + L.tension * 0.3));
     } else {
       L.tension -= 0.6 * dt;
-      // the fish swims off with it
-      L.x = Math.min(Math.max(L.x, this.camX + this.fieldW - 6), L.x + pull * 10 * this.zoom * dt); L.y = Math.min(this.bottomAt(L.x) - 2, L.y + pull * 3 * this.zoom * dt);
+      // the fish swims off with it (close in, it stays up at the surface)
+      L.x = Math.min(Math.max(L.x, this.camX + this.fieldW - 6), L.x + pull * 10 * this.zoom * dt);
+      if (!L.close) L.y = Math.min(this.bottomAt(L.x) - 2, L.y + pull * 3 * this.zoom * dt);
       f.stamina = Math.max(0, f.stamina - dt * 0.05);
     }
+    if (L.close && !diving) L.y = Math.max(S + 2, L.y - 8 * this.zoom * dt);
     L.tension = clamp(L.tension, 0, 1.05);
     // left alone, it swims off to the far side and slips the hook
     L.slack = !holding && L.x >= this.camX + this.fieldW - 8 ? (L.slack || 0) + dt : 0;
-    if (L.slack > 2) { this.pop('It got away!', L.x - 10, L.y - 6, '#ff8787', true); this.spook(f); L.state = 'idle'; L.fish = null; return; }
+    if (L.slack > 2) return this.lose(L, f, 'away', 'It got away!');
     // the hook is in its mouth: nose on the bait, body trailing away from the shore
     f.x = L.x + f.pw / 2 - 1; f.y = L.y + 1; f.dir = -1; f.face = -1;
-    if (L.tension >= 1) { this.pop('Snap! It got away', L.x, L.y - 6, '#ff8787', true); this.spook(f); L.state = 'idle'; L.fish = null; return; }
+    if (L.tension >= 1) return this.lose(L, f, 'snap', 'Snap! It got away');
     if (L.x <= this.homeX + 6 && L.y <= S + 4) this.land(L, f);
+  }
+
+  /** A jump: a moment at the surface, then up in the air and back in. Reeling while it's up there can shake the hook loose. */
+  stepJump(L, f, dt, holding, tier, heft) {
+    const J = L.jump; const S = this.surface;
+    L.tension = Math.max(0, L.tension - 0.5 * dt);
+    if (J.phase === 'warn') {
+      L.y = S + 2 + (Math.floor(this.t * 16) % 2); // it thrashes at the surface
+      if (this.t - J.at >= JUMP_WARN) { J.phase = 'air'; J.at = this.t; this.pop('Jump!', L.x, S - 14, '#ffd43b', true); if (L === this.lines.kid) this.buzz = [30]; }
+    } else {
+      const k = Math.min(1, (this.t - J.at) / JUMP_AIR);
+      if (holding) J.held += dt;
+      L.x = J.x + 6 * this.zoom * k; L.y = S + 2 - Math.sin(Math.PI * k) * J.h;
+      f.tilt = 0.8 * Math.cos(Math.PI * k);
+      if (k >= 1) {
+        f.tilt = 0; L.jump = null; L.y = S + 2; this.splash(L.x);
+        if (this.r() < shakeChance(Math.min(1, J.held / JUMP_AIR), heft, tier)) return this.lose(L, f, 'jump', 'It shook the hook!');
+      }
+    }
+    f.x = L.x + f.pw / 2 - 1; f.y = L.y + 1; f.dir = -1; f.face = -1;
+  }
+
+  /** The fish is off: the line snapped, it swam off, or it shook the hook in a jump. */
+  lose(L, f, why, msg) {
+    this.pop(msg, why === 'away' ? L.x - 10 : L.x, L.y - 6, '#ff8787', true);
+    f.tilt = 0; this.spook(f); L.state = 'idle'; L.fish = null; L.jump = null; L.dive = 0; L.lostTo = why;
   }
 
   land(L, f) {
@@ -1418,7 +1518,7 @@ export class Fishing {
       if (this.r() < dt * 0.4) this.twitch(L);
     }
     if (L.state === 'snag') holding = true;
-    if (L.state === 'fight') holding = L.tension < 0.75;
+    if (L.state === 'fight') holding = L.tension < 0.75 && !(L.jump && L.jump.phase === 'air');
     this.stepLine(L, dt, holding);
     if (L.state === 'idle' && this.ai.wasOut) this.ai.next = this.t + 3 + this.r() * 4;
     this.ai.wasOut = L.state !== 'idle';
@@ -1573,16 +1673,21 @@ export class Fishing {
     ctx.setTransform(Z, 0, 0, Z, -cam + shake, 0); // game pixels from here on
     const P = (col, a, b, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(a / Z, b / Z, w / Z, h / Z); };
     // fish
-    for (const f of this.fish) {
+    const paintFish = (f) => {
       const cx = Math.round(f.x * Z) / Z; const y = Math.round((f.y - f.ph / 2) * Z) / Z;
       ctx.save();
+      // a jumping fish tilts nose up on the way out and nose down on the way back in, turning about its mouth
+      if (f.tilt) { const mx = cx - f.pw / 2 + 1; ctx.translate(mx, f.y); ctx.rotate(Math.round(f.tilt * 4) / 4); ctx.translate(-mx, -f.y); }
       if ((f.face ?? f.dir) > 0) { ctx.translate(cx * 2, 0); ctx.scale(-1, 1); }
       ctx.drawImage(f.pic, cx - f.pw / 2, y, f.pw, f.ph);
       ctx.restore();
-    }
+    };
+    const up = (f) => f.state === 'hooked' && f.y - f.ph / 2 < this.surface; // jumping, or up at the surface: drawn over the water's top
+    for (const f of this.fish) if (!up(f)) paintFish(f);
     this.drawEvent(ctx);
     this.drawWeeds(ctx);
     this.drawTop(ctx);
+    for (const f of this.fish) if (up(f)) paintFish(f);
     if (this.boat) this.drawBuoy(ctx);
     // splashes: drops thrown up on both sides
     for (const s of this.splashes || []) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BAIT, BAITS, baitToday, pointsFor, POINTS, pickiness, strikeChance, spookChance, twitchOutcome, NERVES_HALF, SPOTS, SPECIES, GAME_SECONDS, SNAG, ROD_ZOOM, sizePower, BOAT_OUT, maxSizeAt, BOAT_MAX, ROW_SPEED, DEEP_AT, DEEP_FISH, DEEP_BASE, deepChance, baseFor, lookFor } from '../js/fishing.js';
+import { BAIT, BAITS, baitToday, pointsFor, POINTS, pickiness, strikeChance, spookChance, twitchOutcome, NERVES_HALF, SPOTS, SPECIES, GAME_SECONDS, SNAG, ROD_ZOOM, sizePower, BOAT_OUT, maxSizeAt, BOAT_MAX, ROW_SPEED, DEEP_AT, DEEP_FISH, DEEP_BASE, deepChance, baseFor, lookFor, fightHeft, pullFactor, shakeChance, surfaceChance, SPECIES as KINDS } from '../js/fishing.js';
 import { realFish } from '../js/fishfacts.js';
 
 test('bait: jigs and spoons for bass and pike, worms for catfish and bluegill', () => {
@@ -145,4 +145,25 @@ test('every lake has a very rare giant in its deep water, with real facts', () =
   assert.ok(POINTS.deep > POINTS.special, 'worth the most');
   // rare: well under half the games with a regular rod, a little more with better rods
   assert.ok(deepChance(1) <= 0.3 && deepChance(1) < deepChance(2) && deepChance(2) < deepChance(3) && deepChance(3) <= 0.5);
+});
+
+test('the fight: small fish pull as before, every pull of a big one is different, and better rods steady it', () => {
+  const heft = (k, size) => fightHeft(KINDS[k].pull, size);
+  assert.equal(heft('bluegill', 1), 0, 'a bluegill fights as before');
+  assert.ok(heft('smallmouth', 0.3) < 0.1, 'so does a little bass');
+  assert.ok(heft('pike', 1) > 0.9 && heft('catfish', 1) > 0.9, 'a big pike or catfish is the heaviest');
+  assert.ok(fightHeft(0.45, 0.5, true) >= 0.8, 'so is the deep water\'s giant');
+  for (let i = 0; i <= 10; i += 1) assert.equal(pullFactor(i / 10, 0, 1), 1, 'no heft: every pull the same');
+  const spread = (tier) => pullFactor(1, 1, tier) - pullFactor(0, 1, tier);
+  assert.ok(pullFactor(1, 1, 1) > 1.8, 'a big fish\'s hardest pulls fill the line almost twice as fast');
+  assert.ok(pullFactor(0, 1, 1) < 0.7, 'and its easiest ones much slower');
+  assert.ok(spread(1) > spread(2) && spread(2) > spread(3), 'better rods: steadier pulls');
+});
+
+test('the fight: a jumping fish rarely shakes the hook if you let go, often if you keep reeling', () => {
+  assert.ok(shakeChance(0, 1, 1) <= 0.05, 'line left alone: very low');
+  assert.ok(shakeChance(1, 1, 1) >= 0.8, 'reeled the whole jump: high');
+  assert.ok(shakeChance(1, 0, 1) < shakeChance(1, 1, 1), 'little fish shake it less');
+  assert.ok(shakeChance(1, 1, 3) < shakeChance(1, 1, 1), 'a better rod holds on better');
+  assert.ok(surfaceChance(0) < 0.2 && surfaceChance(1) > 0.7, 'big fish jump and dive much more than little ones');
 });
