@@ -3,7 +3,8 @@
 // 2. With a stand-in NDEFReader (Chrome on Android's API, faked here) and NFC already allowed:
 //    Check a token reads tokens (an unlinked token says so); Link then a tap links a token
 //    to a kid's chore (one field of that kid sent); a linked token says what it is; the song
-//    length changes; timer chores take no token. The station opens dark with the buddies resting
+//    length changes; a timer chore (piano) links with no song length and its token says it starts
+//    the timer. The station opens dark with the buddies resting
 //    and the screen kept awake. First tap: the chore starts (startedAt only, one chore's record
 //    sent), the buddy fills the screen inside a ring that fills as the song's time runs. A resting
 //    token read every second does nothing. A second tap under 20 s waves. A second kid starts a
@@ -12,7 +13,8 @@
 //    time left, checks it off (waiting for a parent, by 'token') with a flourish; the first kid's
 //    music then keeps going on its own past its time, until the cap (OVER_MS): then quiet, the
 //    music stops and the buddy hums. Its second tap still checks it off (done, by 'token'), with a
-//    dance. Done, not-today and unlinked tokens wave or puzzle. A chore starts again: the ring at
+//    dance. Done, not-today and unlinked tokens wave or puzzle; the piano token waves ("starts from
+//    your own screen"), saves nothing and the station stays. A chore starts again: the ring at
 //    about 40% and once its time is up (ring-40.png, ring-over.png). Leaving takes the PIN (Cancel
 //    keeps the station). The parents' Today view says "Done with a token" and how long it took,
 //    and "Started" for a chore in play. The day changing drops a chore in play.
@@ -174,14 +176,14 @@ try {
   const page = await open(ctx);
   const tap = async (serial) => { await page.evaluate((x) => window.kqTap(x), serial); await page.waitForTimeout(50); };
   const wait = (ms) => page.clock.fastForward(ms);
-  const A = '04:aa:01', B = '04:bb:02', C = '04:cc:03', D = '04:dd:04', X = '04:ff:99';
+  const A = '04:aa:01', B = '04:bb:02', C = '04:cc:03', D = '04:dd:04', P = '04:99:07', X = '04:ff:99';
 
   // the card reads once the parent taps Check a token; an unlinked token says so
   await page.waitForSelector('[data-station-card="ready"]');
   assert.equal(await page.evaluate(() => window.kq.scans), 0, 'opening Settings reads nothing');
   await page.click('[data-action="station-read"]');
   await page.waitForSelector('[data-station-card="ready"] [data-station-reading]');
-  assert.equal(await page.locator('.bs-link[data-task="t_piano"]').count(), 0, 'a timer chore takes no token');
+  assert.equal(await page.locator('[data-action="station-link"][data-kid="kid_ava"][data-task="t_piano"]').count(), 1, 'a timer chore takes a token too');
   assert.equal(await page.locator('[data-action="station-start"][disabled]').count(), 1, 'Start waits for a linked token');
   await tap(X);
   assert.match(await page.locator('[data-station-last]').innerText(), /isn't linked/);
@@ -217,10 +219,18 @@ try {
   // Ava's sunday chore isn't on today's list: link the spare X to it
   await page.click('[data-action="station-link"][data-kid="kid_ava"][data-task="t_sun"]');
   await tap(X);
+  // Ava's piano: linked like any chore, with no song length; its row says it starts the timer
+  await page.click('[data-action="station-link"][data-kid="kid_ava"][data-task="t_piano"]');
+  await tap(P);
+  await page.waitForSelector('.bs-link.linked[data-task="t_piano"] [data-station-timer]');
+  assert.equal(await page.locator('[data-station-song][data-task="t_piano"]').count(), 0, 'no song length for a timer chore');
+  assert.deepEqual((await tokens(page, 'kid_ava'))[P], { task: 't_piano', song: 120 });
   // a linked token says what it is; the song length changes
   await page.waitForTimeout(5100);
   await tap(A);
   assert.match(await page.locator('[data-station-last]').innerText(), /Ava's 🛏️ Make bed \(1 min song\)/);
+  await tap(P);
+  assert.match(await page.locator('[data-station-last]').innerText(), /Ava's 🎹 Piano practice \(it starts the timer\)/);
   await page.selectOption('[data-station-song][data-task="t_toys"]', '60');
   assert.equal((await tokens(page, 'kid_ben'))[B].song, 60);
   await page.screenshot({ path: `${out}/1-link-tokens.png`, fullPage: true });
@@ -408,6 +418,12 @@ try {
   await tap('04:00:00');
   assert.match((await station(page)).msg, /isn't linked yet/);
   assert.equal(await rec(page, 'kid_ava', 't_sun'), null);
+  // the piano token: a wave and a line, the locked station opens nothing else
+  await tap(P);
+  assert.equal((await station(page)).msg, '👋 Ava, 🎹 Piano practice starts from your own screen.');
+  assert.equal(await page.evaluate(async () => (await import('./js/ctx.js')).ui.view), 'station');
+  assert.equal(await page.locator('.screen.station:not([data-station-visit])').count(), 1);
+  assert.equal(await rec(page, 'kid_ava', 't_piano'), null, 'nothing saved');
 
   // Ava starts teeth (a 2-minute song): in play when a parent looks. The ring at about 40%, and
   // once its time is up

@@ -1,14 +1,15 @@
 // The buddy station's tap rules (js/stationrules.js): one test for each row of the tap table in
 // the build plan, the five-second rule, the 20-second minimum, token links, the song's phases
 // (playing, over with the music still going, quiet after the cap) and which kid's music plays,
-// the chore scene's timing and seed, a token tapped outside the station (which screens jump, which
+// the chore scene's timing and seed, a timer chore's token (one tap that opens the piano timer, never
+// in play), a token tapped outside the station (which screens jump, which
 // stay quiet, which say why not; when a visit ends and where it goes back to), and the write plan (one tap sends only that chore's record; one
 // link sends only that token's field).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   REPEAT_MS, MIN_MS, OVER_MS, defaultSong, linkable, findToken, tokensFor, linkToken, unlinkToken, setSong,
-  freshTap, inPlayFrom, decideTap, finishRecord, songProgress, songPhase, songLead, endPart, tookText, tokenNote,
+  isTimerChore, freshTap, inPlayFrom, decideTap, finishRecord, songProgress, songPhase, songLead, endPart, tookText, tokenNote,
   sceneTiming, sceneSeed, TAP_JUMP, TAP_QUIET, tapScreen, outsideTap, visitOver, backView,
 } from '../js/stationrules.js';
 import { emptyState, applyTaskChange } from '../js/logic.js';
@@ -32,13 +33,44 @@ const tap = (over = {}) => decideTap({
   ...over,
 });
 
-test('song lengths start at 1 minute for the bed and 2 for everything else; timer chores take no token', () => {
+test('song lengths start at 1 minute for the bed and 2 for everything else; timer chores take a token too', () => {
   assert.equal(defaultSong(bed), 60);
   assert.equal(defaultSong({ name: 'Brush teeth' }), 120);
   assert.equal(defaultSong({ name: 'Bedroom tidy' }), 120, 'only the word bed');
   assert.equal(defaultSong(dishes), 120);
   assert.equal(linkable(bed), true);
-  assert.equal(linkable(piano), false);
+  assert.equal(linkable(piano), true);
+  assert.equal(linkable(null), false);
+  assert.equal(isTimerChore(piano), true);
+  assert.equal(isTimerChore(bed), false);
+  assert.equal(isTimerChore({ minutes: 0 }), false);
+  // linking a timer chore keeps the usual shape (its song is never used)
+  const kids = [kid('a')];
+  linkToken(kids, 'a', 'sp', 't_piano', defaultSong(piano));
+  assert.deepEqual(kids[0].tokens, { sp: { task: 't_piano', song: 120 } });
+});
+
+// a timer chore's token, where everything is ordinary unless the test says otherwise
+const pianoTap = (over = {}) => tap({ found: { kid: kid('a'), link: { task: 't_piano', song: 120 } }, task: piano, ...over });
+
+test('a timer chore\'s token opens its timer: one tap, nothing saved, carrying on from the seconds it has', () => {
+  assert.deepEqual(pianoTap(), { kind: 'timer' });
+  assert.deepEqual(pianoTap({ record: { status: 'inprogress', seconds: 600 } }), { kind: 'timer' });
+  assert.deepEqual(pianoTap({ record: { status: 'inprogress', seconds: 30 * 60 - 1 } }), { kind: 'timer' });
+  assert.deepEqual(pianoTap({ fresh: false }), { kind: 'ignore' });
+});
+
+test('a timer chore\'s token: not today, done, waiting for a parent or full is a wave; another chore in play is busy; never soon or a finish', () => {
+  assert.deepEqual(pianoTap({ onToday: false }), { kind: 'wave', reason: 'not-today' });
+  assert.deepEqual(pianoTap({ record: { status: 'done', seconds: 1800 } }), { kind: 'wave', reason: 'done' });
+  assert.deepEqual(pianoTap({ record: { status: 'pending', seconds: 1800 } }), { kind: 'wave', reason: 'done' });
+  assert.deepEqual(pianoTap({ record: { status: 'inprogress', seconds: 1800 } }), { kind: 'wave', reason: 'done' }, 'the timer is full');
+  const playing = { serial: 's1', task: 't_bed', startedAt: T0, song: 60 };
+  assert.deepEqual(pianoTap({ playing, now: T0 + 1000 }), { kind: 'wave', reason: 'busy', playing });
+  // even a record that somehow has startedAt on the piano chore is never a second tap
+  const self = { serial: 'sp', task: 't_piano', startedAt: T0, song: 120 };
+  assert.deepEqual(pianoTap({ playing: self, now: T0 + 1000 }), { kind: 'timer' });
+  assert.deepEqual(pianoTap({ playing: self, now: T0 + MIN_MS }), { kind: 'timer' });
 });
 
 test('the five-second rule: a token resting on the phone, read every second, never counts again', () => {
@@ -134,6 +166,9 @@ test('chores in play are rebuilt from today\'s records: linked, on today\'s list
   const out = inPlayFrom([a, b, c], (k) => recs[k.id], (k) => (k.id === 'c' ? [] : ['t_bed', 't_dish']));
   assert.deepEqual([...out.keys()], ['a', 'b']);
   assert.deepEqual(out.get('a'), { serial: 's1', task: 't_bed', startedAt: T0, song: 60 });
+  // a timer chore is never in play, even with a startedAt on its record
+  const p = kid('p', { s5: { task: 't_piano', song: 120 } });
+  assert.equal(inPlayFrom([p], () => ({ t_piano: { startedAt: T0, seconds: 60 } }), () => ['t_piano']).size, 0);
 });
 
 test('two kids at once: the song that started first plays; when its time is up the other\'s carries on', () => {
@@ -335,6 +370,23 @@ test('a token outside the station: a start or a finish jumps; anything else is a
   assert.deepEqual(go({ tap: tap({ playing: { serial: 's', task: 't_bed', startedAt: T0 - 5000, song: 60 } }) }), { kind: 'toast', reason: 'soon' });
   assert.deepEqual(go({ tap: tap({ playing: { serial: 's', task: 't_dish', startedAt: T0 - 60_000, song: 60 } }) }), { kind: 'toast', reason: 'busy' });
   assert.deepEqual(go({ tap: { kind: 'ignore' } }), { kind: 'ignore' });
+});
+
+test('a timer chore\'s token outside the station opens its timer where a token may jump; anything else as for any token', () => {
+  const timer = pianoTap();
+  const go = (over) => outsideTap({ fresh: true, screen: 'jump', behind: false, tap: timer, ...over });
+  assert.deepEqual(go(), { kind: 'timer' });
+  // the timer screen (and the other quiet screens) ignore it; a token resting on the phone too
+  assert.deepEqual(go({ screen: 'quiet' }), { kind: 'ignore' });
+  assert.deepEqual(go({ fresh: false }), { kind: 'ignore' });
+  assert.deepEqual(go({ screen: 'station' }), { kind: 'ignore' });
+  assert.deepEqual(go({ screen: 'screen' }), { kind: 'toast', reason: 'screen' });
+  assert.deepEqual(go({ screen: 'parent' }), { kind: 'toast', reason: 'parent' });
+  assert.deepEqual(go({ behind: true }), { kind: 'toast', reason: 'behind' });
+  assert.deepEqual(go({ tap: pianoTap({ record: { status: 'done' } }) }), { kind: 'toast', reason: 'done' });
+  assert.deepEqual(go({ tap: pianoTap({ record: { status: 'inprogress', seconds: 1800 } }) }), { kind: 'toast', reason: 'done' });
+  assert.deepEqual(go({ tap: pianoTap({ onToday: false }) }), { kind: 'toast', reason: 'not-today' });
+  assert.deepEqual(go({ tap: pianoTap({ playing: { serial: 's', task: 't_bed', startedAt: T0 - 5000, song: 60 } }) }), { kind: 'toast', reason: 'busy' });
 });
 
 test('a visit ends by itself once the party is over, nothing is in play and no note is showing', () => {

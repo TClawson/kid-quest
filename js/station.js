@@ -4,7 +4,8 @@
 //
 // - Parents › Settings › Buddy station (stationCard): link each token to one kid's chore, set
 //   each chore's song length, check what a token is linked to, switch "Tokens work on any screen
-//   of the game" on or off for this device, and start the station.
+//   of the game" on or off for this device, and start the station. A timer chore (piano
+//   practice) links like any other, with no song length: its token starts the piano timer.
 // - The station screen (viewStation): the kids' buddies resting on a dark screen. The first tap
 //   of a token starts that chore and a work song (a placeholder: the kid's map song, with a soft
 //   chime over its last part); the buddy does the chore in a scene inside a ring in the kid's
@@ -45,6 +46,11 @@
 //   kept awake as in the locked station. Sound can't start before the page has been touched once:
 //   while the audio is held back the station says "Touch the screen for sound" and the first
 //   touch starts it.
+//   A timer chore's token (piano practice) never opens the station: a fresh tap whose chore can
+//   start, on a screen that jumps, opens that kid's piano timer and starts it, as the kid's own
+//   tap on the chore and "Start practice" would (openTimer; the timer carries on from the
+//   seconds it already has, and checks the chore off by itself when the minutes are done). The
+//   locked station only waves at it ("starts from your own screen") and saves nothing.
 //   Which screens jump, ignore a token or say why not is stationrules.js tapScreen: home, a kid's
 //   village and the buddy shop jump; the piano timer, the listening screen, the piano watch and
 //   the NFC test page ignore it; Parents, a game or a dialog that's open, the music studio, the
@@ -70,8 +76,9 @@ import { sceneFor, drawScene, GENERIC } from './stationscenes.js';
 import { startMusic, stopMusic, musicContext, isMusicPlaying, muffleMusic } from './music.js';
 import { stopRecord } from './turntable.js';
 import { nfcSupported, nfcState, nfcPermission, startNfc, startNfcIfAllowed, stopNfc, onNfcChange } from './nfc.js';
+import { startTimer, startEars, wakeEars } from './timer-ui.js';
 import {
-  SONG_MINUTES, defaultSong, linkable, findToken, tokensFor, linkToken, unlinkToken, setSong,
+  SONG_MINUTES, defaultSong, linkable, isTimerChore, findToken, tokensFor, linkToken, unlinkToken, setSong,
   freshTap, inPlayFrom, decideTap, songProgress, songLead, sceneTiming, sceneSeed,
   tapScreen, outsideTap, visitOver, backView,
 } from './stationrules.js';
@@ -153,7 +160,8 @@ export function stationCard() {
       return `<div class="bs-link ${serials.length ? 'linked' : ''}" ${data}>
           <span class="ic" aria-hidden="true">${esc(task.icon || '•')}</span>
           <span class="tx"><b>${esc(task.name)}</b><small>${serials.length ? `🔗 ${serials.length === 1 ? 'Token linked' : `${serials.length} tokens linked`}` : 'No token'}</small></span>
-          ${serials.length ? `<label class="bs-song">Song <select data-station-song ${data} aria-label="Song length for ${esc(task.name)}">${SONG_MINUTES.map((m) => `<option value="${m * 60}" ${song === m * 60 ? 'selected' : ''}>${m} min</option>`).join('')}${SONG_MINUTES.includes(song / 60) ? '' : `<option value="${song}" selected>${Math.round(song / 6) / 10} min</option>`}</select></label>` : ''}
+          ${serials.length && isTimerChore(task) ? '<span class="bs-song" data-station-timer>⏱ Starts the timer</span>' : ''}
+          ${serials.length && !isTimerChore(task) ? `<label class="bs-song">Song <select data-station-song ${data} aria-label="Song length for ${esc(task.name)}">${SONG_MINUTES.map((m) => `<option value="${m * 60}" ${song === m * 60 ? 'selected' : ''}>${m} min</option>`).join('')}${SONG_MINUTES.includes(song / 60) ? '' : `<option value="${song}" selected>${Math.round(song / 6) / 10} min</option>`}</select></label>` : ''}
           ${waiting
     ? `<button class="btn ghost mini" data-action="station-link-cancel">Cancel</button>`
     : `<button class="btn ${serials.length ? 'ghost' : ''} mini" data-action="station-link" ${data}>${serials.length ? 'Link another' : 'Link'}</button>`}
@@ -166,7 +174,7 @@ export function stationCard() {
   return `
     <div class="card station-card" data-station-card="ready">
       <h2>🧸 Buddy station</h2>
-      <p class="muted small">Bring this phone into the room at chore time. A kid taps a chore token once to start it with a song, and again when it's done. Pin the app (Android's app pinning) before handing the phone over; leaving the station takes the parent PIN.</p>
+      <p class="muted small">Bring this phone into the room at chore time. A kid taps a chore token once to start it with a song, and again when it's done. A piano timer's token starts the timer instead, from any screen of the game (not the station). Pin the app (Android's app pinning) before handing the phone over; leaving the station takes the parent PIN.</p>
       ${want
     ? `<p class="bs-hold" data-station-hold><b>Hold the token for ${esc(want.name)}'s ${esc(taskName(want, S.linkWant.taskId))} to the back of the phone…</b></p>`
     : reading ? '<p class="muted small" data-station-reading>📡 Tap any token to see what it\'s linked to.</p>' : ''}
@@ -240,8 +248,9 @@ function onCardRead(serial, at) {
   if (!fresh) return;
   const found = findToken(state.kids, serial);
   sounds.tap();
+  const timer = found && isTimerChore(taskById(found.kid, today(), found.link.task));
   S.last = { serial, text: found
-    ? `That token is ${found.kid.name}'s ${taskName(found.kid, found.link.task)} (${Math.round((found.link.song || 120) / 6) / 10} min song).`
+    ? `That token is ${found.kid.name}'s ${taskName(found.kid, found.link.task)} (${timer ? 'it starts the timer' : `${Math.round((found.link.song || 120) / 6) / 10} min song`}).`
     : 'That token isn\'t linked to anything yet.' };
   render();
 }
@@ -402,10 +411,11 @@ export function onTap(serial, now = Date.now()) {
     for (const k of restingKids()) live(liveKey(k)).surprise();
     sounds.error();
     say(null, tapText('unlinked'), now);
-  } else if (r.kind === 'wave') {
+  } else if (r.kind === 'wave' || r.kind === 'timer') {
+    // a timer chore's token only waves here: the locked station never opens another screen
     live(liveKey(kid)).hop();
     sounds.tap();
-    say(kid.id, tapText(r.reason, kid, r.playing), now);
+    say(kid.id, r.kind === 'timer' ? tapText('timer', kid, null, taskId) : tapText(r.reason, kid, r.playing), now);
   } else if (r.kind === 'start') {
     applyTaskChange(state, kid.id, t, taskId, r.save);
     save();
@@ -436,8 +446,8 @@ function say(kidId, text, now) {
   S.msg = { kidId, text, until: now + MSG_MS };
 }
 
-/** What the station (or a toast elsewhere in the game) says about a tap that does nothing. */
-function tapText(reason, kid, playing) {
+/** What the station (or a toast elsewhere in the game) says about a tap that does nothing. taskId: the token's chore (for 'timer'). */
+function tapText(reason, kid, playing, taskId) {
   return {
     unlinked: '🤔 That token isn\'t linked yet. A parent can link it in Settings.',
     behind: 'Waiting for the family\'s latest copy…',
@@ -447,6 +457,7 @@ function tapText(reason, kid, playing) {
     'not-today': `${kid?.name}, that one isn't on today's list.`,
     soon: '👋 Keep going! Tap again when it\'s done.',
     busy: `👋 ${kid?.name}, finish ${playing ? taskName(kid, playing.task) : 'the other one'} first!`,
+    timer: `👋 ${kid?.name}, ${taskId ? taskName(kid, taskId) : 'practice'} starts from your own screen.`,
   }[reason] || '';
 }
 
@@ -459,8 +470,9 @@ function overlayOpen() {
 
 /**
  * A token read while the station isn't showing: jump into the station as a visit when the tap
- * starts or finishes a chore and the screen can be left; else a short toast, or nothing
- * (stationrules.js tapScreen and outsideTap). The switch off: nothing, as before it existed.
+ * starts or finishes a chore and the screen can be left, or open the kid's piano timer for a
+ * timer chore; else a short toast, or nothing (stationrules.js tapScreen and outsideTap). The
+ * switch off: nothing, as before it existed.
  */
 function tapOutside(serial, now) {
   if (!S.anywhere || !state?.kids) return;
@@ -482,8 +494,27 @@ function tapOutside(serial, now) {
   const what = outsideTap({ fresh, screen, behind: behind(), tap });
   if (what.kind === 'ignore') return;
   if (what.kind === 'toast') { toast(tapText(what.reason, kid, tap.playing)); return; }
+  if (what.kind === 'timer') { openTimer(kid, taskId); return; }
   openStation({ back: { view: ui.view, kidId: ui.kidId, scrollY: window.scrollY } });
   if (ui.view === 'station') onTap(serial, now); // the station takes the tap as its own (its reads start afresh)
+}
+
+/**
+ * A timer chore's token: that kid's piano timer opens and starts, as the kid's own tap on the
+ * chore and "Start practice" would (app.js onTaskTap and 'timer-start'). It carries on from the
+ * seconds the chore already has. Listening starts too when the chore listens; without a touch
+ * first the phone may not let the microphone start, and then startEars keeps its own error (the
+ * timer page says so) while the timer runs on. Nothing here can throw past the tap.
+ */
+function openTimer(kid, taskId) {
+  ui.kidId = kid.id;
+  ui.taskId = taskId;
+  ui.view = 'timer';
+  render();
+  window.scrollTo(0, 0);
+  wakeEars();
+  startTimer(true);
+  startEars().catch(() => {});
 }
 
 /** Who the one reader is for now: the settings card, the station, the game's listener, or nobody. */

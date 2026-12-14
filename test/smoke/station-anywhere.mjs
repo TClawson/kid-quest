@@ -8,7 +8,10 @@
 //    back to his village and its music. From his village Ava's second tap jumps back and
 //    celebrates; Ben's chore is still in play, so the station stays; his second tap celebrates and
 //    the game goes back to his village by itself. Ava's teeth started in his village and finished
-//    from home goes back home by itself. The piano timer ignores tokens without a word; an
+//    from home goes back home by itself. Ava's piano token on home opens her piano timer, running
+//    (no station, only the timer's seconds saved); on the timer screen tokens are ignored without
+//    a word; from her village it opens again and carries on, the timer checks the chore off by
+//    itself, and then the token says it's already done. An
 //    unlinked token, a chore already done, an open PIN pad and Parents each get a toast and no
 //    jump. The Buddy station card's Check a token and Link still work (no jump), and after leaving
 //    Settings the game hears tokens again. The NFC test page reads with its own reader (no jump)
@@ -33,7 +36,7 @@ fs.mkdirSync(out, { recursive: true });
 const PHONE = { width: 412, height: 915 };
 const ALL = [0, 1, 2, 3, 4, 5, 6];
 const task = (id, name, icon, extra = {}) => ({ id, name, icon, period: 'morning', days: ALL, verify: 'self', minutes: 0, ...extra });
-const A = '04:aa:01', B = '04:bb:02', D = '04:dd:04', E = '04:ee:05', X = '04:ff:99', U = '04:00:00';
+const A = '04:aa:01', B = '04:bb:02', D = '04:dd:04', E = '04:ee:05', P = '04:99:07', X = '04:ff:99', U = '04:00:00';
 
 const s = emptyState();
 s.settings.pinHash = fallbackHash('kidquest:1234');
@@ -43,7 +46,7 @@ const kidBase = { startDate: '2024-01-01', seenUnlocks: [], seenMoves: [], owned
 s.kids.push({
   ...kidBase, id: 'kid_ava', name: 'Ava', color: '#ff6b6b', buddy: { species: 'fox', outfit: { background: 'bg-meadow' } },
   tasks: [task('t_bed', 'Make bed', '🛏️', { house: 'bed' }), task('t_teeth', 'Brush teeth', '🪥', { house: 'teeth' }), task('t_sun', 'Sunday chore', '🧽', { days: [] }), task('t_piano', 'Piano practice', '🎹', { verify: 'parent', minutes: 30 })],
-  tokens: { [A]: { task: 't_bed', song: 60 }, [D]: { task: 't_teeth', song: 120 }, [X]: { task: 't_sun', song: 120 } },
+  tokens: { [A]: { task: 't_bed', song: 60 }, [D]: { task: 't_teeth', song: 120 }, [X]: { task: 't_sun', song: 120 }, [P]: { task: 't_piano', song: 120 } },
 });
 s.kids.push({
   ...kidBase, id: 'kid_ben', name: 'Ben', color: '#4dabf7', buddy: { species: 'panda', outfit: { background: 'bg-space' } },
@@ -270,18 +273,52 @@ try {
     assert.equal((await view(page)).view, 'home');
     assert.equal((await rec(page, 'kid_ava', 't_teeth')).status, 'done');
 
-    // the piano timer: tokens ignored, not a word
+    // Ava's piano token on home: her piano timer opens and runs, no station, nothing saved but its seconds
     await wait(6000);
     await clearToasts(page);
-    await page.evaluate(async () => { const { ui, render } = await import('./js/ctx.js'); ui.view = 'timer'; ui.kidId = 'kid_ava'; ui.taskId = 't_piano'; render(); });
-    await page.waitForSelector('.screen.timer');
+    await tap(P);
+    await page.waitForSelector('.screen.timer [data-action="timer-pause"]');
+    assert.equal(await page.evaluate(async () => (await import('./js/ctx.js')).ui.taskId), 't_piano');
+    assert.deepEqual(await view(page), { view: 'timer', kidId: 'kid_ava' });
+    assert.equal((await station(page)).open, false, 'a piano token never opens the station');
+    assert.equal(await page.locator('#timer-left').innerText(), '30:00');
+    await wait(3000);
+    await until(page, () => document.getElementById('timer-left').textContent !== '30:00');
+    assert.notEqual(await page.locator('#timer-ring').getAttribute('style'), '--p:0', 'the ring fills');
+    const piano = await rec(page, 'kid_ava', 't_piano');
+    assert.equal(piano.status, 'inprogress');
+    assert.ok(piano.seconds > 0 && piano.startedAt === undefined, JSON.stringify(piano));
+    // the piano timer: tokens ignored, not a word (its own token too)
+    await wait(6000);
+    await tap(P);
     await tap(B); // Ben's toys is done and waiting for a parent: it would be a toast anywhere else
     await tap(E);
     await tap(U);
-    assert.equal((await station(page)).open, false, 'the timer keeps going');
+    assert.equal((await view(page)).view, 'timer');
+    assert.equal(await page.locator('.screen.timer [data-action="timer-pause"]').count(), 1, 'the timer keeps going');
+    assert.equal((await station(page)).open, false);
     assert.equal(await page.locator('.toast').count(), 0, 'no toast on the timer');
     await page.click('[data-action="timer-back"]');
     await page.waitForSelector('.screen.kid');
+    // from her village: the timer opens again and carries on from where it was
+    await closeDialogs(page);
+    await wait(6000);
+    await tap(P);
+    await page.waitForSelector('.screen.timer [data-action="timer-pause"]');
+    assert.notEqual(await page.locator('#timer-left').innerText(), '30:00', 'it carries on');
+    // the minutes done: the timer checks it off as always (a parent checks piano: later)
+    await wait(30 * 60_000);
+    await page.click('#modal [data-action="pin-later"]');
+    await page.waitForSelector('.screen.kid');
+    assert.equal((await rec(page, 'kid_ava', 't_piano')).status, 'pending');
+    // the piano token now: already done, a toast and no timer
+    await wait(6000);
+    await closeDialogs(page);
+    await clearToasts(page);
+    await tap(P);
+    assert.match(await toastText(page), /Ava, that one's already done/);
+    assert.equal((await view(page)).view, 'kid');
+    assert.equal((await station(page)).open, false);
     await toHome(page);
 
     // home: an unlinked token, a chore already done, a chore not on today's list: a toast, no jump
