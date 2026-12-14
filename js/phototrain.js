@@ -200,6 +200,30 @@ export const SPECIALS = { jump: 'Jump!', wings: 'Wings!', splash: 'Splash!', eat
 export const RAINBOW = [['red', '#ff6b6b'], ['orange', '#ffa94d'], ['yellow', '#ffe066'], ['green', '#69db7c'], ['blue', '#4dabf7'], ['purple', '#b197fc']];
 export const TRAIN_MAPS = Object.keys(THEMES);
 /**
+ * Zoomers (Taylor, 2026-12-14: "very difficult (but still possible) to capture because of moving
+ * fast and only appearing briefly ... throw them a treat but they will only eat it for just
+ * barely long enough to get a shot and only if you throw to just the right spot").
+ * Each map has two (critters.js, rarity 'zoomer'). About one ride in two (more after rides
+ * without one: play-ui.js) one comes, between ZOOMER_WINDOW seconds into the ride. It runs a row
+ * of ZOOMER_SPOTS hiding spots, its own stride apart, zipping from one to the next in ZIP seconds
+ * (far too fast to photograph) and hiding a moment in each. A treat tossed within ZOOMER_AIM
+ * (by camera) of the middle of a gap still ahead of it makes it skid to a stop there and eat
+ * for ZOOMER_EAT seconds (the Super camera's quiet shutter adds its 0.4): one quick shot.
+ * A treat a little off (ZOOMER_CLOSE) makes it brake and sniff, then zip on: "So close!".
+ * It brings one free treat with it, so a kid who used up the snacks still has a try.
+ */
+export const ZOOMER_SHARE = 0.5;
+/** A ride without a zoomer makes the next one likelier by this much (play-ui.js). */
+export const ZOOMER_PITY = 0.15;
+export const ZOOMER_WINDOW = [25, 85];
+export const ZOOMER_SPOTS = 7;
+export const ZIP = 0.3;
+export const FIRST_HIDE = 2.5;
+export const SKID = 0.15;
+export const ZOOMER_EAT = 1.0;
+export const ZOOMER_AIM = [9, 7, 6];
+export const ZOOMER_CLOSE = 14;
+/**
  * Each map's hidden side track (Taylor, 2026-11-27; data, not code): the same map somewhere
  * else, made from its own scenery. It opens once ROUTE_AT of the map's animals are in the
  * album; then a junction comes in every ride, and taking it brings the map's very rare animal
@@ -278,6 +302,8 @@ export class PhotoTrain {
     // villagers' photo requests (js/photoreq.js): [{ c: critterId, want, text }]
     this.requests = opts.requests || [];
     this.onPhoto = opts.onPhoto || null; this.onClue = opts.onClue || null;
+    // zoomers: { chance(map): this ride's chance of one, has(id): in the album, rolled(map, came) }
+    this.zoomerOpts = opts.zoomer || null;
     this.cam = cameraFor(opts.kid.gear?.camera || 1);
     this.frame = this.cam.tele ? TELE_FRAME : FRAME;
     this.seed = opts.seed || 1;
@@ -320,6 +346,7 @@ export class PhotoTrain {
     if (this.baseTheme && this.theme !== this.baseTheme) { this.theme = this.baseTheme; this.sky = this.paintSky(); }
     this.snacks = SNACKS + (this.cam.tier >= 3 ? 1 : 0); this.bellAt = -99; this.treats = [];
     this.lensI = this.lensI || 0; this.lastGood = 0; this.mercyNext = false; this.resetCamera();
+    this.planZoomer();
     this.fill(0);
   }
 
@@ -459,6 +486,7 @@ export class PhotoTrain {
     const r = this.r;
     for (const k of this.critters) {
       if (k.gone) continue;
+      if (k.zoom) { this.stepZoomer(k, dt); continue; }
       const age = this.t - k.t0;
       const [x] = this.where(k);
       const posing = (k.c.shy ? SHY_POSE : POSE) + this.cam.posePlus;
@@ -532,6 +560,7 @@ export class PhotoTrain {
 
   director() {
     const e = GAME_SECONDS - this.left;
+    if (this.zoomPlan && !this.zoomer && e > this.zoomPlan.at && !this.brake && !this.tunnel) { this.startZoomer(); return; }
     // set pieces
     if (!this.setPieces.track && e > this.plan.trackAt && !this.tunnel) {
       const c = mapCritters(this.map).filter((x) => x.how.includes('track') && isOut(x, this.season, this.day) && !(x.land && this.landBusy));
@@ -692,6 +721,7 @@ export class PhotoTrain {
     if (this.phase === 'ready') {
       if (this.locked) return;
       this.phase = 'play'; this.lastGood = this.t;
+      this.zoomerOpts?.rolled?.(this.map, Boolean(this.zoomPlan));
       return;
     }
     if (this.left <= 0) return;
@@ -754,6 +784,10 @@ export class PhotoTrain {
 
   stepView(dt) {
     const e = this.eye;
+    // a treat tossed for a zoomer: the camera stays up and keeps watching it (until it is eaten
+    // or missed, or the finger moves the camera)
+    const zt = this.zTreat; const watching = zt && !this.finger && (!zt.done || zt.eating);
+    if (watching) { this.liftAt = this.t; e.tx = this.sx('mid', zt.x); e.ty = zt.ty; }
     const up = Boolean(this.finger) || this.t - this.liftAt < GRACE;
     this.vf = clamp(this.vf + (up ? dt / 0.13 : -dt / 0.25), 0, 1);
     if (this.vf > 0.9) this.raisedOnce = true;
@@ -780,6 +814,8 @@ export class PhotoTrain {
       e.subAt = [sx, sy];
     } else e.subAt = null;
     e.sub = sub;
+    // watching a treat: drifting along with the scenery is holding still
+    if (watching) e.rel = Math.min(e.rel, Math.abs(e.speed - this.speed * LAYER.mid * z));
     const still = Math.min(e.speed, e.rel);
     // focus: closes in while the camera is up and steady (or panning slowly, or keeping pace with
     // the animal it is on); a zoom lens takes longer
@@ -826,6 +862,238 @@ export class PhotoTrain {
     this.sky = this.paintSky();
   }
 
+  // ---------- zoomers ----------
+  /** Whether this ride brings a zoomer, which one and when (its own random stream: nothing else shifts). */
+  planZoomer() {
+    this.zoomer = null; this.zTreat = null; this.zoomPlan = null;
+    if (this.still) return;
+    const zr = rng((this.seed * 7 + 13) % 2147483647 || 5);
+    const list = mapCritters(this.map).filter((c) => c.rarity === 'zoomer');
+    const chance = this.zoomerOpts?.chance ? this.zoomerOpts.chance(this.map) : ZOOMER_SHARE;
+    if (!list.length || zr() >= chance) return;
+    // the one the kid still needs comes more often (7 in 10)
+    const has = (c) => Boolean(this.zoomerOpts?.has?.(c.id));
+    const pairs = list.map((c) => [c, list.some(has) && !list.every(has) ? (has(c) ? 3 : 7) : 5]);
+    const [a, b] = ZOOMER_WINDOW;
+    this.zoomPlan = { c: pickWeighted(pairs, zr()), at: a + zr() * (b - a) };
+  }
+
+  /** The zoomer's hiding spots' look: the map's own cover for where it hides. */
+  zoomerCover(c) {
+    if (c.sea) return null; // a sea zoomer hides under the water: rings mark its spots
+    const cov = this.theme.covers || {};
+    const base = { burrow: 'burrow', log: 'log', rock: 'rock', reeds: 'reeds', bush: 'bush', tower: 'tower' };
+    return cov[c.from] || base[c.from] || cov.tree || 'oak';
+  }
+
+  /** Its feet's line: the water for a sea zoomer, else the middle ground. */
+  zoomerY(c) { return c.sea && this.waterTop ? this.waterY() : this.theme.water ? this.shoreY : this.groundY; }
+
+  /** A zoomer comes: a row of hiding spots appears, and it zips into the first one. */
+  startZoomer() {
+    const c = this.zoomPlan.c; this.zoomPlan.came = true;
+    const zr = rng(Math.floor(this.t * 1000) + 99);
+    const look = this.season === 'winter' && c.winterLook ? { ...c.look, ...c.winterLook } : c.look;
+    const stride = c.zoom.stride;
+    const vr = this.viewRect();
+    const mid = this.dist * LAYER.mid;
+    // its row starts in the left part of the view and runs ahead (into the scenery coming in),
+    // so it stays near the view as the train rolls on
+    const sx0 = clamp(vr.x + vr.w * (0.18 + zr() * 0.14), this.W * 0.08, this.W * 0.5);
+    const spots = Array.from({ length: ZOOMER_SPOTS }, (_, i) => mid + sx0 + i * stride);
+    const y = this.zoomerY(c);
+    // clear the row of other scenery, then put its hiding spots down, all the same kind
+    const lo = spots[0] - 16; const hi = spots[spots.length - 1] + 16;
+    this.props = this.props.filter((p) => p.layer !== 'mid' || p.hides || p.clue || p.x < lo || p.x > hi);
+    const kind = this.zoomerCover(c);
+    const covers = kind ? spots.map((x, i) => {
+      const p = { layer: 'mid', kind, x, y: y + 1, seed: Math.floor(zr() * 1e6), zrow: true, by: y + 1, bounce: this.t + 0.5 + i * 0.12 };
+      this.props.push(p); return p;
+    }) : [];
+    const k = {
+      c, how: 'zip', t0: this.t, id: Math.floor(zr() * 1e9), face: 1, layer: 'mid', x: spots[0] - stride, y,
+      pics: (f) => critterPic(look, f), zoom: { spots, covers, i: -1, stride, hide: c.zoom.hide, from: spots[0] - stride, to: spots[0], zt: this.t, until: 0, trail: [] },
+      state: 'zip', mover: true,
+    };
+    this.critters.push(k); this.zoomer = k;
+    this.snacks += 1; // it brings its own treat
+    this.sound = 'whoosh';
+    this.say('⚡ Something zipped past!', 0.2, '#ffe066', true);
+    if (!this.zoomHint) { this.zoomHint = true; addPop(this, 'Toss a treat between its hiding spots!', this.VW / 2, this.VH * 0.3, '#ffffff'); this.pops[this.pops.length - 1].screen = true; }
+    addPop(this, 'So fast!', this.vis.x, this.trackY - 30, '#ffffff');
+    this.pointAt = { k, at: this.t };
+    return k;
+  }
+
+  /** Is an animal inside the view (with a margin, a share of the view's width)? */
+  inView(k, pad = 0) {
+    const vr = this.viewRect(); const [x] = this.where(k); const m = vr.w * pad;
+    return x > vr.x - m && x < vr.x + vr.w + m;
+  }
+
+  /** The zoomer's gap j's middle (mid-layer world x). */
+  gapMid(k, j) { return k.zoom.spots[j] + k.zoom.stride / 2; }
+
+  /** Starts a zip from where it is to x (a quick one for a short hop). */
+  zipTo(k, x) {
+    const z = k.zoom;
+    z.from = k.x; z.to = x; z.zt = this.t;
+    z.dur = ZIP * clamp(Math.abs(x - k.x) / z.stride, 0.45, 1.6);
+    k.state = 'zip'; k.mover = true; k.special = null;
+    if (Math.abs(x - k.x) > 4) this.sound = this.sound || 'rustle';
+  }
+
+  stepZoomer(k, dt) {
+    const z = k.zoom; const tr = this.zTreat;
+    // its hiding spots bounce one after the other as it arrives (the row is the clue)
+    for (const p of z.covers) {
+      const u = (this.t - p.bounce) / 0.25;
+      p.y = p.by - (u > 0 && u < 1 ? Math.round(Math.sin(u * Math.PI) * 2) : 0);
+    }
+    switch (k.state) {
+      case 'zip': {
+        const u = clamp((this.t - z.zt) / (z.dur || ZIP), 0, 1);
+        k.x = z.from + (z.to - z.from) * u;
+        const arc = k.c.sea ? 10 : ['bird', 'bug', 'hop'].includes(k.c.look.plan) ? 6 : 0;
+        k.lift = Math.round(Math.sin(u * Math.PI) * arc);
+        z.trail.push([k.x, k.lift, this.t]);
+        if (u < 1) break;
+        k.lift = 0; k.mover = false;
+        if (tr && !tr.done && Math.abs(k.x - tr.x) < 0.5) {
+          // at the treat: skid, then eat (the good spot), or brake and sniff (a near miss)
+          k.state = 'skid'; k.st = this.t; this.sound = 'tap';
+          break;
+        }
+        if (z.leaving) { k.gone = true; this.zoomer = null; this.zTreat = null; break; }
+        // into the next hiding spot
+        z.i = z.spots.indexOf(z.to) >= 0 ? z.spots.indexOf(z.to) : z.i + 1;
+        k.state = 'sign'; k.st = this.t; z.until = this.t + (z.i === 0 ? FIRST_HIDE : z.hide);
+        break;
+      }
+      case 'skid':
+        if (this.t - k.st < SKID) break;
+        if (tr.good) {
+          k.state = 'pose'; k.st = this.t; k.special = 'eat'; tr.done = true; tr.eating = true; this.sound = 'chime';
+          this.liftAt = this.t;
+        } else {
+          k.state = 'sniff'; k.st = this.t; tr.done = true;
+          const side = tr.d > 0 ? 'left' : 'right';
+          addPop(this, tr.close ? `So close! A bit to the ${side}` : 'It zipped right past!', this.sx('mid', tr.x), tr.y - 18, '#ffd8a8');
+        }
+        break;
+      case 'pose':
+        if (this.t - k.st > ZOOMER_EAT + this.cam.posePlus) { this.zTreat = null; this.onward(k); }
+        break;
+      case 'sniff':
+        if (this.t - k.st > 0.25) { this.zTreat = null; this.onward(k); }
+        break;
+      case 'sign':
+        if (this.t < z.until) break;
+        if (z.i >= z.spots.length - 1) { z.leaving = true; this.zipTo(k, k.x + z.stride * 2); break; }
+        // a treat in the gap ahead: it stops there; a miss far off the line: it zips past
+        if (tr && !tr.done && tr.j === z.i && (tr.good || tr.close)) this.zipTo(k, tr.x);
+        else {
+          if (tr && !tr.done && tr.j === z.i) { tr.done = true; this.zTreat = null; addPop(this, 'It zipped right past!', this.sx('mid', tr.x), tr.y - 18, '#ffd8a8'); }
+          this.zipTo(k, z.spots[z.i + 1]);
+        }
+        break;
+      default: break;
+    }
+    z.trail = z.trail.filter((q) => this.t - q[2] < 0.22);
+    if (this.where(k)[0] < -60) { k.gone = true; this.zoomer = null; this.zTreat = null; }
+  }
+
+  /** After the treat: on to the next hiding spot ahead of the treat. */
+  onward(k) {
+    const z = k.zoom;
+    const next = z.spots.find((x) => x > k.x + 1);
+    if (next == null) { z.leaving = true; this.zipTo(k, k.x + z.stride * 2); return; }
+    this.zipTo(k, next);
+  }
+
+  /**
+   * A treat tossed while a zoomer is about, near its row: it lands where the camera looks, and
+   * only the middle of a gap ahead of it will stop it. Answers false when the zoomer is no part
+   * of it (the snack goes to the other animals as before).
+   */
+  tossZoomer() {
+    const k = this.zoomer;
+    if (!k || k.gone || k.zoom.leaving) return false;
+    const z = k.zoom; const e = this.eye;
+    const tx = e.x + this.dist * LAYER.mid;
+    if (tx < z.spots[0] - z.stride || tx > z.spots[z.spots.length - 1] + z.stride) return false;
+    if (this.zTreat && !this.zTreat.done) { this.say('Your treat is waiting for it!', 0.3, '#e9ecef'); return true; }
+    const first = k.state === 'sign' ? z.i : z.i + 1;
+    let j = -1; let d = Infinity;
+    for (let g = Math.max(0, first); g < z.spots.length - 1; g += 1) {
+      const dd = tx - this.gapMid(k, g);
+      if (Math.abs(dd) < Math.abs(d)) { d = dd; j = g; }
+    }
+    const aim = ZOOMER_AIM[this.cam.tier - 1] ?? ZOOMER_AIM[0];
+    const y = k.y;
+    const pic = k.pics('pose');
+    const good = j >= 0 && Math.abs(d) <= aim;
+    const close = j >= 0 && !good && Math.abs(d) <= ZOOMER_CLOSE;
+    this.zTreat = { x: good || close ? tx : tx, y, j, good, close, d, at: this.t, ty: y - pic.height / Z / 2 };
+    if (j < 0) { this.zTreat.done = true; addPop(this, 'Too late: it has gone past!', e.x, e.y - 10, '#ffd8a8'); }
+    this.snacks -= 1; this.sound = 'tap';
+    addPop(this, 'Treat!', e.x, e.y - 10, '#ffa8a8');
+    this.liftAt = this.t;
+    return true;
+  }
+
+  /** The treat on the ground, the zoomer's tracks behind it, and the speed streak while it zips. */
+  drawZoomer(ctx, k) {
+    const z = k.zoom; const P = (col, a, b, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(Math.round(a), Math.round(b), w, h); };
+    const streak = k.c.zoom.streak || '#ffffff';
+    if (k.state === 'sign') {
+      // a quick flick of its tail now and then, and a leaf or two hopping off the cover
+      const x = this.sx('mid', k.x) * Z; const y = k.y * Z;
+      if (k.c.sea) { const r = 3 + ((this.t * 9) % 6); P('#e7f5ff', x - r, y - 1, r * 2, 1); return true; }
+      const ph = (this.t * 2.2 + (k.id % 10) / 10) % 1;
+      if (ph < 0.18) { P(INK, x + 5, y - 9, 4, 5); P(k.c.look.dark || k.c.look.fur, x + 6, y - 8, 2, 3); }
+      if (ph > 0.5 && ph < 0.7) { P('#ffffff', x - 4, y - 16 - ph * 6, 2, 2); P(streak, x + 3, y - 18 - ph * 4, 2, 2); }
+      return true;
+    }
+    if (k.state === 'skid') { // a fan of dust kicked up ahead as it skids to a stop
+      const x = this.sx('mid', k.x) * Z; const y = k.y * Z; const u = (this.t - k.st) / SKID;
+      for (let i = 0; i < 4; i += 1) P(k.c.sea ? '#e7f5ff' : '#ffffff', x + 8 + i * 3 + u * 4, y - 2 - i * 2 - u * 3, 2, 2);
+      return false;
+    }
+    if (k.state !== 'zip') return false;
+    // the zip: stretched out, no legs (one long blur), faint copies behind, and speed lines
+    const pic = k.pics(k.c.sea || k.c.look.plan === 'wader' ? 'stand' : ['bird', 'bug'].includes(k.c.look.plan) && !k.c.look.runs ? 'fly' : 'walk');
+    const w = Math.round(pic.width * 1.5); const h = Math.max(8, Math.round(pic.height * 0.8));
+    const ghost = w > 50 ? 0.2 : 0.38;
+    const drawAt = (wx, lift, a) => {
+      const sx = this.sx('mid', wx) * Z; const top = k.y * Z - h - lift * Z;
+      ctx.save(); ctx.globalAlpha = a;
+      ctx.translate(Math.round(sx * 2), 0); ctx.scale(-1, 1); // faces right, the way it runs
+      ctx.drawImage(pic, Math.round(sx - w / 2), Math.round(top), w, h);
+      ctx.restore();
+    };
+    const tr = z.trail;
+    for (let i = 0; i < tr.length - 1; i += Math.max(1, Math.floor(tr.length / 3))) drawAt(tr[i][0], tr[i][1], 0.12 + ghost * (i / tr.length));
+    drawAt(k.x, k.lift || 0, 1);
+    const sx = this.sx('mid', k.x) * Z; const cy = k.y * Z - h / 2 - (k.lift || 0) * Z;
+    for (let i = 0; i < 3; i += 1) { const col = i === 1 ? '#ffffff' : i === 2 ? (k.c.look.dark || INK) : streak; const lx = sx - w / 2 - 10 - i * 6 - ((this.t * 60) % 4); const ly = cy - h * 0.3 + i * h * 0.3; P(INK, lx - 1, ly - 1, 18 + i * 4, 4); P(col, lx, ly, 16 + i * 4, 2); }
+    // a puff of dust (or spray) where it took off
+    const u = (this.t - z.zt) / 0.2;
+    if (u < 1) { const fx = this.sx('mid', z.from) * Z; const fy = k.y * Z; for (let i = 0; i < 3; i += 1) P(k.c.sea ? '#e7f5ff' : '#ffffff', fx - 4 - i * 3 - u * 6, fy - 2 - i * 2 - u * 4, 2, 2); }
+    return true;
+  }
+
+  /** The treat waiting on the ground (a strawberry, like the snack button), and the spots' rings on water. */
+  drawZoomerGround(ctx) {
+    const k = this.zoomer; const P = (col, a, b, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(Math.round(a), Math.round(b), w, h); };
+    if (k && !k.gone && k.c.sea) for (const x of k.zoom.spots) { const sx = this.sx('mid', x) * Z; const y = k.y * Z; P('#a5d8ff', sx - 6, y, 12, 1); P('#e7f5ff', sx - 3, y - 1, 6, 1); }
+    const t = this.zTreat;
+    if (!t || t.eating) return;
+    if (t.done && !(k && (k.state === 'skid' || k.state === 'sniff'))) return;
+    const mx = this.sx('mid', t.x) * Z - 2; const my = t.y * Z - 5;
+    P(INK, mx - 1, my - 1, 6, 6); P('#e03131', mx, my, 4, 4); P('#ff8787', mx, my, 2, 2); P('#2f9e44', mx + 1, my - 2, 2, 2);
+  }
+
   // ---------- snacks and the bell ----------
   /** The snack and bell buttons sit up the right side, above SNAP and the zoom (clear of the buddies). */
   get snackButton() { return { x: this.VW - 15, y: this.VH - (this.zoomButton ? 66 : 41), r: 9 }; }
@@ -856,6 +1124,7 @@ export class PhotoTrain {
   toss() {
     if (this.phase !== 'play') return;
     if (this.snacks <= 0) { this.say('No snacks left!', 0.3, '#ff8787'); return; }
+    if (this.tossZoomer()) return;
     const e = this.eye; const vr = this.viewRect();
     const near = this.critters.filter((k) => !k.gone && !k.far && !k.bat && k.layer === 'mid' && ['sign', 'emerge', 'pose'].includes(k.state) && k.how !== 'perch' && k.special !== 'eat' && Math.abs(this.where(k)[0] - e.x) < vr.w * 0.7)
       .sort((a, b) => Math.abs(this.where(a)[0] - e.x) - Math.abs(this.where(b)[0] - e.x));
@@ -886,8 +1155,10 @@ export class PhotoTrain {
     this.bellAt = this.t; this.sound = 'chime';
     const vr = this.viewRect(); const pad = vr.w * 0.15;
     let n = 0;
+    const z = this.zoomer;
+    if (z && !z.gone && this.inView(z)) this.say('Too quick for the bell! Toss a treat in its path', 0.3, '#ffe066');
     for (const k of this.critters) {
-      if (k.gone || k.bat || k.far) continue;
+      if (k.gone || k.bat || k.far || k.zoom) continue;
       const [x, y] = this.where(k);
       const inView = x > vr.x - pad && x < vr.x + vr.w + pad && y > vr.y - pad && y < vr.y + vr.h + pad;
       const sp = this.r() < 0.4 ? this.specialFor(k) : null;
@@ -996,6 +1267,7 @@ export class PhotoTrain {
     shot.points = pts;
     this.lastShot = shot; this.roll.push(shot);
     const q = QUALITY[shot.quality];
+    if (c.rarity === 'zoomer' && shot.quality !== 'blurry') { this.say(shot.quality === 'perfect' ? '⚡ ZOOMER CAUGHT! ⚡' : '⚡ Zoomer caught!', 0.2, '#ffe066', true); this.sound = 'fanfare'; }
     if (shot.pair || shot.special || shot.panned) addPop(this, [shot.panned ? 'Panning shot!' : '', shot.special ? `${SPECIALS[shot.special]} x1.5` : '', shot.pair ? 'Pair shot! x1.5' : ''].filter(Boolean).join(' '), v.x, v.y - h / 2 - 12, '#ffd8a8', true);
     addPop(this, shot.quality === 'blurry' ? (steamy ? 'Steam in the way!' : 'Blurry...') : `${q.short}! +${pts}`, v.x, v.y - h / 2 - 3, q.color, shot.quality === 'perfect');
     // Rainbow land: one photo of each color fills the rainbow, and the unicorn comes
@@ -1223,6 +1495,8 @@ export class PhotoTrain {
     }
     // sea animals surface in the bay, behind the near shore
     for (const k of this.critters) if (!k.gone && !k.far && k.c.sea && k.layer !== 'screen') this.drawCritter(ctx, k);
+    // a zoomer's treat on the ground (and its spots' rings on the water)
+    this.drawZoomerGround(ctx);
     // props and animals on the middle ground, back to front
     const mids = [...this.props.filter((p) => p.layer === 'mid'), ...this.critters.filter((k) => !k.gone && !k.far && !(k.c.sea && k.layer !== 'screen') && k.layer === 'mid')];
     mids.sort((a, b) => (a.y - b.y) || ((a.hides ? 1 : 0) - (b.hides ? 1 : 0)));
@@ -1596,6 +1870,7 @@ export class PhotoTrain {
   }
 
   drawCritter(ctx, k) {
+    if (k.zoom && this.drawZoomer(ctx, k)) return;
     const { pic, s, w, h, top, dx } = this.geom(k);
     let { show } = this.geom(k);
     const [x0] = this.where(k);
@@ -1617,7 +1892,7 @@ export class PhotoTrain {
       ctx.filter = k.state === 'emerge' ? 'grayscale(0.5) brightness(0.9)' : Math.floor(this.t * 3) % 4 === 0 ? 'grayscale(1) brightness(1.05)' : 'grayscale(1) brightness(0.72)';
     } else if (this.theme.goldCamo && k.state !== 'pose' && !far) { // gold on gold: true colors only when it poses
       ctx.filter = 'sepia(1) saturate(2.4) brightness(1.06)';
-    } else if (k.state === 'pose') ctx.filter = 'brightness(1.12)'; // brighter means "now!"
+    } else if (k.state === 'pose') ctx.filter = k.zoom && this.t - k.st < 0.08 ? 'brightness(2)' : 'brightness(1.12)'; // brighter means "now!" (a zoomer flashes as it stops)
     // a little perk hop as it turns to look
     const perk = k.state === 'pose' && this.t - k.st < 0.12 ? -Z : 0;
     ctx.translate(0, perk);
@@ -1647,6 +1922,13 @@ export class PhotoTrain {
       const P = (a, b, ww = 1, hh = 1) => { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(a), Math.round(b), ww, hh); };
       const n = Math.floor((this.t - k.st) * 8) % 2 ? 2 : 3;
       P(ex - n, ey, 2 * n + 1, 1); P(ex, ey - n, 1, 2 * n + 1);
+    }
+    // a zoomer that has stopped: a lightning bolt over it
+    if (k.zoom && k.state === 'pose') {
+      const P = (col, a, b, ww = 1, hh = 1) => { ctx.fillStyle = col; ctx.fillRect(Math.round(a), Math.round(b), ww, hh); };
+      const bx = Math.round(x * Z) - 3; const by = Math.round(top) - 14 - (Math.floor(this.t * 6) % 2);
+      [[2, 0, 4], [1, 2, 4], [0, 4, 6], [2, 6, 3], [1, 8, 3], [1, 10, 2]].forEach(([a, b, ww]) => { P(INK, bx + a - 1, by + b - 1, ww + 2, 4); });
+      [[2, 0, 4], [1, 2, 4], [0, 4, 6], [2, 6, 3], [1, 8, 3], [1, 10, 2]].forEach(([a, b, ww]) => { P('#ffe066', bx + a, by + b, ww, 2); });
     }
     // the cover in front (a bush, a log), so a rising animal comes up from behind it
     if (k.cover && (k.how === 'rise' || k.how === 'step')) this.drawProp(ctx, k.cover, true);

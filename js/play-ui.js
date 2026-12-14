@@ -21,6 +21,7 @@ import { shownSeason } from './seasons.js';
 import { recordPhoto, keepPhoto, addClue, spendClues } from './album.js';
 import { critterById } from './critters.js';
 import { giveIfAsked, requestsOf, askText } from './photoreq.js';
+import { ZOOMER_SHARE, ZOOMER_PITY } from './phototrain.js';
 import { villagerName } from './village.js';
 import { recordFan } from './fans.js';
 import { playXmas, photoXmas } from './xmas-ui.js';
@@ -152,6 +153,13 @@ export function playWith(kid, v, kind) {
     found: (map) => Object.keys(kid.critterAlbum || {}).filter((id) => critterById(id)?.map === map).length,
     // the photo train: a ride after dark in Denver (or after 7 PM) is a night ride
     night: kind === 'train' && rideIsNight(),
+    // the photo train's zoomers: the first ride on a map always brings one, then about 1 ride in 2,
+    // likelier after each ride without one (ZOOMER_SHARE + ZOOMER_PITY a dry ride)
+    zoomer: kind === 'train' ? {
+      chance: (map) => { const dry = currentKid(kid0).zoomerDry?.[map]; return dry == null ? 1 : Math.min(1, ZOOMER_SHARE + ZOOMER_PITY * dry); },
+      has: (id) => Boolean(currentKid(kid0).critterAlbum?.[id]),
+      rolled: (map, came) => { const kid = currentKid(kid0); kid.zoomerDry = { ...(kid.zoomerDry || {}), [map]: came ? 0 : (kid.zoomerDry?.[map] || 0) + 1 }; save(); },
+    } : null,
     // the daily limit, and a borrowed ball, stick or rod only for a couple of games: "play again"
     // inside the game checks both, the same as tapping a visitor in the village does
     gamesLeft: () => {

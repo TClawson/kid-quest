@@ -31,6 +31,7 @@ export function hintFor(c) {
   if (c.december) return 'Only in December!';
   if (c.night) return 'Only out at night';
   if (c.rarity === 'secret') return 'Very, very rare';
+  if (c.rarity === 'zoomer') return '⚡ Super quick! Toss a treat in its path';
   if (c.tunnel) return 'Lives in the dark';
   if (c.sea) return 'Likes the water';
   const h = c.how;
@@ -65,13 +66,13 @@ export function openCritterAlbum(kid, scrollTo = 0) {
         ${clues ? `<p class="muted small">🐾 Clues to this map's legend: ${clues} of ${CLUES_FOR_LEGEND}${clues >= CLUES_FOR_LEGEND ? '. It could come on your next ride!' : ''}</p>` : ''}
         <div class="fb-grid ca-grid">
           ${page.animals.map(({ c, rec }) => (rec ? `
-            <button class="fb-fish ca-card ${c.rarity === 'rare' || c.rarity === 'legend' || c.rarity === 'secret' ? 'rare' : ''} ${c.december ? 'december' : ''}" data-action="critter-page" data-critter="${esc(c.id)}">
+            <button class="fb-fish ca-card ${c.rarity === 'rare' || c.rarity === 'legend' || c.rarity === 'secret' ? 'rare' : c.rarity === 'zoomer' ? 'rare zoomer' : ''} ${c.december ? 'december' : ''}" data-action="critter-page" data-critter="${esc(c.id)}">
               <img src="${photoOf(kid.id, c.id) || critterImg(c)}" alt="">
               <b>${esc(c.name)}</b>
               <span class="ca-q ${esc(rec.q)}">${esc(QUALITY[rec.q]?.name || '')}</span>
               ${seasonsRow(c)}
             </button>` : `
-            <div class="fb-fish ca-card none ${c.rarity === 'rare' || c.rarity === 'legend' || c.rarity === 'secret' ? 'rare' : ''} ${c.december ? 'december' : ''}">
+            <div class="fb-fish ca-card none ${c.rarity === 'rare' || c.rarity === 'legend' || c.rarity === 'secret' ? 'rare' : c.rarity === 'zoomer' ? 'rare zoomer' : ''} ${c.december ? 'december' : ''}">
               <img src="${critterImg(c, true)}" alt="">
               <b>???</b>
               <small>${esc(hintFor(c))}</small>
@@ -100,10 +101,10 @@ export function openCritterPage(kid, id) {
   openModal(`
     <div class="fishpage critter-page" style="--kid:${esc(kid.color)}">
       <button class="btn ghost small-btn fp-back" data-action="album-back">◀ Critter album</button>
-      <div class="fp-head ${c.rarity === 'rare' || c.rarity === 'legend' || c.rarity === 'secret' ? 'rare' : ''} ${c.december ? 'december' : ''}">
+      <div class="fp-head ${c.rarity === 'rare' || c.rarity === 'legend' || c.rarity === 'secret' ? 'rare' : c.rarity === 'zoomer' ? 'rare zoomer' : ''} ${c.december ? 'december' : ''}">
         <img src="${photoOf(kid.id, id) || (rec.neg ? printUrl({ critter: id, neg: rec.neg, map: rec.map, season: rec.season, weather: rec.weather, day: rec.date }) : critterImg(c))}" alt="">
         <div>
-          <h2>${c.night ? '🌙 ' : c.rarity === 'secret' ? '💎 ' : c.rarity === 'legend' ? '🌟 ' : c.rarity === 'rare' ? '⭐ ' : ''}${esc(c.name)}</h2>
+          <h2>${c.night ? '🌙 ' : c.rarity === 'secret' ? '💎 ' : c.rarity === 'zoomer' ? '⚡ ' : c.rarity === 'legend' ? '🌟 ' : c.rarity === 'rare' ? '⭐ ' : ''}${esc(c.name)}</h2>
           <p class="muted small">${esc(RARITIES[c.rarity]?.name || '')}${c.december ? ' · December animal' : ''}${c.night ? ' · Comes out at night' : ''} · ${seasonsRow(c)}</p>
         </div>
       </div>
@@ -113,6 +114,7 @@ export function openCritterPage(kid, id) {
       <ul class="ca-slots">${slots}</ul>
       ${printButton(kid, id)}
       ${c.december ? `<p class="fp-december">🎄 <b>A December animal!</b> ${esc(c.fun || '')} It rides the photo train only in December, and comes back every year.</p>` : ''}
+      ${c.zoom ? `<p class="fp-zoomer">⚡ <b>A zoomer!</b> ${esc(c.zoom.speed)}. It never stops on its own: toss a treat right in the middle of a gap ahead of it, and it stops to eat just long enough for one photo.${c.fun ? ` ${esc(c.fun)}` : ''}</p>` : ''}
       ${c.cousin ? `<p class="fp-pretend">✨ The ${esc(c.name.toLowerCase())} is a pretend animal: it lives only in this game. Its real-life cousin is the <b>${esc(c.cousin)}</b>, so the facts here are the real cousin's.</p>` : ''}
       ${facts.map(([h, t]) => `<h3>${h}</h3><p>${esc(t)}</p>`).join('')}
       <button class="btn" data-action="album-back">Back to the critter album</button>

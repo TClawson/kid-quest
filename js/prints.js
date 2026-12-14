@@ -100,8 +100,9 @@ function stillRide(print, neg) {
 }
 
 /** An animal standing still as it was in the photo: n is one animal of a negative. */
-function critterFor(c, n, main = false) {
-  const look = n.big ? { ...c.look, len: Math.round(c.look.len * 1.5) } : c.look;
+function critterFor(c, n, main = false, season = null) {
+  const base = season === 'winter' && c.winterLook ? { ...c.look, ...c.winterLook } : c.look; // the ermine in white
+  const look = n.big ? { ...base, len: Math.round(base.len * 1.5) } : base;
   const frame = n.pic || 'pose';
   const posed = main ? n.pose !== 0 : Boolean(n.pose);
   return {
@@ -149,7 +150,7 @@ export function develop(print) {
   const Z = g.Z;
   g.t = n.t; g.dist = n.d; g.left = n.left ?? 60;
   if (n.pour) { g.poured = true; g.weather = 'rain'; }
-  const k = critterFor(c, n.k, true);
+  const k = critterFor(c, n.k, true, g.season);
   const others = (n.o || []).map((q) => (critterById(q.id) ? critterFor(critterById(q.id), q) : null)).filter(Boolean);
   g.props = (n.p || []).map((p) => ({ layer: p.l === 'f' ? 'fore' : 'mid', kind: p.k, x: p.x, y: p.y, seed: p.s, ...(p.pe ? { perch: true } : {}), ...(p.h ? { hides: k } : {}) }));
   k.cover = g.props.find((p) => p.hides) || (n.k.cov ? { layer: 'mid', kind: n.k.cov.k, x: n.k.cov.x, y: n.k.cov.y, seed: n.k.cov.s, hides: k } : null);

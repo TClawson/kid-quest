@@ -61,7 +61,7 @@ export function refreshRequests(kid, day, { map, season, kinds }) {
     const asked = new Set(r.open.map((q) => q.c));
     const busy = new Set(r.open.map((q) => q.by));
     const pool = Object.keys(album).map(critterById)
-      .filter((c) => c && c.map === map && c.rarity !== 'secret' && c.rarity !== 'legend' && !asked.has(c.id) && isOut(c, season, day));
+      .filter((c) => c && c.map === map && c.rarity !== 'secret' && c.rarity !== 'zoomer' && c.rarity !== 'legend' && !asked.has(c.id) && isOut(c, season, day));
     const who = kinds.filter((k) => !busy.has(k));
     if (pool.length && who.length) {
       const seed = `${kid.id}|${day}|${r.done}`;

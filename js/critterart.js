@@ -631,6 +631,24 @@ const PLANS = {
     const L = look.len;
     const bx = L * 0.7; const by = L * 0.8; const feet = Math.round(by + L * 0.12);
     const sw = frame === 'walk' ? 2 : 0;
+    if (look.mantis) { // a mantis shrimp: a jointed body, a fan tail, eyes on stalks, folded clubs
+      for (let i = 0; i < 4; i += 1) thick(b, Math.round(bx - L * 0.12 + i * L * 0.09), Math.round(by + L * 0.05), Math.round(bx - L * 0.13 + i * L * 0.09 + (i % 2 ? sw : -sw) / 2), feet, 1, 'accent');
+      for (let i = 0; i < 6; i += 1) ell(b, bx - L * 0.22 + i * L * 0.1, by - L * 0.02, L * 0.065, L * (0.11 - i * 0.01), 'fur');
+      for (let i = 1; i < 6; i += 1) for (let y = -2; y <= 1; y += 1) px(b, Math.round(bx - L * 0.27 + i * L * 0.1), Math.round(by - L * 0.02 + y), 'dark');
+      for (const s2 of [-1, 0, 1]) thick(b, Math.round(bx + L * 0.33), Math.round(by - L * 0.02), Math.round(bx + L * 0.47), Math.round(by - L * 0.02 + s2 * L * 0.09), 2, 'accent');
+      const hx = bx - L * 0.33; const hy = by - L * 0.03;
+      ell(b, hx, hy, L * 0.09, L * 0.08, 'face', look.face || 'fur');
+      thick(b, Math.round(hx - 1), Math.round(hy + L * 0.05), Math.round(hx - L * 0.11), Math.round(hy + L * 0.1), 2, 'accent');
+      thick(b, Math.round(hx - L * 0.11), Math.round(hy + L * 0.1), Math.round(hx - L * 0.08), Math.round(hy + L * 0.16), 2, 'accent');
+      thick(b, Math.round(hx - L * 0.06), Math.round(hy - L * 0.03), Math.round(hx - L * 0.26), Math.round(hy - L * 0.13), 1, 'dark');
+      const eyesAt = frame === 'pose' ? [-2, 2] : [-1];
+      for (const d of eyesAt) {
+        thick(b, Math.round(hx + d), Math.round(hy - L * 0.05), Math.round(hx + d * 1.5), Math.round(hy - L * 0.13), 1, 'face');
+        b.rect(Math.round(hx + d * 1.5) - 1, Math.round(hy - L * 0.17), 2, 2, '#3bc9db', 'eye');
+        b.set(Math.round(hx + d * 1.5) - 1, Math.round(hy - L * 0.17), '#ffffff', 'shine');
+      }
+      return { feet, eye: [Math.round(hx), Math.round(hy - L * 0.16)] };
+    }
     for (const [i, lx] of [bx - L * 0.2, bx + L * 0.15].entries()) thick(b, Math.round(lx), Math.round(by), Math.round(lx + (i ? sw : -sw) - 1), feet, 1, 'fur');
     const ry = L * (look.bodyH ?? 0.08);
     ell(b, bx, by, L * 0.28, ry, 'fur');
@@ -648,6 +666,7 @@ const PLANS = {
     ell(b, hx, hy, L * 0.1, L * 0.065, look.face ? 'face' : 'fur', look.face || 'fur');
     b.hd = { x: hx, y: hy, r: L * 0.1, ry: L * 0.065, pose: frame === 'pose' };
     if (look.throat) ell(b, hx + L * 0.02, hy + L * 0.06, L * 0.07, L * 0.04, 'throat', look.throat);
+    if (look.collar) for (const dx of [0.1, 0.14]) for (let y = -2; y <= 2; y += 1) b.set(Math.round(hx + L * dx), Math.round(hy + y), INK, 'dark');
     if (frame === 'pose') { b.set(Math.round(hx - L * 0.05), Math.round(hy - 1), INK, 'eye'); b.set(Math.round(hx + L * 0.03), Math.round(hy - 1), INK, 'eye'); }
     else b.set(Math.round(hx - L * 0.03), Math.round(hy - 1), INK, 'eye');
     return { feet, eye: [Math.round(hx), Math.round(hy - 1)] };
@@ -664,6 +683,22 @@ const PLANS = {
       for (const s of [-1, 1]) for (const dx of [-0.12, 0.05]) thick(b, Math.round(bx + dx * L), Math.round(by), Math.round(bx + dx * L + 1), Math.round(by + s * L * (up ? 0.35 : 0.25)), 2, 'belly');
       ell(b, bx - L * 0.38, by, 1.5, 1.5, 'fur');
       return { feet: Math.round(by + 2), eye: [Math.round(bx - L * 0.38), Math.round(by)] };
+    }
+    if (look.beetle) { // a tiger beetle, side on: a shiny shell on six long legs, big eyes, curved jaws
+      const run = frame === 'walk' || frame === 'fly';
+      for (let i = 0; i < 3; i += 1) {
+        const lx = bx - L * 0.22 + i * L * 0.24; const s2 = run ? (i % 2 ? 2 : -2) : 0;
+        thick(b, Math.round(lx), Math.round(by + L * 0.08), Math.round(lx + s2 - 1), Math.round(by + L * 0.34), 1, 'dark');
+      }
+      ell(b, bx + L * 0.06, by, L * 0.4, L * 0.2, 'fur');
+      thick(b, Math.round(bx - L * 0.2), Math.round(by - L * 0.1), Math.round(bx + L * 0.4), Math.round(by - L * 0.06), 1, 'belly');
+      if (look.mark === 'spots') for (const [a, c] of [[0, -0.06], [0.18, 0.04], [-0.12, 0.06]]) px(b, Math.round(bx + a * L), Math.round(by + c * L), 'accent');
+      const hx = bx - L * 0.42; const hy = by + L * 0.02;
+      ell(b, hx, hy, L * 0.14, L * 0.12, 'fur');
+      thick(b, Math.round(hx - L * 0.1), Math.round(hy + L * 0.06), Math.round(hx - L * 0.2), Math.round(hy + L * 0.02), 1, 'accent');
+      b.rect(Math.round(hx - 1), Math.round(hy - 2), 2, 2, look.eye || '#212529', 'eye');
+      if (frame === 'pose') b.rect(Math.round(hx + 2), Math.round(hy - 2), 2, 2, look.eye || '#212529', 'eye');
+      return { feet: Math.round(by + L * 0.34), eye: [Math.round(hx), Math.round(hy - 2)] };
     }
     const span = up ? 0.25 : pose ? 0.5 : 0.4;
     for (const s of [-1, 1]) {
@@ -836,7 +871,16 @@ const PLANS = {
     ell(b, bx, by, L * (shark ? 0.42 : 0.4), ry, 'fur');
     if (shark || look.belly) ell(b, bx - L * 0.05, by + ry * 0.45, L * 0.32, ry * 0.45, 'belly');
     // back fin (and a belly fin)
-    const fh = look.fin === false ? 0 : shark ? ry * 1.5 : ry * 0.6;
+    if (look.sail) { // a sailfish's tall sail, with dark rays
+      const x0 = Math.round(bx - L * 0.28); const x1 = Math.round(bx + L * 0.2); const top = ry * 1.7;
+      for (let x = x0; x <= x1; x += 1) { const f = (x - x0) / (x1 - x0); const hgt = Math.round(top * (f < 0.25 ? 0.6 + f * 1.6 : 1 - (f - 0.25) * 0.9)); for (let y = 1; y <= hgt; y += 1) b.set(x, Math.round(by - ry - y + 1), (x - x0) % 3 === 0 ? 'dark' : 'accent', (x - x0) % 3 === 0 ? 'dark' : 'accent'); }
+    }
+    if (look.bill) thick(b, Math.round(bx - L * 0.4), Math.round(by), Math.round(bx - L * 0.4 - look.bill * L), Math.round(by - 1), 1, 'dark');
+    if (look.wings) { // a flying fish's long fins: swept out like wings when it leaps
+      const out = frame === 'stand' || frame === 'pose' ? 0.25 : 1;
+      for (let k = 0; k < L * 0.42; k += 1) { const x = Math.round(bx - L * 0.15 + k); const y = Math.round(by - k * 0.45 * out); b.set(x, y, 'accent', 'accent'); b.set(x, y + 1, 'accent', 'accent'); if (k % 3 === 0) b.set(x, y + 2, 'dark', 'dark'); }
+    }
+    const fh = look.fin === false || look.sail ? 0 : shark ? ry * 1.5 : ry * 0.6;
     for (let k = 0; k < fh; k += 1) b.rect(Math.round(bx - L * 0.05 + k * (shark ? 0.45 : 0.6)), Math.round(by - ry - k), Math.max(1, Math.round((fh - k) * (shark ? 0.6 : 1.4))), 1, look.finTag || 'dark', look.finTag || 'dark');
     if (look.finTip) for (let k = Math.round(fh * 0.6); k < fh; k += 1) b.set(Math.round(bx - L * 0.05 + k * (shark ? 0.45 : 0.6)), Math.round(by - ry - k), look.finTip, 'tip');
     thick(b, Math.round(bx - L * 0.12), Math.round(by + ry * 0.4), Math.round(bx - L * 0.02 + (frame === 'walk' ? 1 : 0)), Math.round(by + ry * 0.4 + Math.max(2, ry * 0.5)), 1, look.finTag || 'dark');
@@ -847,7 +891,7 @@ const PLANS = {
     // head: a beak (parrotfish), a face color, the eye
     const hx = bx - L * 0.3; const hy = by - ry * 0.25;
     if (look.face) ell(b, hx + 1, hy + 1, L * 0.1, ry * 0.75, 'face', look.face);
-    if (look.beak) b.rect(Math.round(bx - L * 0.43), Math.round(by), 2, 2, 'beak', 'beak');
+    if (look.beak && !look.bill) b.rect(Math.round(bx - L * 0.43), Math.round(by), 2, 2, 'beak', 'beak');
     if (look.glow) b.rect(Math.round(hx) - 1, Math.round(hy) + 2, 3, 2, look.glow, 'glow');
     const pose = frame === 'pose';
     b.rect(Math.round(hx) - 1, Math.round(hy) - 1, 2, 2, look.eye || INK, 'eye');
