@@ -18,6 +18,13 @@
 // and 'quiet' once it has been in play OVER_MS past its song time with no second tap (the music
 // stops and the buddy hums, so a forgotten chore doesn't play music all morning). A second tap
 // checks it off in any phase.
+//
+// A timer chore (minutes > 0: piano practice) can be linked too, with the same { task, song }
+// (the song is never used). Its token is one tap, never two: tapped on a screen a token may jump
+// from (tokens on any screen), it opens that kid's piano timer and starts it, and the timer checks
+// the chore off by itself when its minutes are done, as always. It saves nothing of its own (no
+// startedAt), so it is never a chore in play. The station itself only waves at it: piano practice
+// starts from the kid's own screen.
 
 /** A reading is a new tap only when that tag hasn't been read for this long (a token resting on the phone never counts). */
 export const REPEAT_MS = 5000;
@@ -33,9 +40,14 @@ export function defaultSong(task) {
   return /\bbed\b/i.test(task?.name || '') ? 60 : 120;
 }
 
-/** Chores a token can stand for: not timer chores (the piano timer is their own clock). */
+/** Chores a token can stand for: any chore, timer chores too (their token starts the timer). */
 export function linkable(task) {
-  return Boolean(task) && !(task.minutes > 0);
+  return Boolean(task);
+}
+
+/** A timer chore (piano practice): its token starts the piano timer instead of a work song. */
+export function isTimerChore(task) {
+  return Number(task?.minutes) > 0;
 }
 
 /** Which kid and chore a token is linked to: { kid, link } or null. */
@@ -104,7 +116,7 @@ export function freshTap(lastReads, serial, now) {
 
 /**
  * Chores already in play, rebuilt from today's records when the station opens: a linked chore on
- * today's list with startedAt and no status. One per kid (the latest start).
+ * today's list with startedAt and no status, never a timer chore. One per kid (the latest start).
  * kids: the kids; records(kid) -> today's tasks map; todays(kid) -> today's chore ids.
  * Returns a Map of kidId -> { serial, task, startedAt, song }.
  */
@@ -116,6 +128,7 @@ export function inPlayFrom(kids, records, todays) {
     for (const [serial, link] of Object.entries(kid.tokens || {})) {
       const r = recs[link?.task];
       if (!ids.has(link?.task) || !r?.startedAt || r.status) continue;
+      if (isTimerChore(kid.tasks?.find((t) => t.id === link.task))) continue;
       const was = out.get(kid.id);
       if (!was || r.startedAt > was.startedAt) out.set(kid.id, { serial, task: link.task, startedAt: r.startedAt, song: link.song || 120 });
     }
@@ -128,15 +141,18 @@ export function inPlayFrom(kids, records, todays) {
  * - fresh: whether it is a new tap (freshTap)
  * - found: findToken's answer for the serial (null when nobody linked it)
  * - onToday: whether the chore is on the kid's list today
- * - record: the chore's record for today, or null
+ * - record: the chore's record for today ({ status, seconds, ... }), or null
  * - playing: the kid's chore in play ({ serial, task, startedAt, song }), or null
- * - task: the chore ({ verify })
+ * - task: the chore ({ verify, minutes })
  * - now: the time
  * Returns { kind, ... }:
  * - 'ignore': a repeat reading of a token still on the phone. Nothing happens.
  * - 'unlinked': nobody linked this token. A puzzled look.
  * - 'wave', reason 'not-today' | 'done' | 'soon' | 'busy': a small wave, nothing saved.
- *   busy carries the chore in play (playing), to show which token it is.
+ *   busy carries the chore in play (playing), to show which token it is. A timer chore is done
+ *   also once its seconds fill its minutes, and is never 'soon'.
+ * - 'timer': a timer chore that can start (or carry on): open the kid's piano timer and start it.
+ *   Nothing is saved here; the timer saves its seconds and checks the chore off itself.
  * - 'start': the first tap. Save `save` on the chore's record (startedAt), start the song.
  * - 'finish': the second tap. Save `save` on the chore's record (status, at, by: 'token').
  *   took: ms since the first tap.
@@ -148,6 +164,11 @@ export function decideTap({ fresh, found, onToday, record, playing, task, now })
   if (!onToday) return { kind: 'wave', reason: 'not-today' };
   const st = record?.status;
   if (st === 'done' || st === 'pending') return { kind: 'wave', reason: 'done' };
+  if (isTimerChore(task)) {
+    if ((record?.seconds || 0) >= task.minutes * 60) return { kind: 'wave', reason: 'done' };
+    if (playing && playing.task !== taskId) return { kind: 'wave', reason: 'busy', playing };
+    return { kind: 'timer' };
+  }
   if (playing && playing.task !== taskId) return { kind: 'wave', reason: 'busy', playing };
   if (playing) {
     if (now - playing.startedAt < MIN_MS) return { kind: 'wave', reason: 'soon' };
@@ -260,8 +281,9 @@ export function tokenNote(record) {
 // With "Tokens work on any screen" on (this device's switch on the Buddy station card), a token
 // tapped anywhere in the game is heard. A tap that starts or finishes a chore opens the station
 // as a visit: the parent PIN isn't needed to close it, and it goes back to the screen the game
-// was on. Anything else is a short note (a toast), or nothing at all on screens where the
-// microphone or a practice timer runs.
+// was on. A timer chore's token that can start opens that kid's piano timer instead, running.
+// Anything else is a short note (a toast), or nothing at all on screens where the microphone or a
+// practice timer runs.
 
 /** Screens a token may jump away from: nothing is lost there, and the game can come back to them as they were. */
 export const TAP_JUMP = ['home', 'kid', 'wardrobe'];
@@ -294,12 +316,14 @@ export function tapScreen({ view, overlay = false }) {
  * - { kind: 'toast', reason }: a short note and no jump. reason is 'screen' | 'parent' | 'behind'
  *   | 'unlinked', or decideTap's wave reason ('done' | 'not-today' | 'soon' | 'busy').
  * - { kind: 'jump' }: open the station as a visit and let it take the tap (a start or a finish).
+ * - { kind: 'timer' }: open the kid's piano timer for the chore and start it (no station).
  */
 export function outsideTap({ fresh, screen, behind, tap }) {
   if (!fresh || screen === 'quiet' || screen === 'station') return { kind: 'ignore' };
   if (screen !== 'jump') return { kind: 'toast', reason: screen };
   if (behind) return { kind: 'toast', reason: 'behind' };
   if (tap.kind === 'start' || tap.kind === 'finish') return { kind: 'jump' };
+  if (tap.kind === 'timer') return { kind: 'timer' };
   if (tap.kind === 'unlinked') return { kind: 'toast', reason: 'unlinked' };
   if (tap.kind === 'wave') return { kind: 'toast', reason: tap.reason };
   return { kind: 'ignore' };
