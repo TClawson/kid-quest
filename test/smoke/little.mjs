@@ -34,10 +34,11 @@ const browser = await chromium.launch();
 const errors = [];
 const shot = async (page, name) => { if (out) await page.screenshot({ path: `${out}/${name}.png` }); };
 
-async function open(st, { inside = false, viewport = { width: 1280, height: 800 }, lowRolls = false } = {}) {
+async function open(st, { inside = false, viewport = { width: 1280, height: 800 }, lowRolls = false, roll = null } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: out ? 2 : 1 });
   // low rolls: every Math.random() in the little games is low (visitors come, the wish is the first of each)
   if (lowRolls) await ctx.addInitScript(() => { Math.random = () => 0.01; });
+  if (roll !== null) await ctx.addInitScript((r) => { Math.random = () => r; }, roll);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.clock.install({ time: new Date(`${day}T16:30:00`) });
@@ -370,6 +371,111 @@ try {
     }
     assert.deepEqual([...later].sort(), ['bub', 'vine'], 'a swimmer\'s bubbles and a climber\'s vine were seen');
     await page.evaluate(() => window.__lt?.());
+    await ctx.close();
+  }
+
+  // ---- puzzle Level 2 ----
+  const lvl = (stage, n = 0, extra = {}) => {
+    const s = family({ theme: 'bg-meadow' });
+    Object.assign(s.kids[0].little, { puzzles: 20, pstage: stage, rounds: { puzzle: Array.from({ length: n }, () => ({ day, ok: true, pieces: 6, stage })) } }, extra);
+    return s;
+  };
+  const openBox = async (page) => {
+    await page.locator('.h-spot[data-spot="puzzle"]').click({ force: true });
+    for (let i = 0; i < 20 && !(await page.locator('.little').count()); i += 1) await page.clock.runFor(300);
+    await page.clock.runFor(1000);
+  };
+  // put every loose piece (or animal) in its spot, tapping the piece then its spot
+  const solve = async (page, piece, spot) => {
+    for (let guard = 0; guard < 12; guard += 1) {
+      const p = page.locator(`${piece}:not(.done)`).first();
+      if (!(await p.count())) break;
+      const idx = Number(await p.getAttribute('data-idx'));
+      await p.click({ force: true });
+      await page.locator(spot).nth(idx).dispatchEvent('pointerdown');
+      await page.clock.runFor(700);
+    }
+  };
+  {
+    // 2a, the first time: six jigsaw pieces, and the buddy's hand puts one in to show how
+    const { ctx, page } = await open(lvl('2a'), { inside: true, roll: 0.9 });
+    await openBox(page);
+    assert.equal(await page.locator('.lt-piece.jig').count(), 6, 'six jigsaw pieces');
+    await page.clock.runFor(900);
+    assert.equal(await page.locator('.lt-demohand').count(), 1, 'the hand shows how');
+    await shot(page, '16-jigsaw-demo');
+    await page.clock.runFor(1400);
+    assert.equal(await page.locator('.lt-piece.done').count(), 1, 'the shown piece is in');
+    await solve(page, '.lt-piece', '.lt-slots div');
+    await page.clock.runFor(600);
+    await shot(page, '17-jigsaw-done');
+    const r = (await saved(page)).little.rounds.puzzle.at(-1);
+    assert.equal(r.stage, '2a'); assert.equal(r.ok, true);
+    await ctx.close();
+  }
+  {
+    // 2c: nine pieces over a grey outline
+    const { ctx, page } = await open(lvl('2c', 6, { pHold: true }), { inside: true, roll: 0.9 });
+    await openBox(page);
+    assert.equal(await page.locator('.lt-piece.jig').count(), 9, 'nine pieces');
+    assert.equal(await page.locator('.lt-fullghost').count(), 1, 'the picture waits underneath');
+    await page.clock.runFor(500);
+    await shot(page, '18-nine-pieces-outline');
+    await ctx.close();
+  }
+  {
+    // a shadow match (a low roll): four animals into their shadows, the first one shown
+    const { ctx, page } = await open(lvl('2a', 6), { inside: true, lowRolls: true });
+    await openBox(page);
+    assert.equal(await page.locator('.lt-shadow').count(), 4, 'four shadows');
+    await page.clock.runFor(2400);
+    assert.equal(await page.locator('.lt-critter.done').count(), 1, 'the hand put one in');
+    await shot(page, '19-shadow-match');
+    await solve(page, '.lt-critter', '.lt-shadow');
+    await page.clock.runFor(600);
+    const r = (await saved(page)).little.rounds.puzzle.at(-1);
+    assert.equal(r.shadow, true); assert.equal(r.ok, true);
+    await ctx.close();
+  }
+  {
+    // just moved up: a party at the hub, and a ribbon on the puzzle door
+    const { ctx, page } = await open(lvl('2a', 0, { pNew: '2a' }));
+    await page.locator('.v-bakery').click({ force: true });
+    for (let i = 0; i < 20 && !(await page.locator('.little').count()); i += 1) await page.clock.runFor(300);
+    // the bakery opens straight into a visit: leave it for the hub
+    await page.clock.runFor(800);
+    if (await page.locator('.lt-counter').count()) {
+      const home = await page.locator('.lt-home').boundingBox();
+      await page.mouse.move(home.x + 10, home.y + 10); await page.mouse.down(); await page.clock.runFor(1000); await page.mouse.up();
+    }
+    await page.clock.runFor(700);
+    assert.equal(await page.locator('.lt-door[data-kind="puzzle"] .lt-ribbon').count(), 1, 'a ribbon on the puzzle door');
+    assert.equal(await page.locator('.lt-door.levelup').count(), 1, 'a little party');
+    await shot(page, '20-level-up');
+    assert.equal((await saved(page)).little.pNew, undefined, 'once');
+    await ctx.close();
+  }
+  {
+    // the parent sees the level and can move her or keep her there
+    const s = lvl('2a', 3);
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.clock.install({ time: new Date(`${day}T16:30:00`) });
+    await page.goto(site.url);
+    await page.evaluate((st) => localStorage.setItem('kidquest.v1', JSON.stringify(st)), s);
+    await page.reload();
+    await openParents(page);
+    for (const d of '1234') await page.click(`[data-pin="${d}"]`);
+    await page.click('[data-action="tab"][data-tab="kids"]');
+    await page.click('[data-action="edit-kid"][data-id="kid_ivy"]');
+    assert.equal(await page.inputValue('[data-little-pstage]'), '2a');
+    await page.selectOption('[data-little-pstage]', '2b');
+    await page.check('[data-little-phold]');
+    const k = await saved(page);
+    assert.equal(k.little.pstage, '2b'); assert.equal(k.little.pHold, true);
+    await page.locator('.little-level').scrollIntoViewIfNeeded();
+    await shot(page, '21-parent-level');
     await ctx.close();
   }
 
