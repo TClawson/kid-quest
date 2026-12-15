@@ -3158,6 +3158,11 @@ ${seasonTestCard()}
       <h2>📡 NFC token test</h2>
       <p class="muted small">See how this phone reads the NFC stickers in chore tokens: where to hold them, how far away, how fast. Works in Chrome on an Android phone with NFC. Nothing is saved, and the kids' data is not touched.</p>
       <button class="btn ghost" data-action="nfc-open">Open the NFC test</button>
+    </div>
+    <div class="card craft-test-card">
+      <h2>🖍️ Craft House camera test</h2>
+      <p class="muted small">Print a coloring page, color it, and scan it with the tablet's camera to see the animal come to life. Try it before the kids do. Nothing is saved, and the kids' data is not touched.</p>
+      <button class="btn ghost" data-action="craft-open">Open the camera test</button>
     </div>`;
 }
 
@@ -3339,7 +3344,16 @@ function buySpecies(kid, sp, prog) {
     </div>`);
 }
 
-const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, station: viewStation, tokens: viewTokens };
+// The Craft House camera test brings the page scanner with it, so it loads only when a parent opens it.
+let craftTest = null;
+const viewCraft = () => {
+  if (craftTest) return craftTest.viewCraft();
+  import('./crafttest.js').then((m) => { craftTest = m; if (ui.view === 'craft') render(); }).catch(() => {});
+  return '<div class="screen craft"><header class="top row"><button class="btn ghost round" data-action="craft-back" aria-label="Back">←</button><h1 class="grow">Craft House camera test</h1></header><p class="muted">Opening the camera test…</p></div>';
+};
+const mountCraftTest = (root) => { craftTest?.mountCraftTest(root); };
+
+const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, craft: viewCraft, station: viewStation, tokens: viewTokens };
 
 // Rows that scroll sideways (wardrobe tabs, buddy picker...) keep their place when the screen is redrawn.
 const SIDE_SCROLLERS = '.tabs, .pick';
@@ -3440,6 +3454,7 @@ function render() {
   mountStudio($app);
   mountTestRec($app);
   mountNfcTest($app);
+  mountCraftTest($app);
   mountStationCard($app);
   mountLab($app);
   mountCompose($app);
@@ -3499,6 +3514,8 @@ const actions = {
   'listen-back': () => { stopListenTest(); ui.view = 'parent'; ui.tab = 'settings'; ui.testTools = true; render(); },
   'nfc-open': () => { ui.view = 'nfc'; render(); window.scrollTo(0, 0); },
   'nfc-back': () => { ui.view = 'parent'; ui.tab = 'settings'; ui.testTools = true; render(); },
+  'craft-open': () => { ui.view = 'craft'; render(); window.scrollTo(0, 0); },
+  'craft-back': () => { ui.view = 'parent'; ui.tab = 'settings'; ui.testTools = true; render(); },
   'test-tools': () => { ui.testTools = !ui.testTools; render(); },
   'listen-start': () => startListenTest(),
   'listen-mode': (el) => {

@@ -12,9 +12,9 @@
 // song too. The waking touch never reaches the game underneath.
 //
 // Nothing that is busy without touches ever sleeps: the piano timer and the piano watch, the
-// listening test, the music studio, the Note-o-Matic, the composing desk, the buddy station and
-// the NFC test page, nor a hidden page. This is not bedtime: the station's bedtime (set by the
-// parents, later) is its own thing.
+// listening test, the music studio, the Note-o-Matic, the composing desk, the buddy station,
+// the NFC test page and the Craft House camera test, nor a hidden page. This is not bedtime:
+// the station's bedtime (set by the parents, later) is its own thing.
 
 import { state, ui, esc, kidById, dressed } from './ctx.js';
 import { liveHtml, live, liveStart, feel } from './live.js';
@@ -26,7 +26,7 @@ const DEFAULT_MINUTES = 2; // Taylor, 2026-12-15
 export const DIM_MS = 30_000; // dark and sleepy this long before the buddy nods off
 const FADE_S = 5; // the music fades out and the screen darkens over this many seconds
 export const MOVE_MS = 60_000; // the sleeping buddy drifts to a new spot this often
-const BUSY = new Set(['timer', 'watch', 'listen', 'studio', 'lab', 'compose', 'station', 'nfc']);
+const BUSY = new Set(['timer', 'watch', 'listen', 'studio', 'lab', 'compose', 'station', 'nfc', 'craft']);
 
 let cfg = load();
 let phase = 'awake'; // 'awake' | 'drowsy' | 'asleep'
