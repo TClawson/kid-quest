@@ -559,8 +559,12 @@ function evenLight(F, P) {
       const i = 3 * probe[q]; const l = (F[i] * 77 + F[i + 1] * 150 + F[i + 2] * 29) >> 8;
       if (l >= lo && l <= hi) { r += F[i]; g += F[i + 1]; b += F[i + 2]; m += 1; }
     }
-    pr[k] = r / m; pg[k] = g / m; pb[k] = b / m; state[k] = Math.max(pr[k], pg[k], pb[k]) >= 250 || pg[k] < 8 ? 2 : 1;
+    pr[k] = r / m; pg[k] = g / m; pb[k] = b / m; state[k] = pg[k] < 8 ? 2 : Math.max(pr[k], pg[k], pb[k]) >= 250 ? 4 : 1;
   }
+  // Paper at the top of the scale is glare when the rest of the sheet is dimmer. When most of the sheet is up
+  // there (a bright photo, a flatbed scan), that is simply how white the paper came out, and it is believed.
+  let top = 0; let rest = 0; for (let k = 0; k < gn; k += 1) { if (state[k] === 4) top += 1; else if (state[k] === 1) rest += 1; }
+  for (let k = 0; k < gn; k += 1) if (state[k] === 4) state[k] = top > rest ? 1 : 2;
   // the paper's tint drifts smoothly over the sheet (a window on one side, a lamp on the other): fit that drift,
   // starting from the margins in case the whole background was colored in, and drop the cells off it
   const lum = (k) => 0.3 * pr[k] + 0.59 * pg[k] + 0.11 * pb[k];

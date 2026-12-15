@@ -396,6 +396,13 @@ test('a dark room is noticed', () => {
   for (const key of Object.keys(WARNINGS)) assert.ok(WARNINGS[key].length > 10);
 });
 
+test('paper so bright it is off the top of the scale is still paper, not a dark room', () => {
+  const r = scanPage([0, 1].map((k) => shoot(plain(), { fill: 0.85, tilt: 9, rot: 2 + k, seed: 84 + k, light: { level: 1.3, grad: 0, shadow: 0, cast: [1, 1, 1] } })), [CRITTER]);
+  assert.ok(r.ok); assert.deepEqual(codes(r), []); assert.ok(r.stats.paper > 245, `paper ${r.stats.paper}`);
+  for (const id of ['body', 'leg-fn', 'leg-bf']) assert.notEqual(r.lookB.colors[id], PAPER, `${id} keeps its color`);
+  assert.equal(r.lookB.colors['leg-bn'], PAPER, 'and the part left white stays paper');
+});
+
 // ---------- the boxes ----------
 
 test('the name box becomes a small 1-bit picture and the snack box a small sprite', () => {
