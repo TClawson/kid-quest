@@ -12,6 +12,7 @@
 
 import { ramp, mix, rng, h2, vnoise, bayer, grid, inEll, landBuffer, deepPx, pathField, clamp, oval, grow, inRound } from './pixelkit.js';
 import { propB, groundShadow, laundryB } from './meadowart.js';
+import { craftSign } from './craftart.js';
 
 // ---------- the palette ----------
 
@@ -773,7 +774,7 @@ export function paintOcean(canvas, L, opts = {}, lib = {}) {
   const looks = [{ door: '#e8803a', seed: 21 }, { door: '#9a5ad8', seed: 33 }, { door: '#c8a020', seed: 47 }];
   const things = [
     { y: home.y + home.h, draw: () => out.house(() => domeB(px, home.x, home.y, home.w, home.h, { home: true, glass: opts.homeRoof || '#e03131', door: opts.homeRoof || '#e03131', seed: 11 })) },
-    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => domeB(px, hs.x, hs.y, hs.w, hs.h, { glass: hs.roof, sign: hs.sign, ...looks[i % looks.length] })) })),
+    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => { domeB(px, hs.x, hs.y, hs.w, hs.h, { glass: hs.roof, sign: hs.sign, ...looks[i % looks.length] }); if (hs.craft) craftSign(px, hs); }) })),
     ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
     // beyond the top edge: the kelp forest and the coral go on into the deep, dimmer row by row
     ...(up ? L.beyond : []).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => { const q = deepPx(px, '#143258', Math.min(0.6, 0.08 + p.row * 0.1)); if (p.kind === 'kelp') kelpB(q, p.x, p.y); else coralB(q, p.x, p.y, p.c); } })),

@@ -82,3 +82,15 @@ html.cr-print-open, html.cr-print-open body { overflow: hidden; }
   html.cr-print-open .cr-pages { zoom: 1; display: block; }
   .cr-page { page: craftpage; box-shadow: none; break-after: avoid; break-inside: avoid; }
 }
+
+/* ---------- the Craft House (js/crafthouse.js) and its door in the village ----------
+   Inside works like the music house (css/music.css): village pixels, scaled 3x (2x on phones). */
+.craft-house .house-view { background: #3e2626; }
+.craft-house .house-room { z-index: 0; }
+.c-life { position: absolute; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; pointer-events: none; z-index: 1; }
+/* spot signs float over the art; they show when the buddy is near */
+.c-station { z-index: 2; }
+.c-station .h-tag { top: 1px; }
+/* the spots that stand out on the floor are tapped above their pieces */
+.c-station[data-spot="lens"], .c-station[data-spot="book"], .c-station[data-spot="bench"] { z-index: 180; }
+.v-craft { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; }

@@ -228,7 +228,7 @@ export function houseGoal(kidId, kind) { goals.set(kidId, kind); }
  * }
  */
 export function mountHouses(root, handlers) {
-  root.querySelectorAll('.house:not(.music-house):not([data-live])').forEach((section) => mount(section, handlers));
+  root.querySelectorAll('.house:not(.music-house):not(.craft-house):not([data-live])').forEach((section) => mount(section, handlers));
 }
 
 let roomCache = { key: '', canvas: null, res: null };

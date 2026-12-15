@@ -10,6 +10,7 @@
 
 import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, landBuffer, deepPx, clamp, oval, grow, inRound } from './pixelkit.js';
 import { PB, propB, groundShadow, laundryB, stoneB, selective } from './meadowart.js';
+import { craftSign } from './craftart.js';
 
 // ---------- the palette ----------
 
@@ -963,7 +964,7 @@ export function paintSunset(canvas, L, opts = {}, lib = {}) {
   const looks = [{ shutter: '#3ac0b0', buoy: true, seed: 31 }, { shutter: '#f08c3a', seed: 47 }];
   const things = [
     { y: home.y + home.h, draw: () => out.house(() => hutB(px, home.x, home.y, home.w, home.h, { home: true, door: opts.homeRoof || '#e03131', shutter: opts.homeRoof || '#e03131', seed: 11 })) },
-    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => hutB(px, hs.x, hs.y, hs.w, hs.h, { door: hs.sign ? '#7a5ae0' : '#2f9e8e', sign: hs.sign, ...looks[i % looks.length] })) })),
+    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => { hutB(px, hs.x, hs.y, hs.w, hs.h, { door: hs.sign ? '#7a5ae0' : '#2f9e8e', sign: hs.sign, ...looks[i % looks.length] }); if (hs.craft) craftSign(px, hs); }) })),
     ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
     // beyond the top edge: the palm grove goes on (none in the stream), a little deeper in shade row by row
     ...(up ? L.beyond : []).filter((p) => depth(upstream, p.x + 18, p.y + 42) < -9 && h2(p.x, p.y, 3) < 0.82)

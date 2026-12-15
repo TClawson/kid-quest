@@ -12,6 +12,7 @@
 import { ramp, mix, rng, h2, vnoise, bayer, grid, inEll, pathField, landBuffer, clamp, line, bbox, cobble } from './pixelkit.js';
 import { PB, propB, groundShadow, flowerB, laundryB } from './meadowart.js';
 import { sel, tg } from './castleart.js';
+import { craftSign } from './craftart.js';
 
 export const VB = {
   ash: ['#231b29', '#2f2530', '#3d3038', '#4b3c40', '#5a4a4a', '#6c5a55', '#826c62', '#9e8676'], // base 3
@@ -1053,7 +1054,7 @@ export function paintVolcano(canvas, L, opts = {}, lib = {}) {
   const home = L.home;
   const things = [
     { y: home.y + home.h, draw: () => out.house(() => hutV(px, home.x, home.y, home.w, home.h, { roof: opts.homeRoof || '#e03131', kid: true })) },
-    ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => out.house(() => hutV(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, sign: hs.sign })) })),
+    ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => out.house(() => { hutV(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, sign: hs.sign }); if (hs.craft) craftSign(px, hs); }) })),
     ...props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
   ].sort((a, b) => a.y - b.y);
   things.forEach((t) => t.draw());

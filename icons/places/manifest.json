@@ -34,12 +34,12 @@
   "bg-rainforest": {
    "file": "icons/places/bg-rainforest.png",
    "cut": [213, 354, 224, 224],
-   "fingerprint": "435b4d711efe0ac2"
+   "fingerprint": "7d2ef778d01587db"
   },
   "bg-fjord": {
    "file": "icons/places/bg-fjord.png",
    "cut": [145, 257, 224, 224],
-   "fingerprint": "59a031ecb174ae8c"
+   "fingerprint": "43733b518c51c6e9"
   },
   "bg-west": {
    "file": "icons/places/bg-west.png",
@@ -54,7 +54,7 @@
   "bg-galaxy": {
    "file": "icons/places/bg-galaxy.png",
    "cut": [23, 334, 224, 224],
-   "fingerprint": "e087a6947e1ecf9c"
+   "fingerprint": "a7ef32e4659ce529"
   }
  }
 }

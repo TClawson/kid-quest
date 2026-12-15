@@ -11,6 +11,7 @@
 // single putImageData. villageprops.js calls paintWest() for the west map.
 
 import { mix, rng, h2, vnoise, bayer, Buf, inEll, landBuffer, clamp, oval, grow, inRound, pathField, smokeAt, pixelBuffer, nightSkyB } from './pixelkit.js';
+import { craftSign } from './craftart.js';
 
 // ---------- the palette ----------
 
@@ -1701,7 +1702,7 @@ export function paintWest(canvas, L, opts = {}, lib = {}) {
   const looks = [{ wall: '#4a7ab0', sign: 'bread', door: '#7a4a3a' }, { wall: '#9a5a8a', sign: 'note', lit: true }];
   const stand = [
     { y: home.y + home.h, draw: () => out.house(() => ranchF(px, home.x, home.y, home.w, home.h, { roof: opts.homeRoof || '#c84a3a', door: opts.homeRoof || '#e03131' })) },
-    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => frontF(px, hs.x, hs.y, hs.w, hs.h, { ...looks[i % looks.length], ...hs })) })),
+    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => { frontF(px, hs.x, hs.y, hs.w, hs.h, { ...looks[i % looks.length], ...hs }); if (hs.craft) craftSign(px, hs); }) })),
     ...L.props.filter((p) => !flat(p)).map((p) => ({ y: baseOf(p), draw: () => out.mark(STANDS[p.kind] || 'built', () => draw(p)) })),
     ...mesas.map((m, i) => ({ y: m.base, draw: () => out.mark('built', () => { mesaF(px, m, seed + 200 + i * 17); (m.holes || []).forEach((hh) => portalF(px, hh.x, hh.y, hh.w, hh.h, hh.kind)); }) })),
     ...(L.buttes || []).map((m, i) => ({ y: m.base, draw: () => out.mark('built', () => butte(px, m.x0, m.x1, m.top, m.rim, m.base, seed + 300 + i * 13)) })),

@@ -19,6 +19,7 @@ import { paintSpace, skyOfSpace, roverB, solarB, satelliteB, telescopeB, cheeseB
 import { paintSunset, hammockB, rowboatB, gullB, tidepoolB, driftwoodB, tikiB, coconutsB } from './sunsetart.js';
 import { paintWest, skyOfWest, nightSkyOfWest } from './westart.js';
 import { paintFjord, peakBlocks, spruceF, cratesF, barrelsF, ropecoilF, trawlerF, skiffF, boulderF, crabpotsF, fishrackF, netrackF, kayaksF, woodpileF, huskyF, firepitF, buoypostF, lampF, benchF, driftlogF, snowmanF, beachboatF, fjordSeason } from './fjordart.js';
+import { craftSign } from './craftart.js';
 
 // ---------- a lit shape ----------
 
@@ -977,7 +978,7 @@ export function paintVillage(canvas, L, opts = {}) {
   // things that stand up, back to front
   const things = [
     { y: L.home.y + L.home.h, draw: () => house(px, { ...L.home, roof: opts.homeRoof || L.home.roof || '#e03131' }) },
-    ...L.houses.map((h) => ({ y: h.y + h.h, draw: () => house(px, h) })),
+    ...L.houses.map((h) => ({ y: h.y + h.h, draw: () => { house(px, h); if (h.craft) craftSign(px, h); } })),
     ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => PROPS[p.kind]?.draw(px, p, rnd) })),
   ].sort((a, b) => a.y - b.y);
   things.forEach((t) => t.draw());

@@ -15,6 +15,7 @@
 
 import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, landBuffer, deepPx, clamp, oval, grow, inRound, pathField } from './pixelkit.js';
 import { propB, groundShadow, laundryB, smokeB, PB } from './meadowart.js';
+import { craftSign } from './craftart.js';
 
 // ---------- the palette ----------
 
@@ -1507,7 +1508,7 @@ export function paintFjord(canvas, L, opts = {}, lib = {}) {
   const looks = [{ door: '#f6f2ea', seed: 31 }, { door: '#ffd43b', seed: 47 }];
   const stand = [
     { y: home.y + home.h, draw: () => out.house(() => cabinF(px, home.x, home.y, home.w, home.h, { home: true, roof: opts.homeRoof || '#e03131', door: opts.homeRoof || '#e03131', seed: 11 }, se)) },
-    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => cabinF(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, wall: hs.wall, sign: hs.sign, ...looks[i % looks.length] }, se)) })),
+    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => { cabinF(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, wall: hs.wall, sign: hs.sign, ...looks[i % looks.length] }, se); if (hs.craft) craftSign(px, hs); }) })),
     ...L.props.filter((p) => !flat(p)).map((p) => ({ y: baseOf(p), draw: () => out.stand(p.kind, () => draw(p)) })),
     // the spruce stand the moose and the bear come out from behind (fjordlife.js draws it again over them)
     ...(L.life?.shore?.cover || []).map(([x, y, size, v]) => ({ y, draw: () => spruceAt(px, x, y, size, se, v) })),
