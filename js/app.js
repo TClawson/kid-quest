@@ -58,7 +58,7 @@ import { viewSongbook, mountSongbook, songbookActions, openSongbook, printCardHt
 import { viewStudio, mountStudio, studioActions, openStudio } from './studio.js';
 import { mountTestRec } from './testrec.js';
 import { viewNfc, mountNfcTest } from './nfctest.js';
-import { stationCard, mountStationCard, stationActions, viewStation, leaveStation, isVisit, closeVisit } from './station.js';
+import { stationCard, mountStationCard, stationActions, viewStation, viewTokens, leaveStation, isVisit, closeVisit } from './station.js';
 import { tokenNote } from './stationrules.js';
 import { viewLab, mountLab, labActions, openLab } from './notolab.js';
 import { viewCompose, mountCompose, composeActions, openCompose } from './composedesk.js';
@@ -3337,7 +3337,7 @@ function buySpecies(kid, sp, prog) {
     </div>`);
 }
 
-const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, station: viewStation };
+const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, station: viewStation, tokens: viewTokens };
 
 // Rows that scroll sideways (wardrobe tabs, buddy picker...) keep their place when the screen is redrawn.
 const SIDE_SCROLLERS = '.tabs, .pick';
@@ -3406,7 +3406,7 @@ function render() {
     ui.autoKid = false;
     if (state.kids.length === 1 && !parentDevice()) { ui.view = 'kid'; ui.kidId = state.kids[0].id; setTimeout(() => { if (ui.view === 'kid') celebrateIfDue(kidById(ui.kidId)); }, 300); }
   }
-  const keepScroll = ui.view === 'parent' || ui.view === 'wardrobe' || ui.view === 'songbook' || ui.view === 'studio' || ui.view === 'lab' || ui.view === 'compose';
+  const keepScroll = ui.view === 'parent' || ui.view === 'tokens' || ui.view === 'wardrobe' || ui.view === 'songbook' || ui.view === 'studio' || ui.view === 'lab' || ui.view === 'compose';
   if (ui.view === 'kid' && lastView !== 'kid') partyDue = true; // the map just opened
   const html = withMemo(() => { reconcile(); return (views[ui.view] || viewHome)(); });
   // the kid's screen fills the whole screen and the page doesn't scroll
@@ -4090,7 +4090,7 @@ actions.visitor = (el) => {
 
 // the leaderboard's This week / All time tabs
 Object.assign(actions, songbookActions);
-Object.assign(actions, stationActions); // Parents › Settings › Buddy station and the station screen (station.js)
+Object.assign(actions, stationActions); // Parents › Settings › Buddy station, its Chore tokens screen and the station screen (station.js)
 // leaving the buddy station a parent started always takes the parent PIN, even on a parent's own
 // phone; a visit (a token tapped elsewhere in the game) goes back to that screen without it
 actions['station-exit'] = () => {

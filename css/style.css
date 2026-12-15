@@ -637,20 +637,63 @@ body:has(.approve-bar) .toast { bottom: calc(var(--pnav-h, 64px) + 86px + env(sa
 .modal-card:has(.planner) { width: min(640px, 100%); }
 
 /* ---------- the buddy station (js/station.js) ---------- */
-.station-card .bs-kid-links h3 { margin: 14px 0 4px; }
-.bs-link { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+/* Parents › Settings: the Buddy station card, one line and two buttons */
+.station-card .bs-status { margin: 0 0 10px; font-weight: 700; }
+.bs-card-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.bs-card-btns .btn { flex: 1 1 150px; max-width: 340px; }
+/* Parents › Chore tokens (viewTokens): one kid at a time */
+.screen.tokens .top { align-items: center; margin-bottom: 8px; }
+.screen.tokens .top h1 { margin: 0; }
+.bs-top .bs-reader-line { margin: 0 0 8px; font-weight: 700; }
+.bs-top > :last-child { margin-bottom: 0; }
+.bs-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+.bs-chip { border: 0; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 2px var(--line); min-height: 44px; padding: 6px 8px 6px 16px; display: inline-flex; align-items: center; gap: 8px; font-size: 1.05rem; color: var(--kid); }
+.bs-chip.on { box-shadow: inset 0 0 0 3px var(--kid); background: color-mix(in srgb, var(--kid) 10%, var(--card)); }
+.bs-chip .bs-count { min-width: 28px; height: 28px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; font-size: 0.85rem; font-weight: 800; background: var(--line); color: var(--muted); }
+.bs-chip.on .bs-count { background: var(--kid); color: #fff; }
+.bs-kid { border-top: 4px solid var(--kid, var(--line)); padding-top: 8px; padding-bottom: 8px; }
+.bs-kid .bs-none { margin: 8px 0; }
+/* a chore row: on a phone the name and ✕ on one line, the song length and Link another under the
+   name; on a wide screen all on one line */
+.bs-link { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; padding: 6px 0; }
+.bs-link + .bs-link { border-top: 1px solid var(--line); }
 .bs-link .ic { font-size: 1.3rem; width: 28px; text-align: center; }
-.bs-link .tx { flex: 1 1 140px; display: flex; flex-direction: column; min-width: 0; }
-.bs-link .tx small { color: var(--muted); }
-.bs-link.linked .tx small { color: var(--done); font-weight: 700; }
-.bs-song { font-size: 0.9rem; color: var(--muted); }
-.bs-song select { min-height: 40px; }
+.bs-link .tx { display: flex; flex-direction: column; min-width: 0; }
+.bs-link .tx small { color: var(--done); font-weight: 700; }
+.bs-ctl { display: flex; align-items: center; gap: 6px; }
+.bs-link.linked .bs-ctl { grid-column: 2 / 4; grid-row: 2; }
+.bs-link.linked .bs-unlink { grid-column: 3; grid-row: 1; }
+.bs-link .btn.mini { min-height: 40px; padding: 6px 14px; font-size: 0.95rem; }
+select.bs-song { min-height: 40px; padding: 4px 8px; font-size: 0.95rem; }
+span.bs-song { font-size: 0.9rem; color: var(--muted); padding: 0 4px 0 0; }
+.bs-unlink { border: 0; background: none; color: var(--muted); width: 40px; height: 40px; border-radius: 50%; font-size: 1rem; }
+.bs-unlink:active { background: var(--line); }
+.bs-add { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; border: 0; border-top: 1px solid var(--line); background: none; padding: 8px 2px; font-weight: 800; color: var(--brand); text-align: left; font-size: 1rem; }
+.bs-link.linked + .bs-add, .bs-none + .bs-add { margin-top: 4px; }
+.bs-kid > .bs-add:first-child { border-top: 0; }
+.bs-add-list { padding-left: 10px; border-left: 3px solid var(--line); margin-bottom: 4px; }
 .bs-hold { background: #fff4d6; border-radius: 12px; padding: 10px 12px; }
 .bs-last { background: #e8f9ef; border-radius: 12px; padding: 10px 12px; font-weight: 700; }
-.station-card .btn.huge { margin-top: 14px; width: 100%; }
-.station-card .bs-anywhere { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); font-weight: 700; gap: 10px; }
-.station-card .bs-anywhere input { width: 22px; height: 22px; flex: none; }
-.station-card .bs-anywhere-note { margin: 4px 0 0; }
+.bs-anywhere { font-weight: 700; gap: 10px; min-height: 40px; }
+.bs-anywhere input { width: 22px; height: 22px; flex: none; }
+.bs-anywhere-note { margin: 4px 0 0; }
+.bs-how { margin-top: 12px; border-top: 1px solid var(--line); }
+.bs-how summary { padding: 10px 0; line-height: 24px; font-weight: 700; color: var(--brand); cursor: pointer; }
+.bs-how p { margin: 0 0 4px; }
+@media (min-width: 560px) {
+  .bs-link.linked { grid-template-columns: 28px minmax(0, 1fr) auto auto; }
+  .bs-link.linked .bs-ctl { grid-column: 3; grid-row: 1; }
+  .bs-link.linked .bs-unlink { grid-column: 4; grid-row: 1; }
+}
+/* a wide screen (the Pi's 1280 x 720): the reader and the switch on the left, the kids on the right */
+@media (min-width: 900px) {
+  .screen.tokens { max-width: 1100px; }
+  .bs-tokens { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "top main" "more main"; column-gap: 16px; align-items: start; }
+  .bs-tokens > .bs-top { grid-area: top; }
+  .bs-tokens > .bs-main { grid-area: main; }
+  .bs-tokens > .bs-more { grid-area: more; margin-top: 0; }
+  .bs-main .bs-chips { margin-top: 12px; }
+}
 
 .screen.station { position: fixed; inset: 0; z-index: 15; background: #0d0b1f; color: #f4f1ff; display: flex; flex-direction: column; align-items: center; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); overflow: hidden; }
 .bs-exit { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.45); font-size: 1.1rem; }

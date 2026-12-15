@@ -293,9 +293,12 @@ export const TAP_JUMP = ['home', 'kid', 'wardrobe'];
  */
 export const TAP_QUIET = ['timer', 'listen', 'watch', 'nfc'];
 
+/** Parents' own screens beside Parents itself: the Chore tokens screen (where tokens are linked). */
+export const TAP_PARENT = ['parent', 'tokens'];
+
 /**
  * What a screen does with a token: 'station' (the station takes it as always), 'quiet' (ignored
- * silently), 'parent' (Parents is open: a note to close it first), 'screen' (something is in
+ * silently), 'parent' (Parents or its Chore tokens screen is open: a note to close it first), 'screen' (something is in
  * progress that a jump would lose: a game, a recording, a song being made, an open dialog such
  * as the PIN pad, setup; a note to finish it first) or 'jump'. Any screen not known here counts
  * as 'screen'. overlay: a dialog or a full-screen game is open over the screen.
@@ -303,7 +306,7 @@ export const TAP_QUIET = ['timer', 'listen', 'watch', 'nfc'];
 export function tapScreen({ view, overlay = false }) {
   if (view === 'station') return 'station';
   if (TAP_QUIET.includes(view)) return 'quiet';
-  if (view === 'parent') return 'parent';
+  if (TAP_PARENT.includes(view)) return 'parent';
   if (overlay || !TAP_JUMP.includes(view)) return 'screen';
   return 'jump';
 }
