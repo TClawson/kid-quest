@@ -1,0 +1,84 @@
+/* The Craft House camera test (js/crafttest.js): the test page, its print view of a coloring
+   page, the full-screen camera view, and the result with the scanned animal in crisp pixels. */
+
+.cr-step .btn.huge { margin: 4px 0 10px; }
+.cr-files { gap: 8px; }
+.cr-file { cursor: pointer; }
+.cr-busy { text-align: center; }
+.cr-spark { font-size: 2.4rem; animation: cr-pulse 1s steps(2) infinite; }
+@keyframes cr-pulse { 50% { transform: scale(1.25); } }
+
+/* ---------- the result ---------- */
+.cr-looks, .cr-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 12px; }
+.cr-looks figure, .cr-boxes figure { margin: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.cr-looks figcaption, .cr-boxes figcaption { font-family: var(--px-text); font-size: 0.85rem; text-align: center; }
+.cr-px { width: 100%; display: flex; justify-content: center; }
+/* the canvases are already scaled pixel by pixel; this only keeps a browser from smoothing them */
+.cr-px canvas, .cr-strip { image-rendering: pixelated; display: block; border: 3px solid var(--px-ink); border-radius: 4px; }
+.cr-walk { display: flex; justify-content: center; overflow: hidden; }
+.cr-strip { border-radius: 4px; }
+.cr-switch { gap: 8px; align-items: center; justify-content: center; margin: 10px 0; }
+.cr-seg { display: inline-flex; border: 2px solid var(--px-ink); border-radius: 6px; overflow: hidden; }
+.cr-seg button { border: 0; padding: 6px 12px; background: var(--px-paper); font: inherit; font-family: var(--px-font); color: var(--px-ink); cursor: pointer; }
+.cr-seg button.on { background: var(--brand); color: #fff; }
+.cr-empty { width: 64px; height: 64px; border: 3px dashed var(--px-line); border-radius: 4px; }
+.cr-numbers .listen-row { grid-template-columns: minmax(110px, 38%) 1fr; align-items: start; }
+.cr-numbers .listen-row b { font-family: var(--px-text); font-weight: 600; overflow-wrap: anywhere; }
+.cr-copy { gap: 10px; align-items: center; margin-top: 10px; }
+.cr-report { width: 100%; box-sizing: border-box; margin-top: 8px; font: 0.8rem ui-monospace, monospace; }
+
+.cr-grid-wrap { overflow-x: auto; margin: 8px 0 12px; }
+.cr-grid { border-collapse: collapse; font-family: var(--px-text); font-size: 0.72rem; }
+.cr-grid th { font-weight: 600; padding: 4px; text-align: left; white-space: nowrap; }
+.cr-grid td { padding: 4px; vertical-align: top; min-width: 62px; }
+.cr-patch i { display: block; height: 28px; border: 2px solid var(--px-ink); border-radius: 3px; }
+.cr-patch code { display: block; font-size: 0.7rem; margin: 2px 0; }
+.cr-patch small { font-size: 0.68rem; line-height: 1.25; display: block; }
+.cr-patch.paper i { background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgba(0, 0, 0, 0.12) 4px 6px) !important; }
+
+/* ---------- the camera ---------- */
+.cr-cam { position: fixed; inset: 0; z-index: 70; background: #000; color: #fff; overflow: hidden; }
+.cr-cam[hidden] { display: none; }
+html.cr-cam-open, html.cr-cam-open body { overflow: hidden; }
+.cr-video, .cr-over { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cr-video { object-fit: contain; }
+.cr-cam-top { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 10px; align-items: center; padding: 10px; padding-top: max(10px, env(safe-area-inset-top)); background: linear-gradient(rgba(0, 0, 0, 0.7), transparent); }
+.cr-hint { margin: 0; flex: 1; font-family: var(--px-font); font-size: 1.35rem; text-shadow: 2px 2px 0 #000; }
+/* a little page with its five squares, lit as each is found */
+.cr-mini { position: relative; flex: none; width: 40px; height: 52px; background: #fff; border: 2px solid var(--px-ink); border-radius: 2px; }
+.cr-dot { position: absolute; width: 10px; height: 10px; background: #868e96; border: 2px solid var(--px-ink); box-sizing: border-box; }
+.cr-dot.on { background: #40c057; }
+.cr-tl { left: 2px; top: 2px; } .cr-tr { right: 2px; top: 2px; } .cr-bl { left: 2px; bottom: 2px; } .cr-br { right: 2px; bottom: 2px; }
+.cr-mid { left: 13px; bottom: 9px; }
+.cr-cam-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100% - 32px)); box-sizing: border-box; color: var(--px-ink); }
+.cr-cam-bottom { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 12px; padding-bottom: max(12px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0, 0, 0, 0.7)); }
+.cr-flash .cr-over { animation: cr-flash 0.5s steps(2) 1; }
+@keyframes cr-flash { 50% { background: rgba(255, 255, 255, 0.35); } }
+
+/* ---------- the print view ---------- */
+.cr-print { position: fixed; inset: 0; z-index: 60; overflow: auto; background: #5a4d6e; padding: 0 12px 24px; }
+.cr-print[hidden] { display: none; }
+html.cr-print-open, html.cr-print-open body { overflow: hidden; }
+.cr-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 2px; background: #5a4d6e; color: #fff; }
+.cr-bar .btn.ghost { background: #fff; }
+.cr-title { font-family: system-ui, sans-serif; }
+.cr-sp { flex: 1; }
+.cr-note { color: #fff; font-family: system-ui, sans-serif; font-size: 0.9rem; margin: 0 4px 10px; }
+.cr-pages { zoom: var(--k, 1); display: flex; justify-content: center; }
+.cr-page { width: 8.5in; height: 11in; overflow: hidden; background: #fff; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.cr-page svg { display: block; width: 8.5in; height: 11in; }
+
+/* The sheet prints on its own named page, Letter upright with no margin, at true size: the
+   scan measures from the black squares, but the kids' boxes and lines are drawn for this size.
+   Other print views keep their own pages: the chart's named page in charts.css, and the plain
+   @page rule in music.css for the sheet music. As in charts.css, these are !important so the
+   plain rule can never win over the named one, whatever order the style sheets load in. */
+@page craftpage { size: 8.5in 11in !important; margin: 0 !important; }
+@media print {
+  html.cr-print-open body > *:not(.cr-print) { display: none !important; }
+  html.cr-print-open, html.cr-print-open body { overflow: visible !important; height: auto !important; min-height: 0 !important; background: #fff !important; background-image: none !important; }
+  html.cr-print-open .cr-print { position: static; overflow: visible; padding: 0; background: none; }
+  html.cr-print-open .cr-bar, html.cr-print-open .cr-note { display: none !important; }
+  html.cr-print-open .cr-pages { zoom: 1; display: block; }
+  .cr-page { page: craftpage; box-shadow: none; break-after: avoid; break-inside: avoid; }
+}
