@@ -446,6 +446,15 @@ export function musicContext() {
   return ac;
 }
 
+/**
+ * Wake the game's AudioContext if the browser holds it suspended (a desktop browser makes it
+ * that way when the map opens before any tap). Call it from a tap: only a tap may start sound.
+ * Makes no context of its own. A song started while it slept begins from its start.
+ */
+export function wakeMusic() {
+  if (ac?.state === 'suspended') ac.resume().catch(() => {});
+}
+
 // The map song goes out through a filter and a knob, so inside a building (the buddy's house,
 // the music house) it can sound as if it comes from outside: quiet and muffled, the high notes
 // gone (muffleMusic).

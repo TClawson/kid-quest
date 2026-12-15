@@ -53,7 +53,7 @@ import { openTrickBook, openTrickPage } from './trickbook-ui.js';
 import { bookPages, bookCount, fishSpecies, tankFishes, tankSlots, putInTank, takeFromTank, NICK_MAX, recordLb, recordClass } from './fishbook.js';
 import { realFish, fmtWeight, CLASSES, weightRanges } from './fishfacts.js';
 import { fishPic } from './fishart.js';
-import { startMusic, stopMusic, playShowAudio, muffleMusic } from './music.js';
+import { startMusic, stopMusic, playShowAudio, muffleMusic, wakeMusic } from './music.js';
 import { viewSongbook, mountSongbook, songbookActions, openSongbook, printCardHtml } from './songbook.js';
 import { viewStudio, mountStudio, studioActions, openStudio } from './studio.js';
 import { mountTestRec } from './testrec.js';
@@ -977,6 +977,9 @@ document.addEventListener('visibilitychange', () => {
   }
   if (document.visibilityState === 'visible') { returnToTimer(); render(); startEars(); }
 });
+// A desktop browser keeps the music silent when the map opens before any tap, and only a tap may
+// start it: so every tap (or key) wakes it if it is asleep, and does nothing once it plays.
+for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(ev, wakeMusic, { capture: true, passive: true });
 
 // ---------- views ----------
 
