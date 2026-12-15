@@ -701,3 +701,15 @@ body:has(.approve-bar) .toast { bottom: calc(var(--pnav-h, 64px) + 86px + env(sa
 .vac-day.today { box-shadow: inset 0 0 0 3px var(--brand); }
 .vac-day.on { background: #ffd66b; color: #4a3500; }
 .vac-day:disabled { opacity: 0.45; cursor: default; }
+
+/* Sleep when left alone (idlesleep.js): the screen dims to just the buddy, which nods off half a
+   minute later, which drifts slowly to a new spot now and then so nothing burns into the screen. */
+.idle-veil { position: fixed; inset: 0; z-index: 9900; background: #05060c; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; }
+.idle-veil[data-phase="drowsy"] { opacity: 1; pointer-events: auto; transition: opacity 5s ease; }
+.idle-veil[data-phase="asleep"] { opacity: 1; pointer-events: auto; }
+.idle-veil[data-phase="waking"] { opacity: 0; pointer-events: auto; transition: opacity 0.8s ease 0.3s; }
+.idle-bed { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); transition: left 12s ease-in-out, top 12s ease-in-out; display: flex; flex-direction: column; align-items: center; }
+.idle-buddies { display: flex; gap: 2vmin; }
+.idle-buddy canvas.live-buddy { width: 30vmin; height: 30vmin; image-rendering: pixelated; opacity: 0.8; transition: opacity 3s ease; }
+.idle-veil[data-count="3"] .idle-buddy canvas.live-buddy, .idle-veil[data-count="4"] .idle-buddy canvas.live-buddy { width: 20vmin; height: 20vmin; }
+.idle-veil[data-phase="drowsy"] .idle-buddy canvas.live-buddy, .idle-veil[data-phase="waking"] .idle-buddy canvas.live-buddy { opacity: 1; }
