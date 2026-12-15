@@ -332,6 +332,7 @@ test('which screens a token jumps from, which ignore it silently, and which say 
   for (const view of ['timer', 'listen', 'watch', 'nfc']) assert.equal(tapScreen({ view }), 'quiet', view);
   for (const view of ['timer', 'listen', 'watch']) assert.equal(tapScreen({ view, overlay: true }), 'quiet', `${view} with a dialog`);
   assert.equal(tapScreen({ view: 'parent' }), 'parent');
+  assert.equal(tapScreen({ view: 'tokens' }), 'parent', 'the Chore tokens screen is part of Parents');
   // a game, a recording, a song being made, the songbook's music, setup: finish it first
   for (const view of ['studio', 'lab', 'compose', 'songbook', 'setup']) assert.equal(tapScreen({ view }), 'screen', view);
   // a dialog (the PIN pad, a party) or a full-screen game over a screen that would jump

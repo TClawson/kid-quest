@@ -1,7 +1,9 @@
 // The buddy station (js/station.js, js/nfc.js, js/stationrules.js), behind the parent PIN.
-// 1. Desktop Chromium has no Web NFC: Parents › Settings › Buddy station says so and offers nothing.
+// 1. A browser with no Web NFC and no Web Serial (so no USB token reader, usbreader.js): Parents ›
+//    Settings › Buddy station says so and offers nothing.
 // 2. With a stand-in NDEFReader (Chrome on Android's API, faked here) and NFC already allowed:
-//    Check a token reads tokens (an unlinked token says so); Link then a tap links a token
+//    the Buddy station card in Settings is one line and two buttons; its Tokens button opens the
+//    Chore tokens screen (one kid at a time), where Check a token reads tokens (an unlinked token says so); Link then a tap links a token
 //    to a kid's chore (one field of that kid sent); a linked token says what it is; the song
 //    length changes; a timer chore (piano) links with no song length and its token says it starts
 //    the timer. The station opens dark with the buddies resting
@@ -101,6 +103,18 @@ const plan = (page) => page.evaluate(async () => {
     .filter((w) => !w.fields || w.fields.length);
 });
 const station = (page) => page.evaluate(async () => (await import('./js/station.js')).stationState());
+// the Chore tokens screen shows one kid at a time: pick the kid's chip, and open the list of
+// chores without a token when the button isn't among those with one
+async function showKid(page, kid) {
+  if (!await page.locator(`[data-action="station-kid"][data-kid="${kid}"][aria-pressed="true"]`).count()) await page.click(`[data-action="station-kid"][data-kid="${kid}"]`);
+  await page.waitForSelector(`[data-station-kid="${kid}"]`);
+}
+async function clickLink(page, kid, taskId) {
+  await showKid(page, kid);
+  const btn = `[data-action="station-link"][data-kid="${kid}"][data-task="${taskId}"]`;
+  if (!await page.locator(btn).count()) await page.click('[data-action="station-add"][aria-expanded="false"]');
+  await page.click(btn);
+}
 // how full a kid's ring is (its --p, 0 to 1)
 const ringP = (page, kid) => page.locator(`[data-station-ring="${kid}"]`).evaluate((el) => Number(el.style.getPropertyValue('--p')));
 // a chore scene's canvas pixels, once the station has drawn the frame for the page's time now:
@@ -160,9 +174,10 @@ function fakeNfc() {
 }
 
 try {
-  // ---------- 1. desktop Chromium: no Web NFC ----------
+  // ---------- 1. a browser with no Web NFC and no Web Serial (no USB token reader either) ----------
   {
     const ctx = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 2 });
+    await ctx.addInitScript(() => { delete Navigator.prototype.serial; });
     const page = await open(ctx);
     await page.waitForSelector('[data-station-card="unsupported"]');
     assert.match(await page.locator('.station-card').innerText(), /can't read chore tokens/);
@@ -178,62 +193,92 @@ try {
   const wait = (ms) => page.clock.fastForward(ms);
   const A = '04:aa:01', B = '04:bb:02', C = '04:cc:03', D = '04:dd:04', P = '04:99:07', X = '04:ff:99';
 
-  // the card reads once the parent taps Check a token; an unlinked token says so
+  // Settings: the Buddy station card is one line and two buttons; Start waits for a linked token
   await page.waitForSelector('[data-station-card="ready"]');
-  assert.equal(await page.evaluate(() => window.kq.scans), 0, 'opening Settings reads nothing');
-  await page.click('[data-action="station-read"]');
-  await page.waitForSelector('[data-station-card="ready"] [data-station-reading]');
-  assert.equal(await page.locator('[data-action="station-link"][data-kid="kid_ava"][data-task="t_piano"]').count(), 1, 'a timer chore takes a token too');
+  assert.match(await page.locator('[data-station-status]').innerText(), /No tokens linked yet/);
+  assert.equal(await page.locator('[data-station-card="ready"] [data-action="station-link"]').count(), 0, 'no chores listed in Settings');
   assert.equal(await page.locator('[data-action="station-start"][disabled]').count(), 1, 'Start waits for a linked token');
+  assert.ok((await page.locator('.station-card').boundingBox()).height < 260, 'the card is small');
+  // the Chore tokens screen reads once the parent taps Check a token; an unlinked token says so
+  await page.click('[data-action="station-tokens"]');
+  await page.waitForSelector('.screen.tokens [data-station-tokens]');
+  assert.equal(await page.evaluate(() => window.kq.scans), 0, 'opening Settings and the tokens screen reads nothing');
+  // nobody has a token yet: the first kid, with the chores without a token listed
+  assert.equal(await page.locator('[data-action="station-kid"][aria-pressed="true"]').getAttribute('data-kid'), 'kid_ava');
+  assert.equal(await page.locator('[data-action="station-add"]').getAttribute('aria-expanded'), 'true');
+  assert.equal(await page.locator('[data-station-how]:not([open])').count(), 1, 'How the station works starts closed');
+  await page.click('[data-action="station-read"]');
+  await page.waitForSelector('[data-station-tokens] [data-station-reading]');
+  assert.equal(await page.locator('[data-action="station-link"][data-kid="kid_ava"][data-task="t_piano"]').count(), 1, 'a timer chore takes a token too');
   await tap(X);
   assert.match(await page.locator('[data-station-last]').innerText(), /isn't linked/);
 
   // link Ava's bed: one field of Ava is sent
   await snap(page);
-  await page.click('[data-action="station-link"][data-kid="kid_ava"][data-task="t_bed"]');
+  await clickLink(page, 'kid_ava', 't_bed');
   await page.waitForSelector('[data-station-hold]');
   assert.match(await page.locator('[data-station-hold]').innerText(), /Ava's 🛏️ Make bed/);
   await tap(A);
   await page.waitForSelector('[data-station-last]:has-text("Linked")');
   assert.deepEqual(await tokens(page, 'kid_ava'), { [A]: { task: 't_bed', song: 60 } });
   assert.deepEqual(await plan(page), [{ path: 'kids/kid_ava', op: 'update', fields: [[['tokens', A], { task: 't_bed', song: 60 }]] }]);
+  // the bed moves up among the chores with a token; the list of the others stays open for the next
+  await page.waitForSelector('[data-station-kid="kid_ava"] > .bs-link.linked[data-task="t_bed"]');
+  assert.equal(await page.locator('[data-station-add-list] [data-task="t_bed"]').count(), 0);
+  assert.equal(await page.locator('[data-action="station-add"]').getAttribute('aria-expanded'), 'true');
   // teeth, then Ben's toys (a chore a parent checks) and Ben's bed; a token on the wrong chore moves
-  await page.click('[data-action="station-link"][data-kid="kid_ava"][data-task="t_teeth"]');
+  await clickLink(page, 'kid_ava', 't_teeth');
   await tap(C);
-  await page.click('[data-action="station-link"][data-kid="kid_ben"][data-task="t_toys"]');
+  await clickLink(page, 'kid_ben', 't_toys');
   await tap(C);
   assert.match(await page.locator('[data-station-last]').innerText(), /moved from Ava's/);
   assert.deepEqual(Object.keys(await tokens(page, 'kid_ava')), [A]);
-  await page.click('[data-action="station-link"][data-kid="kid_ben"][data-task="t_toys"]');
+  await clickLink(page, 'kid_ben', 't_toys');
   await page.waitForTimeout(5100); // let the five-second rule pass for C (the clock runs on)
   await page.click('[data-action="station-link-cancel"]');
-  await page.click('[data-action="station-link"][data-kid="kid_ava"][data-task="t_teeth"]');
+  await clickLink(page, 'kid_ava', 't_teeth');
   await tap(D);
-  await page.click('[data-action="station-link"][data-kid="kid_ben"][data-task="t_toys"]');
+  await clickLink(page, 'kid_ben', 't_toys');
   await tap(B);
   // Ben's toys: C and B both linked now; unlink both, link B alone
+  assert.match(await page.locator('.bs-link.linked[data-task="t_toys"]').innerText(), /2 tokens/);
   await page.click('[data-action="station-unlink"][data-kid="kid_ben"][data-task="t_toys"]');
   assert.deepEqual(await tokens(page, 'kid_ben'), {});
-  await page.click('[data-action="station-link"][data-kid="kid_ben"][data-task="t_toys"]');
+  await clickLink(page, 'kid_ben', 't_toys');
   await tap(B);
   // Ava's sunday chore isn't on today's list: link the spare X to it
-  await page.click('[data-action="station-link"][data-kid="kid_ava"][data-task="t_sun"]');
+  await clickLink(page, 'kid_ava', 't_sun');
   await tap(X);
   // Ava's piano: linked like any chore, with no song length; its row says it starts the timer
-  await page.click('[data-action="station-link"][data-kid="kid_ava"][data-task="t_piano"]');
+  await clickLink(page, 'kid_ava', 't_piano');
   await tap(P);
   await page.waitForSelector('.bs-link.linked[data-task="t_piano"] [data-station-timer]');
   assert.equal(await page.locator('[data-station-song][data-task="t_piano"]').count(), 0, 'no song length for a timer chore');
   assert.deepEqual((await tokens(page, 'kid_ava'))[P], { task: 't_piano', song: 120 });
+  // the kid chips count each kid's tokens
+  assert.match(await page.locator('[data-action="station-kid"][data-kid="kid_ava"]').innerText(), /Ava\s*4/);
+  assert.match(await page.locator('[data-action="station-kid"][data-kid="kid_ben"]').innerText(), /Ben\s*1/);
   // a linked token says what it is; the song length changes
   await page.waitForTimeout(5100);
   await tap(A);
   assert.match(await page.locator('[data-station-last]').innerText(), /Ava's 🛏️ Make bed \(1 min song\)/);
   await tap(P);
   assert.match(await page.locator('[data-station-last]').innerText(), /Ava's 🎹 Piano practice \(it starts the timer\)/);
+  await showKid(page, 'kid_ben');
   await page.selectOption('[data-station-song][data-task="t_toys"]', '60');
   assert.equal((await tokens(page, 'kid_ben'))[B].song, 60);
+  // "How the station works" stays open through a redraw once the parent opens it
+  await page.click('[data-station-how] summary');
+  await tap(B);
+  await page.waitForSelector('[data-station-last]:has-text("Ben\'s")');
+  assert.equal(await page.locator('[data-station-how][open]').count(), 1);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'nothing sideways');
   await page.screenshot({ path: `${out}/1-link-tokens.png`, fullPage: true });
+  // back to Settings: the screen's reading ends there; the card counts the tokens
+  await page.click('[data-action="station-tokens-back"]');
+  await page.waitForSelector('[data-station-card="ready"]');
+  assert.equal((await station(page)).reader, 'anywhere');
+  assert.match(await page.locator('[data-station-status]').innerText(), /5 tokens linked for 2 kids/);
 
   // ---------- the station ----------
   await page.click('[data-action="station-start"]');

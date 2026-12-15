@@ -13,14 +13,14 @@
 //    a word; from her village it opens again and carries on, the timer checks the chore off by
 //    itself, and then the token says it's already done. An
 //    unlinked token, a chore already done, an open PIN pad and Parents each get a toast and no
-//    jump. The Buddy station card's Check a token and Link still work (no jump), and after leaving
-//    Settings the game hears tokens again. The NFC test page reads with its own reader (no jump)
+//    jump; so does the Chore tokens screen (part of Parents). Its Check a token and Link still
+//    work (no jump), and after leaving the screen the game hears tokens again. The NFC test page reads with its own reader (no jump)
 //    and the game's reader comes back after it. Hidden and shown again, the scan starts afresh.
 //    The switch off: nothing is read outside the station (and a tap fed in directly does nothing);
 //    the locked station still asks for the PIN. The switch on again: reading again.
 // 2. NFC not allowed yet ('prompt'): the game never starts a scan by itself (so never prompts),
-//    the card says how to allow it, and once a parent's Check a token allows it the game's
-//    listener takes over after Settings.
+//    the Chore tokens screen says how to allow it, and once a parent's Check a token allows it the
+//    game's listener takes over after that screen.
 // Screenshots (412 x 915 at device scale 2.625) go to SHOTS_DIR (or previews/station-anywhere):
 // sound-line.png, jump-village.png, party-visit.png, settings-switch.png.
 // Run: node test/smoke/station-anywhere.mjs
@@ -142,9 +142,15 @@ async function settings(page) {
   await page.click('[data-action="tab"][data-tab="settings"]');
   await page.waitForSelector('[data-station-card="ready"]');
 }
+// opens Settings › Buddy station › Tokens (the Chore tokens screen) from Settings
+async function tokensScreen(page) {
+  await page.click('[data-action="station-tokens"]');
+  await page.waitForSelector('.screen.tokens [data-station-tokens]');
+}
 async function toHome(page) {
-  const v = await view(page);
+  let v = await view(page);
   if (v.view === 'home') return;
+  if (v.view === 'tokens') { await page.click('[data-action="station-tokens-back"]'); v = await view(page); }
   if (v.view === 'kid') {
     await closeDialogs(page);
     await page.evaluate(async () => (await import('./js/ctx.js')).actions.home()); // the Menu's Switch kid
@@ -344,10 +350,17 @@ try {
     assert.match(await toastText(page), /Close Parents first/);
     assert.equal((await station(page)).open, false);
 
-    // the Buddy station card: Check a token takes the reader (no jump), Link still links
+    // the Chore tokens screen: a token there is Parents too; Check a token takes the reader (no
+    // jump), Link still links
     await page.click('[data-action="tab"][data-tab="settings"]');
-    await page.waitForSelector('[data-station-card="ready"] [data-station-anywhere]:checked');
-    assert.equal(await page.locator('[data-station-reading]').count(), 0, 'the card reads only after the parent\'s tap');
+    await tokensScreen(page);
+    await page.waitForSelector('[data-station-tokens] [data-station-anywhere]:checked');
+    assert.equal(await page.locator('[data-station-reading]').count(), 0, 'the screen reads only after the parent\'s tap');
+    await wait(6000);
+    await clearToasts(page);
+    await tap(A);
+    assert.match(await toastText(page), /Close Parents first/);
+    assert.equal((await station(page)).open, false);
     await clearToasts(page);
     await page.evaluate(() => document.querySelector('[data-station-anywhere]').scrollIntoView({ block: 'center' }));
     await page.screenshot({ path: `${out}/settings-switch.png` });
@@ -357,14 +370,17 @@ try {
     await wait(6000);
     await tap(A);
     assert.match(await page.locator('[data-station-last]').innerText(), /Ava's 🛏️ Make bed/);
+    await page.click('[data-action="station-kid"][data-kid="kid_ben"]');
+    await page.click('[data-action="station-add"][aria-expanded="false"]');
     await page.click('[data-action="station-link"][data-kid="kid_ben"][data-task="t_bed2"]');
     await page.waitForSelector('[data-station-hold]');
     await tap(E);
     await page.waitForSelector('[data-station-last]:has-text("Linked")');
     assert.equal((await station(page)).open, false, 'the card\'s taps never open the station');
     const scans = (await kq(page)).scans;
-    // leaving Settings: the game hears tokens again (the same scan, handed back)
-    await page.click('[data-action="tab"][data-tab="today"]');
+    // leaving the screen: the game hears tokens again (the same scan, handed back)
+    await page.click('[data-action="station-tokens-back"]');
+    await page.waitForSelector('[data-station-card="ready"]');
     await untilStation(page, "st.reader === 'anywhere' && st.reading");
     assert.equal((await kq(page)).scans, scans, 'the scan is handed back, not started again');
     await toHome(page);
@@ -403,6 +419,7 @@ try {
     assert.ok((await kq(page)).aborted > before.aborted, 'the old scan was let go');
 
     // the switch off: nothing read outside the station, kept on this device
+    await tokensScreen(page);
     await page.uncheck('[data-station-anywhere]');
     await untilStation(page, "st.reader === 'none' && !st.reading && !st.anywhere");
     assert.equal(await page.evaluate(() => localStorage.getItem('kidquest.tokensAnywhere')), '0');
@@ -429,6 +446,7 @@ try {
     await page.waitForSelector('[data-station-card="ready"]');
     await untilStation(page, "!st.open && st.reader === 'none' && !st.reading");
     // on again: reading again
+    await tokensScreen(page);
     await page.check('[data-station-anywhere]');
     await untilStation(page, "st.reader === 'anywhere' && st.reading && st.anywhere");
     await ctx.close();
@@ -445,13 +463,15 @@ try {
     await toHome(page);
     assert.equal((await kq(page)).scans, 0);
     await settings(page);
+    await tokensScreen(page);
     assert.match(await page.locator('[data-station-anywhere-note]').innerText(), /Tap Check a token once to allow NFC/);
-    assert.equal((await kq(page)).scans, 0, 'opening Settings asks nothing');
+    assert.equal((await kq(page)).scans, 0, 'opening Settings and the tokens screen asks nothing');
     // the parent's tap on Check a token is where Chrome would ask; allowed, the game's listener takes over after
     await page.evaluate(() => { window.kq.perm = 'granted'; });
     await page.click('[data-action="station-read"]');
     await page.waitForSelector('[data-station-reading]');
     assert.equal((await kq(page)).scans, 1);
+    await page.click('[data-action="station-tokens-back"]');
     await page.click('[data-action="tab"][data-tab="today"]');
     await untilStation(page, "st.reader === 'anywhere' && st.reading");
     await toHome(page);

@@ -42,6 +42,8 @@ const SHELL = [
   'js/fx.js',
   'js/nfctest.js',
   'js/nfc.js',
+  'js/usbreader.js',
+  'js/reader.js',
   'js/station.js',
   'js/stationrules.js',
   'js/stationscenes.js',
