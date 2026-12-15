@@ -7,6 +7,7 @@
 
 import { CROOM, paintCraftRoom } from './craftart.js';
 import { walkRoom } from './roomwalk.js';
+import { pixelBuffer } from './pixelkit.js';
 import { keptTalk } from './village.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -45,7 +46,7 @@ export function craftHouseHtml(m) {
           <div class="v-buddy" style="z-index:100"><div class="v-flip">${m.buddy}</div></div>
           <span class="v-target" hidden></span>
         </div>
-        <div class="h-sign">✂️ Craft House</div>
+        <div class="h-sign">🎨 Craft House</div>
         <div class="v-dialog" hidden></div>
       </div>
       ${m.hud || ''}
@@ -92,6 +93,7 @@ function mount(section, handlers) {
     const [x, y, w, h] = res.hot[el.dataset.spot];
     el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
   }
+  const animated = [];
   for (const p of res.pieces) {
     const c = doc.createElement('canvas');
     c.width = p.canvas.width; c.height = p.canvas.height;
@@ -99,16 +101,26 @@ function mount(section, handlers) {
     c.className = 'h-piece';
     c.style.cssText = `left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;z-index:${p.foot}`;
     world.insertBefore(c, buddyEl);
+    if (p.anim) animated.push({ p, ctx: c.getContext('2d'), buf: pixelBuffer(p.w, p.h) });
   }
-  // what moves: the printer's nozzle, the camera's light (about 12 times a second)
+  // what moves (about 12 times a second): on the layer over the room, dust in the sunbeam and the
+  // garden beyond the back door; on the pieces' own canvases, the printer, the lens, the book
   const lifeCtx = section.querySelector('.c-life').getContext('2d');
+  const lifeBuf = pixelBuffer(R.W, R.H);
   const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   let lastLife = -1;
   const drawLife = (now) => {
     if (lastLife >= 0 && (now - lastLife < 80 || still)) return;
     lastLife = now;
-    lifeCtx.clearRect(0, 0, R.W, R.H);
-    res.life((x, y, c) => { lifeCtx.fillStyle = c; lifeCtx.fillRect(x, y, 1, 1); }, now / 1000);
+    const t = now / 1000;
+    lifeBuf.data.fill(0);
+    res.life(lifeBuf.px, t);
+    lifeBuf.put(lifeCtx);
+    for (const a of animated) {
+      a.buf.data.set(a.p.base);
+      a.p.anim((x, y, c) => a.buf.px(x + a.p.pad, y + a.p.pad, c), t);
+      a.buf.put(a.ctx);
+    }
   };
 
   const mem = memory.get(data.kid) || {};
