@@ -59,7 +59,6 @@ import { viewSongbook, mountSongbook, songbookActions, openSongbook, printCardHt
 import { viewStudio, mountStudio, studioActions, openStudio } from './studio.js';
 import { mountTestRec } from './testrec.js';
 import { viewNfc, mountNfcTest } from './nfctest.js';
-import { viewCraft, mountCraftTest } from './crafttest.js';
 import { stationCard, mountStationCard, stationActions, viewStation, viewTokens, leaveStation, isVisit, closeVisit } from './station.js';
 import { tokenNote } from './stationrules.js';
 import { viewLab, mountLab, labActions, openLab } from './notolab.js';
@@ -3344,6 +3343,15 @@ function buySpecies(kid, sp, prog) {
       </div>
     </div>`);
 }
+
+// The Craft House camera test brings the page scanner with it, so it loads only when a parent opens it.
+let craftTest = null;
+const viewCraft = () => {
+  if (craftTest) return craftTest.viewCraft();
+  import('./crafttest.js').then((m) => { craftTest = m; if (ui.view === 'craft') render(); }).catch(() => {});
+  return '<div class="screen craft"><header class="top row"><button class="btn ghost round" data-action="craft-back" aria-label="Back">←</button><h1 class="grow">Craft House camera test</h1></header><p class="muted">Opening the camera test…</p></div>';
+};
+const mountCraftTest = (root) => { craftTest?.mountCraftTest(root); };
 
 const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, craft: viewCraft, station: viewStation, tokens: viewTokens };
 
