@@ -188,6 +188,7 @@ const SHELL = [
   'js/beat.js',
   'js/rig.js',
   'js/live.js',
+  'js/idlesleep.js',
   'js/play.js',
   'js/tagfun.js',
   'js/hockey.js',
