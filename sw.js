@@ -242,7 +242,7 @@ const SHELL = [
   'js/grants.js',
   'js/meter.js',
   'manifest.webmanifest',
-  'icons/icon.svg',
+  'icons/favicon-48.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
