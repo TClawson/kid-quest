@@ -640,7 +640,8 @@ body:has(.approve-bar) .toast { bottom: calc(var(--pnav-h, 64px) + 86px + env(sa
 /* Parents › Settings: the Buddy station card, one line and two buttons */
 .station-card .bs-status { margin: 0 0 10px; font-weight: 700; }
 .bs-card-btns { display: flex; flex-wrap: wrap; gap: 10px; }
-.bs-card-btns .btn { flex: 1 1 150px; max-width: 340px; }
+.bs-card-btns .btn { flex: 1 1 auto; max-width: 340px; padding-left: 16px; padding-right: 16px; }
+.bs-card-btns [data-action="station-tokens"] { flex: 0 1 auto; }
 /* Parents › Chore tokens (viewTokens): one kid at a time */
 .screen.tokens .top { align-items: center; margin-bottom: 8px; }
 .screen.tokens .top h1 { margin: 0; }
@@ -695,7 +696,7 @@ span.bs-song { font-size: 0.9rem; color: var(--muted); padding: 0 4px 0 0; }
   .bs-main .bs-chips { margin-top: 12px; }
 }
 
-.screen.station { position: fixed; inset: 0; z-index: 15; background: #0d0b1f; color: #f4f1ff; display: flex; flex-direction: column; align-items: center; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); overflow: hidden; }
+.screen.station { position: fixed; inset: 0; max-width: none; z-index: 15; background: #0d0b1f; color: #f4f1ff; display: flex; flex-direction: column; align-items: center; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); overflow: hidden; }
 .bs-exit { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.45); font-size: 1.1rem; }
 .bs-stage { flex: 1; width: 100%; display: flex; gap: 16px; align-items: center; justify-content: center; flex-wrap: wrap; min-height: 0; }
 .bs-big { flex: 1 1 260px; max-width: 420px; display: flex; flex-direction: column; align-items: center; text-align: center; }
@@ -727,6 +728,9 @@ span.bs-song { font-size: 0.9rem; color: var(--muted); padding: 0 4px 0 0; }
 /* a visit opened by a token, before the page was touched: sound waits for the first touch */
 .bs-sound { position: absolute; top: 18px; left: 16px; right: 64px; margin: 0; text-align: center; font-size: 0.95rem; opacity: 0.6; pointer-events: none; }
 .bs-reader { text-align: center; margin: 8px 0; }
+.screen.station .listen-error { color: #7a1010; margin: 0 0 8px; }
+/* a short screen (the Pi's 720 px): the reader's note and button take less room */
+@media (max-height: 760px) { .bs-reader .btn.huge { min-height: 48px; font-size: 1.05rem; padding: 8px 20px; } .bs-reader .listen-error { padding: 6px 10px; } }
 .bs-rest { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; padding-top: 10px; }
 .bs-small { display: flex; flex-direction: column; align-items: center; opacity: 0.75; }
 .bs-small canvas.live-buddy { width: 96px; height: 96px; image-rendering: pixelated; border-radius: 16px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--kid) 60%, transparent); }

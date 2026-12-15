@@ -1,6 +1,7 @@
 // The buddy station: a parent's Android phone, brought into the kids' room at chore time and
 // taken out again (Taylor's rule: no internet-connected phone is left on and unlocked in the
-// kids' room). Kids tap printed chore tokens (NFC stickers) on it.
+// kids' room), or a Raspberry Pi with a touch screen and a USB token reader (usbreader.js). Kids
+// tap printed chore tokens (NFC tags) on it.
 //
 // - Parents › Settings › Buddy station (stationCard): a small card, how many tokens are linked and
 //   the reader's state in one line, "Tokens" and "Start the station".
@@ -37,10 +38,11 @@
 // - Locked (a parent's Start on the card): for handing the phone to a kid. Leaving takes the
 //   parent PIN (app.js 'station-exit'), it never closes by itself, and it opens no other screen.
 // - A visit (tokens on any screen): with the device switch on (the default; kept on this device
-//   only, under ANYWHERE_KEY), once a token is linked, Web NFC is there and its permission is
-//   already 'granted', the game reads tokens on every screen without asking for anything (the
-//   permission prompt only ever comes from a parent's tap: Link, Check a token, or the station's
-//   Start listening). A fresh tap (the five-second rule) of a token whose chore can start, or
+//   only, under ANYWHERE_KEY), once a token is linked, the device's reader is there (Web NFC, or
+//   the USB token reader) and its permission is already 'granted' (NFC allowed; the USB reader
+//   picked once and plugged in), the game reads tokens on every screen without asking for anything
+//   (the NFC prompt and Chromium's USB device picker only ever come from a parent's tap: Link,
+//   Check a token, Connect the token reader, or the station's Start listening / Connect). A fresh tap (the five-second rule) of a token whose chore can start, or
 //   finish, remembers the screen (visit: the view, the kid, the scroll), opens the station and
 //   takes the tap there as the station always does. Its ✕ goes back without the PIN; chores in
 //   play stay in play (rebuilt from the day's records, as always), so a later second tap from any
@@ -63,7 +65,8 @@
 //   token, a chore already done or not on today's list, a second tap too soon, another chore in
 //   play for that kid, or a family copy that's behind: a short toast, in the station's words.
 //
-// One reader (nfc.js), one way in. The Chore tokens screen reads while a parent links or checks
+// One reader (reader.js: the phone's NFC, nfc.js, or the USB token reader, usbreader.js, on the
+// Raspberry Pi station, which has no NFC), one way in. The Chore tokens screen reads while a parent links or checks
 // a token (until the screen is left); the station reads while it is open; otherwise the game's listener reads (syncReader decides after
 // each redraw and whenever the reader or the permission changes). On the NFC test page the
 // game's listener stops, as that page keeps its own reader; it starts again after.
@@ -80,7 +83,7 @@ import { houseRole } from './houserules.js';
 import { sceneFor, drawScene, GENERIC } from './stationscenes.js';
 import { startMusic, stopMusic, musicContext, isMusicPlaying, muffleMusic } from './music.js';
 import { stopRecord } from './turntable.js';
-import { nfcSupported, nfcState, nfcPermission, startNfc, startNfcIfAllowed, stopNfc, onNfcChange } from './nfc.js';
+import { readerSupported, readerState, readerPermission, startReader, startReaderIfAllowed, stopReader, freshReader, onReaderChange } from './reader.js';
 import { startTimer, startEars, wakeEars } from './timer-ui.js';
 import {
   SONG_MINUTES, defaultSong, linkable, isTimerChore, findToken, tokensFor, linkToken, unlinkToken, setSong,
@@ -162,6 +165,11 @@ function linkedWords({ tokens, kids }) {
 
 /** The reader's state in a few words (the card's status line, the top of the Chore tokens screen). */
 function readerWords(r) {
+  if (r.kind === 'usb') {
+    if (r.scanning) return 'Reader connected';
+    if (r.known && r.error) return 'Reader not found';
+    return r.perm === 'granted' ? 'Reader plugged in' : 'Reader not connected yet';
+  }
   if (r.scanning) return 'NFC reading';
   if (r.perm === 'denied') return 'NFC blocked';
   if (r.perm === 'granted') return 'NFC ready';
@@ -173,11 +181,11 @@ function readerWords(r) {
  * screen, viewTokens, where tokens are linked) and Start. It never reads tokens itself.
  */
 export function stationCard() {
-  if (!nfcSupported()) {
+  if (!readerSupported()) {
     return `
     <div class="card station-card" data-station-card="unsupported">
       <h2>🧸 Buddy station</h2>
-      <p class="muted small">This device can't read chore tokens. The buddy station works in Chrome on an Android phone with NFC.</p>
+      <p class="muted small">${esc(CANT_READ)}</p>
     </div>`;
   }
   if (behind()) {
@@ -191,7 +199,7 @@ export function stationCard() {
   return `
     <div class="card station-card" data-station-card="ready">
       <h2>🧸 Buddy station</h2>
-      <p class="bs-status" data-station-status>${esc(linkedWords(count))} · <span class="muted">${esc(readerWords(nfcState()))}</span></p>
+      <p class="bs-status" data-station-status>${esc(linkedWords(count))} · <span class="muted">${esc(readerWords(readerState()))}</span></p>
       <div class="bs-card-btns">
         <button class="btn ghost" data-action="station-tokens">🔗 Tokens</button>
         <button class="btn" data-action="station-start" ${count.tokens ? '' : 'disabled'}>▶ Start the station</button>
@@ -213,7 +221,7 @@ function addListOpen(kid) {
 /** Parents › Settings › Buddy station › Tokens: linking tokens to chores, one kid at a time. */
 export function viewTokens() {
   let body;
-  if (!nfcSupported()) body = '<div class="card"><p class="muted small">This device can\'t read chore tokens. The buddy station works in Chrome on an Android phone with NFC.</p></div>';
+  if (!readerSupported()) body = `<div class="card"><p class="muted small">${esc(CANT_READ)}</p></div>`;
   else if (behind()) body = '<div class="card" data-station-tokens-waiting><p class="muted small">Opens once this phone has the family\'s latest copy.</p></div>';
   else body = tokensBody();
   return `
@@ -227,7 +235,11 @@ export function viewTokens() {
 }
 
 function tokensBody() {
-  const r = nfcState();
+  const r = readerState();
+  const usb = r.kind === 'usb';
+  // the USB reader: "Connect the token reader" (the one tap that may bring up the browser's device
+  // picker) until one was allowed; once one was connected and is gone, its state and the same button
+  const connect = usb && !r.scanning && (r.perm !== 'granted' || r.known);
   const reading = S.cardOn && r.scanning;
   const want = S.linkWant && kidById(S.linkWant.kidId);
   const kid = tokensKid();
@@ -240,13 +252,14 @@ function tokensBody() {
   return `
     <div class="bs-tokens" data-station-tokens>
       <div class="card bs-top">
-        <p class="bs-reader-line" data-station-reader>📡 ${esc(readerWords(r))} · <span class="muted">${esc(linkedWords(count))}</span></p>
+        <p class="bs-reader-line" data-station-reader>${usb ? '🔌' : '📡'} ${esc(readerWords(r))} · <span class="muted">${esc(linkedWords(count))}</span></p>
         ${want
-    ? `<p class="bs-hold" data-station-hold><b>Hold the token for ${esc(want.name)}'s ${esc(taskName(want, S.linkWant.taskId))} to the back of the phone…</b></p>`
+    ? `<p class="bs-hold" data-station-hold><b>Hold the token for ${esc(want.name)}'s ${esc(taskName(want, S.linkWant.taskId))} ${usb ? ' on the reader' : ' to the back of the phone'}…</b></p>`
     : reading ? '<p class="muted small" data-station-reading>📡 Tap any token to see what it\'s linked to.</p>' : ''}
         ${S.last ? `<p class="bs-last" data-station-last>${esc(S.last.text)}</p>` : ''}
         ${r.error ? `<p class="listen-error">${esc(r.error)}</p>` : ''}
-        ${!reading && !want ? '<button class="btn ghost" data-action="station-read">📡 Check a token</button>' : ''}
+        ${!reading && !want && connect ? `<button class="btn ${r.perm === 'granted' || r.known ? 'ghost' : ''}" data-action="station-connect" ${r.starting ? 'disabled' : ''}>🔌 Connect the token reader</button>` : ''}
+        ${!reading && !want && !connect ? '<button class="btn ghost" data-action="station-read">📡 Check a token</button>' : ''}
       </div>
       <div class="bs-main">
         ${kid ? `<div class="bs-chips" role="group" aria-label="Whose chores">${chips}</div>${kidTokens(kid)}` : '<div class="card"><p class="muted small">Add kids first.</p></div>'}
@@ -256,7 +269,7 @@ function tokensBody() {
         <p class="muted small bs-anywhere-note" data-station-anywhere-note>${anywhereNote(r, count.tokens > 0)}</p>
         <details class="bs-how" data-station-how ${S.howOpen ? 'open' : ''}>
           <summary>How the station works</summary>
-          <p class="muted small">Bring this phone into the room at chore time. A kid taps a chore token once to start it with a song, and again when it's done. A piano timer's token starts the timer instead, from any screen of the game (not the station). Pin the app (Android's app pinning) before handing the phone over; leaving the station takes the parent PIN.</p>
+          <p class="muted small">${usb ? HOW_USB : HOW_NFC}</p>
         </details>
       </div>
     </div>`;
@@ -308,9 +321,19 @@ function kidTokens(kid) {
     </div>`;
 }
 
+const CANT_READ = 'This device can\'t read chore tokens. The buddy station works in Chrome on an Android phone with NFC, or in Chrome on a computer with the USB token reader plugged in.';
+const HOW_NFC = 'Bring this phone into the room at chore time. A kid taps a chore token once to start it with a song, and again when it\'s done. A piano timer\'s token starts the timer instead, from any screen of the game (not the station). Pin the app (Android\'s app pinning) before handing the phone over; leaving the station takes the parent PIN.';
+const HOW_USB = 'The token reader stays plugged into this computer. A kid holds a chore token on the reader once to start it with a song, and again when it\'s done. A piano timer\'s token starts the timer instead, from any screen of the game (not the station). Leaving the station takes the parent PIN.';
+
 /** Under the switch: what it does, and what it still waits for on this device. */
 function anywhereNote(r, linked) {
   if (!S.anywhere) return 'Off: tokens are read only on the station and here.';
+  if (r.kind === 'usb') {
+    if (!r.scanning && r.known && r.error) return 'The reader is unplugged. Plug it back in and tokens work again by themselves.';
+    if (r.perm !== 'granted' && !r.scanning) return 'Tap Connect the token reader once; then a kid can tap a token on any screen to start a chore.';
+    if (!linked) return 'Link a token first.';
+    return 'On this device only. The piano timer and listening screens ignore tokens.';
+  }
   if (r.perm === 'denied') return 'NFC is blocked for this app. Allow it in Chrome\'s site settings (the lock or ⓘ next to the address).';
   if (r.perm !== 'granted') return 'Tap Check a token once to allow NFC; then a kid can tap a token on any screen to start a chore.';
   if (!linked) return 'Link a token first.';
@@ -340,8 +363,8 @@ export function mountStationCard(root) {
     });
   }
   if (screen || card) {
-    if (!S.permLooked) { S.permLooked = true; nfcPermission(); } // looked up for the status line, never asked for
-    if (!S.unwatch) S.unwatch = onNfcChange(() => render());
+    if (!S.permLooked) { S.permLooked = true; readerPermission(); } // looked up for the status line, never asked for
+    if (!S.unwatch) S.unwatch = onReaderChange(() => render());
   } else if (S.unwatch) { S.unwatch(); S.unwatch = null; }
   syncReader();
 }
@@ -382,6 +405,16 @@ function onCardRead(serial, at) {
   render();
 }
 
+/** Check a token (and Connect the token reader): the screen reads, from the parent's tap. */
+async function checkToken() {
+  S.cardOn = true;
+  // from the parent's tap, so Chrome may ask for NFC (or show its USB device picker) here; a
+  // reading the game already runs is handed over
+  const ok = await startReader(onCardRead);
+  if (!ok) S.cardOn = false;
+  render();
+}
+
 export const stationActions = {
   'station-tokens': () => {
     S.settingsY = window.scrollY;
@@ -407,17 +440,13 @@ export const stationActions = {
     S.last = null;
     S.cardOn = true;
     render();
-    // from the parent's tap, so Chrome may ask for NFC here
-    if (!(await startNfc(onCardRead))) { S.linkWant = null; S.cardOn = false; render(); }
+    // from the parent's tap, so Chrome may ask for NFC (or show its USB device picker) here
+    if (!(await startReader(onCardRead))) { S.linkWant = null; S.cardOn = false; render(); }
   },
   'station-link-cancel': () => { S.linkWant = null; render(); },
-  'station-read': async () => {
-    S.cardOn = true;
-    // from the parent's tap, so Chrome may ask for NFC here; a scan the game already runs is handed over
-    const ok = await startNfc(onCardRead);
-    if (!ok) S.cardOn = false;
-    render();
-  },
+  'station-read': () => checkToken(),
+  // the USB reader: Chromium's device picker may come up here; once connected the screen checks tokens
+  'station-connect': () => checkToken(),
   'station-unlink': (el) => {
     const kid = kidById(el.dataset.kid);
     if (!kid) return;
@@ -427,7 +456,7 @@ export const stationActions = {
     render();
   },
   'station-start': () => openStation(),
-  'station-allow': () => { startNfc(onTap); },
+  'station-allow': () => { startReader(onTap); },
 };
 
 // ---------- the station screen ----------
@@ -460,8 +489,8 @@ export function openStation({ back = null } = {}) {
   } catch { /* no sound */ }
   sounds.tap();
   ui.view = 'station';
-  S.unwatch = onNfcChange(() => { if (ui.view === 'station') render(); });
-  startNfcIfAllowed(onTap);
+  S.unwatch = onReaderChange(() => { if (ui.view === 'station') render(); });
+  startReaderIfAllowed(onTap);
   S.wantWake = true;
   takeWake();
   clearInterval(S.tick);
@@ -520,7 +549,7 @@ export function stationState() {
     party: S.party && { ...S.party },
     msg: S.msg?.text || '',
     wake: Boolean(S.wake),
-    reading: nfcState().scanning,
+    reading: readerState().scanning,
     visit: S.visit?.view || '',   // the screen a visit goes back to ('' in the locked station or outside it)
     reader: readerFor(),          // who the reader is for: 'card' | 'station' | 'anywhere' | 'none'
     anywhere: S.anywhere,         // this device's switch
@@ -670,9 +699,9 @@ function readerFor() {
   return anywhereWanted() ? 'anywhere' : 'none';
 }
 
-/** The game's listener is wanted: the switch is on, the phone can read NFC, a token is linked, and not on the NFC test page. */
+/** The game's listener is wanted: the switch is on, the device can read tokens, a token is linked, and not on the NFC test page. */
 function anywhereWanted() {
-  if (!S.anywhere || !nfcSupported() || !state?.kids || ui?.view === 'nfc') return false;
+  if (!S.anywhere || !readerSupported() || !state?.kids || ui?.view === 'nfc') return false;
   return state.kids.some((k) => Object.keys(k.tokens || {}).length);
 }
 
@@ -684,25 +713,26 @@ function anywhereWanted() {
  * again (retry) or the switch is turned on.
  */
 function syncReader({ retry = false } = {}) {
-  S.anyWatch ||= onNfcChange(() => syncReader());
+  S.anyWatch ||= onReaderChange(() => syncReader());
   const who = readerFor();
   if (who === 'card' || who === 'station') return;
-  const r = nfcState();
+  const r = readerState();
   if (who === 'none') {
     S.anyTried = false;
-    if (r.scanning || r.starting) stopNfc();
+    if (r.scanning || r.starting) stopReader();
     return;
   }
-  if (r.scanning) { S.anyTried = false; startNfc(onTap); return; } // the card's scan, handed back
-  if (r.starting) { startNfc(onTap); return; }
+  // never the USB device picker from here: only a parent's tap brings that up
+  if (r.scanning) { S.anyTried = false; startReader(onTap, { ask: false }); return; } // the card's scan, handed back
+  if (r.starting) { startReader(onTap, { ask: false }); return; }
   if (document.visibilityState !== 'visible') return;
   if (r.perm !== 'granted') {
-    if (!S.permAsked) { S.permAsked = true; nfcPermission(); }
+    if (!S.permAsked) { S.permAsked = true; readerPermission(); }
     return;
   }
   if (S.anyTried && !retry) return;
   S.anyTried = true;
-  startNfc(onTap);
+  startReader(onTap, { ask: false });
 }
 
 /** The card's switch: tokens on any screen of the game, on this device. */
@@ -717,12 +747,12 @@ function setAnywhere(on) {
 function onShow() {
   const who = readerFor();
   if (who !== 'anywhere' && who !== 'station') return;
-  nfcPermission().then((perm) => {
+  readerPermission().then((perm) => {
     if (perm !== 'granted' || document.visibilityState !== 'visible' || readerFor() !== who) return;
-    // a phone may have dropped the scan while the page was hidden without saying so
+    // a phone may have dropped the scan while the page was hidden without saying so (the USB
+    // reader keeps reading, or comes back by itself: freshReader only hands it over)
     S.anyTried = true;
-    stopNfc();
-    startNfc(onTap);
+    freshReader(onTap);
   });
 }
 
@@ -885,7 +915,7 @@ const SUB = { over: '♪ Tap again when it\'s done', quiet: '♪ Humming… tap 
 /** The station screen. */
 export function viewStation() {
   const now = Date.now();
-  const r = nfcState();
+  const r = readerState();
   const party = S.party && kidById(S.party.kidId);
   const working = [...S.playing].map(([kidId, p]) => ({ kid: kidById(kidId), p })).filter((x) => x.kid).sort((a, b) => a.p.startedAt - b.p.startedAt);
   const lead = songLead(S.playing, now);
@@ -925,7 +955,7 @@ export function viewStation() {
       ${S.msg ? `<p class="bs-msg" data-station-msg ${msgKid ? `style="--kid:${msgKid.color}"` : ''}>${esc(S.msg.text)}</p>` : ''}
       ${!r.scanning ? `<div class="bs-reader">
           ${r.error ? `<p class="listen-error">${esc(r.error)}</p>` : ''}
-          <button class="btn huge" data-action="station-allow" ${r.starting ? 'disabled' : ''}>📡 Start listening for tokens</button>
+          <button class="btn huge" data-action="station-allow" ${r.starting ? 'disabled' : ''}>${r.kind === 'usb' ? '🔌 Connect the token reader' : '📡 Start listening for tokens'}</button>
         </div>` : ''}
       <div class="bs-rest">${resting.map((k) => `
         <div class="bs-small" data-station-rest="${k.id}" style="--kid:${k.color}">

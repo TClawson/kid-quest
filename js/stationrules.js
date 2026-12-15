@@ -350,3 +350,60 @@ export function backView(back, kidThere) {
   if (back.view !== 'home' && !kidThere) return 'home';
   return back.view;
 }
+
+// ---------- the USB token reader's lines (usbreader.js) ----------
+//
+// The station's Raspberry Pi has no NFC: a Raspberry Pi Pico with an RFID reader, on USB, prints
+// a line for each thing it sees:
+//   TOKEN 04:4f:23:9b:e4:2a:81        once, when a token arrives (its serial, as Web NFC writes it)
+//     still here: 9 of 9 reads        about once a second while it rests there
+//   GONE                              when it leaves
+// and other lines (a greeting, the chip's version) that mean nothing here. Text comes in chunks
+// that may end in the middle of a line, and a line may end in CR LF.
+
+/** A token's serial number: 4 to 10 bytes in hex, joined by colons. */
+const SERIAL_RE = /^[0-9a-f]{2}(?::[0-9a-f]{2}){3,9}$/i;
+/** A line held back this long without its end is dropped (not from the reader, or garbled). */
+const LINE_MAX = 512;
+
+/** A new reader's line state: { buf (the start of a line not ended yet), resting (the token on the reader, or '') }. */
+export function tokenTextState() {
+  return { buf: '', resting: '' };
+}
+
+/**
+ * One whole line from the reader: { read, resting }. read: the serial this line is a reading of
+ * ('' for none): a TOKEN line's own serial (lower case; also now the resting token), or the
+ * resting token again for a "still here" line (so a token left on the reader reads on, as a tag
+ * resting on a phone does, and the five-second rule keeps it from counting twice). GONE forgets
+ * the resting token. A TOKEN line with a serial that isn't one, and any other line, change nothing.
+ */
+export function tokenLine(line, resting = '') {
+  const text = String(line || '').trim();
+  const tok = /^TOKEN\s+(\S+)$/.exec(text);
+  if (tok) {
+    if (!SERIAL_RE.test(tok[1])) return { read: '', resting };
+    const serial = tok[1].toLowerCase();
+    return { read: serial, resting: serial };
+  }
+  if (/^still here\b/i.test(text)) return { read: resting, resting };
+  if (text === 'GONE') return { read: '', resting: '' };
+  return { read: '', resting };
+}
+
+/**
+ * Feed a chunk of the reader's text (st: tokenTextState(), changed in place). Returns the serials
+ * read by the lines it ended, in order (each one reading: listener(serial, at)).
+ */
+export function readTokenText(st, text) {
+  const parts = (st.buf + String(text || '')).split('\n');
+  st.buf = parts.pop();
+  if (st.buf.length > LINE_MAX) st.buf = '';
+  const reads = [];
+  for (const line of parts) {
+    const r = tokenLine(line, st.resting);
+    st.resting = r.resting;
+    if (r.read) reads.push(r.read);
+  }
+  return reads;
+}

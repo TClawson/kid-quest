@@ -1,5 +1,6 @@
 // The buddy station (js/station.js, js/nfc.js, js/stationrules.js), behind the parent PIN.
-// 1. Desktop Chromium has no Web NFC: Parents › Settings › Buddy station says so and offers nothing.
+// 1. A browser with no Web NFC and no Web Serial (so no USB token reader, usbreader.js): Parents ›
+//    Settings › Buddy station says so and offers nothing.
 // 2. With a stand-in NDEFReader (Chrome on Android's API, faked here) and NFC already allowed:
 //    the Buddy station card in Settings is one line and two buttons; its Tokens button opens the
 //    Chore tokens screen (one kid at a time), where Check a token reads tokens (an unlinked token says so); Link then a tap links a token
@@ -173,9 +174,10 @@ function fakeNfc() {
 }
 
 try {
-  // ---------- 1. desktop Chromium: no Web NFC ----------
+  // ---------- 1. a browser with no Web NFC and no Web Serial (no USB token reader either) ----------
   {
     const ctx = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 2 });
+    await ctx.addInitScript(() => { delete Navigator.prototype.serial; });
     const page = await open(ctx);
     await page.waitForSelector('[data-station-card="unsupported"]');
     assert.match(await page.locator('.station-card').innerText(), /can't read chore tokens/);
