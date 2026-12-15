@@ -41,11 +41,11 @@ try {
   // on by the address (the Pi's kiosk line), and the device remembers it
   await page.goto(`${site.url}?sleep=on`);
   await page.waitForSelector('[data-action="open-kid"]');
-  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.idleSleep'))), { on: true, minutes: 5 }, 'the device remembers it');
-  await step(60_000, 4); await step(50_000);
-  assert.equal(await phase(), '', 'still awake before five minutes');
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.idleSleep'))), { on: true, minutes: 2 }, 'the device remembers it');
+  await step(60_000); await step(50_000);
+  assert.equal(await phase(), '', 'still awake before two minutes');
   await step(15_000);
-  assert.equal(await phase(), 'drowsy', 'drowsy after five minutes');
+  assert.equal(await phase(), 'drowsy', 'dark but for the buddy after two minutes');
   await step(31_000);
   assert.equal(await phase(), 'asleep', 'asleep half a minute later');
   assert.equal(await page.locator('.idle-veil canvas.live-buddy').count(), 2, "on the picker, every kid's buddy sleeps");

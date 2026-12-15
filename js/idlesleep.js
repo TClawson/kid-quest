@@ -4,10 +4,9 @@
 // kids' tablet and the parents' phones are not touched by it.
 //
 // With it on, once nobody has touched the screen for the chosen minutes:
-// - drowsy (DIM_MS): the map song fades out, the screen dims, and the buddy yawns and nods off
-//   in the middle of the screen;
-// - asleep: the music stops, the screen is dark but for the sleeping buddy (or every kid's buddy
-//   on the kids' picker), its Z floating up. To keep the picture from burning into the screen,
+// - drowsy (DIM_MS): the map song fades out and the screen dims to just the buddy (or every
+//   kid's buddy on the kids' picker), sleepy, in the middle of the dark screen;
+// - asleep (half a minute later): the buddy nods off, its Z floating up, and the music stops. To keep the picture from burning into the screen,
 //   the buddy drifts to a new spot every MOVE_MS, slowly.
 // Any touch (or key) wakes it: the buddy jumps awake and the game comes back as it was, the map
 // song too. The waking touch never reaches the game underneath.
@@ -23,8 +22,9 @@ import { dimMusic } from './music.js';
 
 export const SLEEP_KEY = 'kidquest.idleSleep'; // this device only: { on, minutes }
 export const MINUTES = [2, 5, 10, 15, 30];
-const DEFAULT_MINUTES = 5;
-export const DIM_MS = 30_000; // drowsy this long before falling asleep
+const DEFAULT_MINUTES = 2; // Taylor, 2026-12-15
+export const DIM_MS = 30_000; // dark and sleepy this long before the buddy nods off
+const FADE_S = 5; // the music fades out and the screen darkens over this many seconds
 export const MOVE_MS = 60_000; // the sleeping buddy drifts to a new spot this often
 const BUSY = new Set(['timer', 'watch', 'listen', 'studio', 'lab', 'compose', 'station', 'nfc']);
 
@@ -103,13 +103,13 @@ function putBuddies() {
   const v = veil();
   const kids = sleepers();
   v.dataset.count = String(kids.length);
-  v.querySelector('.idle-buddies').innerHTML = kids.map((k) => `<div class="idle-buddy">${liveHtml(`sleep:${k.id}`, dressed(k), { background: false, feel: { sleep: 0.5, arousal: 0.15, valence: 0.3 }, label: `${esc(k.name)}'s buddy, asleep` })}</div>`).join('');
+  v.querySelector('.idle-buddies').innerHTML = kids.map((k) => `<div class="idle-buddy">${liveHtml(`sleep:${k.id}`, dressed(k), { background: false, feel: { sleep: 0.35, arousal: 0.2, valence: 0.35 }, label: `${esc(k.name)}'s buddy, asleep` })}</div>`).join('');
   liveStart();
   return kids;
 }
 
 function settle(level) {
-  for (const k of sleepers()) feel(`sleep:${k.id}`, level === 1 ? { sleep: 1, arousal: 0.05, valence: 0.2 } : { sleep: 0.5, arousal: 0.15, valence: 0.3 });
+  for (const k of sleepers()) feel(`sleep:${k.id}`, level === 1 ? { sleep: 1, arousal: 0.05, valence: 0.2 } : { sleep: 0.35, arousal: 0.2, valence: 0.35 });
 }
 
 /** A new spot for the sleeping buddies, well inside the screen, away from the last one. */
@@ -136,7 +136,7 @@ function enter(next) {
     if (!putBuddies().length) v.dataset.count = '0';
     drift(true);
     v.dataset.phase = 'drowsy';
-    dimMusic(0, DIM_MS / 1000);
+    dimMusic(0, FADE_S);
   } else if (next === 'asleep') {
     v.dataset.phase = 'asleep';
     settle(1);
