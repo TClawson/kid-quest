@@ -54,6 +54,7 @@ import { bookPages, bookCount, fishSpecies, tankFishes, tankSlots, putInTank, ta
 import { realFish, fmtWeight, CLASSES, weightRanges } from './fishfacts.js';
 import { fishPic } from './fishart.js';
 import { startMusic, stopMusic, playShowAudio, muffleMusic } from './music.js';
+import { startIdleSleep, sleepCard, asleep } from './idlesleep.js';
 import { viewSongbook, mountSongbook, songbookActions, openSongbook, printCardHtml } from './songbook.js';
 import { viewStudio, mountStudio, studioActions, openStudio } from './studio.js';
 import { mountTestRec } from './testrec.js';
@@ -3100,6 +3101,7 @@ ${vacationCard()}
 ${allowanceCard()}
 ${printCardHtml()}
 ${stationCard()}
+${sleepCard()}
     <div class="card">
       <h2>Parent PIN</h2>
       ${parentDevice() ? '<p class="muted small">This phone is signed in to the family as a parent, so it opens Parents without the PIN. Kids’ devices still ask for it.</p>' : ''}
@@ -3455,6 +3457,7 @@ function render() {
  */
 function syncMusic() {
   if (ui.view === 'station') return; // the buddy station plays its own work song (station.js)
+  if (asleep()) { stopMusic(); stopRecord(); return; } // the screen fell asleep, left alone (idlesleep.js)
   const onMap = ui.view === 'kid';
   const kid = kidById(ui.kidId);
   const heard = onMap && state.settings.sound && document.visibilityState === 'visible';
@@ -3468,6 +3471,7 @@ function syncMusic() {
   else stopMusic();
 }
 setTurntableSync(() => syncMusic());
+startIdleSleep(() => syncMusic()); // the screen sleeps when left alone, on devices that have it on
 
 // ---------- events ----------
 

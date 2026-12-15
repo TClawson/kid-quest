@@ -450,8 +450,9 @@ export function musicContext() {
 // the music house) it can sound as if it comes from outside: quiet and muffled, the high notes
 // gone (muffleMusic).
 export const MUFFLE = { hz: 520, level: 0.28 };
-let outlet = null; // { ac, filter, gain }
+let outlet = null; // { ac, filter, gain, dim }
 let muffled = false;
+let dimmed = 1; // the sleepy screen's fade (dimMusic): 1 = full, 0 = silent
 function musicOut() {
   if (outlet?.ac !== ac) {
     const filter = ac.createBiquadFilter();
@@ -460,8 +461,10 @@ function musicOut() {
     filter.frequency.value = muffled ? MUFFLE.hz : 20000;
     const gain = ac.createGain();
     gain.gain.value = muffled ? MUFFLE.level : 1;
-    filter.connect(gain).connect(ac.destination);
-    outlet = { ac, filter, gain };
+    const dim = ac.createGain();
+    dim.gain.value = dimmed;
+    filter.connect(gain).connect(dim).connect(ac.destination);
+    outlet = { ac, filter, gain, dim };
   }
   return outlet.filter;
 }
@@ -484,6 +487,20 @@ export function muffleMusic(on) {
   g.linearRampToValueAtTime(want ? MUFFLE.level : 1, t + 0.5);
 }
 export const isMuffled = () => muffled;
+
+/**
+ * Fade the map song to a level (0 silent, 1 full) over some seconds: the screen getting sleepy
+ * when nobody has touched it (idlesleep.js). It stays at that level for the next song too.
+ */
+export function dimMusic(level, seconds = 1) {
+  dimmed = Math.max(0, Math.min(1, level));
+  if (!outlet || outlet.ac !== ac) return;
+  const g = outlet.dim.gain;
+  const t = ac.currentTime;
+  g.cancelScheduledValues(t);
+  g.setValueAtTime(g.value, t);
+  g.linearRampToValueAtTime(Math.max(dimmed, 0.0001), t + Math.max(0.05, seconds));
+}
 
 function tick() {
   const p = live;
