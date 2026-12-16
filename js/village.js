@@ -303,6 +303,14 @@ function musicDoor(L, music) {
   return `<button class="v-music ${tier ? 'open' : 'locked'}" style="left:${h.x}px;top:${h.y - 12}px;width:${h.w}px;height:${h.h + 12}px;z-index:${h.y + h.h - 1}" aria-label="${label}">${art}</button>`;
 }
 
+// The Craft House's door (crafthouse.js): there for every kid from the first day. Its sign is
+// painted on the house itself (craftart.js craftSign), so the door is just the tappable house.
+function craftDoor(L) {
+  const h = L.craft;
+  if (!h) return '';
+  return `<button class="v-craft" style="left:${h.x}px;top:${h.y - 12}px;width:${h.w}px;height:${h.h + 12}px;z-index:${h.y + h.h - 1}" aria-label="Go into the Craft House"></button>`;
+}
+
 // The bakery's door (the little games, little.js), only for a kid who plays them: a cookie sign
 // over the door, and how many stars are waiting in the kid's jar.
 let cookieUrl = '';
@@ -471,6 +479,7 @@ export function villageHtml(v) {
           <div class="v-label home-label" style="left:${L.home.x + L.home.w / 2}px;top:${L.home.y + 10}px">${esc(v.kidName)}'s house</div>
           <button class="v-home${home ? ' has-quests' : ''}${home?.now ? ' now' : ''}" style="left:${L.home.x}px;top:${L.home.y - 12}px;width:${L.home.w}px;height:${L.home.h + 12}px;z-index:${L.home.y + L.home.h - 2}" aria-label="Go into ${esc(v.kidName)}'s house${home ? ` (${home.left} to do inside)` : ''}"><span class="v-home-door" style="left:${L.home.w / 2}px">${icon('door')}</span>${homeBubble}</button>
           ${musicDoor(L, data.music)}
+          ${craftDoor(L)}
           ${bakeryDoor(L, data.little)}
           ${gardenSign(L, v.garden, people)}
           ${am ? `<div class="v-label period" data-sign="morning" style="left:${mx}px;top:${my}px">${signHtml(mt)}</div>` : ''}
@@ -862,6 +871,14 @@ export const baseScale = () => (Math.min(window.innerWidth, window.innerHeight) 
  */
 export const roomScale = (W, H, vw, vh) => Math.max(baseScale(), Math.floor(Math.min(vw / W, vh / H)));
 
+/** The buddy just came out of the Craft House: it stands outside its door. */
+export function cameOutOfCraft(kidId, theme) {
+  const L = villageLayout(theme);
+  if (!L.craft) return;
+  const key = `${kidId}|${L.id}`;
+  memory.set(key, { ...(memory.get(key) || { seen: {} }), x: L.craft.door.x, y: L.craft.door.y + 4, face: 1, cam: null, path: [], goal: null });
+}
+
 /** The buddy just came out of the music house: it stands outside the music hall's door. */
 export function cameOutOfMusic(kidId, theme) {
   const L = villageLayout(theme);
@@ -911,6 +928,7 @@ function land(L, color, areas = [], se = null) {
  *   onShop(): the kid wants to go into the buddy shop,
  *   onHome(): the buddy went in the door of the kid's house,
  *   onMusic(): the buddy went in the door of the music house,
+ *   onCraft(): the buddy went in the door of the Craft House,
  *   onBakery(): the buddy went in the bakery's door (the little games),
  *   onGarden(): the buddy went through to the garden behind the kid's house,
  *   onVisitor(el), onLandmark(el, layer), fishCatch(rod),
@@ -1069,6 +1087,7 @@ function mount(section, handlers) {
     [L.chest.y - 16, L.chest.y + 2],
     [L.home.y + L.home.h - 34, L.home.y + L.home.h + 2],
     ...(L.music ? [[L.music.y + L.music.h - 34, L.music.y + L.music.h + 2]] : []),
+    ...(L.craft ? [[L.craft.y + L.craft.h - 34, L.craft.y + L.craft.h + 2]] : []),
     ...[...section.querySelectorAll('.v-label.period, .v-label.home-label, .v-garden')].map((el) => { const y = parseFloat(el.style.top) || 0; return [y - 2, y + 20]; }),
   ];
   const keyTop = Math.min(...needed.map((n) => n[0]));
@@ -1081,6 +1100,7 @@ function mount(section, handlers) {
     [L.chest.x - 12, L.chest.y - 16, 24, 18],
     [L.home.x + L.home.w / 2 - 14, L.home.y + L.home.h - 34, 28, 36],
     ...(L.music ? [[L.music.x + L.music.w / 2 - 14, L.music.y + L.music.h - 34, 28, 36]] : []),
+    ...(L.craft ? [[L.craft.x + L.craft.w / 2 - 14, L.craft.y + L.craft.h - 34, 28, 36]] : []),
     ...[...section.querySelectorAll('.v-label.period, .v-label.home-label, .v-garden')].map(signBox),
   ];
   let bands = { top: 0, bottom: 0, bl: null, br: null, boxes: [] };
@@ -1317,6 +1337,11 @@ function mount(section, handlers) {
         buddyEl.classList.add('going-in');
         setTimeout(() => handlers.onMusic?.(), 380);
       } else sayMusic();
+    } else if (goal.craft) {
+      // in through the Craft House's door (crafthouse.js takes it from here)
+      me.face = 1;
+      buddyEl.classList.add('going-in');
+      setTimeout(() => handlers.onCraft?.(), 380);
     } else if (goal.bakery) {
       // in through the bakery's door (little.js takes it from here)
       me.face = 1;
@@ -1528,6 +1553,7 @@ function mount(section, handlers) {
     if (e.target.closest('.v-home')) { handlers.sound?.('tap'); walkTo(L.start.x, L.start.y, { home: true }); return; }
     if (e.target.closest('.v-garden, .v-plot')) { handlers.sound?.('tap'); goGarden(); return; }
     if (e.target.closest('.v-bakery') && L.bakery) { handlers.sound?.('tap'); walkTo(L.bakery.door.x, L.bakery.door.y, { bakery: true }); return; }
+    if (e.target.closest('.v-craft') && L.craft) { handlers.sound?.('tap'); walkTo(L.craft.door.x, L.craft.door.y, { craft: true }); return; }
     if (e.target.closest('.v-music') && L.music) { handlers.sound?.('tap'); walkTo(L.music.door.x, L.music.door.y, { music: true }); return; }
     if (!dialog.hidden) { closeDialog(); return; }
     const r = view.getBoundingClientRect();

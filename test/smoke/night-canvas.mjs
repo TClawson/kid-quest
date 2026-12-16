@@ -47,16 +47,33 @@ const look = (page) => page.evaluate(() => {
     for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n += 1; }
     return { n, r: r / n, g: g / n, b: b / n, lit: c.closest('.villager').classList.contains('v-lit') };
   });
-  const life = sec.querySelector('.v-life');
-  let drawn = 0;
-  if (life) { const d = life.getContext('2d').getImageData(0, 0, life.width, life.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) drawn += 1; }
-  return { night: sec.classList.contains('night'), filtered, folk, drawn };
+  return { night: sec.classList.contains('night'), filtered, folk };
 });
+
+// How much of the life canvas the map's critters fill, at its fullest over five seconds. One look is not enough:
+// the sea's critters drift into view one by one and by chance, so a single early moment held half as much by
+// night as by day now and then (red on main 2026-12-11 and 2026-12-15, which skipped the deploy both times).
+async function lifePeak(page) {
+  let peak = 0;
+  for (let k = 0; k < 10; k += 1) {
+    peak = Math.max(peak, await page.evaluate(() => {
+      const life = document.querySelector('section.village .v-life');
+      if (!life) return 0;
+      const d = life.getContext('2d').getImageData(0, 0, life.width, life.height).data;
+      let drawn = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i]) drawn += 1;
+      return drawn;
+    }));
+    await page.clock.runFor(500);
+  }
+  return peak;
+}
 
 try {
   for (const map of ['bg-meadow', 'bg-ocean', 'bg-space', 'bg-rainforest', 'bg-fjord', 'bg-castle']) {
     const day = await village(map, false);
     const byDay = await look(day.page);
+    const dayLife = await lifePeak(day.page);
     await day.ctx.close();
     const nt = await village(map, true);
     const at = await look(nt.page);
@@ -71,7 +88,10 @@ try {
       else assert.ok(f.r + f.g + f.b < d.r + d.g + d.b + 30, `${map}: villager ${i} is warm in the light`);
     }
     // (the Forest Village's butterflies, birds and ducks are away by night: meadowlife.mjs has that)
-    if (byDay.drawn && map !== 'bg-meadow') assert.ok(at.drawn > byDay.drawn * 0.5, `${map}: the map's critters are drawn at night (${at.drawn} vs ${byDay.drawn} by day)`);
+    if (dayLife && map !== 'bg-meadow') {
+      const nightLife = await lifePeak(nt.page);
+      assert.ok(nightLife > dayLife * 0.5, `${map}: the map's critters are drawn at night (${nightLife} at most vs ${dayLife} by day)`);
+    }
     await nt.ctx.close();
   }
   assert.deepEqual(errors, []);

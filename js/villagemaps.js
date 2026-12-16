@@ -5,7 +5,7 @@
 //
 // Each map lists:
 //   home: the kid's house (its roof is the kid's color); houses: the rest (one is the music
-//   hall, music: true, where piano quests are given); water: bands [{ pts, w, kind, colors }]
+//   hall, music: true, where piano quests are given; one is the Craft House, craft: true); water: bands [{ pts, w, kind, colors }]
 //   the buddy can't walk across; crossings: bridges { at: [x, y], dir: 'v' or 'h', kind };
 //   paths, plazas; props: [kind, x, y, extra]; shop: the stall where the shopkeeper stands;
 //   green: the visitors' two play spots (left, right) and idle spots; landmark: where a
@@ -55,7 +55,7 @@ export const VILLAGE_MAPS = {
     home: { x: 174, y: 30, w: 100, h: 78, style: 'cottage', shutter: '#4c6ef5' },
     houses: [
       { x: 34, y: 50, w: 80, h: 66, roof: '#4c6ef5', shutter: '#e03131' },
-      { x: 334, y: 50, w: 80, h: 66, roof: '#2f9e44', shutter: '#f08c00' },
+      { x: 334, y: 50, w: 80, h: 66, roof: '#2f9e44', shutter: '#f08c00', craft: true },
       { x: 30, y: 376, w: 96, h: 74, roof: '#7048e8', shutter: '#fcc419', sign: 'note', music: true },
     ],
     water: [{ pts: [[-10, 329], [458, 329]], w: 26, kind: 'river', colors: RIVER_COLORS, reeds: '#2b8a3e' }],
@@ -106,6 +106,8 @@ export const VILLAGE_MAPS = {
     houses: [
       { x: 316, y: 40, w: 92, h: 74, style: 'hut', roof: '#c08a3e', wall: '#ffe8cc' },
       { x: 324, y: 290, w: 96, h: 80, style: 'hut', roof: '#d4a24c', wall: '#ffd8a8', sign: 'note', music: true },
+      // the Craft House (crafthouse.js): a little hut between the river and the hut on the right
+      { x: 250, y: 46, w: 62, h: 62, style: 'hut', roof: '#c08a3e', wall: '#fff0d8', craft: true },
     ],
     water: [
       { pts: [[232, -20], [214, 110], [246, 230], [222, 360], [238, 470], [236, 560]], w: 30, kind: 'river', colors: { bank: '#e5b574', edge: '#d9a35f', deep: '#1098ad', water: '#3bc9db', shine: '#e3fafc' } },
@@ -125,7 +127,6 @@ export const VILLAGE_MAPS = {
       p('surfboard', 20, 140, { c: '#ff922b' }), p('surfboard', 412, 150, { c: '#4dabf7' }), p('surfboard', 424, 160, { c: '#f783ac' }),
       p('rock', 180, 300, { c: '#ced4da' }), p('rock', 420, 250, { c: '#ced4da', w: 18, h: 13 }),
       // the beach's little things
-      p('palm', 234, 44), p('palm', 276, 50), p('hammock', 252, 64, { w: 42, dy: 6 }),
       p('tiki', 68, 110), p('tiki', 102, 110), p('coconuts', 168, 160),
       p('driftwood', 58, 398), p('tidepool', 396, 506), p('rowboat', 336, 536),
       p('gull', 280, 518), p('gull', 404, 238),
@@ -164,7 +165,7 @@ export const VILLAGE_MAPS = {
     home: { x: 174, y: 34, w: 100, h: 82, style: 'dome', wall: '#fff0f6', glass: '#74c0fc' },
     houses: [
       { x: 40, y: 80, w: 84, h: 70, style: 'dome', roof: '#ffa94d', wall: '#fff0f6', glass: '#74c0fc' },
-      { x: 330, y: 70, w: 84, h: 70, style: 'dome', roof: '#da77f2', wall: '#fff0f6', glass: '#74c0fc' },
+      { x: 330, y: 70, w: 84, h: 70, style: 'dome', roof: '#da77f2', wall: '#fff0f6', glass: '#74c0fc', craft: true },
       { x: 312, y: 440, w: 100, h: 82, style: 'dome', roof: '#ffd43b', wall: '#fff0f6', glass: '#74c0fc', sign: 'note', music: true },
     ],
     water: [{ pts: [[-20, 300], [120, 322], [250, 372], [360, 384], [470, 352]], w: 36, kind: 'trench', colors: { bank: '#24689e', edge: '#1c5d99', deep: '#0f2d57', water: '#163e73', shine: '#4dabf7' } }],
@@ -220,6 +221,8 @@ export const VILLAGE_MAPS = {
     houses: [
       { x: 300, y: 36, w: 92, h: 76, style: 'dome', roof: '#63e6be', wall: '#ced4da', glass: '#ffd43b' },
       { x: 50, y: 360, w: 100, h: 80, style: 'dome', roof: '#74c0fc', wall: '#ced4da', glass: '#ffd43b', sign: 'note', music: true },
+      // the Craft House (crafthouse.js): a small dome in the south-west corner
+      { x: 26, y: 462, w: 72, h: 60, style: 'dome', roof: '#ff922b', wall: '#ced4da', glass: '#ffa94d', craft: true },
     ],
     water: [{ pts: [[-20, 236], [110, 252], [200, 300], [300, 296], [470, 250]], w: 30, kind: 'stars', colors: { bank: '#6a6f96', edge: '#45476b', deep: '#0b1026', water: '#1b1f4b', shine: '#ffffff' } }],
     crossings: [{ at: [300, 296], dir: 'v', kind: 'metal', pal: { plank: '#868e96', dark: '#495057', rail: '#ffd43b' } }],
@@ -234,9 +237,9 @@ export const VILLAGE_MAPS = {
       p('dish', 400, 140), p('dish', 160, 320), p('lamp', 150, 100, { c: '#74c0fc' }), p('lamp', 270, 160, { c: '#74c0fc' }),
       p('flag', 240, 90, { c: '#ff6b6b' }),
       p('crater', 110, 200), p('crater', 370, 320, { w: 44, h: 20 }), p('crater', 176, 508, { w: 30, h: 16 }), p('crater', 30, 290, { w: 28, h: 14 }),
-      p('crystal', 420, 200), p('crystal', 20, 470, { c: '#ffd8a8', C: '#ff922b' }), p('rock', 250, 360, { c: '#6a6f96' }),
+      p('crystal', 420, 200), p('rock', 250, 360, { c: '#6a6f96' }),
       // moon-base whimsy (spaceart.js)
-      p('greenhouse', 150, 44), p('telescope', 262, 52), p('rover', 40, 496), p('solar', 92, 500), p('satellite', 372, 318),
+      p('greenhouse', 150, 44), p('telescope', 262, 52), p('rover', 112, 496), p('solar', 176, 498), p('satellite', 372, 318),
       p('robot', 318, 392), p('cheese', 208, 338), p('prints', 190, 100),
     ],
     shop: { x: 218, y: 84 },
@@ -274,7 +277,7 @@ export const VILLAGE_MAPS = {
     home: { x: 164, y: 34, w: 120, h: 96, style: 'keep' },
     houses: [
       { x: 30, y: 290, w: 84, h: 70, roof: '#e64980', shutter: '#7048e8' },
-      { x: 334, y: 290, w: 84, h: 70, roof: '#1c7ed6', shutter: '#fcc419' },
+      { x: 334, y: 290, w: 84, h: 70, roof: '#1c7ed6', shutter: '#fcc419', craft: true },
       { x: 30, y: 516, w: 96, h: 76, roof: '#7048e8', shutter: '#fcc419', sign: 'note', music: true },
     ],
     water: [{ pts: [[100, -10], [100, 236], [348, 236], [348, -10]], w: 24, kind: 'river', colors: { bank: '#868e96', edge: '#495057', deep: '#364fc7', water: '#3b5bdb', shine: '#bac8ff' } }],
@@ -328,6 +331,8 @@ export const VILLAGE_MAPS = {
     houses: [
       { x: 170, y: 40, w: 84, h: 70, style: 'hut', roof: '#5c940d', wall: '#d9a86c', glass: '#ff922b' },
       { x: 320, y: 400, w: 96, h: 80, style: 'hut', roof: '#2f9e44', wall: '#d9a86c', glass: '#ff922b', sign: 'note', music: true },
+      // the Craft House (crafthouse.js): a little hut between the green hut and the volcano
+      { x: 256, y: 42, w: 56, h: 54, style: 'hut', roof: '#e8590c', wall: '#d9a86c', glass: '#ff922b', craft: true },
     ],
     water: [{ pts: [[340, 108], [310, 190], [240, 250], [130, 276], [-20, 290]], w: 26, kind: 'lava', colors: { bank: '#2b211d', edge: '#3d3330', deep: '#e03131', water: '#ff6b1a', shine: '#ffe066' } }],
     crossings: [{ at: [150, 272], dir: 'v', kind: 'stone', pal: { plank: '#868e96', dark: '#495057', rail: '#adb5bd' } }],
@@ -343,7 +348,7 @@ export const VILLAGE_MAPS = {
       p('vent', 400, 290),
       p('palm', 280, 120), p('boulder', 250, 190, { c: '#3d3330' }), p('palm', 200, 500),
       // island whimsy
-      p('spa', 262, 500), p('campfire', 334, 506), p('totem', 264, 52), p('dodo', 232, 140), p('crystals', 330, 236), p('geyser', 396, 186), p('dragonfruit', 144, 70),
+      p('spa', 262, 500), p('campfire', 334, 506), p('dodo', 232, 140), p('crystals', 330, 236), p('geyser', 396, 186), p('dragonfruit', 144, 70),
     ],
     shop: { x: 52, y: 218 },
     life: { goal: { x: 360, y: 54 }, tikiHomes: [[364, 128], [410, 170], [372, 222], [350, 280], [160, 318], [290, 430], [380, 522]] }, // the crater is 26 px above goal
@@ -380,6 +385,8 @@ export const VILLAGE_MAPS = {
     houses: [
       { x: 40, y: 400, w: 90, h: 90, style: 'stilts', roof: '#2b8a3e', wall: '#d9a066', glass: '#1c9c8c' },
       { x: 320, y: 36, w: 96, h: 100, style: 'stilts', roof: '#5c940d', wall: '#d9a066', glass: '#1c9c8c', sign: 'note', music: true },
+      // the Craft House (crafthouse.js): a little stilt hut between the kid's house and the river
+      { x: 144, y: 46, w: 60, h: 66, style: 'stilts', roof: '#e8590c', wall: '#d9a066', glass: '#1c9c8c', craft: true },
     ],
     water: [{ pts: [[214, -20], [244, 110], [204, 250], [246, 400], [222, 600]], w: 30, kind: 'river', colors: { bank: '#1b5e20', edge: '#6e4b2a', deep: '#127a6e', water: '#1c9c8c', shine: '#96f2d7' }, reeds: '#5c940d' }],
     crossings: [{ at: [222, 300], dir: 'h', kind: 'rope', pal: { plank: '#a0612f', dark: '#6e4b2a', rail: '#5c940d' } }],
@@ -438,7 +445,7 @@ export const VILLAGE_MAPS = {
     home: { x: 174, y: 40, w: 100, h: 84, style: 'mushroom', wall: '#fff9db' },
     houses: [
       { x: 40, y: 130, w: 80, h: 72, style: 'mushroom', roof: '#845ef7', wall: '#fff9db' },
-      { x: 330, y: 130, w: 80, h: 72, style: 'mushroom', roof: '#4dabf7', wall: '#fff9db' },
+      { x: 330, y: 130, w: 80, h: 72, style: 'mushroom', roof: '#4dabf7', wall: '#fff9db', craft: true },
       { x: 40, y: 420, w: 96, h: 84, style: 'mushroom', roof: '#f783ac', wall: '#fff9db', sign: 'note', music: true },
     ],
     water: [{ pts: [[-20, 400], [60, 320], [150, 276], [224, 266], [298, 276], [388, 320], [468, 400]], w: 26, kind: 'rainbow', colors: { bank: '#ffffff', edge: '#fcc2d7', deep: '#e64980', water: '#f783ac', shine: '#fff0f6' } }],
@@ -491,6 +498,8 @@ export const VILLAGE_MAPS = {
     houses: [
       { x: 40, y: 50, w: 84, h: 70, style: 'dome', roof: '#b197fc', wall: '#e5dbff', glass: '#ffd43b' },
       { x: 300, y: 430, w: 96, h: 80, style: 'dome', roof: '#ffa94d', wall: '#e5dbff', glass: '#ffd43b', sign: 'note', music: true },
+      // the Craft House (crafthouse.js): a small dome on the top row, beside the kid's
+      { x: 250, y: 46, w: 64, h: 58, style: 'dome', roof: '#63e6be', wall: '#e5dbff', glass: '#ffd43b', craft: true },
     ],
     water: [{ pts: [[470, 150], [330, 230], [224, 262], [110, 300], [-20, 350]], w: 30, kind: 'stars', colors: { bank: '#3a2878', edge: '#5f3dc4', deep: '#4527a0', water: '#7950f2', shine: '#ffffff' } }],
     crossings: [{ at: [224, 262], dir: 'v', kind: 'light' }],
@@ -500,11 +509,11 @@ export const VILLAGE_MAPS = {
     props: [
       p('stall', 160, 60, { pal: { a: '#ffd43b', b: '#5f3dc4', wood: '#fab005', goods: [['#ffd43b', '#fff3bf'], ['#b197fc', '#e5dbff'], ['#63e6be', '#c3fae8']] } }),
       p('laundry', 28, 366, { w: 80 }),
-      p('orb', 260, 80, { c: '#b197fc' }), p('orb', 390, 230, { c: '#63e6be' }), p('lamp', 150, 120, { c: '#ffd43b', post: '#fab005' }),
+      p('orb', 390, 230, { c: '#63e6be' }), p('lamp', 150, 120, { c: '#ffd43b', post: '#fab005' }),
       p('lamp', 290, 360, { c: '#ffd43b', post: '#fab005' }), p('crystal', 30, 220, { c: '#ffe066', C: '#f59f00' }), p('crystal', 420, 330, { c: '#d0bfff', C: '#9775fa' }),
       p('spire', 180, 310, { c: '#ffe066', C: '#f59f00' }), p('crystal', 420, 500, { c: '#ffe066', C: '#f59f00' }),
       // whimsy: a brass telescope, a planet swing, a comet weather vane, a jar of stardust, a moon-rock garden, a sleepy star puppy, a meteor in its crater
-      p('brassscope', 244, 122), p('planetswing', 220, 50), p('cometvane', 134, 50), p('starjar', 300, 66),
+      p('brassscope', 244, 122), p('planetswing', 220, 50), p('cometvane', 134, 50), 
       p('moongarden', 332, 360), p('starpup', 132, 318), p('meteorpit', 28, 262),
     ],
     shop: { x: 182, y: 108 },
@@ -542,6 +551,8 @@ export const VILLAGE_MAPS = {
     houses: [
       { x: 338, y: 40, w: 80, h: 66, style: 'cabin', roof: '#1c9c8c', wall: '#e8b03a' },
       { x: 30, y: 522, w: 96, h: 74, style: 'cabin', roof: '#a8323e', wall: '#3a7ab8', sign: 'note', music: true },
+      // the Craft House (crafthouse.js): a little cabin under the west mountains, where the fish rack was
+      { x: 67, y: 148, w: 40, h: 50, style: 'cabin', roof: '#5f3dc4', wall: '#e8b03a', craft: true },
     ],
     water: [
       { pts: [[-40, 346], [490, 346]], w: 230, kind: 'sea', bay: true },
@@ -591,11 +602,11 @@ export const VILLAGE_MAPS = {
       p('stall', 56, 62),
       p('laundry', 140, 594, { w: 56 }),
       // the north village's things
-      p('firepit', 165, 168), p('woodpile', 262, 62), p('fishrack', 60, 120), p('kayaks', 124, 198), p('beachboat', 262, 196),
+      p('firepit', 165, 168), p('woodpile', 262, 62), p('kayaks', 124, 198), p('beachboat', 262, 196),
       p('driftlog', 196, 204), p('fjordlamp', 198, 104), p('fjordlamp', 300, 104), p('fjordbench', 142, 182), p('snowman', 250, 128),
-      p('husky', 364, 150), p('boulder', 62, 176), p('boulder', 400, 190, { r: 6 }),
+      p('husky', 364, 150), p('boulder', 400, 190, { r: 6 }),
       p('spruce', 100, 26), p('spruce', 238, 22), p('spruce', 284, 30), p('spruce', 26, 80, { s: 'xl' }), p('spruce', 420, 108), p('spruce', 384, 176),
-      p('spruce', 340, 188, { s: 'm' }), p('spruce', 84, 164, { s: 'm' }),
+      p('spruce', 340, 188, { s: 'm' }), 
       // the harbor
       p('trawler', 314, 483, { hull: '#2a4a8a', under: true, seed: 3 }), p('trawler', 314, 569, { hull: '#a8323e', dir: -1, under: true, seed: 5 }),
       p('skiff', 318, 624, { c: '#e0aa28' }), p('trawler', 224, 430, { hull: '#2c744c', under: true, seed: 8 }),
@@ -620,7 +631,7 @@ export const VILLAGE_MAPS = {
     },
     labels: { morning: [224, 214, '⬆ 🌅 Morning quests'], afternoon: [190, 484, '⬇ ☀️ After-school quests'] },
     // December (xmaslights.js, adventart.js): the advent house's doorstep, the lit tree's foot and the path lanterns, picked by hand on open ground
-    xmas: { advent: [316, 232], tree: [208, 470], lanterns: [[169, 155], [221, 140], [340, 139], [100, 153], [242, 510], [243, 652], [178, 651]] },
+    xmas: { advent: [316, 232], tree: [208, 470], lanterns: [[169, 155], [221, 140], [340, 139], [140, 140], [242, 510], [243, 652], [178, 651]] },
     pond: { lip: '#6a6676', water: '#2a8896', deep: '#1d6a82', light: '#49a7a8', shine: '#e6faf2', pads: false },
     clearing: { fill: ['#c6c0b8', '#a8a4a6', '#e0d8c8'], grass: '#78b862' },
   },
@@ -638,6 +649,8 @@ export const VILLAGE_MAPS = {
     houses: [
       { x: 306, y: 52, w: 86, h: 60, style: 'front', wall: '#4a7ab0', sign: 'bread' },
       { x: 26, y: 598, w: 92, h: 62, style: 'front', wall: '#9a5a8a', sign: 'note', music: true },
+      // the Craft House (crafthouse.js): a false front by the tracks, where the little mesa stood
+      { x: 60, y: 480, w: 80, h: 58, style: 'front', wall: '#3a8a6a', door: '#7a4a3a', sign: 'craft', signAt: [40, -5], craft: true },
     ],
     water: [],
     gorge: { pts: [[104, 300], [170, 296], [240, 306], [320, 300], [460, 294]], hw: [[104, 3], [150, 17], [220, 31], [320, 37], [460, 40]] },
@@ -645,8 +658,7 @@ export const VILLAGE_MAPS = {
     trestle: 380,
     mesas: [
       { x0: 290, x1: 456, top: 372, rim: 412, base: 486, holes: [{ kind: 'tunnel', x: 366, y: 456, w: 28, h: 30 }, { kind: 'mine', x: 300, y: 452, w: 30, h: 34 }] },
-      { x0: 54, x1: 150, top: 482, rim: 504, base: 542 },
-    ],
+          ],
     zones: [{ kind: 'salt', x: 124, y: 424, rx: 74, ry: 40 }, { kind: 'red', x: 262, y: 388, rx: 34, ry: 20 }],
     buttes: [{ x0: -10, x1: 24, top: 300, rim: 324, base: 372 }, { x0: -10, x1: 22, top: 470, rim: 490, base: 530 }, { x0: 428, x1: 460, top: 128, rim: 146, base: 190 }],
     hot: [{ x: 92, y: 428, rx: 15, ry: 8, mats: true }, { x: 160, y: 452, rx: 10, ry: 6, mats: true }, ],
@@ -670,7 +682,7 @@ export const VILLAGE_MAPS = {
       p('geyser', 124, 402), p('snag', 62, 398), p('snag', 180, 416), p('snag', 104, 452), p('rock', 182, 470, { r: 4 }), p('sage', 60, 384), p('saguaro', 196, 372, { s: 1.3 }),
       p('hoodoo', 250, 368, { h: 30 }), p('hoodoo', 264, 380, { h: 22 }), p('hoodoo', 276, 388, { h: 16 }), p('saguaro', 270, 440, { s: 0.9 }), p('sage', 196, 404, { r: 7 }), p('sage', 222, 534, { r: 6 }),
       p('hoodoo', 160, 524, { h: 24 }), p('hoodoo', 172, 534, { h: 14 }), p('mound', 196, 474), p('mound', 214, 490), p('mound', 186, 500), p('mound', 208, 508), p('rock', 112, 368, { r: 4 }), p('sage', 330, 540), p('rock', 196, 536, { r: 5 }), p('prickly', 160, 470),
-      p('orecart', 262, 508), p('barrel', 336, 490), p('barrel', 344, 494), p('signpost', 252, 540), p('skull', 120, 466), p('sage', 300, 352), p('rock', 268, 352, { r: 4 }),
+      p('orecart', 262, 508), p('barrel', 336, 490), p('barrel', 344, 494), p('signpost', 252, 540), p('sage', 300, 352), p('rock', 268, 352, { r: 4 }),
       // the south town
       p('barn', 300, 590), p('hay', 372, 640), p('hay', 380, 650), p('trough', 126, 662), p('lantern', 214, 600), p('lantern', 258, 664),
       p('saguaro', 404, 590, { s: 1.1 }), p('sage', 150, 590), p('prickly', 12, 670), p('barrel', 120, 640), p('wagon', 380, 674), p('rock', 270, 684, { r: 4 }),
@@ -828,8 +840,11 @@ export function villageLayout(theme) {
   // the music hall: where the piano quest is given, and the door into the music house
   const hall = houses.find((h) => h.music) || null;
   const music = hall && { ...hall, door: { x: hall.x + hall.w / 2, y: hall.y + hall.h + 8 } };
+  // the Craft House (crafthouse.js): open to every kid from the first day
+  const ch = houses.find((h) => h.craft) || null;
+  const craft = ch && { ...ch, door: { x: ch.x + ch.w / 2, y: ch.y + ch.h + 8 } };
   // the bakery (the little games, little.js): the first other house, shown only to kids who play them
-  const bh = houses.find((h) => !h.music) || null;
+  const bh = houses.find((h) => !h.music && !h.craft) || null;
   const bakery = bh && { ...bh, door: { x: bh.x + bh.w / 2, y: bh.y + bh.h + 8 } };
   // the landmark is drawn at twice its art size, its box from the art (see app.js), unless the
   // spec gives its own size (the meadow's Great Oak, drawn for the village in oakart.js)
@@ -862,6 +877,7 @@ export function villageLayout(theme) {
     plot,
     houses,
     music,
+    craft,
     bakery,
     water,
     crossings,

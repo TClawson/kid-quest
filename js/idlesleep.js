@@ -13,7 +13,9 @@
 //
 // Nothing that is busy without touches ever sleeps: the piano timer and the piano watch, the
 // listening test, the music studio, the Note-o-Matic, the composing desk, the buddy station,
-// the NFC test page and the Craft House camera test, nor a hidden page. This is not bedtime:
+// the NFC test page, the Craft House camera test and a how-to guide that is open (craftguides.js),
+// nor a hidden page. While a guide is open the screen is also kept lit (keepAwake), whether
+// sleeping when left alone is on or not: a kid follows it with crayons in hand, not touching. This is not bedtime:
 // the station's bedtime (set by the parents, later) is its own thing.
 
 import { state, ui, esc, kidById, dressed } from './ctx.js';
@@ -76,8 +78,11 @@ export function sleepCard() {
     </div>`;
 }
 
+// a how-to guide on screen (not its shelf)
+const guideUp = () => ui?.view === 'guides' && Boolean(ui.guideId);
+
 function busy() {
-  return document.visibilityState === 'hidden' || BUSY.has(ui.view);
+  return document.visibilityState === 'hidden' || BUSY.has(ui.view) || guideUp();
 }
 
 /** Whose buddies sleep on screen: the kid whose screen it is, else every kid. */
@@ -182,13 +187,27 @@ function schedule() {
 
 // The screen's own blanking would hide the sleeping buddy: with this on, ask to keep it lit.
 async function holdScreen() {
-  if (!cfg.on) { wakeLock?.release?.().catch(() => {}); wakeLock = null; return; }
+  if (!cfg.on && !awake) { wakeLock?.release?.().catch(() => {}); wakeLock = null; return; }
   if (wakeLock || document.visibilityState !== 'visible' || !navigator.wakeLock?.request) return;
   try {
     wakeLock = await navigator.wakeLock.request('screen');
     wakeLock.addEventListener?.('release', () => { wakeLock = null; });
   } catch { /* not allowed here: the screen may blank by itself */ }
 }
+
+let awake = false;
+/**
+ * Keep the screen lit while something is open that a kid follows without touching (app.js calls
+ * it on every redraw: a how-to guide). Released again when it closes, unless sleeping when left
+ * alone holds it anyway.
+ */
+export function keepAwake(on) {
+  if (typeof document === 'undefined' || Boolean(on) === awake) return;
+  awake = Boolean(on);
+  holdScreen();
+}
+/** Whether keepAwake holds the screen now (for the tests). */
+export const keptAwake = () => awake;
 
 /** Start watching for touches. onChange: called when the screen falls asleep or wakes (app.js syncMusic). */
 export function startIdleSleep(onChange) {

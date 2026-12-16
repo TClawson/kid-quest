@@ -10,6 +10,7 @@
 
 import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, stones, pathField, landBuffer, deepPx, oval, grow, bbox, smokeAt } from './pixelkit.js';
 import { bigTree, bush } from './villageart.js';
+import { craftSign } from './craftart.js';
 
 export const PB = {
   grass: ['#2f6a4f', '#3f8a4c', '#54a752', '#68bf55', '#8dd263', '#b8e37a', '#e4f39c'], // base 3
@@ -1343,7 +1344,7 @@ export function paintMeadow(canvas, L, opts = {}, lib = {}) {
   ];
   const things = [
     { y: home.y + home.h, draw: () => out.house(() => cottageB(px, home.x, home.y, home.w, home.h, { home: true, door: opts.homeRoof || '#e03131', seed: 7, cat: 'left', boxes: ['rose', 'yellow'], holly: [[2, 25, 'pink'], [7, 19, 'rose'], [11, 15, 'white']], bird: true, patchRight: true })) },
-    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => cottageB(px, hs.x, hs.y, hs.w, hs.h, { door: hs.roof, roof: hs.roof, sign: hs.sign, ...houseLook[i % houseLook.length] })) })),
+    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => { cottageB(px, hs.x, hs.y, hs.w, hs.h, { door: hs.roof, roof: hs.roof, sign: hs.sign, ...houseLook[i % houseLook.length] }); if (hs.craft) craftSign(px, hs); }) })),
     ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
     // beyond the top edge the forest goes on, row behind row, each one deeper in shade
     ...(up ? L.beyond : []).map((p) => ({ y: p.y + 36, draw: () => treeB(deepPx(px, '#1c4640', Math.min(0.42, 0.06 + p.row * 0.09)), p, L) })),

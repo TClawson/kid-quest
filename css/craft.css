@@ -82,3 +82,119 @@ html.cr-print-open, html.cr-print-open body { overflow: hidden; }
   html.cr-print-open .cr-pages { zoom: 1; display: block; }
   .cr-page { page: craftpage; box-shadow: none; break-after: avoid; break-inside: avoid; }
 }
+
+/* ---------- the Craft House (js/crafthouse.js) and its door in the village ----------
+   Inside works like the music house (css/music.css): village pixels, scaled 3x (2x on phones). */
+.craft-house .house-view { background: #3e2626; }
+.craft-house .house-room { z-index: 0; }
+.c-life { position: absolute; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; pointer-events: none; z-index: 1; }
+/* spot signs float over the art; they show when the buddy is near */
+.c-station { z-index: 2; }
+.c-station .h-tag { top: 1px; }
+/* the spots that stand out on the floor are tapped above their pieces */
+.c-station[data-spot="lens"], .c-station[data-spot="book"], .c-station[data-spot="bench"] { z-index: 180; }
+.v-craft { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; }
+
+/* ---------- the guide shelf and a guide, one step per screen (js/craftguides.js, js/guidekit.js) ---------- */
+.guide-shelf .guide-intro { margin: 4px 0 14px; }
+.guide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+/* a card: the big button that opens the guide, and its Print button under it */
+.guide-card { position: relative; display: grid; gap: 8px; padding: 12px; border: 3px solid var(--px-ink); border-radius: 6px; background: #fffaf0; box-shadow: 0 4px 0 var(--px-ink); }
+.guide-card:has(.guide-go:active) { transform: translateY(3px); box-shadow: 0 1px 0 var(--px-ink); }
+.guide-go { display: grid; gap: 4px; justify-items: start; text-align: left; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.guide-card b { font-family: var(--px-font); font-size: 1.4rem; line-height: 1.1; }
+.guide-card small { color: var(--muted); }
+.guide-print { justify-self: start; }
+.gd-print { flex: none; }
+.guide-thumb { width: 100%; display: flex; justify-content: center; background: #fffdf6; border: 2px solid var(--px-ink); border-radius: 4px; padding: 6px; box-sizing: border-box; }
+.guide-thumb svg { width: 100%; max-height: 180px; }
+/* the done mark: a stitched patch in the corner */
+.guide-mark { position: absolute; top: -10px; right: -8px; padding: 4px 10px; font: 700 1.05rem/1 var(--px-font); color: #fff; background: #2b8a3e; border: 2px dashed #b2f2bb; outline: 3px solid var(--px-ink); border-radius: 6px; transform: rotate(4deg); }
+.guide-mark.pop { animation: guide-pop 0.6s steps(4) 1; }
+@keyframes guide-pop { 0% { transform: scale(0.2) rotate(-20deg); } 60% { transform: scale(1.35) rotate(8deg); } 100% { transform: scale(1) rotate(4deg); } }
+
+/* a guide: the picture fills the screen between the title and the big buttons */
+.screen.guide-step { max-width: 1100px; height: 100vh; height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding-bottom: max(12px, env(safe-area-inset-bottom)); overflow: hidden; }
+.gd-head { display: flex; align-items: center; gap: 12px; }
+.gd-title { display: grid; flex: 1; min-width: 0; }
+.gd-title b { font-family: var(--px-font); font-size: 1.5rem; line-height: 1.1; }
+.gd-title small { color: var(--muted); font-weight: 700; }
+.gd-pic { flex: 1; min-height: 0; margin: 0; display: flex; justify-content: center; align-items: center; background: #fffdf6; border: 3px solid var(--px-ink); border-radius: 6px; padding: 8px; }
+.gd-pic svg { width: 100%; height: 100%; display: block; }
+.gd-words { text-align: center; }
+.gd-words b { font-family: var(--px-font); font-size: 1.3rem; color: var(--muted); }
+.gd-words p { margin: 0; font-size: 1.6rem; font-weight: 800; line-height: 1.2; }
+.gd-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gd-nav .btn.huge { min-width: 180px; font-size: 1.5rem; }
+.gd-nav .btn[disabled] { visibility: hidden; }
+.gd-did { background: #2b8a3e; color: #fff; }
+.gd-dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.gd-dots i { width: 12px; height: 12px; background: #fff; border: 2px solid var(--px-ink); }
+.gd-dots i.past { background: #8fd67a; }
+.gd-dots i.on { background: #ffd43b; transform: scale(1.3); }
+/* the new squares draw themselves in, a few at a time (↻ shows it again) */
+.gd-pic .gk-new { animation: gk-in 0.5s steps(3) both; animation-delay: calc(var(--i, 0) * 60ms); }
+@keyframes gk-in { from { opacity: 0; } }
+/* a sketch's new strokes draw themselves, one after another (guidekit.js strokeSteps: each has pathLength 1) */
+.gd-pic .gk-draw { stroke-dasharray: 1 1.1; stroke-dashoffset: 1.02; animation: gk-draw 0.7s ease-out forwards; animation-delay: calc(var(--i, 0) * 0.45s); }
+.gd-pic .gk-sketch .gk-new { animation-delay: calc(var(--i, 0) * 0.45s); }
+@keyframes gk-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .gd-pic .gk-new, .guide-mark.pop { animation: none; } .gd-pic .gk-draw { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; } }
+@media (max-width: 700px) {
+  .gd-words p { font-size: 1.25rem; }
+  .gd-nav .btn.huge { min-width: 0; padding: 14px 18px; font-size: 1.2rem; }
+}
+
+/* ---------- a guide to print (craftguides.js openPrint): one upright Letter page, and its extras ----------
+   Over the whole app like the camera test's print view; the pages are sized in inches and zoomed
+   to fit the screen (--k), on paper they print at full size. */
+.gp-print { position: fixed; inset: 0; z-index: 60; overflow: auto; background: #5a4d6e; padding: 0 12px 24px; }
+.gp-print[hidden] { display: none; }
+html.gp-print-open, html.gp-print-open body { overflow: hidden; }
+.gp-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 2px; background: #5a4d6e; color: #fff; }
+.gp-bar .btn.ghost { background: #fff; }
+.gp-title { font-family: system-ui, sans-serif; }
+.gp-sp { flex: 1; }
+.gp-note { color: #fff; font-family: system-ui, sans-serif; font-size: 0.9rem; margin: 0 4px 10px; }
+.gp-pages { zoom: var(--k, 1); display: grid; gap: 0.3in; justify-content: center; }
+
+.gp-page { width: 8.5in; height: 11in; padding: 0.4in 0.45in 0.35in; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; gap: 0.14in; background: #fff; color: #2a1838; font-family: 'Nunito', system-ui, sans-serif; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.gp-top { flex: none; display: flex; align-items: center; gap: 0.16in; border-bottom: 0.04in solid #2a1838; padding-bottom: 0.1in; }
+.gp-icon { font-size: 0.55in; line-height: 1; font-family: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif; }
+.gp-top h1 { margin: 0; font-family: 'Jersey 10', var(--px-font, system-ui), sans-serif; font-weight: 400; font-size: 0.5in; line-height: 0.52in; text-shadow: none; color: #2a1838; }
+.gp-top p { margin: 0.02in 0 0; font-size: 0.15in; line-height: 0.2in; color: #4a3a52; }
+/* the steps share what is left of the page: more steps, smaller panels, never a second page */
+.gp-grid { flex: 1 1 0; min-height: 0; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); gap: 0.12in; }
+.gp-panel { min-height: 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.05in; border: 0.025in solid #2a1838; border-radius: 0.06in; padding: 0.07in; box-sizing: border-box; break-inside: avoid; }
+.gp-pic { min-height: 0; display: flex; align-items: center; justify-content: center; }
+.gp-pic svg { width: 100%; height: 100%; display: block; }
+/* on paper an earlier pencil shape must not fade away (a sketch's pale lines, guidekit.js strokeSteps) */
+.gp-pic .gk-sketch [data-style="shape"] { stroke-opacity: 1; }
+.gp-words { margin: 0; display: flex; gap: 0.07in; align-items: flex-start; font-size: 0.14in; line-height: 0.18in; }
+.gp-n { flex: none; width: 0.26in; height: 0.26in; border-radius: 50%; background: #2a1838; color: #fff; font-size: 0.16in; line-height: 0.26in; text-align: center; font-weight: 800; }
+.gp-n0 { background: #fff; color: #2a1838; border: 0.02in solid #2a1838; box-sizing: border-box; line-height: 0.22in; }
+.gp-foot { flex: none; display: flex; justify-content: space-between; font-family: system-ui, sans-serif; font-size: 0.1in; color: #6a5a72; }
+/* the pixel buddy's practice page: its grid as big as the page lets it be, and the key */
+.gp-blank { flex: 1 1 0; min-height: 0; display: flex; justify-content: center; }
+.gp-blank svg { width: 100%; height: 100%; display: block; }
+.gp-key { flex: none; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.08in 0.16in; font-size: 0.16in; }
+.gp-key li { display: flex; align-items: center; gap: 0.07in; }
+.gp-key small { color: #6a5a72; margin-left: auto; white-space: nowrap; }
+.gp-sw { flex: none; width: 0.3in; height: 0.3in; border: 0.025in solid #2a1838; box-sizing: border-box; }
+
+/* The guide prints on its own named page, Letter upright with no margin (the pages carry their
+   own). As in charts.css: @page cannot be scoped by a selector, and the plain @page rule in
+   music.css loads later and would beat a named one, so these are !important. */
+@page craftguide { size: Letter portrait !important; margin: 0 !important; }
+@media print {
+  html.gp-print-open body > *:not(.gp-print) { display: none !important; }
+  html.gp-print-open, html.gp-print-open body { overflow: visible !important; height: auto !important; min-height: 0 !important; background: #fff !important; background-image: none !important; }
+  html.gp-print-open .gp-print { position: static; overflow: visible; padding: 0; background: none; }
+  html.gp-print-open .gp-bar, html.gp-print-open .gp-note { display: none !important; }
+  html.gp-print-open .gp-pages { zoom: 1; display: block; }
+  .gp-page { page: craftguide; box-shadow: none; break-inside: avoid; break-after: page; }
+  .gp-page:last-child { break-after: auto; }
+}
+
+/* the parent's Today: guides to see (optional; craftguides.js seenCardHtml) */
+.craft-seen .cs-ic { font-size: 1.4rem; }

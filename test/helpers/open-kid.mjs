@@ -14,7 +14,7 @@ export async function closePops(page) {
     if (close) { close.click(); return; }
     // a talk box stays up until the kid closes it (a villager's thanks after a chore, say)
     if (document.querySelector('#modal:not([hidden])')) return;
-    document.querySelector('.v-dialog:not([hidden]) :is([data-v="bye"], [data-h="bye"], [data-g="bye"], [data-m="bye"])')?.click();
+    document.querySelector('.v-dialog:not([hidden]) :is([data-v="bye"], [data-h="bye"], [data-g="bye"], [data-m="bye"], [data-c="bye"])')?.click();
   });
 }
 

@@ -239,9 +239,21 @@ const isCount = (p) => (p.length === 1 && KID_COUNTS.has(p[0])) || (p.length ===
 // present or ornament written meanwhile is kept (xmas.js, xmasgifts.js); so is a kid's first
 // linked chore token (stationrules.js)
 const SPREAD = new Set(['xmas', 'xmasGifts', 'tokens']);
-const spread = (fields) => fields.flatMap(([p, v]) => (p.length === 1 && SPREAD.has(p[0]) && v && typeof v === 'object' && !Array.isArray(v)
-  ? Object.entries(v).map(([k, x]) => [[p[0], k], x])
-  : [[p, v]]));
+// The Craft House (kid.craft): its maps hold one entry per id (craft.guides['pixel-buddy'], and
+// later pages, orders, made...), so each entry is sent as its own field, craft.<map>.<id>, even
+// when craft or the map is new on this device. Then a guide done on one device and another done,
+// or a page found, on a second device both stay, whichever is sent first (craftguides.js).
+const DEEP = { craft: 3 };
+const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+// An empty map above the entries (a craft or a craft.guides with nothing in it yet) sends nothing at all:
+// sent as a field it would replace that whole map in the cloud, and so wipe another device's entries.
+const deep = (p, v, depth) => (p.length < depth && isMap(v)
+  ? Object.entries(v).flatMap(([k, x]) => deep([...p, k], x, depth))
+  : [[p, v]]);
+const spread = (fields) => fields.flatMap(([p, v]) => {
+  if (DEEP[p[0]]) return deep(p, v, DEEP[p[0]]);
+  return p.length === 1 && SPREAD.has(p[0]) && isMap(v) ? Object.entries(v).map(([k, x]) => [[p[0], k], x]) : [[p, v]];
+});
 
 /** Kid document fields from diffFields, with purchase lists and spending made safe to merge (see AddTo). */
 export function mergeSafe(fields, was) {
@@ -272,6 +284,7 @@ export function planWrites(changes, before, after, creating = new Set()) {
     let fields = diffFields(json(was), now);
     if (!fields.length) continue;
     if (path.startsWith('kids/')) fields = mergeSafe(fields, json(was));
+    if (!fields.length) continue;
     plan.push({ path, op: creating.has(path) && path !== 'family' ? 'patch' : 'update', fields });
   }
   for (const path of changes.removed) {

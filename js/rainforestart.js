@@ -13,6 +13,7 @@
 import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, stones, pathField, landBuffer, clamp, line, roundRect } from './pixelkit.js';
 import { PB, propB, groundShadow, laundryB } from './meadowart.js';
 import { sel, tg } from './castleart.js';
+import { craftSign } from './craftart.js';
 
 export const RB = {
   floor: ['#0c2622', '#12342a', '#194430', '#205636', '#2a683c', '#387c42', '#4c9248', '#68aa50'], // base 3
@@ -1282,7 +1283,7 @@ export function paintRainforest(canvas, L, opts = {}, lib = {}) {
   const home = L.home;
   const stand = [
     { y: home.y + home.h, draw: () => out.house(() => stiltHutR(px, home.x, home.y, home.w, home.h, { roof: opts.homeRoof || '#e03131', kid: true })) },
-    ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => out.house(() => stiltHutR(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, sign: hs.sign })) })),
+    ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => out.house(() => { stiltHutR(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, sign: hs.sign }); if (hs.craft) craftSign(px, hs); }) })),
     ...props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
   ].sort((a, b) => a.y - b.y);
   stand.forEach((t) => t.draw());

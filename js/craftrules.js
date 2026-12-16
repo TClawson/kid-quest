@@ -1,0 +1,33 @@
+// The Craft House's rules: what is open for a kid today. Pure logic, no DOM. The house itself
+// stands in every village from the first day, with no unlock and no cost (crafthouse.js walks
+// it, craftart.js paints it). Taylor's call (2026-12-15, decision 4): making is always open;
+// playing in the nature preserve (wishes, sibling visits) waits for today's chores. Each is a
+// flag here, so either answer is a one-line change, like LAB_NEEDS_CHORES in musicrules.js.
+
+import { studioOpen } from './musicrules.js';
+
+/** Whether making things (coloring pages, the workbench, the guides) waits for today's chores. */
+export const MAKING_NEEDS_CHORES = false;
+
+/** Whether playing in the nature preserve (wishes, sibling visits) waits for today's chores. */
+export const PLAY_NEEDS_CHORES = true;
+
+const OPEN = Object.freeze({ open: true, left: 0, waiting: 0 });
+
+/**
+ * Whether making is open today: always while MAKING_NEEDS_CHORES is false, otherwise once
+ * today's chores are done and checked (studioOpen in musicrules.js, with questDone). Returns
+ * { open, left, waiting }: chores still to do, and chores done but waiting for a parent.
+ */
+export function makingOpen(state, kid, today, needs = MAKING_NEEDS_CHORES) {
+  return needs ? studioOpen(state, kid, today) : { ...OPEN };
+}
+
+/**
+ * Whether playing in the nature preserve is open today: once today's chores are done and
+ * checked while PLAY_NEEDS_CHORES (an excused day opens it too), always otherwise. Looking
+ * through the back door is always open. Returns { open, left, waiting }.
+ */
+export function preserveOpen(state, kid, today, needs = PLAY_NEEDS_CHORES) {
+  return needs ? studioOpen(state, kid, today) : { ...OPEN };
+}

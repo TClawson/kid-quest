@@ -20,7 +20,7 @@ import { dailySummaries } from './familygarden.js';
 import { bloomData, gardenLine } from './villagebloom.js';
 import { openLittle } from './little.js';
 import { playsLittle, jarStars, spendStar, earnSticker, newLittle, recordRound, roundStats, nextPuzzle, advancePuzzle, puzzleStage, setPuzzleStage, PUZZLE_STAGES, STAGE_NAMES, guestMaps, isGuestMap, toggleGuestMap, leaveGuestMap, GUEST_MAX } from './littlerules.js';
-import { villageHtml, mountVillages, markRedrawn, cameOut, cameOutOfMusic, cameOutOfGarden, placeVillagers, villagerName, villageGoal } from './village.js';
+import { villageHtml, mountVillages, markRedrawn, cameOut, cameOutOfMusic, cameOutOfCraft, cameOutOfGarden, placeVillagers, villagerName, villageGoal } from './village.js';
 import { villageLayout } from './villagemaps.js';
 import { houseHtml, mountHouses, cameIn, houseGoal } from './house.js';
 import { todayHud, todayListHtml } from './today.js';
@@ -32,6 +32,9 @@ import { tokenPages, chartRoutines, stickers, defaultStyle, chartSignature, char
 import { chartArt } from './chartart.js';
 import { ROUTINES, FREE_SEEDS, planDraft, routineList, moveChore, nudgeChore, flexTasks, dayCheck, toggleDay, growable, growTurns, canGrow, signPlan, signedThisWeek, seedThisWeek } from './planrules.js';
 import { musicHouseHtml, mountMusicHouses, cameInMusic } from './musichouse.js';
+import { craftHouseHtml, mountCraftHouses, cameInCraft } from './crafthouse.js';
+import { makingOpen, preserveOpen } from './craftrules.js';
+import { viewGuides, guideActions, openGuides, guideOpen, guideBadges, seenCardHtml } from './craftguides.js';
 import { musicTier, daysToMusicHouse, daysForMusicHouse, studioOpen, labOpen, deskOpen, tierInfo } from './musicrules.js';
 import { spotById, homeLayout, isPlaced, placeFurniture, needsMusicHouse, tankOf, tankRoom } from './furniture.js';
 import { houseRecord, openTurntable, spinning, stopRecord, setTurntableSync } from './turntable.js';
@@ -54,7 +57,7 @@ import { bookPages, bookCount, fishSpecies, tankFishes, tankSlots, putInTank, ta
 import { realFish, fmtWeight, CLASSES, weightRanges } from './fishfacts.js';
 import { fishPic } from './fishart.js';
 import { startMusic, stopMusic, playShowAudio, muffleMusic, wakeMusic } from './music.js';
-import { startIdleSleep, sleepCard, asleep } from './idlesleep.js';
+import { startIdleSleep, sleepCard, asleep, keepAwake } from './idlesleep.js';
 import { viewSongbook, mountSongbook, songbookActions, openSongbook, printCardHtml } from './songbook.js';
 import { viewStudio, mountStudio, studioActions, openStudio } from './studio.js';
 import { mountTestRec } from './testrec.js';
@@ -1337,6 +1340,7 @@ function villageView(kid, s, entry, mood) {
   const prog = progressFor(kid);
   const tier = musicTier(prog);
   if (place === 'music' && tier) return musicView(kid, list, mood, tier);
+  if (place === 'craft') return craftView(kid, list, mood);
   // chores linked to the house (the kid's bedroom and bathroom) are done in the house, not given out by
   // villagers; the house door shows what's still waiting in there
   // (the evening ones too, before it's their turn: pajamas and the night teeth wait in there)
@@ -1416,6 +1420,36 @@ function musicView(kid, list, mood, tier) {
     hud: kidHud(kid),
   });
 }
+
+/** Inside the Craft House (crafthouse.js): open to every kid from the first day. */
+function craftView(kid, list, mood) {
+  return craftHouseHtml({
+    kidId: kid.id,
+    kidName: kid.name,
+    buddy: buddyHtml(kid, mood, 'mini', { background: false, live: true, idle: true }),
+    making: makingOpen(state, kid, today()),
+    play: preserveOpen(state, kid, today()),
+    quests: list.filter((q) => q.st === 'todo' || q.st === 'current').length,
+    hud: kidHud(kid),
+    badges: guideBadges(kid),
+  });
+}
+
+const craftHandlers = {
+  // a station with its own screen opens it (true); the others still say they open soon
+  onStation: (id) => {
+    if (id === 'guides') { openGuides(); return true; }
+    return false;
+  },
+  onExit: () => {
+    const kid = kidById(ui.kidId);
+    if (!kid) return;
+    setPlace(kid.id, today(), 'out');
+    cameOutOfCraft(kid.id, kidTheme(kid));
+    render();
+  },
+  sound: () => sounds.tap(),
+};
 
 const musicHandlers = {
   onPiano: () => { ui.view = 'watch'; ui.watchSession = 0; ui.watchNote = ''; render(); },
@@ -1872,6 +1906,13 @@ const villageHandlers = {
     cameInMusic(kid.id);
     render();
   },
+  onCraft: () => {
+    const kid = kidById(ui.kidId);
+    if (!kid) return;
+    setPlace(kid.id, today(), 'craft');
+    cameInCraft(kid.id);
+    render();
+  },
   onBakery: () => openLittleGames('bakery'),
   onBuddy: (el) => actions['buddy-move'](el),
   xmas: xmasHandlers, // December: Santa's present, his letters, the advent house (advent-ui.js)
@@ -2211,9 +2252,9 @@ function goQuest(kid, id) {
   const task = taskById(kid, t, id);
   const kind = HOUSE_SLOTS.find((k) => hc[k]?.id === id) || (hc.ids.includes(id) ? houseChoreById(task.house)?.slot || null : null);
   const place = placeOf(kid.id, t);
-  const where = place === 'house' || place === 'garden' ? place : place === 'music' && musicTier(progressFor(kid)) ? 'music' : 'out';
+  const where = place === 'house' || place === 'garden' || place === 'craft' ? place : place === 'music' && musicTier(progressFor(kid)) ? 'music' : 'out';
   if (kind) {
-    if (where === 'house') { $app.querySelector('.house:not(.music-house)')?.goChore?.(kind); return; }
+    if (where === 'house') { $app.querySelector('.house:not(.music-house):not(.craft-house)')?.goChore?.(kind); return; }
     houseGoal(kid.id, kind);
     const village = where === 'out' && $app.querySelector('.village');
     if (village?.goHome) { village.goHome(); return; }
@@ -2225,7 +2266,7 @@ function goQuest(kid, id) {
   if (where === 'out' && $app.querySelector('.village')?.goTask?.(id)) return;
   villageGoal(kid.id, { task: id });
   setPlace(kid.id, t, 'out');
-  if (where === 'music') cameOutOfMusic(kid.id, kidTheme(kid)); else if (where === 'garden') cameOutOfGarden(kid.id, kidTheme(kid)); else cameOut(kid.id, kidTheme(kid));
+  if (where === 'music') cameOutOfMusic(kid.id, kidTheme(kid)); else if (where === 'craft') cameOutOfCraft(kid.id, kidTheme(kid)); else if (where === 'garden') cameOutOfGarden(kid.id, kidTheme(kid)); else cameOut(kid.id, kidTheme(kid));
   render();
 }
 
@@ -2775,7 +2816,8 @@ function parentToday() {
   if (!state.kids.length) return '<div class="empty"><p>No kids yet. Add them in Kids.</p></div>';
   return `
     ${rewardStrip()}
-    <div class="today-list">${state.kids.map(todayCard).join('')}</div>`;
+    <div class="today-list">${state.kids.map(todayCard).join('')}</div>
+    ${seenCardHtml(state.kids, friendlyDate)}`;
 }
 
 function parentKids() {
@@ -3353,7 +3395,7 @@ const viewCraft = () => {
 };
 const mountCraftTest = (root) => { craftTest?.mountCraftTest(root); };
 
-const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, craft: viewCraft, station: viewStation, tokens: viewTokens };
+const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, craft: viewCraft, guides: viewGuides, station: viewStation, tokens: viewTokens };
 
 // Rows that scroll sideways (wardrobe tabs, buddy picker...) keep their place when the screen is redrawn.
 const SIDE_SCROLLERS = '.tabs, .pick';
@@ -3450,11 +3492,13 @@ function render() {
   mountHouses($app, houseHandlers);
   mountGardens($app, gardenHandlers);
   mountMusicHouses($app, musicHandlers);
+  mountCraftHouses($app, craftHandlers);
   mountSongbook($app);
   mountStudio($app);
   mountTestRec($app);
   mountNfcTest($app);
   mountCraftTest($app);
+  keepAwake(guideOpen()); // a how-to guide keeps the screen lit (idlesleep.js)
   mountStationCard($app);
   mountLab($app);
   mountCompose($app);
@@ -3482,7 +3526,7 @@ function syncMusic() {
   const place = heard && kid ? placeOf(kid.id, today()) : 'out';
   const inHouse = place === 'house';
   // the music house only stands once the kid has a piano (villageView shows the village otherwise)
-  const indoors = inHouse || (place === 'music' && Boolean(musicTier(progressFor(kid))));
+  const indoors = inHouse || place === 'craft' || (place === 'music' && Boolean(musicTier(progressFor(kid))));
   muffleMusic(indoors);
   if (houseRecord(kid, inHouse)) { stopMusic(); return; }
   if (heard && state.settings.music !== false) startMusic(kidTheme(kid || {}));
@@ -4111,6 +4155,7 @@ actions.visitor = (el) => {
 
 // the leaderboard's This week / All time tabs
 Object.assign(actions, songbookActions);
+Object.assign(actions, guideActions);
 Object.assign(actions, stationActions); // Parents › Settings › Buddy station, its Chore tokens screen and the station screen (station.js)
 // leaving the buddy station a parent started always takes the parent PIN, even on a parent's own
 // phone; a visit (a token tapped elsewhere in the game) goes back to that screen without it

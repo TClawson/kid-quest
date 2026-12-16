@@ -155,7 +155,7 @@ export function shelfLevel(count, total) {
 // is when the app opens again that day.
 
 const KEY = 'kidquest.house';
-export const PLACES = ['house', 'music', 'garden', 'out'];
+export const PLACES = ['house', 'music', 'craft', 'garden', 'out'];
 
 function readAll(storage) {
   try { return JSON.parse(storage?.getItem(KEY) || '{}') || {}; } catch { return {}; }
@@ -165,7 +165,8 @@ function writeAll(storage, all) {
 }
 
 /**
- * Where the kid's buddy is today: 'house' (its own house), 'music' (the music house),
+ * Where the kid's buddy is today: 'house' (its own house), 'music' (the music house), 'craft'
+ * (the Craft House),
  * 'garden' (the backyard garden) or 'out' (the village). A new day starts in its house. The very first time (before the house
  * existed) the buddy starts outside, next to its house, so the kid finds the door. Saves
  * what it decided, so it holds for the rest of the day.
@@ -180,7 +181,7 @@ export function placeOf(kidId, today, storage = globalThis.localStorage) {
   return place;
 }
 
-/** The buddy went into its house, the music house, the garden, or out to the village. */
+/** The buddy went into its house, the music house, the Craft House, the garden, or out to the village. */
 export function setPlace(kidId, today, place, storage = globalThis.localStorage) {
   const p = PLACES.includes(place) ? place : 'out';
   const all = readAll(storage);

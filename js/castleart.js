@@ -10,6 +10,7 @@
 import { ramp, mix, rng, h2, vnoise, bayer, grid, inEll, pathField, landBuffer, bbox, cobble, pixelBuffer, nightSkyB } from './pixelkit.js';
 import { kidGardenB } from './villageplot.js';
 import { PB, propB, groundShadow, grassB, flowerB, treeB, bushB, gardenB, flowersB, lilyPad, reeds, laundryB, wellB, smokeB, stoneB, tuft } from './meadowart.js';
+import { craftSign } from './craftart.js';
 
 export const CB = {
   stone: ['#3a3450', '#524b6a', '#6c6584', '#89829f', '#a8a1b9', '#c6c0d1', '#e1dce7', '#f6f3f5'], // castle stone, base 4
@@ -1240,7 +1241,7 @@ export function paintCastle(canvas, L, opts = {}, lib = {}) {
   const home = L.home;
   const things = [
     { y: home.y + home.h, draw: () => out.house(() => keepK(px, home.x, home.y, home.w, home.h, opts.homeRoof || '#e03131')) },
-    ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => out.house(() => townK(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, shutter: hs.shutter, sign: hs.sign })) })),
+    ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => out.house(() => { townK(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, shutter: hs.shutter, sign: hs.sign }); if (hs.craft) craftSign(px, hs); }) })),
     ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
   ].sort((a, b) => a.y - b.y);
   things.forEach((t) => t.draw());

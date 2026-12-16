@@ -13,6 +13,7 @@
 
 import { ramp, mix, rng, h2, vnoise, bayer, grid, inEll, landBuffer, pathField, clamp, oval, grow, inRound } from './pixelkit.js';
 import { propB, groundShadow } from './meadowart.js';
+import { craftSign } from './craftart.js';
 
 // ---------- the palette ----------
 
@@ -871,7 +872,7 @@ export function paintSpace(canvas, L, opts = {}, lib = {}) {
   const doors = ['#e8803a', '#7a5ad8', '#3a9a8a'];
   const things = [
     { y: home.y + home.h, draw: () => out.house(() => habitatS(px, home.x, home.y, home.w, home.h, { home: true, glass: opts.homeRoof || '#e03131', door: opts.homeRoof || '#e03131' })) },
-    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => habitatS(px, hs.x, hs.y, hs.w, hs.h, { glass: hs.roof, sign: hs.sign, door: doors[i % doors.length] })) })),
+    ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => { habitatS(px, hs.x, hs.y, hs.w, hs.h, { glass: hs.roof, sign: hs.sign, door: doors[i % doors.length] }); if (hs.craft) craftSign(px, hs); }) })),
     ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
   ].sort((a, b) => a.y - b.y);
   things.forEach((t) => t.draw());
