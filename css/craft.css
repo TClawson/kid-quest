@@ -285,9 +285,9 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
 
 /* ---------- the nature preserve, Oak Hollow (js/craftpreserve.js) ----------
    One canvas at the panel's size, grown by a transform (set in the code) to whole device pixels a
-   panel pixel; its box holds the grown size and the stage scrolls sideways when it is wider. */
+   panel pixel; its box holds the grown size, the stage fits round it and scrolls sideways when the screen is narrower. */
 .screen.preserve { max-width: none; position: relative; }
-.pv-stage { overflow-x: auto; overflow-y: hidden; border: 3px solid var(--px-ink); border-radius: 6px; background: var(--px-ink); }
+.pv-stage { width: fit-content; max-width: 100%; box-sizing: border-box; margin: 0 auto; overflow-x: auto; overflow-y: hidden; border: 3px solid var(--px-ink); border-radius: 6px; background: var(--px-ink); }
 .pv-box { position: relative; overflow: hidden; }
 .pv-canvas { display: block; image-rendering: pixelated; transform-origin: 0 0; cursor: pointer; }
 .pv-empty { margin: 14px 0 0; padding: 10px 12px; font: 700 1.3rem/1.25 var(--px-font); text-align: center; background: #fff3bf; border: 3px solid var(--px-ink); border-radius: 6px; }

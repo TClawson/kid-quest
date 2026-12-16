@@ -33,12 +33,12 @@ export const HOLLOW = {
   ground: [146, 180],
   walk: [16, 464],
   homes: [
-    { id: 'oak-den', x: 88, y: 162 },
+    { id: 'oak-den', x: 100, y: 162 },
     { id: 'oak-tree', x: 196, y: 154 },
     { id: 'oak-thicket', x: 314, y: 156 },
     { id: 'oak-pond', x: 420, y: 170 },
   ],
-  signs: { 'oak-den': { x: 40, y: 160 }, 'oak-tree': { x: 146, y: 156 }, 'oak-thicket': { x: 272, y: 158 }, 'oak-pond': { x: 346, y: 166 } },
+  signs: { 'oak-den': { x: 36, y: 160 }, 'oak-tree': { x: 206, y: 156 }, 'oak-thicket': { x: 272, y: 158 }, 'oak-pond': { x: 346, y: 166 } },
   perch: { x: 246, y: 128, w: 20 },
   pond: { x0: 368, x1: 462, y: 172 },
 };

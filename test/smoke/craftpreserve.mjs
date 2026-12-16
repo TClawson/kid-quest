@@ -146,7 +146,7 @@ async function wholePixels(page) {
   const tabs = ctx.pages().length;
   await toPreserve(page, 'kid_ava');
   assert.equal(await text(page, '.screen.preserve .kid-title b'), '🌿 Oak Hollow');
-  assert.equal(await wholePixels(page), 6, '3 CSS px a panel pixel on a tablet');
+  assert.equal(await wholePixels(page), 5, 'on a 1280 px tablet the whole panel shows: 2.5 CSS px a panel pixel');
   await until(page, () => window.kqPreserve().animals.length === 3 && window.kqPreserve().animals.every((a) => a.box), null, 'fox, owl and frog drawn');
   assert.equal(await page.locator('.pv-empty').count(), 0, 'not empty');
   const look = await page.evaluate(() => {

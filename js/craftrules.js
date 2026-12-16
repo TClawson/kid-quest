@@ -67,4 +67,4 @@ export const LIVE_LONG = 56;
  * How many pixels long a colored home stands in the nature preserve (craftpreserve.js), its long
  * side: bigger than an animal (LIVE_LONG), so the animal fits its doorway.
  */
-export const HOME_LONG = 72;
+export const HOME_LONG = 96;

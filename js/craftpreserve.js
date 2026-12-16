@@ -44,7 +44,7 @@ export const EMPTY_LINE = 'Color a page, then bring it to life at the camera. It
 
 // ---------- who lives here, and where ----------
 
-const WALK_DX = [0, 34, -34, 68, -68];   // a walker's lanes beside its home, in panel pixels
+const WALK_DX = [66, 102, -62, 138];      // a walker's places beside its home (clear of a HOME_LONG home), in panel pixels
 const ROAM = 60;                          // how far a walker roams either way from where it stands
 
 /**
@@ -78,7 +78,7 @@ export function castOf(kid, pages = PAGES, here = () => true, H = HOLLOW) {
       if (lane === 0) { x = H.perch.x; y = H.perch.y; } else { x = H.perch.x + (lane % 2 ? 1 : -1) * 26 * Math.ceil(lane / 2); y = g0 + 8; }   // the stump holds one: the next stand beside it
       lo = x; hi = x;
     } else if (home) {
-      x = clamp(home.x + WALK_DX[lane % WALK_DX.length], w0, w1); y = clamp(home.y + 6 + 6 * lane, g0, g1);
+      x = clamp(home.x + WALK_DX[lane % WALK_DX.length], w0, w1); y = clamp(home.y + 4 + 6 * lane, g0, g1);
       lo = Math.max(w0, x - ROAM); hi = Math.min(w1, x + ROAM);
     } else {
       x = clamp(Math.round((w0 + w1) / 2) + (lane % 2 ? 1 : -1) * 40 * Math.ceil(lane / 2), w0, w1); y = g1 - 2 - 4 * (lane % 2);
@@ -166,15 +166,16 @@ function homeOf(kid, h) {
   return art;
 }
 
-/** The page's outline at HOME_LONG, every other pixel in paper white at about 70%. */
+/** The page's outline at HOME_LONG in dashes of paper white, each with a dark pixel under and right of it so it reads on light and dark ground. */
 function ghostOf(t) {
   const m = partMasks(t, HOME_LONG); const { w, h, owner } = m;
   const data = new Uint8ClampedArray(w * h * 4); const [r, g, b] = [1, 3, 5].map((i) => parseInt(PAPER.slice(i, i + 2), 16));
   const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h && owner[y * w + x] > 0;
+  const dash = (x, y) => inside(x, y) && !((x + y) & 2) && !(inside(x - 1, y) && inside(x + 1, y) && inside(x, y - 1) && inside(x, y + 1));
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
-      if (!inside(x, y) || (x + y) % 2 || (inside(x - 1, y) && inside(x + 1, y) && inside(x, y - 1) && inside(x, y + 1))) continue;
-      const i = 4 * (y * w + x); data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 179;
+      const i = 4 * (y * w + x);
+      if (dash(x, y)) { data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 235; } else if (dash(x - 1, y - 1) || dash(x, y - 1)) { data[i] = 42; data[i + 1] = 32; data[i + 2] = 51; data[i + 3] = 120; }
     }
   }
   const f = { w, h, data }; const box = opaqueBox([{ w, h, data: data.map((v, i) => (i % 4 === 3 ? (owner[i >> 2] ? 255 : 0) : v)) }]);
@@ -268,13 +269,14 @@ function paintBack() {
   S.dirty = true;
 }
 
-/** The canvas grown to whole device pixels: 3 CSS px a panel pixel on a tablet, 2 on a phone. */
+/** The canvas grown to whole device pixels: on a tablet as big as shows the whole panel, from 2 up to 3 CSS px a panel pixel; 2 on a phone, which scrolls. */
 function layout() {
   if (!S.cv) return;
-  const dpr = win.devicePixelRatio || 1;
-  const q = Math.max(1, Math.round((win.innerWidth <= 700 ? 2 : 3) * dpr));
+  const dpr = win.devicePixelRatio || 1; const box = S.cv.parentElement;
+  const least = Math.max(1, Math.round(2 * dpr)); const most = win.innerWidth <= 700 ? least : Math.max(least, Math.round(3 * dpr));
+  const room = (box.parentElement?.parentElement?.clientWidth || win.innerWidth) - 6;   // the screen's width, inside the stage's border
+  const q = Math.max(least, Math.min(most, Math.floor((room * dpr) / HOLLOW.W)));
   S.k = q / dpr;
-  const box = S.cv.parentElement;
   box.style.width = `${Math.ceil(HOLLOW.W * S.k)}px`; box.style.height = `${Math.ceil(HOLLOW.H * S.k)}px`;
   Object.assign(S.cv.style, { width: `${HOLLOW.W}px`, height: `${HOLLOW.H}px`, transform: `scale(${S.k})` });
 }

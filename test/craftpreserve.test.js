@@ -29,12 +29,12 @@ test('the stand-in panel keeps the contract: every key, numbers in the panel', (
   assert.ok(HOME_LONG > LIVE_LONG, 'a home is bigger than its animal');
 });
 
-test('a walker stands in front of its home and roams about 60 pixels round it, inside the walk', () => {
+test('a walker stands beside its home, clear of it, and roams about 60 pixels round it, inside the walk', () => {
   const { animals } = castOf(alive('oak-fox'));
   assert.equal(animals.length, 1);
   const [fox] = animals; const den = H.homes.find((h) => h.id === 'oak-den');
   assert.deepEqual([fox.id, fox.moves, fox.spot, fox.lane, fox.travels], ['oak-fox', 'walk', 'oak-den', 0, true]);
-  assert.ok(Math.abs(fox.x - den.x) <= 10, 'by its home');
+  assert.ok(fox.x - den.x >= HOME_LONG / 2 + 8 && fox.x - den.x <= HOME_LONG, 'beside its home, not on it');
   assert.ok(fox.y > den.y && fox.y - den.y <= 10 && inGround(fox.y), 'a little in front of the plot, on the ground');
   assert.ok(fox.x + fox.room[0] >= H.walk[0] && fox.x + fox.room[1] <= H.walk[1], 'inside the walk');
   assert.ok(fox.room[1] - fox.room[0] >= 100 && fox.room[1] <= 60 && fox.room[0] >= -60, `about 60 either way (${fox.room})`);
