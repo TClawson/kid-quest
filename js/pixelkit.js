@@ -464,3 +464,54 @@ export function watchPainted(canvases, paint, { every = 2000, alive = () => true
   globalThis.addEventListener?.('focus', onFront);
   return { note, check, stop };
 }
+
+// the photos' files (blob URLs), by the <img> showing each: let go once the img leaves the page
+const photoUrls = new Map();
+function photoOf(c, img) {
+  c.toBlob?.((blob) => {
+    for (const [el, url] of photoUrls) if (!el.isConnected) { URL.revokeObjectURL(url); photoUrls.delete(el); }
+    if (!blob || !img.isConnected) return;
+    const url = URL.createObjectURL(blob);
+    const old = photoUrls.get(img);
+    photoUrls.set(img, url);
+    img.onload = () => { if (old) URL.revokeObjectURL(old); };
+    img.src = url;
+  });
+}
+
+/**
+ * Keep a big picture painted once on the screen (the village's land, a room, the garden yard)
+ * showing whatever Chrome on the phone does to it. 2026-12-16 the Craft House and then the village
+ * went blank on Esther's phone with the pixel watch already in place: the canvases most likely
+ * kept their pixels while the screen lost them. So, for each canvas:
+ *   - a photo of it (an <img class="kq-photo">, its file taken with toBlob) lies right under it:
+ *     an image is the picture Chrome always brings back by itself, so it shows when the canvas doesn't;
+ *   - it is painted again when its pixels are found wiped (watchPainted), on contextrestored, and
+ *     whenever the app comes back to the front, whatever its pixels say.
+ * items: [{ c: canvas, place: CSS for the photo's box (left, top, width, height, z-index) }].
+ * paint(): paints them all again. alive(): false once the screen is gone.
+ * Returns { snap() }: call after painting something new on them, to take the photos again.
+ */
+export function keepShown(items, paint, { alive = () => true, every = 2000 } = {}) {
+  const shots = items.filter((i) => i.c).map(({ c, place }) => {
+    const img = document.createElement('img');
+    img.className = 'kq-photo';
+    img.alt = ''; img.draggable = false; img.decoding = 'sync';
+    img.setAttribute('aria-hidden', 'true');
+    img.style.cssText = `position:absolute;${place}`;
+    c.before(img);
+    return { c, img };
+  });
+  const snap = () => { for (const s of shots) photoOf(s.c, s.img); };
+  const watch = watchPainted(() => shots.map((s) => s.c), () => { paint(); snap(); }, { alive, every });
+  const again = () => { if (!alive()) return; paint(); watch.note(); snap(); };
+  for (const s of shots) s.c.addEventListener('contextrestored', again);
+  const onFront = () => {
+    if (!alive()) document.removeEventListener('visibilitychange', onFront);
+    else if (document.visibilityState === 'visible') { paint(); watch.note(); }
+  };
+  document.addEventListener('visibilitychange', onFront);
+  watch.note();
+  snap();
+  return { snap, again };
+}

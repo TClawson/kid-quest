@@ -7,7 +7,7 @@
 
 import { MROOM, paintMusicRoom } from './musicart.js';
 import { walkRoom } from './roomwalk.js';
-import { pixelBuffer } from './pixelkit.js';
+import { pixelBuffer, keptCanvas, lostCanvas, keepShown } from './pixelkit.js';
 import { tierInfo } from './musicrules.js';
 import { keptTalk } from './village.js';
 
@@ -76,8 +76,9 @@ export function mountMusicHouses(root, handlers) {
 let roomCache = { key: '', res: null, canvas: null };
 function room(doc, data) {
   const key = `${data.tier}|${data.color}`;
-  if (roomCache.key !== key) {
-    const canvas = doc.createElement('canvas');
+  // kept in memory, and painted again if the phone dropped it (pixelkit.js keptCanvas, lostCanvas)
+  if (roomCache.key !== key || [roomCache.canvas, ...roomCache.res.pieces.map((p) => p.canvas)].some(lostCanvas)) {
+    const canvas = keptCanvas();
     roomCache = { key, canvas, res: paintMusicRoom(canvas, data.tier, { color: data.color }) };
   }
   return roomCache;
@@ -91,7 +92,13 @@ function mount(section, handlers) {
   const buddyEl = section.querySelector('.v-buddy');
   const dialog = section.querySelector('.v-dialog');
   const { canvas, res } = room(doc, data);
-  section.querySelector('.house-room').getContext('2d').drawImage(canvas, 0, 0);
+  const roomEl = section.querySelector('.house-room');
+  const roomCtx = roomEl.getContext('2d', { willReadFrequently: true }); // kept in memory, not on the GPU
+  roomCtx.drawImage(canvas, 0, 0);
+  // the room stays on the screen (pixelkit.js keepShown, as in the village)
+  keepShown([{ c: roomEl, place: `left:0;top:0;width:${R.W}px;height:${R.H}px;z-index:0` }], () => {
+    roomCtx.clearRect(0, 0, R.W, R.H); roomCtx.drawImage(room(doc, data).canvas, 0, 0);
+  }, { alive: () => section.isConnected });
 
   // the stations' tappable boxes and the pieces standing on the floor
   for (const el of section.querySelectorAll('.m-station')) {

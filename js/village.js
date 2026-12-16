@@ -19,7 +19,7 @@ import { villageLayout, BEYOND } from './villagemaps.js';
 import { MAP_THEMES } from './maparts.js';
 import { startMapLife } from './maplife.js';
 import { startAmbient } from './ambient.js';
-import { liveSmoke, lostCanvas, keptCanvas, watchPainted } from './pixelkit.js';
+import { liveSmoke, lostCanvas, keptCanvas, keepShown } from './pixelkit.js';
 import { mountBloom, bloomHint } from './villagebloom.js';
 import { OAK, startOak } from './oakart.js';
 import { WRECK, startWreck } from './wreckart.js';
@@ -1014,32 +1014,9 @@ function mount(section, handlers) {
     paintFolk();
     bloomPaint?.();
   };
-  for (const c of [canvas, fringe, ...section.querySelectorAll('.villager .v-sprite')]) c.addEventListener('contextrestored', () => { repaint(); landWatch?.note(); photograph(); });
-  let landWatch = null; // started once everything is on the land (below, after the flowers)
-  // ...and under each, a photo of it (an <img>). 2026-12-16 the land went blank again on Esther's
-  // phone with all of the above in place: the canvas kept its pixels but the screen stopped
-  // showing them, which no look at the pixels can see. An image is the one picture Chrome always
-  // brings back by itself (it keeps the file and decodes it again), so the land shows from the
-  // photo whenever the canvas over it does not.
-  const photos = [[canvas, `left:0;top:0;width:${W}px;height:${H}px`], [fringe, fringe.style.cssText]].map(([c, place]) => {
-    const img = document.createElement('img');
-    img.className = 'v-land-photo';
-    img.alt = ''; img.setAttribute('aria-hidden', 'true'); img.decoding = 'sync';
-    img.style.cssText = `position:absolute;${place}`;
-    c.before(img);
-    return { c, img, url: '' };
-  });
-  const photograph = () => {
-    for (const p of photos) {
-      p.c.toBlob?.((blob) => {
-        if (!blob || !section.isConnected) return;
-        const old = p.url;
-        p.url = URL.createObjectURL(blob);
-        p.img.onload = () => { if (old) URL.revokeObjectURL(old); };
-        p.img.src = p.url;
-      });
-    }
-  };
+  // the villagers' sprites are small (never on the GPU), but Chrome can still say it wiped them
+  for (const c of section.querySelectorAll('.villager .v-sprite')) c.addEventListener('contextrestored', repaint);
+
   // under the sea and on the moon, everyone wears a fishbowl to breathe (over any hat)
   if (BOWL_THEMES.includes(L.id)) {
     const urls = new Map();
@@ -1767,14 +1744,9 @@ function mount(section, handlers) {
   startAmbient({ L, land: dressed.land, beyond: dressed.beyond, night: dressed.night, smoke: landCache.smoke, areas: data.areas, season: se, after: fringe, view: () => ({ top: cam.y, bottom: cam.y + vh / S }) });
   // the family's trees and flowers, and the critters they bring
   bloomPaint = mountBloom(section, L, data, canvas, se, { host: view, toMap: (e) => { const r = world.getBoundingClientRect(); return { x: (e.clientX - r.left) / S, y: (e.clientY - r.top) / S }; } });
-  // the land is looked at every few seconds and when the app comes back: blank, it is painted again
-  landWatch = watchPainted(() => [canvas, fringe], () => { repaint(); photograph(); }, { alive: () => section.isConnected });
-  landWatch.note();
-  photograph();
-  // coming back to the front, the land is painted again whatever its pixels say: a fresh paint
-  // makes Chrome put it on the screen afresh (the look above can't tell a canvas the screen lost)
-  const onFront = () => { if (!section.isConnected) document.removeEventListener('visibilitychange', onFront); else if (document.visibilityState === 'visible') repaint(); };
-  document.addEventListener('visibilitychange', onFront);
+  // the land and its top strip stay on the screen (pixelkit.js keepShown): a photo of each lies
+  // under it, and they are painted again when wiped and whenever the app comes back to the front
+  keepShown([{ c: canvas, place: `left:0;top:0;width:${W}px;height:${H}px` }, { c: fringe, place: fringe.style.cssText }], repaint, { alive: () => section.isConnected });
   // the season's weather, above everything in the world
   mountWeather(world, { season: se, mapId: L.id, W, H, z: 9500 });
   // what the landmark's show leaves behind (linger.js): on while the kid stays outside today

@@ -76,7 +76,7 @@ try {
       const out = [];
       for (const c of [sec.querySelector('.village-land'), sec.querySelector('.v-fringe')]) {
         const img = c.previousElementSibling;
-        if (!img?.matches('img.v-land-photo')) { out.push('no photo'); continue; }
+        if (!img?.matches('img.kq-photo')) { out.push('no photo'); continue; }
         if (!img.complete || !img.naturalWidth) await new Promise((r) => { img.onload = r; img.onerror = r; });
         const t = document.createElement('canvas'); t.width = c.width; t.height = c.height;
         const g = t.getContext('2d'); g.drawImage(img, 0, 0);

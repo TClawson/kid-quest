@@ -8,6 +8,7 @@
 
 import { ROOM, TURNTABLE, DRESSER, GALLERY, paintRoom, xtreeAt } from './houseart.js';
 import { tankSpec } from './tankart.js';
+import { keptCanvas, lostCanvas, keepShown } from './pixelkit.js';
 import { makeGrid, findPath, hudBands, camAxis, roomScale, keptTalk } from './village.js';
 import { furnitureById } from './furniture.js';
 import { fishSpecies } from './fishbook.js';
@@ -234,8 +235,9 @@ export function mountHouses(root, handlers) {
 let roomCache = { key: '', canvas: null, res: null };
 function room(doc, data) {
   const key = JSON.stringify([data.layout, data.chores && Object.fromEntries(Object.entries(data.chores).map(([k, v]) => [k, v ? v.st : null])), data.mess, data.shelf, data.gear, data.color, data.dig, data.xmas, data.frame]);
-  if (roomCache.key !== key) {
-    const canvas = doc.createElement('canvas');
+  // kept in memory, and painted again if the phone dropped it (pixelkit.js keptCanvas, lostCanvas)
+  if (roomCache.key !== key || [roomCache.canvas, ...roomCache.res.pieces.map((p) => p.canvas)].some(lostCanvas)) {
+    const canvas = keptCanvas();
     const done = (k) => !data.chores?.[k] || data.chores[k].st === 'done' || data.chores[k].st === 'pending';
     const layout = Object.fromEntries(Object.entries(data.layout).map(([k, id]) => [k, id ? furnitureById(id) : null]));
     const res = paintRoom(canvas, { layout, made: done('bed'), teeth: done('teeth'), dresser: done('dresser'), books: done('books'), mess: data.mess, shelf: data.shelf, gear: data.gear, color: data.color, dig: data.dig, xmas: data.xmas, frame: data.frame || undefined });
@@ -254,7 +256,14 @@ function mount(section, handlers) {
   const dialog = section.querySelector('.v-dialog');
   const targetEl = section.querySelector('.v-target');
   const { canvas, res } = room(section.ownerDocument, data);
-  section.querySelector('.house-room').getContext('2d').drawImage(canvas, 0, 0);
+  const roomEl = section.querySelector('.house-room');
+  const roomCtx = roomEl.getContext('2d', { willReadFrequently: true }); // kept in memory, not on the GPU
+  roomCtx.drawImage(canvas, 0, 0);
+  // the room stays on the screen (pixelkit.js keepShown): a photo of it under it, painted again
+  // when the phone wipes it and whenever the app comes back to the front
+  keepShown([{ c: roomEl, place: `left:0;top:0;width:${R.W}px;height:${R.H}px` }], () => {
+    roomCtx.clearRect(0, 0, R.W, R.H); roomCtx.drawImage(room(section.ownerDocument, data).canvas, 0, 0);
+  }, { alive: () => section.isConnected });
   // the pieces standing out on the floor, sorted with the buddy by where their feet are
   for (const p of res.pieces) {
     const c = section.ownerDocument.createElement('canvas');

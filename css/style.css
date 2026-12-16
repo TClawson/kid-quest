@@ -760,3 +760,6 @@ span.bs-song { font-size: 0.9rem; color: var(--muted); padding: 0 4px 0 0; }
 .idle-buddy canvas.live-buddy { width: 30vmin; height: 30vmin; image-rendering: pixelated; opacity: 0.8; transition: opacity 3s ease; }
 .idle-veil[data-count="3"] .idle-buddy canvas.live-buddy, .idle-veil[data-count="4"] .idle-buddy canvas.live-buddy { width: 20vmin; height: 20vmin; }
 .idle-veil[data-phase="drowsy"] .idle-buddy canvas.live-buddy, .idle-veil[data-phase="waking"] .idle-buddy canvas.live-buddy { opacity: 1; }
+
+/* a photo of a big picture painted once, lying under its canvas (pixelkit.js keepShown) */
+.kq-photo { pointer-events: none; user-select: none; max-width: none; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
