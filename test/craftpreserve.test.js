@@ -1,10 +1,14 @@
 // The nature preserve behind the Craft House (js/craftpreserve.js): who lives in Oak Hollow and
 // where each stands (castOf), the homes (colored, a ghost, or nothing yet), bedtime (owls stay
-// up), the brains' seeds, and the panel's contract (js/preserveart.js HOLLOW). Pure, no DOM.
+// up), the brains' seeds, the panel's contract (js/preserveart.js HOLLOW) and its night tint,
+// the "who lives here" strip and hint line (js/preservestrip.js) and the visitor of the day
+// (js/preservevisitor.js). Pure, no DOM.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { castOf, bedtime, sleeps, brainSeed, EMPTY_LINE } from '../js/craftpreserve.js';
-import { HOLLOW, paintHollow } from '../js/preserveart.js';
+import { HOLLOW, paintHollow, hollowPixels, nightTint, NIGHT_BLUE } from '../js/preserveart.js';
+import { stripOf, hintOf, HINTS, tileLine } from '../js/preservestrip.js';
+import { visitorOf, butterflyAt, AWAY } from '../js/preservevisitor.js';
 import { PAGES } from '../js/craftpages.js';
 import { HOME_LONG, LIVE_LONG } from '../js/craftrules.js';
 
@@ -24,7 +28,7 @@ test('the stand-in panel keeps the contract: every key, numbers in the panel', (
   for (const h of H.homes) { assert.ok(Number.isFinite(h.x) && Number.isFinite(h.y), h.id); assert.ok(H.signs[h.id], `${h.id} has a sign`); }
   for (const s of Object.values(H.signs)) assert.ok(Number.isFinite(s.x) && Number.isFinite(s.y));
   for (const k of ['x', 'y', 'w']) assert.ok(Number.isFinite(H.perch[k]), `perch.${k}`);
-  for (const k of ['x0', 'x1', 'y']) assert.ok(Number.isFinite(H.pond[k]), `pond.${k}`);
+  for (const k of ['x0', 'x1', 'y', 'feet']) assert.ok(Number.isFinite(H.pond[k]), `pond.${k}`);
   assert.equal(typeof paintHollow, 'function');
   assert.ok(HOME_LONG > LIVE_LONG, 'a home is bigger than its animal');
 });
@@ -40,10 +44,12 @@ test('a walker stands beside its home, clear of it, and roams about 60 pixels ro
   assert.ok(fox.room[1] - fox.room[0] >= 100 && fox.room[1] <= 60 && fox.room[0] >= -60, `about 60 either way (${fox.room})`);
 });
 
-test('a hopper sits at the pond\'s near edge and roams along it; a percher stands on the stump', () => {
+test('a hopper sits on the pond\'s near bank and roams along it; a percher stands on the stump', () => {
   const { animals } = castOf(alive('oak-frog', 'oak-owl'));
   const frog = animals.find((a) => a.id === 'oak-frog'); const owl = animals.find((a) => a.id === 'oak-owl');
-  assert.deepEqual([frog.moves, frog.spot, frog.y, frog.travels], ['hop', 'pond', H.pond.y, true]);
+  assert.deepEqual([frog.moves, frog.spot, frog.y, frog.travels], ['hop', 'pond', H.pond.feet, true]);
+  assert.ok(frog.y >= H.pond.y + 3 && frog.y <= H.pond.y + 6, `on the mud a few rows in front of the water (${frog.y})`);
+  assert.ok(inGround(frog.y) && frog.y < H.H, 'inside the walk and the panel');
   assert.ok(frog.x >= H.pond.x0 && frog.x <= H.pond.x1);
   assert.deepEqual([frog.x + frog.room[0], frog.x + frog.room[1]], [H.pond.x0, H.pond.x1]);
   assert.deepEqual([owl.moves, owl.spot, owl.x, owl.y, owl.travels], ['perch', 'perch', H.perch.x, H.perch.y, false]);
@@ -111,4 +117,61 @@ test('a brain\'s seed: the same for the same kid, page and salt; another visit, 
   assert.notEqual(brainSeed('kid_ava', 'oak-fox', 5), brainSeed('kid_ava', 'oak-fox', 6));
   assert.notEqual(brainSeed('kid_ava', 'oak-fox', 5), brainSeed('kid_ben', 'oak-fox', 5));
   assert.ok(brainSeed('kid_ava', 'oak-owl') >= 1);
+});
+
+test('the stump is wide enough to stand on: its top about 30 pixels, the owl in its middle', () => {
+  assert.ok(H.perch.w >= 28 && H.perch.w <= 32, `perch.w ${H.perch.w}`);
+  const [owl] = castOf(alive('oak-owl')).animals;
+  assert.deepEqual([owl.x, owl.y], [H.perch.x, H.perch.y]);
+  const px = hollowPixels(false).back; let wood = 0;   // the stump's top: wood and bark (red over green), a little moss at its rim
+  for (let x = H.perch.x - H.perch.w / 2; x < H.perch.x + H.perch.w / 2; x += 1) { const i = 4 * (H.perch.y * H.W + x); if (px[i] > px[i + 1]) wood += 1; }
+  assert.ok(wood >= H.perch.w * 0.7, `the perch's width is stump (${wood} of ${H.perch.w})`);
+});
+
+test('who lives here: one tile a page in page-number order, the alive count and line', () => {
+  const s = stripOf(alive('oak-fox', 'oak-owl', 'oak-frog'));
+  assert.deepEqual(s.tiles.map((t) => t.id), ['oak-den', 'oak-fox', 'oak-owl', 'oak-frog']);
+  assert.deepEqual(s.tiles.map((t) => t.alive), [false, true, true, true]);
+  assert.equal(s.alive, 3); assert.equal(s.line, '3 of 4 alive in Oak Hollow');
+  const away = stripOf(alive('oak-fox', 'oak-owl'), PAGES, (id) => id !== 'oak-owl');
+  assert.equal(away.line, '1 of 4 alive in Oak Hollow', 'alive on another tablet is not alive here');
+  assert.deepEqual(away.tiles.find((t) => t.id === 'oak-owl'), { id: 'oak-owl', kind: 'animal', alive: false, away: true });
+  assert.equal(stripOf({ id: 'kid_ben', name: 'Ben' }).line, '0 of 4 alive in Oak Hollow');
+  assert.equal(tileLine('oak-owl', false), 'Color the owl page, then bring it to life at the camera.');
+  assert.equal(tileLine('oak-den', false), 'Color the den page, then bring it to life at the camera.');
+  assert.match(tileLine('oak-owl', true), /another tablet/);
+});
+
+test('the hint line is picked by the state', () => {
+  assert.equal(hintOf({}), HINTS.den, 'nobody, no den: color the den');
+  assert.equal(hintOf({ den: true }), '', 'nobody but the den: only the empty line');
+  assert.equal(hintOf({ animals: 2, perch: 1 }), HINTS.owl, 'by day with the owl: come back after dark');
+  assert.equal(hintOf({ animals: 2, perch: 1, night: true }), HINTS.tap, 'after dark: tap');
+  assert.equal(hintOf({ animals: 1 }), HINTS.tap, 'by day, no owl: tap');
+  assert.equal(hintOf({ animals: 3, perch: 1, bed: true, night: true }), HINTS.bed, 'bedtime');
+  assert.equal(hintOf({ animals: 1, perch: 1, bed: true, night: true }), HINTS.tap, 'only the owl, awake at bedtime');
+  assert.equal(HINTS.bed, 'Shh, they are sleeping. Tap softly to see a card.');
+});
+
+test('the visitor of the day: the same for a kid all day, another the next day', () => {
+  const a = visitorOf('kid_ava', '2026-12-16');
+  assert.deepEqual(visitorOf('kid_ava', '2026-12-16'), a);
+  assert.notDeepEqual(visitorOf('kid_ava', '2026-12-17'), a);
+  assert.notDeepEqual(visitorOf('kid_ben', '2026-12-16'), a);
+  const days = Array.from({ length: 20 }, (_, i) => visitorOf('kid_ava', `2026-12-${String(i + 1).padStart(2, '0')}`));
+  assert.ok(new Set(days.map((v) => v.wing[0])).size >= 3 && new Set(days.map((v) => v.rest.join())).size >= 3, 'its colors and resting place change from day to day');
+  for (const v of days) {
+    assert.ok(H.homes.some((h) => h.id === v.plot));
+    const [x, y] = butterflyAt(v, 12.3);
+    assert.ok(x >= 0 && x < H.W && y > 0 && y < H.ground[0], 'it flutters over the meadow, in the panel');
+  }
+  const shoo = { at: 10, from: [200, 120] };
+  assert.equal(butterflyAt(a, 10 + AWAY - 1, shoo), null, 'shooed: away for a while');
+  assert.deepEqual(butterflyAt(a, 10 + AWAY + 4, shoo), butterflyAt(a, 10 + AWAY + 4), 'then back');
+});
+
+test('at night a pixel leans toward the night\'s blue, alpha kept', () => {
+  const d = nightTint(new Uint8ClampedArray([255, 255, 255, 255, 9, 9, 9, 0]), 0.18);
+  assert.deepEqual([...d.slice(0, 4)], [255, 255, 255].map((v, i) => Math.round(v + (NIGHT_BLUE[i] - v) * 0.18)).concat(255));
+  assert.deepEqual([...d.slice(4)], [9, 9, 9, 0], 'a clear pixel stays as it is');
 });

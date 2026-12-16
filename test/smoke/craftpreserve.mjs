@@ -4,9 +4,13 @@
 // opens, one canvas drawn at whole device pixels and not blank, her fox in it and moving (two
 // frames differ in the fox's box). A tap on the fox opens its portrait card with the page's fact,
 // its name sign, the snack and "Alive since today"; ✕ closes it, and so does a tap outside it.
-// Back returns to the Craft House. Ben has nothing alive: his preserve shows the den's ghost and
-// the line under it. On a phone the stage scrolls sideways and the fox's card still opens.
-// Saves screenshots at 1280 x 800 and 412 x 915 (device scale 2) to the folder given.
+// Under the panel the strip shows "4 of 4 alive in Oak Hollow"; a tap on the fox's tile opens its
+// card too, and a tap on a sign post with no home shows a bubble over it. Back returns to the
+// Craft House. Ben has nothing alive: his preserve shows the den's ghost, the line under it and
+// "0 of 4"; a tap on the owl's tile says to color the owl page. At bedtime (5:30 AM in Denver,
+// the night panel) the fox sleeps, and a tap on it stirs it and still opens its card. On a phone
+// the stage scrolls sideways, starting with the fox in view and a fade at an edge, and the fox's
+// card still opens. Saves screenshots at 1280 x 800 and 412 x 915 (device scale 2) to the folder given.
 // Run: node test/smoke/craftpreserve.mjs [outDir]
 // (needs `ln -s /opt/node-tools/node_modules node_modules` when node_modules is missing)
 import { chromium } from 'playwright';
@@ -88,24 +92,24 @@ const pixels = (page, box) => page.evaluate((b) => [...document.querySelector('.
 /** Where a panel pixel is on the screen (CSS px). */
 const onScreen = (page, x, y) => page.evaluate(([u, v, W, H]) => { const r = document.querySelector('.pv-canvas').getBoundingClientRect(); return [r.left + ((u + 0.5) * r.width) / W, r.top + ((v + 0.5) * r.height) / H]; }, [x, y, HOLLOW.W, HOLLOW.H]);
 
-async function open(viewport) {
+async function open(viewport, { time = at(day, '16:00'), night = 'day' } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|ERR_|net::/.test(m.text())) errors.push(m.text()); });
-  await page.clock.install({ time: at(day, '16:00') });
+  await page.clock.install({ time });
   await page.goto(site.url);
-  await page.evaluate(async ([s, d, art]) => {
+  await page.evaluate(async ([s, d, art, sky]) => {
     localStorage.setItem('kidquest.v1', JSON.stringify(s));
     localStorage.setItem('kidquest.house', JSON.stringify({ kid_ava: { day: d, inside: false, place: 'out' }, kid_ben: { day: d, inside: false, place: 'out' } }));
-    localStorage.setItem('kidquest.night', 'day');
+    localStorage.setItem('kidquest.night', sky);
     await new Promise((done, fail) => {
       const req = indexedDB.open('kidquest-craft', 1);
       req.onupgradeneeded = () => req.result.createObjectStore('art');
       req.onsuccess = () => { const db = req.result; const tx = db.transaction('art', 'readwrite'); for (const [k, row] of art) tx.objectStore('art').put(row, k); tx.oncomplete = () => { db.close(); done(); }; tx.onerror = () => fail(tx.error); };
       req.onerror = () => fail(req.error);
     });
-  }, [family(), day, ART]);
+  }, [family(), day, ART, night]);
   await page.reload();
   return { ctx, page };
 }
@@ -163,7 +167,24 @@ async function wholePixels(page) {
   for (let i = 0; i < 12 && !moved; i += 1) { await page.clock.runFor(250); moved = (await pixels(page, wide)) !== before; }
   assert.ok(moved, 'the fox moves');
   await page.clock.runFor(400);
+  assert.equal(await text(page, '.pv-count'), '4 of 4 alive in Oak Hollow');
+  assert.equal(await page.locator('.pv-tile.on canvas').count(), 4, 'a living picture on each tile');
+  assert.equal(await text(page, '.pv-hint'), 'Come back after dark: someone stays awake.');
+  // a tap on a sign post with no home yet: a bubble over it for about 2 seconds
+  const post = HOLLOW.signs['oak-thicket'];
+  const [sx, sy] = await onScreen(page, post.x, post.y - 10);
+  await page.mouse.click(sx, sy);
+  assert.equal(await text(page, '.pv-bubble'), 'A home will grow here.');
+  const bub = await page.locator('.pv-bubble').boundingBox();
+  assert.ok(bub.y + bub.height <= sy && Math.abs(bub.x + bub.width / 2 - sx) < bub.width, 'over the sign');
+  await page.clock.runFor(400);
   await shot(page, 'preserve-tablet');
+  await page.clock.runFor(2000);
+  assert.equal(await page.locator('.pv-bubble').count(), 0, 'the bubble goes');
+  // a tap on the fox's tile opens its card
+  await tap(page, '.pv-tile[data-pv-tile="oak-fox"]');
+  assert.equal((await pv(page)).card, 'oak-fox');
+  await page.click('.pv-card [data-pv="close"]');
   // a tap on the fox: it reacts, then its card
   await tapFox(page);
   assert.equal((await pv(page)).card, 'oak-fox');
@@ -199,7 +220,34 @@ async function wholePixels(page) {
     return n;
   }, [HOLLOW.homes[0].x, HOLLOW.homes[0].y]);
   assert.ok(ghost > 40, `the den's ghost (${ghost} light pixels)`);
+  assert.equal(await text(page, '.pv-count'), '0 of 4 alive in Oak Hollow');
+  assert.equal(await text(page, '.pv-hint'), 'Color the den page and it will stand here.');
+  await tap(page, '.pv-tile[data-pv-tile="oak-owl"]');
+  assert.equal(await text(page, '.pv-hint'), 'Color the owl page, then bring it to life at the camera.');
   await shot(page, 'empty-tablet');
+  await ctx.close();
+}
+
+// ---------- bedtime, under the night panel ----------
+{
+  const { ctx, page } = await open(TABLET, { time: new Date(`${day}T05:30:00-07:00`), night: 'night' });
+  await toPreserve(page, 'kid_ava');
+  await until(page, () => window.kqPreserve().animals.length === 3 && window.kqPreserve().animals.every((a) => a.box), null, 'fox, owl and frog drawn');
+  await until(page, () => window.kqPreserve().animals.find((a) => a.id === 'oak-fox').act === 'sleep', null, 'the fox is asleep');
+  const s = await pv(page);
+  assert.equal(s.night, true);
+  assert.equal(s.animals.find((a) => a.id === 'oak-owl').asleep, false, 'the owl is awake');
+  assert.equal(await text(page, '.pv-hint'), 'Shh, they are sleeping. Tap softly to see a card.');
+  await page.clock.runFor(1500);
+  await shot(page, 'preserve-night-tablet');
+  // a tap on the sleeping fox: it stirs, and its card opens
+  const b = (await foxOf(page)).box;
+  const [x, y] = await onScreen(page, b[0] + b[2] / 2, b[1] + b[3] / 2);
+  await page.mouse.click(x, y);
+  let stirred = false;
+  for (let t = 0; t < 1200 && !stirred; t += 50) { await page.clock.runFor(50); const fox = await foxOf(page); stirred = fox.act !== 'sleep'; }
+  assert.ok(stirred, 'the sleeping fox stirs');
+  await until(page, () => Boolean(document.querySelector('.pv-veil .pv-card .pv-portrait canvas')), null, 'the sleeping fox\'s card opens');
   await ctx.close();
 }
 
@@ -211,6 +259,11 @@ async function wholePixels(page) {
   const side = await page.evaluate(() => { const s = document.querySelector('#craft-preserve'); return [s.scrollWidth, s.clientWidth]; });
   assert.ok(side[0] > side[1], 'the stage scrolls sideways');
   await until(page, () => Boolean(window.kqPreserve().animals.find((a) => a.id === 'oak-fox')?.box), null, 'the fox is drawn');
+  const view = await page.evaluate(() => { const s = document.querySelector('#craft-preserve'); const r = s.getBoundingClientRect(); return { left: r.left, right: r.right, scroll: s.scrollLeft, fade: [...s.parentElement.classList].filter((c) => c.startsWith('fade-')) }; });
+  const [fx] = await onScreen(page, (await foxOf(page)).x, 0);
+  assert.ok(view.scroll > 0, 'it starts scrolled');
+  assert.ok(fx > view.left + (view.right - view.left) * 0.25 && fx < view.right - (view.right - view.left) * 0.25, `the fox in the middle (${fx} in ${view.left}..${view.right})`);
+  assert.ok(view.fade.length >= 1, `a fade at an edge with more scene (${view.fade})`);
   await page.clock.runFor(400);
   await shot(page, 'preserve-phone');
   await tapFox(page);

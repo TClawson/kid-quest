@@ -25,8 +25,9 @@ const MB = 114; // the meadow's back edge: the tree line stands on it
  *  ground: the feet rows animals may stand on, back to front. walk: the x range they roam.
  *  homes: each plot's middle (x) and the feet row a home picture's bottom stands on (y).
  *  signs: each plot's sign post foot. perch: the stump's flat top (x middle, y the feet row, w
- *  the usable width). pond: the water's near edge, a hopper's feet row from x0 to x1 (the water
- *  itself fills about x0 - 12 .. x1 + 16, rows 146 .. y - 1: walkers keep in front of it there).
+ *  the usable width). pond: the water's near edge y from x0 to x1 (the water itself fills about
+ *  x0 - 12 .. x1 + 16, rows 146 .. y - 1: walkers keep in front of it there), and feet, a
+ *  hopper's feet row on the mud strip in front of the water.
  */
 export const HOLLOW = {
   W, H,
@@ -38,9 +39,9 @@ export const HOLLOW = {
     { id: 'oak-thicket', x: 314, y: 156 },
     { id: 'oak-pond', x: 420, y: 170 },
   ],
-  signs: { 'oak-den': { x: 36, y: 160 }, 'oak-tree': { x: 206, y: 156 }, 'oak-thicket': { x: 272, y: 158 }, 'oak-pond': { x: 346, y: 166 } },
-  perch: { x: 246, y: 128, w: 20 },
-  pond: { x0: 368, x1: 462, y: 172 },
+  signs: { 'oak-den': { x: 36, y: 160 }, 'oak-tree': { x: 206, y: 156 }, 'oak-thicket': { x: 284, y: 158 }, 'oak-pond': { x: 346, y: 166 } },
+  perch: { x: 246, y: 128, w: 30 },
+  pond: { x0: 368, x1: 462, y: 172, feet: 176 },
 };
 
 // ---------- palettes: day and night, the same keys ----------
@@ -98,6 +99,18 @@ function shadowEll(px, P, cx, cy, rx, ry, a = 0.18) {
     if (d <= 1) px(x, y, shade(P, d < 0.45 ? a : a * 0.55));
   }
 }
+/** A soft oval contact shadow, as the painted things have: put(x, y, css) for each pixel, in the day's or night's shade. */
+export const groundShadow = (put, night, cx, cy, rx, ry, a = 0.22) => shadowEll(put, night ? NIGHT : DAY, cx, cy, rx, ry, a);
+
+/** The night's deep blue that animals and homes lean toward at night. */
+export const NIGHT_BLUE = [19, 26, 58];
+/** RGBA pixels moved `amount` of the way toward NIGHT_BLUE, as a new array (alpha kept). */
+export function nightTint(data, amount = 0.18) {
+  const out = new Uint8ClampedArray(data);
+  for (let i = 0; i < out.length; i += 4) if (out[i + 3]) for (let c = 0; c < 3; c += 1) out[i + c] += (NIGHT_BLUE[c] - out[i + c]) * amount;
+  return out;
+}
+
 /** Shades a Buf's silhouette (all of one tag) from its ramp R: lit where the top or left is open, dark at the bottom and right. */
 function rimLight(b, R, lit = 4, mid = 3, dk = 1, tex = null) {
   b.map((c, t, x, y) => {
@@ -191,10 +204,14 @@ const bankTop = (x) => {
   return H;
 };
 const FOOT = 149;
+// right behind the den's plot (a home HOME_LONG = 96 wide on it) the bank is calm: lighter, softer earth, no roots
+const DEN = HOLLOW.homes[0];
+const calm = (x) => clamp((50 - Math.abs(x + 0.5 - DEN.x)) / 10, 0, 1);
 const quad = (a, b, c, t) => (1 - t) ** 2 * a + 2 * (1 - t) * t * b + t * t * c;
 function rootCurve(b, [p0, p1, p2], w0, w1) {
   for (let i = 0; i <= 80; i += 1) {
     const t = i / 80; const x = quad(p0[0], p1[0], p2[0], t); const y = quad(p0[1], p1[1], p2[1], t); const r = w0 + (w1 - w0) * t;
+    if (calm(x) > 0.2) continue;
     for (let yy = Math.floor(y - r); yy <= y + r; yy += 1) for (let xx = Math.floor(x - r); xx <= x + r; xx += 1) if (inEll(xx, yy, x, y, r, r * 0.8)) b.set(xx, yy, '?', 'root');
   }
 }
@@ -206,9 +223,10 @@ function bank(px, P) {
       if (d < 0) continue;
       if (d < cap) { px(x, y, d < 1 ? P.g[6] : d < 2 ? P.g[5] : pick(P.g, 4.4 - d * 0.3, x, y)); continue; }
       if (d < cap + 1) { px(x, y, P.earth[1]); continue; }
-      const n = vnoise(x / 3, y, 3, 34); const low = clamp((y - (FOOT - 14)) / 14, 0, 1);
-      px(x, y, pick(P.earth, 3.2 + (n - 0.5) * 2 - low * 1.6 - (d < cap + 3 ? 0.8 : 0), x, y));
-      if (h2(x, y, 35) < 0.003) { px(x, y, P.earth[5]); px(x + 1, y, P.earth[4]); px(x, y + 1, P.earth[1], 2, 1); }
+      const n = vnoise(x / 3, y, 3, 34); const low = clamp((y - (FOOT - 14)) / 14, 0, 1); const c = calm(x);
+      const v = 3.2 + (n - 0.5) * 2 - low * 1.6 - (d < cap + 3 ? 0.8 : 0);
+      px(x, y, pick(P.earth, v * (1 - c) + (4 + (n - 0.5) * 0.6 - low * 0.6 - (d < cap + 3 ? 0.4 : 0)) * c, x, y));
+      if (!c && h2(x, y, 35) < 0.003) { px(x, y, P.earth[5]); px(x + 1, y, P.earth[4]); px(x, y + 1, P.earth[1], 2, 1); }
     }
   }
   // the old oak's roots: over the bank's top, down its face and into the ground
@@ -223,7 +241,7 @@ function bank(px, P) {
   b.outline(edges(P, P.bark));
   b.blit(px, 0, Y0);
   // ferns and a few flowers at the bank's foot
-  for (const [x, h] of [[24, 9], [146, 7], [166, 6]]) fern(px, P, x, FOOT + 1, h);
+  for (const [x, h] of [[24, 9], [154, 7], [168, 6]]) fern(px, P, x, FOOT + 1, h);
   for (const [x, y, c] of [[42, 150, 0], [48, 151, 0], [130, 151, 2], [136, 150, 0]]) { px(x, y, P.fl[c]); px(x, y + 1, P.g[2]); }
 }
 function fern(px, P, x, y, h) {
@@ -273,18 +291,18 @@ function oakPlot(px, P) {
 }
 
 function stump(px, P) {
-  const { x: X, y: Y } = HOLLOW.perch; const cx = 14; const tz = 3;
-  shadowEll(px, P, X + 3, Y + 23, 20, 3.2, 0.22);
-  const b = new Buf(29, 26, 4);
-  const hw = (y) => 11.5 + Math.max(0, y - 15) ** 2 * 0.11 + Math.sin(y / 2.3) * 0.3;
-  b.fill(-4, 0, 37, 24, (x, y) => {
-    if (inEll(x, y, cx, tz, 12.5, 2.8)) return 'top';
+  const { x: X, y: Y } = HOLLOW.perch; const cx = 22; const tz = 3; const rx = 20.5; const ry = 3.3;
+  shadowEll(px, P, X + 3, Y + 23, 28, 3.4, 0.22);
+  const b = new Buf(45, 26, 4);
+  const hw = (y) => 19.5 + Math.max(0, y - 15) ** 2 * 0.08 + Math.sin(y / 2.3) * 0.3;
+  b.fill(-4, 0, 53, 24, (x, y) => {
+    if (inEll(x, y, cx, tz, rx, ry)) return 'top';
     if (y >= tz && y <= 22 && Math.abs(x + 0.5 - cx) <= hw(y) && !(y === 22 && Math.abs(x + 0.5 - cx) > hw(y) - 3)) return 'side';
     return null;
   }, 'stump');
   b.map((c, t, x, y) => {
     if (c === 'top') {
-      const r = Math.hypot((x + 0.5 - cx) / 12.5, (y + 0.5 - tz) / 2.8);
+      const r = Math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - tz) / ry);
       if (r > 0.86) return x < cx && vnoise(x, y, 3, 51) > 0.35 ? P.moss[3] : P.bark[3];
       return r < 0.12 ? P.wood[2] : Math.floor(r * 5) % 2 ? P.wood[3] : P.wood[4];
     }
@@ -297,7 +315,7 @@ function stump(px, P) {
     return col;
   });
   // a shelf fungus on the shaded side
-  for (const [x, y, w] of [[21, 11, 4], [22, 12, 3]]) for (let i = 0; i < w; i += 1) b.set(x + i, y, y === 11 ? P.wood[4] : P.wood[2]);
+  for (const [x, y, w] of [[33, 11, 5], [34, 12, 4]]) for (let i = 0; i < w; i += 1) b.set(x + i, y, y === 11 ? P.wood[4] : P.wood[2]);
   b.outline(edges(P, P.bark));
   b.blit(px, X - cx, Y - tz);
 }

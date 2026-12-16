@@ -105,6 +105,7 @@ export function stripLayout(L, room, o = {}) {
  * to draw (livePuppet; so a look can change while it plays: the same page at the same size).
  * o: { span, most, maxH (the strip's most CSS height), min, room (the CSS width to fill: the
  *   box's), mid, stay (as stripLayout), seed (for its brain), poke (false: a tap does not poke it),
+ *   back(cx, cols, rows, ground): paints the backdrop (in sprite pixels) in place of the sky and grass,
  *   intro: { sheet: { w, h, data } the flattened page, q pixels across for each sprite pixel,
  *     at: [x, y] where the sprite's top-left pixel is on it, in sprite pixels }: play the reveal
  *     first (a tap on the strip skips it),
@@ -127,10 +128,13 @@ export function playStrip(box, pick, o = {}) {
   cv.width = W; cv.height = H; cv.style.width = `${W / dpr}px`; cv.style.height = `${H / dpr}px`;
   const grass = document.createElement('canvas'); grass.width = cols; grass.height = rows;
   const gx = grass.getContext('2d');
-  gx.fillStyle = BLUE; gx.fillRect(0, 0, cols, rows);
-  for (let x = 0; x < cols; x += 1) {
-    const tuft = (x * 7 + (x >> 2) * 3) % 11 === 0 ? 2 : (x * 5) % 7 === 0 ? 1 : 0;
-    for (let y = ground - tuft; y < rows; y += 1) { gx.fillStyle = y <= ground ? GRASS[2] : (y - ground + x) % 9 === 0 ? GRASS[3] : y < ground + 3 ? GRASS[1] : GRASS[0]; gx.fillRect(x, y, 1, 1); }
+  if (o.back) o.back(gx, cols, rows, ground);
+  else {
+    gx.fillStyle = BLUE; gx.fillRect(0, 0, cols, rows);
+    for (let x = 0; x < cols; x += 1) {
+      const tuft = (x * 7 + (x >> 2) * 3) % 11 === 0 ? 2 : (x * 5) % 7 === 0 ? 1 : 0;
+      for (let y = ground - tuft; y < rows; y += 1) { gx.fillStyle = y <= ground ? GRASS[2] : (y - ground + x) % 9 === 0 ? GRASS[3] : y < ground + 3 ? GRASS[1] : GRASS[0]; gx.fillRect(x, y, 1, 1); }
+    }
   }
   const tile = document.createElement('canvas');
   const brain = new LiveBrain(L0, o.seed || 1 + Math.floor(Math.random() * 1000));
