@@ -262,6 +262,7 @@ const SHELL = [
   'js/craftrack.js',
   'js/craftcam.js',
   'js/craftshow.js',
+  'js/craftlive.js',
   'js/craftstore.js',
   'js/craftalive.js',
   'js/craftlens.js',

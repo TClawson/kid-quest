@@ -5,7 +5,7 @@
 // come-alive camera uses too), which lights up the five black squares as it finds them and
 // grabs a few frames by itself once the page holds still (or takes one photo from the camera
 // app or the gallery), then shows what the scan made: the kid's real coloring (look A) and one
-// color a part (look B) side by side, the fox moving on grass the way it does everywhere
+// color a part (look B) side by side, the animal alive on grass the way it is everywhere
 // (craftshow.js playStrip), the name and snack boxes, and every number, with a button that
 // copies a report to paste into a chat. The color test page shows the color read from each box
 // instead.
@@ -21,19 +21,20 @@ import { esc } from './ctx.js';
 import { PAGES } from './craftpages.js';
 import { pageSvg, PATCHES, PAPER } from './craftpage.js';
 import { scanPage, spriteRgba } from './pagescan.js';
-import { puppetFrames, walks } from './craftrig.js';
+import { walks } from './craftrig.js';
 import { openCamera, closeCamera, cameraState, fileButtons, readPhoto } from './craftcam.js';
-import { pixelCanvas, nameRgba, moveSet, playStrip } from './craftshow.js';
+import { pixelCanvas, nameRgba, livePuppet, playStrip } from './craftshow.js';
 
 const FOX = PAGES.find((p) => p.id === 'oak-fox') || PAGES[0];
 const SHEETS = { fox: { t: FOX, name: 'Fox page' }, patches: { t: PATCHES, name: 'Color test page' } };
 const ALL = [...PAGES, PATCHES];
+const sheetOf = (scan) => ALL.find((p) => p.id === scan.page) || null;
 const OWNER = 'test';       // the camera view (craftcam.js) is this page's while it opens it
 
 const C = {
   phase: 'home',   // 'home' | 'busy' | 'result'
   result: null,    // { scan, from, size, used, frames, grabMs, wallMs, at, live }
-  anim: null,      // { A, B } puppet frames of the fox
+  anim: null,      // { A, B } the scanned animal as live puppets (craftshow.js livePuppet)
   look: 'A',
   copied: '',      // '' | 'ok' | 'fail'
   walk: null,      // the walk on the grass (craftshow.js playStrip)
@@ -148,10 +149,10 @@ async function runScan(frames, info) {
   try { scan = scanPage(frames, ALL); } catch (e) { scan = { ok: false, reason: 'error', text: `The scan stopped: ${e?.message || e}` }; }
   const wallMs = performance.now() - t0;
   C.anim = null;
-  const t = scan.ok && ALL.find((p) => p.id === scan.page);
+  const t = scan.ok && sheetOf(scan);
   if (t && scan.lookA) {
     try {
-      C.anim = { A: moveSet(puppetFrames(scan.lookA, t), t), B: moveSet(puppetFrames(scan.lookB, t), t) };
+      C.anim = { A: livePuppet(scan.lookA, t), B: livePuppet(scan.lookB, t) };
     } catch (e) { C.anim = null; scan.puppetError = String(e?.message || e); }
   }
   C.result = { scan, ...info, frames: frames.length, wallMs, at: new Date() };
@@ -242,7 +243,7 @@ function resultHtml() {
     ${numbersHtml()}`;
   }
   if (scan.kind === 'patches') return `${patchesHtml()}${numbersHtml()}`;
-  const t = ALL.find((p) => p.id === scan.page);
+  const t = sheetOf(scan);
   return `
     <div class="card cr-result" data-cr-result="animal">
       <h2>${esc(t?.name || scan.page)}: ${t?.kind === 'home' ? 'here it is!' : "it's alive!"}</h2>
@@ -288,7 +289,7 @@ function patchesHtml() {
 
 /** The numbers as rows: [label, value]. */
 function numbers() {
-  const r = C.result; const s = r.scan; const t = ALL.find((p) => p.id === s.page);
+  const r = C.result; const s = r.scan; const t = sheetOf(s);
   const out = [];
   out.push(['Page read', s.ok ? `${t?.name || s.page} (page ${s.n})` : `none (${s.reason})`]);
   if (s.ok) out.push(['Black squares found', `${s.markers} of 5`]);

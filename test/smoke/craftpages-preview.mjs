@@ -4,8 +4,8 @@
 // in the wrong place shows), a fake photo of it on a cluttered table, the flattened and
 // evened-out scan, looks A and B at four times size, the puppet standing, blinking, asleep and
 // in its movement frames on a strip of grass (each as high off the ground as it is
-// played), and a film: forty-odd beats in a row exactly as the game's grass loop plays them
-// (js/craftshow.js playBeat), small, to judge the rhythm. What to look for: is it still the
+// played), and a film: four seconds of the living animal at the game's size (js/craftlive.js,
+// LIVE_LONG), a pose a cell, as the game plays it. What to look for: is it still the
 // coloring that was made, is anything torn, smeared or holed when it moves, and does the
 // movement read at a glance?
 // Run: node test/smoke/craftpages-preview.mjs <outDir> [page.mjs ...]
@@ -22,7 +22,8 @@ import { PAGES } from '../../js/craftpages.js';
 import { PATCHES, WORK, checkTemplate, rasterSheet } from '../../js/craftpage.js';
 import { scanPage, spriteRgba } from '../../js/pagescan.js';
 import { puppetFrames } from '../../js/craftrig.js';
-import { moveSet, startPlay, playBeat, shown } from '../../js/craftshow.js';
+import { makeLive, drawLive, LiveBrain, RATE } from '../../js/craftlive.js';
+import { LIVE_LONG } from '../../js/craftrules.js';
 import { printPage, shoot } from '../helpers/fakephoto.js';
 
 const CRAYONS = ['#e07b28', '#3568c9', '#3f9a4c', '#c9403a', '#8a56b8', '#f2d83b', '#7b4a2b', '#2b8a8a', '#d9589a'];
@@ -94,8 +95,9 @@ export function contactSheet(run) {
   const W = Math.max(rowW(top.map((c) => c[1])), look ? rowW([look.w * ZOOM, look.w * ZOOM, fw * ZOOM, fw * ZOOM, fw * ZOOM]) : 0, frames ? rowW(frames.A.walk.map(() => fw * ZOOM)) : 0, 900);
   const topH = Math.max(...top.map((c) => c[2]));
   // the film: a strip one and a half animals wide a beat, as many beats a row as fit
-  const strip = Math.round(fw * 1.5); const perRow = Math.max(1, Math.floor((W - GAP) / (strip + 4))); const filmRows = Math.ceil(FILM / perRow);
-  const H = GAP + LABEL + LABEL + topH + (look ? GAP + LABEL + Math.max(look.h, fh) * ZOOM + 2 * (GAP + LABEL + fh * ZOOM) + GAP + LABEL + filmRows * (fh + 4) : GAP + LABEL) + GAP;
+  const live = look ? makeLive(scan.lookA, t, LIVE_LONG) : null; const LK = 2; const cellW = live ? live.w * LK + 4 : 0; const cellH = live ? (live.h + 8) * LK + 4 : 0;
+  const perRow = Math.max(1, Math.floor((W - GAP) / Math.max(1, cellW))); const filmRows = Math.ceil(FILM / perRow);
+  const H = GAP + LABEL + LABEL + topH + (look ? GAP + LABEL + Math.max(look.h, fh) * ZOOM + 2 * (GAP + LABEL + fh * ZOOM) + GAP + LABEL + filmRows * cellH : GAP + LABEL) + GAP;
   const cv = canvas(W, H); let x = GAP; let y = GAP;
   words(cv, x, y, `${t.id}  ${t.name}  ${t.kind}${t.moves ? `, moves: ${t.moves}` : ''}`); y += LABEL;
   top.forEach((c) => words(cv, (c.x = x, x += c[1] + GAP, c.x), y, c[0])); y += LABEL;
@@ -120,14 +122,14 @@ export function contactSheet(run) {
     frames[which].walk.forEach((f, i) => { words(cv, x, y, `${which} moving ${i + 1}, ${frames[which].hold[i]} beat${frames[which].hold[i] === 1 ? '' : 's'}`); stage(cv, x, y + LABEL, f, feet, ZOOM, frames[which].lift[i], head); x += fw * ZOOM + GAP; });
     y += LABEL + fh * ZOOM + GAP;
   }
-  // the film: the loop's own beats, one after another
-  const all = moveSet(frames.A, t); const way = { travels: !all.home && all.right.step.some((v) => v > 0), end: strip - fw, mid: false, stay: false };
-  const P = startPlay(way);
-  words(cv, GAP, y, `the grass loop, ${FILM} beats of an eighth of a second${all.rest ? `, a rest of ${all.rest} after each round` : ''}`); y += LABEL;
+  // the film: the living animal at the game's size, its brain choosing what to do, a pose a cell
+  const brain = new LiveBrain(live, 4);
+  words(cv, GAP, y, `alive at ${LIVE_LONG} pixels long, ${FILM} poses of a twelfth of a second`); y += LABEL;
   for (let b = 0; b < FILM; b += 1) {
-    if (b) playBeat(P, all, way);
-    const now = shown(P, all, way);
-    stage(cv, GAP + (b % perRow) * (strip + 4), y + Math.floor(b / perRow) * (fh + 4), now.frame, feet, 1, now.lift, head, P.x, strip);
+    const out = brain.update(1 / RATE, { travels: false }); const f = drawLive(live, out.pose);
+    const x0 = GAP + (b % perRow) * cellW; const y0 = y + Math.floor(b / perRow) * cellH; const gy = f.anchor[1] + 8 + 1;
+    blit(cv, x0, y0, live.w, live.h + 8, (j) => (Math.floor(j / live.w) >= gy ? GRASS : SKY), LK);
+    blit(cv, x0, y0 + (8 - out.lift) * LK, f.w, f.h, (j) => (f.data[4 * j + 3] ? [f.data[4 * j], f.data[4 * j + 1], f.data[4 * j + 2]] : null), LK);
   }
   return cv;
 }

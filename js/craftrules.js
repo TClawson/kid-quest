@@ -55,3 +55,10 @@ export function pagesPerWeek(settings) {
  * picture holds what both need, so changing this changes every animal already alive too.
  */
 export const CRAFT_LOOK = 'A';
+
+/**
+ * How many pixels long a living animal is, its long side, wherever it lives in the game (the
+ * reveal, the page rack, the parents' test): chunky, like the game's own pixel art. The scan
+ * itself is kept at its full size (craftpage.js SPRITE) and cut down to this (craftrig.js shrinkLook).
+ */
+export const LIVE_LONG = 56;
