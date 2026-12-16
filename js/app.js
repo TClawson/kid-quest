@@ -92,6 +92,7 @@ import {
 import {
   pendingRemote, setPendingRemote, loadCloud, onCloudStatus, startCloud, applyRemote,
   familyCard, syncState, familyCreate, familyJoin, familyJoinGo, familyInvite, showCode, familyLeave,
+  familySwitch, familySwitchGo,
 } from './sync-ui.js';
 import { showUnlocks, celebrateIfDue } from './celebrate.js';
 import { moveIds, gamesLeftFor, playableFor, presentGames, visitPlan, gamesWith, pickGame, playWith } from './play-ui.js';
@@ -103,14 +104,17 @@ const COLORS = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#38d9a9', '#4dabf7'
 
 // When this device syncs with a family, kidquest.cloud holds { familyId, role,
 // kidId, email } and the data is kept in kidquest.cloud.cache plus Firebase.
+// role is 'parent', 'kid' (kidId: that kid) or 'shared' (a shared screen with
+// every kid, such as the buddy station; it keeps the parent PIN).
 // The original kidquest.v1 copy is left untouched as a fallback.
 const CLOUD_KEY = 'kidquest.cloud';
 const CLOUD_CACHE_KEY = 'kidquest.cloud.cache';
 const readJson = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
 const cloudCfg = readJson(CLOUD_KEY);
 const BUDDIES_KEY = 'kidquest.cloud.buddies';
-// Other family members' buddies (a kid's device only syncs its own kid).
-const family = { buddies: cloudCfg ? readJson(BUDDIES_KEY) : null };
+// Other family members' buddies (a kid's device only syncs its own kid; a parent's
+// phone and a shared screen have every kid already).
+const family = { buddies: cloudCfg?.role === 'kid' ? readJson(BUDDIES_KEY) : null };
 const cloud = { mod: null, ready: false, pending: 0, error: '', signedOut: false, queued: null };
 
 function cloudWrite(changes, before, after) {
@@ -2656,8 +2660,8 @@ function waitingForFamily(why) {
  * A phone signed in to the family as a parent opens the parent area without the
  * PIN. The role comes from the family's own records when the device joined
  * (js/cloud.js joinFamily / findFamily), and a kid's device signs in without a
- * Google account, so it can never be 'parent'. Kids' devices and devices not in
- * a family keep the PIN.
+ * Google account, so it can never be 'parent'. Kids' devices, shared screens
+ * (role 'shared', every kid, in the kids' room) and devices not in a family keep the PIN.
  */
 const parentDevice = () => cloudCfg?.role === 'parent' && !cloud.signedOut;
 
@@ -3210,7 +3214,7 @@ ${seasonTestCard()}
 
 /**
  * What the backup card says. The file is this device's copy (state as it is here):
- * on a kid's device that is only that kid, on a parent's phone the whole family.
+ * on a kid's device that is only that kid, on a parent's phone or a shared screen the whole family.
  */
 function backupText() {
   if (!cloudCfg) {
@@ -4123,6 +4127,9 @@ Object.assign(actions, {
   'family-join-go': () => familyJoinGo(),
   'family-invite-kid': () => familyInvite('kid'),
   'family-invite-parent': () => familyInvite('parent'),
+  'family-invite-shared': () => familyInvite('shared'),
+  'family-switch': () => familySwitch(),
+  'family-switch-go': () => familySwitchGo(),
   'family-invite-for': (el) => { closeModal(); showCode('kid', el.dataset.kid || null); },
   'family-leave': () => familyLeave(),
 });

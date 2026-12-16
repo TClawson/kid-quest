@@ -1,6 +1,8 @@
 // Family sync, end to end against the Firebase emulators: a parent's phone
 // starts a family, a kid's tablet joins with a code and uploads its progress,
-// changes flow both ways (also after being offline), and a second parent joins.
+// changes flow both ways (also after being offline), a second parent joins, a
+// shared screen (the buddy station) joins with every kid, and a kid's tablet
+// switches to another code.
 // Run: npm run test:e2e
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -66,12 +68,21 @@ async function until(what, fn, ms = 30000) {
 }
 
 async function getCode(page, kind) {
-  await page.click(kind === 'kid' ? '[data-action="family-invite-kid"]' : '[data-action="family-invite-parent"]');
+  await page.click(`[data-action="family-invite-${kind}"]`);
   if (kind === 'kid') await page.click('[data-action="family-invite-for"][data-kid=""]');
   const code = (await page.locator('.join-code').textContent({ timeout: 10000 })).trim();
   await page.click('[data-action="modal-close"]');
   return code;
 }
+
+// The emulator's copy of a document or collection, read past the rules (as the owner).
+async function serverDocs(path) {
+  const r = await fetch(`http://127.0.0.1:8180/v1/projects/demo-kid-quest/databases/(default)/documents/${path}`, { headers: { Authorization: 'Bearer owner' } });
+  assert.ok(r.ok, `reading ${path}: ${r.status}`);
+  return r.json();
+}
+
+const cfgOf = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.cloud') || 'null'));
 
 async function joinWith(page, code) {
   await page.click('[data-action="family-join"]');
@@ -249,6 +260,143 @@ try {
   });
   await dad.page.waitForSelector('[data-action="open-kid"]', { timeout: 10000 });
   log('✓ second parent joins and sees the family');
+
+  // ---- The buddy station: a fresh device with no kids joins as a shared screen
+  // from the welcome screen, and gets every kid in the family
+  await mom.page.evaluate(() => {
+    const ben = window.kidQuest.state.kids.find((k) => k.id === 'kid_ben');
+    ben.tasks.push({ id: 'ben_fish', name: 'Feed the fish', icon: '🐟', period: 'morning', days: [0, 1, 2, 3, 4, 5, 6], verify: 'self', minutes: 0 });
+    window.kidQuest.save();
+  });
+  await openSettings(mom.page, '1234');
+  assert.equal(await mom.page.locator('[data-action="family-switch"]').count(), 0, 'no switching on a parent phone');
+  const sharedCode = await getCode(mom.page, 'shared');
+  assert.match(sharedCode, /^S[A-Z0-9]{3}-[A-Z0-9]{4}$/);
+  // in the database it is a kid code with shared: true, so the rules need no change
+  const codeDoc = await serverDocs(`joinCodes/${sharedCode.replace('-', '')}`);
+  assert.deepEqual([codeDoc.fields.role.stringValue, codeDoc.fields.shared.booleanValue, 'nullValue' in codeDoc.fields.kidId], ['kid', true, true]);
+  const station = await device('station');
+  await joinWith(station.page, sharedCode);
+  const stationCfg = await cfgOf(station.page);
+  assert.deepEqual(stationCfg, { familyId: momCfg.familyId, role: 'shared', kidId: null, email: null });
+  await until('every kid on the station', async () => {
+    const s = await stateOf(station.page);
+    return ['kid_ava', 'kid_ben'].every((id) => s.kids.some((k) => k.id === id)) && s.settings.pinHash === pinHash('1234')
+      && s.log[today]?.kid_ava?.tasks[teeth.id]?.status === 'done' && s.log[addDays(today, -2)]?.kid_ava?.excused === true;
+  });
+  const members = (await serverDocs(`families/${momCfg.familyId}/members`)).documents;
+  const sharedMember = members.find((m) => m.fields.shared?.booleanValue === true);
+  assert.deepEqual([sharedMember.fields.role.stringValue, sharedMember.fields.name.stringValue], ['kid', 'Shared screen']);
+  log('✓ a shared screen joins with every kid');
+
+  // a chore Ava ticks on her tablet shows on the station
+  await closePops(ava.page);
+  await doChore(ava.page, tasks[2].id);
+  await until('Ava’s floor on the station', async () => (await stateOf(station.page)).log[today]?.kid_ava?.tasks[tasks[2].id]?.status === 'done');
+  // Ben ticks a chore on the station; mom's phone gets it
+  await openKid(station.page, '[data-action="open-kid"][data-id="kid_ben"]');
+  await doChore(station.page, 'ben_fish');
+  await until('Ben’s chore on mom’s phone', async () => (await stateOf(mom.page)).log[today]?.kid_ben?.tasks.ben_fish?.status === 'done');
+  log('✓ changes flow between a kid’s tablet, the station and a parent’s phone');
+
+  // Parents on the station still asks for the PIN (mom's phone doesn't: see openSettings).
+  // That was Ben's last chore of the day, so the party card opens a moment after it, over the
+  // villager's talk box: wait for the card, then close both, so the menu is free.
+  await station.page.waitForSelector('#modal:not([hidden]) [data-action="modal-close"]', { timeout: 10000 });
+  for (let i = 0; i < 5 && await station.page.locator('#modal:not([hidden]), .v-dialog:not([hidden])').count(); i += 1) {
+    await closePops(station.page);
+    await station.page.waitForTimeout(200);
+  }
+  await openParents(station.page);
+  await station.page.waitForSelector('#modal .pin', { timeout: 10000 });
+  await typePin(station.page, '1234');
+  await station.page.click('[data-action="tab"][data-tab="settings"]');
+  const stationCard = station.page.locator('.card', { has: station.page.locator('h2', { hasText: 'Family sync' }) });
+  assert.match(await stationCard.textContent(), /as a shared screen \(all the kids\)/);
+  assert.equal(await stationCard.locator('[data-action="family-invite-kid"]').count(), 0, 'no codes made on a shared screen');
+  assert.equal(await stationCard.locator('[data-action="family-switch"]').count(), 1);
+  await mom.page.click('[data-action="parent-exit"]');
+  await openParents(mom.page);
+  await mom.page.waitForSelector('.screen.parent', { timeout: 10000 });
+  assert.equal(await mom.page.locator('#modal .pin').count(), 0, 'mom’s phone opens Parents without the PIN');
+  log('✓ the station keeps the parent PIN and says it is a shared screen');
+
+  // ---- Switch to another code: a wrong code leaves Ava's tablet as it was, a parent
+  // code is refused, and a shared code turns it into a shared screen with every kid
+  const membersBefore = members.length;
+  await openSettings(ava.page, '1234');
+  await ava.page.click('[data-action="family-switch"]');
+  await ava.page.fill('[data-join-code]', 'SAAAA-BBBB');
+  await ava.page.click('[data-action="family-switch-go"]');
+  await ava.page.waitForSelector('text=Could not switch', { timeout: 10000 });
+  await ava.page.click('[data-action="modal-close"]');
+  assert.deepEqual(await cfgOf(ava.page), avaCfg, 'a wrong code changes nothing');
+  await ava.page.click('[data-action="family-switch"]');
+  await ava.page.fill('[data-join-code]', parentCode);
+  await ava.page.click('[data-action="family-switch-go"]');
+  await ava.page.waitForSelector('text=A parent joins from a device that is not in a family', { timeout: 10000 });
+  await ava.page.click('[data-action="modal-close"]');
+  assert.deepEqual(await cfgOf(ava.page), avaCfg, 'a parent code changes nothing');
+  // still joined and syncing as Ava's tablet
+  await mom.page.evaluate((day) => { window.kidQuest.state.log[day].kid_ava.note = 'still here'; window.kidQuest.save(); }, today);
+  await until('mom’s note on Ava’s tablet', async () => (await stateOf(ava.page)).log[today]?.kid_ava?.note === 'still here');
+  assert.equal((await stateOf(ava.page)).kids.length, 1);
+  log('✓ a wrong code or a parent code leaves the tablet joined as before');
+
+  await openSettings(mom.page, '1234');
+  const switchCode = await getCode(mom.page, 'shared');
+  await ava.page.click('[data-action="family-switch"]');
+  await ava.page.fill('[data-join-code]', switchCode);
+  await Promise.all([ava.page.waitForEvent('load', { timeout: 20000 }), ava.page.click('[data-action="family-switch-go"]')]);
+  assert.deepEqual(await cfgOf(ava.page), { familyId: momCfg.familyId, role: 'shared', kidId: null, email: null });
+  await until('every kid on the switched tablet', async () => {
+    const s = await stateOf(ava.page);
+    return ['kid_ava', 'kid_ben'].every((id) => s.kids.some((k) => k.id === id)) && s.log[today]?.kid_ben?.tasks.ben_fish?.status === 'done';
+  });
+  await ava.page.waitForSelector('[data-action="open-kid"][data-id="kid_ben"]', { timeout: 10000 });
+  assert.equal(await ava.page.evaluate(() => localStorage.getItem('kidquest.cloud.buddies')), null, 'the one-kid buddies cache is gone');
+  const switched = (await serverDocs(`families/${momCfg.familyId}/members`)).documents;
+  assert.equal(switched.length, membersBefore, 'the tablet’s member document was replaced, not added');
+  assert.equal(switched.filter((m) => m.fields.shared?.booleanValue === true).length, 2);
+  assert.equal((await ava.page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.v1')))).settings.pinHash, pinHash('1111'), 'the tablet’s own copy untouched');
+  // the switched tablet still syncs: a chore Ben ticks there reaches mom
+  await mom.page.evaluate(() => {
+    window.kidQuest.state.kids.find((k) => k.id === 'kid_ben').tasks.push({ id: 'ben_shoes', name: 'Shoes away', icon: '👟', period: 'morning', days: [0, 1, 2, 3, 4, 5, 6], verify: 'self', minutes: 0 });
+    window.kidQuest.save();
+  });
+  await until('Ben’s new chore on the switched tablet', async () => (await stateOf(ava.page)).kids.find((k) => k.id === 'kid_ben')?.tasks.some((t) => t.id === 'ben_shoes'));
+  await openKid(ava.page, '[data-action="open-kid"][data-id="kid_ben"]');
+  await doChore(ava.page, 'ben_shoes');
+  await until('Ben’s shoes on mom’s phone', async () => (await stateOf(mom.page)).log[today]?.kid_ben?.tasks.ben_shoes?.status === 'done');
+  log('✓ a kid’s tablet switches to a shared code and gets every kid');
+
+  // and back: a code for a kid already in the family makes it that kid's tablet again;
+  // a code for "a kid whose progress is on that device" is refused (switching uploads nothing)
+  await openSettings(mom.page, '1234');
+  const newKidCode = await getCode(mom.page, 'kid');
+  await mom.page.click('[data-action="family-invite-kid"]');
+  await mom.page.click('[data-action="family-invite-for"][data-kid="kid_ava"]');
+  const avaCode = (await mom.page.locator('.join-code').textContent({ timeout: 10000 })).trim();
+  await mom.page.click('[data-action="modal-close"]');
+  await openSettings(ava.page, '1234');
+  await ava.page.click('[data-action="family-switch"]');
+  await ava.page.fill('[data-join-code]', newKidCode);
+  await ava.page.click('[data-action="family-switch-go"]');
+  await ava.page.waitForSelector('text=bringing a kid’s progress over', { timeout: 10000 });
+  await ava.page.click('[data-action="modal-close"]');
+  assert.equal((await cfgOf(ava.page)).role, 'shared', 'a new-kid code changes nothing');
+  await ava.page.click('[data-action="family-switch"]');
+  await ava.page.fill('[data-join-code]', avaCode);
+  await Promise.all([ava.page.waitForEvent('load', { timeout: 20000 }), ava.page.click('[data-action="family-switch-go"]')]);
+  assert.deepEqual(await cfgOf(ava.page), { familyId: momCfg.familyId, role: 'kid', kidId: 'kid_ava', email: null });
+  await until('only Ava on her tablet again', async () => {
+    const s = await stateOf(ava.page);
+    return s.kids.length === 1 && s.kids[0].id === 'kid_ava' && s.log[today]?.kid_ava?.note === 'still here';
+  });
+  const back = (await serverDocs(`families/${momCfg.familyId}/members`)).documents;
+  assert.equal(back.length, membersBefore);
+  assert.ok(back.some((m) => m.fields.kidId?.stringValue === 'kid_ava' && m.fields.name.stringValue === 'Ava'));
+  log('✓ and switches back to Ava’s own code');
 
   // ---- A bad code is refused
   const stranger = await device('stranger', { email: 'x@example.com' });

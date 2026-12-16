@@ -3,11 +3,18 @@
 //
 // Firestore layout (see firestore.rules):
 //   families/{fid}                  settings, version, createdBy
-//   families/{fid}/members/{uid}    role 'parent' | 'kid', kidId for a kid's device
+//   families/{fid}/members/{uid}    role 'parent' | 'kid', kidId for a kid's device,
+//                                   shared: true for a shared screen (all the kids)
 //   families/{fid}/kids/{kidId}     one kid: buddy, tasks, items, coins spent
 //   families/{fid}/days/{date_kid}  one kid's day: { date, kidId, entry }
 //   users/{uid}                     { familyId }, so a parent's new phone finds the family
-//   joinCodes/{code}                { familyId, role, kidId?, expiresAt }
+//   joinCodes/{code}                { familyId, role, kidId?, shared?, expiresAt }
+//
+// Three kinds of device join with a code: a parent's phone (code P…, Google
+// sign-in), a kid's device (K…, just that kid) and a shared screen (S…, every
+// kid, like the buddy station in the kids' room). The rules know only 'parent'
+// and 'kid', so a shared screen's code and member keep role 'kid' and add
+// shared: true; on the device itself its config says role 'shared'.
 
 import { firebaseConfig } from './firebase-config.js';
 import { splitState, joinState, nestFields, planWrites, diffDocs, docAt, stableJson, DELETE, AddTo, Increase } from './store.js';
@@ -113,39 +120,73 @@ export async function createFamily(state) {
   return { familyId: fid, role: 'parent', kidId: null };
 }
 
+const PREFIX = { parent: 'P', kid: 'K', shared: 'S' };
+
+/** What a code is for, from its first letter: 'parent', 'kid', 'shared' or null. */
 export function codeRole(code) {
-  return code[0] === 'P' ? 'parent' : code[0] === 'K' ? 'kid' : null;
+  return Object.keys(PREFIX).find((role) => PREFIX[role] === String(code || '')[0]) || null;
 }
 
 export function normalizeCode(text) {
   return String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
+// role: 'parent', 'kid' or 'shared'. A shared screen's code is stored as a kid
+// code with shared: true (the rules allow only 'parent' and 'kid').
 export async function makeJoinCode(fid, role, kidId = null) {
   const bytes = crypto.getRandomValues(new Uint8Array(7));
-  const code = (role === 'parent' ? 'P' : 'K') + [...bytes].map((b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+  const code = (PREFIX[role] || 'K') + [...bytes].map((b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+  const shared = role === 'shared';
   await fb.writeBatch(db).set(fb.doc(db, 'joinCodes', code), {
-    familyId: fid, role, kidId: kidId || null, createdBy: currentUser().uid,
+    familyId: fid, role: shared ? 'kid' : role, kidId: shared ? null : kidId || null, createdBy: currentUser().uid,
+    ...(shared ? { shared: true } : {}),
     expiresAt: fb.Timestamp.fromMillis(Date.now() + CODE_MINUTES * 60000),
   }).commit();
   return code;
 }
 
+/**
+ * What a code stored on the server lets a device join as: 'parent', 'kid' or
+ * 'shared', or null when its first letter and the server's copy disagree (an
+ * S code must be a kid code with shared: true; a K code must not be shared).
+ * The server's copy decides: the letter alone is never trusted.
+ */
+export function storedCodeRole(code, c) {
+  const role = c?.role === 'parent' ? 'parent' : c?.role === 'kid' ? (c.shared === true ? 'shared' : 'kid') : null;
+  return role && role === codeRole(code) ? role : null;
+}
+
+// The code from the server, with what it is for (c.as), or null if it is
+// wrong, expired or not what its first letter says.
 async function lookupCode(code) {
   const snap = await fb.getDocFromServer(fb.doc(db, 'joinCodes', code));
   if (!snap.exists()) return null;
   const c = snap.data();
-  return c.expiresAt.toMillis() > Date.now() ? c : null;
+  const as = storedCodeRole(code, c);
+  return as && c.expiresAt.toMillis() > Date.now() ? { ...c, as } : null;
 }
 
+const badCode = () => Object.assign(new Error('That code is wrong or has expired.'), { code: 'bad-code' });
+
+// A shared screen's member document. Its role stays 'kid' for the rules.
+const sharedMember = (code) => ({ role: 'kid', shared: true, kidId: null, name: 'Shared screen', code, joinedAt: fb.Timestamp.now() });
+
 // Join a family with a code. On a kid's device this device's one kid (and all
-// their days) is uploaded, unless the family already has that kid.
+// their days) is uploaded, unless the family already has that kid. A shared
+// screen uploads nothing, whatever kids it holds: it gets every kid from the family.
 // Throws Error with .code: 'bad-code' | 'which-kid' | 'check-failed'.
 export async function joinFamily(code, state) {
   const user = currentUser();
   const c = await lookupCode(code);
-  if (!c) throw Object.assign(new Error('That code is wrong or has expired.'), { code: 'bad-code' });
+  if (!c) throw badCode();
   const fid = c.familyId;
+  if (c.as === 'shared') {
+    const batch = fb.writeBatch(db);
+    batch.set(memberRef(fid, user.uid), sharedMember(code));
+    batch.set(fb.doc(db, 'users', user.uid), { familyId: fid });
+    await batch.commit();
+    return { familyId: fid, role: 'shared', kidId: null };
+  }
   let kidId = null;
   if (c.role === 'kid') {
     // a code made for a kid already in the family must match this device's kid,
@@ -173,6 +214,45 @@ export async function joinFamily(code, state) {
     }
   }
   return { familyId: fid, role: c.role, kidId };
+}
+
+// A device already in a family (a kid's device or a shared screen) joins again
+// with a new kid code or shared code, in place of its join: same anonymous
+// account, nothing uploaded. names: kid id -> name, for the member document.
+// Nothing changes unless the new code checks out on the server first. In another
+// family, leaving and joining are one batch, all or nothing. In the same family
+// the member document has to be replaced (the rules let only a parent change one,
+// but anyone delete their own and create one with a valid code), so it is
+// deleted and then created again; the code was checked just before, so the
+// create can only fail if the connection drops in between, and then trying the
+// same code again finishes it (see familySwitchGo in sync-ui.js).
+// Throws Error with .code: 'bad-code' | 'parent-code' | 'new-kid-code' | 'half-done'.
+export async function switchFamily(code, oldFamilyId, names = {}) {
+  const user = currentUser();
+  const c = await lookupCode(code);
+  if (!c) throw badCode();
+  if (c.as === 'parent') throw Object.assign(new Error('parent code'), { code: 'parent-code' });
+  // a kid code for "a kid whose progress is on that device" would upload this device's
+  // kid; switching uploads nothing, so it needs a code made for a kid already in the family
+  if (c.as === 'kid' && !c.kidId) throw Object.assign(new Error('new kid code'), { code: 'new-kid-code' });
+  const fid = c.familyId;
+  const member = c.as === 'shared' ? sharedMember(code)
+    : { role: 'kid', code, kidId: c.kidId, name: names[c.kidId] || 'Kid', joinedAt: fb.Timestamp.now() };
+  const join = fb.writeBatch(db);
+  join.set(memberRef(fid, user.uid), member);
+  join.set(fb.doc(db, 'users', user.uid), { familyId: fid });
+  if (oldFamilyId && oldFamilyId !== fid) {
+    join.delete(memberRef(oldFamilyId, user.uid));
+    await join.commit();
+  } else {
+    await fb.writeBatch(db).delete(memberRef(fid, user.uid)).commit();
+    try {
+      await join.commit();
+    } catch (err) {
+      throw Object.assign(new Error('half done'), { code: 'half-done', cause: err });
+    }
+  }
+  return { familyId: fid, role: c.as, kidId: c.as === 'kid' ? c.kidId : null };
 }
 
 // Write these kids and all their days, a few hundred documents per batch.
@@ -212,7 +292,8 @@ let pending = 0;
 
 // Listen to the family and call onState(state) with the joined state whenever
 // it changes here or on another device. A kid's device listens only to its own
-// kid. onStatus({ pending, error }) reports unsent writes and errors.
+// kid; a parent's phone and a shared screen listen to every kid.
+// onStatus({ pending, error }) reports unsent writes and errors.
 export function startSync({ familyId, role, kidId }, { onState, onStatus = () => {} }) {
   stopSync();
   const parts = { family: null, device: {}, kids: {}, days: {} };
