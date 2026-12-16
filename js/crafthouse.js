@@ -8,7 +8,7 @@
 
 import { CROOM, paintCraftRoom, paintBadges } from './craftart.js';
 import { walkRoom } from './roomwalk.js';
-import { pixelBuffer } from './pixelkit.js';
+import { pixelBuffer, keptCanvas, lostCanvas, keepShown } from './pixelkit.js';
 import { keptTalk } from './village.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -76,8 +76,9 @@ export function mountCraftHouses(root, handlers) {
 
 let roomCache = null;
 function room(doc) {
-  if (!roomCache) {
-    const canvas = doc.createElement('canvas');
+  // kept in memory, and painted again if the phone dropped it (pixelkit.js keptCanvas, lostCanvas)
+  if (!roomCache || [roomCache.canvas, ...roomCache.res.pieces.map((p) => p.canvas)].some(lostCanvas)) {
+    const canvas = keptCanvas();
     roomCache = { canvas, res: paintCraftRoom(canvas) };
   }
   return roomCache;
@@ -91,17 +92,24 @@ function mount(section, handlers) {
   const buddyEl = section.querySelector('.v-buddy');
   const dialog = section.querySelector('.v-dialog');
   const { canvas, res } = room(doc);
-  const roomCtx = section.querySelector('.house-room').getContext('2d');
+  const roomEl = section.querySelector('.house-room');
+  const roomCtx = roomEl.getContext('2d', { willReadFrequently: true }); // kept in memory, not on the GPU
   roomCtx.drawImage(canvas, 0, 0);
   // the kid's own badges, sewn on the badge wall (the room itself is painted once for every kid)
+  let badges = null;
   if (data.badges?.length) {
     const sewn = pixelBuffer(R.W, R.H);
     paintBadges(sewn.px, data.badges, res.slots.badges);
-    const c = doc.createElement('canvas');
-    c.width = R.W; c.height = R.H;
-    sewn.put(c.getContext('2d'));
-    roomCtx.drawImage(c, 0, 0);
+    badges = keptCanvas(R.W, R.H);
+    sewn.put(badges.getContext('2d'));
+    roomCtx.drawImage(badges, 0, 0);
   }
+  // the room stays on the screen (pixelkit.js keepShown, as in the village): 2026-12-16 it went
+  // blank on Esther's phone, just before the village did
+  keepShown([{ c: roomEl, place: `left:0;top:0;width:${R.W}px;height:${R.H}px;z-index:0` }], () => {
+    roomCtx.clearRect(0, 0, R.W, R.H); roomCtx.drawImage(room(doc).canvas, 0, 0);
+    if (badges) roomCtx.drawImage(badges, 0, 0);
+  }, { alive: () => section.isConnected });
 
   // the spots' tappable boxes and the pieces standing on the floor
   for (const el of section.querySelectorAll('.c-station')) {

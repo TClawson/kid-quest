@@ -19,7 +19,7 @@ import { villageLayout, BEYOND } from './villagemaps.js';
 import { MAP_THEMES } from './maparts.js';
 import { startMapLife } from './maplife.js';
 import { startAmbient } from './ambient.js';
-import { liveSmoke, lostCanvas, keptCanvas, watchPainted } from './pixelkit.js';
+import { liveSmoke, lostCanvas, keptCanvas, keepShown } from './pixelkit.js';
 import { mountBloom, bloomHint } from './villagebloom.js';
 import { OAK, startOak } from './oakart.js';
 import { WRECK, startWreck } from './wreckart.js';
@@ -1014,8 +1014,9 @@ function mount(section, handlers) {
     paintFolk();
     bloomPaint?.();
   };
-  for (const c of [canvas, fringe, ...section.querySelectorAll('.villager .v-sprite')]) c.addEventListener('contextrestored', () => { repaint(); landWatch?.note(); });
-  let landWatch = null; // started once everything is on the land (below, after the flowers)
+  // the villagers' sprites are small (never on the GPU), but Chrome can still say it wiped them
+  for (const c of section.querySelectorAll('.villager .v-sprite')) c.addEventListener('contextrestored', repaint);
+
   // under the sea and on the moon, everyone wears a fishbowl to breathe (over any hat)
   if (BOWL_THEMES.includes(L.id)) {
     const urls = new Map();
@@ -1743,9 +1744,9 @@ function mount(section, handlers) {
   startAmbient({ L, land: dressed.land, beyond: dressed.beyond, night: dressed.night, smoke: landCache.smoke, areas: data.areas, season: se, after: fringe, view: () => ({ top: cam.y, bottom: cam.y + vh / S }) });
   // the family's trees and flowers, and the critters they bring
   bloomPaint = mountBloom(section, L, data, canvas, se, { host: view, toMap: (e) => { const r = world.getBoundingClientRect(); return { x: (e.clientX - r.left) / S, y: (e.clientY - r.top) / S }; } });
-  // the land is looked at every few seconds and when the app comes back: blank, it is painted again
-  landWatch = watchPainted(() => [canvas, fringe], repaint, { alive: () => section.isConnected });
-  landWatch.note();
+  // the land and its top strip stay on the screen (pixelkit.js keepShown): a photo of each lies
+  // under it, and they are painted again when wiped and whenever the app comes back to the front
+  keepShown([{ c: canvas, place: `left:0;top:0;width:${W}px;height:${H}px` }, { c: fringe, place: fringe.style.cssText }], repaint, { alive: () => section.isConnected });
   // the season's weather, above everything in the world
   mountWeather(world, { season: se, mapId: L.id, W, H, z: 9500 });
   // what the landmark's show leaves behind (linger.js): on while the kid stays outside today

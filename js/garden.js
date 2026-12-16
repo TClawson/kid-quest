@@ -16,6 +16,7 @@ import { seasonNow, tintLand, spriteFor, mountWeather } from './seasonlife.js';
 import { KINDS, seedById, sellPrice, SEEDS, decorById } from './gardenrules.js';
 import { readMs } from './logic.js';
 import { icon } from './iconart.js';
+import { keptCanvas, lostCanvas, keepShown } from './pixelkit.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const Y = A.YARD;
@@ -116,8 +117,9 @@ let yardCache = { key: '', canvas: null, res: null };
 /** The painted yard for these decorations (kept while they and the door's color stay the same). */
 function yard(doc, layout, color) {
   const key = JSON.stringify([layout, color]);
-  if (yardCache.key !== key) {
-    const canvas = doc.createElement('canvas');
+  // kept in memory, and painted again if the phone dropped it (pixelkit.js keptCanvas, lostCanvas)
+  if (yardCache.key !== key || [yardCache.canvas, ...(yardCache.res?.pieces || []).map((p) => p.canvas)].some(lostCanvas)) {
+    const canvas = keptCanvas();
     const res = A.paintYard(canvas, { layout: Object.fromEntries(Object.entries(layout).map(([k, id]) => [k, id ? decorById(id) : null])), color });
     yardCache = { key, canvas, res };
   }
@@ -156,7 +158,13 @@ function mount(section, handlers) {
   const plots = { beds: V.beds, trees: V.trees };
   const { canvas: yardCanvas, res: yardRes } = yard(doc, V.layout, data.color);
   const se = seasonNow(data.today); // the parent's try-out counts, like in the villages
-  section.querySelector('.garden-yard').getContext('2d').drawImage(tintLand(yardCanvas, se, 'garden'), 0, 0);
+  const yardEl = section.querySelector('.garden-yard');
+  const yardCtx = yardEl.getContext('2d', { willReadFrequently: true }); // kept in memory, not on the GPU
+  yardCtx.drawImage(tintLand(yardCanvas, se, 'garden'), 0, 0);
+  // the yard stays on the screen (pixelkit.js keepShown, as in the village)
+  keepShown([{ c: yardEl, place: `left:0;top:0;width:${yardEl.width}px;height:${yardEl.height}px` }], () => {
+    yardCtx.clearRect(0, 0, yardEl.width, yardEl.height); yardCtx.drawImage(tintLand(yard(doc, V.layout, data.color).canvas, se, 'garden'), 0, 0);
+  }, { alive: () => section.isConnected });
   const decorObjs = Object.fromEntries(Object.entries(V.layout).map(([k, id]) => [k, id ? decorById(id) : null]));
 
   // ---- things standing in the garden, sorted with the buddy by their feet ----
