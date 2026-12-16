@@ -1,13 +1,14 @@
 // Settings › Test tools › Craft House camera test (behind the parent PIN): a page for trying the
 // Craft House's printed coloring pages and the page scanner on the family's own tablet, paper
 // and crayons, before kids ever see it. It prints the fox page and the color test page in an
-// in-app print view, opens the tablet's back camera full screen, lights up the five black
-// squares as it finds them and grabs a few frames by itself once the page holds still (or
-// takes one photo from the camera app or the gallery), then shows what the scan made: the
-// kid's real coloring (look A) and one color a part (look B) side by side, the fox walking on
-// grass (a page whose animal hops or perches, or a home, stands on it), the name and snack
-// boxes, and every number, with a button that copies a report to paste into a chat. The color
-// test page shows the color read from each box instead.
+// in-app print view, opens the tablet's back camera full screen (craftcam.js, the view the kids'
+// come-alive camera uses too), which lights up the five black squares as it finds them and
+// grabs a few frames by itself once the page holds still (or takes one photo from the camera
+// app or the gallery), then shows what the scan made: the kid's real coloring (look A) and one
+// color a part (look B) side by side, the fox moving on grass the way it does everywhere
+// (craftshow.js playStrip), the name and snack boxes, and every number, with a button that
+// copies a report to paste into a chat. The color test page shows the color read from each box
+// instead.
 //
 // Nothing here reads or writes the kids' or the family's data: no app state, no family sync,
 // no storage. The camera stops when its view closes; no frame or photo is kept.
@@ -19,19 +20,15 @@
 import { esc } from './ctx.js';
 import { PAGES } from './craftpages.js';
 import { pageSvg, PATCHES, PAPER } from './craftpage.js';
-import { toGrey, track, scanPage, spriteRgba, HINTS } from './pagescan.js';
-import { puppetFrames, mirror, walks, STRIDE } from './craftrig.js';
+import { scanPage, spriteRgba } from './pagescan.js';
+import { puppetFrames, walks } from './craftrig.js';
+import { openCamera, closeCamera, cameraState, fileButtons, readPhoto } from './craftcam.js';
+import { pixelCanvas, nameRgba, moveSet, playStrip } from './craftshow.js';
 
 const FOX = PAGES.find((p) => p.id === 'oak-fox') || PAGES[0];
 const SHEETS = { fox: { t: FOX, name: 'Fox page' }, patches: { t: PATCHES, name: 'Color test page' } };
 const ALL = [...PAGES, PATCHES];
-const TRACK_W = 960;        // the live view looks at a copy this wide
-const TRACK_MS = 200;       // and this often
-const HOLD_MS = 500;        // the page holds still this long before frames are grabbed
-const GRAB = 4;             // frames grabbed
-const GRAB_GAP = 120;       // ms between them
-const PHOTO_MAX = 2560;     // a photo's long side is shrunk to this before scanning
-const STEP_MS = 125;        // the walk: 8 frames a second
+const OWNER = 'test';       // the camera view (craftcam.js) is this page's while it opens it
 
 const C = {
   phase: 'home',   // 'home' | 'busy' | 'result'
@@ -39,9 +36,8 @@ const C = {
   anim: null,      // { A, B } puppet frames of the fox
   look: 'A',
   copied: '',      // '' | 'ok' | 'fail'
-  walk: null,      // the walk's timer and where the fox is
+  walk: null,      // the walk on the grass (craftshow.js playStrip)
 };
-const CAM = { open: false, el: null, stream: null, state: '', error: '', timer: 0, prev: null, readySince: 0, grabbing: false, wake: null, small: null, found: 0 };
 let printEl = null;
 
 /** The test page's screen. The live parts are filled in by mountCraftTest(). */
@@ -58,8 +54,8 @@ export function viewCraft() {
 
 /** For tests: what the page is doing. */
 export function craftTestState() {
-  const s = C.result?.scan;
-  return { phase: C.phase, camera: CAM.open ? CAM.state : 'closed', found: CAM.found, grabbing: CAM.grabbing, print: Boolean(printEl && !printEl.hidden), ok: s ? s.ok : null, page: s?.page || null, markers: s?.markers ?? null, frames: C.result?.frames ?? 0, walking: Boolean(C.walk), steps: C.walk?.steps || 0, look: C.look, wake: Boolean(CAM.wake) };
+  const s = C.result?.scan; const cam = cameraState(); const mine = cam.owner === OWNER;
+  return { phase: C.phase, camera: mine ? cam.state : 'closed', found: mine ? cam.found : 0, grabbing: mine && cam.grabbing, print: Boolean(printEl && !printEl.hidden), ok: s ? s.ok : null, page: s?.page || null, markers: s?.markers ?? null, frames: C.result?.frames ?? 0, walking: Boolean(C.walk), steps: C.walk?.steps || 0, look: C.look, wake: mine && cam.wake };
 }
 
 export function mountCraftTest(root) {
@@ -75,7 +71,7 @@ export function mountCraftTest(root) {
 
 /** The parent left the page: camera off, print view shut, the result forgotten. */
 function leave() {
-  if (CAM.open) closeCam();
+  closeCamera(OWNER);
   if (printEl && !printEl.hidden) closePrint();
   stopWalk();
   C.phase = 'home'; C.result = null; C.anim = null; C.copied = ''; C.look = 'A';
@@ -83,7 +79,6 @@ function leave() {
 
 const root = () => document.getElementById('craft-test');
 const nextPaint = () => new Promise((done) => { const t = setTimeout(done, 120); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); done(); })); });
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const pct = (v) => `${Math.round(v * 1000) / 10}%`;
 const ms = (v) => `${Math.round(v)} ms`;
 
@@ -125,223 +120,23 @@ function fitPrint() {
   printEl.style.setProperty('--k', Math.min(1, (window.innerWidth - 24) / (8.5 * 96)).toFixed(3));
 }
 
-// ---------- the camera ----------
+// ---------- the camera (craftcam.js), and a photo instead ----------
 
-const CAM_SAY = {
-  refused: ['The camera is not allowed yet', 'That is OK. To scan live, allow the camera for Kid Quest: tap the lock or ⓘ next to the address in Chrome, or open Android Settings › Apps › Chrome › Permissions. Then tap Try again. A photo works too.'],
-  none: ['No camera found', 'This device has no camera the game can use. You can still take a photo with another app or pick one below.'],
-  busy: ['The camera is busy', 'Another app is using the camera. Close it, then tap Try again.'],
-  paused: ['Camera paused', 'The live camera is off while you take a photo.'],
-  error: ['The camera did not start', 'Tap Try again, or use a photo below.'],
-};
-
-function camHtml() {
-  const say = CAM_SAY[CAM.state];
-  return `
-    <video class="cr-video" playsinline muted autoplay></video>
-    <canvas class="cr-over"></canvas>
-    <div class="cr-cam-top">
-      <button class="btn ghost" data-cr="cam-close">◂ Back</button>
-      <div class="cr-mini" aria-label="Black squares found">${['tl', 'tr', 'mid', 'bl', 'br'].map((id) => `<i class="cr-dot cr-${id}" data-dot="${id}"></i>`).join('')}</div>
-      <p class="cr-hint" data-cr-hint aria-live="polite">${CAM.state === 'starting' ? 'Starting the camera...' : ''}</p>
-    </div>
-    ${say ? `<div class="cr-cam-msg card" data-cam-msg="${CAM.state}">
-      <h2>${esc(say[0])}</h2>
-      <p class="small">${esc(say[1])}</p>
-      ${CAM.error ? `<p class="muted small">${esc(CAM.error)}</p>` : ''}
-      ${CAM.state === 'none' ? '' : `<button class="btn" data-cr="cam-retry">${CAM.state === 'paused' ? 'Use the live camera' : 'Try again'}</button>`}
-    </div>` : ''}
-    <div class="cr-cam-bottom">
-      ${fileButtons()}
-    </div>`;
-}
-const fileButtons = () => `
-      <label class="btn ghost cr-file" data-cr="take">📸 Take a photo instead<input type="file" accept="image/*" capture="environment" data-cr-file="camera app" hidden></label>
-      <label class="btn ghost cr-file">🖼️ Pick a photo<input type="file" accept="image/*" data-cr-file="gallery" hidden></label>`;
-
-function paintCam() {
-  if (!CAM.el) return;
-  const video = CAM.el.querySelector('video');
-  const keep = video?.srcObject;
-  CAM.el.dataset.camState = CAM.state;
-  CAM.el.innerHTML = camHtml();
-  if (keep && CAM.state === 'live') { const v = CAM.el.querySelector('video'); v.srcObject = keep; v.play().catch(() => {}); }
-}
-
-async function openCam() {
+function openCam() {
   if (C.phase === 'busy') return;
-  if (!CAM.el) {
-    CAM.el = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'cr-cam', hidden: true }));
-    CAM.el.addEventListener('click', onClick);
-    CAM.el.addEventListener('change', onChange);
-  }
-  const fresh = !CAM.open;
-  CAM.open = true; CAM.el.hidden = false;
-  document.documentElement.classList.add('cr-cam-open');
-  if (fresh) history.pushState({ ...(history.state || {}), kqCraft: 'cam' }, '');
-  takeWake();
-  await startStream();
+  openCamera({ owner: OWNER, onFrames: (frames, info) => runScan(frames, info), onPhoto: fromFile });
 }
-
-async function startStream() {
-  stopStream();
-  CAM.state = 'starting'; CAM.error = ''; CAM.prev = null; CAM.readySince = 0; CAM.found = 0; CAM.grabbing = false;
-  paintCam();
-  if (!navigator.mediaDevices?.getUserMedia) { CAM.state = 'none'; paintCam(); return; }
-  let stream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
-  } catch (e) {
-    if (!CAM.open) return;
-    const n = e?.name;
-    CAM.state = n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError' ? 'refused'
-      : n === 'NotFoundError' || n === 'OverconstrainedError' || n === 'DevicesNotFoundError' ? 'none'
-        : n === 'NotReadableError' || n === 'AbortError' ? 'busy' : 'error';
-    if (CAM.state === 'error') CAM.error = `${n || 'Error'}: ${e?.message || e}`;
-    paintCam();
-    return;
-  }
-  if (!CAM.open || CAM.state !== 'starting') { stream.getTracks().forEach((t) => t.stop()); return; }
-  CAM.stream = stream;
-  const video = CAM.el.querySelector('video');
-  video.srcObject = stream;
-  video.play().catch(() => {});
-  for (let i = 0; i < 100 && !video.videoWidth && CAM.stream === stream; i += 1) await sleep(50);
-  if (CAM.stream !== stream) return;
-  if (!video.videoWidth) { stopStream(); CAM.state = 'error'; CAM.error = 'The camera sent no picture.'; paintCam(); return; }
-  CAM.state = 'live';
-  CAM.el.dataset.camState = 'live';
-  setHint(HINTS.none);
-  CAM.timer = setTimeout(tick, 0);
-}
-
-function stopStream() {
-  clearTimeout(CAM.timer); CAM.timer = 0;
-  if (CAM.stream) CAM.stream.getTracks().forEach((t) => t.stop());
-  CAM.stream = null;
-  const v = CAM.el?.querySelector('video'); if (v) v.srcObject = null;
-}
-
-function hideCam() {
-  stopStream();
-  CAM.open = false; CAM.state = ''; CAM.grabbing = false; CAM.found = 0;
-  if (CAM.el) { CAM.el.hidden = true; CAM.el.innerHTML = ''; }
-  document.documentElement.classList.remove('cr-cam-open');
-  releaseWake();
-}
-function closeCam() {
-  const back = history.state?.kqCraft === 'cam';
-  hideCam();
-  if (back) history.back();
-}
-
-function setHint(text) { const h = CAM.el?.querySelector('[data-cr-hint]'); if (h && h.textContent !== text) h.textContent = text; }
-
-// one look at the live picture: find the squares, light them, and grab frames once the page holds still
-function tick() {
-  CAM.timer = 0;
-  if (!CAM.open || CAM.state !== 'live' || CAM.grabbing) return;
-  const video = CAM.el.querySelector('video'); const vw = video.videoWidth; const vh = video.videoHeight;
-  if (vw && vh) {
-    const tw = Math.min(TRACK_W, vw); const th = Math.round((vh * tw) / vw);
-    CAM.small ||= document.createElement('canvas');
-    if (CAM.small.width !== tw || CAM.small.height !== th) { CAM.small.width = tw; CAM.small.height = th; }
-    const cx = CAM.small.getContext('2d', { willReadFrequently: true });
-    cx.drawImage(video, 0, 0, tw, th);
-    const g = toGrey(cx.getImageData(0, 0, tw, th).data, tw, th, 1);
-    const t = track(g.data, g.w, g.h, CAM.prev);
-    CAM.prev = t;
-    CAM.found = t.markers.filter((m) => m.id).length;
-    drawOverlay(t, vw / tw, vw, vh);
-    setHint(t.text);
-    const now = performance.now();
-    if (t.ready) {
-      CAM.readySince ||= now;
-      if (now - CAM.readySince >= HOLD_MS) { grab(video, now); return; }
-    } else CAM.readySince = 0;
-  }
-  CAM.timer = setTimeout(tick, TRACK_MS);
-}
-
-function drawOverlay(t, k, vw, vh) {
-  const cv = CAM.el.querySelector('.cr-over'); if (!cv) return;
-  const W = cv.clientWidth; const H = cv.clientHeight; const dpr = window.devicePixelRatio || 1;
-  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-  const cx = cv.getContext('2d'); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
-  // the video is shown whole (contain): grey pixels to screen
-  const s = Math.min(W / vw, H / vh); const ox = (W - vw * s) / 2; const oy = (H - vh * s) / 2;
-  const X = (x) => ox + x * k * s; const Y = (y) => oy + y * k * s;
-  if (t.corners) {
-    cx.strokeStyle = t.ready ? '#40c057' : '#ffffff'; cx.lineWidth = 3; cx.setLineDash(t.ready ? [] : [10, 8]);
-    cx.beginPath(); t.corners.forEach(([x, y], i) => (i ? cx.lineTo(X(x), Y(y)) : cx.moveTo(X(x), Y(y)))); cx.closePath(); cx.stroke(); cx.setLineDash([]);
-  }
-  for (const m of t.markers) {
-    const r = Math.max(10, m.r * k * s);
-    cx.lineWidth = 4; cx.strokeStyle = m.id ? '#2f9e44' : '#fab005'; cx.fillStyle = m.id ? 'rgba(64, 192, 87, 0.35)' : 'rgba(250, 176, 5, 0.25)';
-    cx.fillRect(X(m.x) - r, Y(m.y) - r, 2 * r, 2 * r); cx.strokeRect(X(m.x) - r, Y(m.y) - r, 2 * r, 2 * r);
-  }
-  const lit = new Set(t.markers.map((m) => m.id).filter(Boolean));
-  CAM.el.querySelectorAll('[data-dot]').forEach((d) => d.classList.toggle('on', lit.has(d.dataset.dot)));
-}
-
-async function grab(video, readyAt) {
-  CAM.grabbing = true;
-  setHint('Got it! Hold still...');
-  CAM.el.classList.add('cr-flash');
-  const vw = video.videoWidth; const vh = video.videoHeight;
-  const big = document.createElement('canvas'); big.width = vw; big.height = vh;
-  const cx = big.getContext('2d', { willReadFrequently: true });
-  const frames = [];
-  for (let i = 0; i < GRAB; i += 1) {
-    if (i) await sleep(GRAB_GAP);
-    if (!CAM.open) return;
-    cx.drawImage(video, 0, 0, vw, vh);
-    frames.push(cx.getImageData(0, 0, vw, vh));
-  }
-  const grabMs = performance.now() - readyAt; const live = CAM.found;
-  CAM.el.classList.remove('cr-flash');
-  closeCam();
-  await runScan(frames, { from: 'live camera', size: [vw, vh], used: [vw, vh], grabMs, live });
-}
-
-// ---------- keeping the screen awake while the camera is open ----------
-
-async function takeWake() {
-  if (CAM.wake || !CAM.open || document.visibilityState !== 'visible' || !navigator.wakeLock?.request) return;
-  try {
-    const s = await navigator.wakeLock.request('screen');
-    if (!CAM.open) { s.release().catch(() => {}); return; }
-    CAM.wake = s;
-    s.addEventListener?.('release', () => { if (CAM.wake === s) CAM.wake = null; });
-  } catch { /* the screen may sleep; the camera still works */ }
-}
-function releaseWake() {
-  const s = CAM.wake; CAM.wake = null;
-  if (s) s.release().catch(() => {});
-}
-
-// ---------- a photo instead ----------
 
 async function fromFile(file, how) {
   if (!file || C.phase === 'busy') return;
-  if (CAM.open) closeCam();
+  closeCamera(OWNER);
   C.phase = 'busy'; C.result = null; stopWalk(); paint(); window.scrollTo(0, 0);
-  let img;
-  try {
-    img = await createImageBitmap(file);
-  } catch {
-    img = await new Promise((done) => { const im = new Image(); const url = URL.createObjectURL(file); im.onload = () => { URL.revokeObjectURL(url); done(im); }; im.onerror = () => { URL.revokeObjectURL(url); done(null); }; im.src = url; });
-  }
-  const iw = img?.width || 0; const ih = img?.height || 0;
-  if (!iw || !ih) {
+  const photo = await readPhoto(file);
+  if (!photo) {
     C.phase = 'result'; C.result = { scan: { ok: false, reason: 'photo', text: 'That file could not be opened as a picture.' }, from: `photo (${how})`, size: [0, 0], used: [0, 0], frames: 0, at: new Date() };
     paint(); return;
   }
-  const s = Math.min(1, PHOTO_MAX / Math.max(iw, ih)); const w = Math.round(iw * s); const h = Math.round(ih * s);
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, w, h);
-  img.close?.();
-  await runScan([cx.getImageData(0, 0, w, h)], { from: `photo (${how})`, size: [iw, ih], used: [w, h] });
+  await runScan([photo.frame], { from: `photo (${how})`, size: photo.size, used: photo.used });
 }
 
 // ---------- the scan ----------
@@ -356,8 +151,7 @@ async function runScan(frames, info) {
   const t = scan.ok && ALL.find((p) => p.id === scan.page);
   if (t && scan.lookA) {
     try {
-      const pack = (look) => { const f = puppetFrames(look, t); const walk = f.walk; return { right: { walk, stand: f.stand, blink: f.blink }, left: { walk: walk.map(mirror), stand: mirror(f.stand), blink: mirror(f.blink) } }; };
-      C.anim = { A: pack(scan.lookA), B: pack(scan.lookB) };
+      C.anim = { A: moveSet(puppetFrames(scan.lookA, t), t), B: moveSet(puppetFrames(scan.lookB, t), t) };
     } catch (e) { C.anim = null; scan.puppetError = String(e?.message || e); }
   }
   C.result = { scan, ...info, frames: frames.length, wallMs, at: new Date() };
@@ -375,9 +169,6 @@ function onClick(e) {
   else if (what === 'print-close') closePrint();
   else if (what === 'print-go') window.print();
   else if (what === 'scan' || what === 'again') openCam();
-  else if (what === 'cam-close') closeCam();
-  else if (what === 'cam-retry') startStream();
-  else if (what === 'take' && CAM.open && CAM.stream) { stopStream(); CAM.state = 'paused'; paintCam(); }   // the camera app needs the camera
   else if (what === 'look') { C.look = b.dataset.look === 'B' ? 'B' : 'A'; root()?.querySelectorAll('[data-cr="look"]').forEach((x) => x.classList.toggle('on', x.dataset.look === C.look)); }
   else if (what === 'copy') copyReport();
   else if (what === 'home') { stopWalk(); C.phase = 'home'; C.result = null; paint(); }
@@ -390,11 +181,7 @@ function onChange(e) {
   fromFile(file, how);
 }
 
-window.addEventListener('popstate', () => {
-  if (printEl && !printEl.hidden) hidePrint();
-  else if (CAM.open) hideCam();
-});
-globalThis.document?.addEventListener('visibilitychange', () => { if (CAM.open && document.visibilityState === 'visible') takeWake(); });
+window.addEventListener('popstate', () => { if (printEl && !printEl.hidden) hidePrint(); });
 window.addEventListener('resize', () => {
   fitPrint();
   if (C.phase === 'result' && root()) drawResult();
@@ -571,29 +358,7 @@ async function copyReport() {
   if (box && !ok) { box.hidden = false; box.focus(); box.select(); }
 }
 
-// ---------- pictures in crisp pixels ----------
-
-/**
- * A canvas showing RGBA pixels (w x h) at a whole number of device pixels each, as large as
- * fits `room` CSS pixels across (at most `most` device pixels a pixel), on `back` or clear.
- * The scaling is done here, pixel by pixel, so no browser smoothing can blur it.
- */
-function pixelCanvas(rgba, w, h, room, most = 12, back = null) {
-  const dpr = window.devicePixelRatio || 1;
-  const k = Math.max(1, Math.min(most, Math.floor((room * dpr) / w)));
-  const cv = document.createElement('canvas'); cv.width = w * k; cv.height = h * k;
-  cv.style.width = `${(w * k) / dpr}px`; cv.style.height = `${(h * k) / dpr}px`;
-  const img = new ImageData(w * k, h * k); const o = img.data; const bg = back ? [parseInt(back.slice(1, 3), 16), parseInt(back.slice(3, 5), 16), parseInt(back.slice(5, 7), 16)] : null;
-  for (let y = 0; y < h * k; y += 1) {
-    const sy = Math.floor(y / k);
-    for (let x = 0; x < w * k; x += 1) {
-      const s = 4 * (sy * w + Math.floor(x / k)); const d = 4 * (y * w * k + x);
-      if (rgba[s + 3]) { o[d] = rgba[s]; o[d + 1] = rgba[s + 1]; o[d + 2] = rgba[s + 2]; o[d + 3] = 255; } else if (bg) { o[d] = bg[0]; o[d + 1] = bg[1]; o[d + 2] = bg[2]; o[d + 3] = 255; }
-    }
-  }
-  cv.getContext('2d').putImageData(img, 0, 0);
-  return cv;
-}
+// ---------- pictures in crisp pixels (craftshow.js) ----------
 
 function drawResult() {
   const el = root(); const s = C.result?.scan; if (!el || !s?.ok || s.kind === 'patches') return;
@@ -603,66 +368,18 @@ function drawResult() {
   }
   const name = el.querySelector('[data-box="name"]');
   if (name && s.name) {
-    const { w, h, bits } = s.name; const rgba = new Uint8ClampedArray(w * h * 4); const ink = [27, 20, 48]; const paper = [246, 239, 224];
-    for (let j = 0; j < w * h; j += 1) { const c = bits[j >> 3] & (128 >> (j & 7)) ? ink : paper; rgba[4 * j] = c[0]; rgba[4 * j + 1] = c[1]; rgba[4 * j + 2] = c[2]; rgba[4 * j + 3] = 255; }
-    name.replaceChildren(pixelCanvas(rgba, w, h, name.clientWidth || 96, 6));
+    name.replaceChildren(pixelCanvas(nameRgba(s.name), s.name.w, s.name.h, name.clientWidth || 96, 6));
   }
   const snack = el.querySelector('[data-box="snack"]');
   if (snack) snack.replaceChildren(s.snack ? pixelCanvas(spriteRgba(s.snack, null), s.snack.w, s.snack.h, Math.min(snack.clientWidth || 96, 200), 8, PAPER) : Object.assign(document.createElement('div'), { className: 'cr-empty' }));
   startWalk();
 }
 
-// ---------- the walk across the grass ----------
+// ---------- the walk across the grass (craftshow.js playStrip) ----------
 
-const GRASS = ['#3c8d2f', '#4fa83a', '#69c04a', '#2f6f27'];
 function startWalk() {
   stopWalk();
   const box = root()?.querySelector('[data-walk]'); if (!box || !C.anim) return;
-  const dpr = window.devicePixelRatio || 1; const W = Math.max(200, Math.floor((box.clientWidth || 320) * dpr));
-  const f0 = C.anim.A.right.stand; const k = Math.max(1, Math.min(6, Math.floor(W / (f0.w * 2))));
-  const ground = 12; const sky = 6; const H = (f0.h + sky + ground) * k;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.className = 'cr-strip';
-  cv.style.width = `${W / dpr}px`; cv.style.height = `${H / dpr}px`;
-  box.replaceChildren(cv);
-  // the feet stand on the grass: the lowest drawn row of the standing frame
-  let feet = f0.h - 1; outer: for (let y = f0.h - 1; y >= 0; y -= 1) for (let x = 0; x < f0.w; x += 1) if (f0.data[4 * (y * f0.w + x) + 3]) { feet = y; break outer; }
-  const tiles = new Map();
-  const tile = (f) => {   // a frame as a small canvas, drawn scaled with no smoothing
-    if (!tiles.has(f)) { const c = document.createElement('canvas'); c.width = f.w; c.height = f.h; c.getContext('2d').putImageData(new ImageData(f.data, f.w, f.h), 0, 0); tiles.set(f, c); }
-    return tiles.get(f);
-  };
-  const cols = Math.floor(W / k); const top = sky + feet + 1;   // the grass's first row, in sprite pixels
-  const grass = document.createElement('canvas'); grass.width = cols; grass.height = H / k;
-  const gx = grass.getContext('2d');
-  for (let x = 0; x < cols; x += 1) {
-    const tuft = (x * 7 + (x >> 2) * 3) % 11 === 0 ? 2 : (x * 5) % 7 === 0 ? 1 : 0;
-    for (let y = top - tuft; y < grass.height; y += 1) { gx.fillStyle = y < top ? GRASS[2] : y === top ? GRASS[2] : (y - top + x) % 9 === 0 ? GRASS[3] : y < top + 3 ? GRASS[1] : GRASS[0]; gx.fillRect(x, y, 1, 1); }
-  }
-  const most = cols - f0.w;
-  const t = ALL.find((p) => p.id === C.result?.scan?.page); const still = Boolean(t) && !walks(t);   // it stands in the middle and blinks now and then
-  const W8 = { x: still ? Math.max(0, most >> 1) : 0, dir: 1, i: 0, pause: 0, steps: 0 };
-  const draw = () => {
-    const cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false;
-    cx.clearRect(0, 0, W, H); cx.fillStyle = '#d7f0ff'; cx.fillRect(0, 0, W, top * k);
-    cx.drawImage(grass, 0, 0, cols, grass.height, 0, 0, cols * k, grass.height * k);
-    const set = C.anim[C.look][W8.dir > 0 ? 'right' : 'left'];
-    const f = still ? (W8.i % 24 === 23 ? set.blink : set.stand) : W8.pause ? (W8.pause === 5 ? set.blink : set.stand) : set.walk[W8.i % 4];
-    cx.drawImage(tile(f), 0, 0, f.w, f.h, W8.x * k, sky * k, f.w * k, f.h * k);
-  };
-  const step = () => {
-    if (!cv.isConnected) { stopWalk(); return; }
-    if (still) W8.i += 1;
-    else if (W8.pause) {
-      W8.pause -= 1;
-      if (!W8.pause) W8.dir = -W8.dir;
-    } else {
-      W8.i += 1; W8.steps += 1; W8.x += W8.dir * STRIDE;
-      if (W8.x >= most || W8.x <= 0) { W8.x = Math.max(0, Math.min(most, W8.x)); W8.pause = 10; }
-    }
-    draw();
-  };
-  draw();
-  C.walk = W8; W8.timer = setInterval(step, STEP_MS);
+  C.walk = playStrip(box, () => C.anim[C.look]);
 }
-function stopWalk() { if (C.walk) clearInterval(C.walk.timer); C.walk = null; }
-
+function stopWalk() { C.walk?.stop(); C.walk = null; }
