@@ -94,3 +94,45 @@ html.cr-print-open, html.cr-print-open body { overflow: hidden; }
 /* the spots that stand out on the floor are tapped above their pieces */
 .c-station[data-spot="lens"], .c-station[data-spot="book"], .c-station[data-spot="bench"] { z-index: 180; }
 .v-craft { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; }
+
+/* ---------- the guide shelf and a guide, one step per screen (js/craftguides.js, js/guidekit.js) ---------- */
+.guide-shelf .guide-intro { margin: 4px 0 14px; }
+.guide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.guide-card { position: relative; display: grid; gap: 4px; justify-items: start; text-align: left; padding: 12px; border: 3px solid var(--px-ink); border-radius: 6px; background: #fffaf0; box-shadow: 0 4px 0 var(--px-ink); color: inherit; font: inherit; cursor: pointer; }
+.guide-card:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--px-ink); }
+.guide-card b { font-family: var(--px-font); font-size: 1.4rem; line-height: 1.1; }
+.guide-card small { color: var(--muted); }
+.guide-thumb { width: 100%; display: flex; justify-content: center; background: #fffdf6; border: 2px solid var(--px-ink); border-radius: 4px; padding: 6px; box-sizing: border-box; }
+.guide-thumb svg { width: 100%; max-height: 180px; }
+/* the done mark: a stitched patch in the corner */
+.guide-mark { position: absolute; top: -10px; right: -8px; padding: 4px 10px; font: 700 1.05rem/1 var(--px-font); color: #fff; background: #2b8a3e; border: 2px dashed #b2f2bb; outline: 3px solid var(--px-ink); border-radius: 6px; transform: rotate(4deg); }
+.guide-mark.pop { animation: guide-pop 0.6s steps(4) 1; }
+@keyframes guide-pop { 0% { transform: scale(0.2) rotate(-20deg); } 60% { transform: scale(1.35) rotate(8deg); } 100% { transform: scale(1) rotate(4deg); } }
+
+/* a guide: the picture fills the screen between the title and the big buttons */
+.screen.guide-step { max-width: 1100px; height: 100vh; height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding-bottom: max(12px, env(safe-area-inset-bottom)); overflow: hidden; }
+.gd-head { display: flex; align-items: center; gap: 12px; }
+.gd-title { display: grid; flex: 1; min-width: 0; }
+.gd-title b { font-family: var(--px-font); font-size: 1.5rem; line-height: 1.1; }
+.gd-title small { color: var(--muted); font-weight: 700; }
+.gd-pic { flex: 1; min-height: 0; margin: 0; display: flex; justify-content: center; align-items: center; background: #fffdf6; border: 3px solid var(--px-ink); border-radius: 6px; padding: 8px; }
+.gd-pic svg { width: 100%; height: 100%; display: block; }
+.gd-words { text-align: center; }
+.gd-words b { font-family: var(--px-font); font-size: 1.3rem; color: var(--muted); }
+.gd-words p { margin: 0; font-size: 1.6rem; font-weight: 800; line-height: 1.2; }
+.gd-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gd-nav .btn.huge { min-width: 180px; font-size: 1.5rem; }
+.gd-nav .btn[disabled] { visibility: hidden; }
+.gd-did { background: #2b8a3e; color: #fff; }
+.gd-dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.gd-dots i { width: 12px; height: 12px; background: #fff; border: 2px solid var(--px-ink); }
+.gd-dots i.past { background: #8fd67a; }
+.gd-dots i.on { background: #ffd43b; transform: scale(1.3); }
+/* the new squares draw themselves in, a few at a time (↻ shows it again) */
+.gd-pic .gk-new { animation: gk-in 0.5s steps(3) both; animation-delay: calc(var(--i, 0) * 60ms); }
+@keyframes gk-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .gd-pic .gk-new, .guide-mark.pop { animation: none; } }
+@media (max-width: 700px) {
+  .gd-words p { font-size: 1.25rem; }
+  .gd-nav .btn.huge { min-width: 0; padding: 14px 18px; font-size: 1.2rem; }
+}

@@ -253,6 +253,8 @@ const SHELL = [
   'css/craft.css',
   'js/craftart.js',
   'js/crafthouse.js',
+  'js/craftguides.js',
+  'js/guidekit.js',
   'js/craftrules.js',
   'manifest.webmanifest',
   'icons/favicon-48.png',

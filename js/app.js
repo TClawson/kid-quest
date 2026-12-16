@@ -34,6 +34,7 @@ import { ROUTINES, FREE_SEEDS, planDraft, routineList, moveChore, nudgeChore, fl
 import { musicHouseHtml, mountMusicHouses, cameInMusic } from './musichouse.js';
 import { craftHouseHtml, mountCraftHouses, cameInCraft } from './crafthouse.js';
 import { makingOpen, preserveOpen } from './craftrules.js';
+import { viewGuides, guideActions, openGuides, guideOpen } from './craftguides.js';
 import { musicTier, daysToMusicHouse, daysForMusicHouse, studioOpen, labOpen, deskOpen, tierInfo } from './musicrules.js';
 import { spotById, homeLayout, isPlaced, placeFurniture, needsMusicHouse, tankOf, tankRoom } from './furniture.js';
 import { houseRecord, openTurntable, spinning, stopRecord, setTurntableSync } from './turntable.js';
@@ -56,7 +57,7 @@ import { bookPages, bookCount, fishSpecies, tankFishes, tankSlots, putInTank, ta
 import { realFish, fmtWeight, CLASSES, weightRanges } from './fishfacts.js';
 import { fishPic } from './fishart.js';
 import { startMusic, stopMusic, playShowAudio, muffleMusic, wakeMusic } from './music.js';
-import { startIdleSleep, sleepCard, asleep } from './idlesleep.js';
+import { startIdleSleep, sleepCard, asleep, keepAwake } from './idlesleep.js';
 import { viewSongbook, mountSongbook, songbookActions, openSongbook, printCardHtml } from './songbook.js';
 import { viewStudio, mountStudio, studioActions, openStudio } from './studio.js';
 import { mountTestRec } from './testrec.js';
@@ -1434,6 +1435,11 @@ function craftView(kid, list, mood) {
 }
 
 const craftHandlers = {
+  // a station with its own screen opens it (true); the others still say they open soon
+  onStation: (id) => {
+    if (id === 'guides') { openGuides(); return true; }
+    return false;
+  },
   onExit: () => {
     const kid = kidById(ui.kidId);
     if (!kid) return;
@@ -3387,7 +3393,7 @@ const viewCraft = () => {
 };
 const mountCraftTest = (root) => { craftTest?.mountCraftTest(root); };
 
-const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, craft: viewCraft, station: viewStation, tokens: viewTokens };
+const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, craft: viewCraft, guides: viewGuides, station: viewStation, tokens: viewTokens };
 
 // Rows that scroll sideways (wardrobe tabs, buddy picker...) keep their place when the screen is redrawn.
 const SIDE_SCROLLERS = '.tabs, .pick';
@@ -3490,6 +3496,7 @@ function render() {
   mountTestRec($app);
   mountNfcTest($app);
   mountCraftTest($app);
+  keepAwake(guideOpen()); // a how-to guide keeps the screen lit (idlesleep.js)
   mountStationCard($app);
   mountLab($app);
   mountCompose($app);
@@ -4146,6 +4153,7 @@ actions.visitor = (el) => {
 
 // the leaderboard's This week / All time tabs
 Object.assign(actions, songbookActions);
+Object.assign(actions, guideActions);
 Object.assign(actions, stationActions); // Parents › Settings › Buddy station, its Chore tokens screen and the station screen (station.js)
 // leaving the buddy station a parent started always takes the parent PIN, even on a parent's own
 // phone; a visit (a token tapped elsewhere in the game) goes back to that screen without it

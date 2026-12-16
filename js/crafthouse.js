@@ -1,8 +1,9 @@
 // The Craft House, inside: a walkable workshop in the village world, like the music house
 // (musichouse.js). It stands in every village from the first day. The kid taps to walk the
-// buddy round it; walking up to a spot uses it. In this first step every spot says it opens
-// soon; their own screens come later (the page rack, the come-alive camera, the workbench, the
-// guides, the Maker's Book, the shelf of things made and the back door to the nature preserve).
+// buddy round it; walking up to a spot uses it. The guide shelf opens its own screen
+// (craftguides.js); every other spot still says it opens soon. Their own screens come later
+// (the page rack, the come-alive camera, the workbench, the Maker's Book, the shelf of things
+// made and the back door to the nature preserve).
 // The door in the front wall leads back out to the village, in front of the Craft House.
 
 import { CROOM, paintCraftRoom } from './craftart.js';
@@ -61,7 +62,8 @@ export function cameInCraft(kidId) { memory.set(kidId, { entering: true }); }
 
 /**
  * Starts every Craft House inside root. handlers: {
- *   onStation(id): a spot was used (none has its own screen yet: each says it opens soon),
+ *   onStation(id): a spot was used; true when it opened its own screen (the guide shelf),
+ *     otherwise the spot says it opens soon,
  *   onExit(): the buddy went out the door, sound(name),
  * }
  */
@@ -143,11 +145,12 @@ function mount(section, handlers) {
     closeDialog();
   });
 
-  // a spot: each says it opens soon, for now (their screens come in later steps)
+  // a spot: one with its own screen opens it (onStation answers true: the guide shelf); the
+  // others say they open soon, for now (their screens come in later steps)
   const useStation = (id) => {
     const s = STATIONS[id];
     if (!s) return;
-    handlers.onStation?.(id);
+    if (handlers.onStation?.(id)) return;
     say(s.name, s.soon);
   };
 
