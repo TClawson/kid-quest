@@ -26,15 +26,27 @@
 // card opens over the scene: the animal big on a crop of the painted panel (craftshow.js
 // playStrip), its handwritten name tag, the page's fact, the drawn snack and "Alive since ...".
 //
+// The Hollow's daily life (preservelife.js rules, preservedecor.js art, preserveplay.js games): the
+// shared heart row top left (a heart flies to it and pops in when a wish is granted), the kid's
+// decorations at their spots (by their feet row among homes and animals; the bird house on the
+// oak), today's find glinting at its spot, a wish bubble over the wishing animal (dimmed until
+// today's chores are done) and a gift's bundle at its animal's feet. Pat: rubbing today's spot
+// (the animal's parts under the finger, from a puppet whose colors are its parts); snack: a toss
+// from the tray under the panel (a flick, or a tap aimed at the animal), which it jumps to catch. A
+// decoration gift's free spots glow until one is tapped. Under the panel a card holds the tray,
+// "Finds: n of 20" with every find as a silhouette (found ones in color) and the eight decorations.
+// Each change is written through the rules and saved (ctx.js save); a visit shows only the
+// sibling's heart row and decorations, and saves nothing.
+//
 // The panel is one canvas at HOLLOW's size, grown by a CSS transform to a whole number of device
 // pixels a panel pixel (3 CSS px on a tablet, 2 on a phone, rounded to the device), never
 // smoothed; the stage scrolls sideways when it is wider than the screen, starting with the first
 // animal in the middle, a soft fade at each edge that has more scene.
 
-import { ui, kidById, render, today } from './ctx.js';
+import { ui, state, kidById, render, save, today } from './ctx.js';
 import { PAGES, pageFor } from './craftpages.js';
 import { partMasks, PAPER } from './craftpage.js';
-import { CRAFT_LOOK, HOME_LONG } from './craftrules.js';
+import { CRAFT_LOOK, HOME_LONG, LIVE_LONG } from './craftrules.js';
 import { homeFrames } from './craftrig.js';
 import { drawLive, fxPixels, LiveBrain } from './craftlive.js';
 import { loadArt, heldArt } from './craftstore.js';
@@ -47,6 +59,9 @@ import { HOLLOW, paintHollow, groundShadow, nightTint, NIGHT_BLUE } from './pres
 import { stripOf, hintOf, tileLine, tilePicture, opaqueBox } from './preservestrip.js';
 import { visitorOf, butterflyAt, paintButterfly, paintFireflies, AWAY } from './preservevisitor.js';
 import { visit, endVisit, startVisit, hostOf, visitRow, visitLine } from './preservevisit.js';
+import { startWishes, openWish, grantWish, patSpot, findToday, takeFind, FINDS, DECOR, SPOTS, decorById, freeSpots, openGift, rewardsOpen, HEARTS_FOR_GIFT } from './preservelife.js';
+import { paintDecor, decorBox, paintDecorSilhouette, VARIANTS, paintFind, paintFindSilhouette, findSize, paintWish, paintWishIcon, paintHearts, paintHeart, paintHeartPop, HEART, paintGift } from './preservedecor.js';
+import { partLook, partAt, rubStart, rubMove, STROKES, GRAVITY, arcAt, aimAt, flickSpeed, NEAR, CATCH, within, bonks, bounceOff, shrinkSprite } from './preserveplay.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -199,7 +214,7 @@ const win = globalThis.window;
 
 /** For tests: what the preserve shows (boxes in panel pixels). */
 export function preserveState() {
-  return { on: S.on, visit: visit.id, status: visit.status, night: S.night, card: S.card, butterfly: S.vpos, animals: S.animals.map((a) => ({ id: a.id, x: a.x, y: a.y, act: a.out?.act || null, asleep: a.asleep, box: a.box })) };
+  return { on: S.on, visit: visit.id, status: visit.status, night: S.night, card: S.card, butterfly: S.vpos, animals: S.animals.map((a) => ({ id: a.id, x: a.x, y: a.y, act: a.out?.act || null, asleep: a.asleep, box: a.box })), life: lifeState() };
 }
 
 /** The kid whose Oak Hollow shows: the one visited, or the kid's own. */
@@ -228,6 +243,7 @@ export function viewPreserve() {
       </header>
       <div class="pv-wrap"><div id="craft-preserve" class="pv-stage" data-cast="${esc(sign)}" data-visit="${esc(away ? `${kid.id}:${visit.status}` : '')}"></div></div>
       ${cast.animals.length || away ? '' : `<p class="pv-empty">${esc(EMPTY_LINE)}</p>`}
+      ${away ? '' : '<section class="card pv-life" aria-label="Wishes and finds"><div class="pv-tray-slot"></div><p class="pv-finds-t"></p><div class="pv-finds"></div><p class="pv-set-t">Decorations</p><div class="pv-set"></div></section>'}
       <section class="pv-who" aria-label="Who lives here">
         <p class="pv-count">${esc(strip.line)}</p>
         ${away ? '' : `<div class="pv-tiles">${strip.tiles.map(tile).join('')}</div>`}
@@ -255,7 +271,7 @@ export function mountPreserve(root) {
 
 /** The screen was left: the loop stops and the card closes. */
 function leave() {
-  stop(); closeCard(); clearTimeout(S.bubbleT);
+  stop(); closeCard(); clearTimeout(S.bubbleT); dropDrag();
   Object.assign(S, { on: false, el: null, cv: null, animals: [], homes: [], pending: null, hint: null, said: '' });
 }
 
@@ -281,7 +297,7 @@ function build(el) {
     const set = puppetOf(kid, a.id); if (!set) continue;
     const half = Math.ceil((set.live.geom.w * set.live.k) / 2) + 1;   // its whole body stays in the panel
     a.room = [Math.min(0, Math.max(a.room[0], half - a.x)), Math.max(0, Math.min(a.room[1], HOLLOW.W - half - a.x))];
-    S.animals.push({ ...a, live: set.live, brain: new LiveBrain(set.live, brainSeed(kid.id, a.id, S.salt)), out: null, tile: canvasOf(1, 1), box: null, foot: footOf(drawLive(set.live)), asleep: sleeps(a.moves, now), poke: false, born: visit.id && !S.seen.ids.has(a.id) ? t0 : 0 });
+    S.animals.push({ ...a, t: set.t, set, live: set.live, brain: new LiveBrain(set.live, brainSeed(kid.id, a.id, S.salt)), out: null, tile: canvasOf(1, 1), box: null, foot: footOf(drawLive(set.live)), asleep: sleeps(a.moves, now), poke: false, born: visit.id && !S.seen.ids.has(a.id) ? t0 : 0 });
     if (visit.id) S.seen.ids.add(a.id);
   }
   const box = document.createElement('div'); box.className = 'pv-box';
@@ -295,7 +311,12 @@ function build(el) {
   el.addEventListener('scroll', edges, { passive: true });
   edges();
   S.cv.addEventListener('click', onTap);
+  S.cv.addEventListener('pointerdown', onDown);
+  S.cv.addEventListener('pointermove', onRub);
+  S.cv.addEventListener('pointerup', onUp);
+  S.cv.addEventListener('pointercancel', onUp);
   fillStrip(kid);
+  lifeStart(kid);
   if (keepCard && S.animals.some((a) => a.id === keepCard)) openCard(keepCard);
   start();
 }
@@ -343,8 +364,8 @@ function frame(t) {
     showHint(now);
   }
   for (const a of S.animals) {
-    const out = a.brain.update(dt, { travels: a.travels, room: a.room, asleep: a.asleep, poke: a.poke });
-    a.poke = false;
+    const out = a.brain.update(dt, { travels: a.travels && !a.held, room: a.room, asleep: a.asleep, poke: a.poke, want: a.want, now: Boolean(a.want) });
+    a.poke = false; a.want = null;
     if (out.ticks) { a.out = out; S.dirty = true; }
     if (a.born && t - a.born < FADE + 50) S.dirty = true;
   }
@@ -355,6 +376,7 @@ function frame(t) {
     const a = S.animals.find((b) => b.id === p.id); const reacts = a && (a.out?.act === 'happy' || a.out?.act === 'startle');
     if (!a) S.pending = null; else if ((reacts && t - p.at > 350) || t - p.at > 900) { S.pending = null; openCard(a.id); }
   }
+  lifeFrame();
   if (S.dirty) draw();
   S.raf = requestAnimationFrame(frame);
 }
@@ -376,8 +398,13 @@ function draw() {
   const put = (x, y, c) => { cx.fillStyle = c; cx.fillRect(x, y, 1, 1); };
   if (S.gone && S.vt - S.gone.at > AWAY + 3) S.gone = null;
   const fly = S.night || !S.visitor ? null : butterflyAt(S.visitor, S.vt, S.gone);
-  const items = [...S.homes.map((h) => ({ y: h.y, z: 0, h })), ...S.animals.map((a) => ({ y: a.y, z: 1, a }))].sort((u, v) => u.y - v.y || u.z - v.z);
+  for (const d of life.decor) if (d.on === 'tree') decorAt(cx, put, d);   // on the old oak, behind all
+  const things = [...life.decor.filter((d) => d.on !== 'tree').map((d) => ({ y: d.y, z: 0, d })), ...(life.find ? [{ y: life.find.y, z: 2, find: life.find }] : []), ...(life.gift ? [{ y: life.gift.y, z: 2, gift: life.gift }] : [])];
+  const items = [...S.homes.map((h) => ({ y: h.y, z: 0, h })), ...S.animals.map((a) => ({ y: a.y, z: 1, a })), ...things].sort((u, v) => u.y - v.y || u.z - v.z);
   for (const it of items) {
+    if (it.d) { decorAt(cx, put, it.d); continue; }
+    if (it.find) { const { h } = findSize(it.find.id); paintFind(put, it.find.id, [it.find.x, Math.min(HOLLOW.H - 2, it.find.y + (h >> 1))], { night: S.night, t: S.vt }); continue; }
+    if (it.gift) { paintGift(put, [it.gift.x, it.gift.y], { night: S.night, t: S.vt }); continue; }
     if (it.h) {
       const { x, y } = it.h; const [x0, , x1, y1] = it.h.art.box; const art = looks(it.h.art);
       const dx = x - Math.round((x0 + x1) / 2); const dy = y - y1;
@@ -394,7 +421,7 @@ function draw() {
     groundShadow(put, S.night, fx, a.y, Math.max(3, rx * s), 2.2 * s, 0.24 * s);   // on the ground under it, smaller and fainter in the air
     if (a.tile.width !== f.w || a.tile.height !== f.h) { a.tile.width = f.w; a.tile.height = f.h; }
     a.tile.getContext('2d').putImageData(new ImageData(dim ? nightTint(f.data, dim) : f.data, f.w, f.h), 0, 0);
-    const X = fx - f.anchor[0]; const Y = top - f.anchor[1];
+    const X = fx - f.anchor[0]; const Y = top - f.anchor[1]; a.at = { X, Y, fx, top };
     cx.drawImage(a.tile, X, Y);
     const sp = fxPixels(L, out.pose);   // hearts, z's, a fly, a tongue
     for (let i = 0; i < sp.length; i += 5) put(X + sp[i], Y + sp[i + 1], `rgb(${lean(sp[i + 2], 0, dim)},${lean(sp[i + 3], 1, dim)},${lean(sp[i + 4], 2, dim)})`);
@@ -405,6 +432,7 @@ function draw() {
   }
   if (fly) { paintButterfly(put, S.visitor, fly, S.vt, Boolean(S.gone)); S.vpos = fly.map(Math.round); }   // in the air, over all
   if (S.front) cx.drawImage(S.front, 0, 0);
+  drawLife(cx, put);
   if (S.night && S.visitor) paintFireflies(put, S.visitor, S.vt);
 }
 
@@ -412,7 +440,10 @@ function onTap(e) {
   if (S.card) return;
   const r = S.cv.getBoundingClientRect();
   const x = ((e.clientX - r.left) / r.width) * HOLLOW.W; const y = ((e.clientY - r.top) / r.height) * HOLLOW.H;
+  if (S.rubbed && performance.now() - S.rubbed < 400) { S.rubbed = 0; return; }   // the end of a rub, not a tap
+  if (life.own && lifeTap(x, y, true)) return;
   const hit = [...S.animals].sort((u, v) => v.y - u.y).find((a) => a.box && x >= a.box[0] && x < a.box[0] + a.box[2] && y >= a.box[1] && y < a.box[1] + a.box[3]);
+  if (!hit && life.own && lifeTap(x, y, false)) return;
   if (hit) { sounds.tap(); hit.poke = true; S.pending = { id: hit.id, at: performance.now() }; return; }
   const reach = Math.max(6, 16 / (S.k || 1)); const f = S.vpos;   // at least 32 CSS px each way
   if (f && !S.gone && Math.abs(x - f[0]) <= reach && Math.abs(y - f[1]) <= reach) { sounds.tap(); S.gone = { at: S.vt, from: f }; return; }
@@ -434,6 +465,440 @@ function bubble(id, s) {
   b.style.left = `${clamp(s.x * S.k - b.offsetWidth / 2, 4, box.offsetWidth - b.offsetWidth - 4)}px`;
   b.style.top = `${Math.max(4, (s.y - 21) * S.k - b.offsetHeight)}px`;
   S.bubbleT = setTimeout(() => b.remove(), 2000);
+}
+
+// ---------- the Hollow's daily life: the heart row, decorations, the find, wishes and gifts ----------
+
+// life: own (the kid's own Oak Hollow, not a visit), day, open (today's chores done: rewardsOpen);
+// shown (full hearts drawn in the row), fly { from, i, at } a heart flying to row place i, pop { i, at }
+// a heart popping in; decor [{ id, c, s, x, y, on }] the decorations at their spots; find (today's, or
+// null), sparkle { x, y, at } where it was taken; wish (the open wish, with its animal a, shown over
+// it), spot (today's pat spot), rub (pat strokes so far), rubbing (a finger is down on the animal),
+// bubble the drawn bubble's box; toss (a snack in the air: th the throw, at, bonk, near, home, land),
+// tries (throws at this wish), drag (the tray's snack under a finger); gift { x, y } where the bundle
+// sits, placing { id, c, spots } a decoration waiting to be put on a spot; wait (ms: when the next
+// bubble or gift shows after a granted wish); checked (ms: the chores and the day looked at).
+const life = { own: false, day: '', open: false, shown: 0, fly: null, pop: null, decor: [], find: null, sparkle: null, wish: null, spot: null, rub: rubStart(), rubbing: false, bubble: null, toss: null, tries: 0, drag: null, gift: null, placing: null, wait: 0, checked: 0 };
+const ROW = [4, 4];   // the heart row's top left corner
+const JUMP = { walk: 'pounce', hop: 'leap', perch: 'flap' };
+const CHORES = 'Finish today\'s chores first.';
+const say = (line, ms = 4000) => { S.said = line; S.saidUntil = performance.now() + ms; showHint(new Date()); };
+const nameOf = (id) => pageFor(id).name.split(' ').pop().toLowerCase();
+const aOrAn = (w) => (/^[aeiou]/i.test(w) ? 'an' : 'a');
+
+/** The screen opens (or a visit shows): today's wishes are drawn from the animals in the panel, and what the kid has is read. */
+function lifeStart(kid) {
+  const own = !visit.id; const day = today();
+  Object.assign(life, { own, day, fly: null, pop: null, sparkle: null, wish: null, rub: rubStart(), rubbing: false, bubble: null, toss: null, tries: 0, placing: null, wait: 0, checked: performance.now() });
+  dropDrag();
+  if (own && startWishes(kid, day, S.animals.map((a) => a.id))) save();
+  life.open = own && rewardsOpen(state, kid, day).open;
+  lifeRead(kid);
+}
+
+/** What the kid's document says now: the row, the decorations, and (their own Oak Hollow) the find, the open wish and the gift. */
+function lifeRead(kid) {
+  const c = kid.craft || {};
+  if (!life.fly && !life.pop) life.shown = Math.min(HEARTS_FOR_GIFT, Number(c.hearts) || 0);
+  life.decor = Object.entries(c.decor || {}).map(([id, e]) => { const s = SPOTS.find((p) => p.id === e?.s); return s && decorById(id) ? { id, c: Number(e.c) || 0, s: s.id, x: s.x, y: s.y, on: s.on } : null; }).filter(Boolean);
+  const was = life.wish;
+  life.find = null; life.wish = null; life.gift = null; life.spot = null;
+  if (life.own) {
+    life.find = findToday(kid, life.day);
+    const w = openWish(kid, life.day); const a = w && S.animals.find((b) => b.id === w.p);
+    if (a) life.wish = { ...w, a };
+    if (!a || w.i !== was?.i) { life.rub = rubStart(); life.tries = 0; }
+    if (life.wish?.k === 'pat') life.spot = patSpot(kid.id, a.id, life.day, a.t);
+    if (c.gift && !life.placing) life.gift = giftSpot(c.gift.from);
+  }
+  touchy();
+  fillLife(kid);
+  S.dirty = true;
+}
+
+/** Where a gift's bundle sits: at the feet of the animal it came from, or by the den when that animal is not here. */
+function giftSpot(from) {
+  const a = S.animals.find((b) => b.id === from);
+  if (!a) { const den = HOLLOW.homes.find((h) => h.id === 'oak-den') || HOLLOW.homes[0]; return { x: den.x + 30, y: den.y + 6 }; }
+  if (a.moves === 'perch') return { x: a.x - 4, y: HOLLOW.perch.y + 34 };   // in front of the stump it stands on
+  return { x: clamp(a.x + (a.x > HOLLOW.W - 40 ? -16 : 16), 10, HOLLOW.W - 10), y: a.y + 1 };
+}
+
+/** A pat wish open to play: the panel keeps a finger's moves to itself (no scrolling while rubbing). */
+function touchy() { if (S.cv) S.cv.style.touchAction = life.wish?.k === 'pat' && life.open ? 'none' : ''; }
+
+/** Once a second: today's chores done since the screen opened, or a new day. */
+function lifeClock(now) {
+  if (!life.own || now - life.checked < 1000) return;
+  life.checked = now;
+  const kid = kidById(S.kidId); if (!kid) return;
+  if (today() !== life.day) { lifeStart(kid); return; }
+  const open = rewardsOpen(state, kid, life.day).open;
+  if (open !== life.open) { life.open = open; lifeRead(kid); }
+}
+
+function lifeFrame() {
+  const now = performance.now();
+  lifeClock(now);
+  if (life.fly) { S.dirty = true; if (now - life.fly.at > 700) { life.pop = { i: life.fly.i, at: now }; life.shown = Math.min(HEARTS_FOR_GIFT, life.fly.i + 1); life.fly = null; } }
+  if (life.pop) { S.dirty = true; if (now - life.pop.at > 340) life.pop = null; }
+  if (life.sparkle) { S.dirty = true; if (now - life.sparkle.at > 600) life.sparkle = null; }
+  if (life.placing) S.dirty = true;
+  if (life.toss) tossStep(now);
+  if (life.wait && now > life.wait && !life.fly && !life.pop) {
+    life.wait = 0;
+    const kid = kidById(S.kidId); if (!kid) return;
+    const had = Boolean(life.gift); lifeRead(kid);
+    if (life.gift && !had) say(`The ${nameOf(kid.craft.gift.from)} brought a gift! Tap it to open.`, 6000);
+    else if (!life.wish && !life.gift) say('That\'s all the wishes today. Come back tomorrow!', 6000);
+  }
+}
+
+// where an animal's head top and mouth are in the panel now
+function headOf(a, which) {
+  const L = a.live; const out = a.out || { x: 0, lift: 0, facing: 1 }; const g = L.geom[which];
+  return [Math.round(a.x + out.x + (out.facing || 1) * g[0] * L.k), Math.round(a.y - out.lift + g[1] * L.k)];
+}
+
+/** A wish granted: the animal's happy act, a heart flies to the row, then the next bubble (or the gift). */
+function grant() {
+  const kid = kidById(S.kidId); const w = life.wish; if (!kid || !w || visit.id) return;
+  const at = Math.min(HEARTS_FOR_GIFT - 1, Number(kid.craft?.hearts) || 0);
+  const r = grantWish(kid, life.day, w.i); if (!r) return;
+  save();
+  sounds.tap();
+  endRub(); w.a.held = false; w.a.want = 'happy';
+  life.fly = { from: headOf(w.a, 'top'), i: at, at: performance.now() };
+  Object.assign(life, { wish: null, bubble: null, toss: null, spot: null, rub: rubStart(), wait: performance.now() + (r.gift ? 1700 : 1200) });
+  touchy(); fillLife(kid);
+}
+
+// ---------- taps on the life in the panel ----------
+
+/**
+ * A tap at panel pixel (x, y): over (before the animals: a spot being chosen, the bubble) or on the
+ * ground (after them: the gift, the find; an animal standing over one takes the tap). Returns
+ * whether it took the tap.
+ */
+function lifeTap(x, y, over) {
+  const reach = Math.max(6, 16 / (S.k || 1));
+  const near = (cx, cy, rx, ry) => Math.abs(x - cx) <= Math.max(reach, rx) && Math.abs(y - cy) <= Math.max(reach, ry);
+  if (life.placing && over) {
+    const b = decorBox(life.placing.id, life.placing.c);
+    const s = life.placing.spots.find((p) => near(p.x + b.x + b.w / 2, p.y + b.y + b.h / 2, b.w / 2 + 2, b.h / 2 + 2));
+    if (s) { place(s); return true; }
+  }
+  const b = life.bubble;
+  if (b && near(b[0] + b[2] / 2, b[1] + b[3] / 2, b[2] / 2 + 2, b[3] / 2 + 2)) { tapBubble(); return true; }
+  if (over) return false;
+  const g = life.gift;
+  if (g && near(g.x, g.y - 6, 8, 8)) { tapGift(); return true; }
+  const f = life.find;
+  if (f && near(f.x, f.y, 6, 6)) { tapFind(); return true; }
+  return false;
+}
+
+function tapBubble() {
+  sounds.tap();
+  const w = life.wish; if (!w) return;
+  if (!life.open) { say(CHORES); return; }
+  if (w.k === 'pat') say(`The ${nameOf(w.p)} wants a pat. Rub it where it likes it best!`);
+  else if (w.k === 'snack') say(`The ${nameOf(w.p)} is hungry. Toss it the snack from the tray!`);
+  else grant();   // TODO(part B): hide and seek and "copy me" tricks get their games; until then a tap on their bubble grants them
+}
+
+function tapFind() {
+  sounds.tap();
+  if (!life.open) { say(CHORES); return; }
+  const kid = kidById(S.kidId); const f = kid && takeFind(kid, life.day); if (!f) return;
+  save();
+  life.sparkle = { x: f.x, y: f.y, at: performance.now() }; life.find = null; S.dirty = true;
+  const name = (FINDS.find((x) => x.id === f.id)?.name || 'thing').toLowerCase();
+  say(`You found ${aOrAn(name)} ${name}!`);
+  fillLife(kid, f.id);
+}
+
+function tapGift() {
+  sounds.tap();
+  const kid = kidById(S.kidId); const g = kid?.craft?.gift; if (!g) return;
+  if (!life.open) { say(CHORES); return; }
+  if (g.kind === 'decor' && !kid.craft.decor?.[g.id]) {   // a new decoration: the kid picks its spot
+    life.placing = { id: g.id, c: Number(g.c) || 0, spots: freeSpots(kid, g.id) };
+    life.gift = null; S.dirty = true;
+    const name = decorById(g.id).name.toLowerCase();
+    say(`${aOrAn(name) === 'an' ? 'An' : 'A'} ${name}! Tap a glowing spot to put it there.`, 10000);
+    return;
+  }
+  const r = openGift(kid, life.day); if (!r) return;
+  save();
+  say(r.kind === 'page' ? 'A new page! It\'s on your rack now.' : `The ${decorById(r.id).name.toLowerCase()} has a new color!`, 6000);
+  lifeRead(kid);
+}
+
+function place(s) {
+  const kid = kidById(S.kidId); const p = life.placing; if (!kid || !p) return;
+  const r = openGift(kid, life.day, s.id); if (!r) return;
+  save();
+  sounds.tap();
+  life.placing = null;
+  const v = VARIANTS[r.id]?.[r.c]?.name; const name = decorById(r.id).name.toLowerCase();
+  say(`${v ? `${v[0].toUpperCase()}${v.slice(1)} ${name}` : decorById(r.id).name}! It's here for good.`, 6000);
+  lifeRead(kid);
+}
+
+// ---------- a pat: rubbing over the animal ----------
+
+const panelAt = (e) => { const r = S.cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * HOLLOW.W, ((e.clientY - r.top) / r.height) * HOLLOW.H]; };
+/** The animal's parts as colors, posed like the animal (made once a page). */
+const partsOf = (a) => (a.set.parts ||= livePuppet(partLook(partMasks(a.t, LIVE_LONG)), a.t));
+/** What is under panel pixel (x, y) of a pat-wishing animal: 'spot' (today's spot), 'off' (another part) or null. */
+function partUnder(a, x, y) {
+  if (!a.at || !a.out || !life.spot) return null;
+  const i = partAt(drawLive(partsOf(a), a.out.pose), x - a.at.X, y - a.at.Y);
+  return i < 0 ? null : life.spot.parts.includes(a.t.parts[i].id) ? 'spot' : 'off';
+}
+
+function onDown(e) {
+  S.down = { x: e.clientX, y: e.clientY, far: 0 };
+  const w = life.wish;
+  if (!life.own || !w || w.k !== 'pat' || !life.open || S.card) return;
+  const [x, y] = panelAt(e); const b = w.a.box;
+  if (!b || x < b[0] || x >= b[0] + b[2] || y < b[1] || y >= b[1] + b[3]) return;
+  life.rubbing = true; S.down.rub = true; w.a.held = true; w.a.want = 'idle';   // it holds still to be patted
+  life.rub = { ...rubStart(), n: life.rub.n };
+  try { S.cv.setPointerCapture(e.pointerId); } catch { /* a pointer the page cannot hold */ }
+  onRub(e);
+}
+function onRub(e) {
+  if (S.down) S.down.far = Math.max(S.down.far, Math.hypot(e.clientX - S.down.x, e.clientY - S.down.y));
+  const w = life.wish;
+  if (!life.rubbing || !w || w.k !== 'pat') return;
+  const [x, y] = panelAt(e);
+  const r = rubMove(life.rub, x, y, partUnder(w.a, x, y)); life.rub = r.rub;
+  const act = w.a.out?.act;
+  if (r.wrong) { w.a.want = 'shake'; say('Not there... try somewhere else!', 2500); } else if (act !== 'idle' && act !== 'shake' && act !== 'happy') w.a.want = 'idle';
+  if (r.stroke) { S.dirty = true; if (life.rub.n >= STROKES) grant(); }
+}
+function onUp() {
+  if (S.down?.far > (S.down?.rub ? 3 : 10)) S.rubbed = performance.now();   // the click that ends a rub (or a drag) is not a tap
+  S.down = null;
+  endRub();
+}
+function endRub() { if (!life.rubbing) return; life.rubbing = false; if (life.wish) life.wish.a.held = false; }
+
+// ---------- a snack, tossed from the tray ----------
+
+/** An animal's snack at the panel's size ({ w, h, data, cv, berry }): the kid's own drawn one, or a berry. */
+function snackOf(a) {
+  if (a.snack) return a.snack;
+  const sn = a.set?.extras?.snack; let f = null;
+  if (sn) { try { f = shrinkSprite({ w: sn.w, h: sn.h, data: spriteRgba(sn, null) }, 9); } catch { f = null; } }
+  if (!f?.w) {
+    const data = new Uint8ClampedArray(9 * 9 * 4);
+    paintWishIcon((x, y, c) => { data.set([1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).concat(255), 4 * (y * 9 + x)); }, 'snack', [0, 0]);
+    f = { w: 9, h: 9, data, berry: true };
+  }
+  f.cv = frameCanvas(f);
+  a.snack = f;
+  return f;
+}
+
+function trayDown(e) {
+  const w = life.wish; if (!w || w.k !== 'snack') return;
+  e.preventDefault();
+  dropDrag();
+  const f = snackOf(w.a); const ghost = Object.assign(document.createElement('canvas'), { className: 'pv-ghost', width: f.w, height: f.h });
+  ghost.getContext('2d').drawImage(f.cv, 0, 0);
+  const k = S.k || 2; Object.assign(ghost.style, { width: `${f.w * k}px`, height: `${f.h * k}px` });
+  const tray = e.currentTarget.getBoundingClientRect();
+  life.drag = { x0: e.clientX, y0: e.clientY, from: tray.left + tray.width / 2, samples: [{ x: e.clientX, y: e.clientY, t: performance.now() }], ghost, move: (ev) => trayMove(ev), up: (ev) => trayUp(ev) };
+  win.addEventListener('pointermove', life.drag.move); win.addEventListener('pointerup', life.drag.up); win.addEventListener('pointercancel', life.drag.up);
+}
+function trayMove(e) {
+  const d = life.drag; if (!d) return;
+  d.samples.push({ x: e.clientX, y: e.clientY, t: performance.now() }); if (d.samples.length > 12) d.samples.shift();
+  if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 8 && !d.ghost.isConnected) document.body.append(d.ghost);
+  d.ghost.style.left = `${e.clientX - d.ghost.offsetWidth / 2}px`; d.ghost.style.top = `${e.clientY - d.ghost.offsetHeight / 2}px`;
+}
+function trayUp(e) {
+  const d = life.drag; if (!d) return;
+  trayMove(e); dropDrag();
+  const w = life.wish; if (!w || w.k !== 'snack' || !S.cv) return;
+  if (!life.open) { sounds.tap(); say(CHORES); return; }
+  if (life.toss) return;
+  const r = S.cv.getBoundingClientRect(); const k = r.width / HOLLOW.W;
+  let th;
+  if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 12) {   // a plain tap: at the wishing animal, from under the panel
+    th = aimAt([clamp((d.from - r.left) / k, 4, HOLLOW.W - 4), HOLLOW.H + 4], headOf(w.a, 'mouth'), 0.8);
+  } else {   // a flick: from where it was let go, as fast and the way the finger went
+    const [vx, vy] = flickSpeed(d.samples).map((v) => v / k); const sp = Math.hypot(vx, vy); const cut = sp > 700 ? 700 / sp : 1;
+    th = { x: clamp((e.clientX - r.left) / k, -4, HOLLOW.W + 4), y: Math.min(HOLLOW.H + 4, (e.clientY - r.top) / k), vx: vx * cut, vy: vy * cut };
+  }
+  sounds.tap();
+  life.toss = { th, at: performance.now(), bonk: !life.tries && bonks(S.kidId, life.day, w.i), near: false, home: null, land: 0, p: [th.x, th.y] };
+  life.tries += 1; w.a.held = true;
+}
+function dropDrag() {
+  const d = life.drag; if (!d) return;
+  life.drag = null; d.ghost.remove();
+  win.removeEventListener('pointermove', d.move); win.removeEventListener('pointerup', d.up); win.removeEventListener('pointercancel', d.up);
+}
+
+/** The snack in the air: it comes near and the animal jumps and catches it (the first throw now and then bonks off its nose), or it lands and is gone. */
+function tossStep(now) {
+  const T = life.toss; const w = life.wish; S.dirty = true;
+  if (!w || w.k !== 'snack') { life.toss = null; return; }
+  const a = w.a; const m = headOf(a, 'mouth');
+  const done = () => { life.toss = null; a.held = false; };
+  if (T.land) { if (now - T.land > 1200) done(); return; }   // lying on the ground a moment
+  if (T.home) {   // caught: into its mouth
+    const u = clamp((now - T.home.at) / 250, 0, 1);
+    T.p = [T.home.from[0] + (m[0] - T.home.from[0]) * u, T.home.from[1] + (m[1] - T.home.from[1]) * u];
+    if (u >= 1) { done(); grant(); }
+    return;
+  }
+  const t = (now - T.at) / 1000; const p = arcAt(T.th, t); T.p = p;
+  if (!T.near && within(p, m, NEAR)) { T.near = true; if (!T.bonk) a.want = JUMP[a.moves] || 'pounce'; }
+  if (T.bonk && within(p, m, CATCH)) {   // off its nose and down
+    T.th = bounceOff(p, T.th.vx); T.at = now; T.bonk = false; T.bonked = true;
+    a.want = 'shake'; say('Bonk! Right off its nose. Try again!', 2500);
+    return;
+  }
+  if (T.near && !T.bonk && !T.bonked && (within(p, m, CATCH + 4) || a.out?.act === JUMP[a.moves])) { T.home = { from: p, at: now }; return; }
+  const falling = T.th.vy + GRAVITY * t > 0; const floor = clamp(a.y + 3, HOLLOW.ground[0], HOLLOW.H - 3);
+  if (falling && p[1] >= floor && p[0] > -4 && p[0] < HOLLOW.W + 4) { T.land = now; T.p = [p[0], floor]; return; }
+  if (t > 4 || p[0] < -16 || p[0] > HOLLOW.W + 16) done();
+}
+
+// ---------- drawing the life ----------
+
+const decorArt = new Map();   // a decoration's picture, by id, color, night, frame and how it hangs
+const CORD = 14;              // a bird house on the limb hangs this far under it: its roof's top at the spot
+/** A decoration at its spot (a lantern at night is painted fresh: its light flickers). */
+function decorAt(cx, put, d) {
+  const limb = d.s === 'limb';
+  const o = { night: S.night, t: S.vt, ...(d.on === 'tree' ? { hang: limb ? 'branch' : 'trunk', cord: CORD } : {}) };
+  const y = limb ? d.y - CORD : d.y;
+  if (d.id === 'lantern' && S.night) { paintDecor(put, d.id, d.c, [d.x, y], o); return; }
+  const frame = d.id === 'pinwheel' ? Math.floor(S.vt * 6) % 2 : 0;
+  const key = `${d.id}|${d.c}|${S.night ? 1 : 0}|${frame}|${o.hang || ''}`;
+  let cv = decorArt.get(key);
+  if (!cv) { cv = canvasOf(64, 64); const g = cv.getContext('2d'); paintDecor((x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); }, d.id, d.c, [32, 40], { ...o, frame }); decorArt.set(key, cv); }
+  cx.drawImage(cv, d.x - 32, y - 40);
+}
+
+const outlines = new Map();
+/** A decoration's outer outline pixels round its anchor (gaps inside it, like a bench's slats, left out), for a spot it may go on. */
+function outlineOf(id) {
+  if (!outlines.has(id)) {
+    const on = new Set(); paintDecorSilhouette((x, y) => on.add(`${x},${y}`), id, [0, 0]);
+    const xy = [...on].map((p) => p.split(',').map(Number));
+    const xs = xy.map((p) => p[0]); const ys = xy.map((p) => p[1]);
+    const x0 = Math.min(...xs) - 1; const x1 = Math.max(...xs) + 1; const y0 = Math.min(...ys) - 1; const y1 = Math.max(...ys) + 1;
+    const out = new Set(); const stack = [[x0, y0]];   // the outside: empty pixels reached from the box's edge
+    while (stack.length) {
+      const [x, y] = stack.pop(); const k = `${x},${y}`;
+      if (x < x0 || x > x1 || y < y0 || y > y1 || out.has(k) || on.has(k)) continue;
+      out.add(k); stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+    }
+    outlines.set(id, xy.filter(([x, y]) => out.has(`${x - 1},${y}`) || out.has(`${x + 1},${y}`) || out.has(`${x},${y - 1}`) || out.has(`${x},${y + 1}`)));
+  }
+  return outlines.get(id);
+}
+
+/** Over the scene: the wish bubble, spots to choose, the snack in the air, the find's sparkle, then the heart row and a heart on its way. */
+function drawLife(cx, put) {
+  life.bubble = null;
+  const w = life.wish; const now = performance.now();
+  if (w && w.a.out && !w.a.asleep && !life.fly && !life.wait) {
+    const [hx, hy] = headOf(w.a, 'top'); const tip = [clamp(hx, 9, HOLLOW.W - 9), clamp(hy - 2, 25, HOLLOW.H - 4)];
+    const sn = w.k === 'snack' ? snackOf(w.a) : null;
+    const inn = paintWish(put, w.k, tip, { night: S.night, dim: !life.open, icon: !sn || sn.berry });
+    if (sn && !sn.berry) { cx.globalAlpha = life.open ? 1 : 0.45; cx.drawImage(sn.cv, inn.x + ((inn.w - sn.w) >> 1), inn.y + ((inn.h - sn.h) >> 1)); cx.globalAlpha = 1; }
+    life.bubble = [inn.x - 3, inn.y - 3, 15, 22];
+  }
+  if (life.placing) {
+    const glow = (0.75 + 0.25 * Math.sin(now / 160)).toFixed(2); const dashes = outlineOf(life.placing.id).filter(([x, y]) => !((x + y) & 2));
+    for (const s of life.placing.spots) {   // dashes of light, each with a dark pixel under it so it reads on any ground
+      for (const [x, y] of dashes) put(s.x + x, s.y + y + 1, 'rgba(42,32,51,0.45)');
+      for (const [x, y] of dashes) put(s.x + x, s.y + y, `rgba(255,248,206,${glow})`);
+    }
+  }
+  const T = life.toss;
+  if (T?.p && w) { const sn = snackOf(w.a); cx.drawImage(sn.cv, Math.round(T.p[0] - sn.w / 2), Math.round(T.p[1] - sn.h / 2)); }
+  if (life.sparkle) {
+    const u = (now - life.sparkle.at) / 600; const { x, y } = life.sparkle; const c = `rgba(255,248,200,${(1 - u).toFixed(2)})`; const r = 2 + 6 * u;
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0], [0.7, -0.7], [0.7, 0.7], [-0.7, 0.7], [-0.7, -0.7]]) put(Math.round(x + dx * r), Math.round(y + dy * r), c);
+    put(x, y, c);
+  }
+  paintHearts(put, ROW, life.shown, { night: S.night });
+  if (life.pop) paintHeartPop(put, [ROW[0] + life.pop.i * HEART.step, ROW[1]], Math.min(2, Math.floor((now - life.pop.at) / 110)), { night: S.night });
+  if (life.fly) {
+    const u = clamp((now - life.fly.at) / 700, 0, 1); const e = u * u * (3 - 2 * u); const [x0, y0] = life.fly.from; const x1 = ROW[0] + life.fly.i * HEART.step; const y1 = ROW[1];
+    paintHeart(put, [Math.round(x0 - 4 + (x1 - x0 + 4) * e), Math.round(y0 - 10 + (y1 - y0 + 10) * e - 18 * Math.sin(Math.PI * u))], true, { night: S.night });
+  }
+}
+
+// ---------- under the panel: the tray, the finds and the decoration set ----------
+
+/** A small canvas painted through put at its own pixels, shown `k` CSS px a pixel. */
+function spriteCanvas(w, h, paint, k) {
+  const cv = canvasOf(w, h); const g = cv.getContext('2d');
+  paint((x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); });
+  Object.assign(cv.style, { width: `${w * k}px`, height: `${h * k}px` });
+  return cv;
+}
+
+function fillLife(kid, fresh = null) {
+  const box = S.el?.closest('.screen')?.querySelector('.pv-life'); if (!box) return;
+  const c = kid.craft || {}; const have = c.finds || {};
+  const got = FINDS.filter((f) => Number(have[f.id]) > 0).length;
+  box.querySelector('.pv-finds-t').textContent = `Finds: ${got} of ${FINDS.length}`;
+  box.querySelector('.pv-finds').replaceChildren(...FINDS.map((f) => {
+    const n = Number(have[f.id]) || 0; const el = document.createElement('span');
+    el.className = `pv-find${n ? ' got' : ''}${f.id === fresh ? ' fresh' : ''}`; el.dataset.find = f.id;
+    el.setAttribute('aria-label', n ? `${f.name}${n > 1 ? `, ${n}` : ''}` : 'Not found yet');
+    el.append(spriteCanvas(11, 10, (put) => paintFindSilhouette(put, f.id, [5, 9], n > 0), 3));
+    if (n > 1) { const b = document.createElement('b'); b.textContent = n; el.append(b); }
+    return el;
+  }));
+  box.querySelector('.pv-set').replaceChildren(...DECOR.map((d) => {
+    const e = c.decor?.[d.id]; const el = document.createElement('span');
+    el.className = `pv-deco${e ? ' got' : ''}`; el.dataset.decor = d.id; el.setAttribute('aria-label', e ? d.name : 'Not given yet');
+    el.append(spriteCanvas(32, 26, (put) => paintDecorSilhouette(put, d.id, d.on === 'tree' ? [16, 4] : [16, 23], Boolean(e), Number(e?.c) || 0), 2));
+    return el;
+  }));
+  const slot = box.querySelector('.pv-tray-slot'); const w = life.wish;
+  if (w?.k !== 'snack') { slot.replaceChildren(); return; }
+  if (slot.dataset.for === w.a.id && slot.firstChild) return;
+  slot.dataset.for = w.a.id;
+  const t = document.createElement('button'); t.className = 'pv-tray'; t.type = 'button';
+  t.setAttribute('aria-label', `Snack tray: drag the snack toward the ${nameOf(w.p)}, or tap to toss it`);
+  const sn = w.a.set?.extras?.snack; const f = snackOf(w.a);
+  t.append(sn && !f.berry ? pixelCanvas(spriteRgba(sn, null), sn.w, sn.h, 48, 2) : pixelCanvas(f.data, f.w, f.h, 40, 5));
+  const tag = document.createElement('span'); tag.textContent = 'Toss!'; t.append(tag);
+  t.addEventListener('pointerdown', trayDown);
+  slot.replaceChildren(t);
+}
+
+/** For tests: the life on screen (positions in panel pixels). spotAt: a pixel well inside today's pat spot on the wishing animal now. */
+function lifeState() {
+  const w = life.wish; let spotAt = null;
+  if (w?.k === 'pat' && w.a.at && w.a.out && life.spot) {
+    const f = drawLive(partsOf(w.a), w.a.out.pose); const ids = new Set(life.spot.parts);
+    const on = (u, v) => { const i = partAt(f, u, v, 0); return i >= 0 && ids.has(w.a.t.parts[i].id); };
+    let best = -1;
+    for (let v = 0; v < f.h; v += 1) for (let u = 0; u < f.w; u += 1) {
+      if (!on(u, v)) continue;
+      let n = 0; for (let dv = -2; dv <= 2; dv += 1) for (let du = -3; du <= 3; du += 1) if (on(u + du, v + dv)) n += 1;
+      if (n > best) { best = n; spotAt = [w.a.at.X + u + 0.5, w.a.at.Y + v + 0.5]; }
+    }
+  }
+  return {
+    own: life.own, open: life.open, hearts: life.shown, decor: life.decor.map((d) => ({ id: d.id, s: d.s })), find: life.find,
+    wish: w ? { i: w.i, p: w.p, k: w.k } : null, spot: life.spot?.spot || null, spotAt, strokes: life.rub.n, bubble: life.bubble,
+    toss: Boolean(life.toss), gift: life.gift, placing: life.placing ? life.placing.spots.map((s) => ({ id: s.id, x: s.x, y: s.y })) : null, busy: Boolean(life.fly || life.pop || life.wait),
+  };
 }
 
 // ---------- who lives here, and the hint ----------

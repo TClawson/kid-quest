@@ -12,6 +12,7 @@ import {
   movedIn, rewardsOpen,
 } from '../js/preservelife.js';
 import { PAGES } from '../js/craftpages.js';
+import { FIND_IDS, DECOR_IDS, VARIANTS } from '../js/preservedecor.js';
 import { HOLLOW } from '../js/preserveart.js';
 import { HOME_LONG, preserveOpen } from '../js/craftrules.js';
 import { ACTS, actsFor } from '../js/craftlive.js';
@@ -366,6 +367,12 @@ test('twenty finds, and twelve places to tuck them: in the panel, never in the w
     for (const h of H.homes) if (Math.abs(s.x - h.x) < HALF) assert.ok(s.y > h.y, `${at} not behind ${h.id}`);
     for (const d of SPOTS.filter((x) => x.on === 'ground')) assert.ok(!meets(box(s.x - 2, s.y - 2, s.x + 2, s.y + 2), footprint(d)), `${at} not under ${d.id}`);
   }
+});
+
+test('the finds and decorations are the ones painted (preservedecor.js), in the same order', () => {
+  assert.deepEqual(FINDS.map((f) => f.id), FIND_IDS);
+  assert.deepEqual(DECOR.map((d) => d.id), DECOR_IDS);
+  assert.ok(DECOR_IDS.every((id) => VARIANTS[id].length === DECOR_COLORS));
 });
 
 test('the daily find: new things first, one a day, somewhere else each day', () => {

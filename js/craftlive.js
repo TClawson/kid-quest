@@ -495,7 +495,7 @@ export const actsFor = (moves) => Object.keys(ACTS).filter((a) => ACTS[a].for ==
  * of what it is doing and how many new poses went by (0: nothing new to draw).
  * inputs: { travels: may it move along the ground; room: [left, right] how far it may be from
  * where it began (or one number for both ways); poke: it was just tapped; asleep: it is night;
- * want: the name of an act to do next }.
+ * want: the name of an act to do next; now: with want, begin it at once (on the ground, awake) }.
  */
 export class LiveBrain {
   constructor(L, seed = 1) {
@@ -508,7 +508,7 @@ export class LiveBrain {
   update(dt, inputs = {}) {
     this.acc += Math.max(0, dt || 0); let moved = 0; let ticks = 0;
     if (inputs.poke) this.poked = true;
-    if (inputs.want) this.wanted = inputs.want;
+    if (inputs.want) { this.wanted = inputs.want; this.rush = Boolean(inputs.now); }
     while (this.acc >= 1 / RATE - 1e-9 || !this.out) { if (this.out) this.acc -= 1 / RATE; moved += this.tick(inputs); ticks += 1; }
     return { ...this.out, moved, ticks };
   }
@@ -546,6 +546,7 @@ export class LiveBrain {
     if (this.poked && grounded && now !== 'happy' && now !== 'startle') { this.poked = false; this.begin(now === 'sleep' || r() < 0.4 ? 'startle' : 'happy'); this.joy = 60; }
     else if (inputs.asleep && grounded && now !== 'sleep' && now !== 'startle' && now !== 'happy') this.begin('sleep');
     else if (!inputs.asleep && now === 'sleep') this.begin('wake');
+    else if (this.rush && this.wanted && grounded && now !== 'sleep' && now !== 'wake') { this.rush = false; this.pick(inputs); }
     if (!this.act || this.act.n >= this.act.N) { if (inputs.asleep) this.begin('sleep'); else this.pick(inputs); }
     const act = this.act; const def = act.def;
     if (!def.quiet) this.ambient(p, n, def.still);

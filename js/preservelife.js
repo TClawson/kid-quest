@@ -300,28 +300,28 @@ export const hideRound = (kidId, pageId, day) => shuffle(HIDES, rand(kidId, 'hid
 
 // ---------- the daily find ----------
 
-/** The small nature things a kid can find, one a day. */
+/** The small nature things a kid can find, one a day (the ids are preservedecor.js FIND_IDS, which paints them). */
 export const FINDS = [
   { id: 'acorn', name: 'Acorn' },
-  { id: 'oak-leaf', name: 'Oak leaf' },
+  { id: 'oakleaf', name: 'Oak leaf' },
   { id: 'feather', name: 'Feather' },
-  { id: 'blue-egg', name: 'Blue egg' },
-  { id: 'snail-shell', name: 'Snail shell' },
+  { id: 'robinegg', name: 'Robin\'s egg' },
+  { id: 'snailshell', name: 'Snail shell' },
   { id: 'pinecone', name: 'Pinecone' },
   { id: 'ladybug', name: 'Ladybug' },
   { id: 'clover', name: 'Four-leaf clover' },
-  { id: 'river-stone', name: 'River stone' },
+  { id: 'riverstone', name: 'River stone' },
   { id: 'mushroom', name: 'Mushroom' },
   { id: 'beetle', name: 'Beetle' },
-  { id: 'maple-seed', name: 'Maple seed' },
+  { id: 'mapleseed', name: 'Maple seed' },
   { id: 'dandelion', name: 'Dandelion puff' },
   { id: 'twig', name: 'Bird nest twig' },
   { id: 'pebble', name: 'Shiny pebble' },
   { id: 'berries', name: 'Berry sprig' },
   { id: 'walnut', name: 'Walnut' },
-  { id: 'robin-feather', name: 'Robin feather' },
+  { id: 'robinfeather', name: 'Robin feather' },
   { id: 'moth', name: 'Moth' },
-  { id: 'acorn-cap', name: 'Acorn cap' },
+  { id: 'acorncap', name: 'Acorn cap' },
 ];
 
 /**

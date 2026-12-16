@@ -15,6 +15,14 @@
 // sign bubbles) and "Back to mine" returns. On a parent's phone Ava's page in Parents lists her
 // living pictures, each with a still frame; removing the fox marks it not alive (the removed
 // revision kept) and drops this device's copy.
+// Oak Hollow's daily life: before her chores a tap on a wish bubble says to finish them. With her
+// chores done and four hearts in the row: the heart row shows, the daily find is taken and lands in
+// the collection row ("Finds: 1 of 20"), a pat wish is granted by rubbing the fox on today's spot,
+// the fifth heart brings a gift, a snack wish is granted by taps on the tray (a first throw may
+// bonk off its nose), the gift's decoration is placed on a glowing spot and joins the set, the
+// trick bubble's tap grants it (its game comes later) and the line says that's all for today. Ben
+// visits her: her hearts and decorations show read-only, with no bubble, find, gift or cards under
+// the panel, and nothing of hers is saved.
 // Saves screenshots at 1280 x 800 and 412 x 915 (device scale 2) to the folder given.
 // Run: node test/smoke/craftpreserve.mjs [outDir]
 // (needs `ln -s /opt/node-tools/node_modules node_modules` when node_modules is missing)
@@ -29,6 +37,7 @@ import { PAGES } from '../../js/craftpages.js';
 import { partMasks } from '../../js/craftpage.js';
 import { pack } from '../../js/pagescan.js';
 import { HOLLOW } from '../../js/preserveart.js';
+import { decorBox } from '../../js/preservedecor.js';
 import { EMPTY_LINE } from '../../js/craftpreserve.js';
 
 const out = (process.argv[2] || 'previews/craftpreserve').replace(/\/$/, '');
@@ -97,7 +106,7 @@ const pixels = (page, box) => page.evaluate((b) => [...document.querySelector('.
 /** Where a panel pixel is on the screen (CSS px). */
 const onScreen = (page, x, y) => page.evaluate(([u, v, W, H]) => { const r = document.querySelector('.pv-canvas').getBoundingClientRect(); return [r.left + ((u + 0.5) * r.width) / W, r.top + ((v + 0.5) * r.height) / H]; }, [x, y, HOLLOW.W, HOLLOW.H]);
 
-async function open(viewport, { time = at(day, '16:00'), night = 'day' } = {}) {
+async function open(viewport, { time = at(day, '16:00'), night = 'day', fam = family() } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
@@ -114,7 +123,7 @@ async function open(viewport, { time = at(day, '16:00'), night = 'day' } = {}) {
       req.onsuccess = () => { const db = req.result; const tx = db.transaction('art', 'readwrite'); for (const [k, row] of art) tx.objectStore('art').put(row, k); tx.oncomplete = () => { db.close(); done(); }; tx.onerror = () => fail(tx.error); };
       req.onerror = () => fail(req.error);
     });
-  }, [family(), day, ART, night]);
+  }, [fam, day, ART, night]);
   await page.reload();
   return { ctx, page };
 }
@@ -208,6 +217,15 @@ async function wholePixels(page) {
   await page.mouse.click(8, 790);
   assert.equal(await page.locator('.pv-veil').count(), 0, 'a tap outside closes it');
   assert.equal(ctx.pages().length, tabs, 'no new window or tab');
+  // before her chores a wish bubble shows dimmed, and a tap on it says to finish them
+  await until(page, () => Boolean(window.kqPreserve().life.bubble), null, 'a wish bubble');
+  const life0 = (await pv(page)).life;
+  assert.equal(life0.open, false);
+  assert.equal(life0.hearts, 0);
+  const [bx, by] = await onScreen(page, Math.floor(life0.bubble[0] + life0.bubble[2] / 2), Math.floor(life0.bubble[1] + 7));
+  await page.mouse.click(bx, by);
+  assert.equal(await text(page, '.pv-hint'), 'Finish today\'s chores first.');
+  assert.equal((await pv(page)).card, null, 'the bubble took the tap');
   // back into the Craft House: the loop stops
   await tap(page, '[data-action="preserve-back"]');
   await until(page, () => Boolean(document.querySelector('.craft-house[data-live]')), null, 'back in the Craft House');
@@ -266,6 +284,125 @@ async function wholePixels(page) {
   await until(page, () => window.kqPreserve().visit === null && Boolean(document.querySelector('.pv-tiles')), null, 'back in his own');
   assert.equal(await text(page, '.screen.preserve .kid-title small'), 'Ben\'s nature preserve');
   assert.equal(await text(page, '.pv-count'), '0 of 4 alive in Oak Hollow');
+  await ctx.close();
+}
+
+// ---------- Oak Hollow's daily life: Ava's chores done, four hearts in the row ----------
+{
+  const fam = family(); const ava = fam.kids[0]; const ben = fam.kids[1];
+  const done = (kid) => ({ tasks: Object.fromEntries(kid.tasks.filter((t) => t.period !== 'exercise').map((t) => [t.id, { status: 'done', by: 'parent' }])) });
+  fam.log[day] = { kid_ava: done(ava), kid_ben: done(ben) };
+  Object.assign(ava.craft, {
+    hearts: 4,
+    wishes: { d: day, list: [{ p: 'oak-fox', k: 'pat', ok: 0 }, { p: 'oak-fox', k: 'snack', ok: 0 }, { p: 'oak-owl', k: 'trick', ok: 0 }] },
+    decor: { lantern: { c: 2, s: 'den-sign', d: day }, flowers: { c: 0, s: 'meadow', d: day }, birdhouse: { c: 1, s: 'limb', d: day } },
+  });
+  const { ctx, page } = await open(TABLET, { fam });
+  await toPreserve(page, 'kid_ava');
+  const life = async () => (await pv(page)).life;
+  const granted = (i) => page.evaluate((j) => window.kidQuest.state.kids.find((k) => k.id === 'kid_ava').craft.wishes.list[j].ok === 1, i);
+  /** Waits until no animal stands over a panel pixel (an animal there takes a tap first). */
+  const clear = (x, y, what) => until(page, ([u, v]) => !window.kqPreserve().animals.some((a) => a.box && u >= a.box[0] - 1 && u < a.box[0] + a.box[2] + 1 && v >= a.box[1] - 1 && v < a.box[1] + a.box[3] + 1), [x, y], what);
+  await until(page, () => window.kqPreserve().animals.length === 3 && window.kqPreserve().animals.every((a) => a.box) && Boolean(window.kqPreserve().life.bubble), null, 'the animals and the fox\'s bubble');
+  let L = await life();
+  assert.equal(L.open, true, 'her chores are done');
+  assert.equal(L.hearts, 4);
+  assert.deepEqual(L.wish, { i: 0, p: 'oak-fox', k: 'pat' });
+  assert.deepEqual(L.decor.map((d) => d.id).sort(), ['birdhouse', 'flowers', 'lantern']);
+  // the heart row, top left: four full hearts and an empty one
+  const row = await page.evaluate(() => { const g = document.querySelector('.pv-canvas').getContext('2d'); return [0, 1, 2, 3, 4].map((i) => [...g.getImageData(4 + i * 11 + 4, 7, 1, 1).data].slice(0, 3).join()); });
+  assert.deepEqual(row.slice(0, 4), Array(4).fill('216,80,106'), 'four full hearts');
+  assert.notEqual(row[4], '216,80,106', 'the fifth is empty');
+  assert.equal(await page.locator('.pv-deco.got').count(), 3, 'her three decorations in color in the set');
+  assert.equal(await text(page, '.pv-finds-t'), 'Finds: 0 of 20');
+  await page.clock.runFor(300);
+  await shot(page, 'life-tablet');
+  // the daily find: a tap takes it, and it lands in the collection row
+  const find = L.find; assert.ok(find, 'a find is tucked in the panel');
+  await clear(find.x, find.y, 'no animal over the find');
+  await page.mouse.click(...await onScreen(page, find.x, find.y));
+  await until(page, () => window.kqPreserve().life.find === null, null, 'the find is taken');
+  assert.match(await text(page, '.pv-hint'), /^You found an? [a-z'-]+( [a-z'-]+)*!$/);
+  assert.equal(await text(page, '.pv-finds-t'), 'Finds: 1 of 20');
+  assert.equal(await page.locator(`.pv-find.got[data-find="${find.id}"]`).count(), 1);
+  // a pat: rubbing the fox on today's spot
+  await until(page, () => Boolean(window.kqPreserve().life.spotAt), null, 'today\'s spot on the fox');
+  L = await life();
+  assert.ok(['ears', 'back', 'tail'].includes(L.spot));
+  await page.mouse.move(...await onScreen(page, Math.floor(L.spotAt[0]), Math.floor(L.spotAt[1])));
+  await page.mouse.down();
+  await page.clock.runFor(250);   // it holds still to be patted
+  const k = (await page.evaluate(() => document.querySelector('.pv-canvas').getBoundingClientRect().width)) / HOLLOW.W;   // CSS px a panel pixel
+  for (let i = 0; i < 16 && !(await granted(0)); i += 1) {
+    const at = (await life()).spotAt; if (!at) break;
+    const [cx, cy] = await onScreen(page, Math.floor(at[0]), Math.floor(at[1]));
+    await page.mouse.move(cx - 2 * k, cy, { steps: 3 }); await page.clock.runFor(60);
+    await page.mouse.move(cx + 2 * k, cy, { steps: 3 }); await page.clock.runFor(60);
+  }
+  await page.mouse.up();
+  assert.ok(await granted(0), 'the pat wish is granted');
+  await page.clock.runFor(1000);
+  assert.equal((await pv(page)).card, null, 'the rub is not a tap: no card opens');
+  // the fifth heart: the row fills, empties into a gift by the fox, and the snack wish's bubble comes
+  await until(page, () => { const l = window.kqPreserve().life; return !l.busy && Boolean(l.gift) && l.wish?.k === 'snack' && Boolean(document.querySelector('.pv-tray')); }, null, 'the gift, and the snack wish with its tray');
+  L = await life();
+  assert.equal(L.hearts, 0, 'the row emptied into the gift');
+  assert.match(await text(page, '.pv-hint'), /^The fox brought a gift! Tap it to open\.$/);
+  // a snack: a tap on the tray tosses it; the fox jumps and catches it (a first throw may bonk off its nose)
+  for (let i = 0; i < 4 && !(await granted(1)); i += 1) {
+    await page.click('.pv-tray');
+    await until(page, () => !window.kqPreserve().life.toss, null, 'the snack is caught or lands');
+  }
+  assert.ok(await granted(1), 'the snack wish is granted');
+  // the gift: a decoration, and its free spots glow until one is picked
+  await until(page, () => !window.kqPreserve().life.busy, null, 'the heart lands');
+  L = await life();
+  const gift = await page.evaluate(() => window.kidQuest.state.kids.find((k2) => k2.id === 'kid_ava').craft.gift);
+  assert.equal(gift.kind, 'decor', 'the first gift is a decoration');
+  await clear(L.gift.x, L.gift.y - 6, 'no animal over the gift');
+  await page.mouse.click(...await onScreen(page, L.gift.x, L.gift.y - 6));
+  await until(page, () => Boolean(window.kqPreserve().life.placing), null, 'the gift opens on spots to choose');
+  assert.match(await text(page, '.pv-hint'), /Tap a glowing spot to put it there\.$/);
+  const spots = (await life()).placing;
+  assert.ok(spots.length > 0 && spots.every((p) => !['den-sign', 'meadow', 'limb'].includes(p.id)), 'only free spots');
+  await page.clock.runFor(300);
+  await shot(page, 'gift-placing-tablet');
+  const spot = spots[spots.length >> 1]; const b = decorBox(gift.id, gift.c);
+  await page.mouse.click(...await onScreen(page, Math.floor(spot.x + b.x + b.w / 2), Math.floor(spot.y + b.y + b.h / 2)));
+  await until(page, () => !window.kqPreserve().life.placing, null, 'the decoration is placed');
+  assert.deepEqual((await life()).decor.find((d) => d.id === gift.id), { id: gift.id, s: spot.id });
+  assert.match(await text(page, '.pv-hint'), /! It's here for good\.$/);
+  assert.equal(await page.locator('.pv-deco.got').count(), 4, 'it joins the set');
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.v1')).kids.find((k2) => k2.id === 'kid_ava').craft);
+  assert.equal(kept.decor[gift.id].s, spot.id, 'saved');
+  assert.equal(kept.gift, undefined);
+  // the trick's bubble (its game comes later): a tap grants it, and that's all for today
+  await until(page, () => window.kqPreserve().life.wish?.k === 'trick' && Boolean(window.kqPreserve().life.bubble), null, 'the owl\'s trick bubble');
+  L = await life();
+  await page.mouse.click(...await onScreen(page, Math.floor(L.bubble[0] + L.bubble[2] / 2), Math.floor(L.bubble[1] + 7)));
+  await until(page, () => !window.kqPreserve().life.busy && !window.kqPreserve().life.wish, null, 'every wish granted');
+  assert.ok(await granted(2));
+  assert.equal(await text(page, '.pv-hint'), 'That\'s all the wishes today. Come back tomorrow!');
+  assert.equal((await life()).hearts, 2);
+  await page.locator('.pv-life').scrollIntoViewIfNeeded();
+  await shot(page, 'collection-tablet');
+  // Ben visits: her hearts and decorations, read-only
+  const before = await page.evaluate(() => localStorage.getItem('kidquest.v1'));
+  await page.reload();
+  await toPreserve(page, 'kid_ben');
+  assert.equal(await page.locator('.pv-life').count(), 1, 'his own card under his panel');
+  await tap(page, '.pv-visit[data-kid="kid_ava"]');
+  await until(page, () => window.kqPreserve().visit === 'kid_ava' && window.kqPreserve().animals.length === 3 && window.kqPreserve().animals.every((a) => a.box), null, 'Ava\'s animals in the visit');
+  await page.clock.runFor(1000);
+  L = await life();
+  assert.equal(L.own, false);
+  assert.equal(L.hearts, 2, 'her heart row');
+  assert.equal(L.decor.length, 4, 'her decorations');
+  assert.deepEqual([L.wish, L.bubble, L.find, L.gift], [null, null, null, null], 'no bubble, find or gift');
+  assert.equal(await page.locator('.pv-life').count(), 0, 'no collection card on a visit');
+  await shot(page, 'visit-life-tablet');
+  const avaOf = (json) => JSON.stringify(JSON.parse(json).kids.find((k2) => k2.id === 'kid_ava').craft);
+  assert.equal(avaOf(await page.evaluate(() => localStorage.getItem('kidquest.v1'))), avaOf(before), 'nothing of hers is saved on a visit');
   await ctx.close();
 }
 
