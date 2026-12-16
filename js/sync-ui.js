@@ -62,6 +62,7 @@ export async function startCloud() {
   }
   cloud.ready = true;
   mod.startSync(cloudCfg, { onState: applyRemote, onStatus: onCloudStatus });
+  // a shared screen, like a parent's phone, already has every kid: no buddies to watch
   if (cloudCfg.role === 'kid') {
     mod.watchBuddies(cloudCfg.familyId, buddiesChanged);
   }
@@ -113,7 +114,9 @@ export function familyCard() {
       </div>
     </div>`;
   }
-  const who = cloudCfg.role === 'kid' ? `${esc(kidById(cloudCfg.kidId)?.name || 'A kid')}'s device` : `a parent (${esc(cloudCfg.email || 'signed in')})`;
+  const who = cloudCfg.role === 'kid' ? `${esc(kidById(cloudCfg.kidId)?.name || 'A kid')}'s device`
+    : cloudCfg.role === 'shared' ? 'a shared screen (all the kids)'
+      : `a parent (${esc(cloudCfg.email || 'signed in')})`;
   const status = cloud.signedOut ? '⚠️ This device was signed out of the family. Stop syncing, then join again with a new code.'
     : cloud.error ? `⚠️ Sync problem: ${esc(cloud.error)}`
       : cloud.pending ? `⏳ ${navigator.onLine ? 'Saving to the cloud…' : 'Offline. Changes are kept here and will sync when back online.'}`
@@ -123,12 +126,14 @@ export function familyCard() {
       <h2>Family sync</h2>
       <p class="small">This device syncs with your family as ${who}.</p>
       <p class="muted small">${status}</p>
-      ${cloudCfg.role === 'parent' ? `
       <div class="row wrap">
+        ${cloudCfg.role === 'parent' ? `
         <button class="btn" data-action="family-invite-kid">Add a kid's device</button>
         <button class="btn ghost" data-action="family-invite-parent">Add a parent</button>
-      </div>` : ''}
-      <button class="btn ghost" data-action="family-leave">Stop syncing on this device</button>
+        <button class="btn ghost" data-action="family-invite-shared">Add a shared screen</button>` : `
+        <button class="btn ghost" data-action="family-switch">Switch to another code</button>`}
+        <button class="btn ghost" data-action="family-leave">Stop syncing on this device</button>
+      </div>
     </div>`;
 }
 
@@ -156,10 +161,13 @@ function errorModal(title, text) {
 }
 
 // Switch this device to the family and restart the app on the cloud copy.
+// Without cacheState the device starts empty and waits for the family's copy.
+// Other kids' buddies from an earlier join are dropped too (a kid's device gets them again).
 function finishJoin(cfg, cacheState) {
   localStorage.setItem(CLOUD_KEY, JSON.stringify(cfg));
   if (cacheState) localStorage.setItem(CLOUD_CACHE_KEY, JSON.stringify(packLog(cacheState)));
   else localStorage.removeItem(CLOUD_CACHE_KEY);
+  localStorage.removeItem(BUDDIES_KEY);
   window.location.reload();
 }
 
@@ -220,7 +228,7 @@ export function familyJoin() {
   openModal(`
     <div class="celebrate">
       <h2>Join your family</h2>
-      <p class="muted">On a parent's device, open Parents › Settings › Family sync and tap "Add a kid's device" or "Add a parent" to get a code.</p>
+      <p class="muted">On a parent's device, open Parents › Settings › Family sync and tap "Add a kid's device", "Add a parent" or "Add a shared screen" to get a code.</p>
       <input class="code-input" data-join-code autocomplete="off" autocapitalize="characters" placeholder="Code" maxlength="12">
       <div class="stack">
         <button class="btn huge" data-action="family-join-go">Join</button>
@@ -250,6 +258,7 @@ export async function familyJoinGo() {
     errorModal('Sign-in did not finish', `Try again. If no Google window appears, allow pop-ups for this site.${err?.code ? ` (${err.code})` : ''}`);
     return;
   }
+  // a shared screen uploads nothing and keeps this device's own copy as it is (kidquest.v1)
   if (role === 'kid' && state.kids.length) actions.export();
   busyModal(role === 'kid' && state.kids.length ? `Uploading ${state.kids[0].name}'s progress…` : 'Joining…');
   try {
@@ -297,13 +306,75 @@ export async function showCode(role, kidId) {
         <p class="join-code">${pretty}</p>
         <p class="muted">${role === 'parent'
     ? 'On the other parent’s phone, open Kid Quest, tap "Join your family with a code" (or Parents › Settings › Family sync), enter this code, and sign in with Google.'
-    : 'On the kid’s device, open Kid Quest, go to Parents › Settings › Family sync, tap "Join with a code" and enter this code.'} It works for 30 minutes.</p>
+    : role === 'shared'
+      ? 'On the shared screen, open Kid Quest, go to Parents › Settings › Family sync, tap "Join with a code" (or "Switch to another code") and enter this code. It shows every kid and still asks for the parent PIN.'
+      : 'On the kid’s device, open Kid Quest, go to Parents › Settings › Family sync, tap "Join with a code" and enter this code.'} It works for 30 minutes.</p>
         <button class="btn" data-action="modal-close">Done</button>
       </div>`);
   } catch (err) {
     console.error(err);
     closeModal();
     errorModal('Could not make a code', cloudProblem(err, 'Try again in a moment.'));
+  }
+}
+
+// ---------- switching a device to another code ----------
+// A kid's device or a shared screen joins again with a new kid code or shared
+// code in one step (a tablet handed down to a sibling, the buddy station first
+// joined as one kid). A wrong or expired code changes nothing.
+
+export function familySwitch() {
+  openModal(`
+    <div class="celebrate">
+      <h2>Switch to another code</h2>
+      <p class="muted">On a parent's phone, open Parents › Settings › Family sync and tap "Add a shared screen" (every kid) or "Add a kid's device" and pick the kid. This device then shows the family's copy for that code.</p>
+      <input class="code-input" data-join-code autocomplete="off" autocapitalize="characters" placeholder="Code" maxlength="12">
+      <div class="stack">
+        <button class="btn huge" data-action="family-switch-go">Switch</button>
+        <button class="btn ghost" data-action="modal-close">Cancel</button>
+      </div>
+    </div>`);
+  loadCloud().catch(() => {});
+  setTimeout(() => $modal.querySelector('[data-join-code]')?.focus(), 50);
+}
+
+const PARENT_CODE_HERE = 'That is a code for a parent’s phone. A parent joins from a device that is not in a family: on this device, use a code for a kid’s device or a shared screen.';
+
+export async function familySwitchGo() {
+  const input = $modal.querySelector('[data-join-code]');
+  let mod;
+  try { mod = await loadCloud(); } catch { errorModal('You are offline', 'Connect to Wi-Fi and try again.'); return; }
+  const code = mod.normalizeCode(input?.value);
+  const role = mod.codeRole(code);
+  if (!role || code.length < 6) { toast('That code doesn’t look right. Check it and try again.'); return; }
+  if (role === 'parent') { errorModal('Not this kind of code', PARENT_CODE_HERE); return; }
+  if (!navigator.onLine) { errorModal('You are offline', 'Connect to Wi-Fi to switch. Nothing changed on this device.'); return; }
+  // changes not yet sent would go to the old join: let them reach the family first
+  if (cloud.pending || cloud.queued) { errorModal('Still saving', 'This device has changes on their way to the family. Wait for ✅ Synced, then try again. Nothing changed on this device.'); return; }
+  try {
+    await mod.signInDevice();
+  } catch (err) {
+    console.error(err);
+    errorModal('Sign-in did not finish', `Try again.${err?.code ? ` (${err.code})` : ''}`);
+    return;
+  }
+  busyModal('Switching…');
+  try {
+    const names = Object.fromEntries(state.kids.map((k) => [k.id, k.name]));
+    const cfg = await mod.switchFamily(code, cloudCfg.familyId, names);
+    mod.stopSync();
+    // the old join's copy (one kid, or another family) must not show for the new one:
+    // no cache, so the device starts empty and waits for the family's copy from the server
+    finishJoin({ ...cfg, email: null }, null);
+  } catch (err) {
+    console.error(err);
+    closeModal();
+    const msg = err.code === 'bad-code' ? 'That code is wrong or has expired. Ask for a new one. This device stays joined as it was.'
+      : err.code === 'parent-code' ? PARENT_CODE_HERE
+        : err.code === 'new-kid-code' ? 'That code is for bringing a kid’s progress over from their own device. To switch this device, a parent taps "Add a kid’s device" and picks the kid by name, or "Add a shared screen". This device stays joined as it was.'
+          : err.code === 'half-done' ? `This device left its old join but the new one did not finish. Enter the same code again to finish it. ${cloudProblem(err.cause, '')}`.trim()
+            : `Nothing changed on this device. ${cloudProblem(err, 'Check the connection and try again.')}`;
+    errorModal('Could not switch', msg);
   }
 }
 
