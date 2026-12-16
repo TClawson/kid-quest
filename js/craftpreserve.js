@@ -207,7 +207,7 @@ const shownKid = () => (visit.id ? hostOf(visit.id) : kidById(ui.kidId));
 const kidOf = (id) => kidById(id) || hostOf(id);
 const FADE = 700;   // ms an animal arriving on a visit takes to fade in
 
-const hintNow = (animals, homes, now, night) => hintOf({ animals: animals.length, perch: animals.filter((a) => a.moves === 'perch').length, den: homes.some((h) => h.id === 'oak-den' && h.look === 'color'), bed: bedtime(now), night });
+const hintNow = (animals, homes, now, night, away = false) => hintOf({ animals: animals.length, perch: animals.filter((a) => a.moves === 'perch').length, den: homes.some((h) => h.id === 'oak-den' && h.look === 'color'), bed: bedtime(now), night, visit: away });
 
 export function viewPreserve() {
   if (visit.id && !hostOf(visit.id)) endVisit();
@@ -218,7 +218,7 @@ export function viewPreserve() {
   const cast = castOf(kid, PAGES, here); const strip = stripOf(kid, PAGES, here);
   const sign = [...cast.animals.map((a) => a.id), ...cast.homes.map((h) => `${h.id}:${h.look}`)].join(',');
   const tile = (t) => `<button class="pv-tile${t.alive ? ' on' : ''}" data-pv-tile="${esc(t.id)}"${t.away ? ' data-away="1"' : ''} aria-label="${esc(pageFor(t.id).name)}${t.alive ? '' : ': not alive yet'}"></button>`;
-  const hint = away && visit.status !== 'here' ? visitLine(kid, visit.status) : hintNow(cast.animals, cast.homes, new Date(), shownNight());
+  const hint = away && visit.status !== 'here' ? visitLine(kid, visit.status) : hintNow(cast.animals, cast.homes, new Date(), shownNight(), away);
   return `
     <div class="screen preserve${away ? ' visiting' : ''}" style="--kid:${esc(kid.color)}">
       <header class="kid-head">
@@ -456,7 +456,7 @@ function tapTile(id, alive, away) {
 }
 function showHint(now) {
   if (!S.hint) return;
-  const t = S.said && performance.now() < S.saidUntil ? S.said : visit.id && visit.status !== 'here' ? visitLine(kidOf(S.kidId), visit.status) : hintNow(S.animals, S.homes, now, S.night);
+  const t = S.said && performance.now() < S.saidUntil ? S.said : visit.id && visit.status !== 'here' ? visitLine(kidOf(S.kidId), visit.status) : hintNow(S.animals, S.homes, now, S.night, Boolean(visit.id));
   if (S.hint.textContent !== t) S.hint.textContent = t;
 }
 

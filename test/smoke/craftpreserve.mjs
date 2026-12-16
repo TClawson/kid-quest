@@ -250,7 +250,7 @@ async function wholePixels(page) {
   assert.equal(await page.locator('.pv-tile').count(), 0, 'no tiles on a visit');
   assert.equal(await page.locator('.pv-visit').count(), 0, 'no visit row on a visit');
   assert.equal(await text(page, '.pv-count'), '4 of 4 alive in Oak Hollow');
-  assert.equal(await text(page, '.pv-hint'), 'Come back after dark: someone stays awake.', 'the gate\'s line is gone');
+  assert.equal(await text(page, '.pv-hint'), 'Tap an animal to see its card.', 'the gate\'s line is gone: on a visit only how to look');
   await page.clock.runFor(1000);   // they have faded in
   await shot(page, 'visit-tablet');
   await tapFox(page);

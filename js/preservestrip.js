@@ -27,9 +27,10 @@ export const HINTS = {
   tap: 'Tap an animal to see its card.',
   bed: 'Shh, they are sleeping. Tap softly to see a card.',
 };
-/** The hint line. o: animals (how many live here), perch (how many of them perch), den (the den stands colored), bed (bedtime), night (the night panel). '' for none. */
-export function hintOf({ animals = 0, perch = 0, den = false, bed = false, night = false } = {}) {
-  if (!animals) return den ? '' : HINTS.den;
+/** The hint line. o: animals (how many live here), perch (how many of them perch), den (the den stands colored), bed (bedtime), night (the night panel), visit (a sibling's preserve: only how to look). '' for none. */
+export function hintOf({ animals = 0, perch = 0, den = false, bed = false, night = false, visit = false } = {}) {
+  if (!animals) return den || visit ? '' : HINTS.den;
+  if (visit) return bed && animals > perch ? HINTS.bed : HINTS.tap;
   if (bed && animals > perch) return HINTS.bed;
   return perch && !night ? HINTS.owl : HINTS.tap;
 }
