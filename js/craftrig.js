@@ -12,7 +12,7 @@
 // asleep, and the frames of the animal's own way of moving: a walk, a hop (with how high each
 // frame is off the ground) or the little stirrings of a bird on its perch; a home stands
 // still. Pure functions on typed arrays, no DOM.
-import { partMasks, zOrder, INK } from './craftpage.js';
+import { partMasks, zOrder, INK, SPRITE } from './craftpage.js';
 
 /** Pixels of room round the sprite in a frame, so a shifted piece is never cut off. */
 export const PAD = 3;
@@ -171,10 +171,10 @@ function underPaint(look, P, w, h) {
  * ink }: idx the frame pixels of its whole shape with col their palette indexes (the look's
  * where the part shows, under-painting where it is hidden), ink the frame pixels of its
  * outline and of the lines and solid shapes on it. A page of any kind and any way of moving
- * makes a puppet.
+ * makes a puppet. long: the sprite's long side, for a look cut smaller (shrinkLook).
  */
-export function makePuppet(look, t) {
-  const m = partMasks(t); const { w, h, owner } = m; const n = w * h; const W = w + 2 * PAD;
+export function makePuppet(look, t, long = SPRITE) {
+  const m = partMasks(t, long); const { w, h, owner } = m; const n = w * h; const W = w + 2 * PAD;
   if (look.w !== w || look.h !== h) throw new Error(`the look is ${look.w} x ${look.h}, the page's sprite ${w} x ${h}`);
   const pal = look.pal.map(unhex);
   const at = (k) => (Math.floor(k / w) + PAD) * W + (k % w) + PAD;   // a sprite pixel's place in a frame
@@ -323,16 +323,80 @@ export function sleepPose(pup) {
 }
 
 /**
- * Every frame a look needs: { stand, blink, sleep, walk: [frames], lift, step, hold, rest }.
+ * A look (pagescan.js lookA or lookB, at SPRITE size) cut smaller, for a puppet with its long
+ * side at `long` pixels: { w, h, pal, px, ink } with the same colors. The page itself is cut
+ * at that size (partMasks), so every outline is drawn fresh, one pixel wide, and each pixel
+ * takes the color most used among the look's pixels it covers: those of its own part first
+ * (and of them the ones the outline does not cover), so a part never takes its neighbor's
+ * color across the line between them.
+ */
+export function shrinkLook(look, t, long) {
+  const big = partMasks(t); const m = partMasks(t, long);
+  if (look.w !== big.w || look.h !== big.h) throw new Error(`the look is ${look.w} x ${look.h}, the page's sprite ${big.w} x ${big.h}`);
+  if (m.w === big.w && m.h === big.h) return look;
+  const r = big.s / m.s; const px = new Uint8Array(m.w * m.h); const votes = new Uint16Array(3 * (look.pal.length + 1)); const colors = look.pal.length + 1;
+  for (let y = 0, k = 0; y < m.h; y += 1) {
+    const v0 = Math.floor(y * r); const v1 = Math.min(big.h, Math.max(v0 + 1, Math.ceil((y + 1) * r)));
+    for (let x = 0; x < m.w; x += 1, k += 1) {
+      const own = m.owner[k]; if (!own) continue;
+      const u0 = Math.floor(x * r); const u1 = Math.min(big.w, Math.max(u0 + 1, Math.ceil((x + 1) * r)));
+      votes.fill(0);
+      for (let v = v0; v < v1; v += 1) {
+        for (let u = u0; u < u1; u += 1) {
+          const j = v * big.w + u; const c = look.px[j]; if (!c) continue;
+          votes[2 * colors + c] += 1;
+          if (big.owner[j] === own) { votes[colors + c] += 1; if (!big.ink[j]) votes[c] += 1; }
+        }
+      }
+      for (let tier = 0; tier < 3 && !px[k]; tier += 1) {
+        let best = 0; for (let c = 1; c < colors; c += 1) if (votes[tier * colors + c] > votes[tier * colors + best]) best = c;
+        if (votes[tier * colors + best]) px[k] = best;
+      }
+    }
+  }
+  return { w: m.w, h: m.h, pal: look.pal, px, ink: m.ink };
+}
+
+// A shift for a puppet f times the size: as far in proportion, and never lost (one pixel at least).
+const eased = (v, f) => (v ? Math.sign(v) * Math.max(1, Math.round(Math.abs(v) * f)) : 0);
+const easedPair = (v, f) => (Array.isArray(v) ? [eased(v[0], f), eased(v[1], f)] : eased(v || 0, f));
+/** A pose for a puppet f times the size of the one it was written for. */
+export function scalePose(pose, f) {
+  const out = {};
+  for (const [key, v] of Object.entries(pose)) out[key] = key === 'parts' ? Object.fromEntries(Object.entries(v).map(([role, s]) => [role, easedPair(s, f)])) : easedPair(v, f);
+  return out;
+}
+
+/**
+ * Every frame a look needs: { stand, blink, sleep, walk: [frames], lift, step, hold, rest, long }.
  * walk is a round of the animal's own way of moving (the walk's four frames, the hop's six,
  * the stirring on a perch; a home's stand), all frames the same size; lift, step, hold and
  * rest are how it is played (movesOf). sleep is one frame: a home's is its stand.
+ * o.long: the puppet's long side in pixels (SPRITE when it is not given). A smaller puppet is
+ * cut from the same look (shrinkLook) and moves as far in proportion to its size.
  */
-export function puppetFrames(look, t) {
-  const pup = makePuppet(look, t); const m = movesOf(t); const home = t.kind === 'home';
+export function puppetFrames(look, t, o = {}) {
+  const long = o.long || SPRITE; const f = long / SPRITE; const small = f !== 1;
+  const pup = makePuppet(small ? shrinkLook(look, t, long) : look, t, long); const m = movesOf(t); const home = t.kind === 'home';
+  const pose = (p) => (small ? scalePose(p, f) : p); const far = (list) => (small ? list.map((v) => eased(v, f)) : [...list]);
   return {
-    walk: m.poses.map((p) => drawFrame(pup, p)), stand: drawFrame(pup, STAND), blink: drawFrame(pup, STAND, true),
-    sleep: home ? drawFrame(pup, STAND) : drawFrame(pup, sleepPose(pup), true),
-    lift: [...m.lift], step: [...m.step], hold: [...m.hold], rest: m.rest, pup,
+    walk: m.poses.map((p) => drawFrame(pup, pose(p))), stand: drawFrame(pup, STAND), blink: drawFrame(pup, STAND, true),
+    sleep: home ? drawFrame(pup, STAND) : drawFrame(pup, pose(sleepPose(pup)), true),
+    lift: far(m.lift), step: far(m.step), hold: [...m.hold], rest: m.rest, long, pup,
   };
+}
+
+/**
+ * A home's picture in two layers, for an animal to stand between: { w, h, back, front, door }.
+ * back holds the parts with role 'back' (and any other), front those with role 'front' (null
+ * when the page has none); each is a frame { w, h, data } the size of the home's stand, and
+ * front drawn over back gives the stand itself. door: [x, y, width] in frame pixels, the
+ * middle of the doorway's floor and how wide the doorway is (null on a page with no door): an
+ * animal with its feet there, drawn after back and before front, is at home.
+ */
+export function homeFrames(look, t, long = SPRITE) {
+  const pup = makePuppet(long === SPRITE ? look : shrinkLook(look, t, long), t, long); const m = partMasks(t, long);
+  const layer = (keep) => { const pieces = pup.pieces.filter(keep); return pieces.length ? drawFrame({ ...pup, pieces, eyes: [], rest: null }, STAND) : null; };
+  const isFront = (p) => p.role === 'front';
+  return { w: pup.w, h: pup.h, back: layer((p) => !isFront(p)), front: layer(isFront), door: m.door ? [m.door[0] + PAD, m.door[1] + PAD, m.door[2]] : null };
 }

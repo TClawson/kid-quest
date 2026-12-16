@@ -309,28 +309,34 @@ export function checkTemplate(t) {
 
 // ---------- the picture at sprite size ----------
 
-/** Where the sprite sits on the page: its corner (x, y) in millimetres, s pixels a millimetre, and its size. The picture's long side comes out at SPRITE pixels. */
-export function spriteFrame(t) {
+/**
+ * Where the sprite sits on the page: its corner (x, y) in millimetres, s pixels a millimetre, and its
+ * size. The picture's long side comes out at `long` pixels: SPRITE as it is scanned and kept, fewer
+ * for a smaller puppet cut from the same page.
+ */
+export function spriteFrame(t, long = SPRITE) {
   const b = polyBox([...t.parts, ...(t.lines || []), ...(t.fills || [])].flatMap((p) => flattenPath(p.d, 0.1)));
-  const pad = 1.2; const bw = b[2] - b[0] + 2 * pad; const bh = b[3] - b[1] + 2 * pad; const s = SPRITE / Math.max(bw, bh);
-  return { x: b[0] - pad, y: b[1] - pad, s, w: Math.min(SPRITE, Math.ceil(bw * s)), h: Math.min(SPRITE, Math.ceil(bh * s)) };
+  const pad = 1.2; const bw = b[2] - b[0] + 2 * pad; const bh = b[3] - b[1] + 2 * pad; const s = long / Math.max(bw, bh);
+  return { x: b[0] - pad, y: b[1] - pad, s, w: Math.min(long, Math.ceil(bw * s)), h: Math.min(long, Math.ceil(bh * s)) };
 }
 
 const MASKS = new WeakMap();
 /**
  * The template cut at sprite size, which is how a stored picture is taken apart again:
- * { x, y, s, w, h, owner, ink, parts, eyes, lids, feet }. owner[i] is 1 + the index of the
+ * { x, y, s, w, h, owner, ink, parts, eyes, lids, feet, door }. owner[i] is 1 + the index of the
  * top part at pixel i (0 outside the picture), ink marks the outline that shows while nothing
  * moves. Each of parts (in template order) has { id, role, z, fill, show, ink, pivot }: fill
  * is every pixel of the part's whole shape, also where a part in front hides it; show only
  * where it is the top part; ink is its whole edge plus the lines and fills that sit on it,
  * hidden or not; pivot is in sprite pixels (null without one). eyes and feet are in sprite
- * pixels too; lids[i] lists the pixels of the solid shape eye i is drawn with (those round
- * the eye when it has none), for shutting it.
+ * pixels too, and so is a home's door [x, y, width]; lids[i] lists the pixels of the solid
+ * shape eye i is drawn with (those round the eye when it has none), for shutting it.
+ * long: the sprite's long side (spriteFrame), for the same page cut smaller.
  */
-export function partMasks(t) {
-  const had = MASKS.get(t); if (had) return had;
-  const f = spriteFrame(t); const { w, h } = f; const n = w * h; const tol = 0.2 / f.s;
+export function partMasks(t, long = SPRITE) {
+  let sizes = MASKS.get(t); if (!sizes) { sizes = new Map(); MASKS.set(t, sizes); }
+  if (sizes.has(long)) return sizes.get(long);
+  const f = spriteFrame(t, long); const { w, h } = f; const n = w * h; const tol = 0.2 / f.s;
   const owner = new Uint8Array(n); const ink = new Uint8Array(n);
   const px = (p) => [(p[0] - f.x) * f.s, (p[1] - f.y) * f.s];
   const trace = (buf, subs) => {
@@ -350,7 +356,10 @@ export function partMasks(t) {
       const shape = flattenPath(q.d, tol); const one = new Uint8Array(n); fillPolys(one, w, h, shape, 1, f);
       const whole = new Uint8Array(n); for (const sub of shape) fillPolys(whole, w, h, [sub], 1, f);   // with any hole cut into it closed
       if (!one.includes(1)) { const b = polyBox(shape); const c = px([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]); const k = Math.floor(c[1]) * w + Math.floor(c[0]); if (k >= 0 && k < n) { one[k] = 1; whole[k] = 1; } }   // too small for a pixel: one pixel all the same
-      for (let k = 0; k < n; k += 1) if (one[k]) P.ink[k] = 1;
+      // cut smaller than it is scanned, a hole too small to read (the shine in an eye, under six pixels) is drawn shut
+      let gap = 0; if (long < SPRITE) for (let k = 0; k < n; k += 1) if (whole[k] && !one[k]) gap += 1;
+      const solid = gap > 0 && gap < 6 ? whole : one;
+      for (let k = 0; k < n; k += 1) if (solid[k]) P.ink[k] = 1;
       eyes.forEach((e, a) => { if (!lids[a] && whole[Math.floor(e[1]) * w + Math.floor(e[0])]) { lids[a] = []; for (let k = 0; k < n; k += 1) if (whole[k]) lids[a].push(k); } });
     }
     for (let k = 0; k < n; k += 1) {   // a pixel of the shape the traced edge left bare on the outside joins the edge
@@ -366,7 +375,8 @@ export function partMasks(t) {
     lids[a] = []; const x = Math.floor(e[0]); const y = Math.floor(e[1]);
     for (let v = y - 1; v <= y + 1; v += 1) for (let u = x - 1; u <= x + 1; u += 1) if (u >= 0 && v >= 0 && u < w && v < h) lids[a].push(v * w + u);
   });
-  const out = { ...f, owner, ink, parts, eyes, lids: lids.map((l) => Int32Array.from(l)), feet: t.feet === undefined ? null : (t.feet - f.y) * f.s };
-  MASKS.set(t, out);
+  const door = Array.isArray(t.door) ? [(t.door[0] - f.x) * f.s, (t.door[1] - f.y) * f.s, t.door[2] * f.s] : null;
+  const out = { ...f, owner, ink, parts, eyes, lids: lids.map((l) => Int32Array.from(l)), feet: t.feet === undefined ? null : (t.feet - f.y) * f.s, door };
+  sizes.set(long, out);
   return out;
 }
