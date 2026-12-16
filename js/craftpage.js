@@ -6,9 +6,11 @@
 // a page template must keep (checkTemplate), the sprite-size masks that cut an animal into
 // its parts (partMasks), and PATCHES: a sheet of boxes to color with pencil, crayon and
 // marker, which the scan reads back as numbers. A template is
-// { id, n, name, kind, fact, parts: [{ id, role, z, d, pivot }], lines: [{ d, w }],
-//   guides: [{ d, w }], eyes, feet, size, moves }, every shape inside ART. No DOM.
-import { flattenPath, fillPolys, strokePolys, drawLine, pointInPoly, polyBox, distTo } from './pathkit.js';
+// { id, n, name, kind, fact, moves, parts: [{ id, role, z, d, pivot }], lines: [{ d, w, on }],
+//   fills: [{ d, on }], guides: [{ d, w, on }], eyes, feet }, every shape inside ART. Parts are
+// complete closed shapes that overlap and are drawn back to front by z; a line, fill or guide
+// belongs to the part its `on` names (js/craftpages.js describes the format in full). No DOM.
+import { flattenPath, fillPolys, strokePolys, drawLine, pointInPoly, polyBox, segDist, distTo } from './pathkit.js';
 
 export const SHEET = { w: 215.9, h: 279.4, margin: 12.7 };
 /** Where an animal or a home is drawn. Everything else on the sheet stays out of it. */
@@ -76,13 +78,20 @@ const f3 = (v) => +v.toFixed(3);
 const rect = (x, y, w, h) => `M ${f3(x)} ${f3(y)} L ${f3(x + w)} ${f3(y)} L ${f3(x + w)} ${f3(y + h)} L ${f3(x)} ${f3(y + h)} Z`;
 const roundRect = (x, y, w, h, r) => `M ${x + r} ${y} L ${x + w - r} ${y} Q ${x + w} ${y} ${x + w} ${y + r} L ${x + w} ${y + h - r} Q ${x + w} ${y + h} ${x + w - r} ${y + h} L ${x + r} ${y + h} Q ${x} ${y + h} ${x} ${y + h - r} L ${x} ${y + r} Q ${x} ${y} ${x + r} ${y} Z`;
 
+/** The parts' indexes back to front: by z, and in list order where z is the same. */
+export const zOrder = (t) => t.parts.map((p, i) => i).sort((a, b) => t.parts[a].z - t.parts[b].z || a - b);
+/** The lines, fills or guides of `list` that sit on part p. */
+const onPart = (list, p) => (list || []).filter((q) => q.on === p.id);
+
 /** The boxes a page has: an animal gets a name tag and a snack, a home a name, the patches sheet none. */
 export const boxesFor = (t) => (t.kind === 'animal' ? BOXES : t.kind === 'home' ? { name: BOXES.name } : {});
 
 /**
  * Everything printed on a page, in painting order. A shape is { d, fill, stroke, w } with
  * fill 0 white or 1 black and stroke 1 black or 2 grey (`part` and `box` say what its inside
- * is); words are { text, x, y, size, anchor, bold, italic }. opts: { kid, set, of } are the
+ * is); words are { text, x, y, size, anchor, bold, italic }. The parts come back to front,
+ * each as its white shape with a black edge and then the guides, lines and fills that sit on
+ * it, so whatever a part in front covers is painted over. opts: { kid, set, of } are the
  * kid's first name, the set's name and how many pages the set has.
  */
 export function sheetItems(t, opts = {}) {
@@ -102,9 +111,13 @@ export function sheetItems(t, opts = {}) {
   text(opts.set, edge, 38.5, 3.6);
   if (t.kind !== 'patches') text(opts.of ? `${t.n} of ${opts.of}` : `Page ${t.n}`, SHEET.w - edge, 38.5, 3.6, { anchor: 'end' });
   it.push({ d: roundRect(FRAME.x, FRAME.y, FRAME.w, FRAME.h, FRAME.r), stroke: 1, w: FRAME.line });
-  t.parts.map((p, i) => [p, i]).sort((a, b) => a[0].z - b[0].z || a[1] - b[1]).forEach(([p, i]) => it.push({ d: p.d, fill: 0, stroke: 1, w: LINE.part, part: i }));
-  for (const l of t.lines || []) it.push({ d: l.d, stroke: 1, w: l.w || LINE.line });
-  for (const g of t.guides || []) it.push({ d: g.d, stroke: 2, w: g.w || LINE.guide });
+  for (const i of zOrder(t)) {   // back to front: a part's paper fill hides what is under it, then its own marks go on it
+    const p = t.parts[i];
+    it.push({ d: p.d, fill: 0, stroke: 1, w: LINE.part, part: i });
+    for (const g of onPart(t.guides, p)) it.push({ d: g.d, stroke: 2, w: g.w || LINE.guide });
+    for (const l of onPart(t.lines, p)) it.push({ d: l.d, stroke: 1, w: l.w || LINE.line });
+    for (const f of onPart(t.fills, p)) it.push({ d: f.d, fill: 1 });
+  }
   (t.patches || []).forEach((p, i) => it.push({ d: rect(p.x, p.y, p.w, p.h), fill: 0, stroke: 1, w: 0.6, box: 10 + i }));
   if (t.patches) {
     HUES.forEach((h, c) => text(h, PATCH.x + c * PATCH.dx + PATCH.w / 2, 51.5, 3.6, { anchor: 'middle' }));
@@ -169,24 +182,55 @@ export function rasterSheet(t, s, opts = {}) {
 
 // ---------- rules for page authors ----------
 
-// How much of a shape a 6 mm crayon tip can reach: what is left after shaving 3 mm off its edge and growing it back.
-function wideShare(pts) {
-  const s = 2; const pad = 4; const b = polyBox([{ pts }]); const tf = { s, x: b[0] - pad, y: b[1] - pad };
-  const w = Math.ceil((b[2] - b[0] + 2 * pad) * s); const h = Math.ceil((b[3] - b[1] + 2 * pad) * s);
-  const m = new Uint8Array(w * h); fillPolys(m, w, h, [{ pts }], 1, tf);
-  const deep = distTo(m, w, h, false); const core = new Uint8Array(w * h); let any = false;
-  for (let i = 0; i < m.length; i += 1) if (m[i] && deep[i] >= 3 * s) { core[i] = 1; any = true; }
-  if (!any) return 0;
-  const near = distTo(core, w, h); let all = 0; let kept = 0;
-  for (let i = 0; i < m.length; i += 1) if (m[i]) { all += 1; if (near[i] <= 3 * s + 0.5) kept += 1; }
-  return kept / all;
+const RULE = { s: 2, tip: 3, show: 80, line: 1, fill: 3, fillArea: 150, fillShare: 0.2, door: 30 };
+/** The ways an animal can move, and the kinds of page with parts to color. */
+export const MOVES = ['walk', 'hop', 'perch'];
+export const KINDS = ['animal', 'home'];
+
+// How many of the pixels of src that hold v, inside the box x0..x1, y0..y1, a 6 mm crayon tip can reach: what is
+// left after shaving 3 mm off the shape's edge and growing it back. Also gives how many pixels the shape has.
+function reach(src, w, x0, y0, x1, y1, v) {
+  const r = RULE.tip * RULE.s; const mw = x1 - x0 + 4; const mh = y1 - y0 + 4; const m = new Uint8Array(mw * mh); let all = 0;
+  for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) if (src[y * w + x] === v) { m[(y - y0 + 2) * mw + x - x0 + 2] = 1; all += 1; }
+  const deep = distTo(m, mw, mh, false); const core = new Uint8Array(mw * mh); let any = false;
+  for (let i = 0; i < m.length; i += 1) if (m[i] && deep[i] >= r) { core[i] = 1; any = true; }
+  if (!any) return { all, kept: 0 };
+  const near = distTo(core, mw, mh); let kept = 0;
+  for (let i = 0; i < m.length; i += 1) if (m[i] && near[i] <= r + 0.5) kept += 1;
+  return { all, kept };
+}
+// How far (mm) the polylines stray outside a polygon: 0 when every point of them is inside it.
+function strays(subs, pts) {
+  let worst = 0; const n = pts.length >> 1;
+  const off = (x, y) => {
+    if (pointInPoly(pts, x, y)) return;
+    let d = Infinity;
+    for (let i = 0, j = n - 1; i < n; j = i, i += 1) d = Math.min(d, segDist(x, y, pts[2 * j], pts[2 * j + 1], pts[2 * i], pts[2 * i + 1]));
+    if (d > worst) worst = d;
+  };
+  for (const { pts: q, closed } of subs) {
+    const k = q.length >> 1;
+    for (let i = 0; i < (closed ? k : k - 1); i += 1) {   // every corner, and along a long straight piece every half millimetre
+      const j = (i + 1) % k; const steps = Math.max(1, Math.ceil(Math.hypot(q[2 * j] - q[2 * i], q[2 * j + 1] - q[2 * i + 1]) / 0.5));
+      for (let a = 0; a <= steps; a += 1) off(q[2 * i] + ((q[2 * j] - q[2 * i]) * a) / steps, q[2 * i + 1] + ((q[2 * j + 1] - q[2 * i + 1]) * a) / steps);
+    }
+  }
+  return worst;
 }
 
 /**
- * What is wrong with a page template, as a list of plain sentences (empty when it is fine):
- * parts are single closed shapes inside the art area, no part is thinner than 6 mm, pivots
- * lie inside their part, eyes inside the head, lines and guides inside the art area, and the
- * words fit.
+ * What is wrong with a page template, as a list of plain sentences (empty when it is fine).
+ * A page is an animal (which moves by walk, hop or perch) or a home. Parts are single closed
+ * shapes inside the art area that may overlap; at least 70% of a part is wide enough for a
+ * 6 mm crayon tip (so an ear may end in a point), and where no part in front covers it, it
+ * keeps at least 80 square millimetres a crayon can reach. An animal's parts have a pivot
+ * inside them. Every line, fill and guide names its part with `on` and stays inside the art
+ * area and on its part: lines and guides to within 1 mm, a fill to within 3 mm (a nose may
+ * stick out). A fill is at most 150 square millimetres, and a part's fills together cover at
+ * most a fifth of it. Eyes are inside the head, and the words fit. No part is asked for by
+ * name: a page needs no legs, tail or ears. A home has a door, [x, y, width]: the middle of
+ * its doorway's floor inside the art area and a doorway at least 30 mm wide; each of its
+ * parts has role 'back' or 'front'.
  */
 export function checkTemplate(t) {
   const bad = []; const say = (s) => bad.push(s);
@@ -195,41 +239,79 @@ export function checkTemplate(t) {
   if (typeof t.name !== 'string' || !t.name || t.name.length > 22) say('name: needs 1 to 22 letters to fit the title');
   if (t.fact && String(t.fact).length > 64) say('fact: longer than 64 letters, it will not fit on one line');
   if (!Array.isArray(t.parts) || !t.parts.length) return [...bad, 'the page has no parts'];
+  if (!KINDS.includes(t.kind)) say(`kind: "${t.kind}" is not ${KINDS.join(' or ')}`);
+  const animal = t.kind === 'animal';
+  if (animal && !MOVES.includes(t.moves)) say(`moves: "${t.moves}" is not ${MOVES.join(', ').replace(/, (\w+)$/, ' or $1')}`);
   const x1 = ART.x + ART.w; const y1 = ART.y + ART.h; const eps = 1e-6;
+  const home = t.kind === 'home';
+  if (home) {
+    const d = t.door; const ok = Array.isArray(d) && d.length === 3 && d.every(Number.isFinite);
+    if (!ok || d[0] < ART.x || d[0] > x1 || d[1] < ART.y || d[1] > y1) say("door: a home needs [x, y, width], the middle of its doorway's floor inside the art area");
+    else if (d[2] < RULE.door) say(`door: the doorway is ${d[2]} mm wide, an animal needs ${RULE.door} or more`);
+  }
   const inArt = (subs) => subs.every(({ pts }) => pts.every((v, i) => (i & 1 ? v >= ART.y - eps && v <= y1 + eps : v >= ART.x - eps && v <= x1 + eps)));
-  const ids = new Set(); const shapes = [];
+  // the art area as pixels: which part is on top where, to see what stays in view
+  const { s } = RULE; const w = Math.ceil(ART.w * s); const h = Math.ceil(ART.h * s); const tf = { s, x: ART.x, y: ART.y };
+  const top = new Uint8Array(w * h); const one = new Uint8Array(w * h);
+  const count = (m) => { let c = 0; for (let i = 0; i < m.length; i += 1) c += m[i]; return c; };
+  const box = (pts) => { const b = polyBox([{ pts }]); return [Math.max(0, Math.floor((b[0] - ART.x) * s)), Math.max(0, Math.floor((b[1] - ART.y) * s)), Math.min(w, Math.ceil((b[2] - ART.x) * s)), Math.min(h, Math.ceil((b[3] - ART.y) * s))]; };
+  const ids = new Map(); const shapes = []; const areas = [];
   t.parts.forEach((p, i) => {
-    const who = `part "${p.id ?? i}"`; shapes.push(null);
-    if (typeof p.id !== 'string' || !p.id || ids.has(p.id)) say(`${who}: needs an id of its own`);
-    ids.add(p.id);
+    const who = `part "${p.id ?? i}"`; shapes.push(null); areas.push(0);
+    if (typeof p.id !== 'string' || !p.id || ids.has(p.id)) say(`${who}: needs an id of its own`); else ids.set(p.id, i);
     if (typeof p.role !== 'string' || !p.role) say(`${who}: has no role`);
+    else if (home && p.role !== 'back' && p.role !== 'front') say(`${who}: a home's part has role 'back' or 'front', not "${p.role}"`);
     if (!Number.isFinite(p.z)) say(`${who}: z must be a number`);
     let subs;
     try { subs = flattenPath(p.d); } catch (e) { say(`${who}: ${e.message}`); return; }
     if (subs.length !== 1 || !subs[0].closed || subs[0].pts.length < 6) { say(`${who}: must be one closed shape`); return; }
     const { pts } = subs[0]; shapes[i] = pts;
     if (!inArt(subs)) say(`${who}: leaves the art area`);
-    if (!Array.isArray(p.pivot) || !pointInPoly(pts, p.pivot[0], p.pivot[1])) say(`${who}: its pivot is not inside it`);
-    const share = wideShare(pts);
+    if (p.pivot !== undefined || animal) { if (!Array.isArray(p.pivot) || !pointInPoly(pts, p.pivot[0], p.pivot[1])) say(`${who}: its pivot is not inside it`); }
+    one.fill(0); fillPolys(one, w, h, subs, 1, tf); const whole = reach(one, w, ...box(pts), 1); areas[i] = whole.all / (s * s);
+    const share = whole.all ? whole.kept / whole.all : 0;
     if (share < 0.7) say(`${who}: thinner than 6 mm (${share ? `only ${Math.round(share * 100)}% of it is wide enough for a crayon` : 'a crayon tip fits nowhere'})`);
   });
-  for (const [key, list] of [['line', t.lines || []], ['guide', t.guides || []]]) {
+  for (const i of zOrder(t)) if (shapes[i] && Number.isFinite(t.parts[i].z)) fillPolys(top, w, h, [{ pts: shapes[i] }], i + 1, tf);
+  shapes.forEach((pts, i) => {
+    if (!pts || !inArt([{ pts }])) return;
+    const open = reach(top, w, ...box(pts), i + 1).kept / (s * s);
+    if (open < RULE.show) say(`part "${t.parts[i].id}": too little of it shows to color (${Math.round(open)} of ${RULE.show} square millimetres a crayon can reach)`);
+  });
+  const inked = new Map();   // how much of each part its fills cover
+  for (const [key, list] of [['line', t.lines || []], ['fill', t.fills || []], ['guide', t.guides || []]]) {
     list.forEach((l, i) => {
-      if (!(l.w > 0)) say(`${key} ${i}: has no width`);
-      try { const subs = flattenPath(l.d); if (!subs.length) say(`${key} ${i}: is empty`); else if (!inArt(subs)) say(`${key} ${i}: leaves the art area`); } catch (e) { say(`${key} ${i}: ${e.message}`); }
+      const who = `${key} ${i}`; const at = ids.get(l.on);
+      if (at === undefined) say(`${who}: "on" must name the part it sits on${l.on === undefined ? '' : ` ("${l.on}" is no part)`}`);
+      if (key !== 'fill' && !(l.w > 0)) say(`${who}: has no width`);
+      let subs;
+      try { subs = flattenPath(l.d); } catch (e) { say(`${who}: ${e.message}`); return; }
+      if (!subs.length) { say(`${who}: is empty`); return; }
+      if (!inArt(subs)) { say(`${who}: leaves the art area`); return; }
+      if (key === 'fill') {
+        if (subs.some((q) => !q.closed || q.pts.length < 6)) { say(`${who}: must be made of closed shapes`); return; }
+        const f = 4; const b = polyBox(subs); const fw = Math.ceil((b[2] - b[0] + 2) * f); const fh = Math.ceil((b[3] - b[1] + 2) * f); const m = new Uint8Array(fw * fh);
+        fillPolys(m, fw, fh, subs, 1, { s: f, x: b[0] - 1, y: b[1] - 1 }); const area = count(m) / (f * f);
+        if (area > RULE.fillArea) say(`${who}: is too big for solid black (${Math.round(area)} of at most ${RULE.fillArea} square millimetres)`);
+        if (at !== undefined) inked.set(at, (inked.get(at) || 0) + area);
+      }
+      if (at === undefined || !shapes[at]) return;
+      const off = strays(subs, shapes[at]); const most = key === 'fill' ? RULE.fill : RULE.line;
+      if (off > most) say(`${who}: leaves its part "${l.on}" by ${off.toFixed(1)} mm (at most ${most})`);
     });
   }
+  for (const [at, area] of inked) if (areas[at] && area > RULE.fillShare * areas[at]) say(`part "${t.parts[at].id}": its fills cover ${Math.round((100 * area) / areas[at])}% of it, more than a fifth`);
   const heads = shapes.filter((pts, i) => pts && t.parts[i].role === 'head');
   (t.eyes || []).forEach((e, i) => { if (!heads.some((pts) => pointInPoly(pts, e[0], e[1]))) say(`eye ${i}: is not inside the head`); });
   if (t.feet !== undefined && !(t.feet >= ART.y && t.feet <= y1)) say('feet: is not a height inside the art area');
   return bad;
 }
 
-// ---------- the animal at sprite size ----------
+// ---------- the picture at sprite size ----------
 
-/** Where the sprite sits on the page: its corner (x, y) in millimetres, s pixels a millimetre, and its size. The animal's long side comes out at SPRITE pixels. */
+/** Where the sprite sits on the page: its corner (x, y) in millimetres, s pixels a millimetre, and its size. The picture's long side comes out at SPRITE pixels. */
 export function spriteFrame(t) {
-  const b = polyBox([...t.parts, ...(t.lines || [])].flatMap((p) => flattenPath(p.d, 0.1)));
+  const b = polyBox([...t.parts, ...(t.lines || []), ...(t.fills || [])].flatMap((p) => flattenPath(p.d, 0.1)));
   const pad = 1.2; const bw = b[2] - b[0] + 2 * pad; const bh = b[3] - b[1] + 2 * pad; const s = SPRITE / Math.max(bw, bh);
   return { x: b[0] - pad, y: b[1] - pad, s, w: Math.min(SPRITE, Math.ceil(bw * s)), h: Math.min(SPRITE, Math.ceil(bh * s)) };
 }
@@ -237,15 +319,18 @@ export function spriteFrame(t) {
 const MASKS = new WeakMap();
 /**
  * The template cut at sprite size, which is how a stored picture is taken apart again:
- * { x, y, s, w, h, owner, ink, parts, eyes, feet }. owner[i] is 1 + the index of the top
- * part at pixel i (0 outside the animal), ink marks the outline to redraw. Each of parts (in
- * template order) has { id, role, z, fill, ink, pivot }: fill is every pixel of the part, also
- * where a part in front hides it; ink is its own edge plus the face lines drawn on it; pivot
- * is in sprite pixels. eyes and feet are in sprite pixels too.
+ * { x, y, s, w, h, owner, ink, parts, eyes, lids, feet }. owner[i] is 1 + the index of the
+ * top part at pixel i (0 outside the picture), ink marks the outline that shows while nothing
+ * moves. Each of parts (in template order) has { id, role, z, fill, show, ink, pivot }: fill
+ * is every pixel of the part's whole shape, also where a part in front hides it; show only
+ * where it is the top part; ink is its whole edge plus the lines and fills that sit on it,
+ * hidden or not; pivot is in sprite pixels (null without one). eyes and feet are in sprite
+ * pixels too; lids[i] lists the pixels of the solid shape eye i is drawn with (those round
+ * the eye when it has none), for shutting it.
  */
 export function partMasks(t) {
   const had = MASKS.get(t); if (had) return had;
-  const f = spriteFrame(t); const { w, h } = f; const n = w * h;
+  const f = spriteFrame(t); const { w, h } = f; const n = w * h; const tol = 0.2 / f.s;
   const owner = new Uint8Array(n); const ink = new Uint8Array(n);
   const px = (p) => [(p[0] - f.x) * f.s, (p[1] - f.y) * f.s];
   const trace = (buf, subs) => {
@@ -254,20 +339,34 @@ export function partMasks(t) {
       for (let i = 0; i < (closed ? k : k - 1); i += 1) { const j = (i + 1) % k; drawLine(buf, w, h, (pts[2 * i] - f.x) * f.s - 0.5, (pts[2 * i + 1] - f.y) * f.s - 0.5, (pts[2 * j] - f.x) * f.s - 0.5, (pts[2 * j + 1] - f.y) * f.s - 0.5, 1); }
     }
   };
-  const parts = t.parts.map((p) => ({ id: p.id, role: p.role, z: p.z, fill: new Uint8Array(n), ink: new Uint8Array(n), pivot: p.pivot ? px(p.pivot) : null }));
-  const order = t.parts.map((p, i) => i).sort((a, b) => t.parts[a].z - t.parts[b].z || a - b);
-  for (const i of order) {   // back to front: a part in front hides the edges behind it
-    const subs = flattenPath(t.parts[i].d, 0.2 / f.s); const P = parts[i];
+  const parts = t.parts.map((p) => ({ id: p.id, role: p.role, z: p.z, fill: new Uint8Array(n), show: new Uint8Array(n), ink: new Uint8Array(n), pivot: p.pivot ? px(p.pivot) : null }));
+  const eyes = (t.eyes || []).map(px); const lids = eyes.map(() => null);
+  for (const i of zOrder(t)) {   // back to front: a part in front hides the edges, lines and fills behind it
+    const p = t.parts[i]; const P = parts[i];
+    const subs = flattenPath(p.d, tol);
     fillPolys(P.fill, w, h, subs, 1, f); trace(P.ink, subs);
-    for (let k = 0; k < n; k += 1) { if (P.fill[k]) { owner[k] = i + 1; ink[k] = 0; } if (P.ink[k]) ink[k] = 1; }
+    for (const l of onPart(t.lines, p)) trace(P.ink, flattenPath(l.d, tol));
+    for (const q of onPart(t.fills, p)) {
+      const shape = flattenPath(q.d, tol); const one = new Uint8Array(n); fillPolys(one, w, h, shape, 1, f);
+      const whole = new Uint8Array(n); for (const sub of shape) fillPolys(whole, w, h, [sub], 1, f);   // with any hole cut into it closed
+      if (!one.includes(1)) { const b = polyBox(shape); const c = px([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]); const k = Math.floor(c[1]) * w + Math.floor(c[0]); if (k >= 0 && k < n) { one[k] = 1; whole[k] = 1; } }   // too small for a pixel: one pixel all the same
+      for (let k = 0; k < n; k += 1) if (one[k]) P.ink[k] = 1;
+      eyes.forEach((e, a) => { if (!lids[a] && whole[Math.floor(e[1]) * w + Math.floor(e[0])]) { lids[a] = []; for (let k = 0; k < n; k += 1) if (whole[k]) lids[a].push(k); } });
+    }
+    for (let k = 0; k < n; k += 1) {   // a pixel of the shape the traced edge left bare on the outside joins the edge
+      if (!P.fill[k] || P.ink[k]) continue;
+      const x = k % w; const bare = (j) => j < 0 || j >= n || (!P.fill[j] && !P.ink[j]);
+      if (x === 0 || x === w - 1 || bare(k - 1) || bare(k + 1) || bare(k - w) || bare(k + w)) P.ink[k] = 2;
+    }
+    for (let k = 0; k < n; k += 1) { if (P.ink[k]) P.ink[k] = 1; if (P.fill[k]) { owner[k] = i + 1; ink[k] = 0; } if (P.ink[k]) ink[k] = 1; }
   }
-  for (const l of t.lines || []) {   // a face line rides on the top part under its middle
-    const subs = flattenPath(l.d, 0.2 / f.s); const one = new Uint8Array(n); trace(one, subs);
-    const { pts } = subs[0]; const m = (pts.length >> 2) * 2;
-    const on = owner[Math.floor((pts[m + 1] - f.y) * f.s) * w + Math.floor((pts[m] - f.x) * f.s)];
-    for (let k = 0; k < n; k += 1) if (one[k]) { ink[k] = 1; if (on) parts[on - 1].ink[k] = 1; }
-  }
-  const out = { ...f, owner, ink, parts, eyes: (t.eyes || []).map(px), feet: t.feet === undefined ? null : (t.feet - f.y) * f.s };
+  for (let k = 0; k < n; k += 1) if (owner[k]) parts[owner[k] - 1].show[k] = 1;
+  eyes.forEach((e, a) => {   // an eye drawn as a small ring or not at all: the pixels round it
+    if (lids[a]) return;
+    lids[a] = []; const x = Math.floor(e[0]); const y = Math.floor(e[1]);
+    for (let v = y - 1; v <= y + 1; v += 1) for (let u = x - 1; u <= x + 1; u += 1) if (u >= 0 && v >= 0 && u < w && v < h) lids[a].push(v * w + u);
+  });
+  const out = { ...f, owner, ink, parts, eyes, lids: lids.map((l) => Int32Array.from(l)), feet: t.feet === undefined ? null : (t.feet - f.y) * f.s };
   MASKS.set(t, out);
   return out;
 }

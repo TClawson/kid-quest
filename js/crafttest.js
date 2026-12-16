@@ -5,8 +5,9 @@
 // squares as it finds them and grabs a few frames by itself once the page holds still (or
 // takes one photo from the camera app or the gallery), then shows what the scan made: the
 // kid's real coloring (look A) and one color a part (look B) side by side, the fox walking on
-// grass, the name and snack boxes, and every number, with a button that copies a report to
-// paste into a chat. The color test page shows the color read from each box instead.
+// grass (a page whose animal hops or perches, or a home, stands on it), the name and snack
+// boxes, and every number, with a button that copies a report to paste into a chat. The color
+// test page shows the color read from each box instead.
 //
 // Nothing here reads or writes the kids' or the family's data: no app state, no family sync,
 // no storage. The camera stops when its view closes; no frame or photo is kept.
@@ -19,7 +20,7 @@ import { esc } from './ctx.js';
 import { PAGES } from './craftpages.js';
 import { pageSvg, PATCHES, PAPER } from './craftpage.js';
 import { toGrey, track, scanPage, spriteRgba, HINTS } from './pagescan.js';
-import { puppetFrames, mirror, STRIDE } from './craftrig.js';
+import { puppetFrames, mirror, walks, STRIDE } from './craftrig.js';
 
 const FOX = PAGES.find((p) => p.id === 'oak-fox') || PAGES[0];
 const SHEETS = { fox: { t: FOX, name: 'Fox page' }, patches: { t: PATCHES, name: 'Color test page' } };
@@ -457,14 +458,14 @@ function resultHtml() {
   const t = ALL.find((p) => p.id === scan.page);
   return `
     <div class="card cr-result" data-cr-result="animal">
-      <h2>${esc(t?.name || scan.page)}: it's alive!</h2>
+      <h2>${esc(t?.name || scan.page)}: ${t?.kind === 'home' ? 'here it is!' : "it's alive!"}</h2>
       <div class="cr-looks">
         <figure><div class="cr-px" data-sprite="A"></div><figcaption><b>Look A</b> the real coloring</figcaption></figure>
         <figure><div class="cr-px" data-sprite="B"></div><figcaption><b>Look B</b> one color a part</figcaption></figure>
       </div>
       <div class="cr-walk" data-walk></div>
       <div class="row cr-switch">
-        <span class="small">Walking:</span>
+        <span class="small">${t && !walks(t) ? 'Showing' : 'Walking'}:</span>
         <span class="cr-seg"><button class="${C.look === 'A' ? 'on' : ''}" data-cr="look" data-look="A">Look A</button><button class="${C.look === 'B' ? 'on' : ''}" data-cr="look" data-look="B">Look B</button></span>
       </div>
       ${scan.puppetError ? `<p class="listen-error small">The walk could not be made: ${esc(scan.puppetError)}</p>` : ''}
@@ -637,19 +638,21 @@ function startWalk() {
     const tuft = (x * 7 + (x >> 2) * 3) % 11 === 0 ? 2 : (x * 5) % 7 === 0 ? 1 : 0;
     for (let y = top - tuft; y < grass.height; y += 1) { gx.fillStyle = y < top ? GRASS[2] : y === top ? GRASS[2] : (y - top + x) % 9 === 0 ? GRASS[3] : y < top + 3 ? GRASS[1] : GRASS[0]; gx.fillRect(x, y, 1, 1); }
   }
-  const W8 = { x: 0, dir: 1, i: 0, pause: 0, steps: 0 };
   const most = cols - f0.w;
+  const t = ALL.find((p) => p.id === C.result?.scan?.page); const still = Boolean(t) && !walks(t);   // it stands in the middle and blinks now and then
+  const W8 = { x: still ? Math.max(0, most >> 1) : 0, dir: 1, i: 0, pause: 0, steps: 0 };
   const draw = () => {
     const cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false;
     cx.clearRect(0, 0, W, H); cx.fillStyle = '#d7f0ff'; cx.fillRect(0, 0, W, top * k);
     cx.drawImage(grass, 0, 0, cols, grass.height, 0, 0, cols * k, grass.height * k);
     const set = C.anim[C.look][W8.dir > 0 ? 'right' : 'left'];
-    const f = W8.pause ? (W8.pause === 5 ? set.blink : set.stand) : set.walk[W8.i % 4];
+    const f = still ? (W8.i % 24 === 23 ? set.blink : set.stand) : W8.pause ? (W8.pause === 5 ? set.blink : set.stand) : set.walk[W8.i % 4];
     cx.drawImage(tile(f), 0, 0, f.w, f.h, W8.x * k, sky * k, f.w * k, f.h * k);
   };
   const step = () => {
     if (!cv.isConnected) { stopWalk(); return; }
-    if (W8.pause) {
+    if (still) W8.i += 1;
+    else if (W8.pause) {
       W8.pause -= 1;
       if (!W8.pause) W8.dir = -W8.dir;
     } else {

@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { HINTS, WARNINGS, toGrey, findMarkers, homography, track, pageToFrame, spriteRgba, pack, unpack, scanPage } from '../js/pagescan.js';
 import { SHEET, ART, MARKERS, MOD, WORK, PAPER, INK, PATCHES, rasterSheet, partMasks } from '../js/craftpage.js';
 import { distTo } from '../js/pathkit.js';
-import { CRITTER, PLAN, printPage, shoot } from './helpers/fakephoto.js';
+import { CRITTER, PLAN, oval, printPage, shoot } from './helpers/fakephoto.js';
 
 const ONE_PERCENT = SHEET.w / 100;   // the alignment target: lines within 1% of the page's width, in millimetres
 const lazy = (fn) => { let v; return () => { if (v === undefined) v = fn(); return v; }; };
@@ -374,6 +374,47 @@ test('coloring outside the lines does not leak in, and the black lines do not gr
   t.diagnostic(`lines: ${off} of ${n} head pixels and ${bodyOff} of ${bodies} body pixels more than 40 from their flat color`);
 });
 
+test('overlapping parts: a part is read only where it shows, and what a part in front hides leaves no trace in the look', (t) => {
+  const r = cleanScan(); const m = partMasks(CRITTER); const n = m.w * m.h; const truth = plain().truth;
+  const cols = r.lookA.pal.map((c) => (c === PAPER ? [255, 255, 255] : rgbOf(c))); const at = (id) => CRITTER.parts.findIndex((p) => p.id === id);
+  // the blue far front leg and the green far back leg run up under the orange body
+  for (const id of ['leg-ff', 'leg-bf']) {
+    const leg = m.parts[at(id)]; const body = m.parts[at('body')]; let hidden = 0; let wrong = 0; let edge = 0;
+    for (let i = 0; i < n; i += 1) {
+      if (m.owner[i] !== at('body') + 1) continue;
+      if (leg.ink[i] && !body.ink[i]) { edge += 1; assert.equal(r.lookA.ink[i], 0, `${id}: its hidden outline is drawn on the body`); assert.equal(r.lookB.ink[i], 0); }
+      if (!leg.fill[i] || m.ink[i]) continue;
+      hidden += 1; const c = cols[r.lookA.px[i] - 1];
+      if (far(c, truth[id]) < far(c, truth.body)) wrong += 1;
+      assert.equal(r.lookB.px[i], r.lookB.pal.indexOf(r.lookB.colors.body) + 1, 'look B is the body\'s one color there');
+    }
+    assert.ok(hidden > 25 && edge > 10, `${id}: ${hidden} pixels and ${edge} of its outline are under the body`);
+    assert.ok(wrong / hidden < 0.05, `${id}: ${wrong} of the ${hidden} body pixels over it took the leg's color`);
+    t.diagnostic(`${id}: ${hidden} body pixels lie over it, ${wrong} nearer the leg's color than the body's; ${edge} pixels of its outline hidden`);
+  }
+});
+
+test('a solid black shape on a part does not grey the part: the color under and round it is the part\'s own', (t) => {
+  const spot = { ...CRITTER, id: 'spotted-critter', n: 9, fills: [{ d: oval(104, 122, 7, 5), on: 'body' }, { d: 'M 150 78 L 158 70 L 166 78 Z', on: 'head' }] };
+  const colors = { body: { c: '#e07b28', kind: 'marker' }, head: { c: '#f2d83b', kind: 'marker' } };
+  const page = printPage(spot, { seed: 4, over: 0, colors });
+  const r = scanPage([0, 1].map((k) => shoot(page, { fill: 0.8, tilt: 11 + 2 * k, rot: 5 - 6 * k, seed: 64 + k })), [CRITTER, spot]);
+  assert.ok(r.ok); assert.equal(r.page, 'spotted-critter'); assert.deepEqual(codes(r), []);
+  const m = partMasks(spot); const cols = r.lookA.pal.map((c) => (c === PAPER ? [255, 255, 255] : rgbOf(c)));
+  for (const id of ['body', 'head']) {
+    const k = spot.parts.findIndex((p) => p.id === id); const P = m.parts[k]; let under = 0; let off = 0; let all = 0; let allOff = 0;
+    for (let i = 0; i < m.owner.length; i += 1) {
+      if (m.owner[i] !== k + 1) continue;
+      const bad = far(cols[r.lookA.px[i] - 1], page.truth[id]) > 40; all += 1; if (bad) allOff += 1;
+      if (P.ink[i] && m.ink[i]) { under += 1; if (bad) off += 1; }
+    }
+    assert.ok(under > 40, `${id}: ${under} pixels under its outline and its black shape`);
+    assert.ok(off === 0 && allOff / all < 0.005, `${id}: ${off} of ${under} pixels under the ink and ${allOff} of ${all} in all are not its color`);
+    assert.ok(far(rgbOf(r.lookB.colors[id]), page.truth[id]) < 10, `${id}: ${r.lookB.colors[id]} for ${page.truth[id].map(Math.round)}`);
+    t.diagnostic(`${id}: ${under} pixels under ink, ${off} off; ${allOff} of ${all} pixels more than 40 from its color`);
+  }
+});
+
 test('a background colored in all over, even in grey pencil, does not shift the animal\'s colors', (t) => {
   let worst = 0;
   for (const back of ['#3568c9', '#f2d83b', { c: '#8f8f8f', cover: 0.5, kind: 'pencil' }]) {
@@ -494,16 +535,39 @@ test('every page in js/craftpages.js scans: found, lined up, colors on the right
     assert.ok(r.ok, `${p.id}: ${r.reason}`); assert.equal(r.page, p.id); assert.equal(r.n, p.n); assert.equal(r.markers, 5); assert.deepEqual(codes(r), [], p.id);
     const off = Math.max(...shots.map((s, k) => worstOff(r.frames[k], s)));
     assert.ok(off < ONE_PERCENT / 2, `${p.id}: lines ${off.toFixed(2)} mm off`);
+    // a page with more parts than the fourteen inks used here carries them all, which leaves the palette of
+    // fifteen no room to spare: two inks of one hue (the yellow crayon and the yellow marker) may share a color
+    const close = p.parts.length > 14 ? 24 : 20;
     let worst = 0; let checked = 0;
     for (const q of p.parts) {
       const truth = page.truth[q.id]; if (!truth.every(Number.isFinite)) continue;   // a part too hidden to measure
       const d = far(partMean(r.lookA, p, q.id), truth); worst = Math.max(worst, d); checked += 1;
-      assert.ok(d < 20, `${p.id}, ${q.id}: ${partMean(r.lookA, p, q.id).map(Math.round)} for ${truth.map(Math.round)}`);
+      assert.ok(d < close, `${p.id}, ${q.id}: ${partMean(r.lookA, p, q.id).map(Math.round)} for ${truth.map(Math.round)}`);
       assert.notEqual(r.lookB.colors[q.id], PAPER, `${p.id}, ${q.id} was colored`);
     }
-    assert.ok(checked >= Math.min(4, p.parts.length)); assert.ok(r.bytes < 8000, `${r.bytes} bytes`);
-    assert.equal(r.name.blank, false); assert.ok(r.snack);
+    // a home is the richer page: more parts, so more bytes, and it has no snack box
+    assert.ok(checked >= Math.min(4, p.parts.length)); assert.ok(r.bytes < (p.kind === 'home' ? 15000 : 8000), `${r.bytes} bytes`);
+    assert.equal(r.name.blank, false); assert.equal(Boolean(r.snack), p.kind === 'animal');
     assert.deepEqual(unpack(JSON.parse(JSON.stringify(r.packed))).px, r.lookA.px);
     t.diagnostic(`${p.id}: lines ${off.toFixed(2)} mm, worst color error ${worst.toFixed(1)} over ${checked} parts, ${r.lookA.pal.length} colors, ${r.bytes} bytes, ${r.timings.total} ms`);
   }
+});
+
+test('a small part keeps its own color beside bigger parts in colors near it', async (t) => {
+  if (!existsSync(new URL('../js/craftpages.js', import.meta.url))) { t.skip('js/craftpages.js is not here yet'); return; }
+  const { PAGES } = await import('../js/craftpages.js');
+  const p = PAGES.find((q) => q.parts.length > 20); if (!p) { t.skip('no page with many parts'); return; }
+  // twelve inks, a crayon and a marker of one hue among them: the marker's parts are small beside the crayon's
+  const crayons = ['#e07b28', '#3568c9', '#3f9a4c', '#c9403a', '#8a56b8', '#f2d83b', '#7b4a2b'];
+  const colors = {}; p.parts.forEach((q, k) => { const i = k % 12; colors[q.id] = i < 7 ? crayons[i] : { c: crayons[i - 7], kind: 'marker' }; });
+  const page = printPage(p, { seed: 6, over: 1, colors, name: true, snack: true });
+  const shots = [0, 1, 2, 3].map((k) => shoot(page, { fill: 0.85, tilt: 13 - 2 * k, rot: -6 + 4 * k, tiltDir: 70 * k, seed: 100 + k, glare: { x: 70 + 25 * k, y: 100 + 20 * k, r: 7 } }));
+  const r = scanPage(shots, [...PAGES, PATCHES], { expect: p.id });
+  assert.ok(r.ok, r.reason); let worst = 0;
+  for (const q of p.parts) {
+    const truth = page.truth[q.id]; if (!truth.every(Number.isFinite)) continue;
+    const d = far(partMean(r.lookA, p, q.id), truth); worst = Math.max(worst, d);
+    assert.ok(d < 20, `${p.id}, ${q.id}: ${partMean(r.lookA, p, q.id).map(Math.round)} for ${truth.map(Math.round)}`);
+  }
+  t.diagnostic(`${p.id} in twelve inks: worst color error ${worst.toFixed(1)}`);
 });

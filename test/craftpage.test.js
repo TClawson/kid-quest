@@ -4,8 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { SHEET, ART, FRAME, MOD, MARKERS, STRIP, BOXES, WORK, SPRITE, PATCHES, stripBits, stripNumber, boxesFor, sheetItems, pageSvg, textBox, rasterSheet, checkTemplate, spriteFrame, partMasks } from '../js/craftpage.js';
-import { CRITTER } from './helpers/fakephoto.js';
+import { SHEET, ART, FRAME, MOD, MARKERS, STRIP, BOXES, WORK, SPRITE, PATCHES, MOVES, stripBits, stripNumber, boxesFor, zOrder, sheetItems, pageSvg, textBox, rasterSheet, checkTemplate, spriteFrame, partMasks } from '../js/craftpage.js';
+import { flattenPath, fillPolys, strokePolys } from '../js/pathkit.js';
+import { CRITTER, oval, pill } from './helpers/fakephoto.js';
 
 const BARE = { id: 'bare', n: 5, name: 'Nothing yet', kind: 'animal', fact: 'An empty page.', parts: [], lines: [], guides: [] };
 const LONG = { kid: 'Maximilian', set: 'Oak Hollow friends', of: 12 };
@@ -13,6 +14,18 @@ const rectPath = (x, y, w, h) => `M ${x} ${y} L ${x + w} ${y} L ${x + w} ${y + h
 const vary = (fn) => { const t = structuredClone(CRITTER); fn(t); return checkTemplate(t); };
 const part = (t, id) => t.parts.find((p) => p.id === id);
 const says = (list, re) => assert.ok(list.some((s) => re.test(s)), `expected ${re} in ${JSON.stringify(list)}`);
+/** The stand-in animal with solid shapes on it: a nose that sticks out of the head a little, a black tail tip, and an eye with a shine cut out. */
+const INKED = { ...structuredClone(CRITTER), id: 'inked-critter', fills: [{ d: oval(181, 97, 2.5, 2), on: 'head' }, { d: 'M 29 112 L 36 105 L 36 119 Z', on: 'tail' }, { d: `${oval(152, 88, 4, 5)} M 151 85 L 151 87 L 153 87 L 153 85 Z`, on: 'head' }] };
+/** What an SVG paints, worked out from its text alone: 1 black, 2 grey, 0 white, later shapes over earlier ones. */
+function paintSvg(svg, s) {
+  const w = Math.round(SHEET.w * s); const h = Math.round(SHEET.h * s); const buf = new Uint8Array(w * h); const tf = { s, x: 0, y: 0 };
+  for (const [, d, fill, rest] of svg.matchAll(/<path d="([^"]+)" fill="([^"]+)"([^>]*)\/>/g)) {
+    const subs = flattenPath(d, 0.15 / s); const stroke = rest.match(/stroke="([^"]+)" stroke-width="([^"]+)"/);
+    if (fill !== 'none') fillPolys(buf, w, h, subs, fill === '#000' ? 1 : 0, tf);
+    if (stroke) strokePolys(buf, w, h, subs, +stroke[2], stroke[1] === '#000' ? 1 : 2, tf);
+  }
+  return buf;
+}
 
 // ---------- the layout ----------
 
@@ -195,6 +208,48 @@ test('rasterSheet says which part is on top, where the boxes are and what is ink
   assert.equal(at(r.ink, FRAME.x + 60, FRAME.y), 1, 'the picture frame');
   // a line hidden behind a part in front is really gone: the far leg's outline inside the body
   assert.equal(at(r.ink, 68.5, 138.2), 0);
+  // and so is a guide on the body where the near leg covers it, while the same guide shows higher up
+  assert.equal(at(r.ink, 91.08, 145), 0); assert.equal(at(r.part, 91.08, 145), idx('leg-bn'));
+});
+
+test('a part\'s guides, lines and fills print right after it, so a part in front hides them', () => {
+  const items = sheetItems(INKED).filter((it) => it.d); const first = items.findIndex((it) => it.part !== undefined);
+  const art = items.slice(first, first + INKED.parts.length + INKED.lines.length + INKED.fills.length + INKED.guides.length);
+  assert.deepEqual(art.filter((it) => it.part !== undefined).map((it) => it.part), zOrder(INKED), 'the parts come back to front');
+  assert.deepEqual(zOrder({ parts: [{ z: 2 }, { z: 1 }, { z: 2 }, { z: 0 }] }), [3, 1, 0, 2], 'by z, in list order where z is the same');
+  let on = null; const seen = [];
+  for (const it of art) {
+    if (it.part !== undefined) { on = INKED.parts[it.part].id; continue; }
+    const src = [...INKED.guides.map((g) => ['guide', g]), ...INKED.lines.map((l) => ['line', l]), ...INKED.fills.map((f) => ['fill', f])].find(([, q]) => q.d === it.d);
+    assert.equal(src[1].on, on, `a ${src[0]} of ${src[1].on} is listed after ${on}`); seen.push(src[0]);
+    if (src[0] === 'fill') assert.deepEqual([it.fill, it.stroke], [1, undefined], 'a fill is solid black with no edge');
+    if (src[0] === 'guide') assert.deepEqual([it.fill, it.stroke, it.w], [undefined, 2, 0.5]);
+  }
+  assert.deepEqual(seen, ['fill', 'guide', 'guide', 'line', 'line', 'fill', 'fill'], 'on one part: guides, then lines, then fills');
+  assert.equal(sheetItems({ ...INKED, lines: [{ d: 'M 30 60 L 40 60', w: 1, on: 'nothing' }] }).filter((it) => it.d === 'M 30 60 L 40 60').length, 0, 'a line on no part is not printed');
+  const svg = pageSvg(INKED);
+  for (const f of INKED.fills) assert.ok(svg.includes(`d="${f.d}" fill="#000"/>`), 'a fill prints solid black');
+  // in pixels: the nose is ink even where it sticks out of the head, the eye's shine is a hole, the tail tip is black
+  const s = 4; const r = rasterSheet(INKED, s); const at = (map, X, Y) => map[Math.floor(Y * s) * r.w + Math.floor(X * s)];
+  assert.equal(at(r.ink, 181, 97), 1); assert.equal(at(r.ink, 183, 97), 1); assert.equal(at(r.part, 183, 97), 0, 'outside the head');
+  assert.equal(at(r.ink, 152, 91), 1); assert.equal(at(r.ink, 152, 86), 0, 'the shine');
+  assert.equal(at(r.ink, 34, 112), 1); assert.equal(at(r.part, 34, 112), INKED.parts.findIndex((p) => p.id === 'tail') + 1, 'a fill is ink on its part, not a part');
+  // a fill on a part behind is hidden where a part in front covers it
+  const under = rasterSheet({ ...INKED, fills: [{ d: oval(150, 110, 4, 4), on: 'body' }] }, s);
+  assert.equal(under.ink[Math.floor(110 * s) * under.w + Math.floor(150 * s)], 0, 'a body spot under the head does not print');
+});
+
+test('what prints and what the scan expects agree, shape for shape and pixel for pixel', async () => {
+  const { PAGES } = await import('../js/craftpages.js');
+  for (const t of [CRITTER, INKED, ...PAGES]) {
+    const items = sheetItems(t, LONG).filter((it) => it.d); const svg = pageSvg(t, LONG);
+    const paths = [...svg.matchAll(/<path d="([^"]+)" fill="([^"]+)"([^>]*)\/>/g)];
+    assert.deepEqual(paths.map((m) => m[1]), items.map((it) => it.d), `${t.id}: the same shapes in the same order`);
+    paths.forEach((m, k) => { const it = items[k]; assert.equal(m[2], it.fill === 1 ? '#000' : it.fill === 0 ? '#fff' : 'none'); assert.equal(m[3], it.stroke ? ` stroke="${it.stroke === 1 ? '#000' : '#a6a6a6'}" stroke-width="${it.w}"` : ''); });
+    const s = 4; const r = rasterSheet(t, s, LONG); const p = paintSvg(svg, s); let off = 0; let ink = 0;
+    for (let i = 0; i < p.length; i += 1) { if (r.ink[i] === 3) continue; if (p[i]) ink += 1; if (p[i] !== r.ink[i]) off += 1; }
+    assert.ok(ink > 20000, `${t.id}: ${ink} pixels of print`); assert.equal(off, 0, `${t.id}: ${off} pixels where the print and the scan's map differ`);
+  }
 });
 
 // ---------- rules for page authors ----------
@@ -242,6 +297,65 @@ test('checkTemplate checks the eyes, lines, guides, feet and the words', () => {
   assert.equal(vary((t) => { t.eyes = [[108, 125]]; t.feet = 230; part(t, 'head').pivot = [0, 0]; }).length, 3, 'every problem is listed, not only the first');
 });
 
+test('checkTemplate: every line, fill and guide names the part it sits on, and stays on it', () => {
+  assert.deepEqual(checkTemplate(INKED), [], 'a nose may stick out of the head a little');
+  says(vary((t) => { delete t.lines[0].on; }), /line 0: "on" must name the part it sits on$/);
+  says(vary((t) => { t.lines[1].on = 'nose'; }), /line 1: "on" must name the part it sits on \("nose" is no part\)/);
+  says(vary((t) => { t.guides[0].on = 'chest'; }), /guide 0: "on" must name the part it sits on \("chest" is no part\)/);
+  says(vary((t) => { t.fills = [{ d: oval(160, 95, 3, 3) }]; }), /fill 0: "on" must name the part it sits on$/);
+  says(vary((t) => { t.lines[1].on = 'tail'; }), /line 1: leaves its part "tail" by \d+\.\d mm \(at most 1\)/);
+  says(vary((t) => { t.lines[1].d = 'M 166 104 Q 173 109 185 100'; }), /line 1: leaves its part "head" by 3\.5 mm/);
+  assert.deepEqual(vary((t) => { t.lines[1].d = 'M 166 104 Q 173 109 181.6 99'; }), [], 'a line may touch its part\'s outline');
+  says(vary((t) => { t.guides[1].on = 'head'; }), /guide 1: leaves its part "head" by/);
+  says(vary((t) => { t.fills = [{ d: oval(184, 95, 3, 3), on: 'head' }]; }), /fill 0: leaves its part "head" by 5\.0 mm \(at most 3\)/);
+  assert.deepEqual(vary((t) => { t.fills = [{ d: oval(181.5, 95, 3, 3), on: 'head' }]; }), [], 'a fill may stick out by up to 3 mm');
+  says(vary((t) => { t.fills = [{ d: 'M 160 90 L 165 95 L 160 99', on: 'head' }]; }), /fill 0: must be made of closed shapes/);
+  says(vary((t) => { t.fills = [{ d: '', on: 'head' }]; }), /fill 0: is empty/);
+  says(vary((t) => { t.fills = [{ d: 'M 160 90 L 215 95 L 160 99 Z', on: 'head' }]; }), /fill 0: leaves the art area/);
+  says(vary((t) => { t.fills = [{ d: 'M 160 90 l 5 5 l -5 4 Z', on: 'head' }]; }), /fill 0: path: only absolute/);
+});
+
+test('checkTemplate: fills are small', () => {
+  says(vary((t) => { t.fills = [{ d: oval(158, 95, 8, 8), on: 'head' }]; }), /fill 0: is too big for solid black \(20\d of at most 150 square millimetres\)/);
+  assert.deepEqual(vary((t) => { t.fills = [{ d: oval(158, 95, 6.5, 7), on: 'head' }]; }), [], 'an eye of 143 square millimetres is fine');
+  says(vary((t) => { t.fills = [{ d: oval(68.5, 158, 5.5, 6), on: 'leg-bf' }, { d: oval(68.5, 176, 5.5, 6), on: 'leg-bf' }]; }), /part "leg-bf": its fills cover 3\d% of it, more than a fifth/);
+  assert.deepEqual(vary((t) => { t.fills = [{ d: oval(68.5, 158, 5.5, 6), on: 'leg-bf' }]; }), []);
+});
+
+test('checkTemplate: parts may overlap and end in a point, but each keeps enough in view to color', () => {
+  const ear = { id: 'ear', role: 'ear', z: 3.5, d: 'M 144 84 L 157 46 L 170 82 Z', pivot: [157, 74] };
+  assert.deepEqual(vary((t) => { t.parts.push(ear); }), [], 'a pointed ear behind the head');
+  assert.deepEqual(vary((t) => { t.parts.push({ ...ear, z: 9, d: 'M 150 70 L 160 46 L 170 70 Z', pivot: [160, 62] }); }), [], 'and one in front of it');
+  says(vary((t) => { t.parts.push({ ...ear, d: 'M 154 84 L 157 46 L 160 84 Z' }); }), /part "ear": thinner than 6 mm/);
+  // a far leg drawn wholly under the body, and one of which only a sliver peeps out
+  says(vary((t) => { part(t, 'leg-bf').d = pill(100, 110, 13, 30, 5); part(t, 'leg-bf').pivot = [106, 120]; }), /part "leg-bf": too little of it shows to color \(0 of 80 square millimetres a crayon can reach\)/);
+  says(vary((t) => { part(t, 'leg-bf').d = pill(76, 138, 13, 54, 5); part(t, 'leg-bf').pivot = [82, 144]; }), /part "leg-bf": too little of it shows to color \(0 of 80/);
+  says(vary((t) => { part(t, 'leg-bf').d = pill(62, 138, 13, 12, 5); part(t, 'leg-bf').pivot = [68.5, 144]; }), /part "leg-bf": too little of it shows to color \(\d+ of 80/);
+  assert.deepEqual(vary((t) => { part(t, 'leg-bf').d = pill(62, 138, 13, 26, 5); part(t, 'leg-bf').pivot = [68.5, 144]; }), [], 'a short far leg with a square centimetre in view');
+  // the same shape is fine in front, where all of it shows
+  assert.deepEqual(vary((t) => { part(t, 'leg-bf').d = pill(100, 110, 13, 30, 5); part(t, 'leg-bf').pivot = [106, 120]; part(t, 'leg-bf').z = 5; }), []);
+});
+
+test('checkTemplate: an animal walks, hops or perches, a home has no puppet, and no part is asked for by name', () => {
+  assert.deepEqual(MOVES, ['walk', 'hop', 'perch']);
+  for (const moves of MOVES) assert.deepEqual(vary((t) => { t.moves = moves; }), [], moves);
+  says(vary((t) => { t.moves = 'fly'; }), /moves: "fly" is not walk, hop or perch/);
+  says(vary((t) => { delete t.moves; }), /moves: "undefined" is not walk, hop or perch/);
+  says(vary((t) => { t.kind = 'plant'; }), /kind: "plant" is not animal or home/);
+  const home = (t) => { t.kind = 'home'; t.door = [108, 190, 45]; delete t.moves; delete t.eyes; delete t.feet; for (const p of t.parts) { delete p.pivot; p.role = p.z > 3 ? 'front' : 'back'; } };
+  assert.deepEqual(vary(home), [], 'a home: a door, parts behind and in front of it, and no moves, pivots, eyes or feet');
+  says(vary((t) => { home(t); t.lines[0].on = 'door'; }), /line 0: "on" must name/);
+  says(vary((t) => { home(t); delete t.door; }), /door: a home needs \[x, y, width\]/);
+  says(vary((t) => { home(t); t.door = [10, 190, 45]; }), /door: a home needs \[x, y, width\]/);
+  says(vary((t) => { home(t); t.door = [108, 190, 20]; }), /door: the doorway is 20 mm wide, an animal needs 30 or more/);
+  says(vary((t) => { home(t); t.parts[0].role = 'body'; }), /a home's part has role 'back' or 'front', not "body"/);
+  assert.deepEqual(vary((t) => { t.door = [0, 0, 0]; }), [], 'an animal has no door to check');
+  // a frog of a body and a head, an owl with wings: whatever parts the animal has
+  const only = (t, keep) => { t.parts = t.parts.filter((p) => keep.includes(p.id)); for (const k of ['lines', 'fills', 'guides']) t[k] = t[k].filter((q) => keep.includes(q.on)); };
+  assert.deepEqual(vary((t) => { only(t, ['body', 'head']); t.moves = 'hop'; }), [], 'no legs, no tail, no ears');
+  assert.deepEqual(vary((t) => { only(t, ['body', 'head', 'tail']); part(t, 'tail').role = 'wing'; t.moves = 'perch'; delete t.eyes; delete t.feet; }), [], 'a role the game has no name for');
+});
+
 test('every page in js/craftpages.js keeps the rules, and no two share a number or an id', async (t) => {
   if (!existsSync(new URL('../js/craftpages.js', import.meta.url))) { t.skip('js/craftpages.js is not here yet'); return; }
   const { PAGES } = await import('../js/craftpages.js');
@@ -251,7 +365,15 @@ test('every page in js/craftpages.js keeps the rules, and no two share a number 
     assert.ok(pageSvg(p, LONG).includes(`>${p.name}<`));
     const m = partMasks(p);
     for (const [k, q] of m.parts.entries()) assert.ok(m.owner.includes(k + 1), `${p.id}: part ${q.id} shows at sprite size`);
+    for (const key of ['lines', 'fills', 'guides']) for (const q of p[key]) assert.ok(p.parts.some((x) => x.id === q.on), `${p.id}: a mark on "${q.on}"`);
+    for (const key of p.kind === 'animal' ? ['zone', 'fact', 'home', 'size'] : ['zone', 'fact']) assert.equal(typeof p[key], 'string', `${p.id}: ${key}`);
   }
+  const homes = PAGES.filter((p) => p.kind === 'home');
+  for (const p of PAGES) if (p.kind === 'animal' && homes.some((h) => h.id === p.home)) assert.equal(homes.find((h) => h.id === p.home).zone, p.zone, `${p.id} lives in a home of its own zone`);
+  const fox = PAGES.find((p) => p.id === 'oak-fox');
+  assert.deepEqual([fox.n, fox.kind, fox.moves, fox.zone, fox.home, fox.size], [3, 'animal', 'walk', 'oak', 'oak-den', 'm']);
+  assert.deepEqual(fox.parts.map((p) => p.id), ['tail', 'leg-bf', 'leg-ff', 'body', 'leg-bn', 'leg-fn', 'ear-far', 'ear', 'head']);
+  assert.deepEqual([fox.lines.length, fox.fills.length, fox.guides.length], [9, 4, 6]);
   assert.equal(new Set(PAGES.map((p) => p.n)).size, PAGES.length); assert.equal(new Set(PAGES.map((p) => p.id)).size, PAGES.length);
   assert.ok(!PAGES.some((p) => p.n === PATCHES.n));
 });
@@ -307,6 +429,38 @@ test('the sprite\'s ink is the outline that shows, plus the face on the head', (
   assert.equal(m.eyes.length, 1); assert.equal(m.owner[Math.floor(m.eyes[0][1]) * m.w + Math.floor(m.eyes[0][0])], CRITTER.parts.findIndex((p) => p.id === 'head') + 1);
   assert.ok(Math.abs(m.feet - (190 - m.y) * m.s) < 1e-9 && m.feet <= m.h);
   assert.equal(partMasks({ ...CRITTER, feet: undefined }).feet, null);
+});
+
+test('partMasks gives each part where it shows and its whole shape, and its lines and fills go with it', () => {
+  const m = partMasks(INKED); const n = m.w * m.h; const at = (X, Y) => Math.floor((Y - m.y) * m.s) * m.w + Math.floor((X - m.x) * m.s);
+  const of = (id) => m.parts[INKED.parts.findIndex((p) => p.id === id)];
+  for (const [k, p] of m.parts.entries()) {
+    let hidden = 0;
+    for (let i = 0; i < n; i += 1) { assert.equal(p.show[i], m.owner[i] === k + 1 ? 1 : 0); if (p.show[i]) assert.equal(p.fill[i], 1); if (p.fill[i] && !p.show[i]) hidden += 1; }
+    assert.equal(hidden > 0, ['tail', 'leg-bf', 'leg-ff', 'body'].includes(p.id), `${p.id}: ${hidden} pixels under a part in front`);
+  }
+  // the far leg's top edge is its own ink though the body hides it; the picture's ink has only what shows
+  const leg = of('leg-bf'); let own = 0; let seen = 0;
+  for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) { own += leg.ink[at(68.5, 138) + dy * m.w + dx]; seen += m.ink[at(68.5, 138) + dy * m.w + dx]; }
+  assert.ok(own >= 2); assert.equal(seen, 0);
+  // fills are ink on their part: the tail tip, the nose (also where it sticks out of the head), the eye round its shine
+  assert.equal(of('tail').ink[at(34, 112)], 1); assert.equal(m.ink[at(34, 112)], 1); assert.equal(of('body').ink[at(34, 112)], 0);
+  assert.equal(of('head').ink[at(181, 97)], 1); assert.equal(of('head').ink[at(183.2, 97)], 1); assert.equal(m.owner[at(183.2, 97)], 0);
+  assert.equal(of('head').ink[at(152, 91)], 1); assert.equal(of('head').ink[at(152, 86)], 0, 'the shine stays open');
+  for (const p of m.parts) if (p.id !== 'head') assert.equal(p.ink[at(152, 91)], 0);
+  // a body guide is no ink at all: grey hints are for the paper
+  assert.equal(m.ink[at(113.5, 110)], 0);
+  // the eye's lid: the whole solid shape the eye point lies in, shine and all
+  const eyed = { ...INKED, eyes: [[152, 88]] }; const e = partMasks(eyed); const lid = [...e.lids[0]];
+  assert.equal(e.lids.length, 1); assert.ok(lid.length >= 30 && lid.length <= 50, `${lid.length} pixels of eye`);
+  assert.ok(lid.includes(at(152, 91)) && lid.includes(at(152, 86)) && !lid.includes(at(181, 97)));
+  assert.deepEqual([...partMasks(CRITTER).lids[0]].length, 9, 'an eye drawn as a ring shuts the three by three pixels round it');
+  // a home has no pivots: the masks still cut it
+  const home = structuredClone(INKED); home.kind = 'home'; for (const p of home.parts) delete p.pivot; delete home.eyes; delete home.feet;
+  const hm = partMasks(home); assert.ok(hm.parts.every((p) => p.pivot === null)); assert.deepEqual(hm.eyes, []); assert.equal(hm.feet, null); assert.deepEqual(hm.owner, m.owner);
+  // a fill too small for a sprite pixel still leaves one
+  const speck = partMasks({ ...INKED, fills: [{ d: oval(60, 112, 0.3, 0.3), on: 'tail' }] });
+  assert.equal(speck.parts[0].ink[Math.floor((112 - speck.y) * speck.s) * speck.w + Math.floor((60 - speck.x) * speck.s)], 1);
 });
 
 // ---------- the color test sheet ----------

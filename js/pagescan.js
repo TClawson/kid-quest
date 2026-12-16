@@ -3,8 +3,11 @@
 // which way up it is, reads the page number strip, nudges the flattened picture onto the
 // template's printed lines, evens out the light, takes the middle value of a few frames so a
 // shiny spot drops out, then takes the kid's colors from inside each part, shrinks them to a
-// sprite of up to 15 colors and packs that for storing. track() is the quick version for the
-// live camera view; scanPage() is the whole thing. Pure functions on typed arrays, no DOM.
+// sprite of up to 15 colors and packs that for storing. A page's parts overlap, and paper holds
+// color only for the part on top: each part is read where it shows, the printed lines and solid
+// black shapes are read past, and what a part in front hides is left for the puppet to paint
+// in from the part's own colors (js/craftrig.js). track() is the quick version for the live
+// camera view; scanPage() is the whole thing. Pure functions on typed arrays, no DOM.
 // Frame pixels are counted from the centre of the top-left pixel; page points are millimetres.
 import { SHEET, FRAME, MARKERS, MOD, STRIP, WORK, INK, PAPER, stripNumber, sheetItems, rasterSheet, partMasks, boxesFor } from './craftpage.js';
 import { flattenPath, distTo } from './pathkit.js';
@@ -672,6 +675,8 @@ function labHex(L, a, b) {
   return hex(enc(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), enc(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), enc(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s));
 }
 
+// How far (in Oklab) a whole part's painted color may be from the color it has before the palette makes room for it.
+const PART_OFF = 0.02;
 /** Is an evened-out color blank paper? Nearly as bright as paper, with almost no tint. */
 const isPaper = (light, tint) => light > 0.92 && tint < 0.06;
 
@@ -681,7 +686,9 @@ const isPaper = (light, tint) => light > 0.92 && tint < 0.06;
 // (light pencil) is darkened a little so it shows; anything with a tint is kept as it is, so
 // yellow stays yellow. The palette is picked from the picture's own colors: the widest group
 // is split at its mean until there are enough, then each color settles on the mean of the
-// pixels nearest to it. No dithering. Returns { pal: ['#rrggbb'], px } with 0 for empty.
+// pixels nearest to it. `on` may number the picture's parts (1 and up): a part that would come
+// out in a neighbor's color gets a palette color of its own. No dithering. Returns
+// { pal: ['#rrggbb'], px } with 0 for empty.
 function paint(rgb, on, n, max, paper) {
   const px = new Uint8Array(n); const lab = new Float32Array(n * 3); const perm = new Uint32Array(n); let count = 0; let papers = 0;
   for (let i = 0; i < n; i += 1) {
@@ -710,16 +717,47 @@ function paint(rgb, on, n, max, paper) {
     if (i === g.a || i === g.b) { g.wide = 0; continue; }
     groups.splice(groups.indexOf(g), 1, size(g.a, i), size(i, g.b));
   }
-  const K = groups.length; const cen = new Float64Array(K * 3); const tot = new Float64Array(K * 4); const which = new Uint8Array(n);
+  let K = groups.length; const cen = new Float64Array(room * 3); const tot = new Float64Array(room * 4); const which = new Uint8Array(n);
   groups.forEach((g, k) => { for (let q = g.a; q < g.b; q += 1) { which[perm[q]] = k; for (let c = 0; c < 3; c += 1) cen[3 * k + c] += lab[3 * perm[q] + c] / (g.b - g.a); } });
-  for (let round = 0; round < 4; round += 1) {
-    tot.fill(0);
-    for (let q = 0; q < count; q += 1) {
-      const i = perm[q]; let best = 0; let bd = Infinity;
-      for (let k = 0; k < K; k += 1) { const d = (lab[3 * i] - cen[3 * k]) ** 2 + (lab[3 * i + 1] - cen[3 * k + 1]) ** 2 + (lab[3 * i + 2] - cen[3 * k + 2]) ** 2; if (d < bd) { bd = d; best = k; } }
-      which[i] = best; tot[4 * best] += lab[3 * i]; tot[4 * best + 1] += lab[3 * i + 1]; tot[4 * best + 2] += lab[3 * i + 2]; tot[4 * best + 3] += 1;
+  const settle = (rounds) => {   // every pixel to its nearest color, and each color to the mean of its pixels
+    for (let round = 0; round < rounds; round += 1) {
+      tot.fill(0);
+      for (let q = 0; q < count; q += 1) {
+        const i = perm[q]; let best = 0; let bd = Infinity;
+        for (let k = 0; k < K; k += 1) { const d = (lab[3 * i] - cen[3 * k]) ** 2 + (lab[3 * i + 1] - cen[3 * k + 1]) ** 2 + (lab[3 * i + 2] - cen[3 * k + 2]) ** 2; if (d < bd) { bd = d; best = k; } }
+        which[i] = best; tot[4 * best] += lab[3 * i]; tot[4 * best + 1] += lab[3 * i + 1]; tot[4 * best + 2] += lab[3 * i + 2]; tot[4 * best + 3] += 1;
+      }
+      if (round < rounds - 1) for (let k = 0; k < K; k += 1) if (tot[4 * k + 3]) for (let c = 0; c < 3; c += 1) cen[3 * k + c] = tot[4 * k + c] / tot[4 * k + 3];
     }
-    if (round < 3) for (let k = 0; k < K; k += 1) if (tot[4 * k + 3]) for (let c = 0; c < 3; c += 1) cen[3 * k + c] = tot[4 * k + c] / tot[4 * k + 3];
+  };
+  settle(4);
+  // A part keeps its own color. `on` numbers the parts: where a part, taken as a whole, comes out
+  // a different color than it has (a small part painted with a bigger neighbor's color), a
+  // color is freed for it, an unused one or else the two colors nearest each other made one,
+  // and starts from that part's own mean.
+  const reg = new Float64Array(256 * 7); const gap = (x, y) => Math.hypot(cen[3 * x] - cen[3 * y], cen[3 * x + 1] - cen[3 * y + 1], cen[3 * x + 2] - cen[3 * y + 2]);
+  for (let pass = 0; pass < 2 * room && K; pass += 1) {
+    reg.fill(0);
+    for (let q = 0; q < count; q += 1) { const i = perm[q]; const o = 7 * on[i]; const k = 3 * which[i]; for (let c = 0; c < 3; c += 1) { reg[o + c] += lab[3 * i + c]; reg[o + 3 + c] += cen[k + c]; } reg[o + 6] += 1; }
+    let part = -1; let off = PART_OFF;
+    for (let r = 0; r < 256; r += 1) {
+      const o = 7 * r; const m = reg[o + 6]; if (m < 8) continue;
+      const d = Math.hypot(reg[o] - reg[o + 3], reg[o + 1] - reg[o + 4], reg[o + 2] - reg[o + 5]) / m; if (d > off) { off = d; part = r; }
+    }
+    if (part < 0) break;
+    let spare = -1;
+    if (K < room) { spare = K; K += 1; } else {
+      for (let k = 0; k < K && spare < 0; k += 1) if (!tot[4 * k + 3]) spare = k;
+      if (spare < 0) {
+        let a = -1; let near = off;   // only two colors nearer each other than the part is off: making them one costs less than it mends
+        for (let x = 0; x < K; x += 1) for (let y = x + 1; y < K; y += 1) { const d = gap(x, y); if (d < near) { near = d; a = x; spare = y; } }
+        if (a < 0) break;
+        const wa = tot[4 * a + 3]; const wb = tot[4 * spare + 3];
+        for (let c = 0; c < 3; c += 1) cen[3 * a + c] = (cen[3 * a + c] * wa + cen[3 * spare + c] * wb) / (wa + wb);
+      }
+    }
+    for (let c = 0; c < 3; c += 1) cen[3 * spare + c] = reg[7 * part + c] / reg[7 * part + 6];
+    settle(3);
   }
   // most-used color first; paper, when it is kept, before them all
   const order = []; for (let k = 0; k < K; k += 1) if (tot[4 * k + 3]) order.push(k);
@@ -730,9 +768,10 @@ function paint(rgb, on, n, max, paper) {
   return { pal, px };
 }
 
-// Step 8: the kid's colors at sprite size. Every sprite pixel inside the animal averages
-// the working pixels that fall in it, belong to the same part and keep more than `margin`
-// (16ths of a working pixel) clear of printed lines; pixels wholly under a line take their
+// Step 8: the kid's colors at sprite size. Every sprite pixel inside the picture belongs to
+// the part on top there, and averages the working pixels that fall in it, belong to that same
+// part and keep more than `margin` (16ths of a working pixel) clear of printed lines and solid
+// black shapes; pixels wholly under a line or a black shape (an eye, an ear tip) take their
 // color from their part's neighbors. Outside the shapes nothing is read at all, so coloring
 // over the lines cannot leak in.
 function takeColors(Mid, P, masks, margin) {
@@ -857,7 +896,7 @@ const spriteUnpack = (d) => ({ w: d.w, h: d.h, pal: (d.pal.match(/.{6}/g) || [])
  * snack }. pal is the colors' hex run together, px the picture in base64 (4 bits a pixel,
  * empty runs squeezed), tag the 96 x 24 name picture in base64 or null, snack a small
  * { w, h, pal, px } or null. The ink and the parts are not stored: partMasks(template) cuts
- * and re-inks the picture on load.
+ * and re-inks the picture on load, and the puppet paints in again what the parts hide.
  */
 export function pack(scan) {
   return { v: 1, ...spritePack(scan.lookA), tag: scan.name && !scan.name.blank ? b64(scan.name.bits) : null, snack: scan.snack ? spritePack(scan.snack) : null };
@@ -882,7 +921,8 @@ export function unpack(doc) {
  * - markers: how many of the five squares every used frame showed (4 or 5).
  * - frames: one per frame given, { ok, found, n, H, bend }; pageToFrame() uses the last two.
  * - lookA: { w, h, pal, px, ink } the kid's real coloring: px holds 0 for empty or 1 + an
- *   index into pal (up to 15 '#rrggbb'), ink marks the template's outline to draw on top.
+ *   index into pal (up to 15 '#rrggbb'), the color of the part on top at that pixel; ink marks
+ *   the template's outlines, lines and solid shapes that show, to draw on top.
  * - lookB: the same shape with every part filled with its main color; colors maps part id
  *   to that color.
  * - name: { w: 96, h: 24, bits, blank } the name box, 1 bit a pixel; snack: a 32 x 32

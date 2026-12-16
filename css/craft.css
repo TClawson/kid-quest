@@ -198,3 +198,31 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
 
 /* the parent's Today: guides to see (optional; craftguides.js seenCardHtml) */
 .craft-seen .cs-ic { font-size: 1.4rem; }
+
+/* ---------- the page rack and a page on it (js/craftrack.js) ----------
+   The cards are the guide shelf's (.guide-card, .guide-thumb, .guide-mark); a page opens with the
+   sheet as big as the screen lets it be, its fact and the big buttons beside it (under it on a phone). */
+.rack-paper { margin: 0 0 14px; padding: 8px 12px; font: 700 1.3rem/1.2 var(--px-font); color: var(--px-ink); background: #fff3bf; border: 3px solid var(--px-ink); border-radius: 6px; }
+.rack-paper.out { background: #ffe3e3; }
+.rack-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.rack-thumb { background: #e6dcf2; padding: 10px; }
+/* the sheet, small, reads as a sheet of paper */
+.rack-thumb svg { height: 180px; width: auto; box-shadow: 0 2px 6px rgba(42, 24, 56, 0.35); }
+.rack-new { background: #e8590c; border-color: #ffd8a8; }
+.screen.rack-page { max-width: 1100px; height: 100vh; height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding-bottom: max(12px, env(safe-area-inset-bottom)); overflow: hidden; }
+.rk-body { flex: 1; min-height: 0; display: flex; gap: 18px; align-items: stretch; justify-content: center; }
+.rk-sheet { flex: none; height: 100%; aspect-ratio: 215.9 / 279.4; box-sizing: border-box; padding: 4px; background: #fff; }
+.rk-side { flex: 0 1 380px; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.rk-fact { margin: 0; font-size: 1.35rem; font-weight: 800; line-height: 1.3; }
+.rk-side .rack-paper { margin: 0; }
+.rk-buttons { display: grid; gap: 12px; }
+.rk-buttons .btn.huge { width: 100%; }
+.rk-asked { margin: 0; padding: 10px 12px; font: 700 1.2rem/1.2 var(--px-font); text-align: center; border: 3px dashed var(--px-ink); border-radius: 6px; background: #fffaf0; }
+.rk-out-bar { font-family: system-ui, sans-serif; font-weight: 700; }
+@media (max-width: 700px) {
+  .screen.rack-page { height: auto; overflow: visible; }
+  .rk-body { flex-direction: column; }
+  .rk-sheet { width: 100%; height: auto; }
+  .rk-side { flex: none; }
+  .rk-fact { font-size: 1.15rem; }
+}
