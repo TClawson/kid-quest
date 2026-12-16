@@ -4,6 +4,8 @@
 // Headless Chromium never does, so this test wipes them by hand, with no event, and checks that
 // the land, the land beyond the top edge, the family's flowers on it, their trees and the villagers
 // are painted again within a few seconds; and again when the kept pictures were dropped too.
+// 2026-12-16 it came back once more: the canvas kept its pixels but the screen lost them. So under
+// the land and its top strip lies a photo of each (an <img>), checked here to match the canvas.
 // Run: node test/smoke/land-wiped.mjs
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -68,6 +70,25 @@ try {
     assert.ok(before.land[0] > 1000 && before.fringe[0] > 100, `${map}: land drawn at first`);
     assert.ok(before.trees.length > 0, `${map}: the family's trees stand in the village`);
 
+    // under the land and its top strip, a photo of each, the same pixels (it shows when the canvas does not)
+    const photoSame = () => page.evaluate(async () => {
+      const sec = document.querySelector('section.village');
+      const out = [];
+      for (const c of [sec.querySelector('.village-land'), sec.querySelector('.v-fringe')]) {
+        const img = c.previousElementSibling;
+        if (!img?.matches('img.v-land-photo')) { out.push('no photo'); continue; }
+        if (!img.complete || !img.naturalWidth) await new Promise((r) => { img.onload = r; img.onerror = r; });
+        const t = document.createElement('canvas'); t.width = c.width; t.height = c.height;
+        const g = t.getContext('2d'); g.drawImage(img, 0, 0);
+        const a = g.getImageData(0, 0, t.width, t.height).data; const b = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let diff = 0; for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) diff += 1;
+        out.push(img.naturalWidth === c.width && img.naturalHeight === c.height && getComputedStyle(img).top === getComputedStyle(c).top ? diff : `size ${img.naturalWidth}x${img.naturalHeight}`);
+      }
+      return out;
+    });
+    await page.clock.runFor(300);
+    assert.deepEqual(await photoSame(), [0, 0], `${map}: a photo of the land and of its top strip lies under each`);
+
     // the phone wipes the canvases on the screen and says nothing
     await wipe(page);
     assert.equal((await look(page)).land[0], 0, `${map}: wiped`);
@@ -82,6 +103,8 @@ try {
     await page.clock.runFor(2500);
     const again = await look(page);
     assert.deepEqual(again, before, `${map}: painted afresh from nothing kept, the same`);
+    await page.clock.runFor(300);
+    assert.deepEqual(await photoSame(), [0, 0], `${map}: the photos are taken again after a repaint`);
     await ctx.close();
   }
   assert.deepEqual(errors, []);

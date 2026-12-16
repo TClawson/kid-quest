@@ -10,8 +10,9 @@
 }
 @media (max-width: 600px) { .village-view { height: min(62vh, 560px); } }
 .village-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
-.village-land, .v-sprite, .village .v-portrait canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+.village-land, .v-land-photo, .v-sprite, .village .v-portrait canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
 .village-land { position: absolute; left: 0; top: 0; }
+.v-land-photo { pointer-events: none; user-select: none; max-width: none; }
 
 /* labels on the land: small wooden signs, in village pixels */
 .v-label {
