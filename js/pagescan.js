@@ -57,6 +57,7 @@ export function toGrey(rgba, w, h, f = 1) {
 
 let STEPS = new Int16Array(0);        // scratch: brightness steps along one line
 let ROWS = new Int16Array(0);         // scratch: rows added up
+const HIST_G = new Uint32Array(256); const HIST_N = new Uint32Array(511);   // scratch: grey levels, and pixels off their neighbours
 const HIT = new Float64Array(2);      // what cross() found: the pattern's centre and the width of one square
 
 // Looks along a row (or a column) through (x, y), which should be inside a marker's middle
@@ -233,16 +234,24 @@ function softRows(g, w, h, T, found, near) {
  * along a column. Works on anything from about 2 pixels a square up, and on a picture blurred
  * by about as much as one of those squares is wide (such a marker also carries soft: true,
  * and its squares measure a little wide). A marker is always confirmed along a row and a column.
+ * A noisy picture (dim live video) is smoothed first, as much as its noise asks for. What comes
+ * back is always inside the picture, square-ish, and of a size with the others.
  */
 export function findMarkers(g, w, h) {
   if (STEPS.length < Math.max(w, h) + 8) { STEPS = new Int16Array(Math.max(w, h) + 8); ROWS = new Int16Array(STEPS.length); LINE = new Int16Array(STEPS.length); }
   // how big a brightness step counts as an edge: a share of the picture's own contrast
-  const hist = new Uint32Array(256); let count = 0;
-  for (let y = 2; y < h; y += 7) for (let x = 2; x < w; x += 7) { hist[g[y * w + x]] += 1; count += 1; }
+  const hist = HIST_G.fill(0); const rough = HIST_N.fill(0); let count = 0;
+  for (let y = 2; y < h; y += 7) for (let x = 2, i = y * w + 2; x < w - 1; x += 7, i += 7) { hist[g[i]] += 1; rough[Math.abs(g[i - 1] - 2 * g[i] + g[i + 1])] += 1; count += 1; }
   let lo = 0; let hi = 255;
   for (let s = 0; lo < 255 && s + hist[lo] < count * 0.05; lo += 1) s += hist[lo];
   for (let s = 0; hi > 0 && s + hist[hi] < count * 0.05; hi -= 1) s += hist[hi];
   const T = clamp((hi - lo) * 0.12, 7, 28);
+  // the sensor's noise, from how far a pixel stands off the mean of its two neighbours (the
+  // middle such distance; a pixel on a line or an edge does not move it). Noise that could
+  // pass for an edge is smoothed away first, more of it with a wider smoothing.
+  let med = 0; for (let s = rough[0]; med < 510 && s < count * 0.5; s += rough[med]) med += 1;
+  const noise = (med + 0.5) / 1.65; const wide = noise * NOISY * 0.375 > T;
+  if (noise * NOISY > T) g = smooth(g, w, h, wide);
   const found = []; const e = new Float64Array(6);
   const near = (x, y) => { for (const k of found) if (Math.abs(x - k.x) < 1.8 * k.mx && Math.abs(y - k.y) < 1.8 * k.my) return k; return null; };
   for (let y = 1; y < h - 1; y += 1) {
@@ -277,9 +286,52 @@ export function findMarkers(g, w, h) {
   found.length = sure;   // a place seen only once the first way gets its second chance in softRows
   if (sure < NEED) softRows(g, w, h, T, found, near);
   const out = found.filter((k) => k.hits >= 2).sort((a, b) => b.hits - a.hits).slice(0, 8);
-  for (const k of out) refine(g, w, h, k);
-  return out;
+  for (const k of out) {
+    const { x, y, mx, my } = k; refine(g, w, h, k);
+    // a fit that ran off (two nearly parallel lines crossed) is not kept
+    if (!(Math.abs(k.x - x) < 2 * mx && Math.abs(k.y - y) < 2 * my && k.mx > 0.5 * mx && k.mx < 2 * mx && k.my > 0.5 * my && k.my < 2 * my)) { k.x = x; k.y = y; k.mx = mx; k.my = my; }
+  }
+  return alike(out.filter((k) => k.x >= 0 && k.y >= 0 && k.x <= w - 1 && k.y <= h - 1 && k.mx > 0 && k.my > 0 && k.mx < 2 * k.my && k.my < 2 * k.mx));
 }
+
+const NOISY = 5;                      // noise this many times smaller than an edge's step never passes for one
+let SOFT = new Uint8Array(0); let SOFT_T = new Uint16Array(0);   // scratch: the smoothed picture
+
+// A copy of the picture with each pixel the weighted mean of its neighbours: 1 2 1 across and
+// down, or 1 4 6 4 1 when `wide`. The outermost pixels are copied as they are.
+function smooth(g, w, h, wide) {
+  if (SOFT.length < w * h) { SOFT = new Uint8Array(w * h); SOFT_T = new Uint16Array(w * h); }
+  const t = SOFT_T; const out = SOFT; const n = w * h;
+  if (wide) {
+    for (let i = 2; i < n - 2; i += 1) t[i] = g[i - 2] + g[i + 2] + 4 * (g[i - 1] + g[i + 1]) + 6 * g[i];
+    for (let y = 0; y < h; y += 1) { const o = y * w; t[o] = 16 * g[o]; t[o + 1] = 16 * g[o + 1]; t[o + w - 2] = 16 * g[o + w - 2]; t[o + w - 1] = 16 * g[o + w - 1]; }
+    const w2 = 2 * w;
+    for (let i = w2; i < n - w2; i += 1) out[i] = (t[i - w2] + t[i + w2] + 4 * (t[i - w] + t[i + w]) + 6 * t[i] + 128) >> 8;
+    for (let i = 0; i < w2; i += 1) { out[i] = g[i]; out[n - 1 - i] = g[n - 1 - i]; }
+  } else {
+    for (let i = 1; i < n - 1; i += 1) t[i] = g[i - 1] + g[i + 1] + 2 * g[i];
+    for (let y = 0; y < h; y += 1) { const o = y * w; t[o] = 4 * g[o]; t[o + w - 1] = 4 * g[o + w - 1]; }
+    for (let i = w; i < n - w; i += 1) out[i] = (t[i - w] + t[i + w] + 2 * t[i] + 8) >> 4;
+    for (let i = 0; i < w; i += 1) { out[i] = g[i]; out[n - 1 - i] = g[n - 1 - i]; }
+  }
+  return out.length === n ? out : out.subarray(0, n);
+}
+
+// A page's five markers are printed the same size, and a camera that sees the whole page sees
+// them within about twice of one another. Of the squares found, keeps those whose size sits
+// with the most others (each counting for how often it was seen), in the order given.
+function alike(det) {
+  if (det.length < 3) return det;
+  let best = -1; let bw = -1;
+  for (let i = 0; i < det.length; i += 1) {
+    const s = det[i].mx * det[i].my; let wt = 0;
+    for (const k of det) { const r = (k.mx * k.my) / s; if (r > 1 / ALIKE && r < ALIKE) wt += Math.min(k.hits, 6); }
+    if (wt > bw) { bw = wt; best = i; }
+  }
+  const s = det[best].mx * det[best].my;
+  return det.filter((k) => { const r = (k.mx * k.my) / s; return r > 1 / ALIKE && r < ALIKE; });
+}
+const ALIKE = 2.6 * 2.6;              // how many times bigger (in area) one of a page's markers may look than another
 
 // ---------- step 2: work out the angle ----------
 
@@ -441,6 +493,9 @@ export function layPage(det, g, w, h) {
 /** A page-to-picture map made on a picture shrunk by f, restated for the full-size frame. */
 const upscale = (H, f) => { const o = (f - 1) / 2; return [f * H[0] + o * H[6], f * H[1] + o * H[7], f * H[2] + o * H[8], f * H[3] + o * H[6], f * H[4] + o * H[7], f * H[5] + o * H[8], H[6], H[7], H[8]]; };
 
+const EDGE = 6;         // track: a marker's centre this many of its squares from the picture's edge leaves no room for the sheet's margin (it is 8.5 squares)
+const DIM = 120;        // track: paper darker than this grey is too dim to tell why the page was not understood
+
 /**
  * The quick look for the live camera view. Give it a small grey frame (toGrey of a frame
  * about 640 to 960 pixels wide) and the answer from the frame before. Returns { found,
@@ -454,13 +509,23 @@ const upscale = (H, f) => { const o = (f - 1) / 2; return [f * H[0] + o * H[6], 
  */
 export function track(g, w, h, prev = null) {
   const det = findMarkers(g, w, h); const lay = layPage(det, g, w, h);
-  let mean = 0; let count = 0; for (let i = 0; i < g.length; i += 41) { mean += g[i]; count += 1; }
+  const hist = HIST_G.fill(0); let mean = 0; let count = 0; for (let i = 0; i < g.length; i += 41) { mean += g[i]; hist[g[i]] += 1; count += 1; }
   mean /= count;
+  let paper = 255; for (let n = 0; paper > 0 && n + hist[paper] < count * 0.05; paper -= 1) n += hist[paper];   // about the paper's grey: one pixel in twenty is lighter
   const markers = det.map((k, i) => ({ id: lay && lay.ids.includes(i) ? MARKERS[lay.ids.indexOf(i)].id : null, x: k.x, y: k.y, r: 3.5 * Math.max(k.mx, k.my) }));
   const out = { found: lay ? lay.found : Math.min(det.length, 3), markers, corners: null, n: lay ? lay.n : null, hint: 'none', ready: false };
   if (!lay) {
-    const big = det.some((k) => k.mx > w / 90 || k.x < 0.06 * w || k.x > 0.94 * w || k.y < 0.06 * h || k.y > 0.94 * h);
-    out.hint = mean < 40 ? 'dark' : !det.length ? 'none' : big ? 'back' : 'page';
+    // "move back" only for squares that are surely markers (seen on several rows): when a
+    // sheet with squares that big could not fit in the picture whichever way it lay, or when
+    // two or more are seen and one sits so near the picture's edge that the sheet's own edge
+    // must be cut off
+    const real = det.filter((k) => k.hits >= 4); let big = false;
+    if (real.length) {
+      const sizes = real.map((k) => Math.sqrt(k.mx * k.my)).sort((p, q) => p - q); const m = sizes[(sizes.length - 1) >> 1];
+      const edge = EDGE * m;
+      big = (SHEET.w / MOD) * m > Math.min(w, h) || (SHEET.h / MOD) * m > Math.max(w, h) || (real.length >= 2 && real.some((k) => k.x < edge || k.x > w - 1 - edge || k.y < edge || k.y > h - 1 - edge));
+    }
+    out.hint = mean < 40 ? 'dark' : !det.length ? 'none' : big ? 'back' : paper < DIM ? 'dark' : 'page';
   } else {
     const c = []; let off = false; let small = 0;
     for (let i = 0; i < 4; i += 1) { map(lay.H, CORNERS[2 * i], CORNERS[2 * i + 1]); c.push([PT[0], PT[1]]); if (PT[0] < -0.01 * w || PT[1] < -0.01 * h || PT[0] > 1.01 * w || PT[1] > 1.01 * h) off = true; }
