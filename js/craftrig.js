@@ -109,7 +109,7 @@ function underPaint(look, P, w, h) {
 
 /**
  * Cuts a look (pagescan.js lookA or lookB: { w, h, pal, px }) of a template into a puppet:
- * { w, h, sw, sh, pal, pieces, eye, rest }. w and h are a frame's size (the sprite, sw x sh,
+ * { w, h, sw, sh, pal, pieces, eyes, rest }. w and h are a frame's size (the sprite, sw x sh,
  * and PAD all round). pieces come back to front; each is { id, role, part, group, idx, col,
  * ink }: idx the frame pixels of its whole shape with col their palette indexes (the look's
  * where the part shows, under-painting where it is hidden), ink the frame pixels of its
@@ -143,15 +143,16 @@ export function makePuppet(look, t) {
     piece(`${P.id}-tip`, 'tail-tip', 'tip', 0.6 * far, Infinity);
   }
 
-  // the eye, for blinking: the pixels it is drawn with, the head's most-used color round them to
-  // close it with, and a line across its middle
-  let eye = null;
-  if (m.eyes.length && m.lids[0].length) {
-    const lidPx = m.lids[0]; const inLid = new Uint8Array(n); for (const k of lidPx) inLid[k] = 1;
+  // the eyes, for blinking: for each, the pixels it is drawn with, the head's most-used color
+  // round them to close it with, and a line across its middle
+  const eyes = [];
+  m.eyes.forEach((e, a) => {
+    const lidPx = m.lids[a]; if (!lidPx.length) return;
+    const inLid = new Uint8Array(n); for (const k of lidPx) inLid[k] = 1;
     const mid = lidPx[lidPx.length >> 1];
     let head = pieces.findIndex((p) => p.group === 'head' && p.part === owner[mid] - 1);
     if (head < 0) head = pieces.findIndex((p) => p.group === 'head' && m.parts[p.part].fill[mid]);
-    const tally = new Map(); let x0 = w; let x1 = -1; const row = Math.floor(m.eyes[0][1]);
+    const tally = new Map(); let x0 = w; let x1 = -1; const row = Math.floor(e[1]);
     for (const k of lidPx) {
       const x = k % w; const y = (k - x) / w;
       if (y === row) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
@@ -165,9 +166,9 @@ export function makePuppet(look, t) {
     }
     const votes = new Map(); for (const c of tally.values()) votes.set(c, (votes.get(c) || 0) + 1);
     let lid = null; for (const [c, v] of votes) if (lid === null || v > votes.get(lid)) lid = c;
-    if (head >= 0 && lid !== null && x1 >= x0) eye = { piece: head, lid, idx: Int32Array.from(lidPx, at), row: (row + PAD) * W + PAD, x0, x1 };
-  }
-  const pup = { w: W, h: h + 2 * PAD, sw: w, sh: h, pal, pieces, eye, rest: null };
+    if (head >= 0 && lid !== null && x1 >= x0) eyes.push({ piece: head, lid, idx: Int32Array.from(lidPx, at), row: (row + PAD) * W + PAD, x0, x1 });
+  });
+  const pup = { w: W, h: h + 2 * PAD, sw: w, sh: h, pal, pieces, eyes, rest: null };
   const still = drawFrame(pup, STAND);
   pup.rest = new Uint8Array(pup.w * pup.h); for (let j = 0; j < pup.rest.length; j += 1) pup.rest[j] = still.data[4 * j + 3] ? 1 : 0;
   return pup;
@@ -175,7 +176,7 @@ export function makePuppet(look, t) {
 
 /**
  * One frame of the puppet in a pose (WALK[i], STAND, or any { near, far, bob, head, tip }),
- * with blink: true to shut the eye. Returns { w, h, data } with data RGBA bytes, clear
+ * with blink: true to shut its eyes. Returns { w, h, data } with data RGBA bytes, clear
  * outside the animal. The same puppet and pose always give the same bytes.
  */
 export function drawFrame(pup, pose = STAND, blink = false) {
@@ -227,8 +228,9 @@ export function drawFrame(pup, pose = STAND, blink = false) {
     for (let y = 0, j = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, j += 1) if (pup.rest[j] && !op(x, y) && ((op(x - 1, y) && op(x + 1, y)) || (op(x, y - 1) && op(x, y + 1)))) slit.push(j);
     for (const j of slit) ink[j] = 1;
   }
-  if (blink && pup.eye) {   // the eye shut: the head's color over it, and a line across its middle
-    const { piece, lid, idx, row, x0, x1 } = pup.eye; const o = sh[pieces[piece].group][1] * w + sh[pieces[piece].group][0];
+  // each eye shut: the head's color over it, and a line across its middle
+  for (const { piece, lid, idx, row, x0, x1 } of blink ? pup.eyes : []) {
+    const o = sh[pieces[piece].group][1] * w + sh[pieces[piece].group][0];
     for (const k of idx) { const j = k + o; if (color[j] >= 0 || ink[j]) { color[j] = lid; ink[j] = 0; } }
     for (let u = x0; u <= x1; u += 1) ink[row + u + o] = 1;
   }

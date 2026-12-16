@@ -342,9 +342,14 @@ test('checkTemplate: an animal walks, hops or perches, a home has no puppet, and
   says(vary((t) => { t.moves = 'fly'; }), /moves: "fly" is not walk, hop or perch/);
   says(vary((t) => { delete t.moves; }), /moves: "undefined" is not walk, hop or perch/);
   says(vary((t) => { t.kind = 'plant'; }), /kind: "plant" is not animal or home/);
-  const home = (t) => { t.kind = 'home'; delete t.moves; delete t.eyes; delete t.feet; for (const p of t.parts) delete p.pivot; };
-  assert.deepEqual(vary(home), [], 'a home: parts to color, and no moves, pivots, eyes or feet');
+  const home = (t) => { t.kind = 'home'; t.door = [108, 190, 45]; delete t.moves; delete t.eyes; delete t.feet; for (const p of t.parts) { delete p.pivot; p.role = p.z > 3 ? 'front' : 'back'; } };
+  assert.deepEqual(vary(home), [], 'a home: a door, parts behind and in front of it, and no moves, pivots, eyes or feet');
   says(vary((t) => { home(t); t.lines[0].on = 'door'; }), /line 0: "on" must name/);
+  says(vary((t) => { home(t); delete t.door; }), /door: a home needs \[x, y, width\]/);
+  says(vary((t) => { home(t); t.door = [10, 190, 45]; }), /door: a home needs \[x, y, width\]/);
+  says(vary((t) => { home(t); t.door = [108, 190, 20]; }), /door: the doorway is 20 mm wide, an animal needs 30 or more/);
+  says(vary((t) => { home(t); t.parts[0].role = 'body'; }), /a home's part has role 'back' or 'front', not "body"/);
+  assert.deepEqual(vary((t) => { t.door = [0, 0, 0]; }), [], 'an animal has no door to check');
   // a frog of a body and a head, an owl with wings: whatever parts the animal has
   const only = (t, keep) => { t.parts = t.parts.filter((p) => keep.includes(p.id)); for (const k of ['lines', 'fills', 'guides']) t[k] = t[k].filter((q) => keep.includes(q.on)); };
   assert.deepEqual(vary((t) => { only(t, ['body', 'head']); t.moves = 'hop'; }), [], 'no legs, no tail, no ears');
@@ -361,8 +366,10 @@ test('every page in js/craftpages.js keeps the rules, and no two share a number 
     const m = partMasks(p);
     for (const [k, q] of m.parts.entries()) assert.ok(m.owner.includes(k + 1), `${p.id}: part ${q.id} shows at sprite size`);
     for (const key of ['lines', 'fills', 'guides']) for (const q of p[key]) assert.ok(p.parts.some((x) => x.id === q.on), `${p.id}: a mark on "${q.on}"`);
-    for (const key of ['zone', 'home', 'fact', 'size']) assert.equal(typeof p[key], 'string', `${p.id}: ${key}`);
+    for (const key of p.kind === 'animal' ? ['zone', 'fact', 'home', 'size'] : ['zone', 'fact']) assert.equal(typeof p[key], 'string', `${p.id}: ${key}`);
   }
+  const homes = PAGES.filter((p) => p.kind === 'home');
+  for (const p of PAGES) if (p.kind === 'animal' && homes.some((h) => h.id === p.home)) assert.equal(homes.find((h) => h.id === p.home).zone, p.zone, `${p.id} lives in a home of its own zone`);
   const fox = PAGES.find((p) => p.id === 'oak-fox');
   assert.deepEqual([fox.n, fox.kind, fox.moves, fox.zone, fox.home, fox.size], [3, 'animal', 'walk', 'oak', 'oak-den', 'm']);
   assert.deepEqual(fox.parts.map((p) => p.id), ['tail', 'leg-bf', 'leg-ff', 'body', 'leg-bn', 'leg-fn', 'ear-far', 'ear', 'head']);

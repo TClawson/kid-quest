@@ -235,7 +235,7 @@ function fieldsOf(before, after) {
 }
 
 test('store: an answered ask is sent as a delete of that one field, and does not come back', () => {
-  const fox = PAGES[0].id;
+  const fox = 'oak-fox';
   const key = askKey(fox);
   // the kid's tablet asks; the cloud has it
   const before = docs({ craft: { pages: { [fox]: { f: MON, p: 0 } } } });
@@ -271,7 +271,7 @@ test('store: an answered ask is sent as a delete of that one field, and does not
 });
 
 test('store: "Not now" on the last ask deletes the field and keeps the (empty) map', () => {
-  const fox = PAGES[0].id;
+  const fox = 'oak-fox';
   const key = askKey(fox);
   const before = docs({ craft: { asks: { [key]: { t: 'page', page: fox, d: WED } } } });
   const after = structuredClone(before);

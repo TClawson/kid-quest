@@ -182,7 +182,7 @@ export function rasterSheet(t, s, opts = {}) {
 
 // ---------- rules for page authors ----------
 
-const RULE = { s: 2, tip: 3, show: 80, line: 1, fill: 3, fillArea: 150, fillShare: 0.2 };
+const RULE = { s: 2, tip: 3, show: 80, line: 1, fill: 3, fillArea: 150, fillShare: 0.2, door: 30 };
 /** The ways an animal can move, and the kinds of page with parts to color. */
 export const MOVES = ['walk', 'hop', 'perch'];
 export const KINDS = ['animal', 'home'];
@@ -228,7 +228,9 @@ function strays(subs, pts) {
  * area and on its part: lines and guides to within 1 mm, a fill to within 3 mm (a nose may
  * stick out). A fill is at most 150 square millimetres, and a part's fills together cover at
  * most a fifth of it. Eyes are inside the head, and the words fit. No part is asked for by
- * name: a page needs no legs, tail or ears.
+ * name: a page needs no legs, tail or ears. A home has a door, [x, y, width]: the middle of
+ * its doorway's floor inside the art area and a doorway at least 30 mm wide; each of its
+ * parts has role 'back' or 'front'.
  */
 export function checkTemplate(t) {
   const bad = []; const say = (s) => bad.push(s);
@@ -241,6 +243,12 @@ export function checkTemplate(t) {
   const animal = t.kind === 'animal';
   if (animal && !MOVES.includes(t.moves)) say(`moves: "${t.moves}" is not ${MOVES.join(', ').replace(/, (\w+)$/, ' or $1')}`);
   const x1 = ART.x + ART.w; const y1 = ART.y + ART.h; const eps = 1e-6;
+  const home = t.kind === 'home';
+  if (home) {
+    const d = t.door; const ok = Array.isArray(d) && d.length === 3 && d.every(Number.isFinite);
+    if (!ok || d[0] < ART.x || d[0] > x1 || d[1] < ART.y || d[1] > y1) say("door: a home needs [x, y, width], the middle of its doorway's floor inside the art area");
+    else if (d[2] < RULE.door) say(`door: the doorway is ${d[2]} mm wide, an animal needs ${RULE.door} or more`);
+  }
   const inArt = (subs) => subs.every(({ pts }) => pts.every((v, i) => (i & 1 ? v >= ART.y - eps && v <= y1 + eps : v >= ART.x - eps && v <= x1 + eps)));
   // the art area as pixels: which part is on top where, to see what stays in view
   const { s } = RULE; const w = Math.ceil(ART.w * s); const h = Math.ceil(ART.h * s); const tf = { s, x: ART.x, y: ART.y };
@@ -252,6 +260,7 @@ export function checkTemplate(t) {
     const who = `part "${p.id ?? i}"`; shapes.push(null); areas.push(0);
     if (typeof p.id !== 'string' || !p.id || ids.has(p.id)) say(`${who}: needs an id of its own`); else ids.set(p.id, i);
     if (typeof p.role !== 'string' || !p.role) say(`${who}: has no role`);
+    else if (home && p.role !== 'back' && p.role !== 'front') say(`${who}: a home's part has role 'back' or 'front', not "${p.role}"`);
     if (!Number.isFinite(p.z)) say(`${who}: z must be a number`);
     let subs;
     try { subs = flattenPath(p.d); } catch (e) { say(`${who}: ${e.message}`); return; }

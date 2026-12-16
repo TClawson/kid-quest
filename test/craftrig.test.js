@@ -178,6 +178,20 @@ test('a part\'s lines and solid shapes move with it and leave nothing behind', (
   }
 });
 
+test('an animal with two eyes showing shuts both when it blinks', () => {
+  const both = { ...CRITTER, id: 'test-two-eyes', eyes: [CRITTER.eyes[0], [CRITTER.eyes[0][0] - 12, CRITTER.eyes[0][1]]] };
+  const mk = partMasks(both); const flat = flatLook(both); const pup = makePuppet(flat, both);
+  assert.equal(pup.eyes.length, 2); assert.equal(makePuppet(flatLook(CRITTER), CRITTER).eyes.length, 1);
+  const open = drawFrame(pup, STAND); const blink = drawFrame(pup, STAND, true);
+  const spot = (a) => new Set([...mk.lids[a]].map((k) => (Math.floor(k / mk.w) + PAD) * open.w + (k % mk.w) + PAD));
+  for (const a of [0, 1]) {
+    let changed = 0;
+    for (const j of spot(a)) if ([0, 1, 2, 3].some((c) => open.data[4 * j + c] !== blink.data[4 * j + c])) changed += 1;
+    assert.ok(changed >= 1, `eye ${a} shuts (${changed} pixels)`);
+  }
+  for (const p of PAGES) if (p.eyes) assert.equal(makePuppet(flatLook(p), p).eyes.length, p.eyes.length, `${p.id}: every eye blinks`);
+});
+
 test('an animal that hops or perches, and a home, make a puppet that stands still', () => {
   const { moves, eyes, feet, ...bare } = CRITTER;
   const home = { ...bare, id: 'test-home', kind: 'home', parts: CRITTER.parts.map(({ pivot, ...p }) => p) };
