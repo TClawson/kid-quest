@@ -144,6 +144,16 @@ async function scanFox(page) {
   await page.waitForSelector('.lens-stage canvas');
   if ((await lens(page)).intro) {
     if (introShot) { await shot(page, introShot); introShot = ''; }
+    // beat by beat, the page shrinking and then turning into the animal: a photo and a fox, never a blot
+    for (let beat = 0; beat < 11 && (await lens(page)).intro; beat += 1) {
+      const black = await page.evaluate(() => {
+        const cv = document.querySelector('.lens-stage canvas'); const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] === 0 && d[i + 3] === 255) n += 1;
+        return n / (d.length / 4);
+      });
+      assert.ok(black < 0.01, `the reveal, beat ${beat}: ${Math.round(100 * black)}% of the strip is pure black`);
+      await page.clock.runFor(125);
+    }
     await page.click('.lens-stage canvas');   // a tap skips it
     assert.equal((await lens(page)).intro, false, 'a tap skips the reveal');
   }

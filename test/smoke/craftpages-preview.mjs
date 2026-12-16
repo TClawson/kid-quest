@@ -2,9 +2,12 @@
 // reviewed before it goes in. For each page one picture, <id>-sheet.png, with the page as it
 // prints, the page colored by the tests' robot colorist (each part its own crayon, so a color
 // in the wrong place shows), a fake photo of it on a cluttered table, the flattened and
-// evened-out scan, looks A and B at four times size, and the puppet standing, blinking and in
-// its four movement frames on a strip of grass. What to look for: is it still the coloring
-// that was made, and is anything torn, smeared or holed when it moves?
+// evened-out scan, looks A and B at four times size, the puppet standing, blinking, asleep and
+// in its movement frames on a strip of grass (each as high off the ground as it is
+// played), and a film: forty-odd beats in a row exactly as the game's grass loop plays them
+// (js/craftshow.js playBeat), small, to judge the rhythm. What to look for: is it still the
+// coloring that was made, is anything torn, smeared or holed when it moves, and does the
+// movement read at a glance?
 // Run: node test/smoke/craftpages-preview.mjs <outDir> [page.mjs ...]
 // With no page files it does every page in js/craftpages.js. A page file is any module that
 // exports one or more page templates (or lists of them) under any names, so a page can be
@@ -19,6 +22,7 @@ import { PAGES } from '../../js/craftpages.js';
 import { PATCHES, WORK, checkTemplate, rasterSheet } from '../../js/craftpage.js';
 import { scanPage, spriteRgba } from '../../js/pagescan.js';
 import { puppetFrames } from '../../js/craftrig.js';
+import { moveSet, startPlay, playBeat, shown } from '../../js/craftshow.js';
 import { printPage, shoot } from '../helpers/fakephoto.js';
 
 const CRAYONS = ['#e07b28', '#3568c9', '#3f9a4c', '#c9403a', '#8a56b8', '#f2d83b', '#7b4a2b', '#2b8a8a', '#d9589a'];
@@ -70,11 +74,13 @@ export function runPage(t, plan = robotPlan(t)) {
 }
 
 const srgb = (v) => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.max(0, Math.min(1, v)) ** (1 / 2.4) - 0.055));
-// A frame of the puppet on sky, with grass from the row under the standing feet down.
-function stage(cv, x, y, f, feet, k) {
-  blit(cv, x, y, f.w, f.h + 4, (j) => (Math.floor(j / f.w) > feet ? GRASS : SKY), k);
-  blit(cv, x, y, f.w, f.h, (j) => (f.data[4 * j + 3] ? [f.data[4 * j], f.data[4 * j + 1], f.data[4 * j + 2]] : null), k);
+// A frame of the puppet on sky, with grass from the row under the standing feet down: `lift`
+// pixels off the ground, under `head` rows of sky, `at` pixels along a strip `wide` across.
+function stage(cv, x, y, f, feet, k, lift = 0, head = 0, at = 0, wide = f.w) {
+  blit(cv, x, y, wide, f.h + 4 + head, (j) => (Math.floor(j / wide) > feet + head ? GRASS : SKY), k);
+  blit(cv, x + at * k, y + (head - lift) * k, f.w, f.h, (j) => (f.data[4 * j + 3] ? [f.data[4 * j], f.data[4 * j + 1], f.data[4 * j + 2]] : null), k);
 }
+const FILM = 48;   // beats in the film
 const lowest = (f) => { for (let y = f.h - 1; y >= 0; y -= 1) for (let x = 0; x < f.w; x += 1) if (f.data[4 * (y * f.w + x) + 3]) return y; return f.h - 1; };
 
 /** The contact sheet of one run (runPage) as a picture { w, h, rgb }. */
@@ -82,11 +88,14 @@ export function contactSheet(run) {
   const { t, printed, colored, shot, scan, frames } = run;
   const sw = Math.round(WORK.w * 0.72); const sh = Math.round(WORK.h * 0.72);
   const top = [['page', printed.w, printed.h], ['colored by the robot', colored.w, colored.h], ['fake photo, 1 of 4', shot.width >> 1, shot.height >> 1], ['scan, flattened', sw, sh]];
-  const look = scan.ok && scan.lookA; const fw = frames ? frames.A.stand.w : 0; const fh = frames ? frames.A.stand.h + 4 : 0;
+  const look = scan.ok && scan.lookA; const fw = frames ? frames.A.stand.w : 0;
+  const head = frames ? Math.max(0, ...frames.A.lift) : 0; const fh = frames ? frames.A.stand.h + 4 + head : 0;
   const rowW = (cells) => cells.reduce((s, c) => s + c + GAP, GAP);
-  const W = Math.max(rowW(top.map((c) => c[1])), look ? rowW([look.w * ZOOM, look.w * ZOOM, fw * ZOOM, fw * ZOOM]) : 0, frames ? rowW([fw, fw, fw, fw].map((v) => v * ZOOM)) : 0, 900);
+  const W = Math.max(rowW(top.map((c) => c[1])), look ? rowW([look.w * ZOOM, look.w * ZOOM, fw * ZOOM, fw * ZOOM, fw * ZOOM]) : 0, frames ? rowW(frames.A.walk.map(() => fw * ZOOM)) : 0, 900);
   const topH = Math.max(...top.map((c) => c[2]));
-  const H = GAP + LABEL + LABEL + topH + (look ? GAP + LABEL + Math.max(look.h, fh) * ZOOM + 2 * (GAP + LABEL + fh * ZOOM) : GAP + LABEL) + GAP;
+  // the film: a strip one and a half animals wide a beat, as many beats a row as fit
+  const strip = Math.round(fw * 1.5); const perRow = Math.max(1, Math.floor((W - GAP) / (strip + 4))); const filmRows = Math.ceil(FILM / perRow);
+  const H = GAP + LABEL + LABEL + topH + (look ? GAP + LABEL + Math.max(look.h, fh) * ZOOM + 2 * (GAP + LABEL + fh * ZOOM) + GAP + LABEL + filmRows * (fh + 4) : GAP + LABEL) + GAP;
   const cv = canvas(W, H); let x = GAP; let y = GAP;
   words(cv, x, y, `${t.id}  ${t.name}  ${t.kind}${t.moves ? `, moves: ${t.moves}` : ''}`); y += LABEL;
   top.forEach((c) => words(cv, (c.x = x, x += c[1] + GAP, c.x), y, c[0])); y += LABEL;
@@ -104,12 +113,21 @@ export function contactSheet(run) {
     x += lk.w * ZOOM + GAP;
   }
   const feet = lowest(frames.A.stand);
-  for (const [name, f] of [['A standing', frames.A.stand], ['A blinking', frames.A.blink]]) { words(cv, x, y, name); stage(cv, x, y + LABEL, f, feet, ZOOM); x += fw * ZOOM + GAP; }
+  for (const [name, f] of [['A standing', frames.A.stand], ['A blinking', frames.A.blink], ['A asleep', frames.A.sleep]]) { words(cv, x, y, name); stage(cv, x, y + LABEL, f, feet, ZOOM, 0, head); x += fw * ZOOM + GAP; }
   y += LABEL + Math.max(look.h, fh) * ZOOM + GAP;
   for (const which of ['A', 'B']) {
     x = GAP;
-    frames[which].walk.forEach((f, i) => { words(cv, x, y, `${which} moving ${i + 1}`); stage(cv, x, y + LABEL, f, feet, ZOOM); x += fw * ZOOM + GAP; });
+    frames[which].walk.forEach((f, i) => { words(cv, x, y, `${which} moving ${i + 1}, ${frames[which].hold[i]} beat${frames[which].hold[i] === 1 ? '' : 's'}`); stage(cv, x, y + LABEL, f, feet, ZOOM, frames[which].lift[i], head); x += fw * ZOOM + GAP; });
     y += LABEL + fh * ZOOM + GAP;
+  }
+  // the film: the loop's own beats, one after another
+  const all = moveSet(frames.A, t); const way = { travels: !all.home && all.right.step.some((v) => v > 0), end: strip - fw, mid: false, stay: false };
+  const P = startPlay(way);
+  words(cv, GAP, y, `the grass loop, ${FILM} beats of an eighth of a second${all.rest ? `, a rest of ${all.rest} after each round` : ''}`); y += LABEL;
+  for (let b = 0; b < FILM; b += 1) {
+    if (b) playBeat(P, all, way);
+    const now = shown(P, all, way);
+    stage(cv, GAP + (b % perRow) * (strip + 4), y + Math.floor(b / perRow) * (fh + 4), now.frame, feet, 1, now.lift, head, P.x, strip);
   }
   return cv;
 }

@@ -252,7 +252,7 @@ function resultHtml() {
       </div>
       <div class="cr-walk" data-walk></div>
       <div class="row cr-switch">
-        <span class="small">${t && !walks(t) ? 'Showing' : 'Walking'}:</span>
+        <span class="small">${!t || t.kind === 'home' ? 'Showing' : walks(t) ? 'Walking' : t.moves === 'hop' ? 'Hopping' : 'Perching'}:</span>
         <span class="cr-seg"><button class="${C.look === 'A' ? 'on' : ''}" data-cr="look" data-look="A">Look A</button><button class="${C.look === 'B' ? 'on' : ''}" data-cr="look" data-look="B">Look B</button></span>
       </div>
       ${scan.puppetError ? `<p class="listen-error small">The walk could not be made: ${esc(scan.puppetError)}</p>` : ''}
