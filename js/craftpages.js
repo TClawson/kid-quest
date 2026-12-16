@@ -35,7 +35,7 @@
 
 export const PAGES = [
   {
-    id: 'oak-den', n: 1, name: 'The den', kind: 'home', zone: 'oak',
+    id: 'oak-den', n: 1, name: 'Fox den', kind: 'home', zone: 'oak',
     fact: 'A fox den is called an earth. It often has more than one door.',
     door: [108, 181.6, 48],
     parts: [
