@@ -1,12 +1,13 @@
 // The Craft House puppet (js/craftrig.js): a scanned animal cut into its overlapping parts and
-// walked in whole pixels. Checked on a look made straight from the page masks (every part its
-// own color) and on a real scan of a fake photo of the colored fox page.
+// moved in whole pixels: walking, hopping, stirring on a perch, blinking and asleep. Checked on
+// looks made straight from the page masks (every part its own color) and on a real scan of a
+// fake photo of the colored fox page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PAGES } from '../js/craftpages.js';
 import { PATCHES, PAPER, INK, partMasks, zOrder } from '../js/craftpage.js';
 import { scanPage, spriteRgba } from '../js/pagescan.js';
-import { makePuppet, drawFrame, puppetFrames, mirror, walks, posesFor, WALK, STAND, PAD } from '../js/craftrig.js';
+import { makePuppet, drawFrame, puppetFrames, sleepPose, mirror, walks, posesFor, movesOf, WALK, HOP, PERCH, STAND, STRIDE, PAD } from '../js/craftrig.js';
 import { CRITTER, printPage, shoot } from './helpers/fakephoto.js';
 
 const FOX = PAGES.find((p) => p.id === 'oak-fox');
@@ -28,6 +29,12 @@ function scannedFox() {
   return r;
 }
 const cases = () => [['fox, flat', FOX, flatLook(FOX)], ['critter, flat', CRITTER, flatLook(CRITTER)], ['fox, look A', FOX, scannedFox().lookA], ['fox, look B', FOX, scannedFox().lookB]];
+const FROG = PAGES.find((p) => p.id === 'oak-frog'); const OWL = PAGES.find((p) => p.id === 'oak-owl');
+const HOPPER = { ...CRITTER, id: 'test-hopper', moves: 'hop' }; const PERCHER = { ...CRITTER, id: 'test-percher', moves: 'perch' };
+/** The animals that do not walk: the real frog and owl, and the test critter told to hop and to perch. */
+const others = () => [['frog', FROG, flatLook(FROG)], ['owl', OWL, flatLook(OWL)], ['hopper', HOPPER, flatLook(HOPPER)], ['percher', PERCHER, flatLook(PERCHER)]];
+const lowRow = (f) => { for (let y = f.h - 1; y >= 0; y -= 1) for (let x = 0; x < f.w; x += 1) if (f.data[4 * (y * f.w + x) + 3]) return y; return -1; };
+const topRow = (f) => { for (let y = 0; y < f.h; y += 1) for (let x = 0; x < f.w; x += 1) if (f.data[4 * (y * f.w + x) + 3]) return y; return -1; };
 
 const opaque = (f) => { let c = 0; for (let j = 3; j < f.data.length; j += 4) if (f.data[j]) c += 1; return c; };
 /** Clear pixels shut in by the animal (not reachable from the frame's edge). */
@@ -58,7 +65,7 @@ function slits(f, stand) {
 test('every frame draws, at the sprite size and PAD round it', () => {
   for (const [what, t, look] of cases()) {
     const fr = puppetFrames(look, t);
-    const all = [fr.stand, fr.blink, ...fr.walk];
+    const all = [fr.stand, fr.blink, fr.sleep, ...fr.walk];
     assert.equal(fr.walk.length, 4);
     const base = opaque(fr.stand);
     assert.ok(base > 0.3 * look.w * look.h, `${what}: the stand draws`);
@@ -90,10 +97,10 @@ test('standing, the puppet is the look itself, pixel for pixel', () => {
   }
 });
 
-test('no holes or slits open where the parts meet, in any frame', () => {
-  for (const [what, t, look] of cases()) {
+test('no holes or slits open where the parts meet, in any frame of any way of moving', () => {
+  for (const [what, t, look] of [...cases(), ...others()]) {
     const fr = puppetFrames(look, t);
-    for (const [i, f] of [fr.stand, fr.blink, ...fr.walk].entries()) {
+    for (const [i, f] of [fr.stand, fr.blink, fr.sleep, ...fr.walk].entries()) {
       assert.deepEqual(holes(f), [], `${what}, frame ${i}: clear holes inside the animal`);
       assert.deepEqual(slits(f, fr.stand), [], `${what}, frame ${i}: one-pixel seams`);
     }
@@ -192,20 +199,107 @@ test('an animal with two eyes showing shuts both when it blinks', () => {
   for (const p of PAGES) if (p.eyes) assert.equal(makePuppet(flatLook(p), p).eyes.length, p.eyes.length, `${p.id}: every eye blinks`);
 });
 
-test('an animal that hops or perches, and a home, make a puppet that stands still', () => {
+test('every page moves in its own way: how its frames are played is told with them, and a home stands still', () => {
   const { moves, eyes, feet, ...bare } = CRITTER;
   const home = { ...bare, id: 'test-home', kind: 'home', parts: CRITTER.parts.map(({ pivot, ...p }) => p) };
-  for (const t of [{ ...CRITTER, id: 'test-hopper', moves: 'hop' }, { ...CRITTER, id: 'test-percher', moves: 'perch' }, home]) {
-    assert.equal(walks(t), false, t.id); assert.deepEqual(posesFor(t), [STAND, STAND, STAND, STAND]);
-    const look = flatLook(t); const fr = puppetFrames(look, t);
-    assert.equal(fr.walk.length, 4);
-    for (const f of fr.walk) assert.deepEqual(f.data, fr.stand.data, `${t.id} stands still`);
-    assert.ok(opaque(fr.stand) > 0.3 * look.w * look.h); assert.deepEqual(holes(fr.stand), []);
-    if (t === home) assert.deepEqual(fr.blink.data, fr.stand.data, 'a home has no eye to shut'); else assert.notDeepEqual(fr.blink.data, fr.stand.data, `${t.id} still blinks`);
-    for (const p of WALK) assert.equal(drawFrame(fr.pup, p).data.length, fr.stand.data.length, 'and a pose it never takes still draws');
-  }
-  assert.equal(walks(FOX), true); assert.equal(posesFor(FOX), WALK); assert.equal(walks(CRITTER), true);
   assert.deepEqual([moves, eyes.length, feet], ['walk', 1, 190]);
+  assert.equal(walks(FOX), true); assert.equal(walks(CRITTER), true); assert.equal(posesFor(FOX), WALK);
+  for (const t of [HOPPER, PERCHER, FROG, OWL, home]) assert.equal(walks(t), false, t.id);
+  assert.equal(posesFor(FROG), HOP.poses); assert.equal(posesFor(OWL), PERCH.poses); assert.deepEqual(posesFor(home), [STAND, STAND, STAND, STAND]);
+  assert.deepEqual([FROG.moves, OWL.moves], ['hop', 'perch'], 'the real frog hops and the real owl perches');
+  for (const t of [FOX, CRITTER, HOPPER, PERCHER, FROG, OWL, home]) {
+    const look = flatLook(t); const fr = puppetFrames(look, t); const n = fr.walk.length; const m = movesOf(t);
+    assert.equal(n, m.poses.length, t.id);
+    for (const [name, list] of [['lift', fr.lift], ['step', fr.step], ['hold', fr.hold]]) {
+      assert.equal(list.length, n, `${t.id}: a ${name} for every frame`);
+      assert.ok(list.every((v) => Number.isInteger(v) && v >= 0), `${t.id}: ${name} in whole pixels or beats`);
+      assert.notEqual(list, m[name], 'a copy: changing it does not change the page\'s way of moving');
+    }
+    assert.ok(fr.hold.every((v) => v >= 1), t.id); assert.ok(Number.isInteger(fr.rest) && fr.rest >= 0, t.id);
+    for (const f of [...fr.walk, fr.sleep, fr.blink]) assert.deepEqual([f.w, f.h], [fr.stand.w, fr.stand.h], `${t.id}: every frame the same size`);
+    assert.ok(opaque(fr.stand) > 0.3 * look.w * look.h); assert.deepEqual(holes(fr.stand), []);
+    for (const p of [...WALK, ...HOP.poses, ...PERCH.poses]) assert.equal(drawFrame(fr.pup, p).data.length, fr.stand.data.length, `${t.id}: a pose it never takes still draws`);
+  }
+  // a home: its frames, its blink and its sleep are all its stand
+  const fr = puppetFrames(flatLook(home), home);
+  for (const f of [...fr.walk, fr.blink, fr.sleep]) assert.deepEqual(f.data, fr.stand.data, 'a home stands still, with no eye to shut');
+  assert.deepEqual([fr.lift, fr.step, fr.rest], [[0, 0, 0, 0], [0, 0, 0, 0], 0]);
+  // a walk: four frames on the ground, a stride a frame, one beat each, no rest
+  const walk = puppetFrames(flatLook(FOX), FOX);
+  assert.deepEqual([walk.lift, walk.step, walk.hold, walk.rest], [[0, 0, 0, 0], [STRIDE, STRIDE, STRIDE, STRIDE], [1, 1, 1, 1], 0]);
+  assert.deepEqual(WALK, [
+    { near: [2, 0], far: [-2, 0], bob: 0, head: 0, tip: 0 }, { near: [0, 0], far: [0, -1], bob: -1, head: 1, tip: 1 },
+    { near: [-2, 0], far: [2, 0], bob: 0, head: 0, tip: 0 }, { near: [0, -1], far: [0, 0], bob: -1, head: 1, tip: 1 },
+  ], 'the walk is the walk the first animals were given');
+});
+
+test('a hop leaves the ground in an arc, travels only in the air, and every frame of it is a frame of its own', () => {
+  for (const [what, t, look] of others().filter((c) => c[1].moves === 'hop')) {
+    const fr = puppetFrames(look, t); const n = fr.walk.length; const peak = fr.lift.indexOf(Math.max(...fr.lift));
+    assert.equal(fr.lift[0], 0, `${what}: it starts on the ground`);
+    assert.ok(fr.lift[peak] >= 8, `${what}: the hop is seen (${fr.lift[peak]} pixels up)`);
+    for (let i = 1; i <= peak; i += 1) assert.ok(fr.lift[i] > fr.lift[i - 1], `${what}: rising at frame ${i}`);
+    for (let i = peak + 1; i < n; i += 1) assert.ok(fr.lift[i] < fr.lift[i - 1], `${what}: falling at frame ${i}`);
+    fr.lift.forEach((up, i) => { if (!up) assert.equal(fr.step[i], 0, `${what}: no sliding on the ground (frame ${i})`); });
+    assert.ok(fr.step.reduce((a, b, i) => a + b * fr.hold[i], 0) >= 10, `${what}: a hop gets somewhere`);
+    assert.ok(fr.rest >= 4, `${what}: it sits a moment between hops`);
+    for (let i = 0; i < n; i += 1) {
+      assert.notDeepEqual(fr.walk[i].data, fr.stand.data, `${what}: frame ${i} is not the stand`);
+      assert.notDeepEqual(fr.walk[i].data, fr.walk[(i + n - 1) % n].data, `${what}: frame ${i} differs from the one before`);
+      // the feet never dip under the ground the caller draws: lifted, the lowest pixel is at or above the standing feet
+      assert.ok(lowRow(fr.walk[i]) - fr.lift[i] <= lowRow(fr.stand), `${what}: frame ${i} stays above the ground`);
+    }
+  }
+});
+
+test('on its perch a bird keeps its feet where they are while the rest of it stirs', () => {
+  for (const [what, t, look] of others().filter((c) => c[1].moves === 'perch')) {
+    const fr = puppetFrames(look, t); const pup = fr.pup;
+    assert.deepEqual([fr.lift, fr.step], [fr.walk.map(() => 0), fr.walk.map(() => 0)], `${what}: it neither leaves the ground nor travels`);
+    assert.ok(fr.rest >= 8, `${what}: it stands still most of the time`);
+    // under the lowest pixel of everything that is not a leg, only legs and feet are drawn
+    let body = -1; for (const p of pup.pieces) if (p.group !== 'near' && p.group !== 'far') for (const j of p.idx) body = Math.max(body, Math.floor(j / pup.w));
+    const from = (body + 2) * pup.w * 4;
+    assert.ok(lowRow(fr.stand) - body >= 3, `${what}: there are feet under the body to look at`);
+    assert.ok(fr.walk.filter((f) => Buffer.compare(Buffer.from(f.data), Buffer.from(fr.stand.data))).length >= (t === OWL ? fr.walk.length : 2), `${what}: it stirs (an animal with a wing in every frame)`);
+    fr.walk.forEach((f, i) => {
+      assert.deepEqual(f.data.subarray(from), fr.stand.data.subarray(from), `${what}: frame ${i} leaves the feet alone`);
+      assert.equal(lowRow(f), lowRow(fr.stand), `${what}: frame ${i} stands on the same ground`);
+    });
+  }
+  // the real owl's wing lifts on its own: in the frame that shrugs it, wing pixels move while the body's edge does not
+  const pup = makePuppet(flatLook(OWL), OWL); const wing = pup.pieces.find((p) => p.role === 'wing');
+  assert.ok(wing, 'the owl has a wing');
+  assert.ok(PERCH.poses.some((p) => p.parts?.wing && p.parts.wing[1] < 0), 'and a perch frame lifts it');
+});
+
+test('asleep, every animal shuts its eyes and sinks, its feet where they stood', () => {
+  for (const [what, t, look] of [...cases().slice(0, 2), ...others()]) {
+    const fr = puppetFrames(look, t); const pup = fr.pup; const pose = sleepPose(pup);
+    assert.deepEqual(fr.sleep.data, drawFrame(pup, pose, true).data, what);
+    assert.notDeepEqual(fr.sleep.data, drawFrame(pup, pose, false).data, `${what}: its eyes are shut`);
+    assert.notDeepEqual(fr.sleep.data, fr.stand.data, what); assert.notDeepEqual(fr.sleep.data, fr.blink.data, `${what}: more than a blink`);
+    assert.ok(topRow(fr.sleep) > topRow(fr.stand), `${what}: it sits lower (${topRow(fr.sleep)} against ${topRow(fr.stand)})`);
+    assert.equal(lowRow(fr.sleep), lowRow(fr.stand), `${what}: on the same ground`);
+    assert.ok(pose.bob === 0 || pose.bob === 1, what);
+  }
+  // a belly that is on the ground already does not sink into it
+  assert.equal(sleepPose(makePuppet(flatLook(FROG), FROG)).bob, 0, 'the frog');
+  assert.equal(sleepPose(makePuppet(flatLook(FOX), FOX)).bob, 1, 'the fox');
+});
+
+test('no pose moves a piece further than the room round the sprite', () => {
+  for (const p of [...WALK, ...HOP.poses, ...PERCH.poses]) {
+    for (const v of [p.near, p.far, p.back, p.front, Array.isArray(p.head) ? p.head : [0, p.head || 0], Array.isArray(p.tip) ? p.tip : [0, p.tip || 0], ...Object.values(p.parts || {})]) {
+      if (v) assert.ok(Math.abs(v[0]) <= PAD && Math.abs(v[1]) <= PAD, JSON.stringify(p));
+    }
+    const up = Math.abs(p.bob || 0) + Math.max(Math.abs(Array.isArray(p.head) ? p.head[1] : p.head || 0), ...Object.values(p.parts || {}).map((v) => Math.abs(v[1])), 0);
+    assert.ok(up <= PAD, `a piece riding on the body stays inside too: ${JSON.stringify(p)}`);
+  }
+  // and one that asks for more is held back, so a frame can never be written outside itself
+  const pup = makePuppet(flatLook(CRITTER), CRITTER);
+  const wild = drawFrame(pup, { bob: 9, lean: -9, head: [9, 9], near: [-9, 9], far: [9, -9] });
+  assert.deepEqual(wild.data, drawFrame(pup, { bob: PAD, lean: -PAD, head: [PAD, 0], near: [-PAD, PAD], far: [PAD, -PAD] }).data);
 });
 
 test('the walk keeps its feet and its head steady, and the blink shuts only the eye', () => {
