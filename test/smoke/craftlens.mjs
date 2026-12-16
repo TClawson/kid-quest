@@ -300,6 +300,7 @@ await until(page, () => Boolean(document.querySelector('.craft-house[data-live]'
 await page.evaluate(() => { navigator.mediaDevices.getUserMedia = undefined; });
 await toLens(page, false);
 assert.equal((await lens(page)).camera, 'closed');
+assert.equal(await text(page, '.lens-start h2'), 'Bring a colored page to life', 'no frame to hold a page in without a camera');
 assert.equal(await text(page, '.lens-nocam'), 'No camera here. You can scan your page on the tablet!');
 assert.equal(await page.locator('.lens-start [data-cr-file="gallery"]').count(), 1);
 await shot(page, 'no-camera-tablet');

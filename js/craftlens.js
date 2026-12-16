@@ -265,7 +265,7 @@ function startHtml() {
   const cam = hasCamera();
   return `
     <div class="card lens-card lens-start">
-      <h2>${esc(TITLE)}</h2>
+      <h2>${esc(cam ? TITLE : 'Bring a colored page to life')}</h2>
       ${cam ? '<p>The camera finds the five black squares and takes the picture by itself.</p>' : '<p class="lens-nocam">No camera here. You can scan your page on the tablet!</p>'}
       ${cam ? '<button class="btn huge" data-lens="cam">📷 Open the camera</button>' : ''}
       <div class="row wrap lens-files">${fileButtons()}</div>
