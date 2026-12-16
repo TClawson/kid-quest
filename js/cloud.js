@@ -7,6 +7,7 @@
 //                                   shared: true for a shared screen (all the kids)
 //   families/{fid}/kids/{kidId}     one kid: buddy, tasks, items, coins spent
 //   families/{fid}/days/{date_kid}  one kid's day: { date, kidId, entry }
+//   families/{fid}/art/{kid_page}   one kid's living picture of a page (craftsync.js)
 //   users/{uid}                     { familyId }, so a parent's new phone finds the family
 //   joinCodes/{code}                { familyId, role, kidId?, shared?, expiresAt }
 //
@@ -368,6 +369,21 @@ export function sendGift(familyId, toKidId, gift) {
   const batch = fb.writeBatch(db);
   batch.update(fb.doc(kidsCol(familyId), toKidId), new fb.FieldPath('xmasGifts', gift.id), clean(gift));
   return batch.commit();
+}
+
+// One kid's living picture of a page (craftsync.js), written on its own. Resolves once the
+// server has it (offline it waits); rejects when the rules refuse it (an older revision, or the
+// art rule not published yet).
+export function putArt(familyId, id, data) {
+  const batch = fb.writeBatch(db);
+  batch.set(fb.doc(db, 'families', familyId, 'art', id), clean(data));
+  return batch.commit();
+}
+
+// One art document from the server: its data, or null when there is none.
+export async function getArt(familyId, id) {
+  const snap = await fb.getDocFromServer(fb.doc(db, 'families', familyId, 'art', id));
+  return snap.exists() ? snap.data() : null;
 }
 
 export function stopSync() {

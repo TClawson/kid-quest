@@ -265,6 +265,7 @@ const SHELL = [
   'js/craftlive.js',
   'js/craftstore.js',
   'js/craftalive.js',
+  'js/craftsync.js',
   'js/craftlens.js',
   'js/craftpreserve.js',
   'js/preserveart.js',

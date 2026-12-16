@@ -5,12 +5,15 @@
 // row is only ever replaced by one of the same or a newer revision. Without IndexedDB (a private
 // window, a browser that refuses it) the rows are kept in memory until the page closes, as the
 // studio's are (studio-store.js). Nothing from the camera is kept here: only the finished picture.
+// On a device synced with a family the same store also holds, under SEND, the pictures still to
+// go to the family's cloud (craftsync.js): [{ kidId, pageId, rev, day }].
 
 const DB = 'kidquest-craft';
 const STORE = 'art';
 const memory = new Map();   // the rows, when there is no database
 const held = new Map();     // what this device is known to hold: key to { rev, doc }, or null for nothing
 let opening = null;
+const SEND = '~send';       // the to-send list's key: no artKey, which always holds a '|'
 
 /** A row's key: a kid and a page. */
 export const artKey = (kidId, pageId) => `${kidId}|${pageId}`;
@@ -102,4 +105,42 @@ export async function saveArt(kidId, pageId, rev, doc) {
   if (answer === 'kept') held.set(key, row);
   else held.delete(key);   // a newer one is there: look again when it is wanted
   return answer;
+}
+
+/** The device's raw value under a key, or undefined (none, or it could not be read). */
+async function readKey(key) {
+  const db = await open();
+  if (!db) return memory.get(key);
+  return new Promise((resolve) => {
+    try {
+      const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(undefined);
+    } catch {
+      resolve(undefined);
+    }
+  });
+}
+
+/** The pictures still to send to the family's cloud: [{ kidId, pageId, rev, day }] ([] when none). */
+export async function loadSend() {
+  const list = await readKey(SEND);
+  return Array.isArray(list) ? list : [];
+}
+
+/** Keeps the to-send list (an empty one is removed). Rejects when it could not be kept. */
+export async function saveSend(list) {
+  const db = await open();
+  if (!db) { if (list.length) memory.set(SEND, list); else memory.delete(SEND); return; }
+  await new Promise((resolve, reject) => {
+    try {
+      const tx = db.transaction(STORE, 'readwrite');
+      if (list.length) tx.objectStore(STORE).put(list, SEND); else tx.objectStore(STORE).delete(SEND);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('not kept'));
+      tx.onabort = () => reject(tx.error || new Error('not kept'));
+    } catch (e) {
+      reject(e);
+    }
+  });
 }

@@ -17,7 +17,8 @@
 // drawn snack, and "Keep it" or "Scan again". When the page is alive for this kid already, the
 // old one stands small beside the new one: "Swap the old coat for this one?", "Swap" or "Keep
 // the old one". Keeping stores the picture on this device first (craftstore.js) and only then
-// marks the page alive (craftalive.js keepArt); then the rack opens on that page.
+// marks the page alive (craftalive.js keepArt); then the rack opens on that page. On a device
+// synced with a family the picture also goes to the family's cloud (craftsync.js artKept).
 //
 // Nothing from the camera is kept: the frames live only until the scan is done, and the small
 // flattened page for the reveal only while the reveal is on screen. app.js loads this module
@@ -33,6 +34,7 @@ import { openCamera, closeCamera, cameraState, fileButtons, readPhoto } from './
 import { pixelCanvas, signRgba, livePuppet, playStrip } from './craftshow.js';
 import { artDoc, lookFor, extrasOf, isAlive, keepArt, aliveTitle } from './craftalive.js';
 import { loadArt, saveArt } from './craftstore.js';
+import { artKept } from './craftsync.js';
 import { sounds } from './fx.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -214,7 +216,9 @@ async function keep() {
   const f = L.found; if (!f || L.saving) return;
   const gen = L.gen;
   L.saving = true; L.err = ''; paintSide();
-  const rev = await keepArt(() => kidById(L.kidId), f.t.id, f.doc, today(), f.held, saveArt);
+  const day = today();
+  const rev = await keepArt(() => kidById(L.kidId), f.t.id, f.doc, day, f.held, saveArt);
+  if (rev) artKept(L.kidId, f.t.id, rev, day);   // to the family's cloud too, when synced
   if (gen !== L.gen) return;
   L.saving = false;
   if (!rev) { L.err = 'The tablet could not keep it just now. Nothing changed. Try again in a little while.'; paintSide(); return; }
