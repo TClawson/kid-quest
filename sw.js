@@ -256,6 +256,8 @@ const SHELL = [
   'js/craftguides.js',
   'js/guidekit.js',
   'js/sketchfox.js',
+  'js/ropekit.js',
+  'js/knots.js',
   'js/craftrules.js',
   'manifest.webmanifest',
   'icons/favicon-48.png',

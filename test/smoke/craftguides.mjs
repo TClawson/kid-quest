@@ -10,7 +10,9 @@
 // "Seen it" makes the card go and the badge's stitching gold.
 // The second guide, "Sketch a fox from shapes", is stepped through as well: pencil shapes first,
 // each step's new strokes drawing themselves, the pencil gone from the "rub out" step on, and its
-// print is one upright Letter page.
+// print is one upright Letter page. The third, "Overhand and figure-eight" (ropekit.js), too: every
+// picture is a rope picture with the crossings its step has reached, the new rope draws itself,
+// and it prints on one page.
 // Saves screenshots at 1280 x 800 (the parent's card at 390 x 844), the printed guide as a PDF
 // and a PNG per page, and the room with two badges (one gold; the second guide is a stand-in).
 // Needs pdftoppm and ImageMagick's convert for the PNGs of the pages and the enlarged badges.
@@ -119,9 +121,10 @@ await until(page, () => Boolean(document.querySelector('.craft-house')), null, '
 await page.clock.runFor(600);
 await tap(page, '.c-station[data-spot="guides"]');
 await until(page, () => Boolean(document.querySelector('.guide-shelf')), null, 'the guide shelf opens');
-assert.equal(await page.locator('.guide-card').count(), 2, 'the two real guides, no placeholders');
+assert.equal(await page.locator('.guide-card').count(), 3, 'the three real guides, no placeholders');
 assert.match(await page.locator('.guide-card[data-id="pixel-buddy"] b').first().textContent(), /Pixel buddy on graph paper/);
 assert.match(await page.locator('.guide-card[data-id="sketch-fox"] b').first().textContent(), /Sketch a fox from shapes/);
+assert.match(await page.locator('.guide-card[data-id="stopper-knots"] b').first().textContent(), /Overhand and figure-eight/);
 assert.equal(await page.locator('.guide-mark').count(), 0, 'not done yet');
 assert.equal(await page.evaluate(() => window.__wake.held), 0, 'the shelf alone does not hold the screen');
 
@@ -257,6 +260,42 @@ await page.waitForSelector('.gp-print[hidden]', { state: 'attached' });
 await page.click('[data-action="guide-close"]');
 await page.waitForSelector('.guide-shelf');
 assert.equal(await page.locator('.guide-card[data-id="sketch-fox"] .guide-mark').count(), 0, 'closed without "I did it": no mark');
+
+// ---- the knots guide: rope pictures, the rope laid in a step drawing itself, crossings as they come ----
+const knots = GUIDES.find((g) => g.id === 'stopper-knots').make({ buddy });
+const crossingsAt = [0, 0, 1, 3, 3, 1, 2, 4, 4]; // the need card, the overhand's four pictures, the figure-eight's four
+await page.click('.guide-card[data-id="stopper-knots"] .guide-go');
+await page.waitForSelector('.guide-step.need');
+assert.match(await page.locator('.gd-words p').textContent(), /rope/);
+for (let i = 1; i < knots.steps.length; i += 1) {
+  await page.click('.gd-next');
+  await page.waitForFunction((n) => Number(document.querySelector('.guide-step')?.dataset.step) === n, i);
+  assert.equal((await page.locator('.gd-words p').textContent()).trim(), knots.steps[i].words, `knots step ${i} says its words`);
+  const pic = await page.evaluate(() => ({
+    rope: document.querySelectorAll('.gd-pic svg.gk-rope').length,
+    crossings: document.querySelectorAll('.gd-pic [data-crossing]').length,
+    drawing: [...document.querySelectorAll('.gd-pic mask .gk-draw')].map((e) => getComputedStyle(e).animationName),
+    arrows: document.querySelectorAll('.gd-pic .rk-arrow').length,
+  }));
+  assert.equal(pic.rope, 1, `knots step ${i}: a rope picture`);
+  assert.equal(pic.crossings, crossingsAt[i], `knots step ${i}: the crossings laid so far`);
+  const snug = i === 4 || i === 8;
+  assert.deepEqual(pic.drawing, snug ? [] : ['gk-draw'], `knots step ${i}: the rope laid in this step draws itself`);
+  assert.equal(pic.arrows > 0, !snug, `knots step ${i}: an arrow for the next move, none on the snug picture`);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await shot(page, `8-knots-step-${i}`);
+  await page.emulateMedia({ reducedMotion: null });
+}
+assert.equal(await page.locator('.gd-did').count(), 1, '"I did it" at the end of the knots');
+await page.click('.gd-head .gd-print');
+await page.waitForSelector('.gp-print:not([hidden]) .gp-page');
+assert.equal(await page.locator('.gp-page').count(), 1, 'the knots guide is one page');
+assert.equal(await page.locator('.gp-steps .gp-panel').count(), knots.steps.length, 'a panel per knots step');
+await printsUpright(page, 1, 'the knots guide', `${out}/print-stopper-knots.pdf`);
+await page.click('.gp-bar [data-action="guide-print-close"]');
+await page.waitForSelector('.gp-print[hidden]', { state: 'attached' });
+await page.click('[data-action="guide-close"]');
+await page.waitForSelector('.guide-shelf');
 // in the viewer too; the back gesture closes the print view and leaves the guide open
 await page.click('.guide-card[data-id="pixel-buddy"] .guide-go');
 await page.waitForSelector('.guide-step.need');
@@ -331,6 +370,7 @@ try {
   execFileSync('convert', [`${out}/badges-crop.png`, '-filter', 'point', '-resize', '400%', `${out}/room-badges-4x.png`]);
   fs.rmSync(`${out}/badges-crop.png`);
   execFileSync('pdftoppm', ['-png', '-r', '100', `${out}/print-pixel-buddy.pdf`, `${out}/print-pixel-buddy-page`]);
+  execFileSync('pdftoppm', ['-png', '-r', '150', `${out}/print-stopper-knots.pdf`, `${out}/print-stopper-knots-page`]);
 } catch (e) { console.log(`(pictures of the pages skipped: ${e.message.split('\n')[0]})`); }
 
 await browser.close();

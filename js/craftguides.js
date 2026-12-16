@@ -4,7 +4,8 @@
 // picture, a few words and big Back and Next; the last step has "I did it", which keeps the day
 // it was first done in kid.craft.guides[<id>] = { d } and goes back to the shelf with a cheer.
 // The pictures come from guidekit.js (one step-picture format; the pixel grid is its first
-// generator). The screen stays awake while a guide is open (idlesleep.js: guideOpen).
+// generator) and, for knots, from ropekit.js (the knots themselves are in knots.js). The screen
+// stays awake while a guide is open (idlesleep.js: guideOpen).
 // Each guide prints on one upright Letter page (a panel per step, in reading order; more steps
 // make smaller panels, never a second page), plus any extra pages of its own (the pixel buddy's
 // practice grid), from an in-app print view over the app on its own named page (craftguide, in
@@ -20,6 +21,7 @@
 import { ui, kidById, render, save, toast, today } from './ctx.js';
 import { pixelBuddyGuide, blankGridSvg, sketchGuide } from './guidekit.js';
 import { SKETCH_FOX } from './sketchfox.js';
+import { stopperKnotsGuide } from './knots.js';
 import { sounds, confetti } from './fx.js';
 
 // its own, so the printed pages and the parent's card can be made (and tested) without the app
@@ -55,6 +57,14 @@ export const GUIDES = [
     make: () => sketchGuide(SKETCH_FOX, { name: 'fox' }),
     // a yellow pencil on blue felt
     badge: { cloth: '#3f5fa8', pic: ['...YR', '..YY.', '.YY..', 'WY...', 'KW...'], pal: { Y: '#fcc419', R: '#ff8fa3', W: '#f3d9b1', K: '#2a1838' } },
+  },
+  {
+    id: 'stopper-knots', title: 'Overhand and figure-eight', icon: '🪢',
+    blurb: 'Tie two stopper knots that keep a rope from slipping through.',
+    need: 'A piece of rope or thick cord, about as long as your arm',
+    make: stopperKnotsGuide,
+    // a rope tied in an 8, its end whipped red, on dark red felt
+    badge: { cloth: '#8a3340', pic: ['YYYY.', '.Y.Y.', '.YYY.', '.Y.Y.', '.YYYR'], pal: { Y: '#f2c56b', R: '#ff6b6b' } },
   },
 ];
 export const guideInfo = (id) => GUIDES.find((g) => g.id === id) || null;
