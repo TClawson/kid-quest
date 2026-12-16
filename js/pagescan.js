@@ -186,6 +186,65 @@ function shaded(g, w, h, x, y, mx, my, gap) {
   return true;
 }
 
+// Where marked() looks, in squares from a marker's centre along its own sides: 9 places in
+// the dark middle, 16 round the light ring (its corners last), 12 on the dark ring, and 12 on
+// the paper just outside, three a side. Worked out for a marker turned by 0, 15, ... 75
+// degrees (a square looks the same every quarter turn); a turned marker's squares measure
+// wider along a row, by one over the cosine of the turn from the nearest upright.
+const LOOKS = (() => {
+  const pts = [];
+  for (const b of [-0.8, 0, 0.8]) for (const a of [-0.8, 0, 0.8]) pts.push(a, b);
+  for (const [r, t] of [[2, 1.2], [3, 1.5], [4.4, 2]]) {
+    for (const o of [-t, 0, t]) pts.push(r, o); for (const o of [-t, 0, t]) pts.push(-r, o); for (const o of [-t, 0, t]) pts.push(o, r); for (const o of [-t, 0, t]) pts.push(o, -r);
+    if (r === 2) pts.push(1.9, 1.9, -1.9, 1.9, 1.9, -1.9, -1.9, -1.9);
+  }
+  return [0, 15, 30, 45, 60, 75].map((deg) => {
+    const th = (deg * Math.PI) / 180; const c = Math.cos(th); const sn = Math.sin(th); const k = Math.max(Math.abs(c), Math.abs(sn)); const out = new Float32Array(pts.length);
+    for (let i = 0; i < pts.length; i += 2) { out[i] = (pts[i] * c - pts[i + 1] * sn) * k; out[i + 1] = (pts[i] * sn + pts[i + 1] * c) * k; }
+    return out;
+  });
+})();
+const SEEN = new Float64Array(49);    // scratch: what marked() saw at each place
+const MARKED = 0.12;                  // the least marked() may say of a marker; a blurred one must reach MARKED_SOFT
+const MARKED_SOFT = 0.15;
+
+// How surely is the square at (x, y) a marker and not a patch of something patterned (a woven
+// cushion's dots line up like a marker's edges along a row and a column, but not all over)?
+// A marker's middle is dark all through, its light ring light all the way round, its dark
+// ring dark, and there is paper past it on at least three sides. Each is judged against the
+// step d from the middle's mean to the light ring's mean: the answer is the worst of how far
+// below halfway the middle's second lightest place is, how far above halfway the light ring's
+// second darkest, how far under the light ring the dark ring's third lightest, and how far
+// over the dark ring the second darkest side of paper, in shares of d (0.5 would be a perfect
+// middle and ring), for whichever turn of the marker reads best. A blurred marker's dark ring
+// has melted into its light one, so there (`soft`) it is not asked for. Below zero is no marker.
+function marked(g, w, h, x, y, mx, my, soft) {
+  let best = -1;
+  for (const L of LOOKS) {
+    const V = SEEN; let ok = true;
+    for (let i = 0; i < 49; i += 1) {
+      const u = Math.round(x + L[2 * i] * mx); const v = Math.round(y + L[2 * i + 1] * my);
+      if (u < 0 || v < 0 || u >= w || v >= h) { if (i < 37) { ok = false; break; } V[i] = -1; } else V[i] = g[v * w + u];
+    }
+    if (!ok) continue;
+    let C = 0; let c1 = -1; let c2 = -1;
+    for (let i = 0; i < 9; i += 1) { const v = V[i]; C += v; if (v > c1) { c2 = c1; c1 = v; } else if (v > c2) c2 = v; }
+    C /= 9;
+    let R = 0; let r1 = 256; let r2 = 256;
+    for (let i = 9; i < 25; i += 1) { const v = V[i]; R += v; if (v < r1) { r2 = r1; r1 = v; } else if (v < r2) r2 = v; }
+    R /= 16; const d = R - C; const half = C + 0.5 * d;
+    if (!(d > 0) || c2 >= half || r2 <= half) continue;
+    let O = 0; let o1 = -1; let o2 = -1; let o3 = -1;
+    for (let i = 25; i < 37; i += 1) { const v = V[i]; O += v; if (v > o1) { o3 = o2; o2 = o1; o1 = v; } else if (v > o2) { o3 = o2; o2 = v; } else if (v > o3) o3 = v; }
+    O /= 12;
+    let p1 = 1e9; let p2 = 1e9;
+    for (let k = 0; k < 4; k += 1) { const i = 37 + 3 * k; const v = V[i] < 0 || V[i + 1] < 0 || V[i + 2] < 0 ? -1e6 : (V[i] + V[i + 1] + V[i + 2]) / 3; if (v < p1) { p2 = p1; p1 = v; } else if (v < p2) p2 = v; }
+    const sc = Math.min((half - c2) / d, (r2 - half) / d, soft ? (p2 - O) / d - 0.05 : Math.min((R - o3) / d, (p2 - O) / d));
+    if (sc > best) best = sc;
+  }
+  return best;
+}
+
 const SOFT_P = 1.5;                     // softCross: the least a slope must come back (grey levels a pixel) for a turn to count
 const NEED = 5;                       // a page has five markers
 
@@ -218,7 +277,7 @@ function softRows(g, w, h, T, found, near) {
             const cy = HIT[0]; const my = HIT[1];
             if (softCross(g, w, h, cx, cy, true, my) && HIT[1] < 2 * my && my < 2 * HIT[1] && shaded(g, w, h, HIT[0], cy, HIT[1], my, 2.5 * T)) {
               const twin = near(HIT[0], cy);
-              if (twin) twin.hits += 1; else found.push({ x: HIT[0], y: cy, mx: HIT[1], my, hits: 1, soft: true });
+              if (twin) twin.hits += 1; else if (marked(g, w, h, HIT[0], cy, HIT[1], my, true) >= MARKED_SOFT) found.push({ x: HIT[0], y: cy, mx: HIT[1], my, hits: 1, soft: true });
             }
           }
         }
@@ -233,7 +292,8 @@ function softRows(g, w, h, T, found, near) {
  * marker's centre, mx and my the width of one of its seven squares measured along a row and
  * along a column. Works on anything from about 2 pixels a square up, and on a picture blurred
  * by about as much as one of those squares is wide (such a marker also carries soft: true,
- * and its squares measure a little wide). A marker is always confirmed along a row and a column.
+ * and its squares measure a little wide). A marker is always confirmed along a row and a column,
+ * and then all over (marked()), so a patterned cloth or floor does not pass for one.
  * A noisy picture (dim live video) is smoothed first, as much as its noise asks for. What comes
  * back is always inside the picture, square-ish, and of a size with the others.
  */
@@ -272,7 +332,7 @@ export function findMarkers(g, w, h) {
               const cy = HIT[0]; const my = HIT[1];
               if (cross(g, w, h, cx, cy, true, my) && HIT[1] < 2 * my && my < 2 * HIT[1]) {
                 const twin = near(HIT[0], cy);
-                if (twin) twin.hits += 1; else found.push({ x: HIT[0], y: cy, mx: HIT[1], my, hits: 1 });
+                if (twin) twin.hits += 1; else if (marked(g, w, h, HIT[0], cy, HIT[1], my, false) >= MARKED) found.push({ x: HIT[0], y: cy, mx: HIT[1], my, hits: 1 });
               }
             }
           }

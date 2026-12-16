@@ -167,7 +167,10 @@ const inverse = (m) => {
  * smear: [x, y] (pixels the hand moved while the shutter was open), noise (grey levels), bend (lens bulge, 0.01 is 1% at the frame's corner), light: { level,
  * grad, shadow, cast: [r, g, b] }, glare: { x, y, r, a } in page millimetres, cover: a marker
  * id or 'strip' hidden under a thumb, clutter (false for a bare table), decoy (a look-alike
- * square on the table), absent (true: the table with no page on it), curl (mm: a sheet whose
+ * square on the table), grain (true: floorboards with a fine strong grain), fabric (true, or
+ * { pitch (dots apart, in marker squares), dot (a dot's size, as a share of that), turn (the
+ * weave's angle), at: [x, y] (a point on its edge, as shares of the frame), dir (which way it
+ * lies from there, degrees) }: a dark woven cushion under and beside the page), absent (true: the table with no page on it), curl (mm: a sheet whose
  * top edge bows up, highest right of the middle, falling off toward the bottom) }. Returns { data (RGBA), width, height, at(x, y) }: at() gives the
  * frame pixel where page point (x, y) truly is.
  */
@@ -178,6 +181,8 @@ export function shoot(page, o = {}) {
   const px = new Float32Array(n * 3);
   // the table: wood with a grain, then things lying about
   for (let y = 0, i = 0; y < H; y += 1) for (let x = 0; x < W; x += 1, i += 1) { const g = 0.8 + 0.2 * Math.sin(x * 0.045 + 4 * Math.sin(y * 0.011) + seed); px[3 * i] = 0.2 * g; px[3 * i + 1] = 0.125 * g; px[3 * i + 2] = 0.07 * g; }
+  const spot = (X, Y) => { const d = M[6] * X + M[7] * Y + M[8]; return [(M[0] * X + M[1] * Y + M[2]) / d, (M[3] * X + M[4] * Y + M[5]) / d]; };
+  const unit = (Math.hypot(spot(SHEET.w, 0)[0] - spot(0, 0)[0], spot(SHEET.w, 0)[1] - spot(0, 0)[1]) / SHEET.w) * 2.5;   // about how many pixels one square of a marker spans
   const put = (x0, y0, x1, y1, fn) => { for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, y1); y += 1) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, x1); x += 1) { const c = fn(x, y); if (c) { px[3 * (y * W + x)] = c[0]; px[3 * (y * W + x) + 1] = c[1]; px[3 * (y * W + x) + 2] = c[2]; } } };
   if (o.clutter !== false) {
     for (let k = 0; k < 14; k += 1) {
@@ -187,6 +192,27 @@ export function shoot(page, o = {}) {
       else if (kind === 2) put(x, y, x + a, y + b, (u) => (Math.floor((u - x) / 5) % 2 ? LIGHT : DARK));   // a striped mat
       else put(x, y, x + a * 1.5, y + 0.012 * W, () => [0.1 + col[0], 0.1 + col[1], 0.1]);                                 // a crayon
     }
+  }
+  if (o.grain) {   // floorboards: a fine, strong grain that wanders, with a dark seam between boards
+    const board = 0.11 * W; const fine = Math.max(1.6, 0.9 * unit);
+    put(0, 0, W, H, (x, y) => {
+      const k = Math.floor(x / board); const v = y + 37 * k; const wob = 3 * vnoise(x / 40, v / 300, 1, seed + k);
+      const g = Math.abs(x - k * board) < 0.0025 * W ? 0.25 : 0.55 + 0.45 * Math.sin(((x + 9 * Math.sin(v * 0.012 + k)) / fine + wob) * 6.2832) * (0.4 + 0.6 * vnoise(x / 25, v / 200, 1, seed + 7));
+      return [0.3 * g, 0.17 * g, 0.09 * g];
+    });
+  }
+  if (o.fabric) {   // a dark woven cushion: rows of light dots on charcoal, every other row half a step along
+    const F = { pitch: 1.1, dot: 0.6, turn: 12, at: [0.6, 0.5], dir: 35, ...(o.fabric === true ? {} : o.fabric) };
+    const p = F.pitch * unit; const ta = F.turn * Math.PI / 180; const ca = Math.cos(ta) / p; const sa = Math.sin(ta) / p;
+    const da = F.dir * Math.PI / 180; const nx = Math.cos(da); const ny = Math.sin(da); const ex = F.at[0] * W; const ey = F.at[1] * H;
+    put(0, 0, W, H, (x, y) => {
+      const far = (x - ex) * nx + (y - ey) * ny + 6 * Math.sin(((x - ex) * ny - (y - ey) * nx) * 0.01);   // the cushion's edge, a little wavy
+      if (far < 0) return null;
+      const v = -x * sa + y * ca; const row = Math.round(v); const u = x * ca + y * sa + (row & 1 ? 0.5 : 0); const col = Math.round(u);
+      const r = Math.hypot((u - col) / (0.5 * F.dot), (v - row) / (0.6 * F.dot)); const lit = clamp((1 - r) * 2.5, 0, 1) * (0.55 + 0.45 * h2(col, row, seed));
+      const g = 0.035 + 0.2 * lit;
+      return [g, g, 1.05 * g];
+    });
   }
   if (o.decoy) {   // a square with the markers' own pattern, where no marker should be
     const m = 0.006 * W; const x0 = 0.03 * W; const y0 = 0.12 * H;

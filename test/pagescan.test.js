@@ -327,6 +327,59 @@ test('squares out of focus, or smeared by a moving hand, are still found where t
   for (const s of said) t.diagnostic(s);
 });
 
+// ---------- patterned things beside the page ----------
+
+// One live look and one scan of a page lying on or by something patterned: what the tracker
+// said (after a look before it), the squares findMarkers gave that are on no marker, and the scan.
+function beside(o) {
+  const f = shoot(plain(), o); const k = Math.max(1, Math.round(f.width / 960)); const g = toGrey(f.data, f.width, f.height, k);
+  const truth = MARKERS.map((m) => f.at(m.x, m.y).map((v) => (v - (k - 1) / 2) / k));
+  const stray = findMarkers(g.data, g.w, g.h).filter((d) => !truth.some((p) => Math.hypot(p[0] - d.x, p[1] - d.y) < 2 * Math.max(d.mx, d.my)));
+  return { r: track(g.data, g.w, g.h, track(g.data, g.w, g.h, null)), stray, scan: scanPage([f], [CRITTER, PATCHES]) };
+}
+// (the weave's dots are 1 to 3 of a marker's squares apart: the coarser ones line up like a marker's edges most often)
+const CUSHIONS = [
+  ['a tablet held upright', { size: [540, 960], fill: 0.62, tilt: 5, rot: 3, shift: [-0.2, -0.5], fabric: { pitch: 1.43 } }],
+  ['full size video', { size: [1080, 1920], fill: 0.7, tilt: 8, rot: -5, shift: [-0.3, -0.4], blur: 1.4, fabric: { at: [0.55, 0.5], dir: 50, pitch: 1.6 } }],
+  ['dim and noisy', { size: [540, 960], fill: 0.7, tilt: 10, rot: 6, tiltDir: 120, shift: [0.2, -0.4], noise: 7, light: { level: 0.35 }, fabric: { at: [0.4, 0.6], dir: 100, pitch: 2.4 } }],
+  ['bright, the page far off', { size: [960, 540], fill: 0.55, tilt: 6, rot: 185, shift: [-0.6, 0], light: { level: 0.92 }, fabric: { at: [0.5, 0.5], dir: 0, pitch: 2.16, dot: 0.7 } }],
+  ['soft, turned a quarter', { size: [720, 960], fill: 0.75, tilt: 12, rot: 93, tiltDir: 250, shift: [0, -0.6], blur: 1.8, noise: 4, fabric: { at: [0.5, 0.62], dir: 80, pitch: 3.1 } }],
+  ['turned a lot', { size: [960, 720], fill: 0.8, tilt: 7, rot: 32, shift: [-0.5, 0], fabric: { at: [0.62, 0.5], dir: -10, pitch: 2.5 } }],
+  ['a fine weave', { size: [540, 960], fill: 0.66, tilt: 6, rot: -4, shift: [0.3, -0.5], fabric: { at: [0.45, 0.55], dir: 120, turn: 30, pitch: 1.1 } }],
+  ['a fine weave, full size video', { size: [1080, 1920], fill: 0.8, tilt: 9, rot: 4, shift: [-0.4, -0.3], noise: 5, light: { level: 0.5 }, fabric: { at: [0.6, 0.55], dir: 30, turn: 0, pitch: 1 } }],
+];
+
+test('a woven cushion beside and under the page is not taken for black squares', (t) => {
+  for (const [k, [what, o]] of CUSHIONS.entries()) {
+    const { r, stray, scan } = beside({ seed: 120 + k, ...o });
+    assert.equal(stray.length, 0, `${what}: ${stray.length} squares seen on the cushion`);
+    assert.equal(r.found, 5, `${what}: ${r.found} squares, hint ${r.hint}`); assert.equal(r.hint, 'ready', what); assert.equal(r.n, 7, what);
+    assert.deepEqual(r.markers.map((m) => m.id).sort(), ['bl', 'br', 'mid', 'tl', 'tr'], `${what}: only the page's own squares are shown`);
+    assert.ok(scan.ok, `${what}: ${scan.reason}`); assert.equal(scan.n, 7, what); assert.equal(scan.markers, 5, what); assert.deepEqual(codes(scan), [], what);
+  }
+  t.diagnostic(`${CUSHIONS.length} looks with a dotted cushion: five squares laid, none on the cushion, all scanned`);
+});
+
+test('floorboards, clutter, a look-alike square and a cushion together still leave the page readable', () => {
+  for (const [k, [what, o]] of CUSHIONS.entries()) {
+    const { r, stray, scan } = beside({ seed: 140 + k, ...o, grain: true, decoy: true });
+    assert.ok(stray.length <= 1, `${what}: ${stray.length} squares seen off the page`);   // the look-alike is a true square
+    assert.equal(r.found, 5, `${what}: ${r.found} squares, hint ${r.hint}`); assert.equal(r.hint, 'ready', what);
+    assert.ok(scan.ok, `${what}: ${scan.reason}`); assert.equal(scan.n, 7, what); assert.equal(scan.markers, 5, what);
+  }
+});
+
+test('a cushion with no page on it shows no squares and never says to move back', () => {
+  for (const [k, [what, o]] of CUSHIONS.entries()) {
+    for (const far of [1, 0.5]) {   // the weave as it is, and twice as fine
+      const f = shoot(plain(), { seed: 160 + k, ...o, absent: true, fabric: { ...o.fabric, at: [0.2, 0.2], pitch: far * o.fabric.pitch } }); const kk = Math.max(1, Math.round(f.width / 960)); const g = toGrey(f.data, f.width, f.height, kk);
+      const r = track(g.data, g.w, g.h, null);
+      assert.equal(r.markers.length, 0, `${what}, weave x ${far}: ${r.markers.length} squares`); assert.notEqual(r.hint, 'back', what); assert.equal(r.ready, false);
+      assert.equal(scanPage([f], [CRITTER]).reason, 'no-page', what);
+    }
+  }
+});
+
 test('a page out of focus still scans: lined up, colors on the right parts', (t) => {
   for (const [what, o] of [['blur 4', { blur: 4, seed: 91 }], ['blur 5', { blur: 5, seed: 92, rot: -6 }], ['smeared 6 across', { blur: 1.5, smear: [6, 0], seed: 93 }]]) {
     const shot = shoot(plain(), { fill: 0.85, tilt: 9, rot: 5, decoy: true, ...o });
