@@ -48,3 +48,10 @@ export function pagesPerWeek(settings) {
   if (!Number.isFinite(v)) return PAGES_PER_WEEK;
   return Math.min(PAGES_PER_WEEK_MAX, Math.max(PAGES_PER_WEEK_MIN, Math.round(v)));
 }
+
+/**
+ * How a colored page looks once it comes to life (craftalive.js lookFor): 'A' the kid's real
+ * coloring, every stroke and patch (pagescan.js lookA); 'B' one color a part (lookB). The kept
+ * picture holds what both need, so changing this changes every animal already alive too.
+ */
+export const CRAFT_LOOK = 'A';
