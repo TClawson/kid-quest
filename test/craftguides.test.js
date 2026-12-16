@@ -151,3 +151,16 @@ test('a later guide, and the parent\'s "Seen it", are each their own field', () 
   // doing a guide again changes nothing, so nothing is sent
   assert.deepEqual(fieldsOf(before, mk({ craft: { guides: { 'pixel-buddy': { d: '2026-12-16' } } } })), []);
 });
+
+test('an empty craft map on one device never wipes what another device saved', () => {
+  const start = mk({ spent: 10 });
+  let server = applyFields(start.kids.k1, fieldsOf(start, mk({ spent: 10, craft: { guides: { 'pixel-buddy': { d: '2026-12-16' } } } })));
+  // a device on the old copy that only made the empty maps sends nothing for them
+  assert.deepEqual(fieldsOf(start, mk({ spent: 10, craft: {} })), []);
+  assert.deepEqual(fieldsOf(start, mk({ spent: 10, craft: { guides: {} } })), []);
+  // and with a real entry beside an empty map, only the entry goes
+  const sent = fieldsOf(start, mk({ spent: 10, craft: { guides: {}, pages: { 'oak-fox': { f: '2026-12-20' } } } }));
+  assert.deepEqual(sent.map(([q]) => q.join('.')), ['craft.pages.oak-fox']);
+  server = applyFields(server, sent);
+  assert.deepEqual(server.craft, { guides: { 'pixel-buddy': { d: '2026-12-16' } }, pages: { 'oak-fox': { f: '2026-12-20' } } });
+});

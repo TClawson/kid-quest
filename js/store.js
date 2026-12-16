@@ -245,7 +245,9 @@ const SPREAD = new Set(['xmas', 'xmasGifts', 'tokens']);
 // or a page found, on a second device both stay, whichever is sent first (craftguides.js).
 const DEEP = { craft: 3 };
 const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-const deep = (p, v, depth) => (p.length < depth && isMap(v) && Object.keys(v).length
+// An empty map above the entries (a craft or a craft.guides with nothing in it yet) sends nothing at all:
+// sent as a field it would replace that whole map in the cloud, and so wipe another device's entries.
+const deep = (p, v, depth) => (p.length < depth && isMap(v)
   ? Object.entries(v).flatMap(([k, x]) => deep([...p, k], x, depth))
   : [[p, v]]);
 const spread = (fields) => fields.flatMap(([p, v]) => {
@@ -282,6 +284,7 @@ export function planWrites(changes, before, after, creating = new Set()) {
     let fields = diffFields(json(was), now);
     if (!fields.length) continue;
     if (path.startsWith('kids/')) fields = mergeSafe(fields, json(was));
+    if (!fields.length) continue;
     plan.push({ path, op: creating.has(path) && path !== 'family' ? 'patch' : 'update', fields });
   }
   for (const path of changes.removed) {
