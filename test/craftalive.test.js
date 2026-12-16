@@ -1,5 +1,6 @@
 // A colored page that came to life (js/craftalive.js): what is kept of a scan and the look made
-// from it (CRAFT_LOOK in js/craftrules.js), and the pure rules of keeping and swapping: the art is
+// from it (CRAFT_LOOK in js/craftrules.js), cut by the drawing it was printed from (an older
+// printout of a page drawn again too), and the pure rules of keeping and swapping: the art is
 // stored first and only then is the page marked alive, never with an older revision, and a page
 // alive already asks before it is swapped.
 import { test } from 'node:test';
@@ -7,8 +8,11 @@ import assert from 'node:assert/strict';
 import { artDoc, lookFor, extrasOf, aliveRev, isAlive, nextRev, markAlive, keepArt, aliveTitle, sinceLine } from '../js/craftalive.js';
 import { CRAFT_LOOK } from '../js/craftrules.js';
 import { scanPage, pack } from '../js/pagescan.js';
-import { PAGES } from '../js/craftpages.js';
+import { PAGES, VERSIONS, pageFor } from '../js/craftpages.js';
+import { partMasks } from '../js/craftpage.js';
 import { puppetFrames } from '../js/craftrig.js';
+import { livePuppet } from '../js/craftshow.js';
+import { drawLive } from '../js/craftlive.js';
 import { printPage, shoot } from './helpers/fakephoto.js';
 
 const FOX = PAGES.find((p) => p.id === 'oak-fox');
@@ -32,8 +36,9 @@ test('the kept picture is pack(scan) with each part\'s main color, and gives bot
   const scan = foxScan();
   assert.equal(scan.ok, true); assert.equal(scan.page, 'oak-fox');
   const doc = artDoc(scan);
-  assert.deepEqual({ ...doc, b: undefined }, { ...pack(scan), b: undefined }, 'the packed scan');
+  assert.deepEqual({ ...doc, b: undefined, n: undefined }, { ...pack(scan), b: undefined, n: undefined }, 'the packed scan');
   assert.deepEqual(doc.b, scan.lookB.colors);
+  assert.equal(doc.n, 3, 'and the number of the page it was printed on');
   assert.ok(JSON.stringify(doc).length < 12000, `small enough to keep (${JSON.stringify(doc).length} bytes)`);
   assert.equal(JSON.stringify(JSON.parse(JSON.stringify(doc))), JSON.stringify(doc), 'plain data, as the store keeps it');
   const a = lookFor(doc, FOX, 'A');
@@ -50,6 +55,32 @@ test('the kept picture is pack(scan) with each part\'s main color, and gives bot
   assert.deepEqual([name.w, name.h, name.blank], [96, 24, false]);
   assert.deepEqual([...name.bits], [...scan.name.bits]);
   assert.deepEqual([snack.w, snack.h], [32, 32]);
+});
+
+test('an old printout of a page drawn again (the green frog, page 10) scans as that page and comes alive as it was drawn', () => {
+  const now = pageFor('oak-frog'); const old = pageFor('oak-frog', 10);
+  assert.notEqual(now, old); assert.equal(now.n, 210);
+  const greens = { body: '#5aa648', head: '#74c254', 'leg-bn': '#4c9440', 'leg-bf': '#3f7d35', 'leg-fn': '#63b04a', 'leg-ff': '#4c9440' };
+  const page = printPage(old, { seed: 8, over: 1, name: true, snack: true, colors: greens });
+  const frames = [0, 1].map((k) => shoot(page, { size: [1600, 900], fill: 0.85, tilt: 9 - k, rot: 2 - 3 * k, seed: 21 + k }));
+  assert.equal(scanPage(frames, PAGES).reason, 'unknown-page', 'the pages on the rack alone do not know it');
+  const scan = scanPage(frames, VERSIONS);
+  assert.equal(scan.ok, true); assert.deepEqual([scan.page, scan.n], ['oak-frog', 10], 'every version: it is the frog, page 10');
+  const doc = artDoc(scan); assert.equal(doc.n, 10);
+  const t = pageFor('oak-frog', doc.n); assert.equal(t, old, 'the kept picture names the old drawing');
+  // the look is the old drawing's shape, pixel for pixel, and the puppet is cut from it
+  const look = lookFor(doc, t); const m = partMasks(old);
+  assert.deepEqual([look.w, look.h], [m.w, m.h]);
+  let off = 0; for (let j = 0; j < m.owner.length; j += 1) if (Boolean(look.px[j]) !== Boolean(m.owner[j])) off += 1;
+  assert.equal(off, 0, 'colored exactly where the old frog is');
+  const L = livePuppet(look, t); const m56 = partMasks(old, 56);
+  assert.deepEqual([L.w - 2 * L.pad, L.h - 2 * L.pad], [m56.w, m56.h], 'alive at the game\'s size, in the old shape');
+  assert.deepEqual([...new Set(L.pieces.map((p) => p.id))].sort(), old.parts.map((p) => p.id).sort(), 'moved by the old drawing\'s parts');
+  const f = drawLive(L); let green = 0;
+  for (let i = 0; i < f.data.length; i += 4) if (f.data[i + 3] && f.data[i + 1] > f.data[i] + 30 && f.data[i + 1] > f.data[i + 2] + 30) green += 1;
+  assert.ok(green > 300, `a green frog stands there (${green} green pixels)`);
+  // a picture kept before pictures named their page is of the page as it is now
+  assert.equal(pageFor('oak-frog', { ...doc, n: undefined }.n), now);
 });
 
 // ---------- keeping and swapping ----------

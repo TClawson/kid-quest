@@ -15,7 +15,7 @@ import { makeLive, drawLive, fxPixels, LiveBrain, ACTS, actsFor, RATE } from '..
 import { png, runPage, robotPlan } from './craftpages-preview.mjs';
 
 const NATURAL = {
-  'oak-frog': { body: '#5aa648', head: '#74c254', 'leg-bn': '#4c9440', 'leg-bf': '#3f7d35', 'leg-fn': '#63b04a', 'leg-ff': '#4c9440' },
+  'oak-frog': { body: '#5aa648', head: '#74c254', 'eye-far': '#69b84e', thigh: '#4c9440', shin: '#4c9440', 'leg-bf': '#3f7d35', 'leg-fn': '#63b04a', 'leg-ff': '#4c9440' },
   'oak-owl': { head: '#f6f3ec', body: '#ece7db', wing: '#d6cebd', tail: '#c4baa6', foot: '#e6b955', 'foot-far': '#cfa44b' },
   'oak-fox': { body: '#e07b28', head: '#e8862e', tail: '#d0651c', 'leg-fn': '#5a3420', 'leg-ff': '#4a2a1a', 'leg-bn': '#5a3420', 'leg-bf': '#4a2a1a', ear: '#e07b28', 'ear-far': '#c9651c' },
 };

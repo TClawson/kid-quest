@@ -3,7 +3,9 @@
 //
 // What is kept: artDoc(scan), pagescan.js pack() of the scan (the kid's real coloring, the name
 // tag and the snack) with each part's main color added as `b`, so both looks can be made from it
-// (lookFor, which honours CRAFT_LOOK in craftrules.js). It goes in the device store
+// (lookFor, which honours CRAFT_LOOK in craftrules.js), and the number `n` of the printed page it
+// was scanned from: a page drawn again keeps its id, so a picture is cut by the drawing it was
+// colored on (craftpages.js pageFor(id, doc.n); a doc with no n is of the page as it is now). It goes in the device store
 // (craftstore.js) under a revision, and only once that worked does the kid's page entry say so:
 // kid.craft.pages[<id>] = { ...entry, f: entry.f || day, a: revision, d: the day it came alive }.
 // A page alive for a kid (a > 0) asks before a new picture replaces the old one.
@@ -15,13 +17,14 @@ import { addDays, dayOfWeek } from './logic.js';
 
 // ---------- the kept picture and its look ----------
 
-/** What is kept of a good scan: pack(scan), and b: each part's main color (look B). */
+/** What is kept of a good scan: pack(scan), n: the printed page's number, and b: each part's main color (look B). */
 export function artDoc(scan) {
-  return { ...pack(scan), b: { ...(scan.lookB?.colors || {}) } };
+  return { ...pack(scan), n: scan.n, b: { ...(scan.lookB?.colors || {}) } };
 }
 
 /**
- * The picture a kept doc brings to life for page t, as a look for craftrig.js puppetFrames:
+ * The picture a kept doc brings to life for page t (the version it was scanned from:
+ * craftpages.js pageFor(id, doc.n)), as a look for a puppet (craftshow.js livePuppet):
  * { w, h, pal, px }. look 'A' (CRAFT_LOOK unless told) is the kid's real coloring; 'B' fills
  * each part with its main color, and falls back on A when the doc has no part colors.
  */

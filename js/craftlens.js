@@ -25,7 +25,7 @@
 // an empty #craft-lens, and mountLens() fills it.
 
 import { ui, kidById, render, save, today } from './ctx.js';
-import { PAGES } from './craftpages.js';
+import { VERSIONS, pageFor } from './craftpages.js';
 import { partMasks, SHEET, PAPER, SPRITE } from './craftpage.js';
 import { scanPage, pageToFrame, spriteRgba } from './pagescan.js';
 import { LIVE_LONG } from './craftrules.js';
@@ -142,8 +142,8 @@ async function runScan(frames) {
   await nextPaint();   // "Bringing it to life" shows before the tablet is busy for a second or two
   if (gen !== L.gen) return;
   let scan;
-  try { scan = scanPage(frames, PAGES); } catch { scan = { ok: false, reason: 'error' }; }
-  const t = scan.ok && PAGES.find((p) => p.id === scan.page);
+  try { scan = scanPage(frames, VERSIONS); } catch { scan = { ok: false, reason: 'error' }; }
+  const t = scan.ok && pageFor(scan.page, scan.n);   // the page as it was printed: an older drawing too
   if (!t || !scan.lookA) { failed(WHY[scan.reason] || WHY['no-page']); return; }
   const kid = kidById(L.kidId);
   let found;
@@ -151,10 +151,11 @@ async function runScan(frames) {
     const doc = artDoc(scan);
     const held = kid ? await loadArt(kid.id, t.id) : null;
     const swap = isAlive(kid, t.id);
+    const was = held && pageFor(t.id, held.doc.n);   // the drawing the old coat was colored on
     found = {
       t, doc, held, swap,
       anim: livePuppet(lookFor(doc, t), t),
-      old: swap && held ? livePuppet(lookFor(held.doc, t), t) : null,
+      old: swap && was ? livePuppet(lookFor(held.doc, was), was) : null,
       extras: extrasOf(doc),
       sheet: flatPage(scan, frames, t),
     };

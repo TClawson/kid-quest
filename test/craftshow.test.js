@@ -5,7 +5,7 @@
 // its head and a frog's trailing legs stay on the strip.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PAGES } from '../js/craftpages.js';
+import { VERSIONS } from '../js/craftpages.js';
 import { partMasks, SPRITE } from '../js/craftpage.js';
 import { drawLive, fxPixels, LiveBrain, actsFor, RATE } from '../js/craftlive.js';
 import { LIVE_LONG } from '../js/craftrules.js';
@@ -20,13 +20,13 @@ function flatLook(t) {
 }
 const lives = new Map();
 const live = (t) => { if (!lives.has(t)) lives.set(t, livePuppet(flatLook(t), t)); return lives.get(t); };
-const ANIMALS = PAGES.filter((t) => t.kind === 'animal');
-const FOX = PAGES.find((t) => t.id === 'oak-fox');
+const ANIMALS = VERSIONS.filter((t) => t.kind === 'animal');
+const FOX = VERSIONS.find((t) => t.id === 'oak-fox');
 const spriteW = (L) => L.w - 2 * L.pad;
 
-test('a live puppet is cut to the game\'s size: 56 pixels long, whatever page', () => {
+test('a live puppet is cut to the game\'s size: 56 pixels long, whatever page or version', () => {
   assert.equal(LIVE_LONG, 56);
-  for (const t of PAGES) {
+  for (const t of VERSIONS) {
     const L = live(t); const m = partMasks(t, LIVE_LONG);
     assert.equal(L.long, 56, t.id);
     assert.deepEqual([spriteW(L), L.h - 2 * L.pad], [m.w, m.h], `${t.id} ${t.n}: the sprite cut at 56`);
@@ -59,7 +59,7 @@ test('the scale: as many device pixels a sprite pixel as the span leaves, never 
 });
 
 test('the room to either side: from the left edge, or from the middle with mid and stay, the whole animal always on the strip', () => {
-  for (const t of PAGES) {
+  for (const t of VERSIONS) {
     const L = live(t); const sw = spriteW(L); const half = Math.ceil(sw / 2) + 1;
     for (const room of [100, 260, 412, 900, 1280]) {
       for (const o of [{}, { mid: true }, { stay: true }, { span: 1, min: 0 }, { span: 2.4, mid: true }]) {
@@ -102,7 +102,7 @@ test('the sky and the grass hold every move: the highest leap, the hearts and z\
 });
 
 test('a home stands in the middle of its strip', () => {
-  const den = PAGES.find((t) => t.kind === 'home'); const L = live(den);
+  const den = VERSIONS.find((t) => t.kind === 'home'); const L = live(den);
   const lay = stripLayout(L, 412, { span: 1.2, mid: true });
   assert.equal(L.moves, null);
   assert.equal(lay.start, lay.cols >> 1);

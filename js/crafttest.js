@@ -18,7 +18,7 @@
 // sheet), and the back gesture closes them.
 
 import { esc } from './ctx.js';
-import { PAGES } from './craftpages.js';
+import { PAGES, VERSIONS } from './craftpages.js';
 import { pageSvg, PATCHES, PAPER } from './craftpage.js';
 import { scanPage, spriteRgba } from './pagescan.js';
 import { walks } from './craftrig.js';
@@ -27,8 +27,9 @@ import { pixelCanvas, nameRgba, livePuppet, playStrip } from './craftshow.js';
 
 const FOX = PAGES.find((p) => p.id === 'oak-fox') || PAGES[0];
 const SHEETS = { fox: { t: FOX, name: 'Fox page' }, patches: { t: PATCHES, name: 'Color test page' } };
-const ALL = [...PAGES, PATCHES];
-const sheetOf = (scan) => ALL.find((p) => p.id === scan.page) || null;
+const ALL = [...VERSIONS, PATCHES];   // every page that can be scanned: older drawings of a page too
+/** The sheet a scan read: the page's version with the number on the paper. */
+const sheetOf = (scan) => ALL.find((p) => p.id === scan.page && p.n === scan.n) || ALL.find((p) => p.id === scan.page) || null;
 const OWNER = 'test';       // the camera view (craftcam.js) is this page's while it opens it
 
 const C = {

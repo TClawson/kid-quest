@@ -8,7 +8,7 @@
 // is its revision, craftalive.js) shows the kid's own animal: on its card the little living
 // picture beside the sheet and an "Alive" tag in place of "New"; on its page the animal big on
 // grass, alive (craftshow.js playStrip: a tap pokes it), with its name sign and "Alive since
-// Tuesday". The
+// Tuesday". A picture is cut by the drawing it was colored on (craftpages.js pageFor). The
 // picture comes from this device's store (craftstore.js); a page alive with no picture here was
 // scanned on another device and says "Alive on another tablet". mountRack() draws the animals
 // after each redraw.
@@ -36,7 +36,7 @@
 // Today with an ask on it.
 
 import { ui, state, kidById, render, save, toast, today } from './ctx.js';
-import { PAGES } from './craftpages.js';
+import { PAGES, pageFor } from './craftpages.js';
 import { pageSvg } from './craftpage.js';
 import { pagesPerWeek, CRAFT_LOOK } from './craftrules.js';
 import { weekStart, dayOfWeek } from './logic.js';
@@ -395,7 +395,8 @@ function liveFor(kid, page) {
   const key = `${kid.id}|${page.id}|${row.rev}|${CRAFT_LOOK}`;
   if (!moving.has(key)) {
     let set = null;
-    try { set = { live: livePuppet(lookFor(row.doc, page), page), extras: extrasOf(row.doc) }; } catch { set = null; }
+    const t = pageFor(page.id, row.doc.n);   // the drawing it was colored on
+    try { set = { live: livePuppet(lookFor(row.doc, t), t), extras: extrasOf(row.doc) }; } catch { set = null; }
     moving.set(key, set);
   }
   return moving.get(key);
