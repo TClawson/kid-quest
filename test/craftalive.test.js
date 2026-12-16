@@ -5,7 +5,7 @@
 // alive already asks before it is swapped.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { artDoc, lookFor, extrasOf, aliveRev, isAlive, nextRev, markAlive, keepArt, aliveTitle, sinceLine } from '../js/craftalive.js';
+import { artDoc, lookFor, extrasOf, aliveRev, isAlive, nextRev, lastRev, markAlive, removeAlive, keepArt, aliveTitle, sinceLine } from '../js/craftalive.js';
 import { CRAFT_LOOK } from '../js/craftrules.js';
 import { scanPage, pack } from '../js/pagescan.js';
 import { PAGES, VERSIONS, pageFor } from '../js/craftpages.js';
@@ -99,6 +99,23 @@ test('the next revision is one past the page\'s own, and past any picture this d
   assert.equal(nextRev(kidWith({ 'oak-fox': { a: 2 } }), 'oak-fox'), 3);
   assert.equal(nextRev(kidWith({ 'oak-fox': { a: 2 } }), 'oak-fox', { rev: 1 }), 3);
   assert.equal(nextRev(kidWith({ 'oak-fox': { a: 2 } }), 'oak-fox', { rev: 5 }), 6, 'a newer picture here is never replaced by an older revision');
+});
+
+test('a parent\'s removal: not alive, the removed revision kept, and the next picture newer than it', () => {
+  const kid = kidWith({ 'oak-fox': { f: '2026-12-01', p: 1, a: 3, d: DAY }, 'oak-owl': { f: DAY } });
+  const before = kid.craft.pages['oak-fox'];
+  assert.equal(removeAlive(kid, 'oak-fox'), 3);
+  assert.deepEqual(kid.craft.pages['oak-fox'], { f: '2026-12-01', p: 1, a: 0, r: 3 }, 'the whole entry, the day it came alive gone');
+  assert.notEqual(kid.craft.pages['oak-fox'], before, 'a new object (store.js compares it whole)');
+  assert.equal(isAlive(kid, 'oak-fox'), false, 'it can be colored again');
+  assert.equal(lastRev(kid, 'oak-fox'), 3);
+  assert.equal(nextRev(kid, 'oak-fox'), 4, 'the next keep is newer than the removed one');
+  assert.equal(nextRev(kid, 'oak-fox', null), 4, 'also on a device that dropped its copy');
+  assert.equal(removeAlive(kid, 'oak-owl'), 0, 'a page not alive: nothing to remove');
+  assert.deepEqual(kid.craft.pages['oak-owl'], { f: DAY });
+  markAlive(kid, 'oak-fox', 4, DAY);
+  assert.equal(aliveRev(kid, 'oak-fox'), 4);
+  assert.equal(nextRev(kid, 'oak-fox'), 5);
 });
 
 test('marking alive keeps what the entry had, the first day found, and the day it came alive', () => {

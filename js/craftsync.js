@@ -14,9 +14,15 @@
 // followArt: when the index says a page is alive at a revision this device does not hold, that
 // one document is fetched from the server and kept (saveArt keeps it only when no newer one is
 // held); the rack and the preserve are drawn again. A kid's device follows only its own kid.
+// When the index says a page is no longer alive (a parent removed it: a 0, r the removed
+// revision, craftalive.js removeAlive) the held picture of that revision or older is dropped.
+//
+// A visit to a sibling's preserve (preservevisit.js) fetches their pictures this device lacks in
+// one query (visitArt), kept in the store like any picture so the next visit is instant. A
+// parent's removal (removeArt) deletes the cloud document and this device's copy.
 
 import { state, cloud, cloudCfg, ui, render } from './ctx.js';
-import { loadArt, heldArt, saveArt, loadSend, saveSend } from './craftstore.js';
+import { loadArt, heldArt, saveArt, dropArt, loadSend, saveSend } from './craftstore.js';
 
 // ---------- the documents (pure) ----------
 
@@ -60,6 +66,24 @@ export function artToFetch(kids, held) {
       const h = held(kid.id, pageId);
       if (h === undefined) continue;
       if (!h || (Number(h.rev) || 0) < rev) out.push({ kidId: kid.id, pageId, rev });
+    }
+  }
+  return out;
+}
+
+/**
+ * The held pictures to drop: [{ kidId, pageId, rev }] for every page whose entry says it is no
+ * longer alive (a 0) and was removed at a revision (r) no older than the one held. A picture held
+ * newer than the removed one stays. held as for artToFetch.
+ */
+export function artToDrop(kids, held) {
+  const out = [];
+  for (const kid of kids || []) {
+    for (const [pageId, e] of Object.entries(kid?.craft?.pages || {})) {
+      const r = Number(e?.r) || 0;
+      if (aliveAt(kid, pageId) || !r) continue;
+      const h = held(kid.id, pageId);
+      if (h && (Number(h.rev) || 0) <= r) out.push({ kidId: kid.id, pageId, rev: r });
     }
   }
   return out;
@@ -146,6 +170,7 @@ export async function followArt(next = state) {
   const look = [];
   for (const kid of kids) for (const id of Object.keys(kid.craft?.pages || {})) if (aliveAt(kid, id) && heldArt(kid.id, id) === undefined) look.push(loadArt(kid.id, id));
   await Promise.all(look);
+  dropRemoved(kids);
   const now = Date.now();
   for (const want of artToFetch(kids, heldArt)) {
     const key = `${want.kidId}|${want.pageId}`;
@@ -171,6 +196,74 @@ async function fetchOne(m, want, key, waited) {
   } finally {
     fetching.delete(key);
   }
+}
+
+/** The pictures a parent removed leave this device (the store and the to-send list); the screens are drawn again. */
+async function dropRemoved(kids) {
+  const look = [];
+  for (const kid of kids) for (const [id, e] of Object.entries(kid.craft?.pages || {})) if (!aliveAt(kid, id) && e?.r && heldArt(kid.id, id) === undefined) look.push(loadArt(kid.id, id));
+  await Promise.all(look);
+  for (const e of artToDrop(kids, heldArt)) {
+    try {
+      await editSend((list) => unqueued(list, e));
+      if ((await dropArt(e.kidId, e.pageId, e.rev)) === 'dropped') redraw();
+    } catch (err) {
+      console.warn('Kid Quest art not dropped', err?.message || err);
+    }
+  }
+}
+
+// ---------- visits and removals ----------
+
+const visits = new Map();   // kid to { revs, status }: what a visit fetched this session
+
+/**
+ * A visit to kid's preserve: the pictures alive in their index (kid.craft.pages) that this device
+ * does not hold are fetched in one query and kept. Resolves 'here' (every one held), 'none' (no
+ * family cloud: only what is held), or 'failed' (offline, refused). onArrive() is called when a
+ * picture is kept.
+ */
+export async function visitArt(kid, onArrive = () => {}) {
+  if (!kid) return 'none';
+  const ids = Object.keys(kid.craft?.pages || {}).filter((id) => aliveAt(kid, id));
+  await Promise.all(ids.filter((id) => heldArt(kid.id, id) === undefined).map((id) => loadArt(kid.id, id)));
+  const want = artToFetch([kid], heldArt);
+  if (!want.length) return 'here';
+  const m = mod(); if (!m) return 'none';
+  const sign = want.map((w) => `${w.pageId}:${w.rev}`).join(',');
+  const was = visits.get(kid.id);
+  if (was?.sign === sign && was.status === 'failed' && Date.now() < was.at + 30000) return 'failed';
+  try {
+    const docs = await m.listArt(cloudCfg.familyId, kid.id);
+    for (const w of want) {
+      const data = docs.find((d) => d?.pageId === w.pageId);
+      const art = artFromCloud(data, kid.id, w.pageId);
+      if (!art) continue;
+      const doc = typeof data.day === 'string' ? { ...art.doc, day: data.day } : art.doc;
+      if ((await saveArt(kid.id, w.pageId, art.rev, doc)) === 'kept') onArrive(w.pageId);
+    }
+    const left = artToFetch([kid], heldArt).length;
+    visits.set(kid.id, { sign, status: left ? 'failed' : 'here', at: Date.now() });
+    return left ? 'failed' : 'here';
+  } catch (err) {
+    visits.set(kid.id, { sign, status: 'failed', at: Date.now() });
+    console.warn('Kid Quest visit art not fetched', err?.code || err?.message || err);
+    return 'failed';
+  }
+}
+
+/**
+ * A parent removes a kid's living picture of a page at revision rev: the cloud document is
+ * deleted (on a device synced with a family; offline it goes when back), and this device's copy
+ * and any wait to send it are dropped. The index change (craftalive.js removeAlive) is the
+ * caller's, and tells every other device to drop its copy.
+ */
+export async function removeArt(kidId, pageId, rev) {
+  const m = mod();
+  if (cloudCfg && m) m.deleteArt(cloudCfg.familyId, artId(kidId, pageId)).catch((err) => console.warn('Kid Quest art not removed from the cloud yet', err?.code || err?.message || err));
+  if (cloudCfg) await editSend((list) => unqueued(list, { kidId, pageId, rev }));
+  try { await dropArt(kidId, pageId, rev); } catch (err) { console.warn('Kid Quest art not dropped', err?.message || err); }
+  redraw();
 }
 
 // ---------- starting ----------

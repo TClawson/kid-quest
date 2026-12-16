@@ -2,7 +2,8 @@
 // starts a family, a kid's tablet joins with a code and uploads its progress,
 // changes flow both ways (also after being offline), a second parent joins, a
 // shared screen (the buddy station) joins with every kid, a kid's tablet
-// switches to another code, and a kept living picture reaches a fresh tablet.
+// switches to another code, a kept living picture reaches a fresh tablet, a sibling's tablet
+// visits it, and a parent removes it from every device.
 // Run: npm run test:e2e
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -453,6 +454,51 @@ try {
   for (let i = errors.length - 1; i >= 0; i -= 1) if (errors[i].startsWith('ava:') && /permission/i.test(errors[i])) errors.splice(i, 1);
   log('✓ a newer coat follows to every device, and an older one is refused');
   await ava2.ctx.close();
+
+  // ---- Ben's own tablet visits Ava's Oak Hollow: her picture comes from the cloud
+  await openSettings(mom.page, '1234');
+  await mom.page.click('[data-action="family-invite-kid"]');
+  await mom.page.click('[data-action="family-invite-for"][data-kid="kid_ben"]');
+  const benCode = (await mom.page.locator('.join-code').textContent({ timeout: 10000 })).trim();
+  await mom.page.click('[data-action="modal-close"]');
+  const benTab = await device('ben');
+  await joinWith(benTab.page, benCode);
+  assert.deepEqual(await cfgOf(benTab.page), { familyId: momCfg.familyId, role: 'kid', kidId: 'kid_ben', email: null });
+  await until('Ava’s pictures’ revisions among Ben’s buddies', () => benTab.page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.cloud.buddies') || '[]').some((b) => b.id === 'kid_ava' && b.craftPages?.['oak-fox'] === 2)));
+  await until('Ben on his tablet', async () => (await stateOf(benTab.page)).kids.some((k) => k.id === 'kid_ben'));
+  assert.equal(await heldOn(benTab.page), null, 'Ben’s tablet does not follow Ava’s pictures');
+  await benTab.page.evaluate(async (d) => {
+    // Ben's chores done and checked (visits wait for them), then through the back door
+    const s = window.kidQuest.state; const ben = s.kids.find((k) => k.id === 'kid_ben');
+    s.log[d] = { ...(s.log[d] || {}), kid_ben: { ...(s.log[d]?.kid_ben || {}), tasks: Object.fromEntries(ben.tasks.filter((t) => t.period !== 'exercise').map((t) => [t.id, { status: 'done', by: 'parent' }])) } };
+    window.kidQuest.save();
+    const ctx = await import('/js/ctx.js');
+    ctx.ui.kidId = 'kid_ben'; ctx.ui.view = 'preserve'; ctx.render();
+  }, today);
+  await benTab.page.waitForSelector('.pv-visit[data-kid="kid_ava"]', { timeout: 15000 });
+  await benTab.page.click('.pv-visit[data-kid="kid_ava"]');
+  await until('Ava’s fox on Ben’s tablet', async () => (await heldOn(benTab.page))?.rev === 2);
+  assert.equal((await heldOn(benTab.page)).doc.pal, '00ff00');
+  await until('the visit settled', () => benTab.page.evaluate(async () => (await import('/js/craftpreserve.js')).preserveState().status === 'here'));
+  assert.equal((await benTab.page.locator('.screen.preserve .kid-title b').textContent()).trim(), "🌿 Ava's Oak Hollow");
+  log('✓ Ben’s tablet visits Ava’s Oak Hollow and gets her picture');
+
+  // ---- Mom removes Ava's fox in Parents: gone from the cloud, her phone and Ava's tablet
+  await openSettings(mom.page, '1234');
+  await mom.page.click('[data-action="tab"][data-tab="kids"]');
+  await mom.page.click('[data-action="edit-kid"][data-id="kid_ava"]');
+  await mom.page.click('.lp-row[data-lp="oak-fox"] [data-action="living-remove"]', { timeout: 15000 });
+  await mom.page.click('#modal [data-action="modal-yes"]');
+  await until('the fox gone from the cloud', async () => (await serverRev()) === 0);
+  await until('the index says removed', async () => {
+    const e = (await serverDocs(`families/${momCfg.familyId}/kids/kid_ava`)).fields.craft.mapValue.fields.pages.mapValue.fields['oak-fox'].mapValue.fields;
+    return e.a.integerValue === '0' && e.r?.integerValue === '2';
+  });
+  await until('the fox gone from mom’s phone', async () => (await heldOn(mom.page)) === null);
+  await until('the fox gone from Ava’s tablet', async () => (await heldOn(ava.page)) === null);
+  await until('the fox gone from the station', async () => (await heldOn(station.page)) === null);
+  log('✓ a parent removes a living picture, and Ava’s tablet drops it');
+  await benTab.ctx.close();
 
   // ---- A bad code is refused
   const stranger = await device('stranger', { email: 'x@example.com' });

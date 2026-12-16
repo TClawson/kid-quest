@@ -271,6 +271,8 @@ const SHELL = [
   'js/preserveart.js',
   'js/preservestrip.js',
   'js/preservevisitor.js',
+  'js/preservevisit.js',
+  'js/craftparent.js',
   'manifest.webmanifest',
   'icons/favicon-48.png',
   'icons/icon-192.png',

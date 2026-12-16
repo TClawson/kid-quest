@@ -2,7 +2,8 @@
 // (IndexedDB database `kidquest-craft`, store `art`), never in localStorage, which holds the whole
 // family. One row a kid and page, keyed `<kidId>|<pageId>`: { rev, doc }, doc the packed picture
 // (craftalive.js artDoc) and rev its revision, the number kid.craft.pages[<id>].a points at. A
-// row is only ever replaced by one of the same or a newer revision. Without IndexedDB (a private
+// row is only ever replaced by one of the same or a newer revision, and taken away only when a
+// parent removed that revision (dropArt). Without IndexedDB (a private
 // window, a browser that refuses it) the rows are kept in memory until the page closes, as the
 // studio's are (studio-store.js). Nothing from the camera is kept here: only the finished picture.
 // On a device synced with a family the same store also holds, under SEND, the pictures still to
@@ -104,6 +105,45 @@ export async function saveArt(kidId, pageId, rev, doc) {
   }
   if (answer === 'kept') held.set(key, row);
   else held.delete(key);   // a newer one is there: look again when it is wanted
+  return answer;
+}
+
+/**
+ * A picture a parent removed leaves this device: the row goes when its revision is rev or older.
+ * Resolves 'dropped', 'newer' (a newer one is held: it stays) or 'none' (nothing held).
+ * Rejects when the store could not be changed.
+ */
+export async function dropArt(kidId, pageId, rev) {
+  const key = artKey(kidId, pageId);
+  const db = await open();
+  let answer;
+  if (!db) {
+    const old = memory.get(key);
+    answer = !old ? 'none' : old.rev > rev ? 'newer' : 'dropped';
+    if (answer === 'dropped') memory.delete(key);
+  } else {
+    answer = await new Promise((resolve, reject) => {
+      let said = 'none';
+      try {
+        const tx = db.transaction(STORE, 'readwrite');
+        const store = tx.objectStore(STORE);
+        const get = store.get(key);
+        get.onsuccess = () => {
+          const old = get.result;
+          if (!old) return;
+          if (Number(old.rev) > rev) { said = 'newer'; return; }
+          said = 'dropped';
+          store.delete(key);
+        };
+        tx.oncomplete = () => resolve(said);
+        tx.onerror = () => reject(tx.error || new Error('not dropped'));
+        tx.onabort = () => reject(tx.error || new Error('not dropped'));
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+  if (answer === 'newer') held.delete(key); else held.set(key, null);
   return answer;
 }
 

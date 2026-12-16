@@ -3,7 +3,7 @@ import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, setDoc, getDoc, getDocs, collection, writeBatch, Timestamp, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, getDocs, collection, writeBatch, Timestamp, deleteDoc, query, where } from 'firebase/firestore';
 
 let env;
 const FID = 'fam1';
@@ -219,4 +219,12 @@ test('only parents delete a picture', async () => {
   await assertFails(deleteDoc(artRef(as('ava-tab'))));
   await assertFails(deleteDoc(artRef(as('stranger'))));
   await assertSucceeds(deleteDoc(artRef(as('mom'))));
+});
+
+test('after a parent removes a picture, the kid\'s next one lands, and a sibling\'s tablet can read it', async () => {
+  await seed();
+  await seedArt(3);
+  await assertSucceeds(deleteDoc(artRef(as('mom'))));
+  await assertSucceeds(putArt(as('ava-tab'), art(4)), 'a new picture after the removal, newer than the removed one');
+  await assertSucceeds(getDocs(query(collection(as('ava-tab'), 'families', FID, 'art'), where('kidId', '==', 'ben'))), 'a sibling\'s pictures in one query (a visit)');
 });

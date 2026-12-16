@@ -10,7 +10,12 @@
 // "0 of 4"; a tap on the owl's tile says to color the owl page. At bedtime (5:30 AM in Denver,
 // the night panel) the fox sleeps, and a tap on it stirs it and still opens its card. On a phone
 // the stage scrolls sideways, starting with the fox in view and a fade at an edge, and the fox's
-// card still opens. Saves screenshots at 1280 x 800 and 412 x 915 (device scale 2) to the folder given.
+// card still opens. Ben's preserve has a button to visit Ava: before his chores a tap says to
+// finish them; after, Ava's Oak Hollow opens read-only (her animals, her fox's card, no tiles, no
+// sign bubbles) and "Back to mine" returns. On a parent's phone Ava's page in Parents lists her
+// living pictures, each with a still frame; removing the fox marks it not alive (the removed
+// revision kept) and drops this device's copy.
+// Saves screenshots at 1280 x 800 and 412 x 915 (device scale 2) to the folder given.
 // Run: node test/smoke/craftpreserve.mjs [outDir]
 // (needs `ln -s /opt/node-tools/node_modules node_modules` when node_modules is missing)
 import { chromium } from 'playwright';
@@ -18,7 +23,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { serve } from '../helpers/serve.mjs';
 import { emptyState, defaultTasks, fallbackHash } from '../../js/logic.js';
-import { openKid } from '../helpers/open-kid.mjs';
+import { openKid, openParents } from '../helpers/open-kid.mjs';
 import { TEST_DAY, at } from '../helpers/clock.mjs';
 import { PAGES } from '../../js/craftpages.js';
 import { partMasks } from '../../js/craftpage.js';
@@ -225,6 +230,69 @@ async function wholePixels(page) {
   await tap(page, '.pv-tile[data-pv-tile="oak-owl"]');
   assert.equal(await text(page, '.pv-hint'), 'Color the owl page, then bring it to life at the camera.');
   await shot(page, 'empty-tablet');
+  // a visit to Ava: her button shows, but waits for Ben's chores
+  assert.deepEqual(await page.locator('.pv-visit').allTextContents(), ['🔒 Ava'], 'one sibling with a page alive');
+  await tap(page, '.pv-visit[data-kid="kid_ava"]');
+  assert.match(await text(page, '.pv-hint'), /^Finish today's chores to visit: \d+ to go\.$/);
+  assert.equal((await pv(page)).visit, null, 'still in his own');
+  await page.locator('.pv-visits').scrollIntoViewIfNeeded();
+  await shot(page, 'visit-row-tablet');
+  // his chores done and checked: the visit opens on Ava's Oak Hollow, read-only
+  await page.evaluate((d) => {
+    const s = window.kidQuest.state; const ben = s.kids.find((k) => k.id === 'kid_ben');
+    s.log[d] = { ...(s.log[d] || {}), kid_ben: { tasks: Object.fromEntries(ben.tasks.filter((t) => t.period !== 'exercise').map((t) => [t.id, { status: 'done', by: 'parent' }])) } };
+    window.kidQuest.save();
+  }, day);
+  await tap(page, '.pv-visit[data-kid="kid_ava"]');
+  await until(page, () => window.kqPreserve().visit === 'kid_ava' && window.kqPreserve().animals.length === 3 && window.kqPreserve().animals.every((a) => a.box), null, 'Ava\'s animals in the visit');
+  assert.equal(await text(page, '.screen.preserve .kid-title b'), '🌿 Ava\'s Oak Hollow');
+  assert.equal(await text(page, '[data-action="preserve-home"]'), 'Back to mine');
+  assert.equal(await page.locator('.pv-tile').count(), 0, 'no tiles on a visit');
+  assert.equal(await page.locator('.pv-visit').count(), 0, 'no visit row on a visit');
+  assert.equal(await text(page, '.pv-count'), '4 of 4 alive in Oak Hollow');
+  assert.equal(await text(page, '.pv-hint'), 'Come back after dark: someone stays awake.', 'the gate\'s line is gone');
+  await page.clock.runFor(1000);   // they have faded in
+  await shot(page, 'visit-tablet');
+  await tapFox(page);
+  assert.equal(await text(page, '.pv-fact'), FOX.fact);
+  assert.equal(await text(page, '.pv-since'), 'Alive since today');
+  assert.equal(await page.locator('.pv-sign canvas').count(), 1, 'her fox\'s name sign');
+  await page.click('.pv-card [data-pv="close"]');
+  // a sign post on a visit says nothing
+  const [px, py] = await onScreen(page, post.x, post.y - 10);
+  await page.mouse.click(px, py);
+  assert.equal(await page.locator('.pv-bubble').count(), 0, 'no sign bubbles on a visit');
+  await tap(page, '[data-action="preserve-home"]');
+  await until(page, () => window.kqPreserve().visit === null && Boolean(document.querySelector('.pv-tiles')), null, 'back in his own');
+  assert.equal(await text(page, '.screen.preserve .kid-title small'), 'Ben\'s nature preserve');
+  assert.equal(await text(page, '.pv-count'), '0 of 4 alive in Oak Hollow');
+  await ctx.close();
+}
+
+// ---------- a parent's phone: Ava's living pictures, and removing one ----------
+{
+  const { ctx, page } = await open(PHONE);
+  await openParents(page);
+  for (const d of '1234') await page.click(`[data-pin="${d}"]`);
+  await page.click('[data-action="tab"][data-tab="kids"]');
+  await page.click('[data-action="edit-kid"][data-id="kid_ava"]');
+  await page.waitForSelector('.living-pictures .lp-row');
+  await until(page, () => document.querySelectorAll('.living-pictures .lp-pic canvas').length === 4, null, 'a still frame on each row');
+  assert.deepEqual(await page.locator('.living-pictures .lp-row b').allTextContents(), [...PAGES].sort((a, b) => a.n - b.n).map((p) => p.name), 'each page alive, in page order');
+  assert.equal(await text(page, '.lp-row[data-lp="oak-fox"] small'), 'Alive since today');
+  await page.locator('.living-pictures').scrollIntoViewIfNeeded();
+  await shot(page, 'parent-pictures-phone');
+  await page.click('.lp-row[data-lp="oak-fox"] [data-action="living-remove"]');
+  assert.match(await text(page, '#modal h2'), /^Remove Ava's Red fox\?$/);
+  await page.click('#modal [data-action="modal-yes"]');
+  await until(page, () => !document.querySelector('.lp-row[data-lp="oak-fox"]'), null, 'the fox leaves the list');
+  assert.equal(await page.locator('.living-pictures .lp-row').count(), 3);
+  const after = await page.evaluate(async () => ({
+    entry: window.kidQuest.state.kids.find((k) => k.id === 'kid_ava').craft.pages['oak-fox'],
+    held: await (await import('./js/craftstore.js')).loadArt('kid_ava', 'oak-fox'),
+  }));
+  assert.deepEqual(after.entry, { f: day, a: 0, r: 1 }, 'not alive, the removed revision kept');
+  assert.equal(after.held, null, 'this device\'s copy is gone');
   await ctx.close();
 }
 
