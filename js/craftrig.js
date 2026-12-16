@@ -8,9 +8,10 @@
 // its neighbor's color. Each piece carries its whole outline and the lines and solid shapes
 // drawn on it. A frame is drawn back to front, the way the page is printed: each piece's
 // colors, then its ink, every piece shifted by whole pixels only, so a piece in front hides
-// what it covers and standing still gives back the look itself. Poses: a four-frame walk,
-// standing, and a blink; an animal that hops or perches, and a home, stand still. Pure
-// functions on typed arrays, no DOM.
+// what it covers and standing still gives back the look itself. Poses: standing, a blink,
+// asleep, and the frames of the animal's own way of moving: a walk, a hop (with how high each
+// frame is off the ground) or the little stirrings of a bird on its perch; a home stands
+// still. Pure functions on typed arrays, no DOM.
 import { partMasks, zOrder, INK } from './craftpage.js';
 
 /** Pixels of room round the sprite in a frame, so a shifted piece is never cut off. */
@@ -27,9 +28,15 @@ const DARK = unhex(INK);
 const N8 = [-1, 0, 1, 0, 0, -1, 0, 1, -1, -1, 1, -1, -1, 1, 1, 1];
 
 /**
- * The four walk frames and the stand, facing the way the page draws the animal (the fox
- * faces right). Each says how far, in whole pixels, a group of pieces moves: near and far
- * leg pairs [dx, dy], the body's bob, the head against the body, the tail tip's sway.
+ * A pose says how far, in whole pixels, each piece moves from where the page draws it, facing
+ * the way the page draws the animal (the fox faces right):
+ *   bob, lean: the body down and forward, and with it everything that rides on it;
+ *   head, tip: the head (with its ears) and a tail's tip against the body: down, or [dx, dy];
+ *   near, far: the near and the far legs [dx, dy], which stand on their own, not on the body;
+ *   back, front: the back and the front legs [dx, dy] instead, for a pose that tells those apart;
+ *   parts: { role: [dx, dy] } for every piece of that role: a leg's in place of the above, any
+ *     other piece's against the body (a wing, a tail).
+ * No piece moves further than PAD either way.
  */
 export const WALK = [
   { near: [2, 0], far: [-2, 0], bob: 0, head: 0, tip: 0 },
@@ -40,10 +47,52 @@ export const WALK = [
 export const STAND = { near: [0, 0], far: [0, 0], bob: 0, head: 0, tip: 0 };
 /** How far the animal moves forward in one walk frame, in sprite pixels. */
 export const STRIDE = 2;
-/** Does this page's animal walk? One that hops or perches, and a home, is shown standing. */
+
+/**
+ * A hop, six frames, each drawn with the whole animal HOP.lift off the ground: it ducks, pushes
+ * off (the back feet still reach for the ground while the body is up and forward), rises and
+ * flies with its back legs trailing and its front legs reaching, comes down, and lands on its
+ * front feet. Then it sits a moment.
+ */
+export const HOP = {
+  poses: [
+    { head: [0, 2], back: [1, 0] },
+    { head: [1, -1], front: [1, -1], back: [-1, 3] },
+    { head: [1, -1], front: [2, -1], back: [-3, 2] },
+    { head: [1, 0], front: [3, 0], back: [-3, 1] },
+    { head: [0, 0], front: [2, 2], back: [-2, 0] },
+    { head: [0, 1], front: [1, 3], back: [-1, 0] },
+  ],
+  lift: [0, 6, 14, 19, 13, 4], step: [0, 3, 5, 5, 5, 3], hold: [2, 1, 1, 1, 1, 1], rest: 10,
+};
+/**
+ * A bird on its perch, feet planted: it bobs its head to one side and to the other, as an owl
+ * does to see how far away a thing is, then lifts a wing and puffs itself up for a moment, its
+ * tail tipped. Then it stands still for a few seconds.
+ */
+export const PERCH = {
+  poses: [
+    { head: [-3, 0] },
+    { head: [3, 0] },
+    { head: [0, 0], parts: { wing: [0, -1] } },
+    { bob: -1, head: [0, -1], tip: 1, parts: { wing: [0, -2] } },
+  ],
+  lift: [0, 0, 0, 0], step: [0, 0, 0, 0], hold: [4, 4, 2, 3], rest: 22,
+};
+const STROLL = { poses: WALK, lift: [0, 0, 0, 0], step: [STRIDE, STRIDE, STRIDE, STRIDE], hold: [1, 1, 1, 1], rest: 0 };
+const STILL = { poses: [STAND, STAND, STAND, STAND], lift: [0, 0, 0, 0], step: [0, 0, 0, 0], hold: [1, 1, 1, 1], rest: 0 };
+
+/** Does this page's animal walk? (One that hops or perches moves in its own way; a home stands.) */
 export const walks = (t) => t.kind !== 'home' && (t.moves === undefined || t.moves === 'walk');
-/** The four poses a page's puppet cycles through as it moves: the walk, or standing still. */
-export const posesFor = (t) => (walks(t) ? WALK : [STAND, STAND, STAND, STAND]);
+/**
+ * A page's own way of moving: { poses, lift, step, hold (a whole number for each pose), rest }.
+ * lift: how many pixels the whole animal is off the ground in each frame; step: how far it
+ * travels forward on each beat a frame shows; hold: how many beats each frame shows; rest: how
+ * many beats it stands after a round of them. A home stands still.
+ */
+export const movesOf = (t) => (t.kind === 'home' ? STILL : t.moves === 'hop' ? HOP : t.moves === 'perch' ? PERCH : STROLL);
+/** The poses a page's puppet cycles through as it moves. */
+export const posesFor = (t) => movesOf(t).poses;
 
 // Which group a piece moves with: legs by the last letter of their role (n near, f far).
 function groupOf(role) {
@@ -52,10 +101,18 @@ function groupOf(role) {
   if (/^leg-.f$/.test(role) || role === 'leg-f') return 'far';
   return 'body';
 }
-/** A pose's shift for each group: [dx, dy]. */
-function shifts(pose) {
-  const b = pose.bob || 0;
-  return { body: [0, b], head: [0, b + (pose.head || 0)], tip: [0, b + (pose.tip || 0)], near: pose.near || [0, 0], far: pose.far || [0, 0] };
+const pair = (v) => (Array.isArray(v) ? v : [0, v || 0]);
+const held = (v) => Math.max(-PAD, Math.min(PAD, Math.round(v) || 0));
+/** How far a piece ({ role, group }) moves in a pose: [dx, dy]. */
+function shiftOf(pose, piece) {
+  const own = pose.parts?.[piece.role]; let s;
+  if (piece.group === 'near' || piece.group === 'far') {
+    s = own || (/^leg-b/.test(piece.role) ? pose.back : /^leg-f.$/.test(piece.role) ? pose.front : null) || pose[piece.group] || [0, 0];
+  } else {
+    const on = own || (piece.group === 'head' ? pair(pose.head) : piece.group === 'tip' ? pair(pose.tip) : [0, 0]);
+    s = [(pose.lean || 0) + on[0], (pose.bob || 0) + on[1]];
+  }
+  return [held(s[0]), held(s[1])];
 }
 
 // A part's colors over its whole shape, as palette indexes (-1 outside it): the look's own
@@ -175,8 +232,8 @@ export function makePuppet(look, t) {
 }
 
 /**
- * One frame of the puppet in a pose (WALK[i], STAND, or any { near, far, bob, head, tip }),
- * with blink: true to shut its eyes. Returns { w, h, data } with data RGBA bytes, clear
+ * One frame of the puppet in a pose (STAND, one of WALK, of HOP.poses or of PERCH.poses, or any
+ * pose as described at WALK), with blink: true to shut its eyes. Returns { w, h, data } with data RGBA bytes, clear
  * outside the animal. The same puppet and pose always give the same bytes.
  */
 export function drawFrame(pup, pose = STAND, blink = false) {
@@ -184,9 +241,9 @@ export function drawFrame(pup, pose = STAND, blink = false) {
   const color = new Int16Array(n).fill(-1);   // palette index, -1 clear
   const ink = new Uint8Array(n);
   const who = new Int8Array(n).fill(-1);   // the piece on top
-  const sh = shifts(pose);
+  const off = pieces.map((p) => { const [dx, dy] = shiftOf(pose, p); return dy * w + dx; });
   pieces.forEach((p, r) => {   // back to front: a piece's colors hide what is behind it, its ink goes on top
-    const o = sh[p.group][1] * w + sh[p.group][0];
+    const o = off[r];
     for (let i = 0; i < p.idx.length; i += 1) { const j = p.idx[i] + o; color[j] = p.col[i]; ink[j] = 0; who[j] = r; }
     for (let i = 0; i < p.ink.length; i += 1) { const j = p.ink[i] + o; ink[j] = 1; who[j] = r; }
   });
@@ -222,15 +279,17 @@ export function drawFrame(pup, pose = STAND, blink = false) {
     }
   }
   for (const j of edge) ink[j] = 1;
-  // and a one-pixel slit left between two pieces, where the animal was whole standing still, is shut with ink
-  if (pup.rest) {
+  // and a one-pixel slit left between two pieces, where the animal was whole standing still, is shut
+  // with ink; then any that shutting those has made of a wider gap's corner, until none is left
+  for (let round = 0; pup.rest && round < 4; round += 1) {
     const slit = [];
     for (let y = 0, j = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, j += 1) if (pup.rest[j] && !op(x, y) && ((op(x - 1, y) && op(x + 1, y)) || (op(x, y - 1) && op(x, y + 1)))) slit.push(j);
+    if (!slit.length) break;
     for (const j of slit) ink[j] = 1;
   }
   // each eye shut: the head's color over it, and a line across its middle
   for (const { piece, lid, idx, row, x0, x1 } of blink ? pup.eyes : []) {
-    const o = sh[pieces[piece].group][1] * w + sh[pieces[piece].group][0];
+    const o = off[piece];
     for (const k of idx) { const j = k + o; if (color[j] >= 0 || ink[j]) { color[j] = lid; ink[j] = 0; } }
     for (let u = x0; u <= x1; u += 1) ink[row + u + o] = 1;
   }
@@ -249,8 +308,31 @@ export function mirror(f) {
   return { w: f.w, h: f.h, data };
 }
 
-/** Every frame a look needs: { walk: [four frames], stand, blink }. The four are the walk, or the stand four times for a page that does not walk. */
+/**
+ * Asleep: the head sunk two pixels into the body, a tail's tip drooping, and the body itself a
+ * pixel lower where there is room under it (a frog's belly is on the ground already). The feet
+ * stay where they stand. Drawn with every eye shut.
+ */
+export function sleepPose(pup) {
+  let body = -1; let all = -1;
+  for (const p of pup.pieces) {
+    let low = -1; for (const j of p.idx) low = Math.max(low, Math.floor(j / pup.w)); for (const j of p.ink) low = Math.max(low, Math.floor(j / pup.w));
+    all = Math.max(all, low); if (p.group !== 'near' && p.group !== 'far') body = Math.max(body, low);
+  }
+  return { bob: Math.min(1, Math.max(0, all - body)), head: [0, 2], tip: 1 };
+}
+
+/**
+ * Every frame a look needs: { stand, blink, sleep, walk: [frames], lift, step, hold, rest }.
+ * walk is a round of the animal's own way of moving (the walk's four frames, the hop's six,
+ * the stirring on a perch; a home's stand), all frames the same size; lift, step, hold and
+ * rest are how it is played (movesOf). sleep is one frame: a home's is its stand.
+ */
 export function puppetFrames(look, t) {
-  const pup = makePuppet(look, t);
-  return { walk: posesFor(t).map((p) => drawFrame(pup, p)), stand: drawFrame(pup, STAND), blink: drawFrame(pup, STAND, true), pup };
+  const pup = makePuppet(look, t); const m = movesOf(t); const home = t.kind === 'home';
+  return {
+    walk: m.poses.map((p) => drawFrame(pup, p)), stand: drawFrame(pup, STAND), blink: drawFrame(pup, STAND, true),
+    sleep: home ? drawFrame(pup, STAND) : drawFrame(pup, sleepPose(pup), true),
+    lift: [...m.lift], step: [...m.step], hold: [...m.hold], rest: m.rest, pup,
+  };
 }

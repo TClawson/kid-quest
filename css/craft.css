@@ -1,5 +1,6 @@
 /* The Craft House camera test (js/crafttest.js): the test page, its print view of a coloring
-   page, the full-screen camera view, and the result with the scanned animal in crisp pixels. */
+   page, the full-screen camera view (js/craftcam.js, the kids' come-alive camera's too), and the
+   result with the scanned animal in crisp pixels (js/craftshow.js). */
 
 .cr-step .btn.huge { margin: 4px 0 10px; }
 .cr-files { gap: 8px; }
@@ -44,6 +45,9 @@ html.cr-cam-open, html.cr-cam-open body { overflow: hidden; }
 .cr-video { object-fit: contain; }
 .cr-cam-top { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 10px; align-items: center; padding: 10px; padding-top: max(10px, env(safe-area-inset-top)); background: linear-gradient(rgba(0, 0, 0, 0.7), transparent); }
 .cr-hint { margin: 0; flex: 1; font-family: var(--px-font); font-size: 1.35rem; text-shadow: 2px 2px 0 #000; }
+/* the kids' camera: a line over the hints */
+.cr-cam-words { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.cr-cam-title { font-family: var(--px-font); font-size: 1.6rem; line-height: 1.1; color: #ffd43b; text-shadow: 2px 2px 0 #000; }
 /* a little page with its five squares, lit as each is found */
 .cr-mini { position: relative; flex: none; width: 40px; height: 52px; background: #fff; border: 2px solid var(--px-ink); border-radius: 2px; }
 .cr-dot { position: absolute; width: 10px; height: 10px; background: #868e96; border: 2px solid var(--px-ink); box-sizing: border-box; }
@@ -225,4 +229,56 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
   .rk-sheet { width: 100%; height: auto; }
   .rk-side { flex: none; }
   .rk-fact { font-size: 1.15rem; }
+  .rack-page.alive .rk-side { order: -1; }   /* the animal first, the sheet under it */
 }
+
+/* ---------- the come-alive camera and the reveal (js/craftlens.js) ----------
+   The live camera is the camera test's view (.cr-cam); this is the screen under it. */
+.screen.lens { max-width: 1100px; }
+.lens-card { text-align: center; }
+.lens-card h2 { font-family: var(--px-font); font-size: 1.7rem; margin: 4px 0 8px; }
+.lens-card p { font-size: 1.2rem; font-weight: 700; }
+.lens-card .btn.huge { margin: 4px 0 10px; }
+.lens-files, .lens-buttons { gap: 10px; justify-content: center; }
+.lens-nocam { padding: 10px 12px; background: #fff3bf; border: 3px solid var(--px-ink); border-radius: 6px; }
+.lens-why { font-size: 1.4rem !important; }
+.lens-title { margin: 0 0 10px; font-family: var(--px-font); font-size: 2rem; line-height: 1.1; text-align: center; }
+/* the animal's strip beside the name sign, the snack and the buttons (under them on a phone) */
+.lens-show { display: flex; gap: 16px; align-items: flex-start; justify-content: center; }
+.lens-stage { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; overflow: hidden; }
+.lens-stage .cr-strip { cursor: pointer; }
+.lens-side { flex: 0 0 320px; display: grid; gap: 12px; }
+.lens-extras { display: flex; gap: 12px; justify-content: center; align-items: flex-end; flex-wrap: wrap; }
+.lens-extras figure, .lens-old { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.lens-extras figcaption, .lens-old figcaption { font: 700 1rem/1 var(--px-font); }
+.lens-sign .cr-px canvas { border: 0; border-radius: 0; }
+.lens-buttons { display: grid; gap: 10px; }
+.lens-buttons .btn.huge { width: 100%; }
+.lens-swap { display: grid; gap: 8px; justify-items: center; padding: 10px; background: #fffaf0; border: 3px dashed var(--px-ink); border-radius: 6px; }
+.lens-old-pic { display: flex; justify-content: center; overflow: hidden; max-width: 100%; }
+.lens-old-pic span { padding: 18px 10px; font: 700 1rem/1.2 var(--px-font); color: var(--muted); }
+.lens-ask { margin: 0; font: 700 1.35rem/1.2 var(--px-font); text-align: center; }
+.lens-err { margin: 0; padding: 8px 10px; font-weight: 700; background: #ffe3e3; border: 3px solid var(--px-ink); border-radius: 6px; }
+@media (max-width: 700px) {
+  .lens-show { flex-direction: column; align-items: stretch; }
+  .lens-side { flex: none; }
+  .lens-title { font-size: 1.6rem; }
+}
+
+/* ---------- a page alive on the rack (js/craftrack.js) ---------- */
+.rack-alive { background: #2b8a3e; border-color: #b2f2bb; }
+/* the card: the little living picture beside the sheet */
+.rack-card.alive, .rack-card.alive .guide-go { grid-template-columns: minmax(0, 1fr); }   /* two pictures never push the card wider */
+.rack-card.alive .rack-thumb { gap: 8px; align-items: center; min-height: 204px; }   /* as tall as a card with the sheet alone */
+.rack-card.alive .rack-thumb svg { flex: 0 1 116px; min-width: 0; width: auto; height: auto; max-height: 150px; }   /* the sheet gives way when the card is narrow */
+.rk-mini { flex: none; display: flex; }
+/* the page: the animal big on grass, its name sign and since when, over the fact and the buttons */
+.rack-page.alive .rk-side { flex-basis: 500px; gap: 10px; }
+.rk-alive { display: grid; gap: 6px; }
+.rk-stage { display: flex; justify-content: center; overflow: hidden; }
+.rk-alive-row { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.rk-sign { width: auto; }
+.rk-sign canvas { border: 0 !important; border-radius: 0 !important; }
+.rk-since { margin: 0; font: 700 1.3rem/1.2 var(--px-font); }
+.rk-elsewhere { padding: 8px 12px; text-align: center; background: #e7f5ff; border: 3px dashed var(--px-ink); border-radius: 6px; }
+.rack-page.alive .rk-fact { font-size: 1.15rem; }

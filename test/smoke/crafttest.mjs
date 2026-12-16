@@ -33,12 +33,19 @@ s.settings.pinHash = fallbackHash('kidquest:1234');
 s.kids.push({ id: 'kid_ava', name: 'Ava', color: '#ff6b6b', tasks: defaultTasks(), startDate: '2024-01-01', seenUnlocks: [], seenMoves: [], owned: [], spent: 0, buddy: { species: 'fox', outfit: { background: 'bg-meadow' } } });
 const saved = JSON.stringify(s);   // the family on this device
 
-// the page keeps nothing and touches none of the kids' or family's data
+// the page keeps nothing and touches none of the kids' or family's data; nor do the camera view
+// and the pixel pictures it shares with the kids' come-alive camera
+const importsOf = (code) => [...code.matchAll(/^import .*$/gm)].map((m) => m[0].match(/from '(.*)'/)[1]);
 const src = fs.readFileSync('js/crafttest.js', 'utf8');
-assert.deepEqual([...src.matchAll(/^import .*$/gm)].map((m) => m[0].match(/from '(.*)'/)[1]), ['./ctx.js', './craftpages.js', './craftpage.js', './pagescan.js', './craftrig.js']);
+assert.deepEqual(importsOf(src), ['./ctx.js', './craftpages.js', './craftpage.js', './pagescan.js', './craftrig.js', './craftcam.js', './craftshow.js']);
 assert.match(src, /^import \{ esc \} from '\.\/ctx\.js';$/m);
-assert.doesNotMatch(src.replace(/\/\/.*$/gm, ''), /localStorage|indexedDB|sessionStorage|\bstate\.|\bsave\(|cloud|fetch\(/);
-assert.doesNotMatch(src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, ''), /—/, 'no em-dashes on screen');
+assert.deepEqual(importsOf(fs.readFileSync('js/craftcam.js', 'utf8')), ['./pagescan.js']);
+assert.deepEqual(importsOf(fs.readFileSync('js/craftshow.js', 'utf8')), ['./craftrig.js']);
+for (const file of ['js/crafttest.js', 'js/craftcam.js', 'js/craftshow.js']) {
+  const code = fs.readFileSync(file, 'utf8').replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(code, /localStorage|indexedDB|sessionStorage|\bstate\.|\bsave\(|cloud|fetch\(/, file);
+  assert.doesNotMatch(code.replace(/\/\*[\s\S]*?\*\//g, ''), /—/, `${file}: no em-dashes on screen`);
+}
 
 const site = await serve('.');
 const browser = await chromium.launch();

@@ -18,9 +18,10 @@
 //   - With the parts in front of it drawn, at least 80 square mm that a crayon can reach must still show.
 //   - pivot [x, y] is the joint the part swings from, inside the part. Let a part that moves run 5 mm or
 //     more under the part that covers its joint, so nothing opens when it moves.
-//   - role says how the puppet moves it: 'body', 'head', 'ear' (rides on the head), 'tail', and legs as
-//     'leg-fn', 'leg-ff', 'leg-bn', 'leg-bf' (front or back, near or far side). Any other role is welcome
-//     and moves with the body. No part is required: a page needs no legs, tail or ears.
+//   - role says how the puppet moves it: 'body', 'head', 'ear' (rides on the head), 'tail', 'wing' (a
+//     bird on its perch lifts it), and legs as 'leg-fn', 'leg-ff', 'leg-bn', 'leg-bf' (front or back,
+//     near or far side; a hop tells front from back). Any other role is welcome and moves with the
+//     body. No part is required: a page needs no legs, tail or ears.
 //   - A home's parts have role 'back' or 'front': behind or in front of an animal standing in its doorway.
 // lines: [{ d, w, on }] 1.0 mm black strokes that are not part edges (mouth, inner ear, toes, fur).
 // fills: [{ d, on }] small solid black shapes (an eye, a nose, ear tips). d is one or more closed shapes;
