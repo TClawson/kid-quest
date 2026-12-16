@@ -248,3 +248,80 @@ export function pixelBuddyGuide(kid) {
   const name = speciesById(species).name.toLowerCase();
   return pixelGuide({ id: 'pixel-buddy', title: 'Pixel buddy on graph paper', icon: '🟩', cells: buddyCells(species), name });
 }
+
+// ---------- stroke pictures (sketching): a lesson is steps of pencil and pen strokes ----------
+// A sketch (sketchfox.js): { id, name, blurb, needs, box: [w, h] in millimetres, steps: [{ title,
+// words, clean, strokes: [{ style, d }] }] }. Styles: 'shape' a light pencil construction line,
+// 'ink' the bold final outline, 'detail' a thinner dark line, 'fill' a small solid dark shape.
+// Step k shows every stroke of the steps up to k. The strokes new in step k are a little stronger
+// and draw themselves in the viewer (class gk-draw; fills fade in, gk-new); earlier pencil shapes
+// are pale; from the first step with clean: true on, the pencil is rubbed out.
+const SKETCH_INK = '#1b1430';
+const PENCIL = '#8a9bb4';
+const PENCIL_NEW = '#5f7496';
+const STROKE_LAYER = { shape: 0, ink: 1, detail: 2, fill: 3 };
+
+function strokeEl(st, fresh, i) {
+  const d = esc(st.d);
+  const draw = fresh ? ` class="gk-draw" pathLength="1" style="--i:${i}"` : '';
+  const round = 'stroke-linecap="round" stroke-linejoin="round"';
+  if (st.style === 'shape') {
+    return fresh
+      ? `<path${draw} data-style="shape" d="${d}" fill="none" stroke="${PENCIL_NEW}" stroke-width="1" ${round}/>`
+      : `<path data-style="shape" d="${d}" fill="none" stroke="${PENCIL}" stroke-opacity="0.5" stroke-width="0.7" ${round}/>`;
+  }
+  if (st.style === 'ink') return `<path${draw} data-style="ink" d="${d}" fill="none" stroke="${SKETCH_INK}" stroke-width="${fresh ? 1.6 : 1.4}" ${round}/>`;
+  if (st.style === 'detail') return `<path${draw} data-style="detail" d="${d}" fill="none" stroke="${SKETCH_INK}" stroke-width="${fresh ? 1.2 : 1}" ${round}/>`;
+  if (st.style === 'fill') return `<path${fresh ? ` class="gk-new" style="--i:${i}"` : ''} data-style="fill" d="${d}" fill="${SKETCH_INK}"/>`;
+  throw new Error(`unknown stroke style: ${st.style}`);
+}
+
+/** One { title, words, svg } per step of a sketch. */
+export function strokeSteps(sketch) {
+  const [w, h] = sketch.box;
+  let cleaned = false;
+  return sketch.steps.map((step, k) => {
+    if (step.clean) cleaned = true;
+    const shown = [];
+    sketch.steps.slice(0, k + 1).forEach((s, i) => {
+      for (const st of s.strokes) if (!(cleaned && st.style === 'shape')) shown.push({ st, fresh: i === k, n: shown.length });
+    });
+    // pencil under everything, then ink, detail lines, solid shapes on top; old strokes under new ones
+    shown.sort((a, b) => (STROKE_LAYER[a.st.style] - STROKE_LAYER[b.st.style]) || (a.fresh - b.fresh) || (a.n - b.n));
+    let i = 0;
+    const body = shown.map((x) => strokeEl(x.st, x.fresh, x.fresh ? i++ : 0)).join('');
+    return {
+      title: step.title, words: step.words,
+      svg: `<svg class="gk-pic gk-sketch" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(step.title)}"><rect width="${w}" height="${h}" fill="${PAPER}"/>${body}</svg>`,
+    };
+  });
+}
+
+/** The "What you need" card of a sketch: paper, a pencil, an eraser and a pen. */
+function sketchNeedSvg() {
+  const label = (x, y, t) => `<text x="${x}" y="${y}" font-size="9" font-family="sans-serif" font-weight="700" text-anchor="middle" fill="${INK}">${esc(t)}</text>`;
+  let out = `<svg class="gk-pic gk-need" viewBox="0 0 260 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Plain paper, a pencil, an eraser and a black pen">`;
+  // a sheet of plain paper with a turned corner
+  out += `<path d="M22 14h66l18 18v96h-84z" fill="#fff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M88 14v18h18" fill="#e9e4d6" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`;
+  out += label(64, 144, 'plain paper');
+  // a pencil
+  out += `<g transform="translate(130 28)"><rect x="0" y="0" width="84" height="12" fill="#fcc419" stroke="${INK}" stroke-width="2"/><rect x="0" y="0" width="10" height="12" fill="#ff8fa3" stroke="${INK}" stroke-width="2"/><rect x="10" y="0" width="5" height="12" fill="#adb5bd" stroke="${INK}" stroke-width="1"/><path d="M84 0l18 6l-18 6z" fill="#f3d9b1" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M96 4l6 2l-6 2z" fill="${INK}"/></g>`;
+  out += label(180, 56, 'a pencil');
+  // an eraser
+  out += `<g transform="translate(150 70)"><rect x="0" y="0" width="52" height="20" rx="4" fill="#ff8fa3" stroke="${INK}" stroke-width="2"/><rect x="18" y="0" width="34" height="20" rx="4" fill="#74a8e0" stroke="${INK}" stroke-width="2"/></g>`;
+  out += label(176, 106, 'an eraser');
+  // a black pen
+  out += `<g transform="translate(130 122)"><rect x="0" y="0" width="80" height="11" rx="2" fill="#3a2f4d" stroke="${INK}" stroke-width="2"/><rect x="0" y="0" width="30" height="11" rx="2" fill="${INK}"/><path d="M80 1l16 4.5l-16 4.5z" fill="#cfc8d8" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/></g>`;
+  out += label(180, 150, 'a black pen or marker');
+  return `${out}</svg>`;
+}
+
+/** A guide (the shape pixelGuide gives) from a sketch: its "What you need" card, then its steps. */
+export function sketchGuide(sketch, { icon = '✏️', name = 'drawing' } = {}) {
+  const needs = sketch.needs || ['paper', 'a pencil'];
+  const words = needs.length > 1 ? `${needs.slice(0, -1).join(', ')}, and ${needs[needs.length - 1]}.` : `${needs[0]}.`;
+  return {
+    id: sketch.id, title: sketch.name, icon, name,
+    steps: [{ title: 'What you need', words: words[0].toUpperCase() + words.slice(1), svg: sketchNeedSvg() }, ...strokeSteps(sketch)],
+  };
+}

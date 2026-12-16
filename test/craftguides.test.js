@@ -2,7 +2,8 @@
 // (js/guidekit.js), "I did it" (js/craftguides.js), and how kid.craft.guides syncs (js/store.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pixelBuddyGuide, buddyCells, pixelGuide, checkGuide, wordCount, crayonName, MAX_WORDS } from '../js/guidekit.js';
+import { pixelBuddyGuide, buddyCells, pixelGuide, checkGuide, wordCount, crayonName, MAX_WORDS, strokeSteps, sketchGuide } from '../js/guidekit.js';
+import { SKETCH_FOX } from '../js/sketchfox.js';
 import { GUIDES, guideDone, finishGuide } from '../js/craftguides.js';
 import { SPECIES } from '../js/items.js';
 import { splitState, migrate, planWrites, diffDocs, AddTo, Increase, DELETE } from '../js/store.js';
@@ -284,4 +285,46 @@ test('"Seen it" never counts as something waiting for a parent', async () => {
   const before = pendingApprovals(s, '2026-12-16').length;
   s.kids[0].craft = { guides: { 'pixel-buddy': { d: '2026-12-16' } } };
   assert.equal(pendingApprovals(s, '2026-12-16').length, before);
+});
+
+// ---- stroke pictures: the sketching lesson ----
+
+test('a sketch shows the strokes so far, marks the new ones, and loses its pencil at "rub out"', () => {
+  const steps = strokeSteps(SKETCH_FOX);
+  assert.equal(steps.length, SKETCH_FOX.steps.length);
+  assert.equal(SKETCH_FOX.steps.filter((s) => s.clean).length, 1, 'one step rubs the pencil out');
+  let all = 0; let inked = 0; let cleaned = false;
+  SKETCH_FOX.steps.forEach((st, k) => {
+    if (st.clean) cleaned = true;
+    all += st.strokes.length;
+    inked += st.strokes.filter((s) => s.style !== 'shape').length;
+    const { svg, title, words } = steps[k];
+    assert.equal(title, st.title); assert.equal(words, st.words);
+    const count = (re) => (svg.match(re) || []).length;
+    assert.equal(count(/<path /g), cleaned ? inked : all, `step ${k + 1}: every stroke so far${cleaned ? ', without the pencil' : ''}`);
+    assert.equal(count(/class="gk-(draw|new)"/g), st.strokes.filter((s) => !(cleaned && s.style === 'shape')).length, `step ${k + 1}: only its own strokes are new`);
+    assert.equal(count(/class="gk-draw"/g), count(/pathLength="1"/g), 'a stroke that draws itself has a length of one to draw along');
+    if (cleaned) assert.equal(count(/data-style="shape"/g), 0);
+  });
+  assert.ok(SKETCH_FOX.steps[0].strokes.every((s) => s.style === 'shape'), 'it starts in pencil');
+  assert.ok(!SKETCH_FOX.steps.at(-1).strokes.some((s) => s.style === 'shape'), 'it ends in pen');
+  assert.throws(() => strokeSteps({ box: [10, 10], steps: [{ title: 'x', words: 'x', strokes: [{ style: 'wobble', d: 'M 0 0 L 1 1' }] }] }), /unknown stroke style/);
+});
+
+test('the fox lesson: plain absolute paths inside its box, and a guide of ten short steps', () => {
+  const [w, h] = SKETCH_FOX.box;
+  for (const st of SKETCH_FOX.steps) {
+    for (const s of st.strokes) {
+      assert.match(s.d, /^[MLCQZ0-9 .-]+$/, 'absolute M L C Q Z only');
+      const n = s.d.match(/-?\d+(\.\d+)?/g).map(Number);
+      for (let i = 0; i + 1 < n.length; i += 2) assert.ok(n[i] >= -6 && n[i] <= w + 6 && n[i + 1] >= -6 && n[i + 1] <= h + 6, `a point of "${st.title}" is in the box (${n[i]}, ${n[i + 1]})`);
+    }
+  }
+  const guide = sketchGuide(SKETCH_FOX, { name: 'fox' });
+  assert.deepEqual(checkGuide(guide), []);
+  assert.equal(guide.steps.length, SKETCH_FOX.steps.length + 1);
+  assert.equal(guide.steps[0].title, 'What you need');
+  assert.match(guide.steps[0].words, /^Plain paper, a pencil, an eraser, and a black pen or marker\.$/);
+  for (const s of guide.steps) assert.ok(wordCount(s.words) <= MAX_WORDS, s.words);
+  assert.equal(GUIDES.find((g) => g.id === 'sketch-fox').make({}).steps.length, guide.steps.length);
 });

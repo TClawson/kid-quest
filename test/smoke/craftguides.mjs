@@ -8,6 +8,9 @@
 // the guide on one page and the practice grid on a second (one page when the extras are left
 // out); the parent's Today shows a "Craft House" card that adds to no waiting count, and its
 // "Seen it" makes the card go and the badge's stitching gold.
+// The second guide, "Sketch a fox from shapes", is stepped through as well: pencil shapes first,
+// each step's new strokes drawing themselves, the pencil gone from the "rub out" step on, and its
+// print is one upright Letter page.
 // Saves screenshots at 1280 x 800 (the parent's card at 390 x 844), the printed guide as a PDF
 // and a PNG per page, and the room with two badges (one gold; the second guide is a stand-in).
 // Needs pdftoppm and ImageMagick's convert for the PNGs of the pages and the enlarged badges.
@@ -21,6 +24,8 @@ import { emptyState, defaultTasks, fallbackHash } from '../../js/logic.js';
 import { openKid, openParents } from '../helpers/open-kid.mjs';
 import { TEST_DAY, at } from '../helpers/clock.mjs';
 import { pixelBuddyGuide } from '../../js/guidekit.js';
+import { GUIDES } from '../../js/craftguides.js';
+import { SKETCH_FOX } from '../../js/sketchfox.js';
 import { badgeSpots, badgePart, GOLD, BADGE } from '../../js/craftart.js';
 import { execFileSync } from 'node:child_process';
 
@@ -114,8 +119,9 @@ await until(page, () => Boolean(document.querySelector('.craft-house')), null, '
 await page.clock.runFor(600);
 await tap(page, '.c-station[data-spot="guides"]');
 await until(page, () => Boolean(document.querySelector('.guide-shelf')), null, 'the guide shelf opens');
-assert.equal(await page.locator('.guide-card').count(), 1, 'one real guide, no placeholders');
-assert.match(await page.locator('.guide-card b').textContent(), /Pixel buddy on graph paper/);
+assert.equal(await page.locator('.guide-card').count(), 2, 'the two real guides, no placeholders');
+assert.match(await page.locator('.guide-card[data-id="pixel-buddy"] b').first().textContent(), /Pixel buddy on graph paper/);
+assert.match(await page.locator('.guide-card[data-id="sketch-fox"] b').first().textContent(), /Sketch a fox from shapes/);
 assert.equal(await page.locator('.guide-mark').count(), 0, 'not done yet');
 assert.equal(await page.evaluate(() => window.__wake.held), 0, 'the shelf alone does not hold the screen');
 
@@ -211,6 +217,46 @@ await printsUpright(page, 1, 'the guide page alone');
 await page.click('.gp-bar [data-action="guide-print-close"]');
 await page.waitForSelector('.gp-print[hidden]', { state: 'attached' });
 assert.equal(await page.locator('.guide-shelf').count(), 1, 'Back to the shelf');
+
+// ---- the sketching guide: pencil shapes first, the new strokes draw themselves, then pen, then rub out ----
+const sketch = GUIDES.find((g) => g.id === 'sketch-fox').make({ buddy });
+const cleanAt = 1 + SKETCH_FOX.steps.findIndex((st) => st.clean);
+await page.click('.guide-card[data-id="sketch-fox"] .guide-go');
+await page.waitForSelector('.guide-step.need');
+assert.match(await page.locator('.gd-words p').textContent(), /pencil/);
+for (let i = 1; i < sketch.steps.length; i += 1) {
+  await page.click('.gd-next');
+  await page.waitForFunction((n) => Number(document.querySelector('.guide-step')?.dataset.step) === n, i);
+  assert.equal((await page.locator('.gd-words p').textContent()).trim(), sketch.steps[i].words, `sketch step ${i} says its words`);
+  const marks = await page.evaluate(() => ({
+    fresh: document.querySelectorAll('.gd-pic .gk-draw, .gd-pic .gk-new').length,
+    pencil: document.querySelectorAll('.gd-pic [data-style="shape"]').length,
+    ink: document.querySelectorAll('.gd-pic [data-style="ink"]').length,
+    moving: [...document.querySelectorAll('.gd-pic .gk-draw')].every((e) => getComputedStyle(e).animationName === 'gk-draw'),
+  }));
+  assert.equal(marks.fresh, SKETCH_FOX.steps[i - 1].strokes.length, `sketch step ${i}: its new strokes are marked`);
+  assert.ok(marks.moving, `sketch step ${i}: the new strokes draw themselves`);
+  if (i === 1) assert.ok(marks.pencil > 0 && marks.ink === 0, 'the lesson starts in pencil');
+  if (i >= cleanAt) assert.equal(marks.pencil, 0, `sketch step ${i}: the pencil is rubbed out`);
+  if (i === 3 || i === sketch.steps.length - 1) {
+    // with "reduce motion" the strokes are simply there (and the picture is still for its screenshot)
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.gd-pic .gk-draw')].every((e) => getComputedStyle(e).animationName === 'none' && getComputedStyle(e).strokeDasharray === 'none')), 'reduced motion: every stroke shows at once');
+    await shot(page, i === 3 ? '6-sketch-pencil-step' : '7-sketch-last-step');
+    await page.emulateMedia({ reducedMotion: null });
+  }
+}
+assert.equal(await page.locator('.gd-did').count(), 1, '"I did it" at the end of the sketch');
+await page.click('.gd-head .gd-print');
+await page.waitForSelector('.gp-print:not([hidden]) .gp-page');
+assert.equal(await page.locator('.gp-page').count(), 1, 'the sketch guide is one page');
+assert.equal(await page.locator('.gp-steps .gp-panel').count(), sketch.steps.length, 'a panel per sketch step');
+await printsUpright(page, 1, 'the sketch guide', `${out}/print-sketch-fox.pdf`);
+await page.click('.gp-bar [data-action="guide-print-close"]');
+await page.waitForSelector('.gp-print[hidden]', { state: 'attached' });
+await page.click('[data-action="guide-close"]');
+await page.waitForSelector('.guide-shelf');
+assert.equal(await page.locator('.guide-card[data-id="sketch-fox"] .guide-mark').count(), 0, 'closed without "I did it": no mark');
 // in the viewer too; the back gesture closes the print view and leaves the guide open
 await page.click('.guide-card[data-id="pixel-buddy"] .guide-go');
 await page.waitForSelector('.guide-step.need');

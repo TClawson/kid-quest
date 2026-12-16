@@ -135,7 +135,11 @@ html.cr-print-open, html.cr-print-open body { overflow: hidden; }
 /* the new squares draw themselves in, a few at a time (↻ shows it again) */
 .gd-pic .gk-new { animation: gk-in 0.5s steps(3) both; animation-delay: calc(var(--i, 0) * 60ms); }
 @keyframes gk-in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .gd-pic .gk-new, .guide-mark.pop { animation: none; } }
+/* a sketch's new strokes draw themselves, one after another (guidekit.js strokeSteps: each has pathLength 1) */
+.gd-pic .gk-draw { stroke-dasharray: 1 1.1; stroke-dashoffset: 1.02; animation: gk-draw 0.7s ease-out forwards; animation-delay: calc(var(--i, 0) * 0.45s); }
+.gd-pic .gk-sketch .gk-new { animation-delay: calc(var(--i, 0) * 0.45s); }
+@keyframes gk-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .gd-pic .gk-new, .guide-mark.pop { animation: none; } .gd-pic .gk-draw { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; } }
 @media (max-width: 700px) {
   .gd-words p { font-size: 1.25rem; }
   .gd-nav .btn.huge { min-width: 0; padding: 14px 18px; font-size: 1.2rem; }
@@ -164,6 +168,8 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
 .gp-panel { min-height: 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.05in; border: 0.025in solid #2a1838; border-radius: 0.06in; padding: 0.07in; box-sizing: border-box; break-inside: avoid; }
 .gp-pic { min-height: 0; display: flex; align-items: center; justify-content: center; }
 .gp-pic svg { width: 100%; height: 100%; display: block; }
+/* on paper an earlier pencil shape must not fade away (a sketch's pale lines, guidekit.js strokeSteps) */
+.gp-pic .gk-sketch [data-style="shape"] { stroke-opacity: 1; }
 .gp-words { margin: 0; display: flex; gap: 0.07in; align-items: flex-start; font-size: 0.14in; line-height: 0.18in; }
 .gp-n { flex: none; width: 0.26in; height: 0.26in; border-radius: 50%; background: #2a1838; color: #fff; font-size: 0.16in; line-height: 0.26in; text-align: center; font-weight: 800; }
 .gp-n0 { background: #fff; color: #2a1838; border: 0.02in solid #2a1838; box-sizing: border-box; line-height: 0.22in; }

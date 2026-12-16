@@ -18,7 +18,8 @@
 // badge: { cloth, pic: five rows of five, pal: { letter: color } } }.
 
 import { ui, kidById, render, save, toast, today } from './ctx.js';
-import { pixelBuddyGuide, blankGridSvg } from './guidekit.js';
+import { pixelBuddyGuide, blankGridSvg, sketchGuide } from './guidekit.js';
+import { SKETCH_FOX } from './sketchfox.js';
 import { sounds, confetti } from './fx.js';
 
 // its own, so the printed pages and the parent's card can be made (and tested) without the app
@@ -46,6 +47,14 @@ export const GUIDES = [
     pages: pixelPractice,
     // a little fox face on teal felt
     badge: { cloth: '#2b8a7e', pic: ['O...O', 'OOOOO', 'OKOKO', 'OOWOO', '.WWW.'], pal: { O: '#f08a3c', K: '#2a1838', W: '#fff8e7' } },
+  },
+  {
+    id: 'sketch-fox', title: SKETCH_FOX.name, icon: '✏️',
+    blurb: SKETCH_FOX.blurb,
+    need: 'Plain paper, a pencil, an eraser and a black pen',
+    make: () => sketchGuide(SKETCH_FOX, { name: 'fox' }),
+    // a yellow pencil on blue felt
+    badge: { cloth: '#3f5fa8', pic: ['...YR', '..YY.', '.YY..', 'WY...', 'KW...'], pal: { Y: '#fcc419', R: '#ff8fa3', W: '#f3d9b1', K: '#2a1838' } },
   },
 ];
 export const guideInfo = (id) => GUIDES.find((g) => g.id === id) || null;
