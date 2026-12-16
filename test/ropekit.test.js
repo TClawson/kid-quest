@@ -2,8 +2,8 @@
 // order, marks checked, the knot determinant, the snug picture, and the guide's steps.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { layKnot, checkKnot, crossingOrder, crossingSequence, knotDeterminant, determinantOf, ropeSteps, ropeGuide } from '../js/ropekit.js';
-import { OVERHAND, FIGURE_EIGHT, stopperKnotsGuide } from '../js/knots.js';
+import { layKnot, checkKnot, crossingOrder, crossingSequence, knotDeterminant, determinantOf, linkSum, ropeSteps, ropeGuide } from '../js/ropekit.js';
+import { OVERHAND, FIGURE_EIGHT, SQUARE, BOWLINE, stopperKnotsGuide, squareKnotGuide, bowlineGuide } from '../js/knots.js';
 import { checkGuide, wordCount, MAX_WORDS } from '../js/guidekit.js';
 import { GUIDES } from '../js/craftguides.js';
 
@@ -189,4 +189,205 @@ test('the guide "Overhand and figure-eight": a whole guide of at most fourteen w
   assert.equal(info.title, 'Overhand and figure-eight');
   assert.deepEqual(info.make({}).steps.map((s) => s.title), guide.steps.map((s) => s.title));
   assert.throws(() => ropeGuide({ id: 'x', title: 'X', knots: [{ ...OVERHAND, det: 5 }] }), /the knot determinant is 3, not 5/);
+});
+
+// ---------- the square knot ----------
+
+// the same picture with other marks: [the yellow rope's, the green rope's]
+const marked = (knot, marks, more = {}) => ({ ...knot, ...more, ropes: knot.ropes.map((r, i) => ({ ...r, marks: marks[i] })) });
+// the second half knot (the top row of crossings) tied like the first: a granny
+const GRANNY = marked(SQUARE, ['UOUOUO', 'OUOUOU']);
+
+test('the square knot: six crossings, every one between the two ropes, the green end over, under, over twice', () => {
+  for (const snug of [false, true]) {
+    const lay = layKnot(SQUARE, { snug });
+    assert.deepEqual(lay.errors, []);
+    assert.equal(lay.crossings.length, 6);
+    assert.deepEqual(crossingOrder(lay), [[1, 2, 3, 4, 5, 6], [3, 2, 1, 6, 5, 4]], 'yellow meets them left to right and back; green the other way');
+    assert.equal(crossingSequence(lay), '1U 2O 3U 4U 5O 6U | 3O 2U 1O 6O 5U 4O +++---');
+    assert.equal(crossingSequence(lay), SQUARE.seq);
+    for (const c of lay.crossings) assert.notEqual(c.v[0].rope, c.v[1].rope, 'no rope crosses itself');
+    assert.deepEqual(lay.visits[1].map((v) => v.mark).join(''), 'OUOOUO', 'right over left and under (and up), then left over right and under (and up)');
+  }
+  assert.deepEqual(checkKnot(SQUARE), []);
+  assert.throws(() => determinantOf(SQUARE), /one rope/);
+});
+
+test('square or granny: the ropes wind around each other 0 times in a square knot, 6 in a granny', () => {
+  for (const snug of [false, true]) assert.equal(linkSum(layKnot(SQUARE, { snug })), 0);
+  // each half knot alone is three crossings of one hand: the first +3, the second -3
+  const hands = crossingSequence(layKnot(SQUARE)).split(' ').pop();
+  assert.equal(hands, '+++---');
+  // the granny: nothing wrong with its marks, each crossing once over and once under
+  for (const snug of [false, true]) {
+    const lay = layKnot(GRANNY, { snug });
+    assert.deepEqual(lay.errors, []);
+    assert.equal(linkSum(lay), 6);
+    assert.equal(crossingSequence(lay).split(' ').pop(), '++++++');
+  }
+  const why = checkKnot(GRANNY).join('\n');
+  assert.match(why, /the crossings run .*, not 1U 2O 3U 4U 5O 6U \| 3O 2U 1O 6O 5U 4O \+\+\+---: this is another knot/, 'the written sequence refuses it');
+  // without the written sequence the link sum alone refuses it, loose and snug
+  const alone = checkKnot({ ...GRANNY, seq: null });
+  assert.deepEqual(alone, ['the ropes wind around each other +6, not 0: one half is tied the wrong way round (a granny knot)', 'snug: the ropes wind around each other +6, not 0: one half is tied the wrong way round (a granny knot)']);
+  assert.throws(() => ropeSteps(GRANNY), /square: .*granny|square: .*another knot/, 'a granny is never drawn as a square knot');
+  assert.throws(() => ropeSteps({ ...GRANNY, seq: null }), /a granny knot/);
+  // the other granny (the first half tied like the second) is the mirror one: -6
+  const other = marked(SQUARE, ['OUOUOU', 'UOUOUO'], { seq: null });
+  assert.equal(linkSum(layKnot(other)), -6);
+  assert.match(checkKnot(other).join('\n'), /wind around each other -6, not 0/);
+  // one crossing the wrong way up: +2 or -2, refused too
+  const slip = marked(SQUARE, ['OOUUOU', 'OUUOUO'], { seq: null });
+  assert.deepEqual(layKnot(slip).errors, []);
+  assert.equal(Math.abs(linkSum(layKnot(slip))), 2);
+  assert.ok(checkKnot(slip).length > 0);
+  // what the sum cannot tell, the written sequence does: the mirror square knot (left over right
+  // first) winds 0 times as well, and is refused only because its picture is another one
+  const mirror = marked(SQUARE, ['OUOOUO', 'UOUUOU']);
+  assert.equal(linkSum(layKnot(mirror)), 0);
+  assert.deepEqual(checkKnot({ ...mirror, seq: null }), []);
+  assert.match(checkKnot(mirror).join('\n'), /this is another knot/);
+  // a rope that crosses only itself has nothing to wind around
+  assert.equal(linkSum(layKnot(OVERHAND)), 0);
+});
+
+test('the square knot pulled snug is the same knot, and tighter', () => {
+  const [loose, tight] = [layKnot(SQUARE), layKnot(SQUARE, { snug: true })];
+  assert.equal(crossingSequence(tight), crossingSequence(loose));
+  assert.deepEqual(crossingOrder(tight), crossingOrder(loose));
+  loose.ropes.forEach((r, i) => assert.ok(tight.ropes[i].len < r.len, `rope ${i + 1} is shorter`));
+  // a snug picture with the green rope drawn in a mirror is refused
+  const wrong = { ...SQUARE, ropes: [SQUARE.ropes[0], { ...SQUARE.ropes[1], snug: SQUARE.ropes[1].snug.map(([x, y]) => [x, 140 - y]) }] };
+  assert.ok(checkKnot(wrong).some((e) => /^snug: /.test(e)));
+});
+
+test('the square knot\'s steps: two ropes, two red ends, one move a picture, at most fourteen words', () => {
+  const steps = ropeSteps(SQUARE);
+  assert.equal(steps.length, 6);
+  assert.ok(SQUARE.steps.length >= 4 && SQUARE.steps.length <= 7);
+  assert.deepEqual(steps.map((s) => count(s.svg, /data-crossing=/g)), [0, 2, 2, 4, 6, 6], 'a crossing shows once both its ropes are there');
+  steps.forEach((s, k) => {
+    const last = k === steps.length - 1;
+    assert.match(s.svg, /^<svg class="gk-pic gk-rope" viewBox="0 0 200 140"/);
+    assert.ok(wordCount(s.words) <= MAX_WORDS, `step ${k + 1}: ${wordCount(s.words)} words`);
+    assert.equal(count(s.svg, /rk-arrow/g) > 0, !last, 'an arrow for the next move on every picture but the last');
+    assert.ok(!/NaN|undefined/.test(s.svg), 'no broken numbers');
+    assert.equal(count(s.svg, /stroke="#e03131"/g), 2, 'both working ends are red');
+    assert.match(s.svg, /#5fae7e/, 'the green rope');
+    assert.match(s.svg, /stroke="#e4f6ea" stroke-width="3.4"/, 'with dots, not twist marks: the ropes differ in gray too');
+    assert.match(s.svg, /stroke="#b47a22" stroke-width="1.15"/, 'the yellow rope keeps its twist marks');
+  });
+  // one rope moves at a time: green, yellow, green, green
+  const moved = steps.slice(1, 5).map((s, k) => s.to.map((e, i) => e > steps[k].to[i] + 1));
+  assert.deepEqual(moved, [[false, true], [true, false], [false, true], [false, true]]);
+  // in the green rope's first move the arrow goes over the yellow end and dives under the yellow rope
+  assert.ok(count(steps[0].svg, /stroke="#1864c7"/g) >= 3, 'the arrow is drawn in pieces: it dives');
+});
+
+test('the guide "Square knot": on the shelf after the stopper knots, with two ropes on its card', () => {
+  const guide = squareKnotGuide();
+  assert.deepEqual(checkGuide(guide), []);
+  assert.equal(guide.steps.length, 1 + SQUARE.steps.length);
+  assert.equal(guide.steps[0].title, 'What you need');
+  assert.match(guide.steps[0].svg, /two ropes or thick cords/);
+  assert.match(guide.steps[0].svg, /#5fae7e/, 'the card shows the second rope too');
+  for (const s of guide.steps) assert.ok(wordCount(s.words) <= 14, s.words);
+  const ids = guide.steps.flatMap((s) => [...s.svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
+  assert.equal(new Set(ids).size, ids.length, 'no id twice on the printed page');
+  assert.deepEqual(GUIDES.map((g) => g.id), ['pixel-buddy', 'sketch-fox', 'stopper-knots', 'square-knot', 'bowline']);
+  const info = GUIDES.find((g) => g.id === 'square-knot');
+  assert.equal(info.title, 'Square knot');
+  assert.deepEqual(info.make({}).steps.map((s) => s.title), guide.steps.map((s) => s.title));
+  assert.equal(info.badge.pic.length, 5);
+  for (const row of info.badge.pic) { assert.equal(row.length, 5); for (const ch of row) assert.ok(ch === '.' || info.badge.pal[ch], `badge color ${ch}`); }
+  // the stopper knots' card is as it was: one rope
+  assert.match(stopperKnotsGuide().steps[0].svg, /a rope or a thick cord/);
+});
+
+test('an arrow for a move that crosses itself dives under its own path', () => {
+  // the whole loop is one move: the arrow meets itself where the rope will cross
+  const moving = (marks) => ({ ...LOOP, crossings: 1, ropes: [{ ...LOOP.ropes[0], marks }], steps: [{ to: 0.8, title: 'A rope', words: 'Lay it flat.' }, { title: 'A loop', words: 'Make a loop.' }] });
+  const cased = (svg) => count(svg, /stroke="#fffdf6" stroke-width="7.8"/g); // the pieces of arrow drawn on top
+  const [under, over] = ['OU', 'UO'].map((m) => { assert.deepEqual(checkKnot(moving(m)), []); return ropeSteps(moving(m))[0].svg; });
+  assert.equal(count(under, /data-crossing=/g), 0, 'no rope crosses yet: only the arrow does');
+  assert.equal(cased(under), 2, 'the end will go under: the arrow stops at its own path and goes on behind it');
+  assert.equal(cased(over), 2, 'the end will go over: the earlier part of the arrow is the one that is cut');
+  assert.notEqual(under, over);
+  // the overhand's arrows never cross themselves: one piece, two where it dives under the rope, the two pull arrows
+  assert.deepEqual(ropeSteps(OVERHAND).map((s) => cased(s.svg)), [1, 2, 2, 0]);
+});
+
+// ---------- the bowline ----------
+
+// the same picture with one crossing the other way up (both its marks swapped)
+function flipped(knot, n) {
+  const lay = layKnot(knot);
+  const marks = lay.visits[0].map((v) => (v.c.n === n ? (v.mark === 'O' ? 'U' : 'O') : v.mark)).join('');
+  return withRope(knot, () => ({ marks }));
+}
+
+test('the bowline: seven crossings, met as the rabbit story says', () => {
+  for (const snug of [false, true]) {
+    const lay = layKnot(BOWLINE, { snug });
+    assert.deepEqual(lay.errors, []);
+    assert.equal(lay.crossings.length, 7);
+    assert.deepEqual(crossingOrder(lay), [[1, 2, 3, 4, 5, 6, 2, 7, 5, 6, 1, 7, 3, 4]]);
+    // the hole closes over the long part (2U ... 2O); the end comes up the hole (5U 6O), goes
+    // behind the tree (1U) and back down the hole (7O 3O 4U)
+    assert.equal(crossingSequence(lay), '1O 2U 3U 4O 5O 6U 2O 7U 5U 6O 1U 7O 3O 4U +-++--+');
+    assert.equal(crossingSequence(lay), BOWLINE.seq);
+  }
+  assert.deepEqual(checkKnot(BOWLINE), []);
+  assert.throws(() => determinantOf(BOWLINE), /the working end is shut inside the knot/, 'its end finishes inside the loop: no determinant');
+});
+
+test('a wrong bowline is refused: in a mirror, the hole the wrong way up, the rabbit in front of the tree, the end outside', () => {
+  const mirror = withRope(BOWLINE, (r) => ({ pts: r.pts.map(([x, y]) => [x, 140 - y]), snug: r.snug.map(([x, y]) => [x, 140 - y]) }));
+  assert.deepEqual(layKnot(mirror).errors, [], 'nothing wrong with the mirror picture itself');
+  assert.match(checkKnot(mirror).join('\n'), /the crossings run 1O 2U 3U 4O 5O 6U 2O 7U 5U 6O 1U 7O 3O 4U -\+--\+\+-, not .*: this is another knot/);
+  assert.throws(() => ropeSteps(mirror), /bowline: .*another knot/);
+  // the hole made with the long part on top (crossing 2), the end passed in front of the tree
+  // (crossing 1), and any other single crossing the other way up
+  for (const n of [1, 2, 3, 4, 5, 6, 7]) {
+    const wrong = flipped(BOWLINE, n);
+    assert.deepEqual(layKnot(wrong).errors, [], `crossing ${n} flipped is a picture one could draw`);
+    assert.match(checkKnot(wrong).join('\n'), /this is another knot/, `crossing ${n} the other way up`);
+    assert.throws(() => ropeSteps(wrong), /another knot/);
+  }
+  // the end must finish inside the loop: a knot that says otherwise is refused, and so is one whose end is outside
+  assert.match(checkKnot({ ...BOWLINE, inside: false }).join('\n'), /the working end finishes inside the loop, and must finish outside it/);
+  assert.match(checkKnot({ ...OVERHAND, inside: true }).join('\n'), /the working end finishes outside the loop, and must finish inside it/);
+  const coil = { id: 'coil', box: [200, 140], inside: true, ropes: [{ marks: '', pts: [[8, 128], [150, 128], [188, 70], [100, 10], [20, 62], [62, 104], [122, 102], [142, 70], [100, 50]] }], steps: [{ title: 'Coil', words: 'Coil it.' }] };
+  assert.deepEqual(checkKnot(coil), []);
+});
+
+test('the bowline pulled snug is the same knot, and its steps are four moves and the pull', () => {
+  const [loose, tight] = [layKnot(BOWLINE), layKnot(BOWLINE, { snug: true })];
+  assert.equal(crossingSequence(tight), crossingSequence(loose));
+  assert.ok(tight.ropes[0].len < loose.ropes[0].len, 'and it is tighter');
+  const steps = ropeSteps(BOWLINE);
+  assert.equal(steps.length, 5);
+  assert.deepEqual(steps.map((s) => count(s.svg, /data-crossing=/g)), [1, 3, 4, 7, 7], 'the hole; up the hole; behind the tree; down the hole; snug');
+  steps.forEach((s, k) => {
+    const last = k === steps.length - 1;
+    assert.ok(wordCount(s.words) <= MAX_WORDS, `step ${k + 1}: ${wordCount(s.words)} words`);
+    assert.equal(count(s.svg, /rk-arrow/g) > 0, !last, 'an arrow for the next move on every picture but the last');
+    assert.equal(count(s.svg, /class="gk-draw" pathLength="1"/g), last ? 0 : 1);
+    assert.ok(!/NaN|undefined/.test(s.svg), 'no broken numbers');
+  });
+  for (let k = 1; k < steps.length - 1; k += 1) assert.ok(steps[k].to[0] > steps[k - 1].to[0]);
+});
+
+test('the guide "Bowline": on the shelf after the square knot', () => {
+  const guide = bowlineGuide();
+  assert.deepEqual(checkGuide(guide), []);
+  assert.equal(guide.steps.length, 1 + BOWLINE.steps.length);
+  for (const s of guide.steps) assert.ok(wordCount(s.words) <= 14, s.words);
+  const ids = guide.steps.flatMap((s) => [...s.svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
+  assert.equal(new Set(ids).size, ids.length, 'no id twice on the printed page');
+  const info = GUIDES.find((g) => g.id === 'bowline');
+  assert.equal(info.title, 'Bowline');
+  assert.deepEqual(info.make({}).steps.map((s) => s.title), guide.steps.map((s) => s.title));
+  assert.equal(info.badge.pic.length, 5);
+  for (const row of info.badge.pic) { assert.equal(row.length, 5); for (const ch of row) assert.ok(ch === '.' || info.badge.pal[ch], `badge color ${ch}`); }
 });

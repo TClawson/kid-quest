@@ -21,7 +21,7 @@
 import { ui, kidById, render, save, toast, today } from './ctx.js';
 import { pixelBuddyGuide, blankGridSvg, sketchGuide } from './guidekit.js';
 import { SKETCH_FOX } from './sketchfox.js';
-import { stopperKnotsGuide } from './knots.js';
+import { stopperKnotsGuide, squareKnotGuide, bowlineGuide } from './knots.js';
 import { sounds, confetti } from './fx.js';
 
 // its own, so the printed pages and the parent's card can be made (and tested) without the app
@@ -65,6 +65,22 @@ export const GUIDES = [
     make: stopperKnotsGuide,
     // a rope tied in an 8, its end whipped red, on dark red felt
     badge: { cloth: '#8a3340', pic: ['YYYY.', '.Y.Y.', '.YYY.', '.Y.Y.', '.YYYR'], pal: { Y: '#f2c56b', R: '#ff6b6b' } },
+  },
+  {
+    id: 'square-knot', title: 'Square knot', icon: '🪢',
+    blurb: 'Join two ropes with a flat knot: right over left, then left over right.',
+    need: 'Two ropes or thick cords, best in two colors',
+    make: squareKnotGuide,
+    // a yellow hook and a green hook caught in each other, on purple felt
+    badge: { cloth: '#5b3f8a', pic: ['YYYY.', '...Y.', 'YGYGG', '.G...', '.GGGG'], pal: { Y: '#f2c56b', G: '#93d3a2' } },
+  },
+  {
+    id: 'bowline', title: 'Bowline', icon: '🪢',
+    blurb: 'Tie a loop that will not slip: the rabbit, the hole and the tree.',
+    need: 'A piece of rope or thick cord, about as long as both your arms',
+    make: bowlineGuide,
+    // the long part, a loop, and the red end inside the loop, on green felt
+    badge: { cloth: '#2f6b4f', pic: ['Y....', '.YYY.', '.YR.Y', '.Y..Y', '..YY.'], pal: { Y: '#f2c56b', R: '#ff6b6b' } },
   },
 ];
 export const guideInfo = (id) => GUIDES.find((g) => g.id === id) || null;

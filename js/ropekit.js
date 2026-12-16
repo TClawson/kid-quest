@@ -3,24 +3,28 @@
 //
 // A knot (js/knots.js holds the ones there are) is written like this:
 //   { id, name, box: [w, h],            the picture's size; x right, y down
-//     crossings: 3, det: 3,             what the checks must find (det: one-rope knots only)
+//     crossings: 3, det: 3,             what the checks must find (det: one-rope knots only;
+//     link: 0, seq: '1U 2O ...',        link: how two ropes wind around each other, see linkSum;
+//     inside: true,                     seq: the whole crossing sequence, see crossingSequence;
+//                                       inside: the working end finishes shut inside a loop)
 //     ropes: [{ pts: [[x, y], ...],     the centreline: a smooth curve through these points, from
 //               snug: [[x, y], ...],    the standing end to the working end; snug: the same knot
 //               marks: 'OUOUOU',        pulled tight. marks: O (over) or U (under) for each
-//               color }],               crossing, in the order this rope meets them
+//               color, look, ink }],    crossing, in the order this rope meets them. look: 'dots'
+//                                       is a braided cord (dots, not twist marks, in the color ink)
 //     objects: [{ kind: 'post', at, r }, { kind: 'ring', at, r, front: [deg, deg] }],
 //     steps: [{ to: 7.5, title, words }, ..., { title, words }, { snug: true, title, words }] }
 // A step's `to` is where the working end has got to, counted in control points (7.5 = halfway
 // from point 7 to point 8); with two ropes it is a list, one number per rope (0: not laid yet).
 // No `to` means the whole rope; snug: true is the tight picture. A step's picture shows the rope
 // laid so far, the part laid in this step drawing itself in the viewer, and a bold arrow for the
-// next move (it dives under the rope where the next move goes under); before the snug picture
-// the arrows say "pull".
+// next move (it dives under the rope where the next move goes under, and under itself where the
+// move crosses itself); before the snug picture the arrows say "pull".
 //
 // layKnot finds the crossings (the sampled curves intersected with themselves and each other),
 // orders them along each rope and matches them with the marks. checkKnot lists what is wrong:
 // grazes, crossings too close to draw, marks that disagree, a snug picture that is another knot,
-// a step that ends on a crossing, a wrong crossing count or knot determinant. ropeSteps refuses
+// a step that ends on a crossing, a wrong crossing count, knot determinant, sequence or link sum. ropeSteps refuses
 // to draw a knot that fails. Checks only a person can do: tie it from the printed page.
 
 import { MAX_WORDS, wordCount } from './guidekit.js';
@@ -121,7 +125,7 @@ export function layKnot(knot, { snug = false } = {}) {
     const pts = (snug && r.snug) || r.pts || [];
     if (pts.length < 2) { errors.push(`rope ${i + 1} needs at least two points`); return { p: [{ x: 0, y: 0, s: 0 }, { x: 1, y: 0, s: 1 }], len: 1, marks: '', color: BODY[i % 2] }; }
     const p = sample(pts);
-    return { p, len: p[p.length - 1].s, marks: String(r.marks || '').replace(/[\s,]/g, '').toUpperCase(), color: r.color || BODY[i % 2] };
+    return { p, len: p[p.length - 1].s, marks: String(r.marks || '').replace(/[\s,]/g, '').toUpperCase(), color: r.color || BODY[i % 2], look: r.look || 'twist', ink: r.ink || TWIST };
   });
 
   // every place two pieces of the sampled curves cross
@@ -235,6 +239,26 @@ export function crossingSequence(lay) {
   return `${lay.visits.map((list) => list.map((v) => `${v.c.n}${v.mark || '?'}`).join(' ')).join(' | ')} ${lay.crossings.map(hand).join('')}`.trim();
 }
 
+/**
+ * How two ropes wind around each other: every rope runs from its standing end to its working
+ * end, each crossing between two different ropes counts +1 or -1 by its handedness, and the sum
+ * is the answer. Half a knot tied with two ends (an end over the other, under, and up) is three
+ * such crossings of one hand: +3 or -3. A square knot is one half knot of each hand: 0. A granny
+ * is the same half knot twice: +6 or -6. (With each rope's own ends joined far away this is twice
+ * the linking number, so no way of laying the same knot changes it.) What it cannot tell: a
+ * thief knot (a square knot with one rope's ends swapped) is 0 too, and so are two ropes that
+ * only lie on each other; the crossing count and the sequence (`seq`) are there for those.
+ */
+export function linkSum(lay) {
+  let sum = 0;
+  for (const c of lay.crossings) {
+    if (c.v[0].rope === c.v[1].rope) continue;
+    if (c.over == null) throw new Error(`crossing ${c.n} has no over and under`);
+    sum += c.over === 0 ? c.turn : -c.turn;
+  }
+  return sum;
+}
+
 // ---------- the knot determinant ----------
 
 /** The determinant of a square matrix of BigInts, exactly (Bareiss: every division is whole). */
@@ -338,6 +362,22 @@ export function checkKnot(knot) {
     if (crossingSequence(snug) !== crossingSequence(loose)) bad.push(`snug: the tight picture is not the loose knot: its crossings run ${crossingSequence(snug)}, the loose ones ${crossingSequence(loose)}`);
   }
   if (knot.steps.some((s) => s.snug) && !hasSnug) bad.push('a snug step needs snug points');
+  // the sequence written down by hand from the real knot, and how two ropes wind around each other
+  if (knot.seq != null && crossingSequence(loose) !== knot.seq) bad.push(`the crossings run ${crossingSequence(loose)}, not ${knot.seq}: this is another knot`);
+  // a loop knot whose end must finish inside its loop (a bowline's does: outside is another knot)
+  if (knot.inside != null && !loose.errors.length) {
+    for (const snug of hasSnug ? [false, true] : [false]) {
+      const lay = layKnot(knot, { snug });
+      const out = endIsOutside(lay, lay.ropes.length - 1, true);
+      if (out === Boolean(knot.inside)) bad.push(`${snug ? 'snug: ' : ''}the working end finishes ${out ? 'outside' : 'inside'} the loop, and must finish ${out ? 'inside' : 'outside'} it`);
+    }
+  }
+  if (knot.link != null && !bad.length) {
+    for (const snug of hasSnug ? [false, true] : [false]) {
+      const n = linkSum(layKnot(knot, { snug }));
+      if (n !== knot.link) bad.push(`${snug ? 'snug: ' : ''}the ropes wind around each other ${n > 0 ? '+' : ''}${n}, not ${knot.link}: one half is tied the wrong way round${Math.abs(n) === 6 && knot.link === 0 ? ' (a granny knot)' : ''}`);
+    }
+  }
   if (knot.det != null && !bad.length) {
     for (const snug of hasSnug ? [false, true] : [false]) {
       try {
@@ -375,13 +415,18 @@ function pathOf(pts) {
 /** The slanted twist marks of a rope between two lengths (always at the same places along it). */
 function twist(r, s0, s1) {
   let d = '';
+  if (r.look === 'dots') {
+    // a braided cord: a row of pale dots down its middle (it reads apart from the twisted rope in gray too)
+    for (let k = Math.ceil(s0 / PITCH); k * PITCH <= s1; k += 1) { const a = at(r, k * PITCH); d += `M${f1(a.x)} ${f1(a.y)}h0`; }
+    return d ? `<path d="${d}" fill="none" stroke="${r.ink}" stroke-width="3.4" stroke-linecap="round"/>` : '';
+  }
   const h = ROPE.w / 2 - 0.9;
   for (let k = Math.ceil(s0 / PITCH); k * PITCH <= s1; k += 1) {
     const a = at(r, k * PITCH - 2.4);
     const b = at(r, k * PITCH + 2.4);
     d += `M${f1(a.x - a.dy * h)} ${f1(a.y + a.dx * h)}L${f1(b.x + b.dy * h)} ${f1(b.y - b.dx * h)}`;
   }
-  return d ? `<path d="${d}" fill="none" stroke="${TWIST}" stroke-width="1.15" stroke-linecap="round"/>` : '';
+  return d ? `<path d="${d}" fill="none" stroke="${r.ink}" stroke-width="1.15" stroke-linecap="round"/>` : '';
 }
 
 /**
@@ -430,16 +475,23 @@ function moveArrow(lay, i, from, to, laid) {
   const s0 = from > 0 ? from + W_OUT / 2 + 3.5 : 0;
   const s1 = to - HEAD + 1;
   if (s1 - s0 < 6) return { under: '', over: '' };
-  const dives = lay.visits[i].filter((v) => v.s > from && v.s < to && v.mark === 'U' && v.c.v[1 - v.k].s <= laid[v.c.v[1 - v.k].rope])
-    .map((v) => { const w = W_OUT / 2 / Math.max(v.c.sin, 0.3) + 1.2; return [v.s - w, v.s + w]; });
-  let over = '';
-  let s = s0;
-  for (const [a, b] of [...dives, [s1, s1]]) {
-    if (a - s > 0.5) over += arrowLine(stretch(r, s, Math.min(a, s1)), true);
-    s = Math.max(s, b);
-  }
+  // it dives under a strand already laid, and under its own path where the move crosses itself
+  // (there the arrow is cut in the layer under the rope too: nothing else would hide it)
+  const other = (v) => v.c.v[1 - v.k];
+  const own = (v) => other(v).rope === i && other(v).s > from && other(v).s < to;
+  const dives = lay.visits[i].filter((v) => v.s > from && v.s < to && v.mark === 'U' && (other(v).s <= laid[other(v).rope] || own(v)))
+    .map((v) => { const w = (own(v) ? AW / 2 + 3.4 : W_OUT / 2) / Math.max(v.c.sin, 0.3) + 1.2; return [v.s - w, v.s + w, own(v)]; });
+  const pieces = (cuts, cased) => {
+    let out = '';
+    let s = s0;
+    for (const [a, b] of [...cuts, [s1, s1]]) {
+      if (a - s > 0.5) out += arrowLine(stretch(r, s, Math.min(a, s1)), cased);
+      s = Math.max(s, b);
+    }
+    return out;
+  };
   const tip = at(r, to);
-  return { under: arrowLine(stretch(r, s0, s1), false), over: over + arrowHead(tip.x, tip.y, tip.dx, tip.dy) };
+  return { under: pieces(dives.filter((d) => d[2]), false), over: pieces(dives, true) + arrowHead(tip.x, tip.y, tip.dx, tip.dy) };
 }
 
 /** "Pull": a short arrow beside each end of each rope, pointing out along it. */
@@ -579,21 +631,24 @@ export function ropeSteps(knot) {
   });
 }
 
-/** The "What you need" card of a rope guide: a short piece of rope with its red working end. */
-function ropeNeedSvg(note) {
-  const knot = { id: 'need', box: [200, 140], ropes: [{ pts: [[22, 84], [58, 48], [100, 78], [142, 44], [178, 66]], marks: '' }], steps: [] };
+/** The "What you need" card of a rope guide: a short piece of rope with its red working end (second: a second rope's color, look and ink). */
+function ropeNeedSvg(note, label = 'a rope or a thick cord', second = null) {
+  const ropes = second
+    ? [{ pts: [[22, 46], [64, 24], [112, 46], [178, 30]], marks: '' }, { pts: [[178, 76], [136, 96], [88, 74], [22, 90]], marks: '', color: second.color, look: second.look, ink: second.ink }]
+    : [{ pts: [[22, 84], [58, 48], [100, 78], [142, 44], [178, 66]], marks: '' }];
+  const knot = { id: 'need', box: [200, 140], ropes, steps: [] };
   const lay = layKnot(knot);
   const text = (y, t, size) => `<text x="100" y="${y}" font-size="${size}" font-family="sans-serif" font-weight="700" text-anchor="middle" fill="${INK}">${esc(t)}</text>`;
-  return picture(knot, lay, { to: [lay.ropes[0].len], id: 'need', label: 'A piece of rope', extra: text(112, 'a rope or a thick cord', 10.5) + text(126, note, 8.5) });
+  return picture(knot, lay, { to: lay.ropes.map((r) => r.len), id: 'need', label: second ? 'Two pieces of rope' : 'A piece of rope', extra: text(second ? 118 : 112, label, 10.5) + text(second ? 131 : 126, note, 8.5) });
 }
 
 /**
  * A guide (the shape guidekit.js gives) from knots: its "What you need" card, then every knot's
  * steps, one after the other.
  */
-export function ropeGuide({ id, title, icon = '🪢', knots, need = 'A piece of rope or thick cord, about as long as your arm.', note = 'about as long as your arm' }) {
+export function ropeGuide({ id, title, icon = '🪢', knots, need = 'A piece of rope or thick cord, about as long as your arm.', note = 'about as long as your arm', label, second }) {
   return {
     id, title, icon, name: 'knot',
-    steps: [{ title: 'What you need', words: need, svg: ropeNeedSvg(note) }, ...knots.flatMap((k) => ropeSteps(k).map(({ title: t, words, svg }) => ({ title: t, words, svg, knot: k.id })))],
+    steps: [{ title: 'What you need', words: need, svg: ropeNeedSvg(note, label, second) }, ...knots.flatMap((k) => ropeSteps(k).map(({ title: t, words, svg }) => ({ title: t, words, svg, knot: k.id })))],
   };
 }

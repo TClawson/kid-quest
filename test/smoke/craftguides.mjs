@@ -121,10 +121,12 @@ await until(page, () => Boolean(document.querySelector('.craft-house')), null, '
 await page.clock.runFor(600);
 await tap(page, '.c-station[data-spot="guides"]');
 await until(page, () => Boolean(document.querySelector('.guide-shelf')), null, 'the guide shelf opens');
-assert.equal(await page.locator('.guide-card').count(), 3, 'the three real guides, no placeholders');
+assert.equal(await page.locator('.guide-card').count(), 5, 'the five real guides, no placeholders');
 assert.match(await page.locator('.guide-card[data-id="pixel-buddy"] b').first().textContent(), /Pixel buddy on graph paper/);
 assert.match(await page.locator('.guide-card[data-id="sketch-fox"] b').first().textContent(), /Sketch a fox from shapes/);
 assert.match(await page.locator('.guide-card[data-id="stopper-knots"] b').first().textContent(), /Overhand and figure-eight/);
+assert.match(await page.locator('.guide-card[data-id="square-knot"] b').first().textContent(), /Square knot/);
+assert.match(await page.locator('.guide-card[data-id="bowline"] b').first().textContent(), /Bowline/);
 assert.equal(await page.locator('.guide-mark').count(), 0, 'not done yet');
 assert.equal(await page.evaluate(() => window.__wake.held), 0, 'the shelf alone does not hold the screen');
 
@@ -292,6 +294,74 @@ await page.waitForSelector('.gp-print:not([hidden]) .gp-page');
 assert.equal(await page.locator('.gp-page').count(), 1, 'the knots guide is one page');
 assert.equal(await page.locator('.gp-steps .gp-panel').count(), knots.steps.length, 'a panel per knots step');
 await printsUpright(page, 1, 'the knots guide', `${out}/print-stopper-knots.pdf`);
+await page.click('.gp-bar [data-action="guide-print-close"]');
+await page.waitForSelector('.gp-print[hidden]', { state: 'attached' });
+await page.click('[data-action="guide-close"]');
+await page.waitForSelector('.guide-shelf');
+
+// ---- the square knot: two ropes (the second green, with dots), two red ends, crossings as they come ----
+const square = GUIDES.find((g) => g.id === 'square-knot').make({ buddy });
+const squareAt = [0, 0, 2, 2, 4, 6, 6]; // the need card, then the six pictures
+await page.click('.guide-card[data-id="square-knot"] .guide-go');
+await page.waitForSelector('.guide-step.need');
+assert.match(await page.locator('.gd-words p').textContent(), /Two ropes/);
+for (let i = 1; i < square.steps.length; i += 1) {
+  await page.click('.gd-next');
+  await page.waitForFunction((n) => Number(document.querySelector('.guide-step')?.dataset.step) === n, i);
+  assert.equal((await page.locator('.gd-words p').textContent()).trim(), square.steps[i].words, `square knot step ${i} says its words`);
+  const pic = await page.evaluate(() => ({
+    crossings: document.querySelectorAll('.gd-pic [data-crossing]').length,
+    drawing: document.querySelectorAll('.gd-pic mask .gk-draw').length,
+    arrows: document.querySelectorAll('.gd-pic .rk-arrow').length,
+    green: document.querySelectorAll('.gd-pic [stroke="#5fae7e"]').length,
+  }));
+  assert.equal(pic.crossings, squareAt[i], `square knot step ${i}: the crossings laid so far`);
+  const snug = i === 6;
+  assert.equal(pic.drawing, snug ? 0 : i === 1 ? 2 : 1, `square knot step ${i}: one rope moves (both are new in the first picture)`);
+  assert.equal(pic.arrows > 0, !snug, `square knot step ${i}: an arrow for the next move, none on the snug picture`);
+  assert.ok(pic.green > 0, `square knot step ${i}: the green rope is there`);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await shot(page, `9-square-step-${i}`);
+  await page.emulateMedia({ reducedMotion: null });
+}
+assert.equal(await page.locator('.gd-did').count(), 1, '"I did it" at the end of the square knot');
+await page.click('.gd-head .gd-print');
+await page.waitForSelector('.gp-print:not([hidden]) .gp-page');
+assert.equal(await page.locator('.gp-page').count(), 1, 'the square knot is one page');
+assert.equal(await page.locator('.gp-steps .gp-panel').count(), square.steps.length, 'a panel per square knot step');
+await printsUpright(page, 1, 'the square knot', `${out}/print-square-knot.pdf`);
+await page.click('.gp-bar [data-action="guide-print-close"]');
+await page.waitForSelector('.gp-print[hidden]', { state: 'attached' });
+await page.click('[data-action="guide-close"]');
+await page.waitForSelector('.guide-shelf');
+
+// ---- the bowline: one rope, the hole, the rabbit up, around the tree and back down ----
+const bowline = GUIDES.find((g) => g.id === 'bowline').make({ buddy });
+const bowlineAt = [0, 1, 3, 4, 7, 7]; // the need card, then the five pictures
+await page.click('.guide-card[data-id="bowline"] .guide-go');
+await page.waitForSelector('.guide-step.need');
+for (let i = 1; i < bowline.steps.length; i += 1) {
+  await page.click('.gd-next');
+  await page.waitForFunction((n) => Number(document.querySelector('.guide-step')?.dataset.step) === n, i);
+  assert.equal((await page.locator('.gd-words p').textContent()).trim(), bowline.steps[i].words, `bowline step ${i} says its words`);
+  const pic = await page.evaluate(() => ({
+    crossings: document.querySelectorAll('.gd-pic [data-crossing]').length,
+    drawing: document.querySelectorAll('.gd-pic mask .gk-draw').length,
+    arrows: document.querySelectorAll('.gd-pic .rk-arrow').length,
+  }));
+  assert.equal(pic.crossings, bowlineAt[i], `bowline step ${i}: the crossings laid so far`);
+  const snug = i === 5;
+  assert.equal(pic.drawing, snug ? 0 : 1, `bowline step ${i}: the rope laid in this step draws itself`);
+  assert.equal(pic.arrows > 0, !snug, `bowline step ${i}: an arrow for the next move, none on the snug picture`);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await shot(page, `10-bowline-step-${i}`);
+  await page.emulateMedia({ reducedMotion: null });
+}
+assert.equal(await page.locator('.gd-did').count(), 1, '"I did it" at the end of the bowline');
+await page.click('.gd-head .gd-print');
+await page.waitForSelector('.gp-print:not([hidden]) .gp-page');
+assert.equal(await page.locator('.gp-steps .gp-panel').count(), bowline.steps.length, 'a panel per bowline step');
+await printsUpright(page, 1, 'the bowline', `${out}/print-bowline.pdf`);
 await page.click('.gp-bar [data-action="guide-print-close"]');
 await page.waitForSelector('.gp-print[hidden]', { state: 'attached' });
 await page.click('[data-action="guide-close"]');
