@@ -302,6 +302,11 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
 .pv-tray-slot:empty { display: none; }
 .pv-tray { display: flex; align-items: center; gap: 10px; padding: 6px 14px; border: 3px solid var(--px-ink); border-radius: 22px; background: linear-gradient(#f3e2c0, #dcc08e); font: 700 1.1rem/1 var(--px-font); color: #4a3d5c; cursor: grab; touch-action: none; box-shadow: 0 3px 0 rgba(27, 20, 48, 0.3); }
 .pv-tray canvas { display: block; image-rendering: pixelated; pointer-events: none; }
+.pv-tricks { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.pv-trick { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-width: 96px; min-height: 84px; padding: 6px 10px; border: 3px solid var(--px-ink); border-radius: 16px; background: linear-gradient(#f3e2c0, #dcc08e); font: 700 1rem/1.1 var(--px-font); color: #4a3d5c; cursor: pointer; box-shadow: 0 3px 0 rgba(27, 20, 48, 0.3); }
+.pv-trick canvas { display: block; image-rendering: pixelated; pointer-events: none; }
+.pv-trick:disabled { opacity: 0.55; cursor: default; }
+.pv-tricks.turn .pv-trick:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(27, 20, 48, 0.3); }
 .pv-ghost { position: fixed; z-index: 50; pointer-events: none; image-rendering: pixelated; }
 .pv-finds-t, .pv-set-t { margin: 0; font: 700 1.05rem/1.2 var(--px-font); color: #4a3d5c; }
 .pv-finds { display: grid; grid-template-columns: repeat(10, auto); gap: 4px; }

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import {
   WISHES_PER_DAY, WISH_KINDS, HEARTS_FOR_GIFT, wishesToday, startWishes, openWish, grantWish, friendship,
   DECOR, DECOR_COLORS, SPOTS, freeSpots, giftFor, openGift, PAT_ROLES, patSpot, TRICKS, trickLength, trickSequence,
-  HIDES, hideRound, FINDS, FIND_SPOTS, findToday, takeFind, VISIT_CHANCE, MAX_VISIT_CHANCE, visitorToday, meetVisitor,
+  HIDES, hidesFor, hideRound, FINDS, FIND_SPOTS, findToday, takeFind, VISIT_CHANCE, MAX_VISIT_CHANCE, visitorToday, meetVisitor,
   movedIn, rewardsOpen,
 } from '../js/preservelife.js';
 import { PAGES } from '../js/craftpages.js';
@@ -341,15 +341,20 @@ test('hide and seek: three different hiding spots in a seeded order', () => {
   assert.ok(Object.values(H.signs).some((s) => Math.abs(s.x - at.sign.x) <= 4), 'at a sign');
   assert.ok(Math.abs(at.thicket.x - H.homes.find((h) => h.id === 'oak-thicket').x) < 30, 'at the thicket');
   assert.ok(at.bank.x < 180 && at.bank.y < 149, 'behind the den\'s bank');
-  const orders = new Set();
-  for (const d of days(60)) {
-    const r = hideRound('kid_ava', 'oak-fox', d);
-    assert.equal(r.length, 3);
-    assert.equal(new Set(r.map((h) => h.id)).size, 3);
-    assert.deepEqual(r, hideRound('kid_ava', 'oak-fox', d));
-    orders.add(r.map((h) => h.id).join());
+  for (const size of ['s', 'm', 'l']) {
+    assert.ok(hidesFor(size).length >= 3, `three places or more hide size ${size}`);
+    const orders = new Set();
+    for (const d of days(60)) {
+      const r = hideRound('kid_ava', 'oak-fox', d, size);
+      assert.equal(r.length, 3);
+      assert.equal(new Set(r.map((h) => h.id)).size, 3);
+      assert.ok(r.every((h) => h.sizes.includes(size)), 'only places that hide its size');
+      assert.deepEqual(r, hideRound('kid_ava', 'oak-fox', d, size));
+      orders.add(r.map((h) => h.id).join());
+    }
+    assert.ok(orders.size > 12, `${size}: ${orders.size} orders`);
   }
-  assert.ok(orders.size > 20);
+  assert.deepEqual(hideRound('kid_ava', 'oak-fox', DAY), hideRound('kid_ava', 'oak-fox', DAY, 'm'), 'an animal of no size counts as medium');
 });
 
 // ---------- the daily find ----------
@@ -423,7 +428,7 @@ test('a visitor comes on about two days in five, a missing animal peeking from a
     if (!v) continue;
     n += 1;
     assert.ok(['made-up-mole', 'made-up-wren'].includes(v.id), 'only missing animals');
-    assert.ok(HIDES.includes(v.hide));
+    assert.ok(HIDES.includes(v.hide) && v.hide.sizes.includes(SET.find((p) => p.id === v.id).size || 'm'), 'a place that hides it');
     assert.equal(v.met, false);
     assert.deepEqual(v, visitorToday(kid, d, SET), 'stable all day');
     seen[v.id] = (seen[v.id] || 0) + 1;

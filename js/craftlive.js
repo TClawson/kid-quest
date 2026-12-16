@@ -12,7 +12,8 @@
 // around, ear twitches and a swaying tail, and on top of those picks things to do, different
 // for an animal that walks, hops or perches: walk, trot, sniff, tilt its head, bow to play,
 // shake, pounce, chase its tail, sit; hop, leap, catch a fly, croak; swivel and bob its head,
-// stretch a wing, flap up, ruffle, wink. Any of them sleeps at night and answers a poke.
+// stretch a wing, flap up, ruffle, wink. Any of them sleeps at night, answers a poke and, asked,
+// shakes its head no.
 // Pure functions on typed arrays, no DOM; the same seed gives the same life.
 import { makePuppet, shrinkLook, PAD } from './craftrig.js';
 import { partMasks, INK, SPRITE } from './craftpage.js';
@@ -452,6 +453,11 @@ export const ACTS = {
   wake: {
     for: 'none', N: 14, key: 5, still: true, quiet: true,
     run(b, p, n, N) { const e = env(n, N, 3, 4); p.root.sy = 1 + 0.06 * e; p.root.sx = 1 - 0.03 * e; p.head.rot = -14 * e; p.eyes = n < 4 ? 'shut' : n < 9 ? 'half' : 'open'; p.tail -= 14 * e; p.ears = [-10 * e, -10 * e]; p.wing.rot = 16 * e; },
+  },
+  // a quick no: the head shaken side to side (a wrong guess in a "copy me" trick)
+  no: {
+    for: 'none', N: 10, key: 3, still: true,
+    run(b, p, n, N) { const e = env(n, N, 1, 2); const s = n % 4 < 2 ? 1 : -1; p.head.rot = 16 * s * e; p.head.dx += s * e; p.ears = [-12 * e, -12 * e]; },
   },
   // poked: two happy hops with hearts, or a startled jump
   happy: {

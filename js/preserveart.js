@@ -430,29 +430,44 @@ function front(px, P) {
 
 const kept = new Map();
 
+/** The scenery an animal can hide behind, as hollowPixels' owner names it. */
+export const SCENERY = { oak: 1, bank: 2, thicket: 3, stump: 4, sign: 5, reeds: 6 };
+
 /**
- * Oak Hollow's pixels, without a canvas: { back, front }, each HOLLOW.W x HOLLOW.H RGBA bytes
- * (Uint8ClampedArray). back is the scene; front is clear except what stands in front of the
- * animals. Kept per night value: shared, don't change them.
+ * Oak Hollow's pixels, without a canvas: { back, front, owner }. back and front are HOLLOW.W x
+ * HOLLOW.H RGBA bytes (Uint8ClampedArray): back is the scene; front is clear except what stands
+ * in front of the animals. owner is one byte a pixel: the SCENERY painted last over that pixel
+ * (the old oak's trunk and crown, the den's bank with its roots and ferns, the thicket's bushes,
+ * the stump, the sign posts, the grass and reeds in front), 0 for the rest. Kept per night value:
+ * shared, don't change them.
  */
 export function hollowPixels(night = false) {
   const key = night ? 'night' : 'day';
   if (kept.has(key)) return kept.get(key);
   const P = night ? NIGHT : DAY;
-  const img = pixelBuffer(W, H); const fr = pixelBuffer(W, H); const { px } = img;
+  const img = pixelBuffer(W, H); const fr = pixelBuffer(W, H);
+  const owner = new Uint8Array(W * H); let who = 0;
+  const owns = (put) => (x, y, c, w = 1, h = 1) => {   // put, noting who painted each solid pixel last (a soft shadow does not count)
+    put(x, y, c, w, h);
+    if (!c || (/^rgba/.test(c) && Number(c.slice(c.lastIndexOf(',') + 1, -1)) < 0.5)) return;
+    x = Math.round(x); y = Math.round(y);
+    for (let yy = Math.max(0, y); yy < Math.min(H, y + Math.round(h)); yy += 1) for (let xx = Math.max(0, x); xx < Math.min(W, x + Math.round(w)); xx += 1) owner[yy * W + xx] = who;
+  };
+  const px = owns(img.px);
+  const as = (id, paint) => { who = SCENERY[id] || 0; paint(); who = 0; };
   sky(px, P, night);
   treeLine(px, P);
   meadow(px, P);
   oakPlot(px, P);
-  bank(px, P);
-  thicket(px, P);
-  stump(px, P);
+  as('bank', () => bank(px, P));
+  as('thicket', () => thicket(px, P));
+  as('stump', () => stump(px, P));
   pond(px, P, night);
   if (night) for (const [x, y] of [[286, 128], [330, 122], [352, 136], [214, 140], [158, 120], [400, 146]]) { px(x, y, '#e8f4a0'); px(x + 1, y, 'rgba(232,244,160,0.35)'); px(x - 1, y, 'rgba(232,244,160,0.35)'); }
-  oldOak(px, P);
-  Object.entries(HOLLOW.signs).forEach(([id, s]) => sign(px, P, s.x, s.y, SIGN_ICON[id]));
-  front(fr.px, P);
-  const out = { back: img.data, front: fr.data };
+  as('oak', () => oldOak(px, P));
+  as('sign', () => Object.entries(HOLLOW.signs).forEach(([id, s]) => sign(px, P, s.x, s.y, SIGN_ICON[id])));
+  as('reeds', () => front(owns(fr.px), P));
+  const out = { back: img.data, front: fr.data, owner };
   kept.set(key, out);
   return out;
 }

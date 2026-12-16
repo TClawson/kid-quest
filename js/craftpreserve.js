@@ -33,10 +33,24 @@
 // today's chores are done) and a gift's bundle at its animal's feet. Pat: rubbing today's spot
 // (the animal's parts under the finger, from a puppet whose colors are its parts); snack: a toss
 // from the tray under the panel (a flick, or a tap aimed at the animal), which it jumps to catch. A
-// decoration gift's free spots glow until one is tapped. Under the panel a card holds the tray,
-// "Finds: n of 20" with every find as a silhouette (found ones in color) and the eight decorations.
-// Each change is written through the rules and saved (ctx.js save); a visit shows only the
-// sibling's heart row and decorations, and saves nothing.
+// decoration gift's free spots glow until one is tapped. Hide and seek: the animal dashes behind
+// today's three hiding places one after another (preserveplay.js hidePlace: only a bit of it shows,
+// the scenery's own painted pixels drawn over the rest, now and then it peeks out a little more);
+// a tap on it pops it out, a tap elsewhere asks "Where did it go?", the third find grants the wish.
+// "Copy me": the animal shows its trick, a number over each act, then three picture buttons under
+// the panel; a wrong tap makes it shake its head and show it again. Under the panel a card holds
+// the tray or the trick buttons, "Finds: n of 20" with every find as a silhouette (found ones in
+// color) and the eight decorations. Each change is written through the rules and saved (ctx.js
+// save); a visit shows only the sibling's heart row and decorations, and saves nothing.
+//
+// Moving in (preservehome.js): an animal whose home is colored here sleeps at bedtime in its
+// doorway, drawn between the home's back and front, and by day about once a minute (seeded) it
+// goes and peeks out of the doorway for a few seconds; a tap on the home sends it there (or pops
+// it out when it is in). One whose home is a ghost camps beside the ghost the same way, the home's
+// outline in a thought bubble. A wild visitor (preservelife.js visitorToday; none while every
+// page is on the rack) is a paper-white puppet of its page peeking from behind scenery; once
+// today's chores are done a tap meets it (its page is found) and it wanders the rest of the day.
+// Visits show moving in and sleeping, with no wishes and no visitor.
 //
 // The panel is one canvas at HOLLOW's size, grown by a CSS transform to a whole number of device
 // pixels a panel pixel (3 CSS px on a tablet, 2 on a phone, rounded to the device), never
@@ -48,7 +62,7 @@ import { PAGES, pageFor } from './craftpages.js';
 import { partMasks, PAPER } from './craftpage.js';
 import { CRAFT_LOOK, HOME_LONG, LIVE_LONG } from './craftrules.js';
 import { homeFrames } from './craftrig.js';
-import { drawLive, fxPixels, LiveBrain } from './craftlive.js';
+import { drawLive, fxPixels, LiveBrain, ACTS, RATE } from './craftlive.js';
 import { loadArt, heldArt } from './craftstore.js';
 import { isAlive, lookFor, extrasOf, sinceLine } from './craftalive.js';
 import { livePuppet, playStrip, pixelCanvas, signRgba } from './craftshow.js';
@@ -59,9 +73,10 @@ import { HOLLOW, paintHollow, groundShadow, nightTint, NIGHT_BLUE } from './pres
 import { stripOf, hintOf, tileLine, tilePicture, opaqueBox } from './preservestrip.js';
 import { visitorOf, butterflyAt, paintButterfly, paintFireflies, AWAY } from './preservevisitor.js';
 import { visit, endVisit, startVisit, hostOf, visitRow, visitLine } from './preservevisit.js';
-import { startWishes, openWish, grantWish, patSpot, findToday, takeFind, FINDS, DECOR, SPOTS, decorById, freeSpots, openGift, rewardsOpen, HEARTS_FOR_GIFT } from './preservelife.js';
-import { paintDecor, decorBox, paintDecorSilhouette, VARIANTS, paintFind, paintFindSilhouette, findSize, paintWish, paintWishIcon, paintHearts, paintHeart, paintHeartPop, HEART, paintGift } from './preservedecor.js';
-import { partLook, partAt, rubStart, rubMove, STROKES, GRAVITY, arcAt, aimAt, flickSpeed, NEAR, CATCH, within, bonks, bounceOff, shrinkSprite } from './preserveplay.js';
+import { startWishes, openWish, grantWish, patSpot, findToday, takeFind, FINDS, DECOR, SPOTS, decorById, freeSpots, openGift, rewardsOpen, HEARTS_FOR_GIFT, hideRound, trickSequence, trickLength, TRICKS, friendship, visitorToday, meetVisitor } from './preservelife.js';
+import { paintDecor, decorBox, paintDecorSilhouette, VARIANTS, paintFind, paintFindSilhouette, findSize, paintWish, paintWishIcon, paintHearts, paintHeart, paintHeartPop, HEART, paintGift, paintHomeBubble, paintNumber } from './preservedecor.js';
+import { partLook, partAt, rubStart, rubMove, STROKES, GRAVITY, arcAt, aimAt, flickSpeed, NEAR, CATCH, within, bonks, bounceOff, shrinkSprite, hidePlace, hideOut, hideFrame, PEEK_MORE, copyTap } from './preserveplay.js';
+import { doorFrame, doorPlace, homeOutline, paperLook } from './preservehome.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -179,7 +194,7 @@ function homeOf(kid, h) {
     if (row) {
       const t = pageFor(h.id, row.doc.n); const f = homeFrames(lookFor(row.doc, t), t, HOME_LONG);
       const layers = [f.back, f.front].filter(Boolean);
-      art = { cv: f.back && frameCanvas(f.back), front: f.front && frameCanvas(f.front), box: opaqueBox(layers) };
+      art = { cv: f.back && frameCanvas(f.back), front: f.front && frameCanvas(f.front), box: opaqueBox(layers), door: f.door };
     } else art = ghostOf(pageFor(h.id));
   } catch { art = null; }
   homeArt.set(key, art);
@@ -199,7 +214,7 @@ function ghostOf(t) {
     }
   }
   const f = { w, h, data }; const box = opaqueBox([{ w, h, data: data.map((v, i) => (i % 4 === 3 ? (owner[i >> 2] ? 255 : 0) : v)) }]);
-  return { cv: frameCanvas(f), front: null, box };
+  return { cv: frameCanvas(f), front: null, box, door: doorFrame(t, HOME_LONG, true) };
 }
 
 // ---------- the screen ----------
@@ -208,13 +223,20 @@ function ghostOf(t) {
 // [{ id, moves, spot, lane, x, y, room, travels, live, brain, out, tile, box, foot, asleep, poke }];
 // card: the page whose portrait is open; pending: a tapped animal whose card opens once it reacts;
 // visitor: today's (visitorOf), vt its clock in seconds, vpos where the butterfly is drawn, gone
-// { at, from } when it was shooed; hint: the hint line, said a passing line it shows until saidUntil
-const S = { on: false, kidId: null, salt: 0, el: null, cv: null, bg: null, front: null, homes: [], animals: [], night: false, raf: 0, last: 0, checked: 0, dirty: true, card: null, pending: null, player: null, visitor: null, vt: 0, vq: -1, vpos: null, gone: null, hint: null, said: '', saidUntil: 0, bubbleT: 0, seen: { n: -1, ids: new Set() } };
+// { at, from } when it was shooed; hint: the hint line, said a passing line it shows until saidUntil;
+// wild: today's wild visitor (preservelife.js visitorToday) as an animal of its own, paper white.
+// An animal (and the wild visitor) may also have: place [x, y] where its feet are while the screen
+// moves it (in place of its own spot and the brain's steps), face (1 or -1) the way it faces then,
+// trip a move under way (goTo), hideAt the hiding place it is behind (drawn through hideFrame) and
+// peek the box of what shows of it, inHome the home it is drawn inside of (between the home's back
+// and front), bubble a home's outline it dreams of, home its home (homeLifeOf), later a timer.
+const S = { on: false, kidId: null, salt: 0, el: null, cv: null, bg: null, front: null, homes: [], animals: [], night: false, raf: 0, last: 0, checked: 0, dirty: true, card: null, pending: null, player: null, visitor: null, vt: 0, vq: -1, vpos: null, gone: null, hint: null, said: '', saidUntil: 0, bubbleT: 0, seen: { n: -1, ids: new Set() }, wild: null };
 const win = globalThis.window;
 
 /** For tests: what the preserve shows (boxes in panel pixels). */
 export function preserveState() {
-  return { on: S.on, visit: visit.id, status: visit.status, night: S.night, card: S.card, butterfly: S.vpos, animals: S.animals.map((a) => ({ id: a.id, x: a.x, y: a.y, act: a.out?.act || null, asleep: a.asleep, box: a.box })), life: lifeState() };
+  const one = (a) => ({ id: a.id, x: a.x, y: a.y, act: a.out?.act || null, asleep: a.asleep, box: a.box, place: a.place ? [...a.place] : null, inHome: a.inHome || null, hidden: a.hideAt?.id || null, peek: a.peek || a.peekLast || null, bubble: Boolean(a.bubble), home: a.home ? { id: a.home.id, color: a.home.color, at: a.home.at, visit: a.home.visit, bed: a.home.bed } : null });
+  return { on: S.on, visit: visit.id, status: visit.status, night: S.night, card: S.card, butterfly: S.vpos, animals: S.animals.map(one), wild: S.wild ? { ...one(S.wild), met: !S.wild.hideAt } : null, life: lifeState() };
 }
 
 /** The kid whose Oak Hollow shows: the one visited, or the kid's own. */
@@ -272,7 +294,7 @@ export function mountPreserve(root) {
 /** The screen was left: the loop stops and the card closes. */
 function leave() {
   stop(); closeCard(); clearTimeout(S.bubbleT); dropDrag();
-  Object.assign(S, { on: false, el: null, cv: null, animals: [], homes: [], pending: null, hint: null, said: '' });
+  Object.assign(S, { on: false, el: null, cv: null, animals: [], homes: [], pending: null, hint: null, said: '', wild: null });
 }
 
 /** Half the width an animal's feet take on the ground (the rows just over its feet row), from a frame. */
@@ -315,8 +337,10 @@ function build(el) {
   S.cv.addEventListener('pointermove', onRub);
   S.cv.addEventListener('pointerup', onUp);
   S.cv.addEventListener('pointercancel', onUp);
+  for (const a of S.animals) a.home = homeLifeOf(kid, a);
   fillStrip(kid);
   lifeStart(kid);
+  wildStart(kid);
   if (keepCard && S.animals.some((a) => a.id === keepCard)) openCard(keepCard);
   start();
 }
@@ -363,8 +387,14 @@ function frame(t) {
     for (const a of S.animals) a.asleep = sleeps(a.moves, now);
     showHint(now);
   }
-  for (const a of S.animals) {
-    const out = a.brain.update(dt, { travels: a.travels && !a.held, room: a.room, asleep: a.asleep, poke: a.poke, want: a.want, now: Boolean(a.want) });
+  if (S.wild && S.wild.asleep !== sleeps(S.wild.moves) && S.checked === t) S.wild.asleep = sleeps(S.wild.moves);
+  const now = performance.now();
+  for (const a of everyone()) {
+    if (a.later && now >= a.later.at) { const fn = a.later.fn; a.later = null; fn(); }
+    if (a.trip) tripStep(a, now);
+    homeTick(a, now);
+    peekStep(a, now);
+    const out = a.brain.update(dt, { travels: a.travels && !a.held && !a.place, room: a.room, asleep: a.asleep, poke: a.poke, want: a.want, now: Boolean(a.want) });
     a.poke = false; a.want = null;
     if (out.ticks) { a.out = out; S.dirty = true; }
     if (a.born && t - a.born < FADE + 50) S.dirty = true;
@@ -400,7 +430,7 @@ function draw() {
   const fly = S.night || !S.visitor ? null : butterflyAt(S.visitor, S.vt, S.gone);
   for (const d of life.decor) if (d.on === 'tree') decorAt(cx, put, d);   // on the old oak, behind all
   const things = [...life.decor.filter((d) => d.on !== 'tree').map((d) => ({ y: d.y, z: 0, d })), ...(life.find ? [{ y: life.find.y, z: 2, find: life.find }] : []), ...(life.gift ? [{ y: life.gift.y, z: 2, gift: life.gift }] : [])];
-  const items = [...S.homes.map((h) => ({ y: h.y, z: 0, h })), ...S.animals.map((a) => ({ y: a.y, z: 1, a })), ...things].sort((u, v) => u.y - v.y || u.z - v.z);
+  const items = [...S.homes.map((h) => ({ y: h.y, z: 0, h })), ...everyone().filter((a) => !a.inHome).map((a) => ({ y: where(a)[1], z: 1, a })), ...things].sort((u, v) => u.y - v.y || u.z - v.z);
   for (const it of items) {
     if (it.d) { decorAt(cx, put, it.d); continue; }
     if (it.find) { const { h } = findSize(it.find.id); paintFind(put, it.find.id, [it.find.x, Math.min(HOLLOW.H - 2, it.find.y + (h >> 1))], { night: S.night, t: S.vt }); continue; }
@@ -410,25 +440,11 @@ function draw() {
       const dx = x - Math.round((x0 + x1) / 2); const dy = y - y1;
       groundShadow(put, S.night, x, y, Math.max(8, (x1 - x0 + 1) * 0.45), 2.6);
       if (art.cv) cx.drawImage(art.cv, dx, dy);
+      for (const a of everyone()) if (a.inHome === it.h.id) drawAnimal(cx, put, a);   // in its doorway: between the home's back and front
       if (art.front) cx.drawImage(art.front, dx, dy);
       continue;
     }
-    const a = it.a; const out = a.out; if (!out) continue;
-    const L = a.live; const f = drawLive(L, out.pose); const dim = S.night ? (a.moves === 'perch' ? 0.09 : 0.18) : 0;
-    const fx = a.x + out.x; const top = a.y - out.lift;
-    cx.globalAlpha = a.born ? clamp((performance.now() - a.born) / FADE, 0, 1) : 1;   // arriving on a visit: it fades in
-    const s = clamp(1 - out.lift / 30, 0.35, 1); const rx = a.spot === 'perch' && !a.lane ? Math.min(a.foot, HOLLOW.perch.w / 2 + 1) : a.foot;
-    groundShadow(put, S.night, fx, a.y, Math.max(3, rx * s), 2.2 * s, 0.24 * s);   // on the ground under it, smaller and fainter in the air
-    if (a.tile.width !== f.w || a.tile.height !== f.h) { a.tile.width = f.w; a.tile.height = f.h; }
-    a.tile.getContext('2d').putImageData(new ImageData(dim ? nightTint(f.data, dim) : f.data, f.w, f.h), 0, 0);
-    const X = fx - f.anchor[0]; const Y = top - f.anchor[1]; a.at = { X, Y, fx, top };
-    cx.drawImage(a.tile, X, Y);
-    const sp = fxPixels(L, out.pose);   // hearts, z's, a fly, a tongue
-    for (let i = 0; i < sp.length; i += 5) put(X + sp[i], Y + sp[i + 1], `rgb(${lean(sp[i + 2], 0, dim)},${lean(sp[i + 3], 1, dim)},${lean(sp[i + 4], 2, dim)})`);
-    cx.globalAlpha = 1;
-    // where a tap finds it: the animal's own size, at least 32 CSS px each way
-    const most = Math.ceil(32 / (S.k || 1)); const w = Math.max(most, Math.round(L.geom.w * L.k) + 4); const h = Math.max(most, Math.round(L.geom.h * L.k) + 4);
-    a.box = [Math.round(fx - w / 2), top - h + 2, w, h];
+    drawAnimal(cx, put, it.a);
   }
   if (fly) { paintButterfly(put, S.visitor, fly, S.vt, Boolean(S.gone)); S.vpos = fly.map(Math.round); }   // in the air, over all
   if (S.front) cx.drawImage(S.front, 0, 0);
@@ -436,15 +452,53 @@ function draw() {
   if (S.night && S.visitor) paintFireflies(put, S.visitor, S.vt);
 }
 
+/** An animal on its shadow (none in a doorway or behind scenery), and where a tap finds it. */
+function drawAnimal(cx, put, a) {
+  const out = a.out; if (!out) return;
+  const L = a.live; const pose = a.face ? { ...out.pose, flip: a.face < 0 } : out.pose;
+  const f = drawLive(L, pose); const dim = S.night ? (a.moves === 'perch' ? 0.09 : 0.18) : 0;
+  const [fx, fy] = where(a); const top = fy - out.lift;
+  cx.globalAlpha = a.born ? clamp((performance.now() - a.born) / FADE, 0, 1) : 1;   // arriving on a visit: it fades in
+  const s = clamp(1 - out.lift / 30, 0.35, 1); const rx = a.spot === 'perch' && !a.lane && !a.place ? Math.min(a.foot, HOLLOW.perch.w / 2 + 1) : a.foot;
+  if (!a.hideAt && !a.inHome) groundShadow(put, S.night, fx, fy, Math.max(3, rx * s), 2.2 * s, 0.24 * s);   // on the ground under it, smaller and fainter in the air
+  if (a.tile.width !== f.w || a.tile.height !== f.h) { a.tile.width = f.w; a.tile.height = f.h; }
+  const X = fx - f.anchor[0]; const Y = top - f.anchor[1]; a.at = { X, Y, fx, top };
+  let data = dim ? nightTint(f.data, dim) : f.data; a.peek = null;
+  if (a.hideAt) { const hid = hideFrame({ w: f.w, h: f.h, data }, X, Y, a.hideAt, S.night); data = hid.data; a.peek = hid.box; if (hid.box) a.peekLast = hid.box; } else a.peekLast = null;   // behind scenery: its own painted pixels over it (peekLast: what showed last, still tappable while a pose ducks it)
+  a.tile.getContext('2d').putImageData(new ImageData(data, f.w, f.h), 0, 0);
+  cx.drawImage(a.tile, X, Y);
+  if (!a.hideAt) {
+    const sp = fxPixels(L, pose);   // hearts, z's, a fly, a tongue
+    for (let i = 0; i < sp.length; i += 5) put(X + sp[i], Y + sp[i + 1], `rgb(${lean(sp[i + 2], 0, dim)},${lean(sp[i + 3], 1, dim)},${lean(sp[i + 4], 2, dim)})`);
+  }
+  cx.globalAlpha = 1;
+  // where a tap finds it: the animal's own size, at least 32 CSS px each way (hidden: only what shows of it, the hide game's own tap)
+  const most = Math.ceil(32 / (S.k || 1)); const w = Math.max(most, Math.round(L.geom.w * L.k) + 4); const h = Math.max(most, Math.round(L.geom.h * L.k) + 4);
+  a.box = a.hideAt ? null : [Math.round(fx - w / 2), top - h + 2, w, h];
+}
+
+/** Is panel pixel (x, y) on what shows of a hiding animal (at least 32 CSS px each way)? */
+function onPeek(a, x, y) {
+  const b = a?.peek || a?.peekLast; if (!b) return false;
+  const reach = Math.max(6, 16 / (S.k || 1));
+  return Math.abs(x - (b[0] + b[2]) / 2) <= Math.max(reach, (b[2] - b[0]) / 2 + 3) && Math.abs(y - (b[1] + b[3]) / 2) <= Math.max(reach, (b[3] - b[1]) / 2 + 3);
+}
+
 function onTap(e) {
   if (S.card) return;
   const r = S.cv.getBoundingClientRect();
   const x = ((e.clientX - r.left) / r.width) * HOLLOW.W; const y = ((e.clientY - r.top) / r.height) * HOLLOW.H;
   if (S.rubbed && performance.now() - S.rubbed < 400) { S.rubbed = 0; return; }   // the end of a rub, not a tap
+  const hid = life.hide?.a;
+  if (hid?.hideAt) { if (onPeek(hid, x, y)) hideFound(); else { sounds.tap(); say('Where did it go?', 2500); } return; }   // hide and seek: every tap looks for it
+  if (S.wild?.hideAt && onPeek(S.wild, x, y)) { tapWild(); return; }
   if (life.own && lifeTap(x, y, true)) return;
   const hit = [...S.animals].sort((u, v) => v.y - u.y).find((a) => a.box && x >= a.box[0] && x < a.box[0] + a.box[2] && y >= a.box[1] && y < a.box[1] + a.box[3]);
   if (!hit && life.own && lifeTap(x, y, false)) return;
   if (hit) { sounds.tap(); hit.poke = true; S.pending = { id: hit.id, at: performance.now() }; return; }
+  if (S.wild?.box && !S.wild.hideAt && x >= S.wild.box[0] && x < S.wild.box[0] + S.wild.box[2] && y >= S.wild.box[1] && y < S.wild.box[1] + S.wild.box[3]) { sounds.tap(); S.wild.poke = true; return; }
+  const home = S.homes.find((h) => h.look === 'color' && onHome(h, x, y));
+  if (home && tapHome(home)) return;
   const reach = Math.max(6, 16 / (S.k || 1)); const f = S.vpos;   // at least 32 CSS px each way
   if (f && !S.gone && Math.abs(x - f[0]) <= reach && Math.abs(y - f[1]) <= reach) { sounds.tap(); S.gone = { at: S.vt, from: f }; return; }
   if (visit.id) return;   // a visit: no sign bubbles
@@ -465,6 +519,262 @@ function bubble(id, s) {
   b.style.left = `${clamp(s.x * S.k - b.offsetWidth / 2, 4, box.offsetWidth - b.offsetWidth - 4)}px`;
   b.style.top = `${Math.max(4, (s.y - 21) * S.k - b.offsetHeight)}px`;
   S.bubbleT = setTimeout(() => b.remove(), 2000);
+}
+
+
+// ---------- going places: home, hiding, a wild visitor ----------
+
+/** The animals in the panel and today's wild visitor. */
+const everyone = () => (S.wild ? [...S.animals, S.wild] : S.animals);
+/** Where an animal's feet are now: where the screen put it, or its spot and the brain's steps. */
+const where = (a) => a.place || [a.x + (a.out?.x || 0), a.y];
+const TRAVEL = { walk: 'trot', hop: 'hop', perch: 'flap' };   // the act an animal goes places with
+
+/**
+ * The animal goes to `to` ([x, y], its feet) at `speed` panel pixels a second (doing its TRAVEL act
+ * on the spot while the screen moves it), then then() runs. It faces the way it goes, or `face`
+ * (1 or -1: it slips there facing that way, quietly).
+ */
+function goTo(a, to, then = null, { speed = 90, face = 0 } = {}) {
+  const from = where(a); const dx = to[0] - from[0];
+  a.place = [...from]; a.face = face || (Math.abs(dx) > 1 ? Math.sign(dx) : a.face || a.out?.facing || 1);
+  a.trip = { from, to: [Math.round(to[0]), Math.round(to[1])], at: performance.now(), dur: Math.max(200, (Math.hypot(dx, to[1] - from[1]) / speed) * 1000), then, quiet: Boolean(face) };
+}
+function tripStep(a, now) {
+  const T = a.trip; const u = clamp((now - T.at) / T.dur, 0, 1);
+  a.place = [Math.round(T.from[0] + (T.to[0] - T.from[0]) * u), Math.round(T.from[1] + (T.to[1] - T.from[1]) * u)];
+  S.dirty = true;
+  if (u < 1) { if (!T.quiet && !a.asleep && a.out?.act !== TRAVEL[a.moves]) a.want = TRAVEL[a.moves] || 'trot'; return; }
+  a.trip = null;
+  if (!T.quiet && !a.asleep) a.want = 'idle';
+  T.then?.();
+}
+/** Back to its own spot; then the screen lets go of it. */
+function goBack(a, then = null) {
+  const home = [a.x + (a.out?.x || 0), a.y];
+  goTo(a, home, () => { Object.assign(a, { place: null, face: 0, inHome: null, bubble: null, hideAt: null }); then?.(); });
+}
+const later = (a, ms, fn) => { a.later = { at: performance.now() + ms, fn }; };
+
+/** A seeded random source for an animal's day visits home. */
+function dice(seed) { let s = seed >>> 0 || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
+const VISIT_EVERY = [40000, 80000];   // ms between visits home by day: about once a minute
+const VISIT_STAY = [3000, 5500];      // ms it stays
+
+/**
+ * An animal's home life, when its page's home stands in the panel: { id, color (the home is alive
+ * here: it has moved in), at [x, y] its doorway (or, by a ghost, its camp beside it), face, outline
+ * (the home's outline for its thought bubble by a ghost), next (ms: its next visit by day), visit
+ * (null, 'going', 'there', 'out'), bed (asleep there) }. Null when its home is not in the panel.
+ */
+function homeLifeOf(kid, a) {
+  const h = S.homes.find((x) => x.id === pageFor(a.id).home); if (!h) return null;
+  const roll = dice(brainSeed(kid.id, a.id, S.salt + 3)); const half = Math.ceil((a.live.geom.w * a.live.k) / 2);
+  const gap = () => VISIT_EVERY[0] + roll() * (VISIT_EVERY[1] - VISIT_EVERY[0]);
+  const base = { id: h.id, roll, gap, next: performance.now() + gap(), visit: null, bed: false };
+  if (h.look === 'color' && h.art.door) {
+    const [x, y] = doorPlace(h, h.art.box, h.art.door);
+    return { ...base, color: true, at: [x, y], face: Math.sign(a.x - x) || 1 };
+  }
+  const [x0, , x1] = h.art.box; const right = h.x + Math.ceil((x1 - x0) / 2);   // camping just right of the ghost
+  let outline = null; try { outline = homeOutline(pageFor(h.id)); } catch { outline = null; }
+  return { ...base, color: false, at: [clamp(right + half - 6, half, HOLLOW.W - half), clamp(h.y + 3, HOLLOW.ground[0], HOLLOW.ground[1])], face: -1, outline };
+}
+/** Is the animal in a wish game, or wished on and the kid can play it now? It stays put then. */
+const playing = (a) => life.hide?.a === a || life.trick?.a === a || (life.open && life.wish?.a === a) || S.card === a.id || a.held;
+
+/** Each frame: bedtime in its doorway (or beside its home's ghost), and by day now and then a visit home. */
+function homeTick(a, now) {
+  const H = a.home; if (!H || a.trip) return;
+  if (a.asleep) {
+    if (H.bed || H.visit === 'out' || life.hide?.a === a) return;
+    Object.assign(a, { place: [...H.at], face: H.face, inHome: H.color ? H.id : null, bubble: H.color ? null : H.outline });
+    H.bed = true; H.visit = null; S.dirty = true;
+    return;
+  }
+  if (H.bed) { H.bed = false; a.bubble = null; H.visit = 'back'; goBack(a, () => { H.visit = null; H.next = performance.now() + H.gap(); }); return; }   // morning
+  if (H.visit === 'there' && now > H.until) { H.visit = 'back'; a.bubble = null; goBack(a, () => { H.visit = null; H.next = performance.now() + H.gap(); }); return; }
+  if (!H.visit && now > H.next && !playing(a)) homeVisit(a);
+}
+/** It goes home: into its doorway to peek out a few seconds, or to sit by its home's ghost with the home in a thought bubble. */
+function homeVisit(a) {
+  const H = a.home; H.visit = 'going';
+  if (H.color) a.inHome = H.id;
+  goTo(a, H.at, () => {
+    H.visit = 'there'; H.until = performance.now() + VISIT_STAY[0] + H.roll() * (VISIT_STAY[1] - VISIT_STAY[0]); a.face = H.face;
+    if (!H.color) { a.bubble = H.outline; a.want = a.moves === 'walk' ? 'sit' : 'idle'; }
+  });
+}
+/** Is panel pixel (x, y) on a home's picture? */
+function onHome(h, x, y) {
+  const [x0, y0, x1, y1] = h.art.box; const dx = h.x - Math.round((x0 + x1) / 2); const dy = h.y - y1;
+  return x >= x0 + dx && x <= x1 + dx && y >= y0 + dy && y <= y1 + dy;
+}
+/** A colored home tapped: an animal that lives there runs to its door and peeks out, or pops out when it is in. */
+function tapHome(h) {
+  const a = S.animals.find((b) => b.home?.id === h.id && b.home.color && life.hide?.a !== b && life.trick?.a !== b); if (!a) return false;
+  const H = a.home; sounds.tap();
+  if (H.bed || H.visit === 'there') {
+    H.visit = 'out'; a.inHome = h.id;
+    goTo(a, [H.at[0], Math.min(HOLLOW.ground[1], H.at[1] + 8)], () => {
+      a.inHome = null; a.poke = a.asleep; if (!a.asleep) a.want = 'happy';
+      later(a, 1800, () => {
+        if (a.asleep) { H.bed = false; H.visit = null; a.inHome = h.id; goTo(a, H.at, () => { a.face = H.face; }); return; }   // back in to sleep
+        H.bed = false; H.visit = 'back'; goBack(a, () => { H.visit = null; H.next = performance.now() + H.gap(); });
+      });
+    }, { speed: 60 });
+  } else if (!H.visit && !a.trip) homeVisit(a);
+  return true;
+}
+
+/** Peeking out a little more now and then while it hides, and back. */
+function peekStep(a, now) {
+  if (!a.hideAt || a.trip || !a.peekAt || now < a.peekAt) { if (a.hideAt && !a.trip && !a.asleep && a.out?.act !== 'idle' && a.out?.act !== 'happy') a.want = 'idle'; return; }
+  a.more = a.more ? 0 : PEEK_MORE;
+  const p = hidePlace(a.hideAt, a.size, a.more);
+  goTo(a, [p.x, p.y], null, { speed: 25, face: p.face });
+  a.peekAt = now + (a.more ? 900 : 1800 + Math.random() * 2600);
+}
+/** It ducks behind a hiding place: to the place beside it, then in behind it, facing the way it peeks. */
+function hideAt(a, spot, then = null) {
+  const out = hideOut(spot, a.size); const p = hidePlace(spot, a.size);
+  Object.assign(a, { inHome: null, bubble: null, peekAt: 0, more: 0 });
+  goTo(a, [out.x, out.y], () => {
+    a.hideAt = spot;
+    goTo(a, [p.x, p.y], () => { a.peekAt = performance.now() + 1200 + Math.random() * 2000; then?.(); }, { speed: 55, face: p.face });
+  }, { speed: 120 });
+}
+/** It pops out beside its hiding place, then then() runs. */
+function popOut(a, then) {
+  const out = hideOut(a.hideAt, a.size); a.peekAt = 0; a.popping = true;
+  goTo(a, [out.x, out.y], () => { a.hideAt = null; a.popping = false; then(); }, { speed: 90, face: a.face || 1 });
+}
+
+// ---------- hide and seek ----------
+
+/** The hide wish begins: the animal dashes to the first of today's three hiding places. */
+function hideStart() {
+  const w = life.wish; const kid = kidById(S.kidId); if (!w || !kid) return;
+  const a = w.a; a.size = pageFor(a.id).size;
+  if (a.home?.visit) { a.home.visit = null; a.inHome = null; a.bubble = null; }
+  life.hide = { a, spots: hideRound(kid.id, a.id, life.day, a.size), i: 0, found: 0 };
+  hideAt(a, life.hide.spots[0]);
+  say(`Hide and seek! Find the ${nameOf(a.id)}.`, 5000);
+}
+/** Found: it pops out happy, then dashes to the next place; the third time grants the wish. */
+function hideFound() {
+  const H = life.hide; const a = H.a; if (!a.hideAt || a.popping) return;
+  sounds.tap(); H.found += 1;
+  const last = H.found >= 3;
+  say(last ? `You found the ${nameOf(a.id)} three times!` : `Found it! ${3 - H.found} more to go.`, 3000);
+  popOut(a, () => {
+    a.want = 'happy';
+    if (last) { life.hide = null; grant(); later(a, 1500, () => goBack(a)); return; }
+    later(a, 1300, () => { H.i += 1; hideAt(a, H.spots[H.i]); });
+  });
+}
+
+// ---------- "copy me" ----------
+
+const TRICK_WORDS = { pounce: 'Pounce', sit: 'Sit', shake: 'Shake', leap: 'Leap', croak: 'Croak', flycatch: 'Catch a fly', flap: 'Flap', swivel: 'Swivel', wink: 'Wink' };
+
+/** The trick wish begins: the animal shows its sequence, one act after another, a number over each. */
+function trickStart() {
+  const w = life.wish; const kid = kidById(S.kidId); if (!w || !kid) return;
+  const a = w.a;
+  if (a.home?.visit) { a.home.visit = null; a.inHome = null; a.bubble = null; if (a.place) goBack(a); }
+  life.trick = { a, seq: trickSequence(kid.id, a.id, life.day, a.moves, trickLength(friendship(kid, a.id))), phase: 'show', i: 0, done: 0, seen: false, gap: performance.now() + 600 };
+  a.held = true;
+  say(`Watch the ${nameOf(a.id)}'s trick, then copy it!`, 5000);
+  fillTrick();
+}
+/** Each frame of a trick: the next act of the show, and the head shake after a wrong tap. */
+function trickStep(now) {
+  const T = life.trick; if (!T) return; const a = T.a; const act = a.out?.act;
+  const calm = () => { if (act && act !== 'idle' && !T.seq.includes(act) && act !== 'happy' && act !== 'no') a.want = 'idle'; };
+  if (T.phase === 'show') {
+    if (T.gap) { if (now >= T.gap) { T.gap = 0; T.seen = false; a.want = T.seq[T.i]; S.dirty = true; } else calm(); return; }
+    if (!T.seen) { T.seen = act === T.seq[T.i]; if (!T.seen && !a.want) a.want = T.seq[T.i]; return; }
+    if (act === T.seq[T.i]) return;
+    T.i += 1; S.dirty = true;
+    if (T.i < T.seq.length) T.gap = now + 350;
+    else { T.phase = 'copy'; T.done = 0; say('Your turn! Tap its tricks in order.', 8000); fillTrick(); }
+    return;
+  }
+  if (T.phase === 'no') {
+    if (!T.seen) { T.seen = act === 'no'; return; }
+    if (act !== 'no') { T.phase = 'show'; T.i = 0; T.gap = now + 500; fillTrick(); }
+    return;
+  }
+  if (T.phase === 'done') { if (now >= T.end) { life.trick = null; grant(); fillLife(kidById(S.kidId)); } return; }
+  calm();
+}
+/** A trick button: the right next act makes the animal do it; a wrong one makes it shake its head and show the whole trick again. */
+function trickTap(act) {
+  const T = life.trick; if (!T || T.phase !== 'copy') return;
+  sounds.tap();
+  const r = copyTap(T.seq, T.done, act); T.done = r.done;
+  if (!r.ok) { T.phase = 'no'; T.seen = false; T.a.want = 'no'; say('Not quite! Watch again.', 3000); }
+  else { T.a.want = act; if (r.finished) { T.phase = 'done'; T.end = performance.now() + 1600; say('You copied it!', 3000); } }
+  fillTrick();
+}
+/** An act's picture for its button: the animal at the moment that shows the act best (its key tick), cut to its box. */
+function actPicture(a, act) {
+  const b = new LiveBrain(a.live, 7); const key = ACTS[act]?.key ?? 4; let out = b.update(0, { travels: false, want: act, now: true });
+  for (let i = 0; i < 80 && !(out.act === act && b.act.n > key); i += 1) out = b.update(1 / RATE, { travels: false });
+  const f = drawLive(a.live, out.pose); const [x0, y0, x1, y1] = opaqueBox([f]);
+  if (x1 < 0) return null;
+  const w = x1 - x0 + 1; const h = y1 - y0 + 1; const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y += 1) data.set(f.data.subarray(4 * ((y0 + y) * f.w + x0), 4 * ((y0 + y) * f.w + x1 + 1)), 4 * y * w);
+  return { w, h, data };
+}
+/** The three trick buttons under the panel while a trick is played (pressable once it is the kid's turn). */
+function fillTrick() {
+  const slot = S.el?.closest('.screen')?.querySelector('.pv-tray-slot'); const T = life.trick; if (!slot) return;
+  if (!T) { if (slot.dataset.for?.startsWith('trick')) { slot.replaceChildren(); slot.dataset.for = ''; } return; }
+  if (slot.dataset.for !== `trick|${T.a.id}`) {
+    slot.dataset.for = `trick|${T.a.id}`;
+    const row = document.createElement('div'); row.className = 'pv-tricks'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Copy the trick');
+    for (const act of TRICKS[T.a.moves] || TRICKS.walk) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-trick'; b.dataset.trick = act;
+      let f = null; try { f = actPicture(T.a, act); } catch { f = null; }
+      if (f) b.append(pixelCanvas(f.data, f.w, f.h, 56, 3));
+      const tag = document.createElement('span'); tag.textContent = TRICK_WORDS[act] || act; b.append(tag);
+      b.addEventListener('click', () => trickTap(act));
+      row.append(b);
+    }
+    slot.replaceChildren(row);
+  }
+  const turn = T.phase === 'copy';
+  slot.querySelector('.pv-tricks').classList.toggle('turn', turn);
+  for (const b of slot.querySelectorAll('.pv-trick')) { b.disabled = !turn; }
+}
+
+// ---------- a wild visitor ----------
+
+/** Today's wild visitor (none on a visit): a paper-white puppet of its page, peeking from its hiding place until it is met, then wandering for the rest of the day. */
+function wildStart(kid) {
+  S.wild = null;
+  if (!life.own) return;
+  const v = visitorToday(kid, life.day); const t = v && pageFor(v.id); if (!t || t.kind !== 'animal') return;
+  let live = null; try { live = livePuppet(paperLook(partMasks(t, LIVE_LONG)), t); } catch { live = null; }
+  if (!live) return;
+  const moves = t.moves === 'hop' || t.moves === 'perch' ? t.moves : 'walk'; const out = hideOut(v.hide, t.size);
+  const a = { id: v.id, wild: true, moves, spot: 'wild', lane: 0, x: out.x, y: out.y, room: [0, 0], travels: moves !== 'perch', t, live, brain: new LiveBrain(live, brainSeed(kid.id, v.id, S.salt)), out: null, tile: canvasOf(1, 1), box: null, foot: footOf(drawLive(live)), asleep: sleeps(moves, new Date()), poke: false, born: 0, size: t.size };
+  roam(a);
+  if (!v.met) { const p = hidePlace(v.hide, t.size); Object.assign(a, { place: [p.x, p.y], face: p.face, hideAt: v.hide, peekAt: performance.now() + 1500 }); }
+  S.wild = a;
+}
+/** How far a wild visitor wanders round where it stands. */
+function roam(a) { const half = Math.ceil((a.live.geom.w * a.live.k) / 2) + 1; a.room = [Math.max(half, a.x - ROAM) - a.x, Math.min(HOLLOW.W - half, a.x + ROAM) - a.x]; }
+/** The hiding wild visitor tapped: once today's chores are done its page is found, and it steps out. */
+function tapWild() {
+  const a = S.wild; sounds.tap();
+  if (!life.open) { say(CHORES); return; }
+  const kid = kidById(S.kidId); if (!kid || !meetVisitor(kid, life.day, a.id)) return;
+  save();
+  say(`A wild ${nameOf(a.id)} came by! Its page is on your rack now.`, 7000);
+  popOut(a, () => { const [x, y] = where(a); Object.assign(a, { x, y, place: null, face: 0 }); roam(a); a.want = 'happy'; });
 }
 
 // ---------- the Hollow's daily life: the heart row, decorations, the find, wishes and gifts ----------
@@ -489,7 +799,7 @@ const aOrAn = (w) => (/^[aeiou]/i.test(w) ? 'an' : 'a');
 /** The screen opens (or a visit shows): today's wishes are drawn from the animals in the panel, and what the kid has is read. */
 function lifeStart(kid) {
   const own = !visit.id; const day = today();
-  Object.assign(life, { own, day, fly: null, pop: null, sparkle: null, wish: null, rub: rubStart(), rubbing: false, bubble: null, toss: null, tries: 0, placing: null, wait: 0, checked: performance.now() });
+  Object.assign(life, { own, day, fly: null, pop: null, sparkle: null, wish: null, rub: rubStart(), rubbing: false, bubble: null, toss: null, tries: 0, placing: null, wait: 0, checked: performance.now(), hide: null, trick: null });
   dropDrag();
   if (own && startWishes(kid, day, S.animals.map((a) => a.id))) save();
   life.open = own && rewardsOpen(state, kid, day).open;
@@ -545,6 +855,7 @@ function lifeFrame() {
   if (life.sparkle) { S.dirty = true; if (now - life.sparkle.at > 600) life.sparkle = null; }
   if (life.placing) S.dirty = true;
   if (life.toss) tossStep(now);
+  if (life.trick) trickStep(now);
   if (life.wait && now > life.wait && !life.fly && !life.pop) {
     life.wait = 0;
     const kid = kidById(S.kidId); if (!kid) return;
@@ -556,8 +867,8 @@ function lifeFrame() {
 
 // where an animal's head top and mouth are in the panel now
 function headOf(a, which) {
-  const L = a.live; const out = a.out || { x: 0, lift: 0, facing: 1 }; const g = L.geom[which];
-  return [Math.round(a.x + out.x + (out.facing || 1) * g[0] * L.k), Math.round(a.y - out.lift + g[1] * L.k)];
+  const L = a.live; const out = a.out || { x: 0, lift: 0, facing: 1 }; const g = L.geom[which]; const [x, y] = where(a);
+  return [Math.round(x + (a.face || out.facing || 1) * g[0] * L.k), Math.round(y - out.lift + g[1] * L.k)];
 }
 
 /** A wish granted: the animal's happy act, a heart flies to the row, then the next bubble (or the gift). */
@@ -604,7 +915,8 @@ function tapBubble() {
   if (!life.open) { say(CHORES); return; }
   if (w.k === 'pat') say(`The ${nameOf(w.p)} wants a pat. Rub it where it likes it best!`);
   else if (w.k === 'snack') say(`The ${nameOf(w.p)} is hungry. Toss it the snack from the tray!`);
-  else grant();   // TODO(part B): hide and seek and "copy me" tricks get their games; until then a tap on their bubble grants them
+  else if (w.k === 'hide') hideStart();
+  else if (w.k === 'trick') trickStart();
 }
 
 function tapFind() {
@@ -810,7 +1122,13 @@ function outlineOf(id) {
 function drawLife(cx, put) {
   life.bubble = null;
   const w = life.wish; const now = performance.now();
-  if (w && w.a.out && !w.a.asleep && !life.fly && !life.wait) {
+  for (const a of everyone()) {   // a camping animal dreams of its home
+    if (!a.bubble?.w || !a.out) continue;
+    const [hx, hy] = headOf(a, 'top'); paintHomeBubble(put, a.bubble, [clamp(hx, 12, HOLLOW.W - 12), clamp(hy - 2, 26, HOLLOW.H - 4)], { night: S.night });
+  }
+  const T = life.trick;
+  if (T?.phase === 'show' && !T.gap && T.seen) { const [hx, hy] = headOf(T.a, 'top'); paintNumber(put, T.i + 1, [clamp(hx, 7, HOLLOW.W - 7), clamp(hy - 3, 13, HOLLOW.H)], { night: S.night }); }
+  if (w && w.a.out && !w.a.asleep && !life.fly && !life.wait && !life.hide && !life.trick && !w.a.place) {
     const [hx, hy] = headOf(w.a, 'top'); const tip = [clamp(hx, 9, HOLLOW.W - 9), clamp(hy - 2, 25, HOLLOW.H - 4)];
     const sn = w.k === 'snack' ? snackOf(w.a) : null;
     const inn = paintWish(put, w.k, tip, { night: S.night, dim: !life.open, icon: !sn || sn.berry });
@@ -824,8 +1142,8 @@ function drawLife(cx, put) {
       for (const [x, y] of dashes) put(s.x + x, s.y + y, `rgba(255,248,206,${glow})`);
     }
   }
-  const T = life.toss;
-  if (T?.p && w) { const sn = snackOf(w.a); cx.drawImage(sn.cv, Math.round(T.p[0] - sn.w / 2), Math.round(T.p[1] - sn.h / 2)); }
+  const toss = life.toss;
+  if (toss?.p && w) { const sn = snackOf(w.a); cx.drawImage(sn.cv, Math.round(toss.p[0] - sn.w / 2), Math.round(toss.p[1] - sn.h / 2)); }
   if (life.sparkle) {
     const u = (now - life.sparkle.at) / 600; const { x, y } = life.sparkle; const c = `rgba(255,248,200,${(1 - u).toFixed(2)})`; const r = 2 + 6 * u;
     for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0], [0.7, -0.7], [0.7, 0.7], [-0.7, 0.7], [-0.7, -0.7]]) put(Math.round(x + dx * r), Math.round(y + dy * r), c);
@@ -869,7 +1187,8 @@ function fillLife(kid, fresh = null) {
     return el;
   }));
   const slot = box.querySelector('.pv-tray-slot'); const w = life.wish;
-  if (w?.k !== 'snack') { slot.replaceChildren(); return; }
+  if (life.trick) { fillTrick(); return; }
+  if (w?.k !== 'snack') { slot.replaceChildren(); slot.dataset.for = ''; return; }
   if (slot.dataset.for === w.a.id && slot.firstChild) return;
   slot.dataset.for = w.a.id;
   const t = document.createElement('button'); t.className = 'pv-tray'; t.type = 'button';
@@ -897,7 +1216,9 @@ function lifeState() {
   return {
     own: life.own, open: life.open, hearts: life.shown, decor: life.decor.map((d) => ({ id: d.id, s: d.s })), find: life.find,
     wish: w ? { i: w.i, p: w.p, k: w.k } : null, spot: life.spot?.spot || null, spotAt, strokes: life.rub.n, bubble: life.bubble,
-    toss: Boolean(life.toss), gift: life.gift, placing: life.placing ? life.placing.spots.map((s) => ({ id: s.id, x: s.x, y: s.y })) : null, busy: Boolean(life.fly || life.pop || life.wait),
+    toss: Boolean(life.toss), gift: life.gift,
+    hide: life.hide ? { found: life.hide.found, spot: life.hide.a.hideAt?.id || null, settled: Boolean(life.hide.a.hideAt && !life.hide.a.trip), peek: life.hide.a.peek || life.hide.a.peekLast } : null,
+    trick: life.trick ? { phase: life.trick.phase, seq: [...life.trick.seq], done: life.trick.done } : null, placing: life.placing ? life.placing.spots.map((s) => ({ id: s.id, x: s.x, y: s.y })) : null, busy: Boolean(life.fly || life.pop || life.wait),
   };
 }
 

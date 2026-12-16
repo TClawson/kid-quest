@@ -284,19 +284,25 @@ export function trickSequence(kidId, pageId, day, moves, n) {
 
 /**
  * Hiding places behind scenery, in panel pixels (preserveart.js HOLLOW): x, y where the hiding
- * animal's feet are, peek the way it looks out ('left', 'right' or 'up').
+ * animal's feet are (preserveplay.js hidePlace works out the exact place for an animal's size),
+ * peek the way it looks out ('left', 'right' or 'up'), sizes the animal sizes ('s', 'm', 'l') the
+ * scenery there really hides (a living animal is 56 pixels long: the sign and the thin near reeds
+ * hide none of them, so nobody hides there).
  */
 export const HIDES = [
-  { id: 'oak', x: 22, y: 148, peek: 'right' },       // behind the old oak's trunk at the left edge
-  { id: 'bank', x: 164, y: 140, peek: 'up' },        // behind the den's earth bank, where it slopes down
-  { id: 'sign', x: 206, y: 154, peek: 'left' },      // behind the great oak plot's sign
-  { id: 'stump', x: 262, y: 148, peek: 'right' },    // behind the stump
-  { id: 'thicket', x: 320, y: 142, peek: 'up' },     // behind the thicket's big bush
-  { id: 'reeds', x: 362, y: 176, peek: 'left' },     // in the near reeds at the pond's left end
+  { id: 'oak', x: 22, y: 148, peek: 'right', sizes: 'sml' },      // behind the old oak's trunk at the left edge
+  { id: 'bank', x: 140, y: 140, peek: 'up', sizes: 'sml' },       // behind the den's earth bank, where it slopes down
+  { id: 'sign', x: 206, y: 154, peek: 'left', sizes: '' },        // behind the great oak plot's sign
+  { id: 'stump', x: 262, y: 148, peek: 'right', sizes: 'sml' },   // behind the stump
+  { id: 'thicket', x: 320, y: 142, peek: 'up', sizes: 'sml' },    // behind the thicket's big bush
+  { id: 'reeds', x: 362, y: 176, peek: 'left', sizes: '' },       // in the near reeds at the pond's left end
 ];
 
-/** Today's hide and seek for an animal: three different HIDES, in seeded order. */
-export const hideRound = (kidId, pageId, day) => shuffle(HIDES, rand(kidId, 'hide', pageId, day)).slice(0, 3);
+/** The hiding places that hide an animal of this size ('s', 'm' or 'l'; another counts as 'm'). */
+export const hidesFor = (size) => HIDES.filter((h) => h.sizes.includes(['s', 'm', 'l'].includes(size) ? size : 'm'));
+
+/** Today's hide and seek for an animal of a size: three different hiding places that hide it, in seeded order. */
+export const hideRound = (kidId, pageId, day, size = 'm') => shuffle(hidesFor(size), rand(kidId, 'hide', pageId, day)).slice(0, 3);
 
 // ---------- the daily find ----------
 
@@ -381,14 +387,14 @@ export const VISIT_CHANCE = 0.4;
 export const MAX_VISIT_CHANCE = 0.8;
 
 /**
- * Today's wild visitor: { id, hide (a HIDES spot), met } or null. On about VISIT_CHANCE of days,
+ * Today's wild visitor: { id, hide (a HIDES spot that hides its size), met } or null. On about VISIT_CHANCE of days,
  * one Oak Hollow animal page not on the kid's rack, peeking from a seeded hiding spot. When an
  * alive home's own animal is among those missing, the chance doubles and such animals are twice
  * as likely. Once met today it stays (met: true) until the day ends. Null with nothing missing.
  */
 export function visitorToday(kid, day, pages = PAGES) {
   const animals = oakPages(pages).filter((p) => p.kind === 'animal');
-  const hideOf = (id) => pick(HIDES, rand(kid?.id, 'visitor-hide', day, id));
+  const hideOf = (id) => pick(hidesFor(animals.find((p) => p.id === id)?.size), rand(kid?.id, 'visitor-hide', day, id));
   const met = animals.find((p) => kid?.craft?.pages?.[p.id]?.v === 'visitor' && kid.craft.pages[p.id].f === day);
   if (met) return { id: met.id, hide: hideOf(met.id), met: true };
   const missing = missingPages(kid, pages).filter((p) => p.kind === 'animal');

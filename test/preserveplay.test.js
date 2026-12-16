@@ -125,3 +125,67 @@ test('a brain asked for an act now begins it at once, on the ground; without now
   const slow = run(false);
   assert.equal(slow.later, 'shake', 'it still comes, after the act it was in');
 });
+
+// ---------- hide and seek, and "copy me" ----------
+
+test('every hiding place hides an animal of each size it lists: a little shows on its peek side, and the scenery is really over it', async () => {
+  const { HIDES, hidesFor } = await import('../js/preservelife.js');
+  const { hideMask, hideShare, hidePlace, hideOut, SIZE_BOX, PEEK_MORE } = await import('../js/preserveplay.js');
+  const { HOLLOW } = await import('../js/preserveart.js');
+  for (const size of ['s', 'm', 'l']) assert.ok(hidesFor(size).length >= 3, `three places hide size ${size}`);
+  assert.deepEqual(HIDES.filter((h) => !h.sizes).map((h) => h.id).sort(), ['reeds', 'sign'], 'the thin sign and reeds hide nobody');
+  for (const spot of HIDES) {
+    for (const size of spot.sizes) {
+      const n = hideShare(spot, size); const more = hideShare(spot, size, PEEK_MORE); const what = `${spot.id} ${size}`;
+      assert.ok(hideMask(spot).foot > 0, `${what}: its scenery is in the panel`);
+      assert.ok(n.shows >= 0.008 * n.all && n.shows <= 0.2 * n.all, `${what}: a little shows (${n.shows} of ${n.all})`);
+      assert.ok(n.covered >= 0.1 * n.all, `${what}: the scenery is drawn over it (${n.covered} of ${n.all})`);
+      assert.ok(more.shows > n.shows, `${what}: peeking out shows more`);
+      const p = hidePlace(spot, size); const o = hideOut(spot, size); const [w] = SIZE_BOX[size];
+      assert.equal(p.face, spot.peek === 'left' ? -1 : 1, `${what}: it faces the way it peeks`);
+      assert.ok(o.x - w / 2 >= 0 && o.x + w / 2 <= HOLLOW.W && o.y >= HOLLOW.ground[0] && o.y <= HOLLOW.ground[1], `${what}: it steps out in the panel, on the ground`);
+      assert.equal(hideShare({ ...spot, id: 'nowhere' }, size).covered, 0, 'no scenery, nothing drawn over it');
+    }
+  }
+});
+
+test('a hiding animal\'s frame: the scenery\'s own painted pixels over it, what is out of sight cleared, the rest shows on the peek side', async () => {
+  const { HIDES } = await import('../js/preservelife.js');
+  const { hidePlace, hideFrame, hideCut, SIZE_BOX } = await import('../js/preserveplay.js');
+  const { hollowPixels, HOLLOW } = await import('../js/preserveart.js');
+  const stump = HIDES.find((h) => h.id === 'stump'); const [w, h] = SIZE_BOX.m; const p = hidePlace(stump, 'm');
+  const data = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < data.length; i += 4) data.set([200, 100, 40, 255], i);
+  const X = Math.round(p.x - w / 2); const Y = p.y - h + 1;
+  const f = hideFrame({ w, h, data }, X, Y, stump);
+  const back = hollowPixels(false).back; let shows = 0; let covered = 0;
+  for (let v = 0; v < h; v += 1) for (let u = 0; u < w; u += 1) {
+    const o = 4 * (v * w + u); const c = hideCut(stump, X + u, Y + v);
+    if (c === 1) { covered += 1; const i = 4 * ((Y + v) * HOLLOW.W + X + u); assert.deepEqual([...f.data.subarray(o, o + 3)], [...back.subarray(i, i + 3)]); }
+    else if (c === 2) assert.equal(f.data[o + 3], 0);
+    else { shows += 1; assert.deepEqual([...f.data.subarray(o, o + 4)], [200, 100, 40, 255]); }
+  }
+  assert.ok(shows > 0 && covered > shows, `${shows} show, ${covered} under the stump`);
+  assert.ok(f.box[0] > HOLLOW.perch.x, 'what shows is mostly its front, past the stump\'s right end');
+  assert.equal(hideFrame({ w, h, data }, 0, -h - 4, stump).box, null, 'off the panel: nothing shows');
+});
+
+test('copy me: each right tap counts, a wrong one starts again, and the whole sequence finishes it', async () => {
+  const { copyTap } = await import('../js/preserveplay.js');
+  const seq = ['pounce', 'sit', 'pounce'];
+  assert.deepEqual(copyTap(seq, 0, 'pounce'), { ok: true, done: 1, finished: false });
+  assert.deepEqual(copyTap(seq, 1, 'sit'), { ok: true, done: 2, finished: false });
+  assert.deepEqual(copyTap(seq, 2, 'shake'), { ok: false, done: 0, finished: false });
+  assert.deepEqual(copyTap(seq, 2, 'pounce'), { ok: true, done: 3, finished: true });
+  assert.deepEqual(copyTap(seq, 0, 'sit'), { ok: false, done: 0, finished: false });
+});
+
+test('a brain asked to shake its head no does it at once and then goes on', () => {
+  const t = PAGES.find((p) => p.id === 'oak-frog');
+  const L = makeLive(partLook(partMasks(t, LIVE_LONG)), t, LIVE_LONG);
+  const b = new LiveBrain(L, 3);
+  b.update(1 / RATE, {});
+  let out = b.update(1 / RATE, { want: 'no', now: true });
+  assert.equal(out.act, 'no');
+  for (let i = 0; i < 30; i += 1) out = b.update(1 / RATE, {});
+  assert.notEqual(out.act, 'no', 'a short act');
+});

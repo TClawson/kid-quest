@@ -559,6 +559,21 @@ export function paintHomeBubble(put, outline, [x, y], o = {}) {
   return { x: X, y: Y, w, h };
 }
 
+// ---------- a number over an animal ----------
+
+const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001001010010', '111101111101111', '111101111001111'];
+/**
+ * A small round paper badge holding a number (0 to 9), its bottom middle at [x, y]: the step of a
+ * "copy me" trick the animal is showing. o: { night }. Returns its box { x, y, w, h }.
+ */
+export function paintNumber(put, n, [x, y], o = {}) {
+  const B = BUBBLE[tone(o.night)]; const X = Math.round(x) - 5; const Y = Math.round(y) - 11;
+  bubbleBody(put, B, X, Y, 11, 11);
+  const g = DIGITS[Math.max(0, Math.min(9, Math.floor(n)))];
+  for (let j = 0; j < 5; j += 1) for (let i = 0; i < 3; i += 1) if (g[j * 3 + i] === '1') put(X + 4 + i, Y + 3 + j, o.night ? '#1c1a30' : '#3b2235');
+  return { x: X, y: Y, w: 11, h: 11 };
+}
+
 // ---------- the heart row ----------
 
 /** A heart's size and the row's step, in panel pixels. */
