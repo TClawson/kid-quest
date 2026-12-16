@@ -248,11 +248,11 @@ try {
     }
     assert.equal(await page.locator('[data-box="name"] canvas').count(), 1);
     assert.equal(await page.locator('[data-box="snack"] canvas').count(), 1);
-    // the fox walks: the strip keeps changing
-    const strip = () => page.locator('[data-walk] canvas').evaluate((cv) => cv.toDataURL());
-    const before = (await state(page)).steps; const pic = await strip();
+    // the fox walks: new poses keep coming, and the strip changes (a still pose can last a moment, so it waits for the change)
+    const before = (await state(page)).steps;
+    const pic = await page.locator('[data-walk] canvas').evaluate((cv) => cv.toDataURL());
     await until(page, (n) => window.kqCraft().steps >= n + 3, before);
-    assert.notEqual(await strip(), pic, 'the fox moves');
+    await until(page, (p) => document.querySelector('[data-walk] canvas').toDataURL() !== p, pic);
     await page.click('[data-cr="look"][data-look="B"]');
     assert.equal((await state(page)).look, 'B');
     await page.click('[data-cr="look"][data-look="A"]');
