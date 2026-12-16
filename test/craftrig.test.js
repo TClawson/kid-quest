@@ -110,14 +110,17 @@ test('the walk keeps its feet and its head steady, and the blink shuts only the 
     assert.ok(low(f) <= low(stand) && low(f) >= low(stand) - 1, 'the feet stay on the ground, a lifted one a pixel up');
     assert.equal(top(f), top(stand), 'the head (its ear tips) stays level while the body bobs');
   }
-  const blink = drawFrame(pup, STAND, true); const [ex, ey] = m.eyes[0].map((v) => Math.floor(v) + PAD);
-  for (let y = 0; y < stand.h; y += 1) {
-    for (let x = 0; x < stand.w; x += 1) {
-      const j = 4 * (y * stand.w + x); const same = [0, 1, 2, 3].every((c) => stand.data[j + c] === blink.data[j + c]);
-      if (!same) assert.ok(Math.abs(x - ex) <= 1 && Math.abs(y - ey) <= 1, `the blink changed ${x}, ${y}, away from the eye at ${ex}, ${ey}`);
+  for (const [t, flat] of [[FOX, look], [CRITTER, flatLook(CRITTER)]]) {
+    const mk = partMasks(t); const p = makePuppet(flat, t); const open = drawFrame(p, STAND); const blink = drawFrame(p, STAND, true);
+    const eye = new Set([...mk.lids[0]].map((k) => (Math.floor(k / mk.w) + PAD) * open.w + (k % mk.w) + PAD)); let changed = 0; let dark = 0;
+    for (let j = 0; j < open.w * open.h; j += 1) {
+      const same = [0, 1, 2, 3].every((c) => open.data[4 * j + c] === blink.data[4 * j + c]);
+      if (!same) { changed += 1; assert.ok(eye.has(j), `${t.id}: the blink changed ${j % open.w}, ${Math.floor(j / open.w)}, away from the eye`); }
+      if (eye.has(j) && blink.data[4 * j] < 60 && blink.data[4 * j + 3]) dark += 1;
     }
+    assert.ok(changed >= 4, `${t.id}: the blink shows (${changed} pixels)`);
+    assert.ok(dark >= 2 && dark <= 0.4 * eye.size, `${t.id}: shut, the eye is a line (${dark} of ${eye.size} pixels dark)`);
   }
-  assert.notDeepEqual(blink.data, stand.data, 'the blink shows');
 });
 
 test('the same look gives the same frames, and mirroring twice gives the frame back', () => {

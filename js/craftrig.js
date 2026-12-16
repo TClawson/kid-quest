@@ -36,7 +36,7 @@ export const STRIDE = 2;
 // Which group a piece moves with: legs by the last letter of their role (n near, f far).
 function groupOf(role, tip) {
   if (tip) return 'tip';
-  if (role === 'head') return 'head';
+  if (role === 'head' || role === 'ear') return 'head';   // ears ride on the head
   if (/^leg-.n$/.test(role) || role === 'leg-n') return 'near';
   if (/^leg-.f$/.test(role) || role === 'leg-f') return 'far';
   return 'body';
@@ -118,20 +118,27 @@ export function makePuppet(look, t) {
   const body = pieces.find((p) => p.group === 'body');
   if (loose.length && body) { body.ink = Int32Array.from([...body.ink, ...loose]); body.cond = Uint32Array.from([...body.cond, ...loose.map(() => 0)]); }
 
-  // the eye, for blinking: its pixel, and the head's own color beside it to close it with
+  // the eye, for blinking: the pixels it is drawn with, the head's most-used color round them to
+  // close it with, and a line across its middle
   let eye = null;
-  if (m.eyes.length) {
-    const [ex, ey] = m.eyes[0]; const x = Math.floor(ex); const y = Math.floor(ey);
-    const head = pieces.findIndex((p) => p.group === 'head');
-    let lid = null; let best = Infinity;
-    for (let v = y - 4; v <= y + 4; v += 1) {
-      for (let u = x - 4; u <= x + 4; u += 1) {
-        if (u < 0 || v < 0 || u >= w || v >= h) continue;
-        const k = v * w + u; const dd = (u - x) ** 2 + (v - y) ** 2;
-        if (pieceAt[k] === head && !m.ink[k] && look.px[k] && dd > 2 && dd < best) { best = dd; lid = look.px[k] - 1; }
+  if (m.eyes.length && m.lids[0].length) {
+    const lidPx = m.lids[0]; const inLid = new Uint8Array(n); for (const k of lidPx) inLid[k] = 1;
+    const head = pieces.findIndex((p) => m.parts[p.part].fill[lidPx[lidPx.length >> 1]] && p.group === 'head');
+    const tally = new Map(); let x0 = w; let x1 = -1; const row = Math.floor(m.eyes[0][1]);
+    for (const k of lidPx) {
+      const x = k % w; const y = (k - x) / w;
+      if (y === row) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+      for (let v = y - 2; v <= y + 2; v += 1) {
+        for (let u = x - 2; u <= x + 2; u += 1) {
+          if (u < 0 || v < 0 || u >= w || v >= h) continue;
+          const q = v * w + u;
+          if (!inLid[q] && !m.ink[q] && look.px[q] && pieceAt[q] === head) tally.set(q, look.px[q] - 1);
+        }
       }
     }
-    if (head >= 0 && lid !== null) eye = { x, y, piece: head, lid };
+    const votes = new Map(); for (const c of tally.values()) votes.set(c, (votes.get(c) || 0) + 1);
+    let lid = null; for (const [c, v] of votes) if (lid === null || v > votes.get(lid)) lid = c;
+    if (head >= 0 && lid !== null && x1 >= x0) eye = { piece: head, lid, idx: lidPx, row, x0, x1 };
   }
   const pup = { w: w + 2 * PAD, h: h + 2 * PAD, sw: w, sh: h, pal, pieces, eye, rest: null };
   const still = drawFrame(pup, STAND);
@@ -228,10 +235,10 @@ export function drawFrame(pup, pose = STAND, blink = false) {
     for (let y = 0, j = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, j += 1) if (pup.rest[j] && !op(x, y) && ((op(x - 1, y) && op(x + 1, y)) || (op(x, y - 1) && op(x, y + 1)))) slit.push(j);
     for (const j of slit) ink[j] = 1;
   }
-  if (blink && pup.eye) {   // the eye shut: the head's color over it, and a short line across
-    const { x, y, piece, lid } = pup.eye; const [dx, dy] = off[piece]; const cx = x + dx + PAD; const cy = y + dy + PAD;
-    for (let v = cy - 1; v <= cy + 1; v += 1) for (let u = cx - 1; u <= cx + 1; u += 1) { const j = v * w + u; if (color[j] >= 0 || ink[j]) { color[j] = lid; ink[j] = 0; } }
-    for (let u = cx - 1; u <= cx + 1; u += 1) ink[cy * w + u] = 1;
+  if (blink && pup.eye) {   // the eye shut: the head's color over it, and a line across its middle
+    const { piece, lid, idx, row, x0, x1 } = pup.eye; const [dx, dy] = off[piece];
+    for (const k of idx) { const j = (Math.floor(k / sw) + dy + PAD) * w + (k % sw) + dx + PAD; if (color[j] >= 0 || ink[j]) { color[j] = lid; ink[j] = 0; } }
+    for (let u = x0; u <= x1; u += 1) ink[(row + dy + PAD) * w + u + dx + PAD] = 1;
   }
   const data = new Uint8ClampedArray(n * 4);
   for (let j = 0; j < n; j += 1) {

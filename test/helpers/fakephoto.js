@@ -13,7 +13,8 @@ const K = 0.5523;
 const oval = (cx, cy, rx, ry) => `M ${cx - rx} ${cy} C ${cx - rx} ${cy - K * ry} ${cx - K * rx} ${cy - ry} ${cx} ${cy - ry} C ${cx + K * rx} ${cy - ry} ${cx + rx} ${cy - K * ry} ${cx + rx} ${cy} C ${cx + rx} ${cy + K * ry} ${cx + K * rx} ${cy + ry} ${cx} ${cy + ry} C ${cx - K * rx} ${cy + ry} ${cx - rx} ${cy + K * ry} ${cx - rx} ${cy} Z`;
 const pill = (x, y, w, h, r) => `M ${x + r} ${y} L ${x + w - r} ${y} Q ${x + w} ${y} ${x + w} ${y + r} L ${x + w} ${y + h - r} Q ${x + w} ${y + h} ${x + w - r} ${y + h} L ${x + r} ${y + h} Q ${x} ${y + h} ${x} ${y + h - r} L ${x} ${y + r} Q ${x} ${y} ${x + r} ${y} Z`;
 
-/** A stand-in animal made of ovals and rounded legs, for tests that should not depend on the real line art. */
+/** A stand-in animal made of overlapping ovals and rounded legs, for tests that should not depend on the real line art. */
+export { oval, pill };
 export const CRITTER = {
   id: 'test-critter', n: 7, name: 'Round critter', kind: 'animal', fact: 'A round critter is made of ovals.', size: 'm', moves: 'walk',
   parts: [
@@ -25,8 +26,9 @@ export const CRITTER = {
     { id: 'leg-fn', role: 'leg-fn', z: 3, d: pill(128, 136, 15, 54, 6), pivot: [135.5, 142] },
     { id: 'head', role: 'head', z: 4, d: oval(158, 95, 24, 24), pivot: [150, 105] },
   ],
-  lines: [{ d: oval(166, 90, 2.4, 2.4), w: 1.0 }, { d: 'M 166 104 Q 173 109 179 102', w: 1.0 }],
-  guides: [{ d: 'M 90 100 Q 96 125 90 150', w: 0.5 }, { d: 'M 112 97 Q 118 125 112 153', w: 0.5 }],
+  lines: [{ d: oval(166, 90, 2.4, 2.4), w: 1.0, on: 'head' }, { d: 'M 166 104 Q 173 109 179 102', w: 1.0, on: 'head' }],
+  fills: [],
+  guides: [{ d: 'M 90 100 Q 96 125 90 150', w: 0.5, on: 'body' }, { d: 'M 112 97 Q 118 125 112 153', w: 0.5, on: 'body' }],
   eyes: [[166, 90]], feet: 190,
 };
 
