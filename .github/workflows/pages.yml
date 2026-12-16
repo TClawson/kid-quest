@@ -92,13 +92,14 @@ jobs:
       - name: Family sync end to end
         run: npm run test:e2e
 
-  deploy:
+  # The site is packed in one job and published in the next. GitHub can take a few seconds to
+  # list a file it has just stored, and deploy-pages gives up at once when its artifact is not
+  # listed yet. As a job of its own the publishing starts a little later, and it can be run
+  # again alone: a second upload in the same run would leave two artifacts, which it refuses.
+  package:
     if: github.event_name != 'pull_request'
     needs: [test, smoke, sync]
     runs-on: ubuntu-24.04
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Collect site files
@@ -111,5 +112,14 @@ jobs:
           grep -q "kid-quest-${GITHUB_SHA::12}" _site/sw.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: package
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
