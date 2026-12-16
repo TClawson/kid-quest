@@ -126,7 +126,16 @@ function fitPrint() {
 
 function openCam() {
   if (C.phase === 'busy') return;
-  openCamera({ owner: OWNER, onFrames: (frames, info) => runScan(frames, info), onPhoto: fromFile });
+  openCamera({ owner: OWNER, onFrames: (frames, info) => runScan(frames, info), onPhoto: fromFile, onBack: closedEarly });
+}
+
+// The camera was closed before it grabbed the page: when it had been looking, the report says how the looks went.
+function closedEarly(record) {
+  if (!record?.looks || C.phase === 'busy') return;
+  stopWalk();
+  C.result = { scan: { ok: false, reason: 'closed', text: 'The camera was closed before it found the page.' }, from: 'live camera', size: record.size, used: record.size, frames: 0, record, at: new Date() };
+  C.phase = 'result'; C.copied = '';
+  paint(); window.scrollTo(0, 0);
 }
 
 async function fromFile(file, how) {
@@ -299,6 +308,17 @@ function numbers() {
   out.push(['From', r.from]);
   out.push([r.from === 'live camera' ? 'Camera size' : 'Photo size', `${r.size[0]} × ${r.size[1]}${r.used && (r.used[0] !== r.size[0]) ? `, scanned at ${r.used[0]} × ${r.used[1]}` : ''}`]);
   if (r.grabMs !== undefined) out.push(['Holding still to grabbed', ms(r.grabMs)]);
+  const L = r.record;
+  if (L) {
+    const secs = (v, none) => (v === null || v === undefined ? none : `${v} s`);
+    out.push(['Camera focus', `${L.focus?.now || 'not told'}${L.focus?.can?.length ? ` (it can: ${L.focus.can.join(', ')})` : ''}`]);
+    out.push(['Live looks', `${L.looks} in ${L.secs} s, ${L.msPerLook} ms each`]);
+    out.push(['First black square', secs(L.seen, 'never')]);
+    out.push(['Whole page found', secs(L.page, 'never')]);
+    out.push(['Ready to grab', secs(L.ready, 'never')]);
+    out.push(['Squares seen per look', L.counts.map((n, k) => `${k}: ${n}`).join(', ')]);
+    out.push(['Hints shown', Object.entries(L.hints).map(([k, v]) => `${k} ${v}`).join(', ')]);
+  }
   if (s.timings) out.push(['Time per step', Object.entries(s.timings).filter(([k]) => k !== 'total').map(([k, v]) => `${k} ${Math.round(v)}`).join(', ') + ' ms']);
   if (s.timings) out.push(['Scan time', ms(s.timings.total)]);
   if (r.wallMs !== undefined) out.push(['Wait on this device', ms(r.wallMs)]);
