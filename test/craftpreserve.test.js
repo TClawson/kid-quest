@@ -1,0 +1,114 @@
+// The nature preserve behind the Craft House (js/craftpreserve.js): who lives in Oak Hollow and
+// where each stands (castOf), the homes (colored, a ghost, or nothing yet), bedtime (owls stay
+// up), the brains' seeds, and the panel's contract (js/preserveart.js HOLLOW). Pure, no DOM.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { castOf, bedtime, sleeps, brainSeed, EMPTY_LINE } from '../js/craftpreserve.js';
+import { HOLLOW, paintHollow } from '../js/preserveart.js';
+import { PAGES } from '../js/craftpages.js';
+import { HOME_LONG, LIVE_LONG } from '../js/craftrules.js';
+
+const alive = (...ids) => ({ id: 'kid_ava', name: 'Ava', craft: { pages: Object.fromEntries(ids.map((id) => [id, { f: '2026-12-16', a: 1, d: '2026-12-16' }])) } });
+const page = (id, o) => ({ id, n: 900, name: id, kind: 'animal', zone: 'oak', fact: '', parts: [], ...o });
+const H = HOLLOW;
+const inGround = (y) => y >= H.ground[0] && y <= H.ground[1];
+// Denver is 7 hours behind UTC in December
+const denver = (day, hm) => new Date(`${day}T${hm}:00-07:00`);
+
+test('the stand-in panel keeps the contract: every key, numbers in the panel', () => {
+  for (const k of ['W', 'H', 'ground', 'walk', 'homes', 'signs', 'perch', 'pond']) assert.ok(k in HOLLOW, k);
+  assert.ok(Number.isInteger(H.W) && Number.isInteger(H.H));
+  assert.equal(H.ground.length, 2); assert.ok(H.ground[0] < H.ground[1] && H.ground[1] <= H.H);
+  assert.equal(H.walk.length, 2); assert.ok(H.walk[0] >= 0 && H.walk[1] <= H.W);
+  assert.deepEqual(H.homes.map((h) => h.id), ['oak-den', 'oak-tree', 'oak-thicket', 'oak-pond']);
+  for (const h of H.homes) { assert.ok(Number.isFinite(h.x) && Number.isFinite(h.y), h.id); assert.ok(H.signs[h.id], `${h.id} has a sign`); }
+  for (const s of Object.values(H.signs)) assert.ok(Number.isFinite(s.x) && Number.isFinite(s.y));
+  for (const k of ['x', 'y', 'w']) assert.ok(Number.isFinite(H.perch[k]), `perch.${k}`);
+  for (const k of ['x0', 'x1', 'y']) assert.ok(Number.isFinite(H.pond[k]), `pond.${k}`);
+  assert.equal(typeof paintHollow, 'function');
+  assert.ok(HOME_LONG > LIVE_LONG, 'a home is bigger than its animal');
+});
+
+test('a walker stands in front of its home and roams about 60 pixels round it, inside the walk', () => {
+  const { animals } = castOf(alive('oak-fox'));
+  assert.equal(animals.length, 1);
+  const [fox] = animals; const den = H.homes.find((h) => h.id === 'oak-den');
+  assert.deepEqual([fox.id, fox.moves, fox.spot, fox.lane, fox.travels], ['oak-fox', 'walk', 'oak-den', 0, true]);
+  assert.ok(Math.abs(fox.x - den.x) <= 10, 'by its home');
+  assert.ok(fox.y > den.y && fox.y - den.y <= 10 && inGround(fox.y), 'a little in front of the plot, on the ground');
+  assert.ok(fox.x + fox.room[0] >= H.walk[0] && fox.x + fox.room[1] <= H.walk[1], 'inside the walk');
+  assert.ok(fox.room[1] - fox.room[0] >= 100 && fox.room[1] <= 60 && fox.room[0] >= -60, `about 60 either way (${fox.room})`);
+});
+
+test('a hopper sits at the pond\'s near edge and roams along it; a percher stands on the stump', () => {
+  const { animals } = castOf(alive('oak-frog', 'oak-owl'));
+  const frog = animals.find((a) => a.id === 'oak-frog'); const owl = animals.find((a) => a.id === 'oak-owl');
+  assert.deepEqual([frog.moves, frog.spot, frog.y, frog.travels], ['hop', 'pond', H.pond.y, true]);
+  assert.ok(frog.x >= H.pond.x0 && frog.x <= H.pond.x1);
+  assert.deepEqual([frog.x + frog.room[0], frog.x + frog.room[1]], [H.pond.x0, H.pond.x1]);
+  assert.deepEqual([owl.moves, owl.spot, owl.x, owl.y, owl.travels], ['perch', 'perch', H.perch.x, H.perch.y, false]);
+  assert.deepEqual(owl.room, [0, 0]);
+});
+
+test('an unknown way of moving walks in the front lane', () => {
+  const odd = page('oak-mole', { moves: 'dig', home: 'oak-den' });
+  const [mole] = castOf(alive('oak-mole'), [odd]).animals;
+  assert.deepEqual([mole.moves, mole.spot, mole.travels], ['walk', 'front', true]);
+  assert.ok(mole.y >= H.ground[1] - 6 && inGround(mole.y), 'at the front of the ground');
+  assert.deepEqual([mole.x + mole.room[0], mole.x + mole.room[1]], H.walk);
+});
+
+test('two animals of one spot are not on top of each other', () => {
+  const pages = [
+    page('a-fox', { moves: 'walk', home: 'oak-den' }), page('b-fox', { moves: 'walk', home: 'oak-den' }),
+    page('a-frog', { moves: 'hop', home: 'oak-pond' }), page('b-frog', { moves: 'hop', home: 'oak-pond' }),
+    page('a-owl', { moves: 'perch', home: 'oak-tree' }), page('b-owl', { moves: 'perch', home: 'oak-tree' }),
+  ];
+  const { animals } = castOf(alive(...pages.map((p) => p.id)), pages);
+  for (const kind of ['fox', 'frog', 'owl']) {
+    const [a, b] = ['a', 'b'].map((w) => animals.find((x) => x.id === `${w}-${kind}`));
+    assert.equal(a.spot, b.spot); assert.deepEqual([a.lane, b.lane], [0, 1]);
+    assert.ok(Math.abs(a.x - b.x) >= 20 || Math.abs(a.y - b.y) >= 4, `${kind}: apart (${a.x},${a.y} and ${b.x},${b.y})`);
+    assert.ok(inGround(b.y) || b.y === H.perch.y);
+  }
+});
+
+test('who lives here: alive for the kid and held on this device, zone oak only', () => {
+  assert.deepEqual(castOf(alive()).animals, [], 'nobody alive');
+  assert.deepEqual(castOf({ id: 'kid_ben', name: 'Ben' }).animals, [], 'a kid with no pages');
+  assert.deepEqual(castOf(alive('oak-fox', 'oak-owl'), PAGES, (id) => id !== 'oak-owl').animals.map((a) => a.id), ['oak-fox'], 'the owl is alive on another tablet');
+  const far = page('reef-crab', { zone: 'reef', moves: 'walk' });
+  assert.deepEqual(castOf(alive('reef-crab'), [far]).animals, [], 'another zone');
+  assert.match(EMPTY_LINE, /It will live here!$/);
+});
+
+test('homes: colored when alive here, a ghost when not, nothing with no page yet', () => {
+  const look = (cast) => Object.fromEntries(cast.homes.map((h) => [h.id, h.look]));
+  assert.deepEqual(look(castOf(alive())), { 'oak-den': 'ghost' }, 'only the den has a page: its ghost');
+  assert.deepEqual(look(castOf(alive('oak-den'))), { 'oak-den': 'color' });
+  assert.deepEqual(look(castOf(alive('oak-den'), PAGES, () => false)), { 'oak-den': 'ghost' }, 'alive on another tablet: a ghost here');
+  const den = castOf(alive('oak-den')).homes[0]; const plot = H.homes[0];
+  assert.deepEqual([den.x, den.y], [plot.x, plot.y], 'on its plot');
+  assert.ok(!castOf(alive('oak-den')).animals.length, 'a home is not an animal');
+});
+
+test('bedtime: from 8 PM in Denver until sunrise; owls stay awake', () => {
+  const day = '2026-12-16';
+  assert.equal(bedtime(denver(day, '19:59')), false, '7:59 PM: awake (under the night sky)');
+  assert.equal(bedtime(denver(day, '20:00')), true, '8:00 PM: bedtime');
+  assert.equal(bedtime(denver(day, '23:30')), true);
+  assert.equal(bedtime(denver('2026-12-17', '05:30')), true, 'before sunrise');
+  assert.equal(bedtime(denver('2026-12-17', '08:00')), false, 'morning after sunrise');
+  assert.equal(bedtime(denver(day, '13:00')), false);
+  assert.equal(sleeps('walk', denver(day, '21:00')), true);
+  assert.equal(sleeps('hop', denver(day, '21:00')), true);
+  assert.equal(sleeps('perch', denver(day, '21:00')), false, 'the owl is a night bird');
+  assert.equal(sleeps('walk', denver(day, '19:59')), false);
+});
+
+test('a brain\'s seed: the same for the same kid, page and salt; another visit, other dice', () => {
+  assert.equal(brainSeed('kid_ava', 'oak-fox', 5), brainSeed('kid_ava', 'oak-fox', 5));
+  assert.notEqual(brainSeed('kid_ava', 'oak-fox', 5), brainSeed('kid_ava', 'oak-fox', 6));
+  assert.notEqual(brainSeed('kid_ava', 'oak-fox', 5), brainSeed('kid_ben', 'oak-fox', 5));
+  assert.ok(brainSeed('kid_ava', 'oak-owl') >= 1);
+});

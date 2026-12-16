@@ -1,0 +1,227 @@
+// The nature preserve behind the Craft House (js/craftpreserve.js) in the real app. Ava's fox, den,
+// owl and frog are alive, their pictures in the device's store (IndexedDB kidquest-craft, made
+// here from the pages' own shapes). She walks to the back door in the Craft House: "Oak Hollow"
+// opens, one canvas drawn at whole device pixels and not blank, her fox in it and moving (two
+// frames differ in the fox's box). A tap on the fox opens its portrait card with the page's fact,
+// its name sign, the snack and "Alive since today"; ✕ closes it, and so does a tap outside it.
+// Back returns to the Craft House. Ben has nothing alive: his preserve shows the den's ghost and
+// the line under it. On a phone the stage scrolls sideways and the fox's card still opens.
+// Saves screenshots at 1280 x 800 and 412 x 915 (device scale 2) to the folder given.
+// Run: node test/smoke/craftpreserve.mjs [outDir]
+// (needs `ln -s /opt/node-tools/node_modules node_modules` when node_modules is missing)
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import { serve } from '../helpers/serve.mjs';
+import { emptyState, defaultTasks, fallbackHash } from '../../js/logic.js';
+import { openKid } from '../helpers/open-kid.mjs';
+import { TEST_DAY, at } from '../helpers/clock.mjs';
+import { PAGES } from '../../js/craftpages.js';
+import { partMasks } from '../../js/craftpage.js';
+import { pack } from '../../js/pagescan.js';
+import { HOLLOW } from '../../js/preserveart.js';
+import { EMPTY_LINE } from '../../js/craftpreserve.js';
+
+const out = (process.argv[2] || 'previews/craftpreserve').replace(/\/$/, '');
+fs.mkdirSync(out, { recursive: true });
+const day = TEST_DAY;
+const TABLET = { width: 1280, height: 800 };
+const PHONE = { width: 412, height: 915 };
+const FOX = PAGES.find((p) => p.id === 'oak-fox');
+const COLORS = {
+  'oak-fox': { body: '#e07b28', head: '#e8862e', tail: '#d0651c', 'leg-fn': '#5a3420', 'leg-ff': '#4a2a1a', 'leg-bn': '#5a3420', 'leg-bf': '#4a2a1a', '*': '#f4e3c8' },
+  'oak-owl': { '*': '#f1f3f5', wing: '#dee2e6', head: '#ffffff' },
+  'oak-frog': { '*': '#5aa648', head: '#74c254' },
+  'oak-den': { '*': '#8a5a2b', crown: '#2f9e44', 'fern-1': '#37b24d', 'fern-2': '#40c057', flower: '#f783ac', 'mush-cap': '#e03131', 'mush2-cap': '#e03131' },
+};
+
+/** A kept picture of a page colored part by part (as craftalive.js artDoc keeps a scan), with a name tag and a snack. */
+function docOf(t, colors) {
+  const m = partMasks(t); const color = (i) => colors[t.parts[i].id] || colors['*'];
+  const pal = [...new Set(t.parts.map((p, i) => color(i)))];
+  const px = new Uint8Array(m.w * m.h); for (let j = 0; j < px.length; j += 1) if (m.owner[j]) px[j] = pal.indexOf(color(m.owner[j] - 1)) + 1;
+  const bits = new Uint8Array((96 * 24) / 8);
+  for (let y = 6; y < 18; y += 1) for (let x = 8; x < 88; x += 1) if ((x % 12 < 2) || (y === 6 && x % 12 < 8) || (y === 17 && x % 12 < 8)) { const j = y * 96 + x; bits[j >> 3] |= 128 >> (j & 7); }
+  const snack = { w: 32, h: 32, pal: ['#c92a2a', '#2f9e44'], px: new Uint8Array(32 * 32) };
+  for (let y = 0; y < 32; y += 1) for (let x = 0; x < 32; x += 1) if (Math.hypot(x - 16, y - 18) < 10) snack.px[y * 32 + x] = 1; else if (x >= 15 && x <= 17 && y >= 3 && y < 9) snack.px[y * 32 + x] = 2;
+  return { ...pack({ lookA: { w: m.w, h: m.h, pal, px }, name: { w: 96, h: 24, bits, blank: false }, snack }), n: t.n, b: {} };
+}
+const ART = Object.entries(COLORS).map(([id, c]) => [`kid_ava|${id}`, { rev: 1, doc: docOf(PAGES.find((p) => p.id === id), c) }]);
+
+function family() {
+  const s = emptyState();
+  s.settings.pinHash = fallbackHash('kidquest:1234');
+  s.settings.sound = false;
+  s.settings.questView = 'village';
+  const kid = (id, name, color, pages) => ({ id, name, color, tasks: defaultTasks(), startDate: day, seenUnlocks: [], seenMoves: [], owned: [], spent: 0, buddy: { species: 'fox', outfit: { background: 'bg-meadow' } }, craft: { pages } });
+  s.kids.push(kid('kid_ava', 'Ava', '#ff6b6b', Object.fromEntries(Object.keys(COLORS).map((id) => [id, { f: day, a: 1, d: day }]))));
+  s.kids.push(kid('kid_ben', 'Ben', '#4dabf7', {}));
+  return s;
+}
+
+const site = await serve('.');
+const browser = await chromium.launch();
+const errors = [];
+
+async function closeModals(page) {
+  for (let i = 0; i < 6 && await page.locator('#modal:not([hidden])').count(); i += 1) {
+    const close = page.locator('#modal [data-action="modal-close"]');
+    if (await close.count()) await close.first().click(); else await page.keyboard.press('Escape');
+    await page.clock.runFor(400);
+  }
+}
+/** Runs the page's clock on in small steps until check() holds in the page (or 30 s of its time pass). */
+async function until(page, check, arg, what) {
+  for (let t = 0; t < 30000; t += 250) {
+    if (await page.evaluate(check, arg)) return;
+    await page.clock.runFor(250);
+  }
+  assert.fail(`never happened: ${what}`);
+}
+const tap = (page, sel) => page.evaluate((q) => document.querySelector(q).click(), sel);
+const text = async (page, sel) => (await page.locator(sel).first().textContent()).replace(/\s+/g, ' ').trim();
+const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png` });
+const pv = (page) => page.evaluate(() => window.kqPreserve());
+const foxOf = async (page) => (await pv(page)).animals.find((a) => a.id === 'oak-fox');
+/** The panel's pixels in a box [x, y, w, h] (panel pixels), as a string to compare. */
+const pixels = (page, box) => page.evaluate((b) => [...document.querySelector('.pv-canvas').getContext('2d').getImageData(b[0], b[1], b[2], b[3]).data].join(','), box);
+/** Where a panel pixel is on the screen (CSS px). */
+const onScreen = (page, x, y) => page.evaluate(([u, v, W, H]) => { const r = document.querySelector('.pv-canvas').getBoundingClientRect(); return [r.left + ((u + 0.5) * r.width) / W, r.top + ((v + 0.5) * r.height) / H]; }, [x, y, HOLLOW.W, HOLLOW.H]);
+
+async function open(viewport) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/favicon|ERR_|net::/.test(m.text())) errors.push(m.text()); });
+  await page.clock.install({ time: at(day, '16:00') });
+  await page.goto(site.url);
+  await page.evaluate(async ([s, d, art]) => {
+    localStorage.setItem('kidquest.v1', JSON.stringify(s));
+    localStorage.setItem('kidquest.house', JSON.stringify({ kid_ava: { day: d, inside: false, place: 'out' }, kid_ben: { day: d, inside: false, place: 'out' } }));
+    localStorage.setItem('kidquest.night', 'day');
+    await new Promise((done, fail) => {
+      const req = indexedDB.open('kidquest-craft', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('art');
+      req.onsuccess = () => { const db = req.result; const tx = db.transaction('art', 'readwrite'); for (const [k, row] of art) tx.objectStore('art').put(row, k); tx.oncomplete = () => { db.close(); done(); }; tx.onerror = () => fail(tx.error); };
+      req.onerror = () => fail(req.error);
+    });
+  }, [family(), day, ART]);
+  await page.reload();
+  return { ctx, page };
+}
+
+/** From the kid picker into the kid's Craft House and through the back door. */
+async function toPreserve(page, kidId) {
+  await openKid(page, `[data-action="open-kid"][data-id="${kidId}"]`);
+  await page.clock.runFor(1500);
+  await closeModals(page);
+  if (!await page.locator('.craft-house').count()) await tap(page, '.v-craft');
+  await until(page, () => Boolean(document.querySelector('.craft-house[data-live]')), null, 'in the Craft House');
+  await page.clock.runFor(600);
+  await tap(page, '.c-station[data-spot="gate"]');
+  await until(page, () => Boolean(document.querySelector('.screen.preserve #craft-preserve[data-live] .pv-canvas')), null, 'the back door opens on the preserve');
+  await page.evaluate(async () => { window.kqPreserve = (await import('./js/craftpreserve.js')).preserveState; });
+}
+/** Taps the fox and waits for its card. */
+async function tapFox(page) {
+  await until(page, () => Boolean(window.kqPreserve().animals.find((a) => a.id === 'oak-fox')?.box), null, 'the fox is drawn');
+  const b = (await foxOf(page)).box;
+  const [x, y] = await onScreen(page, b[0] + b[2] / 2, b[1] + b[3] / 2);
+  await page.mouse.click(x, y);
+  await until(page, () => Boolean(document.querySelector('.pv-veil .pv-card .pv-portrait canvas')), null, 'the fox\'s portrait card opens');
+}
+/** The panel: a whole number of device pixels a panel pixel, never smoothed. Returns that number. */
+async function wholePixels(page) {
+  const r = await page.evaluate(() => { const cv = document.querySelector('.pv-canvas'); const b = cv.getBoundingClientRect(); return { w: b.width, h: b.height, cw: cv.width, ch: cv.height, dpr: devicePixelRatio, ir: getComputedStyle(cv).imageRendering }; });
+  assert.deepEqual([r.cw, r.ch], [HOLLOW.W, HOLLOW.H], 'the canvas is the panel\'s size');
+  const q = (r.w * r.dpr) / r.cw;
+  assert.ok(Math.abs(q - Math.round(q)) < 0.01 && Math.abs((r.h * r.dpr) / r.ch - q) < 0.01, `whole device pixels a panel pixel (${q})`);
+  assert.equal(r.ir, 'pixelated');
+  return Math.round(q);
+}
+
+// ---------- a tablet ----------
+{
+  const { ctx, page } = await open(TABLET);
+  const tabs = ctx.pages().length;
+  await toPreserve(page, 'kid_ava');
+  assert.equal(await text(page, '.screen.preserve .kid-title b'), '🌿 Oak Hollow');
+  assert.equal(await wholePixels(page), 6, '3 CSS px a panel pixel on a tablet');
+  await until(page, () => window.kqPreserve().animals.length === 3 && window.kqPreserve().animals.every((a) => a.box), null, 'fox, owl and frog drawn');
+  assert.equal(await page.locator('.pv-empty').count(), 0, 'not empty');
+  const look = await page.evaluate(() => {
+    const cv = document.querySelector('.pv-canvas'); const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    const colors = new Set(); let orange = 0;
+    for (let i = 0; i < d.length; i += 4) { colors.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]); if (d[i] > d[i + 1] + 40 && d[i] > d[i + 2] + 80) orange += 1; }
+    return { colors: colors.size, orange };
+  });
+  assert.ok(look.colors > 12, `drawn, not blank (${look.colors} colors)`);
+  assert.ok(look.orange > 150, `the fox's orange in it (${look.orange})`);
+  // the fox moves: its box shows different pixels a moment later
+  const box = (await foxOf(page)).box; const wide = [Math.max(0, box[0] - 30), Math.max(0, box[1] - 10), box[2] + 60, box[3] + 14];
+  const before = await pixels(page, wide); let moved = false;
+  for (let i = 0; i < 12 && !moved; i += 1) { await page.clock.runFor(250); moved = (await pixels(page, wide)) !== before; }
+  assert.ok(moved, 'the fox moves');
+  await page.clock.runFor(400);
+  await shot(page, 'preserve-tablet');
+  // a tap on the fox: it reacts, then its card
+  await tapFox(page);
+  assert.equal((await pv(page)).card, 'oak-fox');
+  assert.equal(await text(page, '.pv-name'), FOX.name);
+  assert.equal(await text(page, '.pv-fact'), FOX.fact);
+  assert.equal(await text(page, '.pv-since'), 'Alive since today');
+  assert.equal(await page.locator('.pv-sign canvas').count(), 1, 'its name sign');
+  assert.equal(await page.locator('.pv-snack canvas').count(), 1, 'the snack');
+  await page.clock.runFor(600);
+  await shot(page, 'card-tablet');
+  await page.click('.pv-card [data-pv="close"]');
+  assert.equal(await page.locator('.pv-veil').count(), 0, '✕ closes it');
+  assert.equal((await pv(page)).card, null);
+  // a tap outside the card closes it too
+  await tapFox(page);
+  await page.mouse.click(8, 790);
+  assert.equal(await page.locator('.pv-veil').count(), 0, 'a tap outside closes it');
+  assert.equal(ctx.pages().length, tabs, 'no new window or tab');
+  // back into the Craft House: the loop stops
+  await tap(page, '[data-action="preserve-back"]');
+  await until(page, () => Boolean(document.querySelector('.craft-house[data-live]')), null, 'back in the Craft House');
+  await page.clock.runFor(300);
+  assert.equal((await pv(page)).on, false, 'the preserve is left');
+  // Ben has nothing alive: the den's ghost and the line
+  await page.reload();
+  await toPreserve(page, 'kid_ben');
+  assert.equal(await text(page, '.pv-empty'), EMPTY_LINE);
+  assert.equal((await pv(page)).animals.length, 0);
+  await page.clock.runFor(400);
+  const ghost = await page.evaluate(([x, y]) => {   // paper-white dots over the den's plot
+    const d = document.querySelector('.pv-canvas').getContext('2d').getImageData(x - 40, y - 60, 80, 62).data; let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 180 && d[i + 1] > 170 && d[i + 2] > 150) n += 1;
+    return n;
+  }, [HOLLOW.homes[0].x, HOLLOW.homes[0].y]);
+  assert.ok(ghost > 40, `the den's ghost (${ghost} light pixels)`);
+  await shot(page, 'empty-tablet');
+  await ctx.close();
+}
+
+// ---------- a phone ----------
+{
+  const { ctx, page } = await open(PHONE);
+  await toPreserve(page, 'kid_ava');
+  assert.equal(await wholePixels(page), 4, '2 CSS px a panel pixel on a phone');
+  const side = await page.evaluate(() => { const s = document.querySelector('#craft-preserve'); return [s.scrollWidth, s.clientWidth]; });
+  assert.ok(side[0] > side[1], 'the stage scrolls sideways');
+  await until(page, () => Boolean(window.kqPreserve().animals.find((a) => a.id === 'oak-fox')?.box), null, 'the fox is drawn');
+  await page.clock.runFor(400);
+  await shot(page, 'preserve-phone');
+  await tapFox(page);
+  assert.equal(await text(page, '.pv-fact'), FOX.fact);
+  await page.clock.runFor(600);
+  await shot(page, 'card-phone');
+  await page.click('.pv-card [data-pv="close"]');
+  await ctx.close();
+}
+
+await browser.close();
+site.close();
+if (errors.length) { console.log(errors.join('\n')); process.exit(1); }
+console.log('craftpreserve: ok');

@@ -282,3 +282,29 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
 .rk-since { margin: 0; font: 700 1.3rem/1.2 var(--px-font); }
 .rk-elsewhere { padding: 8px 12px; text-align: center; background: #e7f5ff; border: 3px dashed var(--px-ink); border-radius: 6px; }
 .rack-page.alive .rk-fact { font-size: 1.15rem; }
+
+/* ---------- the nature preserve, Oak Hollow (js/craftpreserve.js) ----------
+   One canvas at the panel's size, grown by a transform (set in the code) to whole device pixels a
+   panel pixel; its box holds the grown size and the stage scrolls sideways when it is wider. */
+.screen.preserve { max-width: none; position: relative; }
+.pv-stage { overflow-x: auto; overflow-y: hidden; border: 3px solid var(--px-ink); border-radius: 6px; background: var(--px-ink); }
+.pv-box { position: relative; overflow: hidden; }
+.pv-canvas { display: block; image-rendering: pixelated; transform-origin: 0 0; cursor: pointer; }
+.pv-empty { margin: 14px 0 0; padding: 10px 12px; font: 700 1.3rem/1.25 var(--px-font); text-align: center; background: #fff3bf; border: 3px solid var(--px-ink); border-radius: 6px; }
+/* the portrait card over the scene (the rack page's fact and since line) */
+.pv-veil { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(27, 20, 48, 0.55); }
+.pv-card { position: relative; width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; box-sizing: border-box; display: grid; gap: 10px; justify-items: center; text-align: center; }
+.pv-x { position: absolute; top: 8px; right: 8px; }
+.pv-name { margin: 0 44px; font-family: var(--px-font); font-size: 1.8rem; line-height: 1.1; }
+.pv-portrait { width: 100%; display: flex; justify-content: center; overflow: hidden; }
+.pv-extras { display: flex; gap: 14px; justify-content: center; align-items: flex-end; flex-wrap: wrap; }
+.pv-extras:empty { display: none; }
+.pv-sign { width: auto; }
+.pv-sign canvas { border: 0 !important; border-radius: 0 !important; }
+.pv-snack { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pv-snack figcaption { font: 700 1rem/1 var(--px-font); }
+.pv-fact, .pv-since { margin: 0; }
+@media (max-width: 700px) {
+  .pv-name { font-size: 1.5rem; }
+  .pv-fact { font-size: 1.15rem; }
+}

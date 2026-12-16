@@ -266,6 +266,8 @@ const SHELL = [
   'js/craftstore.js',
   'js/craftalive.js',
   'js/craftlens.js',
+  'js/craftpreserve.js',
+  'js/preserveart.js',
   'manifest.webmanifest',
   'icons/favicon-48.png',
   'icons/icon-192.png',

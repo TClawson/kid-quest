@@ -1445,6 +1445,7 @@ const craftHandlers = {
     if (id === 'guides') { openGuides(); return true; }
     if (id === 'rack') { openRack(); return true; }
     if (id === 'lens') { openLens(); return true; }
+    if (id === 'gate') { openPreserve(); return true; }
     return false;
   },
   onExit: () => {
@@ -3459,6 +3460,29 @@ function openLens() {
 }
 const mountLens = (root) => { craftLens?.mountLens(root); };
 
+// The nature preserve behind the Craft House's back door brings the pages and the live puppets with
+// it, so it loads when a kid first walks through. Once it has arrived its buttons join the actions
+// and the screen is drawn.
+let craftPreserve = null;
+let preserveLoad = null;
+const loadPreserve = () => (preserveLoad ||= import('./craftpreserve.js').then((m) => {
+  craftPreserve = m;
+  Object.assign(actions, m.preserveActions);
+  return m;
+}).catch(() => { preserveLoad = null; return null; }));
+const viewPreserve = () => {
+  if (craftPreserve) return craftPreserve.viewPreserve();
+  loadPreserve().then((m) => { if (m && ui.view === 'preserve') m.enterPreserve(); });
+  return '<div class="screen preserve"><header class="kid-head"><button class="btn ghost round" data-action="preserve-back" aria-label="Back to the Craft House">←</button><div class="kid-title"><b>🌿 Oak Hollow</b></div></header><p class="muted">Opening the back door…</p></div>';
+};
+/** The gate station in the Craft House: the back door opens on the nature preserve. */
+function openPreserve() {
+  ui.view = 'preserve';
+  if (craftPreserve) craftPreserve.enterPreserve(); else render();
+  window.scrollTo(0, 0);
+}
+const mountPreserve = (root) => { craftPreserve?.mountPreserve(root); };
+
 /** The parent's Today: the kids' asks for a print, once the rack has loaded (it loads when there are any). */
 function rackAsksCard() {
   if (craftRack) return craftRack.asksCardHtml(state.kids, state.settings, today());
@@ -3466,7 +3490,7 @@ function rackAsksCard() {
   return '';
 }
 
-const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, craft: viewCraft, guides: viewGuides, rack: viewRack, lens: viewLens, station: viewStation, tokens: viewTokens };
+const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, craft: viewCraft, guides: viewGuides, rack: viewRack, lens: viewLens, preserve: viewPreserve, station: viewStation, tokens: viewTokens };
 
 // Rows that scroll sideways (wardrobe tabs, buddy picker...) keep their place when the screen is redrawn.
 const SIDE_SCROLLERS = '.tabs, .pick';
@@ -3571,6 +3595,7 @@ function render() {
   mountCraftTest($app);
   mountLens($app);
   mountRack($app);
+  mountPreserve($app);
   keepAwake(guideOpen()); // a how-to guide keeps the screen lit (idlesleep.js)
   mountStationCard($app);
   mountLab($app);
@@ -3637,6 +3662,8 @@ const actions = {
   'rack-back': () => { ui.view = 'kid'; ui.rackPage = null; render(); },
   // out of the come-alive camera, back into the Craft House (also before it has loaded)
   'lens-back': () => { ui.view = 'kid'; render(); },
+  // out of the nature preserve, back into the Craft House (also before it has loaded)
+  'preserve-back': () => { ui.view = 'kid'; render(); },
   'test-tools': () => { ui.testTools = !ui.testTools; render(); },
   'listen-start': () => startListenTest(),
   'listen-mode': (el) => {
