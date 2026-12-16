@@ -675,6 +675,8 @@ function labHex(L, a, b) {
   return hex(enc(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), enc(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), enc(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s));
 }
 
+// How far (in Oklab) a whole part's painted color may be from the color it has before the palette makes room for it.
+const PART_OFF = 0.02;
 /** Is an evened-out color blank paper? Nearly as bright as paper, with almost no tint. */
 const isPaper = (light, tint) => light > 0.92 && tint < 0.06;
 
@@ -684,7 +686,9 @@ const isPaper = (light, tint) => light > 0.92 && tint < 0.06;
 // (light pencil) is darkened a little so it shows; anything with a tint is kept as it is, so
 // yellow stays yellow. The palette is picked from the picture's own colors: the widest group
 // is split at its mean until there are enough, then each color settles on the mean of the
-// pixels nearest to it. No dithering. Returns { pal: ['#rrggbb'], px } with 0 for empty.
+// pixels nearest to it. `on` may number the picture's parts (1 and up): a part that would come
+// out in a neighbor's color gets a palette color of its own. No dithering. Returns
+// { pal: ['#rrggbb'], px } with 0 for empty.
 function paint(rgb, on, n, max, paper) {
   const px = new Uint8Array(n); const lab = new Float32Array(n * 3); const perm = new Uint32Array(n); let count = 0; let papers = 0;
   for (let i = 0; i < n; i += 1) {
@@ -713,16 +717,47 @@ function paint(rgb, on, n, max, paper) {
     if (i === g.a || i === g.b) { g.wide = 0; continue; }
     groups.splice(groups.indexOf(g), 1, size(g.a, i), size(i, g.b));
   }
-  const K = groups.length; const cen = new Float64Array(K * 3); const tot = new Float64Array(K * 4); const which = new Uint8Array(n);
+  let K = groups.length; const cen = new Float64Array(room * 3); const tot = new Float64Array(room * 4); const which = new Uint8Array(n);
   groups.forEach((g, k) => { for (let q = g.a; q < g.b; q += 1) { which[perm[q]] = k; for (let c = 0; c < 3; c += 1) cen[3 * k + c] += lab[3 * perm[q] + c] / (g.b - g.a); } });
-  for (let round = 0; round < 4; round += 1) {
-    tot.fill(0);
-    for (let q = 0; q < count; q += 1) {
-      const i = perm[q]; let best = 0; let bd = Infinity;
-      for (let k = 0; k < K; k += 1) { const d = (lab[3 * i] - cen[3 * k]) ** 2 + (lab[3 * i + 1] - cen[3 * k + 1]) ** 2 + (lab[3 * i + 2] - cen[3 * k + 2]) ** 2; if (d < bd) { bd = d; best = k; } }
-      which[i] = best; tot[4 * best] += lab[3 * i]; tot[4 * best + 1] += lab[3 * i + 1]; tot[4 * best + 2] += lab[3 * i + 2]; tot[4 * best + 3] += 1;
+  const settle = (rounds) => {   // every pixel to its nearest color, and each color to the mean of its pixels
+    for (let round = 0; round < rounds; round += 1) {
+      tot.fill(0);
+      for (let q = 0; q < count; q += 1) {
+        const i = perm[q]; let best = 0; let bd = Infinity;
+        for (let k = 0; k < K; k += 1) { const d = (lab[3 * i] - cen[3 * k]) ** 2 + (lab[3 * i + 1] - cen[3 * k + 1]) ** 2 + (lab[3 * i + 2] - cen[3 * k + 2]) ** 2; if (d < bd) { bd = d; best = k; } }
+        which[i] = best; tot[4 * best] += lab[3 * i]; tot[4 * best + 1] += lab[3 * i + 1]; tot[4 * best + 2] += lab[3 * i + 2]; tot[4 * best + 3] += 1;
+      }
+      if (round < rounds - 1) for (let k = 0; k < K; k += 1) if (tot[4 * k + 3]) for (let c = 0; c < 3; c += 1) cen[3 * k + c] = tot[4 * k + c] / tot[4 * k + 3];
     }
-    if (round < 3) for (let k = 0; k < K; k += 1) if (tot[4 * k + 3]) for (let c = 0; c < 3; c += 1) cen[3 * k + c] = tot[4 * k + c] / tot[4 * k + 3];
+  };
+  settle(4);
+  // A part keeps its own color. `on` numbers the parts: where a part, taken as a whole, comes out
+  // a different color than it has (a small part painted with a bigger neighbor's color), a
+  // color is freed for it, an unused one or else the two colors nearest each other made one,
+  // and starts from that part's own mean.
+  const reg = new Float64Array(256 * 7); const gap = (x, y) => Math.hypot(cen[3 * x] - cen[3 * y], cen[3 * x + 1] - cen[3 * y + 1], cen[3 * x + 2] - cen[3 * y + 2]);
+  for (let pass = 0; pass < 2 * room && K; pass += 1) {
+    reg.fill(0);
+    for (let q = 0; q < count; q += 1) { const i = perm[q]; const o = 7 * on[i]; const k = 3 * which[i]; for (let c = 0; c < 3; c += 1) { reg[o + c] += lab[3 * i + c]; reg[o + 3 + c] += cen[k + c]; } reg[o + 6] += 1; }
+    let part = -1; let off = PART_OFF;
+    for (let r = 0; r < 256; r += 1) {
+      const o = 7 * r; const m = reg[o + 6]; if (m < 8) continue;
+      const d = Math.hypot(reg[o] - reg[o + 3], reg[o + 1] - reg[o + 4], reg[o + 2] - reg[o + 5]) / m; if (d > off) { off = d; part = r; }
+    }
+    if (part < 0) break;
+    let spare = -1;
+    if (K < room) { spare = K; K += 1; } else {
+      for (let k = 0; k < K && spare < 0; k += 1) if (!tot[4 * k + 3]) spare = k;
+      if (spare < 0) {
+        let a = -1; let near = off;   // only two colors nearer each other than the part is off: making them one costs less than it mends
+        for (let x = 0; x < K; x += 1) for (let y = x + 1; y < K; y += 1) { const d = gap(x, y); if (d < near) { near = d; a = x; spare = y; } }
+        if (a < 0) break;
+        const wa = tot[4 * a + 3]; const wb = tot[4 * spare + 3];
+        for (let c = 0; c < 3; c += 1) cen[3 * a + c] = (cen[3 * a + c] * wa + cen[3 * spare + c] * wb) / (wa + wb);
+      }
+    }
+    for (let c = 0; c < 3; c += 1) cen[3 * spare + c] = reg[7 * part + c] / reg[7 * part + 6];
+    settle(3);
   }
   // most-used color first; paper, when it is kept, before them all
   const order = []; for (let k = 0; k < K; k += 1) if (tot[4 * k + 3]) order.push(k);

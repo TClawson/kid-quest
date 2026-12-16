@@ -535,16 +535,39 @@ test('every page in js/craftpages.js scans: found, lined up, colors on the right
     assert.ok(r.ok, `${p.id}: ${r.reason}`); assert.equal(r.page, p.id); assert.equal(r.n, p.n); assert.equal(r.markers, 5); assert.deepEqual(codes(r), [], p.id);
     const off = Math.max(...shots.map((s, k) => worstOff(r.frames[k], s)));
     assert.ok(off < ONE_PERCENT / 2, `${p.id}: lines ${off.toFixed(2)} mm off`);
+    // a page with more parts than the fourteen inks used here carries them all, which leaves the palette of
+    // fifteen no room to spare: two inks of one hue (the yellow crayon and the yellow marker) may share a color
+    const close = p.parts.length > 14 ? 24 : 20;
     let worst = 0; let checked = 0;
     for (const q of p.parts) {
       const truth = page.truth[q.id]; if (!truth.every(Number.isFinite)) continue;   // a part too hidden to measure
       const d = far(partMean(r.lookA, p, q.id), truth); worst = Math.max(worst, d); checked += 1;
-      assert.ok(d < 20, `${p.id}, ${q.id}: ${partMean(r.lookA, p, q.id).map(Math.round)} for ${truth.map(Math.round)}`);
+      assert.ok(d < close, `${p.id}, ${q.id}: ${partMean(r.lookA, p, q.id).map(Math.round)} for ${truth.map(Math.round)}`);
       assert.notEqual(r.lookB.colors[q.id], PAPER, `${p.id}, ${q.id} was colored`);
     }
-    assert.ok(checked >= Math.min(4, p.parts.length)); assert.ok(r.bytes < 8000, `${r.bytes} bytes`);
-    assert.equal(r.name.blank, false); assert.ok(r.snack);
+    // a home is the richer page: more parts, so more bytes, and it has no snack box
+    assert.ok(checked >= Math.min(4, p.parts.length)); assert.ok(r.bytes < (p.kind === 'home' ? 15000 : 8000), `${r.bytes} bytes`);
+    assert.equal(r.name.blank, false); assert.equal(Boolean(r.snack), p.kind === 'animal');
     assert.deepEqual(unpack(JSON.parse(JSON.stringify(r.packed))).px, r.lookA.px);
     t.diagnostic(`${p.id}: lines ${off.toFixed(2)} mm, worst color error ${worst.toFixed(1)} over ${checked} parts, ${r.lookA.pal.length} colors, ${r.bytes} bytes, ${r.timings.total} ms`);
   }
+});
+
+test('a small part keeps its own color beside bigger parts in colors near it', async (t) => {
+  if (!existsSync(new URL('../js/craftpages.js', import.meta.url))) { t.skip('js/craftpages.js is not here yet'); return; }
+  const { PAGES } = await import('../js/craftpages.js');
+  const p = PAGES.find((q) => q.parts.length > 20); if (!p) { t.skip('no page with many parts'); return; }
+  // twelve inks, a crayon and a marker of one hue among them: the marker's parts are small beside the crayon's
+  const crayons = ['#e07b28', '#3568c9', '#3f9a4c', '#c9403a', '#8a56b8', '#f2d83b', '#7b4a2b'];
+  const colors = {}; p.parts.forEach((q, k) => { const i = k % 12; colors[q.id] = i < 7 ? crayons[i] : { c: crayons[i - 7], kind: 'marker' }; });
+  const page = printPage(p, { seed: 6, over: 1, colors, name: true, snack: true });
+  const shots = [0, 1, 2, 3].map((k) => shoot(page, { fill: 0.85, tilt: 13 - 2 * k, rot: -6 + 4 * k, tiltDir: 70 * k, seed: 100 + k, glare: { x: 70 + 25 * k, y: 100 + 20 * k, r: 7 } }));
+  const r = scanPage(shots, [...PAGES, PATCHES], { expect: p.id });
+  assert.ok(r.ok, r.reason); let worst = 0;
+  for (const q of p.parts) {
+    const truth = page.truth[q.id]; if (!truth.every(Number.isFinite)) continue;
+    const d = far(partMean(r.lookA, p, q.id), truth); worst = Math.max(worst, d);
+    assert.ok(d < 20, `${p.id}, ${q.id}: ${partMean(r.lookA, p, q.id).map(Math.round)} for ${truth.map(Math.round)}`);
+  }
+  t.diagnostic(`${p.id} in twelve inks: worst color error ${worst.toFixed(1)}`);
 });
