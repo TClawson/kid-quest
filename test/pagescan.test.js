@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { HINTS, WARNINGS, toGrey, findMarkers, homography, track, pageToFrame, spriteRgba, pack, unpack, scanPage } from '../js/pagescan.js';
+import { HINTS, WARNINGS, toGrey, findMarkers, layPage, readStrip, homography, track, pageToFrame, spriteRgba, pack, unpack, scanPage } from '../js/pagescan.js';
 import { SHEET, ART, MARKERS, MOD, WORK, PAPER, INK, PATCHES, rasterSheet, partMasks } from '../js/craftpage.js';
 import { distTo } from '../js/pathkit.js';
 import { CRITTER, PLAN, oval, printPage, shoot } from './helpers/fakephoto.js';
@@ -193,6 +193,18 @@ test('the page number is read off the paper, and a spoiled strip is reported, ne
     const r = scanPage([spoiled], [CRITTER, OTHER, PATCHES]);
     assert.equal(r.ok, false, `cell ${cell} spoiled`); assert.equal(r.reason, 'no-number'); assert.equal(r.n, null);
   }
+  // a sheet that curls up at the top carries the strip above where the five squares put it: it is looked for there
+  for (const [seed, rot] of [[31, 4], [33, 182]]) {
+    const curled = shoot(plain(), { fill: 0.85, tilt: 6, rot, seed, curl: 6 });
+    const g = toGrey(curled.data, curled.width, curled.height, 1); const lay = layPage(findMarkers(g.data, g.w, g.h), g.data, g.w, g.h);
+    assert.equal(lay.found, 5); assert.equal(readStrip(g.data, g.w, g.h, lay.H).n, null, 'where the squares put it, the strip does not read');
+    assert.equal(lay.n, 7, `curled, turned ${rot}`);
+    const r = scanPage([curled], [CRITTER, OTHER]); assert.ok(r.ok); assert.equal(r.n, 7); assert.equal(r.page, 'test-critter');
+    const g2 = toGrey(curled.data, curled.width, curled.height, 2); assert.equal(track(g2.data, g2.w, g2.h, null).n, 7);
+    // and a strip covered or misprinted on a curled sheet is still never guessed
+    assert.equal(scanPage([shoot(plain(), { fill: 0.85, tilt: 6, rot, seed, curl: 6, cover: 'strip' })], [CRITTER, OTHER]).reason, 'no-number');
+    for (const cell of [3, 9, 14]) assert.equal(scanPage([shoot(printPage(CRITTER, { flip: [cell] }), { fill: 0.85, tilt: 6, rot, seed, curl: 6 })], [CRITTER, OTHER]).reason, 'no-number', `curled, cell ${cell} spoiled`);
+  }
   // the strip wins over what the app expected
   const good = cleanFrames().slice(0, 2);
   const swapped = scanPage(good, [CRITTER, OTHER], { expect: 'other-critter' });
@@ -227,6 +239,8 @@ test('the live tracker names the squares, outlines the page and coaches the kid'
   const flipped = see({ rot: 185 }).track(null);
   assert.equal(flipped.found, 5); assert.equal(flipped.n, 7);
   { const M = MARKERS[0]; const f = see({ rot: 185 }).f; const [x, y] = small(f, f.at(M.x, M.y)); const m = flipped.markers.find((k) => k.id === 'tl'); assert.ok(Math.hypot(m.x - x, m.y - y) < 0.6, 'upside down, the top-left square is still the top-left square'); }
+  const unread = see({ cover: 'strip' }).track(first);
+  assert.equal(unread.n, null); assert.equal(unread.hint, 'number', 'the page is not ready until its number is read'); assert.equal(unread.ready, false);
   const hidden = see({ cover: 'br' }).track(first);
   assert.equal(hidden.found, 4); assert.equal(hidden.hint, 'ready', 'four squares are enough'); assert.ok(!hidden.markers.some((m) => m.id === 'br'));
   // coaching

@@ -24,6 +24,7 @@ export const HINTS = {
   closer: 'Move a little closer.',
   flat: 'Hold the tablet flat over the page.',
   still: 'Hold still...',
+  number: 'Lay the page flat and hold still.',
   ready: 'Got it!',
 };
 /** What a finished scan may want to say (scanPage().warnings). */
@@ -273,7 +274,8 @@ export function findMarkers(g, w, h) {
   }
   // a sharp picture shows all five this way; when it does not, look again the way that reads blurred ones
   let sure = 0; for (const k of found) if (k.hits >= 2) { found[sure] = k; sure += 1; }
-  if (sure < NEED) { found.length = sure; softRows(g, w, h, T, found, near); }   // a place seen only once the first way gets its second chance here
+  found.length = sure;   // a place seen only once the first way gets its second chance in softRows
+  if (sure < NEED) softRows(g, w, h, T, found, near);
   const out = found.filter((k) => k.hits >= 2).sort((a, b) => b.hits - a.hits).slice(0, 8);
   for (const k of out) refine(g, w, h, k);
   return out;
@@ -351,20 +353,47 @@ function sized(H, m, k) {
 
 const at = (g, w, h, x, y) => (x >= 0 && y >= 0 && x <= w - 1 && y <= h - 1 ? g[Math.round(y) * w + Math.round(x)] : -1);
 
+const BEND = 4;        // readStrip: how far (mm) a bent sheet may carry the strip's ends up or down
+const BEND_STEP = 0.5;
+
+// The strip read with its left end moved down by a and its right end by b (page mm, the
+// cells between moved in proportion): { n, ok, margin }, margin being how clearly the least
+// clear cell fell on its side of the cut (1 = as clear as the end cells).
+function stripAt(g, w, h, H, a, b) {
+  const c = STRIP.cell; const bits = []; const yc = STRIP.y + c / 2; const yw = STRIP.y - 3;
+  const cell = (xc, y, r) => { let s = 0; for (let k = 0; k < 5; k += 1) { map(H, xc + (k === 1 ? -r : k === 2 ? r : 0), y + (k === 3 ? -r : k === 4 ? r : 0)); const v = at(g, w, h, PT[0], PT[1]); if (v < 0) return -1; s += v; } return s / 5; };
+  const ratio = (i) => { const xc = STRIP.x + (i + 0.5) * c; const dy = a + ((b - a) * (i + 0.5)) / STRIP.cells; const v = cell(xc, yc + dy, c / 4); const white = cell(xc, yw + dy, c / 5); return v < 0 || white <= 0 ? NaN : v / white; };
+  const no = { n: null, ok: false, margin: 0 };
+  const left = ratio(0); const right = ratio(STRIP.cells - 1); const dark = (left + right) / 2; const cut = (1 + dark) / 2;
+  if (!(left < 0.62 && right < 0.62) || !(ratio(-1.2) > cut && ratio(STRIP.cells + 0.2) > cut)) return no;
+  let margin = Infinity;
+  for (let i = 0; i < STRIP.cells; i += 1) { const r = ratio(i); if (Number.isNaN(r)) return no; bits.push(r < cut ? 1 : 0); margin = Math.min(margin, Math.abs(r - cut) / (cut - dark)); }
+  const n = stripNumber(bits);
+  return { n, ok: n !== null, margin };
+}
+
 /**
  * Step 4: reads the page number strip through a page-to-picture map. Returns { n, ok }: ok
  * means the strip was really there (dark end cells, paper beside it) and its check bits
- * agree; n is the number, or null. A wrong check is never guessed at.
+ * agree; n is the number, or null. A wrong check is never guessed at. With bent true (for a
+ * map all five markers agree on) a strip that does not read where the map puts it is looked
+ * for up to BEND mm above and below, each end on its own, as on a sheet that curls: the
+ * clearest read wins, and only when a second, neighbouring place reads the same number.
  */
-export function readStrip(g, w, h, H) {
-  const c = STRIP.cell; const bits = []; const yc = STRIP.y + c / 2; const yw = STRIP.y - 3;
-  const cell = (xc, y, r) => { let s = 0; for (let k = 0; k < 5; k += 1) { map(H, xc + (k === 1 ? -r : k === 2 ? r : 0), y + (k === 3 ? -r : k === 4 ? r : 0)); const v = at(g, w, h, PT[0], PT[1]); if (v < 0) return -1; s += v; } return s / 5; };
-  const ratio = (i) => { const xc = STRIP.x + (i + 0.5) * c; const v = cell(xc, yc, c / 4); const white = cell(xc, yw, c / 5); return v < 0 || white <= 0 ? NaN : v / white; };
-  const left = ratio(0); const right = ratio(STRIP.cells - 1); const dark = (left + right) / 2; const cut = (1 + dark) / 2;
-  if (!(left < 0.62 && right < 0.62) || !(ratio(-1.2) > cut && ratio(STRIP.cells + 0.2) > cut)) return { n: null, ok: false };
-  for (let i = 0; i < STRIP.cells; i += 1) { const r = ratio(i); if (Number.isNaN(r)) return { n: null, ok: false }; bits.push(r < cut ? 1 : 0); }
-  const n = stripNumber(bits);
-  return { n, ok: n !== null };
+export function readStrip(g, w, h, H, bent = false) {
+  const flat = stripAt(g, w, h, H, 0, 0);
+  if (flat.ok || !bent) return { n: flat.n, ok: flat.ok };
+  const steps = Math.round((2 * BEND) / BEND_STEP) + 1; const reads = new Array(steps * steps); let best = -1;
+  for (let i = 0; i < steps; i += 1) for (let j = 0; j < steps; j += 1) {
+    const r = stripAt(g, w, h, H, -BEND + i * BEND_STEP, -BEND + j * BEND_STEP); reads[i * steps + j] = r;
+    if (r.ok && (best < 0 || r.margin > reads[best].margin)) best = i * steps + j;
+  }
+  if (best < 0 || reads[best].margin < 0.25) return { n: null, ok: false };
+  const bi = Math.floor(best / steps); const bj = best % steps; const n = reads[best].n;
+  for (let i = Math.max(0, bi - 1); i <= Math.min(steps - 1, bi + 1); i += 1) for (let j = Math.max(0, bj - 1); j <= Math.min(steps - 1, bj + 1); j += 1) {
+    if ((i !== bi || j !== bj) && reads[i * steps + j].n === n) return { n, ok: true };
+  }
+  return { n: null, ok: false };
 }
 
 const FOURS = [[0, 1, 2, 3], [1, 2, 3, 4], [0, 2, 3, 4], [0, 1, 3, 4], [0, 1, 2, 4]];   // which four markers to stand on
@@ -380,7 +409,7 @@ const turn = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - by) - (by - ay) * (cx
 export function layPage(det, g, w, h) {
   const n = det.length; if (n < 4) return null;
   const src = new Float64Array(10); const dst = new Float64Array(10); const maybe = [];
-  const finish = (H, ids, found) => { const s = readStrip(g, w, h, H); return { H, ids, found, n: s.n, strip: s.ok }; };
+  const finish = (H, ids, found) => { const s = readStrip(g, w, h, H, found === 5); return { H, ids, found, n: s.n, strip: s.ok }; };
   for (const four of FOURS) {
     const M = four.map((i) => MARKERS[i]); const rest = [0, 1, 2, 3, 4].find((i) => !four.includes(i));
     const way = turn(M[0].x, M[0].y, M[1].x, M[1].y, M[2].x, M[2].y);
@@ -419,7 +448,8 @@ const upscale = (H, f) => { const o = (f - 1) / 2; return [f * H[0] + o * H[6], 
  * (id is 'tl', 'tr', 'br', 'bl', 'mid', or null while the page is not understood yet),
  * corners the sheet's four corners for drawing an outline, hint a key of HINTS and text its
  * words. Places are in pixels of the grey picture: times its f for pixels of the frame.
- * ready turns true when four or five markers are understood and have not moved since the
+ * ready turns true when four or five markers are understood, the page's number is read (a
+ * soft picture finds the squares before it can read the strip) and nothing has moved since the
  * frame before: hold that for half a second, then grab frames for scanPage().
  */
 export function track(g, w, h, prev = null) {
@@ -442,7 +472,7 @@ export function track(g, w, h, prev = null) {
     const shape = ((side(0) + side(2)) / (side(1) + side(3))) / (SHEET.w / SHEET.h); const squash = Math.max(shape, 1 / shape);
     let moved = Infinity;
     if (prev && prev.corners) { moved = 0; for (let i = 0; i < 4; i += 1) moved = Math.max(moved, Math.hypot(c[i][0] - prev.corners[i][0], c[i][1] - prev.corners[i][1])); }
-    out.hint = mean < 40 ? 'dark' : off ? 'back' : lean > 1.45 || squash > 1.26 ? 'flat' : small < 2 ? 'closer' : moved > 0.012 * w ? 'still' : 'ready';
+    out.hint = mean < 40 ? 'dark' : off ? 'back' : lean > 1.45 || squash > 1.26 ? 'flat' : small < 2 ? 'closer' : moved > 0.012 * w ? 'still' : lay.n === null ? 'number' : 'ready';
   }
   out.text = HINTS[out.hint]; out.ready = out.hint === 'ready';
   return out;
