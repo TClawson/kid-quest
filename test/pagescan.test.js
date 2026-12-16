@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { HINTS, WARNINGS, toGrey, findMarkers, homography, track, pageToFrame, spriteRgba, pack, unpack, scanPage } from '../js/pagescan.js';
 import { SHEET, ART, MARKERS, MOD, WORK, PAPER, INK, PATCHES, rasterSheet, partMasks } from '../js/craftpage.js';
 import { distTo } from '../js/pathkit.js';
-import { CRITTER, PLAN, printPage, shoot } from './helpers/fakephoto.js';
+import { CRITTER, PLAN, oval, printPage, shoot } from './helpers/fakephoto.js';
 
 const ONE_PERCENT = SHEET.w / 100;   // the alignment target: lines within 1% of the page's width, in millimetres
 const lazy = (fn) => { let v; return () => { if (v === undefined) v = fn(); return v; }; };
@@ -372,6 +372,47 @@ test('coloring outside the lines does not leak in, and the black lines do not gr
   for (let i = 0; i < m.owner.length; i += 1) if (!m.owner[i] && (w.lookA.px[i] || w.lookB.px[i])) assert.fail('color outside the animal');
   for (const id of ['head', 'body', 'tail', 'leg-bn', 'leg-fn']) assert.ok(far(partMean(w.lookA, CRITTER, id), wild.truth[id]) < 14, `${id}: ${partMean(w.lookA, CRITTER, id).map(Math.round)} for ${wild.truth[id].map(Math.round)}`);
   t.diagnostic(`lines: ${off} of ${n} head pixels and ${bodyOff} of ${bodies} body pixels more than 40 from their flat color`);
+});
+
+test('overlapping parts: a part is read only where it shows, and what a part in front hides leaves no trace in the look', (t) => {
+  const r = cleanScan(); const m = partMasks(CRITTER); const n = m.w * m.h; const truth = plain().truth;
+  const cols = r.lookA.pal.map((c) => (c === PAPER ? [255, 255, 255] : rgbOf(c))); const at = (id) => CRITTER.parts.findIndex((p) => p.id === id);
+  // the blue far front leg and the green far back leg run up under the orange body
+  for (const id of ['leg-ff', 'leg-bf']) {
+    const leg = m.parts[at(id)]; const body = m.parts[at('body')]; let hidden = 0; let wrong = 0; let edge = 0;
+    for (let i = 0; i < n; i += 1) {
+      if (m.owner[i] !== at('body') + 1) continue;
+      if (leg.ink[i] && !body.ink[i]) { edge += 1; assert.equal(r.lookA.ink[i], 0, `${id}: its hidden outline is drawn on the body`); assert.equal(r.lookB.ink[i], 0); }
+      if (!leg.fill[i] || m.ink[i]) continue;
+      hidden += 1; const c = cols[r.lookA.px[i] - 1];
+      if (far(c, truth[id]) < far(c, truth.body)) wrong += 1;
+      assert.equal(r.lookB.px[i], r.lookB.pal.indexOf(r.lookB.colors.body) + 1, 'look B is the body\'s one color there');
+    }
+    assert.ok(hidden > 25 && edge > 10, `${id}: ${hidden} pixels and ${edge} of its outline are under the body`);
+    assert.ok(wrong / hidden < 0.05, `${id}: ${wrong} of the ${hidden} body pixels over it took the leg's color`);
+    t.diagnostic(`${id}: ${hidden} body pixels lie over it, ${wrong} nearer the leg's color than the body's; ${edge} pixels of its outline hidden`);
+  }
+});
+
+test('a solid black shape on a part does not grey the part: the color under and round it is the part\'s own', (t) => {
+  const spot = { ...CRITTER, id: 'spotted-critter', n: 9, fills: [{ d: oval(104, 122, 7, 5), on: 'body' }, { d: 'M 150 78 L 158 70 L 166 78 Z', on: 'head' }] };
+  const colors = { body: { c: '#e07b28', kind: 'marker' }, head: { c: '#f2d83b', kind: 'marker' } };
+  const page = printPage(spot, { seed: 4, over: 0, colors });
+  const r = scanPage([0, 1].map((k) => shoot(page, { fill: 0.8, tilt: 11 + 2 * k, rot: 5 - 6 * k, seed: 64 + k })), [CRITTER, spot]);
+  assert.ok(r.ok); assert.equal(r.page, 'spotted-critter'); assert.deepEqual(codes(r), []);
+  const m = partMasks(spot); const cols = r.lookA.pal.map((c) => (c === PAPER ? [255, 255, 255] : rgbOf(c)));
+  for (const id of ['body', 'head']) {
+    const k = spot.parts.findIndex((p) => p.id === id); const P = m.parts[k]; let under = 0; let off = 0; let all = 0; let allOff = 0;
+    for (let i = 0; i < m.owner.length; i += 1) {
+      if (m.owner[i] !== k + 1) continue;
+      const bad = far(cols[r.lookA.px[i] - 1], page.truth[id]) > 40; all += 1; if (bad) allOff += 1;
+      if (P.ink[i] && m.ink[i]) { under += 1; if (bad) off += 1; }
+    }
+    assert.ok(under > 40, `${id}: ${under} pixels under its outline and its black shape`);
+    assert.ok(off === 0 && allOff / all < 0.005, `${id}: ${off} of ${under} pixels under the ink and ${allOff} of ${all} in all are not its color`);
+    assert.ok(far(rgbOf(r.lookB.colors[id]), page.truth[id]) < 10, `${id}: ${r.lookB.colors[id]} for ${page.truth[id].map(Math.round)}`);
+    t.diagnostic(`${id}: ${under} pixels under ink, ${off} off; ${allOff} of ${all} pixels more than 40 from its color`);
+  }
 });
 
 test('a background colored in all over, even in grey pencil, does not shift the animal\'s colors', (t) => {

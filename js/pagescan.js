@@ -3,8 +3,11 @@
 // which way up it is, reads the page number strip, nudges the flattened picture onto the
 // template's printed lines, evens out the light, takes the middle value of a few frames so a
 // shiny spot drops out, then takes the kid's colors from inside each part, shrinks them to a
-// sprite of up to 15 colors and packs that for storing. track() is the quick version for the
-// live camera view; scanPage() is the whole thing. Pure functions on typed arrays, no DOM.
+// sprite of up to 15 colors and packs that for storing. A page's parts overlap, and paper holds
+// color only for the part on top: each part is read where it shows, the printed lines and solid
+// black shapes are read past, and what a part in front hides is left for the puppet to paint
+// in from the part's own colors (js/craftrig.js). track() is the quick version for the live
+// camera view; scanPage() is the whole thing. Pure functions on typed arrays, no DOM.
 // Frame pixels are counted from the centre of the top-left pixel; page points are millimetres.
 import { SHEET, FRAME, MARKERS, MOD, STRIP, WORK, INK, PAPER, stripNumber, sheetItems, rasterSheet, partMasks, boxesFor } from './craftpage.js';
 import { flattenPath, distTo } from './pathkit.js';
@@ -730,9 +733,10 @@ function paint(rgb, on, n, max, paper) {
   return { pal, px };
 }
 
-// Step 8: the kid's colors at sprite size. Every sprite pixel inside the animal averages
-// the working pixels that fall in it, belong to the same part and keep more than `margin`
-// (16ths of a working pixel) clear of printed lines; pixels wholly under a line take their
+// Step 8: the kid's colors at sprite size. Every sprite pixel inside the picture belongs to
+// the part on top there, and averages the working pixels that fall in it, belong to that same
+// part and keep more than `margin` (16ths of a working pixel) clear of printed lines and solid
+// black shapes; pixels wholly under a line or a black shape (an eye, an ear tip) take their
 // color from their part's neighbors. Outside the shapes nothing is read at all, so coloring
 // over the lines cannot leak in.
 function takeColors(Mid, P, masks, margin) {
@@ -857,7 +861,7 @@ const spriteUnpack = (d) => ({ w: d.w, h: d.h, pal: (d.pal.match(/.{6}/g) || [])
  * snack }. pal is the colors' hex run together, px the picture in base64 (4 bits a pixel,
  * empty runs squeezed), tag the 96 x 24 name picture in base64 or null, snack a small
  * { w, h, pal, px } or null. The ink and the parts are not stored: partMasks(template) cuts
- * and re-inks the picture on load.
+ * and re-inks the picture on load, and the puppet paints in again what the parts hide.
  */
 export function pack(scan) {
   return { v: 1, ...spritePack(scan.lookA), tag: scan.name && !scan.name.blank ? b64(scan.name.bits) : null, snack: scan.snack ? spritePack(scan.snack) : null };
@@ -882,7 +886,8 @@ export function unpack(doc) {
  * - markers: how many of the five squares every used frame showed (4 or 5).
  * - frames: one per frame given, { ok, found, n, H, bend }; pageToFrame() uses the last two.
  * - lookA: { w, h, pal, px, ink } the kid's real coloring: px holds 0 for empty or 1 + an
- *   index into pal (up to 15 '#rrggbb'), ink marks the template's outline to draw on top.
+ *   index into pal (up to 15 '#rrggbb'), the color of the part on top at that pixel; ink marks
+ *   the template's outlines, lines and solid shapes that show, to draw on top.
  * - lookB: the same shape with every part filled with its main color; colors maps part id
  *   to that color.
  * - name: { w: 96, h: 24, bits, blank } the name box, 1 bit a pixel; snack: a 32 x 32
