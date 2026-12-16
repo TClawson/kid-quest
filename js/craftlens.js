@@ -172,26 +172,30 @@ function failed(why, readable = false) {
   paint();
 }
 
+/** How many pixels across the reveal's page has for each sprite pixel: it starts as a photo, not as blocks. */
+const FINE = 3;
+
 /**
- * The page as the camera saw it, flattened and shrunk to the sprite's own pixels, for the reveal:
- * { sheet: { w, h, data (RGBA) }, at: [x, y] where the sprite's top-left pixel is on it }.
+ * The page as the camera saw it, flattened, with q pixels across for each of the sprite's own,
+ * for the reveal: { sheet: { w, h, data (RGBA) }, at: [x, y] where the sprite's top-left pixel
+ * is on it (in sprite pixels), q }.
  */
-function flatPage(scan, frames, t) {
+function flatPage(scan, frames, t, q = FINE) {
   let i = -1; scan.frames.forEach((f, j) => { if (f.ok && f.H && frames[j]) i = j; });
   if (i < 0) return null;
   const fr = scan.frames[i]; const img = frames[i]; const m = partMasks(t);
   const ox = Math.ceil(m.x * m.s); const oy = Math.ceil(m.y * m.s);
-  const w = Math.round(SHEET.w * m.s); const h = Math.round(SHEET.h * m.s); const data = new Uint8ClampedArray(w * h * 4);
+  const w = Math.round(SHEET.w * m.s) * q; const h = Math.round(SHEET.h * m.s) * q; const data = new Uint8ClampedArray(w * h * 4);
   const paper = [246, 239, 224];
   for (let v = 0; v < h; v += 1) {
     for (let u = 0; u < w; u += 1) {
-      const [x, y] = pageToFrame(fr, m.x + (u - ox + 0.5) / m.s, m.y + (v - oy + 0.5) / m.s);
+      const [x, y] = pageToFrame(fr, m.x + ((u + 0.5) / q - ox) / m.s, m.y + ((v + 0.5) / q - oy) / m.s);
       const X = Math.round(x); const Y = Math.round(y); const d = 4 * (v * w + u);
       if (X >= 0 && Y >= 0 && X < img.width && Y < img.height) { const s = 4 * (Y * img.width + X); data[d] = img.data[s]; data[d + 1] = img.data[s + 1]; data[d + 2] = img.data[s + 2]; } else { data[d] = paper[0]; data[d + 1] = paper[1]; data[d + 2] = paper[2]; }
       data[d + 3] = 255;
     }
   }
-  return { sheet: { w, h, data }, at: [ox, oy] };
+  return { sheet: { w, h, data }, at: [ox, oy], q };
 }
 
 function reveal() {

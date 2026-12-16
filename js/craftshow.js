@@ -90,8 +90,9 @@ const SHRINK = 8;
  *   most: the most device pixels a sprite pixel (6), maxH: the strip's most CSS height (none),
  *   min: the least canvas width in device pixels (200), room: the CSS width to fill (the box's),
  *   mid: start in the middle, stay: stand where it is (blinking, turning round now and then),
- *   intro: { sheet: { w, h, data } the flattened page at sprite scale, at: [x, y] where the
- *     sprite's top-left pixel is on it }: play the reveal first (a tap on the strip skips it),
+ *   intro: { sheet: { w, h, data } the flattened page, q pixels across for each sprite pixel (1),
+ *     at: [x, y] where the sprite's top-left pixel is on it, in sprite pixels }: play the reveal
+ *     first (a tap on the strip skips it),
  * }
  * Returns the player: { canvas, steps (walk frames played), intro (true while the reveal plays),
  * skip(), stop() }.
@@ -127,7 +128,8 @@ export function playStrip(box, pick, o = {}) {
 
   // the reveal: the page shrinks in whole device pixels onto where the animal stands, then turns into it pixel by pixel
   const intro = o.intro ? (() => {
-    const { sheet, at } = o.intro;
+    const { sheet, at } = o.intro; const q = o.intro.q || 1;
+    const pw = sheet.w / q; const ph = sheet.h / q;   // the page's size in sprite pixels
     const page = document.createElement('canvas'); page.width = sheet.w; page.height = sheet.h;
     page.getContext('2d').putImageData(new ImageData(sheet.data, sheet.w, sheet.h), 0, 0);
     const zoom = Array.from({ length: SHRINK }, (_, i) => Math.max(k, Math.round(k * (1 + (1.5 * (SHRINK - 1 - i)) / (SHRINK - 1)))));
@@ -138,7 +140,7 @@ export function playStrip(box, pick, o = {}) {
       const X = P.x * k; const Y = sky * k;
       if (n < SHRINK) {   // the page, centred on the animal's middle
         const s = zoom[n]; const c = [f0.w / 2, f0.h / 2];
-        cx.drawImage(page, 0, 0, sheet.w, sheet.h, Math.round(X + c[0] * k - (c[0] + at0[0]) * s), Math.round(Y + c[1] * k - (c[1] + at0[1]) * s), sheet.w * s, sheet.h * s);
+        cx.drawImage(page, 0, 0, sheet.w, sheet.h, Math.round(X + c[0] * k - (c[0] + at0[0]) * s), Math.round(Y + c[1] * k - (c[1] + at0[1]) * s), pw * s, ph * s);
         return;
       }
       const part = (n - SHRINK + 1) / (INTRO - SHRINK + 1);   // how much is the animal already
@@ -148,8 +150,8 @@ export function playStrip(box, pick, o = {}) {
           const i = 4 * q;
           if (order[q] < part) { if (end0[i + 3]) { d[i] = end0[i]; d[i + 1] = end0[i + 1]; d[i + 2] = end0[i + 2]; d[i + 3] = 255; } continue; }
           const u = x + at0[0]; const v = y + at0[1];
-          if (u < 0 || v < 0 || u >= sheet.w || v >= sheet.h) continue;
-          const j = 4 * (v * sheet.w + u); d[i] = sheet.data[j]; d[i + 1] = sheet.data[j + 1]; d[i + 2] = sheet.data[j + 2]; d[i + 3] = 255;
+          if (u < 0 || v < 0 || u >= pw || v >= ph) continue;
+          const j = 4 * ((v * q + (q >> 1)) * sheet.w + u * q + (q >> 1)); d[i] = sheet.data[j]; d[i + 1] = sheet.data[j + 1]; d[i + 2] = sheet.data[j + 2]; d[i + 3] = 255;
         }
       }
       mix.getContext('2d').putImageData(img, 0, 0);
