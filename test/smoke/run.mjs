@@ -25,7 +25,7 @@ const SECONDS = {
   'xmas-house': 33, 'xmas-village': 145, 'xmas-carols': 14, 'village-talk': 19,
   vacation: 11, 'night-canvas': 75, 'night-dropped': 40, ambient: 23, meadowlife: 99, 'night-sky': 24,
   'winter-snow': 7, sealife: 15, castlelife: 45, junglelife: 15, spacelife: 60,
-  craftguides: 27,
+  craftguides: 27, craftrack: 16,
 };
 const SECONDS_IF_UNKNOWN = 45;
 

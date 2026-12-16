@@ -1,9 +1,9 @@
 // The Craft House, inside: a walkable workshop in the village world, like the music house
 // (musichouse.js). The kid's badges for finished guides hang on its badge wall (craftart.js). It stands in every village from the first day. The kid taps to walk the
-// buddy round it; walking up to a spot uses it. The guide shelf opens its own screen
-// (craftguides.js); every other spot still says it opens soon. Their own screens come later
-// (the page rack, the come-alive camera, the workbench, the Maker's Book, the shelf of things
-// made and the back door to the nature preserve).
+// buddy round it; walking up to a spot uses it. The guide shelf (craftguides.js) and the page
+// rack (craftrack.js) open their own screens; every other spot still says it opens soon. Their
+// own screens come later (the come-alive camera, the workbench, the Maker's Book, the shelf of
+// things made and the back door to the nature preserve).
 // The door in the front wall leads back out to the village, in front of the Craft House.
 
 import { CROOM, paintCraftRoom, paintBadges } from './craftart.js';
@@ -64,7 +64,7 @@ export function cameInCraft(kidId) { memory.set(kidId, { entering: true }); }
 
 /**
  * Starts every Craft House inside root. handlers: {
- *   onStation(id): a spot was used; true when it opened its own screen (the guide shelf),
+ *   onStation(id): a spot was used; true when it opened its own screen (the guide shelf, the page rack),
  *     otherwise the spot says it opens soon,
  *   onExit(): the buddy went out the door, sound(name),
  * }
@@ -157,7 +157,7 @@ function mount(section, handlers) {
     closeDialog();
   });
 
-  // a spot: one with its own screen opens it (onStation answers true: the guide shelf); the
+  // a spot: one with its own screen opens it (onStation answers true: the guide shelf, the rack); the
   // others say they open soon, for now (their screens come in later steps)
   const useStation = (id) => {
     const s = STATIONS[id];

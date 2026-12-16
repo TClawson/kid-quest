@@ -33,7 +33,7 @@ import { chartArt } from './chartart.js';
 import { ROUTINES, FREE_SEEDS, planDraft, routineList, moveChore, nudgeChore, flexTasks, dayCheck, toggleDay, growable, growTurns, canGrow, signPlan, signedThisWeek, seedThisWeek } from './planrules.js';
 import { musicHouseHtml, mountMusicHouses, cameInMusic } from './musichouse.js';
 import { craftHouseHtml, mountCraftHouses, cameInCraft } from './crafthouse.js';
-import { makingOpen, preserveOpen } from './craftrules.js';
+import { makingOpen, preserveOpen, pagesPerWeek, PAGES_PER_WEEK_MIN, PAGES_PER_WEEK_MAX } from './craftrules.js';
 import { viewGuides, guideActions, openGuides, guideOpen, guideBadges, seenCardHtml } from './craftguides.js';
 import { musicTier, daysToMusicHouse, daysForMusicHouse, studioOpen, labOpen, deskOpen, tierInfo } from './musicrules.js';
 import { spotById, homeLayout, isPlaced, placeFurniture, needsMusicHouse, tankOf, tankRoom } from './furniture.js';
@@ -1443,6 +1443,7 @@ const craftHandlers = {
   // a station with its own screen opens it (true); the others still say they open soon
   onStation: (id) => {
     if (id === 'guides') { openGuides(); return true; }
+    if (id === 'rack') { openRack(); return true; }
     return false;
   },
   onExit: () => {
@@ -2821,6 +2822,7 @@ function parentToday() {
   return `
     ${rewardStrip()}
     <div class="today-list">${state.kids.map(todayCard).join('')}</div>
+    ${rackAsksCard()}
     ${seenCardHtml(state.kids, friendlyDate)}`;
 }
 
@@ -3148,6 +3150,7 @@ ${vacationCard()}
       <label class="row"><input type="checkbox" data-setting-bool="sound" ${st.sound ? 'checked' : ''}> Sounds on</label>
     </div>
 ${allowanceCard()}
+${craftPaperCard()}
 ${printCardHtml()}
 ${stationCard()}
 ${sleepCard()}
@@ -3244,6 +3247,16 @@ function allowanceCard() {
       </div>
       <div class="row wrap allow-row"><label>Bonus up to 🪙 <input type="number" min="0" step="5" class="num" data-allow="bonus" value="${a.bonus}" aria-label="Bonus limit"> a week per kid</label></div>
       <small class="muted allow-help">Every kid can earn the same amount for a perfect week, however many chores they have. It is split across each kid's chores by size (set in Kids). You can give one kid a different amount in their page. On top of it, either parent can give a 🎁 bonus with a reason, up to the bonus limit; bonuses also add the same XP. Changes count from today.</small>` : '<small class="muted">Off: each chore earns the coins and XP typed on it in Kids.</small>'}
+    </div>`;
+}
+
+/** Parents › Settings: how many coloring pages a kid may print on their own each week (craftrules.js pagesPerWeek). */
+function craftPaperCard() {
+  return `
+    <div class="card craft-paper">
+      <h2>🖍️ Craft House paper</h2>
+      <div class="row wrap allow-row"><label>Coloring pages a kid may print each week <input type="number" min="${PAGES_PER_WEEK_MIN}" max="${PAGES_PER_WEEK_MAX}" step="1" class="num" data-craft-pages value="${pagesPerWeek(state.settings)}" aria-label="Coloring pages a kid may print each week"></label></div>
+      <small class="muted">A kid prints from the Craft House's page rack on their own up to this many sheets a week, from ${PAGES_PER_WEEK_MIN} to ${PAGES_PER_WEEK_MAX}. A new week starts on Monday. After that they can still ask a grown-up, and the ask shows on Today.</small>
     </div>`;
 }
 
@@ -3399,7 +3412,36 @@ const viewCraft = () => {
 };
 const mountCraftTest = (root) => { craftTest?.mountCraftTest(root); };
 
-const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, craft: viewCraft, guides: viewGuides, station: viewStation, tokens: viewTokens };
+// The Craft House's page rack brings the coloring pages with it (craftpages.js is big), so it loads
+// when a kid opens the rack, or when a parent's Today has a kid's ask for a print to show. Once it
+// has arrived its buttons join the actions and the screen is drawn again.
+let craftRack = null;
+let rackLoad = null;
+const loadRack = () => (rackLoad ||= import('./craftrack.js').then((m) => {
+  craftRack = m;
+  Object.assign(actions, m.rackActions);
+  return m;
+}).catch(() => { rackLoad = null; return null; }));
+const viewRack = () => {
+  if (craftRack) return craftRack.viewRack();
+  loadRack().then((m) => { if (m && ui.view === 'rack') m.enterRack(); });
+  return '<div class="screen rack"><header class="kid-head"><button class="btn ghost round" data-action="rack-back" aria-label="Back to the Craft House">←</button><div class="kid-title"><b>🖍️ Coloring pages</b></div></header><p class="muted">Getting the pages…</p></div>';
+};
+/** The rack station in the Craft House: open the page rack (its pages are found as it opens). */
+function openRack() {
+  ui.view = 'rack';
+  ui.rackPage = null;
+  if (craftRack) craftRack.enterRack(); else render();
+  window.scrollTo(0, 0);
+}
+/** The parent's Today: the kids' asks for a print, once the rack has loaded (it loads when there are any). */
+function rackAsksCard() {
+  if (craftRack) return craftRack.asksCardHtml(state.kids, state.settings, today());
+  if (state.kids.some((k) => Object.keys(k.craft?.asks || {}).length)) loadRack().then((m) => { if (m && ui.view === 'parent') render(); });
+  return '';
+}
+
+const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, craft: viewCraft, guides: viewGuides, rack: viewRack, station: viewStation, tokens: viewTokens };
 
 // Rows that scroll sideways (wardrobe tabs, buddy picker...) keep their place when the screen is redrawn.
 const SIDE_SCROLLERS = '.tabs, .pick';
@@ -3564,6 +3606,8 @@ const actions = {
   'nfc-back': () => { ui.view = 'parent'; ui.tab = 'settings'; ui.testTools = true; render(); },
   'craft-open': () => { ui.view = 'craft'; render(); window.scrollTo(0, 0); },
   'craft-back': () => { ui.view = 'parent'; ui.tab = 'settings'; ui.testTools = true; render(); },
+  // out of the page rack, back into the Craft House (also before the rack has loaded)
+  'rack-back': () => { ui.view = 'kid'; ui.rackPage = null; render(); },
   'test-tools': () => { ui.testTools = !ui.testTools; render(); },
   'listen-start': () => startListenTest(),
   'listen-mode': (el) => {
@@ -4029,6 +4073,10 @@ document.addEventListener('change', (e) => {
     const v = parseAllowance(el.value);
     const a = state.settings.allowance;
     a[el.dataset.allow] = v ?? (el.dataset.allow === 'bonus' ? DEFAULT_BONUS_LIMIT : DEFAULT_ALLOWANCE);
+    save(); render(); return;
+  }
+  if ('craftPages' in el.dataset) {
+    state.settings.craftPagesPerWeek = pagesPerWeek({ craftPagesPerWeek: el.value.trim() === '' ? state.settings.craftPagesPerWeek : el.value });
     save(); render(); return;
   }
   if ('allowanceOn' in el.dataset) {

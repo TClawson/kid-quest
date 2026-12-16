@@ -259,6 +259,7 @@ const SHELL = [
   'js/ropekit.js',
   'js/knots.js',
   'js/craftrules.js',
+  'js/craftrack.js',
   'manifest.webmanifest',
   'icons/favicon-48.png',
   'icons/icon-192.png',
