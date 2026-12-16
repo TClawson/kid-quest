@@ -1,6 +1,7 @@
 // The knots of the Craft House's guide shelf (the stopper knots, the square knot, the bowline),
-// drawn and checked by ropekit.js (its top says how a knot is written). Every knot here must pass checkKnot; test/ropekit.test.js sees to it. Before
-// a knot goes on the shelf a person ties it from the printed page: no code can do that check.
+// drawn and checked by ropekit.js (its top says how a knot is written). Every knot here must pass
+// checkKnot; test/ropekit.test.js sees to it. Before a knot goes on the shelf a person ties it
+// from the printed page: no code can do that check.
 //
 // Both stopper knots start alike (the long part of the rope comes in from far off the left edge,
 // so it leaves the picture on the tablet's wide screen too; the loop is made to the right; the
@@ -81,20 +82,22 @@ export const SQUARE = {
 // is the sequence below: seven crossings. The same thing seen as a sheet bend, as a second proof:
 // the last strand of the hole runs under one leg of the end, over the tree and under the other
 // leg; the hole's far side lies over both legs. The checks: the sequence (`seq`), and the end
-// shut inside the loop (`inside`). The long part lies from the left like the other knots'; the
-// hole is above it, the big loop to the right.
+// shut inside the loop (`inside`). The picture stands the way the story is told: the long part (the
+// tree) comes down from the top of a taller picture, the hole is beside its foot and the big loop
+// hangs below, so the rabbit's up, around and down are up, around and down on the page. The hole
+// cannot be drawn smaller: two strands pass through it, a rope's width apart.
 export const BOWLINE = {
-  id: 'bowline', name: 'Bowline', box: [200, 140], crossings: 7, inside: true,
+  id: 'bowline', name: 'Bowline', box: [180, 235], crossings: 7, inside: true,
   seq: '1O 2U 3U 4O 5O 6U 2O 7U 5U 6O 1U 7O 3O 4U +-++--+',
   ropes: [{
     marks: 'OUUOOUOUUOUOOU',
-    pts: [[-80, 81], [-8, 81], [16, 81], [38, 81], [60, 81], [92, 80], [111, 73], [121, 60], [117.6, 30], [98, 11], [76, 11], [62, 21], [58, 41], [60.2, 82], [70, 105], [90, 119], [120, 125], [160, 117], [186, 81], [176, 45], [150, 29], [116, 29], [88, 29], [59, 29], [34, 33], [18, 49], [14.5, 81], [18, 99], [34, 109], [52, 110], [72, 108], [86, 97], [92.3, 79.5], [97, 65], [107, 60], [122, 60], [158, 60]],
-    snug: [[-80, 81], [4, 81], [34, 81], [48, 81], [60, 81], [92, 80], [111, 73], [121, 60], [117.6, 30], [98, 11], [76, 11], [62, 21], [58, 41], [60.2, 82], [70, 105], [90, 118], [118, 122], [154, 114], [180, 81], [172, 46], [146, 29], [116, 29], [88, 29], [59, 29], [44, 33], [36, 49], [34, 81], [37, 97], [47, 107], [59, 109.5], [72, 108], [86, 97], [92.3, 79.5], [97, 65], [107, 60], [122, 60], [158, 60]],
+    pts: [[65, -80], [65, -10], [65, 18], [65, 48], [65, 76], [65, 112], [68, 128], [81, 138], [101, 141], [123, 137], [135, 122], [138, 104], [132, 86], [116, 76], [93, 73], [65, 77], [36, 85], [21, 99], [15, 125], [15, 160], [31, 196], [65, 218], [108, 222], [145, 208], [162, 187], [154, 165], [135, 151], [117, 140], [109, 118], [102, 96], [97, 74], [91, 52], [87, 34], [78, 19], [65, 13], [51, 19], [41, 34], [37, 54], [35, 70], [37, 86], [47, 104], [65, 112], [77, 118], [82, 128], [83, 140], [86, 165], [90, 186]],
+    snug: [[65, -80], [65, -10], [65, 24], [65, 52], [65, 78], [65, 111], [68, 127], [80, 138], [99, 141], [119, 137], [130, 122], [133, 105], [128, 89], [114, 79], [93, 76], [65, 79], [37, 86], [23, 99], [17, 124], [17, 156], [32, 190], [65, 211], [107, 215], [142, 202], [159, 183], [151, 163], [133, 151], [115, 140], [108, 118], [102, 97], [97, 77], [90, 60], [85, 48], [77, 37], [65, 33], [53, 37], [45, 48], [40, 62], [37, 74], [38, 87], [48, 103], [65, 111], [76, 116], [81, 127], [82, 140], [85, 160], [89, 178]],
   }],
   steps: [
-    { to: 20.1, title: 'Bowline', words: 'Make a hole: the rope crosses over the long part. Then a big loop.' },
-    { to: 24.1, title: 'Up the hole', words: 'The rabbit, your red end, comes up out of the hole.' },
-    { to: 28.5, title: 'Around the tree', words: 'It runs around behind the tree: the long part of the rope.' },
+    { to: 25.5, title: 'Bowline', words: 'Make a hole: the rope crosses over the long part. Then a big loop.' },
+    { to: 31.3, title: 'Up the hole', words: 'The rabbit, your red end, comes up out of the hole.' },
+    { to: 37, title: 'Around the tree', words: 'It runs around behind the tree: the long part of the rope.' },
     { title: 'Back down the hole', words: 'Then it hops back down the hole, next to itself.' },
     { snug: true, title: 'Pull it snug', words: 'Hold the end and the loop. Pull the long part. A bowline!' },
   ],

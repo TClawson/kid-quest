@@ -338,11 +338,17 @@ test('the bowline: seven crossings, met as the rabbit story says', () => {
     assert.equal(crossingSequence(lay), BOWLINE.seq);
   }
   assert.deepEqual(checkKnot(BOWLINE), []);
+  // the picture stands the way the story is told: the tree comes down from the top, the rabbit
+  // goes behind it above the hole, and the loop hangs below
+  const lay = layKnot(BOWLINE);
+  const [tree, hole] = [lay.crossings[0], lay.crossings[1]];
+  assert.ok(BOWLINE.ropes[0].pts[0][1] < 0 && Math.abs(tree.x - hole.x) < 1 && tree.y < hole.y - 40, 'the tree stands up');
+  assert.ok(Math.max(...lay.ropes[0].p.map((q) => q.y)) > hole.y + 120, 'the loop hangs below the hole');
   assert.throws(() => determinantOf(BOWLINE), /the working end is shut inside the knot/, 'its end finishes inside the loop: no determinant');
 });
 
 test('a wrong bowline is refused: in a mirror, the hole the wrong way up, the rabbit in front of the tree, the end outside', () => {
-  const mirror = withRope(BOWLINE, (r) => ({ pts: r.pts.map(([x, y]) => [x, 140 - y]), snug: r.snug.map(([x, y]) => [x, 140 - y]) }));
+  const mirror = withRope(BOWLINE, (r) => ({ pts: r.pts.map(([x, y]) => [BOWLINE.box[0] - x, y]), snug: r.snug.map(([x, y]) => [BOWLINE.box[0] - x, y]) }));
   assert.deepEqual(layKnot(mirror).errors, [], 'nothing wrong with the mirror picture itself');
   assert.match(checkKnot(mirror).join('\n'), /the crossings run 1O 2U 3U 4O 5O 6U 2O 7U 5U 6O 1U 7O 3O 4U -\+--\+\+-, not .*: this is another knot/);
   assert.throws(() => ropeSteps(mirror), /bowline: .*another knot/);
