@@ -1444,6 +1444,7 @@ const craftHandlers = {
   onStation: (id) => {
     if (id === 'guides') { openGuides(); return true; }
     if (id === 'rack') { openRack(); return true; }
+    if (id === 'lens') { openLens(); return true; }
     return false;
   },
   onExit: () => {
@@ -3434,6 +3435,30 @@ function openRack() {
   if (craftRack) craftRack.enterRack(); else render();
   window.scrollTo(0, 0);
 }
+const mountRack = (root) => { craftRack?.mountRack(root); };
+
+// The Craft House's come-alive camera brings the page scanner and the pages with it, so it loads when
+// a kid first walks up to it. Once it has arrived its buttons join the actions and the screen is drawn.
+let craftLens = null;
+let lensLoad = null;
+const loadLens = () => (lensLoad ||= import('./craftlens.js').then((m) => {
+  craftLens = m;
+  Object.assign(actions, m.lensActions);
+  return m;
+}).catch(() => { lensLoad = null; return null; }));
+const viewLens = () => {
+  if (craftLens) return craftLens.viewLens();
+  loadLens().then((m) => { if (m && ui.view === 'lens') m.enterLens(); });
+  return '<div class="screen lens"><header class="kid-head"><button class="btn ghost round" data-action="lens-back" aria-label="Back to the Craft House">←</button><div class="kid-title"><b>📷 Come-alive camera</b></div></header><p class="muted">Getting the camera ready…</p></div>';
+};
+/** The lens station in the Craft House: the come-alive camera opens, and with it the live camera. */
+function openLens() {
+  ui.view = 'lens';
+  if (craftLens) craftLens.enterLens(); else render();
+  window.scrollTo(0, 0);
+}
+const mountLens = (root) => { craftLens?.mountLens(root); };
+
 /** The parent's Today: the kids' asks for a print, once the rack has loaded (it loads when there are any). */
 function rackAsksCard() {
   if (craftRack) return craftRack.asksCardHtml(state.kids, state.settings, today());
@@ -3441,7 +3466,7 @@ function rackAsksCard() {
   return '';
 }
 
-const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, craft: viewCraft, guides: viewGuides, rack: viewRack, station: viewStation, tokens: viewTokens };
+const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, craft: viewCraft, guides: viewGuides, rack: viewRack, lens: viewLens, station: viewStation, tokens: viewTokens };
 
 // Rows that scroll sideways (wardrobe tabs, buddy picker...) keep their place when the screen is redrawn.
 const SIDE_SCROLLERS = '.tabs, .pick';
@@ -3544,6 +3569,8 @@ function render() {
   mountTestRec($app);
   mountNfcTest($app);
   mountCraftTest($app);
+  mountLens($app);
+  mountRack($app);
   keepAwake(guideOpen()); // a how-to guide keeps the screen lit (idlesleep.js)
   mountStationCard($app);
   mountLab($app);
@@ -3608,6 +3635,8 @@ const actions = {
   'craft-back': () => { ui.view = 'parent'; ui.tab = 'settings'; ui.testTools = true; render(); },
   // out of the page rack, back into the Craft House (also before the rack has loaded)
   'rack-back': () => { ui.view = 'kid'; ui.rackPage = null; render(); },
+  // out of the come-alive camera, back into the Craft House (also before it has loaded)
+  'lens-back': () => { ui.view = 'kid'; render(); },
   'test-tools': () => { ui.testTools = !ui.testTools; render(); },
   'listen-start': () => startListenTest(),
   'listen-mode': (el) => {

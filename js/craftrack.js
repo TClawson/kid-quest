@@ -4,6 +4,14 @@
 // saying how much paper is left this week. A page opens big, with its fact, "🖨️ Print" and
 // "🙋 Ask a grown-up to print".
 //
+// A page the kid brought to life with the come-alive camera (craftlens.js; kid.craft.pages[<id>].a
+// is its revision, craftalive.js) shows the kid's own animal: on its card the little living
+// picture beside the sheet and an "Alive" tag in place of "New"; on its page the animal big on
+// grass, moving (craftshow.js playStrip), with its name sign and "Alive since Tuesday". The
+// picture comes from this device's store (craftstore.js); a page alive with no picture here was
+// scanned on another device and says "Alive on another tablet". mountRack() draws the animals
+// after each redraw.
+//
 // Which pages are on the rack (rackPages): starters always; an animal once that critter is in the
 // kid's critter album (album.js); a home once one of its animals is on the rack; and a page once
 // found stays. Opening the rack keeps the day each page was found in
@@ -29,9 +37,13 @@
 import { ui, state, kidById, render, save, toast, today } from './ctx.js';
 import { PAGES } from './craftpages.js';
 import { pageSvg } from './craftpage.js';
-import { pagesPerWeek } from './craftrules.js';
+import { pagesPerWeek, CRAFT_LOOK } from './craftrules.js';
 import { weekStart, dayOfWeek } from './logic.js';
 import { sounds } from './fx.js';
+import { puppetFrames } from './craftrig.js';
+import { loadArt, heldArt } from './craftstore.js';
+import { isAlive, lookFor, extrasOf, sinceLine } from './craftalive.js';
+import { pixelCanvas, signRgba, moveSet, playStrip } from './craftshow.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -297,13 +309,15 @@ function rackHtml(kid, pages) {
   const left = paperLeft(kid, state.settings, today());
   const card = (p) => {
     const n = timesPrinted(kid, p.id);
-    return `<div class="guide-card rack-card${n ? '' : ' new'}" data-id="${esc(p.id)}">
-        <button class="guide-go" data-action="rack-open" data-id="${esc(p.id)}" aria-label="${esc(p.name)}${n ? '' : ', new'}">
-          <span class="guide-thumb rack-thumb" aria-hidden="true">${sheetFor(p, kid)}</span>
+    const alive = isAlive(kid, p.id); const art = alive && artHere(kid, p.id);
+    const tag = alive ? '<span class="guide-mark rack-alive">Alive</span>' : n ? '' : '<span class="guide-mark rack-new">New</span>';
+    return `<div class="guide-card rack-card${alive ? ' alive' : n ? '' : ' new'}" data-id="${esc(p.id)}">
+        <button class="guide-go" data-action="rack-open" data-id="${esc(p.id)}" aria-label="${esc(p.name)}${alive ? ', alive' : n ? '' : ', new'}">
+          <span class="guide-thumb rack-thumb" aria-hidden="true">${sheetFor(p, kid)}${art ? `<span class="rk-mini" data-alive-mini="${esc(p.id)}"></span>` : ''}</span>
           <b>${esc(p.name)}</b>
           <small>${kindName(p)} · ${n ? printedWords(n) : 'not printed yet'}${pageAsk(kid, p.id) ? ' · asked a grown-up' : ''}</small>
         </button>
-        ${n ? '' : '<span class="guide-mark rack-new">New</span>'}
+        ${tag}
       </div>`;
   };
   return `
@@ -321,15 +335,21 @@ function pageHtml(kid, page) {
   const left = paperLeft(kid, state.settings, today());
   const ask = pageAsk(kid, page.id);
   const n = timesPrinted(kid, page.id);
+  const alive = isAlive(kid, page.id); const art = alive && artHere(kid, page.id);
+  const since = alive ? sinceLine(kid.craft.pages[page.id].d, today()) : '';
   return `
-    <div class="screen rack rack-page" style="--kid:${esc(kid.color)}" data-id="${esc(page.id)}">
+    <div class="screen rack rack-page${alive ? ' alive' : ''}" style="--kid:${esc(kid.color)}" data-id="${esc(page.id)}">
       <header class="gd-head">
         <button class="btn ghost round" data-action="rack-close" aria-label="Back to the page rack">✕</button>
-        <div class="gd-title"><b>${esc(page.name)}</b><small>${kindName(page)} · ${n ? printedWords(n) : 'New'}</small></div>
+        <div class="gd-title"><b>${esc(page.name)}</b><small>${kindName(page)} · ${alive ? 'Alive' : n ? printedWords(n) : 'New'}${alive && n ? ` · ${printedWords(n)}` : ''}</small></div>
       </header>
       <div class="rk-body">
         <figure class="gd-pic rk-sheet">${sheetFor(page, kid)}</figure>
         <div class="rk-side">
+          ${art ? `<div class="rk-alive">
+            <div class="rk-stage" data-alive-big="${esc(page.id)}"></div>
+            <div class="rk-alive-row"><div class="cr-px rk-sign" data-alive-sign="${esc(page.id)}"></div><p class="rk-since">${esc(since)}</p></div>
+          </div>` : alive && art === null ? `<p class="rk-since rk-elsewhere">Alive on another tablet</p>` : ''}
           ${page.fact ? `<p class="rk-fact">${esc(page.fact)}</p>` : ''}
           <p class="rack-paper${left ? '' : ' out'}">${esc(paperLine(left))}</p>
           <div class="rk-buttons">
@@ -347,6 +367,68 @@ export function enterRack() {
   if (kid && findPages(kid, today()).length) save();
   render();
 }
+
+// ---------- the living pictures ----------
+
+const asking = new Set();   // pictures being looked for in the device's store
+const moving = new Map();   // key, revision and look to the puppet's moveSet (made once: it takes a moment)
+
+/**
+ * Does this device hold the kid's picture of a page? true, null (no: scanned on another device),
+ * or undefined while it is being looked for (then the rack is drawn again once it is known).
+ */
+function artHere(kid, id) {
+  const row = heldArt(kid.id, id);
+  if (row === undefined) {
+    const key = `${kid.id}|${id}`;
+    if (!asking.has(key)) {
+      asking.add(key);
+      loadArt(kid.id, id).finally(() => { asking.delete(key); if (ui.view === 'rack') render(); });
+    }
+    return undefined;
+  }
+  return row ? true : null;
+}
+
+function movesFor(kid, page) {
+  const row = heldArt(kid.id, page.id); if (!row) return null;
+  const key = `${kid.id}|${page.id}|${row.rev}|${CRAFT_LOOK}`;
+  if (!moving.has(key)) {
+    let set = null;
+    try { set = { moves: moveSet(puppetFrames(lookFor(row.doc, page), page), page), extras: extrasOf(row.doc) }; } catch { set = null; }
+    moving.set(key, set);
+  }
+  return moving.get(key);
+}
+
+/** After a redraw: each living picture on the rack or the page starts moving, one at a time so the screen comes up first. */
+export function mountRack(root) {
+  const kid = kidById(ui.kidId); if (!kid) return;
+  const boxes = [...root.querySelectorAll('[data-alive-mini]:not([data-live]), [data-alive-big]:not([data-live])')];
+  boxes.forEach((box) => { box.dataset.live = '1'; });
+  const next = () => {
+    const box = boxes.shift(); if (!box) return;
+    if (box.isConnected) {
+      const big = 'aliveBig' in box.dataset; const page = pageById(big ? box.dataset.aliveBig : box.dataset.aliveMini);
+      const set = page && movesFor(kid, page);
+      if (set && big) {
+        const phone = window.innerWidth <= 700;
+        box.player?.stop();
+        box.player = playStrip(box, () => set.moves, { span: phone ? 1.2 : 1.6, maxH: Math.max(150, window.innerHeight - 440), mid: true });
+        const sign = box.parentElement?.querySelector('[data-alive-sign]');
+        if (sign && set.extras.name) { const s = signRgba(set.extras.name); sign.replaceChildren(pixelCanvas(s.rgba, s.w, s.h, 200, 2)); }
+      } else if (set) playStrip(box, () => set.moves, { span: 1, room: 100, min: 0, stay: true });
+    }
+    setTimeout(next, 0);
+  };
+  setTimeout(next, 0);
+}
+// the big picture is drawn for the screen's size: a new size draws it again
+win?.addEventListener('resize', () => {
+  if (ui?.view !== 'rack') return;
+  document.querySelectorAll('[data-alive-big][data-live]').forEach((box) => { delete box.dataset.live; });
+  mountRack(document);
+});
 
 // ---------- what the buttons do ----------
 
