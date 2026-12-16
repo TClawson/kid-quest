@@ -1,12 +1,12 @@
 // The Craft House, inside: a walkable workshop in the village world, like the music house
-// (musichouse.js). It stands in every village from the first day. The kid taps to walk the
+// (musichouse.js). The kid's badges for finished guides hang on its badge wall (craftart.js). It stands in every village from the first day. The kid taps to walk the
 // buddy round it; walking up to a spot uses it. The guide shelf opens its own screen
 // (craftguides.js); every other spot still says it opens soon. Their own screens come later
 // (the page rack, the come-alive camera, the workbench, the Maker's Book, the shelf of things
 // made and the back door to the nature preserve).
 // The door in the front wall leads back out to the village, in front of the Craft House.
 
-import { CROOM, paintCraftRoom } from './craftart.js';
+import { CROOM, paintCraftRoom, paintBadges } from './craftart.js';
 import { walkRoom } from './roomwalk.js';
 import { pixelBuffer } from './pixelkit.js';
 import { keptTalk } from './village.js';
@@ -32,12 +32,14 @@ export const STATIONS = {
  *     preserveOpen (for the stations' screens to come),
  *   quests: quests left outside (for the door sign),
  *   hud: markup laid over a corner of the room (the Today button), or '',
+ *   badges: the kid's badges for the wall (craftguides.js guideBadges), or none,
  * }
  */
 export function craftHouseHtml(m) {
-  const data = { kid: m.kidId, name: m.kidName, making: m.making || { open: true, left: 0 }, play: m.play || { open: false, left: 0 } };
+  const badges = m.badges || [];
+  const data = { kid: m.kidId, name: m.kidName, making: m.making || { open: true, left: 0 }, play: m.play || { open: false, left: 0 }, badges };
   return `
-    <section class="house craft-house" data-kid="${esc(m.kidId)}" data-c="${esc(JSON.stringify(data))}">
+    <section class="house craft-house" data-kid="${esc(m.kidId)}" data-badges="${badges.length}" data-gold="${badges.filter((b) => b.ok).length}" data-c="${esc(JSON.stringify(data))}">
       <div class="village-view house-view">
         <div class="village-world" style="width:${R.W}px;height:${R.H}px">
           <canvas class="house-room" width="${R.W}" height="${R.H}" aria-hidden="true"></canvas>
@@ -88,7 +90,17 @@ function mount(section, handlers) {
   const buddyEl = section.querySelector('.v-buddy');
   const dialog = section.querySelector('.v-dialog');
   const { canvas, res } = room(doc);
-  section.querySelector('.house-room').getContext('2d').drawImage(canvas, 0, 0);
+  const roomCtx = section.querySelector('.house-room').getContext('2d');
+  roomCtx.drawImage(canvas, 0, 0);
+  // the kid's own badges, sewn on the badge wall (the room itself is painted once for every kid)
+  if (data.badges?.length) {
+    const sewn = pixelBuffer(R.W, R.H);
+    paintBadges(sewn.px, data.badges, res.slots.badges);
+    const c = doc.createElement('canvas');
+    c.width = R.W; c.height = R.H;
+    sewn.put(c.getContext('2d'));
+    roomCtx.drawImage(c, 0, 0);
+  }
 
   // the spots' tappable boxes and the pieces standing on the floor
   for (const el of section.querySelectorAll('.c-station')) {

@@ -164,3 +164,124 @@ test('an empty craft map on one device never wipes what another device saved', (
   server = applyFields(server, sent);
   assert.deepEqual(server.craft, { guides: { 'pixel-buddy': { d: '2026-12-16' } }, pages: { 'oak-fox': { f: '2026-12-20' } } });
 });
+
+// ---- part 2: the printed guide, the badges on the wall, the parent's "Seen it" ----
+
+test('a guide prints on one page of panels, numbered in order; the pixel buddy adds its practice grid', async () => {
+  const { printPagesHtml, panelGrid, guideInfo } = await import('../js/craftguides.js');
+  assert.deepEqual(panelGrid(6), { cols: 2, rows: 3 });
+  assert.deepEqual(panelGrid(8), { cols: 2, rows: 4 });
+  assert.deepEqual(panelGrid(9), { cols: 3, rows: 3 });
+  assert.deepEqual(panelGrid(12), { cols: 3, rows: 4 });
+  assert.deepEqual(panelGrid(14), { cols: 4, rows: 4 });
+  for (const { id } of SPECIES) {
+    const kid = kidOf(id);
+    const g = pixelBuddyGuide(kid);
+    const pages = printPagesHtml(kid, guideInfo('pixel-buddy'));
+    assert.equal(pages.length, 2, `${id}: the guide, then the practice grid`);
+    const [first, practice] = pages;
+    assert.match(first, /^<section class="gp-page gp-steps"/);
+    assert.match(first, /<h1>Pixel buddy on graph paper<\/h1>/);
+    assert.equal((first.match(/class="gp-panel/g) || []).length, g.steps.length, `${id}: a panel per step`);
+    const nums = [...first.matchAll(/<b class="gp-n">(\d+)<\/b>/g)].map((m) => Number(m[1]));
+    assert.deepEqual(nums, g.steps.slice(1).map((_, i) => i + 1), `${id}: numbered in reading order`);
+    g.steps.forEach((s) => assert.ok(first.includes(s.words.replace(/'/g, '&#39;')), `${id}: "${s.words}"`));
+    // the practice page: an empty grid the buddy's size, numbered, and the numbered key with its names
+    assert.match(practice, /gk-blank/);
+    assert.match(practice, new RegExp(`${g.size.w} squares across, ${g.size.h} down`));
+    assert.doesNotMatch(practice, /width="10" height="10"/, 'no square colored in');
+    assert.match(practice, new RegExp(`>${g.size.w}</text>`), 'numbers along the top');
+    g.key.forEach((k, i) => assert.match(practice, new RegExp(`<b class="gp-n">${i + 1}</b><i class="gp-sw" style="background:${k.fill}"></i><span><b>${k.name}</b>`)));
+  }
+  // a plain guide (no extra pages) prints one page
+  const plain = { id: 'plain', title: 'Plain', icon: '📄', blurb: 'B.', need: 'paper', make: () => pixelBuddyGuide(kidOf('cat')) };
+  assert.equal(printPagesHtml(kidOf('cat'), plain).length, 1);
+});
+
+test('the color key is numbered, so a step reads on a printer without color', () => {
+  const g = pixelBuddyGuide(kidOf('fox'));
+  g.colors.forEach((name, i) => assert.ok(g.steps[2].svg.includes(`>${i + 1} ${name}</text>`), name));
+});
+
+test('every guide in the registry has what the shelf, the print and the wall need', () => {
+  for (const info of GUIDES) {
+    assert.ok(info.need, `${info.id}: what you need`);
+    assert.ok(info.badge?.cloth && info.badge.pic?.length === 5, `${info.id}: a badge picture`);
+    for (const row of info.badge.pic) {
+      assert.equal(row.length, 5, `${info.id}: five across`);
+      for (const ch of row) assert.ok(ch === '.' || info.badge.pal[ch], `${info.id}: "${ch}" has a color`);
+    }
+  }
+});
+
+test('badges: finished guides in the order they were done, gold once a parent has seen them', async () => {
+  const { guideBadges, MAX_BADGES } = await import('../js/craftguides.js');
+  const { paintBadges, badgeSpots, badgePart, GOLD, THREAD, BADGE, CROOM } = await import('../js/craftart.js');
+  const kid = kidOf('fox');
+  assert.deepEqual(guideBadges(kid), []);
+  finishGuide(kid, 'pixel-buddy', '2026-12-16');
+  const [b] = guideBadges(kid);
+  assert.equal(b.id, 'pixel-buddy');
+  assert.equal(b.ok, false);
+  kid.craft.guides['pixel-buddy'].ok = '2026-12-17';
+  assert.equal(guideBadges(kid)[0].ok, true);
+  assert.equal(MAX_BADGES, 12);
+
+  // twelve places, inside the wall's stretch, not overlapping
+  const slot = { x: 140, y: 8, w: 35, h: 25 };
+  const spots = badgeSpots(slot);
+  assert.equal(spots.length, 12);
+  const seen = new Set();
+  for (const { x, y } of spots) {
+    assert.ok(x >= slot.x && x + BADGE <= slot.x + slot.w && y >= slot.y && y + BADGE <= slot.y + slot.h, `${x},${y} on the wall`);
+    for (let bx = 0; bx < BADGE; bx += 1) for (let by = 0; by < BADGE; by += 1) {
+      if (!badgePart(bx, by)) continue;
+      assert.ok(!seen.has(`${x + bx},${y + by}`), 'no two badges on one pixel');
+      seen.add(`${x + bx},${y + by}`);
+    }
+  }
+  assert.ok(CROOM.W > slot.x + slot.w);
+
+  // painted in whole pixels; the seen one's edge all gold, the other's edge pale thread and cloth
+  const painted = new Map();
+  const px = (x, y, c) => { assert.ok(Number.isInteger(x) && Number.isInteger(y), 'whole pixels'); painted.set(`${x},${y}`, c); };
+  const base = guideBadges(kid)[0];
+  paintBadges(px, [base, { ...base, ok: false }], slot);
+  const edge = (i) => { const { x, y } = spots[i]; const out = []; for (let bx = 0; bx < BADGE; bx += 1) for (let by = 0; by < BADGE; by += 1) if (badgePart(bx, by) === 'edge') out.push(painted.get(`${x + bx},${y + by}`)); return out; };
+  assert.equal(edge(0).length, 20);
+  assert.ok(edge(0).every((c) => GOLD.includes(c)), 'the seen badge is stitched in gold');
+  assert.ok(edge(1).every((c) => !GOLD.includes(c)), 'the other is not');
+  assert.ok(edge(1).includes(THREAD[0]), 'its thread is pale');
+  // its little picture sits inside: the fox face's ears
+  assert.equal(painted.get(`${spots[0].x + 1},${spots[0].y + 1}`), base.pal.O);
+  // nothing painted in the third place
+  assert.equal(painted.get(`${spots[2].x + 3},${spots[2].y + 3}`), undefined);
+});
+
+test('the parent\'s "Seen it": lists what has no ok yet, sets the day, and goes when nothing is left', async () => {
+  const { guidesToSee, seeGuide, seenCardHtml } = await import('../js/craftguides.js');
+  const ava = { ...kidOf('fox'), id: 'k1', name: 'Ava' };
+  const ed = { ...kidOf('cat'), id: 'k2', name: 'Ed' };
+  assert.equal(seenCardHtml([ava, ed]), '', 'no card when there is nothing to see');
+  finishGuide(ava, 'pixel-buddy', '2026-12-16');
+  assert.deepEqual(guidesToSee([ava, ed]).map((x) => `${x.kid.name}:${x.info.id}:${x.d}`), ['Ava:pixel-buddy:2026-12-16']);
+  const html = seenCardHtml([ava, ed], (d) => (d === '2026-12-16' ? 'Today' : d));
+  assert.match(html, /Ava: Pixel buddy on graph paper/);
+  assert.match(html, /Done today/);
+  assert.match(html, /data-action="guide-seen" data-kid="k1" data-id="pixel-buddy"/);
+  assert.doesNotMatch(html, /Ed:/);
+  assert.equal(seeGuide(ed, 'pixel-buddy', '2026-12-17'), false, 'not done, nothing to see');
+  assert.equal(seeGuide(ava, 'pixel-buddy', '2026-12-17'), true);
+  assert.deepEqual(ava.craft.guides['pixel-buddy'], { d: '2026-12-16', ok: '2026-12-17' });
+  assert.equal(seeGuide(ava, 'pixel-buddy', '2026-12-18'), false, 'seen once is enough');
+  assert.equal(ava.craft.guides['pixel-buddy'].ok, '2026-12-17');
+  assert.equal(seenCardHtml([ava, ed]), '');
+});
+
+test('"Seen it" never counts as something waiting for a parent', async () => {
+  const { pendingApprovals } = await import('../js/logic.js');
+  const s = migrate({ kids: [{ id: 'k1', name: 'Ava', tasks: [], buddy: { species: 'fox', outfit: {} } }], log: {} });
+  const before = pendingApprovals(s, '2026-12-16').length;
+  s.kids[0].craft = { guides: { 'pixel-buddy': { d: '2026-12-16' } } };
+  assert.equal(pendingApprovals(s, '2026-12-16').length, before);
+});

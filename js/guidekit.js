@@ -137,7 +137,8 @@ function gridSvg(w, h, fill, shown, groups, keyAt = -1, frame = false) {
     out += `<g class="gk-key${on ? ' on' : ''}">`;
     if (on) out += `<rect x="${kx - 3}" y="${y - 3}" width="${keyW - 4}" height="20" rx="3" fill="#ffe066" stroke="${INK}" stroke-width="1"/>`;
     out += `<rect x="${kx}" y="${y}" width="14" height="14" fill="${g.fill}" stroke="${INK}" stroke-width="1" shape-rendering="crispEdges"/>`;
-    out += `<text x="${kx + 19}" y="${y + 10.5}" font-size="8.5" font-family="sans-serif" font-weight="${on ? 800 : 600}" fill="${INK}">${esc(g.name)}</text></g>`;
+    // numbered, so the key still reads on a printer without color (the steps say "Color 2 of 5")
+    out += `<text x="${kx + 19}" y="${y + 10.5}" font-size="8.5" font-family="sans-serif" font-weight="${on ? 800 : 600}" fill="${INK}">${i + 1} ${esc(g.name)}</text></g>`;
   });
   return `${out}</svg>`;
 }
@@ -210,7 +211,18 @@ export function pixelGuide({ id, title, icon = '🟩', cells, name = 'picture', 
     words: `Your pixel ${name} is finished! Hold it up and show someone.`,
     svg: gridSvg(w, h, drawn, shown, groups),
   });
-  return { id, title, icon, steps, size: { w, h }, colors: groups.map((g) => g.name) };
+  return {
+    id, title, icon, name, steps, size: { w, h }, colors: groups.map((g) => g.name),
+    key: groups.map((g) => ({ name: g.name, fill: g.fill, count: g.cells.length, outline: g.outline })),
+  };
+}
+
+/**
+ * The practice sheet's grid: w by h empty squares on graph paper, numbered along the top and the
+ * left like the steps' grids, with no key and nothing colored (the print view sizes it).
+ */
+export function blankGridSvg(w, h) {
+  return gridSvg(w, h, [], new Map(), []).replace('class="gk-pic gk-grid"', 'class="gk-pic gk-grid gk-blank"');
 }
 
 // ---------- the buddy ----------

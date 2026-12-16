@@ -27,7 +27,8 @@
 //   slots.pages: the six pages on the page rack (11 x 13 each): draw a kid's colored pages there,
 //   slots.made: the shelf of things made's empty spots (a base line and a width each): stand a
 //     kid's printed things on them,
-//   slots.badges: the free stretch of wall between two posts, for a badge wall.
+//   slots.badges: the free stretch of wall between two posts, for a badge wall: paintBadges()
+//     sews a kid's badges there (badgeSpots: twelve places, four across and three down).
 
 import { mix, ramp, h2, vnoise, bayer, grid, inEll, line, pixelBuffer, Buf } from './pixelkit.js';
 import { sprite, shadow, INK } from './houseart.js';
@@ -150,6 +151,53 @@ export function backWall(px) {
   const bw = PLACE.badges;
   for (let x = bw.x; x < bw.x + bw.w; x += 1) { px(x, bw.y + 1, TIMBER[3]); px(x, bw.y + 2, TIMBER[1]); }
   for (const hx of [bw.x + 6, bw.x + 17, bw.x + 28]) { px(hx, bw.y + 3, BRASS[3]); px(hx, bw.y + 4, BRASS[1]); }
+}
+
+// ---------- the badge wall ----------
+
+// A badge is a 7 x 7 cloth patch with cut corners: a stitched edge (20 pixels) round a 5 x 5
+// picture on its cloth. Its thread is pale until a parent has seen it, then gold.
+export const BADGE = 7;
+export const THREAD = ['#efe4cc', '#fff8e4']; // pale thread, dashed over the cloth's dark edge
+export const GOLD = ['#e8b23e', '#f8d870']; // gold thread, all the way round (BRASS's bright two)
+
+/** The twelve places on the badge wall (top-left corners), four across and three down, in order. */
+export function badgeSpots(slot = PLACE.badges) {
+  return Array.from({ length: 12 }, (_, i) => ({ x: slot.x + 1 + (i % 4) * 9, y: slot.y + 4 + Math.floor(i / 4) * 7 }));
+}
+/** Whether a pixel of a badge (bx, by from its corner) is on its stitched edge, inside it, or off it. */
+export function badgePart(bx, by) {
+  const corner = (bx === 0 || bx === BADGE - 1) && (by === 0 || by === BADGE - 1);
+  if (corner || bx < 0 || by < 0 || bx >= BADGE || by >= BADGE) return null;
+  return bx === 0 || by === 0 || bx === BADGE - 1 || by === BADGE - 1 ? 'edge' : 'in';
+}
+
+/**
+ * Sews a kid's badges onto the wall: badges [{ ok, cloth, pic: five rows of five, pal }] (the
+ * guide shelf's guideBadges), in badgeSpots' order. px(x, y, color) paints one whole room pixel.
+ * Each badge hangs a touch out from the wall: a soft shadow under its right and bottom edges.
+ */
+export function paintBadges(px, badges, slot = PLACE.badges) {
+  const spots = badgeSpots(slot);
+  badges.slice(0, spots.length).forEach((b, i) => {
+    const { x, y } = spots[i];
+    const cloth = ramp(b.cloth || '#2b8a7e', 2, 1); // dark edge, a darker shade, the cloth, its lit top
+    // shadow on the wall (under the next row's badge, which paints over it)
+    for (let k = 1; k < BADGE; k += 1) { px(x + BADGE, y + k, 'rgba(62,36,34,0.35)'); px(x + k, y + BADGE, 'rgba(62,36,34,0.35)'); }
+    for (let by = 0; by < BADGE; by += 1) {
+      for (let bx = 0; bx < BADGE; bx += 1) {
+        const part = badgePart(bx, by);
+        if (!part) continue;
+        if (part === 'edge') {
+          const dash = (bx + by) % 2 === 0;
+          px(x + bx, y + by, b.ok ? GOLD[dash ? 1 : 0] : dash ? THREAD[0] : cloth[0]);
+        } else {
+          const ch = b.pic?.[by - 1]?.[bx - 1];
+          px(x + bx, y + by, b.pal?.[ch] || (by === 1 ? cloth[3] : cloth[2]));
+        }
+      }
+    }
+  });
 }
 
 /** Floorboards running across, 6 px tall, with staggered joints, grain and knots. */

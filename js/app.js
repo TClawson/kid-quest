@@ -34,7 +34,7 @@ import { ROUTINES, FREE_SEEDS, planDraft, routineList, moveChore, nudgeChore, fl
 import { musicHouseHtml, mountMusicHouses, cameInMusic } from './musichouse.js';
 import { craftHouseHtml, mountCraftHouses, cameInCraft } from './crafthouse.js';
 import { makingOpen, preserveOpen } from './craftrules.js';
-import { viewGuides, guideActions, openGuides, guideOpen } from './craftguides.js';
+import { viewGuides, guideActions, openGuides, guideOpen, guideBadges, seenCardHtml } from './craftguides.js';
 import { musicTier, daysToMusicHouse, daysForMusicHouse, studioOpen, labOpen, deskOpen, tierInfo } from './musicrules.js';
 import { spotById, homeLayout, isPlaced, placeFurniture, needsMusicHouse, tankOf, tankRoom } from './furniture.js';
 import { houseRecord, openTurntable, spinning, stopRecord, setTurntableSync } from './turntable.js';
@@ -1431,6 +1431,7 @@ function craftView(kid, list, mood) {
     play: preserveOpen(state, kid, today()),
     quests: list.filter((q) => q.st === 'todo' || q.st === 'current').length,
     hud: kidHud(kid),
+    badges: guideBadges(kid),
   });
 }
 
@@ -2815,7 +2816,8 @@ function parentToday() {
   if (!state.kids.length) return '<div class="empty"><p>No kids yet. Add them in Kids.</p></div>';
   return `
     ${rewardStrip()}
-    <div class="today-list">${state.kids.map(todayCard).join('')}</div>`;
+    <div class="today-list">${state.kids.map(todayCard).join('')}</div>
+    ${seenCardHtml(state.kids, friendlyDate)}`;
 }
 
 function parentKids() {

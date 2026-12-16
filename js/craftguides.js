@@ -5,19 +5,48 @@
 // it was first done in kid.craft.guides[<id>] = { d } and goes back to the shelf with a cheer.
 // The pictures come from guidekit.js (one step-picture format; the pixel grid is its first
 // generator). The screen stays awake while a guide is open (idlesleep.js: guideOpen).
-// Still to come (the next step of the Craft House): the printable sheet, the badges on the
-// room's wall, and the parent's "Seen it" (kid.craft.guides[<id>].ok).
+// Each guide prints on one upright Letter page (a panel per step, in reading order; more steps
+// make smaller panels, never a second page), plus any extra pages of its own (the pixel buddy's
+// practice grid), from an in-app print view over the app on its own named page (craftguide, in
+// css/craft.css). A finished guide is a stitched badge on the Craft House's wall (craftart.js
+// paintBadges); a parent's "Seen it" on the parent's Today (kid.craft.guides[<id>].ok) turns its
+// stitching gold. "Seen it" is optional: it never counts as something waiting.
 // Shared things come from ctx.js; app.js adds guideActions to its actions.
+//
+// Adding a guide is one entry in GUIDES: { id, title, icon, blurb, need, make(kid) -> a guide
+// (guidekit.js shape), pages?(kid, guide) -> extra print pages (inner HTML, one per page),
+// badge: { cloth, pic: five rows of five, pal: { letter: color } } }.
 
-import { ui, esc, kidById, render, save, toast, today } from './ctx.js';
-import { pixelBuddyGuide } from './guidekit.js';
+import { ui, kidById, render, save, toast, today } from './ctx.js';
+import { pixelBuddyGuide, blankGridSvg } from './guidekit.js';
 import { sounds, confetti } from './fx.js';
+
+// its own, so the printed pages and the parent's card can be made (and tested) without the app
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // ---------- the guides there are ----------
 
-/** Every guide on the shelf, in order. make(kid): the guide for this kid (guidekit.js shape). */
+/** The pixel buddy's second printed page: its empty numbered grid, big, and the color key. */
+function pixelPractice(kid, guide) {
+  const { w, h } = guide.size;
+  const key = guide.key.map((k, i) => `<li><b class="gp-n">${i + 1}</b><i class="gp-sw" style="background:${esc(k.fill)}"></i><span><b>${esc(k.name)}</b>${k.outline ? ' · the outline' : ''}</span><small>${k.count} squares</small></li>`).join('');
+  return [`
+    <header class="gp-top"><span class="gp-icon" aria-hidden="true">${esc(guide.icon)}</span><div><h1>Your turn: your pixel ${esc(guide.name)}</h1><p>${w} squares across, ${h} down. Color it in the order of the key, one color at a time.</p></div></header>
+    <div class="gp-blank">${blankGridSvg(w, h)}</div>
+    <ol class="gp-key">${key}</ol>`];
+}
+
+/** Every guide on the shelf, in order (see the top of this file for an entry's shape). */
 export const GUIDES = [
-  { id: 'pixel-buddy', title: 'Pixel buddy on graph paper', icon: '🟩', blurb: 'Draw your own buddy, one square at a time.', make: pixelBuddyGuide },
+  {
+    id: 'pixel-buddy', title: 'Pixel buddy on graph paper', icon: '🟩',
+    blurb: 'Draw your own buddy, one square at a time.',
+    need: 'Graph paper, a pencil and crayons',
+    make: pixelBuddyGuide,
+    pages: pixelPractice,
+    // a little fox face on teal felt
+    badge: { cloth: '#2b8a7e', pic: ['O...O', 'OOOOO', 'OKOKO', 'OOWOO', '.WWW.'], pal: { O: '#f08a3c', K: '#2a1838', W: '#fff8e7' } },
+  },
 ];
 export const guideInfo = (id) => GUIDES.find((g) => g.id === id) || null;
 
@@ -38,6 +67,134 @@ export function finishGuide(kid, id, day) {
   return true;
 }
 
+// ---------- the badges on the wall, and a parent's "Seen it" ----------
+
+/** How many badges the Craft House's wall holds (craftart.js badgeSpots). */
+export const MAX_BADGES = 12;
+
+/**
+ * A kid's badges for the wall, in the order the guides were first done (then shelf order):
+ * [{ id, ok, cloth, pic, pal }], at most MAX_BADGES. ok: a parent has seen it (gold stitching).
+ */
+export function guideBadges(kid) {
+  return GUIDES.map((g, i) => ({ g, i, e: kid?.craft?.guides?.[g.id] }))
+    .filter((x) => x.e?.d)
+    .sort((a, b) => String(a.e.d).localeCompare(String(b.e.d)) || a.i - b.i)
+    .slice(0, MAX_BADGES)
+    .map(({ g, e }) => ({ id: g.id, ok: Boolean(e.ok), ...g.badge }));
+}
+
+/** Every finished guide no parent has seen yet: [{ kid, info, d }], kid by kid, oldest first. */
+export function guidesToSee(kids) {
+  const out = [];
+  for (const kid of kids || []) {
+    for (const info of GUIDES) {
+      const e = kid?.craft?.guides?.[info.id];
+      if (e?.d && !e.ok) out.push({ kid, info, d: e.d });
+    }
+  }
+  return out.sort((a, b) => (a.kid === b.kid ? String(a.d).localeCompare(String(b.d)) : 0));
+}
+
+/** A parent's "Seen it": keeps the day on the guide's entry. Returns whether anything changed. */
+export function seeGuide(kid, id, day) {
+  const e = kid?.craft?.guides?.[id];
+  if (!e?.d || e.ok || !guideInfo(id)) return false;
+  kid.craft.guides[id] = { ...e, ok: day };
+  return true;
+}
+
+/**
+ * The parent's Today: a small "Craft House" card with each finished guide no parent has seen,
+ * and its "Seen it". Nothing at all when there is nothing to see. It is only a nice thing to do,
+ * so it adds to no count of what is waiting. dayName(day): "Today", "Yesterday", "Mon, Dec 14".
+ */
+export function seenCardHtml(kids, dayName = (d) => d) {
+  const list = guidesToSee(kids);
+  if (!list.length) return '';
+  return `<section class="card craft-seen">
+      <h2>🎨 Craft House</h2>
+      <p class="muted small">Guides finished on the guide shelf. “Seen it” turns the badge's stitching gold on the Craft House wall. Only if you like: nothing waits for it.</p>
+      ${list.map(({ kid, info, d }) => `
+        <div class="list-row cs-row" data-kid="${esc(kid.id)}" data-id="${esc(info.id)}">
+          <span class="cs-ic" aria-hidden="true">${esc(info.icon)}</span>
+          <div class="grow"><b>${esc(kid.name)}: ${esc(info.title)}</b><small class="muted">Done ${esc(String(dayName(d)).replace(/^(Today|Yesterday)$/, (m) => m.toLowerCase()))}</small></div>
+          <button class="btn ghost" data-action="guide-seen" data-kid="${esc(kid.id)}" data-id="${esc(info.id)}" aria-label="Seen ${esc(kid.name)}'s ${esc(info.title)}">👀 Seen it</button>
+        </div>`).join('')}
+    </section>`;
+}
+
+// ---------- the printed guide ----------
+
+/** How the panels share the one printed page: two columns up to eight, then three, then four. */
+export function panelGrid(n) {
+  const cols = n <= 8 ? 2 : n <= 12 ? 3 : 4;
+  return { cols, rows: Math.ceil(n / cols) };
+}
+
+/**
+ * The printed guide's pages, each a <section class="gp-page">: first the guide on one page (its
+ * name at the top, then a numbered panel per step with its picture and its words; the "What you
+ * need" card first, unnumbered), then the guide's own extra pages (info.pages).
+ */
+export function printPagesHtml(kid, info) {
+  const guide = info.make(kid);
+  const { cols, rows } = panelGrid(guide.steps.length);
+  const panel = (s, i) => `<li class="gp-panel${i === 0 ? ' gp-needs' : ''}">
+      <div class="gp-pic">${s.svg}</div>
+      <p class="gp-words">${i ? `<b class="gp-n">${i}</b>` : '<b class="gp-n gp-n0">✎</b>'}<span><b>${esc(/[.!?:]$/.test(s.title) ? s.title : `${s.title}.`)}</b> ${esc(s.words)}</span></p>
+    </li>`;
+  const first = `<section class="gp-page gp-steps" data-guide="${esc(info.id)}" style="--cols:${cols};--rows:${rows}">
+      <header class="gp-top"><span class="gp-icon" aria-hidden="true">${esc(info.icon)}</span><div><h1>${esc(info.title)}</h1><p>${esc(info.blurb)} You need: ${esc(info.need || 'paper and a pencil')}.</p></div></header>
+      <ol class="gp-grid">${guide.steps.map(panel).join('')}</ol>
+      <footer class="gp-foot"><span>${esc(kid?.name || '')}${kid?.name ? "'s guide · " : ''}Kid Quest Craft House</span><span>${guide.steps.length - 1} steps</span></footer>
+    </section>`;
+  const extra = (info.pages?.(kid, guide) || []).map((html, i) => `<section class="gp-page gp-extra" data-extra="${i + 1}">${html}</section>`);
+  return [first, ...extra];
+}
+
+// The print view sits over the whole app (like the camera test's and the songbook's), since the
+// installed app has no browser bar: Back, Print (the tablet's print screen) and the pages, zoomed
+// to fit. Android's back gesture closes it. Nothing opens in a new window or tab.
+let printEl = null;
+const win = globalThis.window;
+
+function openPrint(kid, info) {
+  printEl ||= document.body.appendChild(Object.assign(document.createElement('div'), { className: 'gp-print', hidden: true }));
+  const already = !printEl.hidden && history.state?.kqGuide === 'print';
+  const pages = printPagesHtml(kid, info);
+  printEl.innerHTML = `<div class="gp-bar">
+      <button class="btn ghost" data-action="guide-print-close">◂ Back</button>
+      <b class="gp-title">🖨️ ${esc(info.title)}</b>
+      <span class="gp-sp"></span>
+      <button class="btn" data-action="guide-print-go">🖨️ Print</button>
+    </div>
+    <p class="gp-note">${pages.length === 1 ? 'One page' : `${pages.length} pages`} on Letter paper, upright. Color or black and white both work.</p>
+    <div class="gp-pages">${pages.join('')}</div>`;
+  printEl.hidden = false;
+  printEl.scrollTop = 0;
+  document.documentElement.classList.add('gp-print-open');
+  fitPrint();
+  if (!already) history.pushState({ ...(history.state || {}), kqGuide: 'print' }, '');
+}
+function hidePrint() {
+  if (!printEl || printEl.hidden) return;
+  printEl.hidden = true; printEl.innerHTML = '';
+  document.documentElement.classList.remove('gp-print-open');
+}
+function closePrint() {
+  const back = history.state?.kqGuide === 'print';
+  hidePrint();
+  if (back) history.back();
+}
+/** The 8.5-inch pages zoomed to fit the screen; printing uses their real size. */
+function fitPrint() {
+  if (!printEl || printEl.hidden) return;
+  printEl.style.setProperty('--k', Math.min(1, (win.innerWidth - 24) / (8.5 * 96)).toFixed(3));
+}
+win?.addEventListener('popstate', () => hidePrint());
+win?.addEventListener('resize', () => fitPrint());
+
 /** Whether a guide is open on screen (idlesleep.js keeps the screen awake then). */
 export const guideOpen = () => ui?.view === 'guides' && Boolean(ui.guideId);
 
@@ -57,12 +214,15 @@ function shelfHtml(kid) {
     const d = guideDone(kid, g.id);
     const guide = g.make(kid);
     const finished = guide.steps[guide.steps.length - 1].svg;
-    return `<button class="guide-card${d ? ' done' : ''}" data-action="guide-open" data-id="${esc(g.id)}" aria-label="${esc(g.title)}${d ? ', done' : ''}">
-      <span class="guide-thumb" aria-hidden="true">${finished}</span>
-      <b>${esc(g.icon)} ${esc(g.title)}</b>
-      <small>${esc(g.blurb)} ${guide.steps.length - 1} steps.</small>
+    return `<div class="guide-card${d ? ' done' : ''}" data-id="${esc(g.id)}">
+      <button class="guide-go" data-action="guide-open" data-id="${esc(g.id)}" aria-label="${esc(g.title)}${d ? ', done' : ''}">
+        <span class="guide-thumb" aria-hidden="true">${finished}</span>
+        <b>${esc(g.icon)} ${esc(g.title)}</b>
+        <small>${esc(g.blurb)} ${guide.steps.length - 1} steps.</small>
+      </button>
+      <button class="btn ghost guide-print" data-action="guide-print" data-id="${esc(g.id)}" aria-label="Print ${esc(g.title)}">🖨️ Print</button>
       ${d ? `<span class="guide-mark${ui.guideJust === g.id ? ' pop' : ''}" title="Done on ${esc(d)}">✔ I did it!</span>` : ''}
-    </button>`;
+    </div>`;
   };
   return `
     <div class="screen guides guide-shelf" style="--kid:${esc(kid.color)}">
@@ -89,6 +249,7 @@ function stepHtml(kid, info) {
       <header class="gd-head">
         <button class="btn ghost round" data-action="guide-close" aria-label="Back to the guide shelf">✕</button>
         <div class="gd-title"><b>${esc(info.title)}</b><small>${at === 0 ? 'Before you start' : `Step ${at} of ${last}`}</small></div>
+        <button class="btn ghost gd-print" data-action="guide-print" data-id="${esc(info.id)}" aria-label="Print this guide">🖨️ Print</button>
         <button class="btn ghost round gd-replay" data-action="guide-replay" aria-label="Show it again">↻</button>
       </header>
       <figure class="gd-pic${at === 0 ? ' card' : ''}">${s.svg}</figure>
@@ -127,6 +288,24 @@ export const guideActions = {
     toast(first ? `You did it! ${info.title} ✔` : `You did it again! ${info.title} ✔`);
     ui.guideJust = id;
     toShelf();
+  },
+  'guide-print': (el) => {
+    const kid = kidById(ui.kidId);
+    const info = guideInfo(el.dataset.id);
+    if (!kid || !info) return;
+    sounds.tap();
+    openPrint(kid, info);
+  },
+  'guide-print-close': () => closePrint(),
+  'guide-print-go': () => window.print(),
+  // the parent's Today: "Seen it" (optional; the badge's stitching turns gold)
+  'guide-seen': (el) => {
+    const kid = kidById(el.dataset.kid);
+    const info = guideInfo(el.dataset.id);
+    if (!kid || !info || !seeGuide(kid, info.id, today())) return;
+    save();
+    toast(`Seen! ${kid.name}'s ${info.title} badge has gold stitching now.`);
+    render();
   },
 };
 
