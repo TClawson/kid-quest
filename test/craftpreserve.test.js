@@ -150,6 +150,9 @@ test('the hint line is picked by the state', () => {
   assert.equal(hintOf({ animals: 1 }), HINTS.tap, 'by day, no owl: tap');
   assert.equal(hintOf({ animals: 3, perch: 1, bed: true, night: true }), HINTS.bed, 'bedtime');
   assert.equal(hintOf({ animals: 1, perch: 1, bed: true, night: true }), HINTS.tap, 'only the owl, awake at bedtime');
+  assert.equal(hintOf({ animals: 2, perch: 1, visit: true }), HINTS.tap, 'visiting by day: no "come back after dark" for someone else\'s preserve');
+  assert.equal(hintOf({ visit: true }), '', 'visiting a preserve with nobody: no "color the den"');
+  assert.equal(hintOf({ animals: 2, perch: 1, bed: true, night: true, visit: true }), HINTS.bed, 'visiting at bedtime');
   assert.equal(HINTS.bed, 'Shh, they are sleeping. Tap softly to see a card.');
 });
 

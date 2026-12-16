@@ -2,15 +2,19 @@
 // (IndexedDB database `kidquest-craft`, store `art`), never in localStorage, which holds the whole
 // family. One row a kid and page, keyed `<kidId>|<pageId>`: { rev, doc }, doc the packed picture
 // (craftalive.js artDoc) and rev its revision, the number kid.craft.pages[<id>].a points at. A
-// row is only ever replaced by one of the same or a newer revision. Without IndexedDB (a private
+// row is only ever replaced by one of the same or a newer revision, and taken away only when a
+// parent removed that revision (dropArt). Without IndexedDB (a private
 // window, a browser that refuses it) the rows are kept in memory until the page closes, as the
 // studio's are (studio-store.js). Nothing from the camera is kept here: only the finished picture.
+// On a device synced with a family the same store also holds, under SEND, the pictures still to
+// go to the family's cloud (craftsync.js): [{ kidId, pageId, rev, day }].
 
 const DB = 'kidquest-craft';
 const STORE = 'art';
 const memory = new Map();   // the rows, when there is no database
 const held = new Map();     // what this device is known to hold: key to { rev, doc }, or null for nothing
 let opening = null;
+const SEND = '~send';       // the to-send list's key: no artKey, which always holds a '|'
 
 /** A row's key: a kid and a page. */
 export const artKey = (kidId, pageId) => `${kidId}|${pageId}`;
@@ -102,4 +106,81 @@ export async function saveArt(kidId, pageId, rev, doc) {
   if (answer === 'kept') held.set(key, row);
   else held.delete(key);   // a newer one is there: look again when it is wanted
   return answer;
+}
+
+/**
+ * A picture a parent removed leaves this device: the row goes when its revision is rev or older.
+ * Resolves 'dropped', 'newer' (a newer one is held: it stays) or 'none' (nothing held).
+ * Rejects when the store could not be changed.
+ */
+export async function dropArt(kidId, pageId, rev) {
+  const key = artKey(kidId, pageId);
+  const db = await open();
+  let answer;
+  if (!db) {
+    const old = memory.get(key);
+    answer = !old ? 'none' : old.rev > rev ? 'newer' : 'dropped';
+    if (answer === 'dropped') memory.delete(key);
+  } else {
+    answer = await new Promise((resolve, reject) => {
+      let said = 'none';
+      try {
+        const tx = db.transaction(STORE, 'readwrite');
+        const store = tx.objectStore(STORE);
+        const get = store.get(key);
+        get.onsuccess = () => {
+          const old = get.result;
+          if (!old) return;
+          if (Number(old.rev) > rev) { said = 'newer'; return; }
+          said = 'dropped';
+          store.delete(key);
+        };
+        tx.oncomplete = () => resolve(said);
+        tx.onerror = () => reject(tx.error || new Error('not dropped'));
+        tx.onabort = () => reject(tx.error || new Error('not dropped'));
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+  if (answer === 'newer') held.delete(key); else held.set(key, null);
+  return answer;
+}
+
+/** The device's raw value under a key, or undefined (none, or it could not be read). */
+async function readKey(key) {
+  const db = await open();
+  if (!db) return memory.get(key);
+  return new Promise((resolve) => {
+    try {
+      const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(undefined);
+    } catch {
+      resolve(undefined);
+    }
+  });
+}
+
+/** The pictures still to send to the family's cloud: [{ kidId, pageId, rev, day }] ([] when none). */
+export async function loadSend() {
+  const list = await readKey(SEND);
+  return Array.isArray(list) ? list : [];
+}
+
+/** Keeps the to-send list (an empty one is removed). Rejects when it could not be kept. */
+export async function saveSend(list) {
+  const db = await open();
+  if (!db) { if (list.length) memory.set(SEND, list); else memory.delete(SEND); return; }
+  await new Promise((resolve, reject) => {
+    try {
+      const tx = db.transaction(STORE, 'readwrite');
+      if (list.length) tx.objectStore(STORE).put(list, SEND); else tx.objectStore(STORE).delete(SEND);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('not kept'));
+      tx.onabort = () => reject(tx.error || new Error('not kept'));
+    } catch (e) {
+      reject(e);
+    }
+  });
 }

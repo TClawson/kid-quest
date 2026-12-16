@@ -3013,6 +3013,7 @@ function parentEditKid() {
       </div>` : ''}
     </div>
     ${xmasParentCard(kid)}
+    ${livingPicturesCard(kid)}
     <div class="card chore-set">
       <div class="block">Chore set <div class="row wrap">${CHORE_SETS.map((cs) => `<button class="btn ${kid.choreSet === cs.id ? '' : 'ghost'} small-btn" data-action="kid-set" data-set="${cs.id}">${esc(cs.name)} (${esc(cs.ages)})</button>`).join('')}</div>
         <small class="muted">${esc(choreSetById(kid.choreSet)?.note || 'Pick a starter set for their age, then change anything below. Switching adds the set\'s chores and takes off the ones it replaces; piano and your own chores stay.')}</small></div>
@@ -3483,6 +3484,23 @@ function openPreserve() {
 }
 const mountPreserve = (root) => { craftPreserve?.mountPreserve(root); };
 
+// A kid's living pictures in Parents (Kids › a kid) bring the coloring pages with them, so they
+// load when a parent opens a kid who has a page alive.
+let craftParent = null;
+let craftParentLoad = null;
+const loadCraftParent = () => (craftParentLoad ||= import('./craftparent.js').then((m) => {
+  craftParent = m;
+  Object.assign(actions, m.livingActions);
+  return m;
+}).catch(() => { craftParentLoad = null; return null; }));
+function livingPicturesCard(kid) {
+  if (!Object.values(kid.craft?.pages || {}).some((e) => Number(e?.a) > 0)) return '';
+  if (craftParent) return craftParent.livingCard(kid);
+  loadCraftParent().then((m) => { if (m && ui.view === 'parent' && ui.editKidId === kid.id) render(); });
+  return '';
+}
+const mountLiving = (root) => { if (ui.view === 'parent' && ui.editKidId) craftParent?.mountLiving(root); };
+
 /** The parent's Today: the kids' asks for a print, once the rack has loaded (it loads when there are any). */
 function rackAsksCard() {
   if (craftRack) return craftRack.asksCardHtml(state.kids, state.settings, today());
@@ -3596,6 +3614,7 @@ function render() {
   mountLens($app);
   mountRack($app);
   mountPreserve($app);
+  mountLiving($app);
   keepAwake(guideOpen()); // a how-to guide keeps the screen lit (idlesleep.js)
   mountStationCard($app);
   mountLab($app);

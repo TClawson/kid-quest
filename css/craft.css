@@ -325,3 +325,13 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
   .pv-count, .pv-hint { font-size: 1rem; }
   .pv-fact { font-size: 1.15rem; }
 }
+/* the sibling visits under a kid's own Oak Hollow, and the way back from one */
+.pv-visits { margin: 14px auto 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+.pv-visits-t { margin: 0; font: 700 1.1rem/1 var(--px-font); color: #4a3d5c; }
+.pv-visit { border-left: 8px solid var(--sib, #888); font-family: var(--px-font); }
+.pv-visit.shut { opacity: 0.75; }
+.pv-home { margin-left: auto; white-space: nowrap; }
+/* a kid's living pictures in Parents: a still frame, the page and the day it came alive, Remove */
+.lp-row .lp-pic { flex: 0 0 auto; width: 56px; height: 48px; display: grid; place-items: center; border: 2px solid var(--px-ink, #1b1430); border-radius: 6px; background: linear-gradient(#d4ecf7 0 58%, #a9cf86 58%); }
+.lp-row .lp-pic canvas { display: block; max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+.lp-remove { flex: 0 0 auto; }

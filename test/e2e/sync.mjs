@@ -1,8 +1,9 @@
 // Family sync, end to end against the Firebase emulators: a parent's phone
 // starts a family, a kid's tablet joins with a code and uploads its progress,
 // changes flow both ways (also after being offline), a second parent joins, a
-// shared screen (the buddy station) joins with every kid, and a kid's tablet
-// switches to another code.
+// shared screen (the buddy station) joins with every kid, a kid's tablet
+// switches to another code, a kept living picture reaches a fresh tablet, a sibling's tablet
+// visits it, and a parent removes it from every device.
 // Run: npm run test:e2e
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -397,6 +398,107 @@ try {
   assert.equal(back.length, membersBefore);
   assert.ok(back.some((m) => m.fields.kidId?.stringValue === 'kid_ava' && m.fields.name.stringValue === 'Ava'));
   log('✓ and switches back to Ava’s own code');
+
+  // ---- Ava keeps a living picture on her tablet (as the come-alive camera's "Keep it" does);
+  // it goes to the family's cloud on its own, and a fresh tablet for Ava, the station and mom's
+  // phone get it from there. An older revision is refused by the rules.
+  const picture = (pal) => ({ v: 1, w: 2, h: 1, pal, px: 'EA==', tag: null, snack: null, n: 1, b: { body: `#${pal}` } });
+  const keepPicture = (page, doc) => page.evaluate(async ([d, day]) => {
+    const { keepArt } = await import('/js/craftalive.js');
+    const { loadArt, saveArt } = await import('/js/craftstore.js');
+    const { artKept } = await import('/js/craftsync.js');
+    const kidOf = () => window.kidQuest.state.kids.find((k) => k.id === 'kid_ava');
+    const rev = await keepArt(kidOf, 'oak-fox', d, day, await loadArt('kid_ava', 'oak-fox'), saveArt);
+    if (rev) { artKept('kid_ava', 'oak-fox', rev, day); window.kidQuest.save(); }
+    return rev;
+  }, [doc, today]);
+  const heldOn = (page) => page.evaluate(async () => (await import('/js/craftstore.js')).loadArt('kid_ava', 'oak-fox'));
+  const artPath = `families/${momCfg.familyId}/art/kid_ava_oak-fox`;
+  const serverRev = async () => {
+    const r = await fetch(`http://127.0.0.1:8180/v1/projects/demo-kid-quest/databases/(default)/documents/${artPath}`, { headers: { Authorization: 'Bearer owner' } });
+    return r.ok ? Number((await r.json()).fields.rev.integerValue) : 0;
+  };
+  assert.equal(await keepPicture(ava.page, picture('ff0000')), 1);
+  await until('Ava’s picture in the cloud', async () => (await serverRev()) === 1);
+  const artDoc = (await serverDocs(artPath)).fields;
+  assert.deepEqual(Object.keys(artDoc).sort(), ['b', 'day', 'h', 'kidId', 'n', 'pageId', 'pal', 'px', 'rev', 'snack', 'tag', 'v', 'w']);
+  assert.deepEqual([artDoc.kidId.stringValue, artDoc.pageId.stringValue, artDoc.day.stringValue, artDoc.pal.stringValue], ['kid_ava', 'oak-fox', today, 'ff0000']);
+  assert.equal((await serverDocs(`families/${momCfg.familyId}/kids/kid_ava`)).fields.craft.mapValue.fields.pages.mapValue.fields['oak-fox'].mapValue.fields.a.integerValue, '1');
+  assert.equal(await ava.page.evaluate(async () => (await (await import('/js/craftstore.js')).loadSend()).length), 0, 'nothing left to send');
+  await openSettings(mom.page, '1234');
+  await mom.page.click('[data-action="family-invite-kid"]');
+  await mom.page.click('[data-action="family-invite-for"][data-kid="kid_ava"]');
+  const ava2Code = (await mom.page.locator('.join-code').textContent({ timeout: 10000 })).trim();
+  await mom.page.click('[data-action="modal-close"]');
+  const ava2 = await device('ava2');
+  assert.equal(await heldOn(ava2.page), null, 'a fresh tablet holds no pictures');
+  await joinWith(ava2.page, ava2Code);
+  assert.deepEqual(await cfgOf(ava2.page), { familyId: momCfg.familyId, role: 'kid', kidId: 'kid_ava', email: null });
+  await until('Ava’s picture on her new tablet', async () => (await heldOn(ava2.page))?.rev === 1);
+  assert.equal((await heldOn(ava2.page)).doc.pal, 'ff0000');
+  await until('Ava’s picture on the station', async () => (await heldOn(station.page))?.rev === 1);
+  await until('Ava’s picture on mom’s phone', async () => (await heldOn(mom.page))?.rev === 1);
+  log('✓ a kept picture reaches the cloud, and a fresh tablet for the same kid gets it back');
+
+  // a new coat on the new tablet follows to the old one; an older revision is refused
+  assert.equal(await keepPicture(ava2.page, picture('00ff00')), 2);
+  await until('the new coat in the cloud', async () => (await serverRev()) === 2);
+  await until('the new coat on Ava’s first tablet', async () => (await heldOn(ava.page))?.rev === 2);
+  assert.equal((await heldOn(ava.page)).doc.pal, '00ff00');
+  const refusedArt = await ava.page.evaluate(async ([fid]) => {
+    const { artUpload } = await import('/js/craftsync.js');
+    try { await window.kidQuest.cloud.mod.putArt(fid, 'kid_ava_oak-fox', artUpload('kid_ava', 'oak-fox', 1, '2026-01-01', { v: 1, w: 2, h: 1, pal: 'ff0000', px: 'EA==' })); return 'written'; } catch (err) { return err.code; }
+  }, [momCfg.familyId]);
+  assert.equal(refusedArt, 'permission-denied');
+  assert.equal(await serverRev(), 2, 'the newer picture stays');
+  for (let i = errors.length - 1; i >= 0; i -= 1) if (errors[i].startsWith('ava:') && /permission/i.test(errors[i])) errors.splice(i, 1);
+  log('✓ a newer coat follows to every device, and an older one is refused');
+  await ava2.ctx.close();
+
+  // ---- Ben's own tablet visits Ava's Oak Hollow: her picture comes from the cloud
+  await openSettings(mom.page, '1234');
+  await mom.page.click('[data-action="family-invite-kid"]');
+  await mom.page.click('[data-action="family-invite-for"][data-kid="kid_ben"]');
+  const benCode = (await mom.page.locator('.join-code').textContent({ timeout: 10000 })).trim();
+  await mom.page.click('[data-action="modal-close"]');
+  const benTab = await device('ben');
+  await joinWith(benTab.page, benCode);
+  assert.deepEqual(await cfgOf(benTab.page), { familyId: momCfg.familyId, role: 'kid', kidId: 'kid_ben', email: null });
+  await until('Ava’s pictures’ revisions among Ben’s buddies', () => benTab.page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.cloud.buddies') || '[]').some((b) => b.id === 'kid_ava' && b.craftPages?.['oak-fox'] === 2)));
+  await until('Ben on his tablet', async () => (await stateOf(benTab.page)).kids.some((k) => k.id === 'kid_ben'));
+  assert.equal(await heldOn(benTab.page), null, 'Ben’s tablet does not follow Ava’s pictures');
+  await benTab.page.evaluate(async (d) => {
+    // Ben's chores done and checked (visits wait for them), then through the back door
+    const s = window.kidQuest.state; const ben = s.kids.find((k) => k.id === 'kid_ben');
+    s.log[d] = { ...(s.log[d] || {}), kid_ben: { ...(s.log[d]?.kid_ben || {}), tasks: Object.fromEntries(ben.tasks.filter((t) => t.period !== 'exercise').map((t) => [t.id, { status: 'done', by: 'parent' }])) } };
+    window.kidQuest.save();
+    const ctx = await import('/js/ctx.js');
+    ctx.ui.kidId = 'kid_ben'; ctx.ui.view = 'preserve'; ctx.render();
+  }, today);
+  await benTab.page.waitForSelector('.pv-visit[data-kid="kid_ava"]', { timeout: 15000 });
+  await benTab.page.click('.pv-visit[data-kid="kid_ava"]');
+  await until('Ava’s fox on Ben’s tablet', async () => (await heldOn(benTab.page))?.rev === 2);
+  assert.equal((await heldOn(benTab.page)).doc.pal, '00ff00');
+  await until('the visit settled', () => benTab.page.evaluate(async () => (await import('/js/craftpreserve.js')).preserveState().status === 'here'));
+  assert.equal((await benTab.page.locator('.screen.preserve .kid-title b').textContent()).trim(), "🌿 Ava's Oak Hollow");
+  log('✓ Ben’s tablet visits Ava’s Oak Hollow and gets her picture');
+
+  // ---- Mom removes Ava's fox in Parents: gone from the cloud, her phone and Ava's tablet
+  await openSettings(mom.page, '1234');
+  await mom.page.click('[data-action="tab"][data-tab="kids"]');
+  await mom.page.click('[data-action="edit-kid"][data-id="kid_ava"]');
+  await mom.page.click('.lp-row[data-lp="oak-fox"] [data-action="living-remove"]', { timeout: 15000 });
+  await mom.page.click('#modal [data-action="modal-yes"]');
+  await until('the fox gone from the cloud', async () => (await serverRev()) === 0);
+  await until('the index says removed', async () => {
+    const e = (await serverDocs(`families/${momCfg.familyId}/kids/kid_ava`)).fields.craft.mapValue.fields.pages.mapValue.fields['oak-fox'].mapValue.fields;
+    return e.a.integerValue === '0' && e.r?.integerValue === '2';
+  });
+  await until('the fox gone from mom’s phone', async () => (await heldOn(mom.page)) === null);
+  await until('the fox gone from Ava’s tablet', async () => (await heldOn(ava.page)) === null);
+  await until('the fox gone from the station', async () => (await heldOn(station.page)) === null);
+  log('✓ a parent removes a living picture, and Ava’s tablet drops it');
+  await benTab.ctx.close();
 
   // ---- A bad code is refused
   const stranger = await device('stranger', { email: 'x@example.com' });

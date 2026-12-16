@@ -75,6 +75,35 @@ service cloud.firestore {
       match /days/{dayId} {
         allow read, write: if isMember(fid);
       }
+
+      // One kid's living picture of a page (js/craftsync.js), id <kidId>_<pageId>. Only the art
+      // document's own fields, each capped (an animal's px is about 5,000 to 7,000 characters, a
+      // home's about 8,000; px can never pass about 16,400 for a 128 x 128 picture), and only
+      // a newer revision replaces a stored one.
+      match /art/{artId} {
+        function capped(s, n) { return s is string && s.size() <= n; }
+        function snackOk(s) {
+          return s == null || (s is map && s.keys().hasOnly(['w', 'h', 'pal', 'px'])
+            && s.w is int && s.h is int && capped(s.pal, 200) && capped(s.px, 4000));
+        }
+        function artOk(d) {
+          return d.keys().hasOnly(['kidId', 'pageId', 'rev', 'day', 'v', 'w', 'h', 'pal', 'px', 'tag', 'snack', 'n', 'b'])
+            && d.keys().hasAll(['kidId', 'pageId', 'rev', 'v', 'w', 'h', 'pal', 'px'])
+            && capped(d.kidId, 64) && capped(d.pageId, 64) && artId == d.kidId + '_' + d.pageId
+            && d.rev is int && d.rev > 0 && d.v is int
+            && d.w is int && d.h is int && d.w > 0 && d.h > 0 && d.w <= 512 && d.h <= 512
+            && capped(d.pal, 200) && capped(d.px, 40000)
+            && (d.get('day', null) == null || capped(d.day, 10))
+            && (d.get('tag', null) == null || capped(d.tag, 1000))
+            && snackOk(d.get('snack', null))
+            && (d.get('n', null) == null || d.n is int)
+            && (d.get('b', null) == null || (d.b is map && d.b.size() <= 64));
+        }
+        allow read: if isMember(fid);
+        allow create: if isMember(fid) && artOk(request.resource.data);
+        allow update: if isMember(fid) && artOk(request.resource.data) && request.resource.data.rev > resource.data.rev;
+        allow delete: if isParent(fid);
+      }
     }
   }
 }

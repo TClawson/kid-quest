@@ -14,6 +14,9 @@
 //
 // Under the panel, "who lives here" (preservestrip.js): a tile for each Oak Hollow page and one
 // hint line. The visitor of the day (preservevisitor.js): a butterfly by day, fireflies at night.
+// Under that, a button for each sibling to visit (preservevisit.js); a visit shows their Oak
+// Hollow read-only ("Ben's Oak Hollow", "Back to mine"): their cards open, no tiles, no signs,
+// each animal fading in as its picture arrives.
 //
 // Each animal has its own brain (craftlive.js LiveBrain), stepped by requestAnimationFrame at its
 // own rate; the panel is drawn again when a brain has a new pose or the visitor moves. The
@@ -43,6 +46,7 @@ import { sounds } from './fx.js';
 import { HOLLOW, paintHollow, groundShadow, nightTint, NIGHT_BLUE } from './preserveart.js';
 import { stripOf, hintOf, tileLine, tilePicture, opaqueBox } from './preservestrip.js';
 import { visitorOf, butterflyAt, paintButterfly, paintFireflies, AWAY } from './preservevisitor.js';
+import { visit, endVisit, startVisit, hostOf, visitRow, visitLine } from './preservevisit.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -190,42 +194,52 @@ function ghostOf(t) {
 // card: the page whose portrait is open; pending: a tapped animal whose card opens once it reacts;
 // visitor: today's (visitorOf), vt its clock in seconds, vpos where the butterfly is drawn, gone
 // { at, from } when it was shooed; hint: the hint line, said a passing line it shows until saidUntil
-const S = { on: false, kidId: null, salt: 0, el: null, cv: null, bg: null, front: null, homes: [], animals: [], night: false, raf: 0, last: 0, checked: 0, dirty: true, card: null, pending: null, player: null, visitor: null, vt: 0, vq: -1, vpos: null, gone: null, hint: null, said: '', saidUntil: 0, bubbleT: 0 };
+const S = { on: false, kidId: null, salt: 0, el: null, cv: null, bg: null, front: null, homes: [], animals: [], night: false, raf: 0, last: 0, checked: 0, dirty: true, card: null, pending: null, player: null, visitor: null, vt: 0, vq: -1, vpos: null, gone: null, hint: null, said: '', saidUntil: 0, bubbleT: 0, seen: { n: -1, ids: new Set() } };
 const win = globalThis.window;
 
 /** For tests: what the preserve shows (boxes in panel pixels). */
 export function preserveState() {
-  return { on: S.on, night: S.night, card: S.card, butterfly: S.vpos, animals: S.animals.map((a) => ({ id: a.id, x: a.x, y: a.y, act: a.out?.act || null, asleep: a.asleep, box: a.box })) };
+  return { on: S.on, visit: visit.id, status: visit.status, night: S.night, card: S.card, butterfly: S.vpos, animals: S.animals.map((a) => ({ id: a.id, x: a.x, y: a.y, act: a.out?.act || null, asleep: a.asleep, box: a.box })) };
 }
 
-const hintNow = (animals, homes, now, night) => hintOf({ animals: animals.length, perch: animals.filter((a) => a.moves === 'perch').length, den: homes.some((h) => h.id === 'oak-den' && h.look === 'color'), bed: bedtime(now), night });
+/** The kid whose Oak Hollow shows: the one visited, or the kid's own. */
+const shownKid = () => (visit.id ? hostOf(visit.id) : kidById(ui.kidId));
+const kidOf = (id) => kidById(id) || hostOf(id);
+const FADE = 700;   // ms an animal arriving on a visit takes to fade in
+
+const hintNow = (animals, homes, now, night, away = false) => hintOf({ animals: animals.length, perch: animals.filter((a) => a.moves === 'perch').length, den: homes.some((h) => h.id === 'oak-den' && h.look === 'color'), bed: bedtime(now), night, visit: away });
 
 export function viewPreserve() {
-  const kid = kidById(ui.kidId);
+  if (visit.id && !hostOf(visit.id)) endVisit();
+  const kid = shownKid();
   if (!kid) { ui.view = 'kid'; return ''; }
+  const away = Boolean(visit.id);
   const here = (id) => artHere(kid, id) === true;
   const cast = castOf(kid, PAGES, here); const strip = stripOf(kid, PAGES, here);
   const sign = [...cast.animals.map((a) => a.id), ...cast.homes.map((h) => `${h.id}:${h.look}`)].join(',');
   const tile = (t) => `<button class="pv-tile${t.alive ? ' on' : ''}" data-pv-tile="${esc(t.id)}"${t.away ? ' data-away="1"' : ''} aria-label="${esc(pageFor(t.id).name)}${t.alive ? '' : ': not alive yet'}"></button>`;
+  const hint = away && visit.status !== 'here' ? visitLine(kid, visit.status) : hintNow(cast.animals, cast.homes, new Date(), shownNight(), away);
   return `
-    <div class="screen preserve" style="--kid:${esc(kid.color)}">
+    <div class="screen preserve${away ? ' visiting' : ''}" style="--kid:${esc(kid.color)}">
       <header class="kid-head">
         <button class="btn ghost round" data-action="preserve-back" aria-label="Back to the Craft House">←</button>
-        <div class="kid-title"><b>🌿 Oak Hollow</b><small>${esc(kid.name)}'s nature preserve</small></div>
+        <div class="kid-title"><b>🌿 ${away ? `${esc(kid.name)}'s Oak Hollow` : 'Oak Hollow'}</b><small>${away ? 'Visiting' : `${esc(kid.name)}'s nature preserve`}</small></div>
+        ${away ? '<button class="btn pv-home" data-action="preserve-home">Back to mine</button>' : ''}
       </header>
-      <div class="pv-wrap"><div id="craft-preserve" class="pv-stage" data-cast="${esc(sign)}"></div></div>
-      ${cast.animals.length ? '' : `<p class="pv-empty">${esc(EMPTY_LINE)}</p>`}
+      <div class="pv-wrap"><div id="craft-preserve" class="pv-stage" data-cast="${esc(sign)}" data-visit="${esc(away ? `${kid.id}:${visit.status}` : '')}"></div></div>
+      ${cast.animals.length || away ? '' : `<p class="pv-empty">${esc(EMPTY_LINE)}</p>`}
       <section class="pv-who" aria-label="Who lives here">
         <p class="pv-count">${esc(strip.line)}</p>
-        <div class="pv-tiles">${strip.tiles.map(tile).join('')}</div>
-        <p class="pv-hint" aria-live="polite">${esc(hintNow(cast.animals, cast.homes, new Date(), shownNight()))}</p>
+        ${away ? '' : `<div class="pv-tiles">${strip.tiles.map(tile).join('')}</div>`}
+        <p class="pv-hint" aria-live="polite">${esc(hint)}</p>
       </section>
+      ${away ? '' : visitRow(kid)}
     </div>`;
 }
 
 /** The back door opens: a new visit (new dice for the brains). */
 export function enterPreserve() {
-  leave();
+  leave(); endVisit();
   S.salt = Math.floor(Math.random() * 1e6);
   render();
   win?.scrollTo(0, 0);
@@ -253,20 +267,22 @@ function footOf(f) {
 }
 
 function build(el) {
-  const kid = kidById(ui.kidId); if (!kid) return;
+  const kid = shownKid(); if (!kid) return;
   stop();
   const keepCard = S.kidId === kid.id ? S.card : null;
   S.card = null;
   Object.assign(S, { on: true, kidId: kid.id, el, dirty: true, pending: null, visitor: visitorOf(kid.id, today()), gone: null, vpos: null });
   const cast = castOf(kid, PAGES, (id) => Boolean(heldArt(kid.id, id)));
   S.homes = cast.homes.map((h) => ({ ...h, art: homeOf(kid, h) })).filter((h) => h.art);
-  const now = new Date();
+  const now = new Date(); const t0 = performance.now();
+  if (S.seen.n !== (visit.id ? visit.n : -1)) S.seen = { n: visit.id ? visit.n : -1, ids: new Set() };
   S.animals = [];
   for (const a of cast.animals) {
     const set = puppetOf(kid, a.id); if (!set) continue;
     const half = Math.ceil((set.live.geom.w * set.live.k) / 2) + 1;   // its whole body stays in the panel
     a.room = [Math.min(0, Math.max(a.room[0], half - a.x)), Math.max(0, Math.min(a.room[1], HOLLOW.W - half - a.x))];
-    S.animals.push({ ...a, live: set.live, brain: new LiveBrain(set.live, brainSeed(kid.id, a.id, S.salt)), out: null, tile: canvasOf(1, 1), box: null, foot: footOf(drawLive(set.live)), asleep: sleeps(a.moves, now), poke: false });
+    S.animals.push({ ...a, live: set.live, brain: new LiveBrain(set.live, brainSeed(kid.id, a.id, S.salt)), out: null, tile: canvasOf(1, 1), box: null, foot: footOf(drawLive(set.live)), asleep: sleeps(a.moves, now), poke: false, born: visit.id && !S.seen.ids.has(a.id) ? t0 : 0 });
+    if (visit.id) S.seen.ids.add(a.id);
   }
   const box = document.createElement('div'); box.className = 'pv-box';
   S.cv = canvasOf(HOLLOW.W, HOLLOW.H); S.cv.className = 'pv-canvas';
@@ -330,6 +346,7 @@ function frame(t) {
     const out = a.brain.update(dt, { travels: a.travels, room: a.room, asleep: a.asleep, poke: a.poke });
     a.poke = false;
     if (out.ticks) { a.out = out; S.dirty = true; }
+    if (a.born && t - a.born < FADE + 50) S.dirty = true;
   }
   const q = Math.floor(t / 83);   // the visitor moves 12 times a second
   if (q !== S.vq) { S.vq = q; S.vt = t / 1000; S.dirty = true; }
@@ -372,6 +389,7 @@ function draw() {
     const a = it.a; const out = a.out; if (!out) continue;
     const L = a.live; const f = drawLive(L, out.pose); const dim = S.night ? (a.moves === 'perch' ? 0.09 : 0.18) : 0;
     const fx = a.x + out.x; const top = a.y - out.lift;
+    cx.globalAlpha = a.born ? clamp((performance.now() - a.born) / FADE, 0, 1) : 1;   // arriving on a visit: it fades in
     const s = clamp(1 - out.lift / 30, 0.35, 1); const rx = a.spot === 'perch' && !a.lane ? Math.min(a.foot, HOLLOW.perch.w / 2 + 1) : a.foot;
     groundShadow(put, S.night, fx, a.y, Math.max(3, rx * s), 2.2 * s, 0.24 * s);   // on the ground under it, smaller and fainter in the air
     if (a.tile.width !== f.w || a.tile.height !== f.h) { a.tile.width = f.w; a.tile.height = f.h; }
@@ -380,6 +398,7 @@ function draw() {
     cx.drawImage(a.tile, X, Y);
     const sp = fxPixels(L, out.pose);   // hearts, z's, a fly, a tongue
     for (let i = 0; i < sp.length; i += 5) put(X + sp[i], Y + sp[i + 1], `rgb(${lean(sp[i + 2], 0, dim)},${lean(sp[i + 3], 1, dim)},${lean(sp[i + 4], 2, dim)})`);
+    cx.globalAlpha = 1;
     // where a tap finds it: the animal's own size, at least 32 CSS px each way
     const most = Math.ceil(32 / (S.k || 1)); const w = Math.max(most, Math.round(L.geom.w * L.k) + 4); const h = Math.max(most, Math.round(L.geom.h * L.k) + 4);
     a.box = [Math.round(fx - w / 2), top - h + 2, w, h];
@@ -397,6 +416,7 @@ function onTap(e) {
   if (hit) { sounds.tap(); hit.poke = true; S.pending = { id: hit.id, at: performance.now() }; return; }
   const reach = Math.max(6, 16 / (S.k || 1)); const f = S.vpos;   // at least 32 CSS px each way
   if (f && !S.gone && Math.abs(x - f[0]) <= reach && Math.abs(y - f[1]) <= reach) { sounds.tap(); S.gone = { at: S.vt, from: f }; return; }
+  if (visit.id) return;   // a visit: no sign bubbles
   for (const [id, s] of Object.entries(HOLLOW.signs)) {
     if (Math.abs(x - s.x) > Math.max(8, reach) || Math.abs(y - (s.y - 10)) > Math.max(11, reach)) continue;
     if (!S.homes.some((h) => h.id === id && h.look === 'color')) { sounds.tap(); bubble(id, s); }
@@ -436,18 +456,18 @@ function tapTile(id, alive, away) {
 }
 function showHint(now) {
   if (!S.hint) return;
-  const t = S.said && performance.now() < S.saidUntil ? S.said : hintNow(S.animals, S.homes, now, S.night);
+  const t = S.said && performance.now() < S.saidUntil ? S.said : visit.id && visit.status !== 'here' ? visitLine(kidOf(S.kidId), visit.status) : hintNow(S.animals, S.homes, now, S.night, Boolean(visit.id));
   if (S.hint.textContent !== t) S.hint.textContent = t;
 }
 
 // ---------- the portrait card ----------
 
 function openCard(id) {
-  const kid = kidById(S.kidId); const set = kid && puppetOf(kid, id);
+  const kid = kidOf(S.kidId); const set = kid && puppetOf(kid, id);
   const screen = S.el?.closest('.screen'); if (!set || !screen) return;
   closeCard();
   S.card = id;
-  const page = pageFor(id); const since = sinceLine(kid.craft?.pages?.[id]?.d, today());
+  const page = pageFor(id); const since = sinceLine(kid.craft?.pages?.[id]?.d || heldArt(kid.id, id)?.doc?.day, today());
   const veil = document.createElement('div'); veil.className = 'pv-veil';
   veil.innerHTML = `
     <div class="card pv-card" role="dialog" aria-label="${esc(page.name)}" data-id="${esc(id)}">
@@ -486,5 +506,11 @@ function closeCard() {
 
 /** The buttons of app.js (data-action). */
 export const preserveActions = {
-  'preserve-back': () => { leave(); ui.view = 'kid'; render(); },
+  'preserve-back': () => { leave(); endVisit(); ui.view = 'kid'; render(); },
+  'preserve-visit': (el) => {
+    const me = kidById(ui.kidId); if (!me) return;
+    S.said = '';
+    startVisit(me, el.dataset.kid, (line) => { S.said = line; S.saidUntil = performance.now() + 4000; showHint(new Date()); });
+  },
+  'preserve-home': () => { sounds.tap(); closeCard(); endVisit(); S.said = ''; render(); win?.scrollTo(0, 0); },
 };

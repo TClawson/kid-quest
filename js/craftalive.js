@@ -8,7 +8,8 @@
 // colored on (craftpages.js pageFor(id, doc.n); a doc with no n is of the page as it is now). It goes in the device store
 // (craftstore.js) under a revision, and only once that worked does the kid's page entry say so:
 // kid.craft.pages[<id>] = { ...entry, f: entry.f || day, a: revision, d: the day it came alive }.
-// A page alive for a kid (a > 0) asks before a new picture replaces the old one.
+// A page alive for a kid (a > 0) asks before a new picture replaces the old one. A parent can
+// remove a living picture (removeAlive): a: 0 and r: the removed revision.
 
 import { pack, unpack } from './pagescan.js';
 import { partMasks, PAPER } from './craftpage.js';
@@ -55,11 +56,15 @@ export const aliveRev = (kid, id) => Number(kid?.craft?.pages?.[id]?.a) || 0;
 /** Is this page alive for this kid (on any device)? A new picture then asks to swap. */
 export const isAlive = (kid, id) => aliveRev(kid, id) > 0;
 
+/** The last revision a page had: its living picture's (a), or the removed one's (r) once a parent took it away. */
+export const lastRev = (kid, id) => Math.max(aliveRev(kid, id), Number(kid?.craft?.pages?.[id]?.r) || 0);
+
 /**
- * The revision a new picture is kept under: one past the page's own (a), and past any picture
- * this device holds for it (held: { rev } or null), so a newer kept picture is never lost.
+ * The revision a new picture is kept under: one past the page's last (lastRev), and past any
+ * picture this device holds for it (held: { rev } or null), so a newer kept picture is never lost
+ * and one kept after a removal is newer than the removed one.
  */
-export const nextRev = (kid, id, held = null) => Math.max(aliveRev(kid, id), Number(held?.rev) || 0) + 1;
+export const nextRev = (kid, id, held = null) => Math.max(lastRev(kid, id), Number(held?.rev) || 0) + 1;
 
 /** The picture is stored: the page's entry says it is alive, from `day`. Returns the entry. */
 export function markAlive(kid, id, rev, day) {
@@ -68,6 +73,21 @@ export function markAlive(kid, id, rev, day) {
   const e = kid.craft.pages[id] || {};
   kid.craft.pages[id] = { ...e, f: e.f || day, a: rev, d: day };
   return kid.craft.pages[id];
+}
+
+/**
+ * A parent removed the page's living picture: the entry says it is not alive (a: 0) and keeps the
+ * removed revision as r, so every device drops that picture and the next one kept is newer. The
+ * entry is written whole (store.js compares a kid's fields 3 levels deep). Returns the removed
+ * revision, 0 when the page was not alive.
+ */
+export function removeAlive(kid, id) {
+  const rev = aliveRev(kid, id);
+  if (!rev) return 0;
+  const e = { ...kid.craft.pages[id], a: 0, r: rev };
+  delete e.d;
+  kid.craft.pages[id] = e;
+  return rev;
 }
 
 /**

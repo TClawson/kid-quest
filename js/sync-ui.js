@@ -3,6 +3,7 @@
 // app.js; shared things come from ctx.js).
 import { stableJson, DEVICE_SETTINGS, packLog } from './store.js';
 import { timerOnScreen } from './timer-ui.js';
+import { startArtSync, followArt } from './craftsync.js';
 import {
   state, setState, ui, $modal, esc, kidById, toast, render, actions,
   openModal, closeModal, confirmModal,
@@ -66,6 +67,7 @@ export async function startCloud() {
   if (cloudCfg.role === 'kid') {
     mod.watchBuddies(cloudCfg.familyId, buddiesChanged);
   }
+  startArtSync();
 }
 
 /**
@@ -85,6 +87,7 @@ export function buddiesChanged(list) {
 export function applyRemote(next, { fromServer = true } = {}) {
   const firstFresh = fromServer && !cloud.gotState;
   if (fromServer) cloud.gotState = true;
+  followArt(next);   // the living pictures the kids' page index says are newer than this device's
   for (const k of DEVICE_SETTINGS) {
     if (k in state.settings) next.settings[k] = state.settings[k];
     else delete next.settings[k];
