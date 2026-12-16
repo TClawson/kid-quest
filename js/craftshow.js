@@ -2,18 +2,21 @@
 // (crafttest.js), the kids' come-alive camera (craftlens.js) and the page rack (craftrack.js):
 // - pixelCanvas: a picture at a whole number of device pixels a pixel;
 // - signRgba: a handwritten name tag as a little wooden sign;
-// - moveSet: a puppet's frames (craftrig.js puppetFrames) both ways, with how each of its move
-//   frames is played: how high off the ground, how far forward, for how many beats, and how
-//   long it stands after a round of them;
-// - playStrip: THE loop that plays those frames on a strip of grass: an animal goes back and forth
-//   in its own way (a fox walks; a frog hops, sits a moment, hops again), stopping now and then
-//   to blink; one that does not travel (an owl) stays in the middle, stirs every few seconds,
-//   blinks, and turns round now and then; a home just stands. It can start with the reveal: the
-//   flattened page shrinks toward the middle and turns, pixel by pixel, into the animal.
+// - livePuppet: a look as a live puppet (craftlive.js makeLive) at the game's size, LIVE_LONG;
+// - stripLayout: how a strip of grass is laid out for a puppet: its scale, size and the room
+//   the animal has to move in;
+// - playStrip: THE player that brings a puppet to life on a strip of grass: its brain
+//   (craftlive.js LiveBrain) picks what to do, 12 poses a second, like the buddies (a fox
+//   trots, sniffs and pounces; a frog hops and catches flies; an owl turns its head and
+//   stretches a wing; all of them breathe, blink and look about), a tap gives it a poke, and a
+//   home just stands. It can start with the reveal: the flattened page shrinks toward the
+//   animal and turns, pixel by pixel, into it.
 // Every canvas is drawn at whole device pixels, its scaling done here, never smoothed by the
 // browser. DOM only inside functions (craftrack.js is also loaded by the unit tests).
 
-import { walks, STRIDE, mirror, PAD } from './craftrig.js';
+import { makeLive, drawLive, fxPixels, LiveBrain, RATE } from './craftlive.js';
+import { SPRITE } from './craftpage.js';
+import { LIVE_LONG } from './craftrules.js';
 
 /**
  * A canvas showing RGBA pixels (w x h) at a whole number of device pixels each, as large as
@@ -58,141 +61,83 @@ export function signRgba(name) {
   return { rgba, w, h };
 }
 
-/**
- * A puppet's frames (craftrig.js puppetFrames(look, t)) facing both ways: { right, left, home,
- * rest }, each side { walk, stand, blink, sleep, lift, step, hold }. For each of the walk
- * frames: lift, how many sprite pixels it is drawn higher; step, how far the animal travels on
- * each beat the frame shows; hold, how many beats it shows. rest: how many beats the animal
- * stands after a round of them. A puppet that does not say gets no lift, one beat a frame, no
- * rest, and STRIDE a frame for an animal that walks (0 for one that does not).
- */
-export function moveSet(f, t) {
-  const n = f.walk.length;
-  const whole = (list) => Array.isArray(list) && list.length === n && list.every((v) => Number.isInteger(v));
-  const step = whole(f.step) ? f.step.map((v) => Math.max(0, v)) : f.walk.map(() => (walks(t) ? STRIDE : 0));
-  const lift = whole(f.lift) ? f.lift.map((v) => Math.max(0, v)) : f.walk.map(() => 0);
-  const hold = whole(f.hold) ? f.hold.map((v) => Math.max(1, v)) : f.walk.map(() => 1);
-  const side = (m) => ({ walk: f.walk.map(m), stand: m(f.stand), blink: m(f.blink), sleep: m(f.sleep || f.stand), lift, step, hold });
-  return { right: side((x) => x), left: side(mirror), home: t.kind === 'home', rest: Number.isInteger(f.rest) && f.rest > 0 ? f.rest : 0 };
-}
+/** A look (pagescan.js lookA or lookB, or craftalive.js lookFor) of a page as a live puppet at the game's size. */
+export const livePuppet = (look, t, long = LIVE_LONG) => makeLive(look, t, long);
 
 const GRASS = ['#3c8d2f', '#4fa83a', '#69c04a', '#2f6f27'];
-const SKY = '#d7f0ff';
-/** The loop's beat: 8 frames a second. */
-export const STEP_MS = 125;
-const REST = 10;          // beats it stands at the end of the strip before turning
-const BREATH = 6;         // beats a stop to blink lasts
-const BLINK_EVERY = 24;   // beats between blinks (3 seconds)
-const BLINK_AT = 3;       // a stop's blink comes this many beats before its end
-const TURN_EVERY = 64;    // an animal that stays put turns round this often
-const INTRO = 13;         // the reveal's beats: 8 shrinking, 5 turning into the animal
+const BLUE = '#d7f0ff';
+const INTRO = 13;         // the reveal's poses: 8 shrinking, 5 turning into the animal
 const SHRINK = 8;
+// Room round the standing animal, in pixels of a puppet SPRITE long (craftlive.js measures moves
+// the same way): over it for its highest leap with the nose up, or the hearts over its head; under
+// its feet for a frog's back legs trailing as it takes off.
+const SKY = 62;
+const DEEP = 20;
 
 /**
- * A player's state at its start: { x (the animal's left edge on the strip, in sprite pixels),
- * dir (1 right, -1 left), i (move frames begun), held (beats the frame has shown), beat, steps
- * (beats it has travelled), pause (beats it still stands), blink (this beat) ... }. w: { travels
- * (does it go along the strip), end (the furthest x), mid (start in the middle) }.
+ * How a strip of grass is laid out for a live puppet L (makeLive), `room` device pixels across
+ * at most. o: span (the strip's width in animal widths, 2), most (the most device pixels a
+ * sprite pixel; 6 for a puppet SPRITE long, more for a smaller one), maxH (the most device
+ * pixels high), min (the least width in device pixels, 200), mid (start in the middle), stay
+ * (stand where it is: it still leaps and stretches, so it has the same sky). Returns { px
+ * (device pixels a sprite pixel), cols, rows (the strip in sprite pixels), ground (its first
+ * row of grass), start (where the animal's middle starts, in sprite pixels from the left), room
+ * ([left, right]: how far its middle may go from start), sky (rows over the animal for its
+ * jumps) }.
  */
-export function startPlay(w) {
-  return { x: w.travels && !w.mid ? 0 : Math.max(0, w.end >> 1), dir: 1, i: 0, held: 0, beat: 0, steps: 0, pause: 0, wink: false, winked: 0, turned: 0, turn: false, blink: false };
+export function stripLayout(L, room, o = {}) {
+  const sw = L.w - 2 * L.pad; const tall = L.anchor[1] - L.pad + 1;
+  const sky = Math.round(SKY * L.k) + 2; const grass = Math.max(5, Math.round(DEEP * L.k) + 1);
+  const rows = sky + tall + grass;
+  const most = o.most || Math.round((6 * SPRITE) / L.long);
+  const wide = Math.max(o.min ?? 200, Math.floor(room));
+  let px = Math.max(1, Math.min(most, Math.floor(wide / Math.max(sw * (o.span || 2), sw + 2))));   // the animal and a pixel each side fit
+  if (o.maxH) px = Math.max(1, Math.min(px, Math.floor(o.maxH / rows)));
+  const cols = Math.max(sw + 2, Math.floor(wide / px));
+  const half = Math.ceil(sw / 2) + 1; const lo = half; const hi = Math.max(lo, cols - half);
+  const start = o.mid || o.stay ? cols >> 1 : lo;
+  return { px, cols, rows, ground: sky + tall, start, room: [lo - start, hi - start], sky };
 }
 
 /**
- * One beat of the loop, on a player's state P (startPlay) with the moveSet `all`. w: { travels,
- * end, stay (stand where it is) }. Each move frame shows for its hold in beats, the animal
- * travelling its step on each of them; after a round of them it stands for the set's rest.
- * It blinks only while it stands, and turns round only on the ground: a hop that reaches the
- * strip's end is finished in place first.
- */
-export function playBeat(P, all, w) {
-  P.beat += 1; P.blink = false;
-  if (all.home) return;
-  const set = all.right; const n = set.walk.length;
-  const stop = (beats, wink) => { P.pause = beats; P.wink = wink; };   // it stands a while; with wink, it blinks near the end of that
-  if (w.stay) {   // it stands where it is: a blink, and now and then the other way
-    if (P.beat % BLINK_EVERY === BLINK_EVERY - 1) P.blink = true;
-    if (P.beat % TURN_EVERY === TURN_EVERY - 1) P.dir = -P.dir;
-  } else if (P.pause) {
-    P.pause -= 1;
-    if (P.pause === BLINK_AT && P.wink) { P.blink = true; P.winked = P.beat; }
-    if (!P.pause && P.turn) { P.dir = -P.dir; P.turn = false; }
-  } else {
-    // one more beat of its own move: the next frame once this one has shown for its hold
-    P.held += 1;
-    let round = false;
-    if (P.held >= set.hold[P.i % n]) { P.i += 1; P.held = 0; round = P.i % n === 0; }
-    if (round && all.rest) {   // a round is done: it stands, and turns if it met the strip's end or has faced one way long enough
-      if (!w.travels && P.beat - P.turned >= TURN_EVERY) { P.turn = true; P.turned = P.beat; }
-      stop(Math.max(all.rest, P.turn ? REST : 0), P.beat - P.winked >= BLINK_EVERY);
-    } else if (w.travels) {
-      P.steps += 1;
-      P.x += P.dir * set.step[P.i % n];
-      if (P.dir > 0 ? P.x >= w.end : P.x <= 0) { P.x = Math.max(0, Math.min(w.end, P.x)); P.turn = true; }
-      if (!all.rest) {
-        if (P.turn && !set.lift[P.i % n]) stop(REST, true);
-        else if (!P.turn && P.steps % BLINK_EVERY === 0) stop(BREATH, true);
-      }
-    } else if (!all.rest) {   // it stays put and never rests: a blink, and now and then the other way
-      if (P.beat % BLINK_EVERY === BLINK_EVERY - 1) P.blink = true;
-      if (P.beat % TURN_EVERY === TURN_EVERY - 1) P.dir = -P.dir;
-    }
-  }
-}
-
-/** What a player shows now: { frame, lift (sprite pixels off the ground) }, facing its way. */
-export function shown(P, all, w) {
-  const set = all[P.dir > 0 ? 'right' : 'left'];
-  if (P.blink) return { frame: set.blink, lift: 0 };
-  if (all.home || w.stay || P.pause) return { frame: set.stand, lift: 0 };
-  const i = P.i % set.walk.length;
-  return { frame: set.walk[i], lift: set.lift[i] || 0 };
-}
-
-/**
- * Plays a puppet on a strip of grass in `box` (filled with one canvas), a beat every STEP_MS,
- * until the canvas leaves the page or stop() is called. pick() gives the moveSet to draw with
- * (so a look can change while it plays); the loop itself is playBeat and shown. o: {
- *   span: the strip's width in animal widths, for the scale (2),
- *   most: the most device pixels a sprite pixel (6), maxH: the strip's most CSS height (none),
- *   min: the least canvas width in device pixels (200), room: the CSS width to fill (the box's),
- *   mid: start in the middle, stay: stand where it is (blinking, turning round now and then),
- *   intro: { sheet: { w, h, data } the flattened page, q pixels across for each sprite pixel (1),
+ * Brings a live puppet to life on a strip of grass in `box` (filled with one canvas), 12 poses
+ * a second, until the canvas leaves the page or stop() is called. pick() gives the live puppet
+ * to draw (livePuppet; so a look can change while it plays: the same page at the same size).
+ * o: { span, most, maxH (the strip's most CSS height), min, room (the CSS width to fill: the
+ *   box's), mid, stay (as stripLayout), seed (for its brain), poke (false: a tap does not poke it),
+ *   intro: { sheet: { w, h, data } the flattened page, q pixels across for each sprite pixel,
  *     at: [x, y] where the sprite's top-left pixel is on it, in sprite pixels }: play the reveal
  *     first (a tap on the strip skips it),
  * }
- * Returns the player: { canvas, steps (walk frames played), intro (true while the reveal plays),
- * skip(), stop() }.
+ * Returns the player: { canvas, steps (poses shown), intro (true while the reveal plays), act
+ * (what the animal is doing), skip(), poke(), stop() }.
  */
 export function playStrip(box, pick, o = {}) {
-  const first = pick(); const f0 = first.right.stand;
+  const L0 = pick();
   const dpr = window.devicePixelRatio || 1;
-  const sky = 6 + Math.max(0, ...first.right.lift); const ground = 12; const rows = f0.h + sky + ground;
-  const room = Math.max(o.min ?? 200, Math.floor((o.room || box.clientWidth || 320) * dpr));
-  let k = Math.max(1, Math.min(o.most || 6, Math.floor(room / (f0.w * (o.span || 2)))));
-  if (o.maxH) k = Math.max(1, Math.min(k, Math.floor((o.maxH * dpr) / rows)));
-  const cols = Math.max(f0.w, Math.floor(room / k)); const W = cols * k; const H = rows * k;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.className = 'cr-strip';
-  cv.style.width = `${W / dpr}px`; cv.style.height = `${H / dpr}px`;
+  const room = o.room || box.clientWidth || 320;
+  const cv = document.createElement('canvas'); cv.className = 'cr-strip';
   box.replaceChildren(cv);
-  // the feet stand on the grass: the lowest drawn row of the standing frame
-  let feet = f0.h - 1; outer: for (let y = f0.h - 1; y >= 0; y -= 1) for (let x = 0; x < f0.w; x += 1) if (f0.data[4 * (y * f0.w + x) + 3]) { feet = y; break outer; }
-  const tiles = new Map();
-  const tile = (f) => {   // a frame as a small canvas, drawn scaled with no smoothing
-    if (!tiles.has(f)) { const c = document.createElement('canvas'); c.width = f.w; c.height = f.h; c.getContext('2d').putImageData(new ImageData(f.data, f.w, f.h), 0, 0); tiles.set(f, c); }
-    return tiles.get(f);
-  };
-  const top = sky + feet + 1;   // the grass's first row, in sprite pixels
+  // its border (css/craft.css) goes round it: the pixels themselves fill what is left of the room
+  const cs = getComputedStyle(cv); const edge = (a, b) => (parseFloat(cs[a]) || 0) + (parseFloat(cs[b]) || 0);
+  const across = Math.max(0, room - edge('borderLeftWidth', 'borderRightWidth'));
+  const high = o.maxH ? Math.max(1, o.maxH - edge('borderTopWidth', 'borderBottomWidth')) : 0;
+  const lay = stripLayout(L0, across * dpr, { ...o, maxH: high * dpr });
+  const { px, cols, rows, ground } = lay; const W = cols * px; const H = rows * px;
+  cv.width = W; cv.height = H; cv.style.width = `${W / dpr}px`; cv.style.height = `${H / dpr}px`;
   const grass = document.createElement('canvas'); grass.width = cols; grass.height = rows;
   const gx = grass.getContext('2d');
+  gx.fillStyle = BLUE; gx.fillRect(0, 0, cols, rows);
   for (let x = 0; x < cols; x += 1) {
     const tuft = (x * 7 + (x >> 2) * 3) % 11 === 0 ? 2 : (x * 5) % 7 === 0 ? 1 : 0;
-    for (let y = top - tuft; y < rows; y += 1) { gx.fillStyle = y <= top ? GRASS[2] : (y - top + x) % 9 === 0 ? GRASS[3] : y < top + 3 ? GRASS[1] : GRASS[0]; gx.fillRect(x, y, 1, 1); }
+    for (let y = ground - tuft; y < rows; y += 1) { gx.fillStyle = y <= ground ? GRASS[2] : (y - ground + x) % 9 === 0 ? GRASS[3] : y < ground + 3 ? GRASS[1] : GRASS[0]; gx.fillRect(x, y, 1, 1); }
   }
-  const end = cols - f0.w;   // the furthest left edge the animal stands at
-  const travels = !first.home && !o.stay && first.right.step.some((v) => v > 0);
-  const way = { travels, end, mid: Boolean(o.mid), stay: Boolean(o.stay) };
-  const P = Object.assign(startPlay(way), { canvas: cv, intro: Boolean(o.intro), timer: 0, n: 0 });
+  const tile = document.createElement('canvas');
+  const brain = new LiveBrain(L0, o.seed || 1 + Math.floor(Math.random() * 1000));
+  const inputs = { travels: !o.stay, room: lay.room, asleep: false };
+  const P = { canvas: cv, intro: Boolean(o.intro), steps: 0, act: 'idle', timer: 0, n: 0, out: null };
+  // where a frame goes: its anchor (the middle of the feet) on the ground, lift rows up
+  const place = (f, x, lift) => [lay.start + x - f.anchor[0], ground - 1 - lift - f.anchor[1]];
 
   // the reveal: the page shrinks in whole device pixels onto where the animal stands, then turns into it pixel by pixel
   const intro = o.intro ? (() => {
@@ -200,15 +145,17 @@ export function playStrip(box, pick, o = {}) {
     const pw = sheet.w / fine; const ph = sheet.h / fine;   // the page's size in sprite pixels
     const page = document.createElement('canvas'); page.width = sheet.w; page.height = sheet.h;
     page.getContext('2d').putImageData(new ImageData(sheet.data, sheet.w, sheet.h), 0, 0);
-    const zoom = Array.from({ length: SHRINK }, (_, i) => Math.max(k, Math.round(k * (1 + (1.5 * (SHRINK - 1 - i)) / (SHRINK - 1)))));
+    const f0 = drawLive(L0); const [fx0, fy0] = place(f0, 0, 0);
+    const zoom = Array.from({ length: SHRINK }, (_, i) => Math.max(px, Math.round(px * (1 + (1.5 * (SHRINK - 1 - i)) / (SHRINK - 1)))));
     const mix = document.createElement('canvas'); mix.width = f0.w; mix.height = f0.h;
     const order = new Float32Array(f0.w * f0.h); for (let q = 0; q < order.length; q += 1) order[q] = (((q + 1) * 2654435761) >>> 0) / 4294967296;
-    const at0 = [at[0] - PAD, at[1] - PAD];   // the page pixel under the frame's top-left pixel
+    const at0 = [at[0] - L0.pad, at[1] - L0.pad];   // the page pixel under the frame's top-left pixel, in sprite pixels
+    const c = [L0.pad + (L0.w - 2 * L0.pad) / 2, L0.pad + (L0.anchor[1] - L0.pad) / 2];   // the animal's middle in the frame
     return (cx, n) => {
-      const X = P.x * k; const Y = sky * k;
+      const X = fx0 * px; const Y = fy0 * px;
       if (n < SHRINK) {   // the page, centred on the animal's middle
-        const s = zoom[n]; const c = [f0.w / 2, f0.h / 2];
-        cx.drawImage(page, 0, 0, sheet.w, sheet.h, Math.round(X + c[0] * k - (c[0] + at0[0]) * s), Math.round(Y + c[1] * k - (c[1] + at0[1]) * s), pw * s, ph * s);
+        const s = zoom[n];
+        cx.drawImage(page, 0, 0, sheet.w, sheet.h, Math.round(X + c[0] * px - (c[0] + at0[0]) * s), Math.round(Y + c[1] * px - (c[1] + at0[1]) * s), pw * s, ph * s);
         return;
       }
       const part = (n - SHRINK + 1) / (INTRO - SHRINK + 1);   // how much is the animal already
@@ -218,32 +165,44 @@ export function playStrip(box, pick, o = {}) {
           const i = 4 * q;
           if (order[q] < part) { if (end0[i + 3]) { d[i] = end0[i]; d[i + 1] = end0[i + 1]; d[i + 2] = end0[i + 2]; d[i + 3] = 255; } continue; }
           const u = x + at0[0]; const v = y + at0[1];
-          if (u < 0 || v < 0 || u >= pw || v >= ph) continue;
+          if (u < 0 || v < 0 || u >= pw || v >= ph || !end0[i + 3]) continue;
           const j = 4 * ((v * fine + (fine >> 1)) * sheet.w + u * fine + (fine >> 1)); d[i] = sheet.data[j]; d[i + 1] = sheet.data[j + 1]; d[i + 2] = sheet.data[j + 2]; d[i + 3] = 255;
         }
       }
       mix.getContext('2d').putImageData(img, 0, 0);
-      cx.drawImage(mix, 0, 0, f0.w, f0.h, X, Y, f0.w * k, f0.h * k);
+      cx.drawImage(mix, 0, 0, f0.w, f0.h, X, Y, f0.w * px, f0.h * px);
     };
   })() : null;
 
   const draw = () => {
     const cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false;
-    cx.clearRect(0, 0, W, H); cx.fillStyle = SKY; cx.fillRect(0, 0, W, top * k);
-    cx.drawImage(grass, 0, 0, cols, rows, 0, 0, cols * k, rows * k);
+    cx.drawImage(grass, 0, 0, cols, rows, 0, 0, W, H);
     if (P.intro && intro) { intro(cx, P.n); return; }
-    const { frame: f, lift } = shown(P, pick(), way);
-    cx.drawImage(tile(f), 0, 0, f.w, f.h, P.x * k, (sky - lift) * k, f.w * k, f.h * k);
+    const L = pick(); const out = P.out; if (!out) return;
+    const f = drawLive(L, out.pose); const [x, y] = place(f, out.x, out.lift);
+    if (tile.width !== f.w || tile.height !== f.h) { tile.width = f.w; tile.height = f.h; }
+    tile.getContext('2d').putImageData(new ImageData(f.data, f.w, f.h), 0, 0);
+    cx.drawImage(tile, 0, 0, f.w, f.h, x * px, y * px, f.w * px, f.h * px);
+    const fx = fxPixels(L, out.pose);   // hearts, z's, a fly, a tongue
+    for (let i = 0; i < fx.length; i += 5) { cx.fillStyle = `rgb(${fx[i + 2]},${fx[i + 3]},${fx[i + 4]})`; cx.fillRect((x + fx[i]) * px, (y + fx[i + 1]) * px, px, px); }
+  };
+  let poked = false;
+  const pose = () => {
+    const L = pick(); brain.L = L; brain.g = L.geom;
+    P.out = brain.update(1 / RATE, { ...inputs, poke: poked }); poked = false;
+    P.act = P.out.act; P.steps += 1;
   };
   const beat = () => {
     if (!cv.isConnected) { P.stop(); return; }
-    if (P.intro) { P.n += 1; if (P.n >= INTRO) P.intro = false; } else playBeat(P, pick(), way);
+    if (P.intro) { P.n += 1; if (P.n >= INTRO) { P.intro = false; pose(); } } else pose();
     draw();
   };
-  P.skip = () => { if (P.intro) { P.intro = false; draw(); } };
+  P.skip = () => { if (P.intro) { P.intro = false; pose(); draw(); } };
+  P.poke = () => { if (P.intro) P.skip(); else poked = true; };
   P.stop = () => { clearInterval(P.timer); P.timer = 0; };
-  if (o.intro) cv.addEventListener('click', P.skip);
+  if (o.intro || o.poke !== false) cv.addEventListener('click', () => (o.poke === false ? P.skip() : P.poke()));
+  if (!P.intro) pose();
   draw();
-  P.timer = setInterval(beat, STEP_MS);
+  P.timer = setInterval(beat, Math.round(1000 / RATE));
   return P;
 }

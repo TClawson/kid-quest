@@ -82,10 +82,10 @@ const orange = (page, sel) => page.locator(sel).first().evaluate((cv) => {
   for (let i = 0; i < d.length; i += 4) if (d[i] > d[i + 1] + 40 && d[i] > d[i + 2] + 80) n += 1;
   return n;
 });
-/** A canvas drawn at whole device pixels: one canvas pixel to one device pixel, never smoothed. */
+/** A canvas drawn at whole device pixels: one canvas pixel to one device pixel inside its border, never smoothed. */
 const crisp = (page, sel) => page.locator(sel).first().evaluate((cv) => {
-  const r = cv.getBoundingClientRect(); const dpr = window.devicePixelRatio || 1;
-  return Math.abs(r.width * dpr - cv.width) < 0.6 && Math.abs(r.height * dpr - cv.height) < 0.6 && getComputedStyle(cv).imageRendering === 'pixelated';
+  const dpr = window.devicePixelRatio || 1;
+  return Math.abs(cv.clientWidth * dpr - cv.width) < 0.6 && Math.abs(cv.clientHeight * dpr - cv.height) < 0.6 && getComputedStyle(cv).imageRendering === 'pixelated';
 });
 
 /** Before the app loads: a stand-in screen wake lock. */

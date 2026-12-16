@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { HINTS, WARNINGS, toGrey, findMarkers, homography, track, pageToFrame, spriteRgba, pack, unpack, scanPage } from '../js/pagescan.js';
+import { HINTS, WARNINGS, toGrey, findMarkers, layPage, readStrip, homography, track, pageToFrame, spriteRgba, pack, unpack, scanPage } from '../js/pagescan.js';
 import { SHEET, ART, MARKERS, MOD, WORK, PAPER, INK, PATCHES, rasterSheet, partMasks } from '../js/craftpage.js';
 import { distTo } from '../js/pathkit.js';
 import { CRITTER, PLAN, oval, printPage, shoot } from './helpers/fakephoto.js';
@@ -193,6 +193,18 @@ test('the page number is read off the paper, and a spoiled strip is reported, ne
     const r = scanPage([spoiled], [CRITTER, OTHER, PATCHES]);
     assert.equal(r.ok, false, `cell ${cell} spoiled`); assert.equal(r.reason, 'no-number'); assert.equal(r.n, null);
   }
+  // a sheet that curls up at the top carries the strip above where the five squares put it: it is looked for there
+  for (const [seed, rot] of [[31, 4], [33, 182]]) {
+    const curled = shoot(plain(), { fill: 0.85, tilt: 6, rot, seed, curl: 6 });
+    const g = toGrey(curled.data, curled.width, curled.height, 1); const lay = layPage(findMarkers(g.data, g.w, g.h), g.data, g.w, g.h);
+    assert.equal(lay.found, 5); assert.equal(readStrip(g.data, g.w, g.h, lay.H).n, null, 'where the squares put it, the strip does not read');
+    assert.equal(lay.n, 7, `curled, turned ${rot}`);
+    const r = scanPage([curled], [CRITTER, OTHER]); assert.ok(r.ok); assert.equal(r.n, 7); assert.equal(r.page, 'test-critter');
+    const g2 = toGrey(curled.data, curled.width, curled.height, 2); assert.equal(track(g2.data, g2.w, g2.h, null).n, 7);
+    // and a strip covered or misprinted on a curled sheet is still never guessed
+    assert.equal(scanPage([shoot(plain(), { fill: 0.85, tilt: 6, rot, seed, curl: 6, cover: 'strip' })], [CRITTER, OTHER]).reason, 'no-number');
+    for (const cell of [3, 9, 14]) assert.equal(scanPage([shoot(printPage(CRITTER, { flip: [cell] }), { fill: 0.85, tilt: 6, rot, seed, curl: 6 })], [CRITTER, OTHER]).reason, 'no-number', `curled, cell ${cell} spoiled`);
+  }
   // the strip wins over what the app expected
   const good = cleanFrames().slice(0, 2);
   const swapped = scanPage(good, [CRITTER, OTHER], { expect: 'other-critter' });
@@ -227,6 +239,8 @@ test('the live tracker names the squares, outlines the page and coaches the kid'
   const flipped = see({ rot: 185 }).track(null);
   assert.equal(flipped.found, 5); assert.equal(flipped.n, 7);
   { const M = MARKERS[0]; const f = see({ rot: 185 }).f; const [x, y] = small(f, f.at(M.x, M.y)); const m = flipped.markers.find((k) => k.id === 'tl'); assert.ok(Math.hypot(m.x - x, m.y - y) < 0.6, 'upside down, the top-left square is still the top-left square'); }
+  const unread = see({ cover: 'strip' }).track(first);
+  assert.equal(unread.n, null); assert.equal(unread.hint, 'number', 'the page is not ready until its number is read'); assert.equal(unread.ready, false);
   const hidden = see({ cover: 'br' }).track(first);
   assert.equal(hidden.found, 4); assert.equal(hidden.hint, 'ready', 'four squares are enough'); assert.ok(!hidden.markers.some((m) => m.id === 'br'));
   // coaching
@@ -246,6 +260,59 @@ test('the tracker is quick enough for every camera frame', (t) => {
   for (let i = 0; i < 6; i += 1) { const t0 = performance.now(); prev = track(g.data, g.w, g.h, prev); best = Math.min(best, performance.now() - t0); }
   assert.equal(prev.hint, 'ready'); assert.ok(best < 40, `${best.toFixed(1)} ms a look`);
   t.diagnostic(`tracker: ${best.toFixed(1)} ms a look on a 640 x 360 grey frame`);
+});
+
+// ---------- pictures out of focus ----------
+
+test('squares out of focus, or smeared by a moving hand, are still found where they are', (t) => {
+  const said = [];
+  const look = (o) => { const f = shoot(plain(), { size: [960, 540], fill: 0.85, tilt: 8, rot: 4, seed: 71, decoy: true, ...o }); const g = toGrey(f.data, f.width, f.height, 1); return { f, r: track(g.data, g.w, g.h, null) }; };
+  for (const [what, o, slack] of [
+    ['blur 3', { blur: 3 }, 1], ['blur 3.5, turned over', { blur: 3.5, rot: 186, seed: 72 }, 1], ['blur 3, tilted 20', { blur: 3, tilt: 20, tiltDir: 140, seed: 73 }, 1],
+    ['smeared 6 across', { blur: 1.2, smear: [6, 0], seed: 74 }, 1], ['smeared 6 down', { blur: 1.2, smear: [0, 6], seed: 75 }, 1], ['smeared 5 and 5, blur 2', { blur: 2, smear: [5, 5], seed: 76 }, 1],
+    ['blur 2.4 in a 640 wide picture', { size: [640, 360], blur: 2.4, seed: 77 }, 1],
+  ]) {
+    const { f, r } = look(o); let worst = 0;
+    assert.equal(r.found, 5, `${what}: ${r.found} squares, hint ${r.hint}`); assert.ok(r.n === 7 || r.n === null, `${what}: the page number is read or left unread, never misread`); assert.equal(r.hint, 'still', what);
+    assert.deepEqual(r.markers.filter((m) => m.id).map((m) => m.id).sort(), ['bl', 'br', 'mid', 'tl', 'tr'], what);
+    for (const m of r.markers.filter((k) => k.id)) { const M = MARKERS.find((k) => k.id === m.id); const [x, y] = f.at(M.x, M.y); worst = Math.max(worst, Math.hypot(m.x - x, m.y - y)); }
+    assert.ok(worst < slack, `${what}: a square is ${worst.toFixed(2)} pixels from where it truly is`);
+    [[0, 0], [SHEET.w, 0], [SHEET.w, SHEET.h], [0, SHEET.h]].forEach(([X, Y], i) => { const [x, y] = f.at(X, Y); assert.ok(Math.hypot(r.corners[i][0] - x, r.corners[i][1] - y) < 3, `${what}: corner ${i} of the outline`); });
+    said.push(`${what}: squares within ${worst.toFixed(2)} px`);
+  }
+  // blur as wide as a marker's own squares is the edge of what can be told apart: most looks still see the page
+  let seen = 0; const N = 8;
+  for (let k = 0; k < N; k += 1) { const { r } = look({ blur: 4, seed: 80 + k, rot: 2 * k - 6, tiltDir: 45 * k }); if (r.corners) { seen += 1; assert.equal(r.found >= 4, true); } }
+  assert.ok(seen >= N / 2, `blur 4: the page was seen in ${seen} of ${N} looks`);
+  said.push(`blur 4: the page seen in ${seen} of ${N} looks`);
+  for (const s of said) t.diagnostic(s);
+});
+
+test('a page out of focus still scans: lined up, colors on the right parts', (t) => {
+  for (const [what, o] of [['blur 4', { blur: 4, seed: 91 }], ['blur 5', { blur: 5, seed: 92, rot: -6 }], ['smeared 6 across', { blur: 1.5, smear: [6, 0], seed: 93 }]]) {
+    const shot = shoot(plain(), { fill: 0.85, tilt: 9, rot: 5, decoy: true, ...o });
+    const r = scanPage([shot], [CRITTER, PATCHES], { expect: 'test-critter' });   // the number strip may be too soft to read: then the page the kid picked stands
+    assert.ok(r.ok, `${what}: ${r.reason}`); assert.equal(r.page, 'test-critter', what); assert.equal(r.n, 7, what); assert.equal(r.markers, 5, what);
+    assert.ok(codes(r).every((c) => c === 'number'), `${what}: ${codes(r)}`);
+    const off = worstOff(r.frames[0], shot);
+    assert.ok(off < ONE_PERCENT, `${what}: lines are ${off.toFixed(2)} mm off, more than 1% of the page`);
+    assert.ok(far(rgbOf(r.lookB.colors.head), plain().truth.head) < 30 && far(rgbOf(r.lookB.colors.body), plain().truth.body) < 30, `${what}: the colors land on the right parts`);
+    t.diagnostic(`${what} in a 1280 x 720 frame: lines ${off.toFixed(2)} mm off${codes(r).length ? ', number strip unread' : ''}`);
+  }
+});
+
+test('a blurred table with clutter and a look-alike square shows no page', () => {
+  let squares = 0; let frames = 0;
+  for (const size of [[960, 540], [640, 360]]) {
+    for (const [k, o] of [{ blur: 2.5 }, { blur: 3 }, { blur: 4 }, { blur: 1.2, smear: [6, 0] }, { blur: 2, smear: [4, 5] }, { blur: 3, noise: 7 }].entries()) {
+      const f = shoot(plain(), { size, absent: true, decoy: true, seed: 100 + k, ...o }); const g = toGrey(f.data, f.width, f.height, 1);
+      const r = track(g.data, g.w, g.h, null);
+      assert.equal(r.corners, null, `seed ${100 + k}`); assert.equal(r.ready, false); assert.ok(r.found < 4); assert.ok(r.markers.every((m) => m.id === null));
+      squares += r.markers.length; frames += 1;
+      const scan = scanPage([f], [CRITTER]); assert.equal(scan.ok, false); assert.equal(scan.reason, 'no-page');
+    }
+  }
+  assert.ok(squares <= 2 * frames, `${squares} squares seen on ${frames} tables with one look-alike each`);
 });
 
 // ---------- light and color ----------

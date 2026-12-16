@@ -24,6 +24,7 @@ export const HINTS = {
   closer: 'Move a little closer.',
   flat: 'Hold the tablet flat over the page.',
   still: 'Hold still...',
+  number: 'Lay the page flat and hold still.',
   ready: 'Got it!',
 };
 /** What a finished scan may want to say (scanPage().warnings). */
@@ -55,6 +56,7 @@ export function toGrey(rgba, w, h, f = 1) {
 }
 
 let STEPS = new Int16Array(0);        // scratch: brightness steps along one line
+let ROWS = new Int16Array(0);         // scratch: rows added up
 const HIT = new Float64Array(2);      // what cross() found: the pattern's centre and the width of one square
 
 // Looks along a row (or a column) through (x, y), which should be inside a marker's middle
@@ -89,16 +91,72 @@ function cross(g, w, h, x, y, along, m) {
   return true;
 }
 
+let LINE = new Int16Array(0);         // scratch: five lines side by side added up
+const UNIT = 20;                      // what slopes() gives for a brightness climbing one grey level a pixel
+
+// The slope of the brightness along a stretch of a row (or a column): n pixels from index p,
+// `step` apart, into D. It is taken over five lines side by side (`side` apart) and five
+// pixels along, so sensor noise mostly cancels. Returns the steepest slope met.
+function slopes(g, p, step, side, n, D) {
+  const L = LINE; let top = 0;
+  for (let i = 0, q = p - 2 * step; i < n + 4; i += 1, q += step) L[i] = g[q - 2 * side] + g[q - side] + g[q] + g[q + side] + g[q + 2 * side];
+  for (let i = 0; i < n; i += 1) { const d = L[i + 4] - L[i] + 2 * (L[i + 3] - L[i + 1]); D[i] = d; if (d > top) top = d; else if (-d > top) top = -d; }
+  return top;
+}
+
+// Are six turns of the slope spaced like a marker's edges? Blur pushes the outer pair out (to
+// 4.6 squares from the middle, from 3.5) and pulls the inner pair in (to 0.7, from 1.5), but
+// the two let-ups between stay 2.5 squares out, so the square's width u is measured from
+// those. `slack` is how far off (pixels) a turn may be placed.
+function spaced(e0, e1, e2, e3, e4, e5, slack) {
+  const u = (e4 - e1) / 5; const c = (e1 + e4) / 2; const t = 0.25 * u + slack;
+  const a = c - e0; const b = e5 - c; const p = c - e2; const q = e3 - c;
+  return u > 1.2 && a > 3.5 * u - t && a < 4.6 * u + t && b > 3.5 * u - t && b < 4.6 * u + t && p > 0.7 * u - t && p < 1.5 * u + t && q > 0.7 * u - t && q < 1.5 * u + t && Math.abs(a - b) < 2 * t && Math.abs(p - q) < 2 * t;
+}
+
+// cross() for a marker out of focus or smeared by a moving hand. A blurred light ring is no
+// longer a bump between two dips, only a shelf on the way down to the dark middle, so the
+// brightness steps on its two sides never change sign. What is left of the six edges is the
+// rhythm of the slope: steepest down, a let-up, steep down again, then the same climbing out.
+// This walks out from the middle over those six turns of the slope, each counted once the
+// slope has come back from it by a share of the strongest slope on the line, and checks their
+// spacing with spaced().
+function softCross(g, w, h, x, y, along, m) {
+  const len = along ? w : h; const c0 = Math.round(along ? x : y); const k = Math.round(along ? y : x);
+  if (k < 2 || k >= (along ? h : w) - 2) return false;
+  const reach = Math.ceil(m * 5.5) + 4; const lo = Math.max(2, c0 - reach); const hi = Math.min(len - 3, c0 + reach); const n = hi - lo + 1;
+  if (n < 12 || c0 <= lo || c0 >= hi) return false;
+  const step = along ? 1 : w; const D = STEPS;
+  const top = slopes(g, (along ? k * w : k) + lo * step, step, along ? w : 1, n, D);
+  if (top < 5 * UNIT) return false;
+  const P = Math.max(SOFT_P * UNIT, top * 0.08); const need = top * 0.2; let at = c0 - lo; let ok = true;
+  const peak = (dir, sign, real) => {   // the next peak of sign * slope, walking from `at`
+    let i = at; let best = i; let bv = D[i] * sign;
+    for (i += dir; i >= 0 && i < n; i += dir) { const v = D[i] * sign; if (v > bv) { bv = v; best = i; } else if (v < bv - P) break; }
+    if (i < 0 || i >= n || best <= 0 || best >= n - 1 || (real && bv < need)) { ok = false; return NaN; }
+    at = i;
+    const a = D[best - 1] * sign; const c = D[best + 1] * sign; const bend = a - 2 * bv + c;
+    return lo + best + (bend < 0 ? (0.5 * (a - c)) / bend : 0);
+  };
+  const e2 = peak(-1, -1, true); const e1 = ok ? peak(-1, 1, false) : NaN; const e0 = ok ? peak(-1, -1, true) : NaN;
+  at = c0 - lo;
+  const e3 = ok ? peak(1, 1, true) : NaN; const e4 = ok ? peak(1, -1, false) : NaN; const e5 = ok ? peak(1, 1, true) : NaN;
+  if (!ok || !spaced(e0, e1, e2, e3, e4, e5, 0.4)) return false;
+  HIT[0] = (e0 + e1 + e2 + e3 + e4 + e5) / 6; HIT[1] = (e4 - e1) / 5;
+  return true;
+}
+
 // A marker's centre to a fraction of a pixel: the pattern's middle on several rows and
 // several columns through the middle square, each set fitted with a line (the square may be
 // turned), and the two lines crossed.
 function refine(g, w, h, k) {
+  const look = k.soft ? softCross : cross;
   for (let pass = 0; pass < 2; pass += 1) {
     const r = Math.max(1, Math.round(0.9 * Math.min(k.mx, k.my))); const fit = [null, null];
     for (let along = 0; along < 2; along += 1) {
       let n = 0; let st = 0; let stt = 0; let sc = 0; let stc = 0; let sm = 0;
       for (let o = -r; o <= r; o += 1) {
-        const ok = along ? cross(g, w, h, k.x, Math.round(k.y) + o, true, k.mx) : cross(g, w, h, Math.round(k.x) + o, k.y, false, k.my);
+        const ok = along ? look(g, w, h, k.x, Math.round(k.y) + o, true, k.mx) : look(g, w, h, Math.round(k.x) + o, k.y, false, k.my);
         if (!ok) continue;
         const t = along ? Math.round(k.y) + o - k.y : Math.round(k.x) + o - k.x;
         n += 1; st += t; stt += t * t; sc += HIT[0]; stc += t * HIT[0]; sm += HIT[1];
@@ -113,13 +171,71 @@ function refine(g, w, h, k) {
   }
 }
 
+// Is this place shaded like a blurred marker? The middle must be clearly darker than the paper
+// past the dark ring on all four sides (by `gap` grey levels), and the place where the two
+// rings meet must lie between the two. Each is the mean of 3 x 3 pixels.
+function shaded(g, w, h, x, y, mx, my, gap) {
+  const at3 = (px, py) => { const u = Math.round(px); const v = Math.round(py); if (u < 1 || v < 1 || u > w - 2 || v > h - 2) return -1e6; const i = v * w + u; return (g[i - w - 1] + g[i - w] + g[i - w + 1] + g[i - 1] + g[i] + g[i + 1] + g[i + w - 1] + g[i + w] + g[i + w + 1]) / 9; };
+  const c = at3(x, y);
+  for (let k = 0; k < 4; k += 1) {
+    const dx = k === 0 ? mx : k === 1 ? -mx : 0; const dy = k === 2 ? my : k === 3 ? -my : 0;
+    const paper = at3(x + 4.8 * dx, y + 4.8 * dy) - c; const rings = at3(x + 2.5 * dx, y + 2.5 * dy) - c;
+    if (!(paper >= gap) || rings < 0.12 * paper || rings > 0.88 * paper) return false;
+  }
+  return true;
+}
+
+const SOFT_P = 1.5;                     // softCross: the least a slope must come back (grey levels a pixel) for a turn to count
+const NEED = 5;                       // a page has five markers
+
+// The second, slower look for markers too blurred for brightness steps (see softCross): along
+// every row it follows the slope's turns, a turn counting once the slope has come back from
+// it by P, and tries each run of six turns that reads steep down, let-up, steep down, steep
+// up, let-up, steep up with a marker's spacing. Adds what it confirms to `found`.
+function softRows(g, w, h, T, found, near) {
+  const P = Math.round(UNIT * clamp(T * 0.14, 1.5, 5)); const real = UNIT * T * 0.15; const e = new Float64Array(6); const ev = new Float64Array(6);
+  const V = ROWS.fill(0, 0, w);   // five rows added up, kept up to date from row to row
+  for (let y = 0; y < 4; y += 1) for (let x = 0, o = y * w; x < w; x += 1) V[x] += g[o + x];
+  for (let y = 2; y < h - 2; y += 1) {
+    const o = (y + 2) * w; const gone = y > 2 ? o - 5 * w : -1;
+    if (gone < 0) for (let x = 0; x < w; x += 1) V[x] += g[o + x]; else for (let x = 0; x < w; x += 1) V[x] += g[o + x] - g[gone + x];
+    let dir = 1; let bv = -1000000; let bx = 2; let turns = 0; let v1 = V[0]; let v2 = V[1]; let v3 = V[2]; let v4 = V[3];
+    for (let x = 2; x < w - 2; x += 1) {
+      const v5 = V[x + 2]; const v = dir > 0 ? v5 - v1 + 2 * (v4 - v2) : v1 - v5 + 2 * (v2 - v4); v1 = v2; v2 = v3; v3 = v4; v4 = v5;
+      if (v > bv) { bv = v; bx = x; continue; }
+      if (v >= bv - P) continue;
+      // the slope has turned at bx; keep the last six turns
+      e[0] = e[1]; e[1] = e[2]; e[2] = e[3]; e[3] = e[4]; e[4] = e[5]; e[5] = bx;
+      ev[0] = ev[1]; ev[1] = ev[2]; ev[2] = ev[3]; ev[3] = ev[4]; ev[4] = ev[5]; ev[5] = bv * dir; turns += 1;
+      if (dir > 0 && turns >= 6 && ev[5] >= real && ev[3] >= real && ev[2] <= -real && ev[0] <= -real) {
+        const m = (e[4] - e[1]) / 5;
+        // even stripes fit that spacing too, but a let-up that is a real climb belongs to a sharp marker, whose dark middle is wide
+        if (m >= 1.3 && m < w / 30 && (ev[1] < -0.5 * ev[0] || e[3] - e[2] > 2.3 * m) && spaced(e[0], e[1], e[2], e[3], e[4], e[5], 0.8)) {
+          const cx = (e[2] + e[3]) / 2; const old = near(cx, y);
+          if (old) old.hits += 1;
+          else if (softCross(g, w, h, cx, y, false, m)) {
+            const cy = HIT[0]; const my = HIT[1];
+            if (softCross(g, w, h, cx, cy, true, my) && HIT[1] < 2 * my && my < 2 * HIT[1] && shaded(g, w, h, HIT[0], cy, HIT[1], my, 2.5 * T)) {
+              const twin = near(HIT[0], cy);
+              if (twin) twin.hits += 1; else found.push({ x: HIT[0], y: cy, mx: HIT[1], my, hits: 1, soft: true });
+            }
+          }
+        }
+      }
+      dir = -dir; bv = -v; bx = x;
+    }
+  }
+}
+
 /**
  * The square markers in a grey picture: [{ x, y, mx, my, hits }], best first. (x, y) is a
  * marker's centre, mx and my the width of one of its seven squares measured along a row and
- * along a column. Works on anything from about 2 pixels a square up.
+ * along a column. Works on anything from about 2 pixels a square up, and on a picture blurred
+ * by about as much as one of those squares is wide (such a marker also carries soft: true,
+ * and its squares measure a little wide). A marker is always confirmed along a row and a column.
  */
 export function findMarkers(g, w, h) {
-  if (STEPS.length < Math.max(w, h) + 8) STEPS = new Int16Array(Math.max(w, h) + 8);
+  if (STEPS.length < Math.max(w, h) + 8) { STEPS = new Int16Array(Math.max(w, h) + 8); ROWS = new Int16Array(STEPS.length); LINE = new Int16Array(STEPS.length); }
   // how big a brightness step counts as an edge: a share of the picture's own contrast
   const hist = new Uint32Array(256); let count = 0;
   for (let y = 2; y < h; y += 7) for (let x = 2; x < w; x += 7) { hist[g[y * w + x]] += 1; count += 1; }
@@ -156,6 +272,10 @@ export function findMarkers(g, w, h) {
       rs = s; rp = x; rv = d * s;
     }
   }
+  // a sharp picture shows all five this way; when it does not, look again the way that reads blurred ones
+  let sure = 0; for (const k of found) if (k.hits >= 2) { found[sure] = k; sure += 1; }
+  found.length = sure;   // a place seen only once the first way gets its second chance in softRows
+  if (sure < NEED) softRows(g, w, h, T, found, near);
   const out = found.filter((k) => k.hits >= 2).sort((a, b) => b.hits - a.hits).slice(0, 8);
   for (const k of out) refine(g, w, h, k);
   return out;
@@ -233,20 +353,47 @@ function sized(H, m, k) {
 
 const at = (g, w, h, x, y) => (x >= 0 && y >= 0 && x <= w - 1 && y <= h - 1 ? g[Math.round(y) * w + Math.round(x)] : -1);
 
+const BEND = 4;        // readStrip: how far (mm) a bent sheet may carry the strip's ends up or down
+const BEND_STEP = 0.5;
+
+// The strip read with its left end moved down by a and its right end by b (page mm, the
+// cells between moved in proportion): { n, ok, margin }, margin being how clearly the least
+// clear cell fell on its side of the cut (1 = as clear as the end cells).
+function stripAt(g, w, h, H, a, b) {
+  const c = STRIP.cell; const bits = []; const yc = STRIP.y + c / 2; const yw = STRIP.y - 3;
+  const cell = (xc, y, r) => { let s = 0; for (let k = 0; k < 5; k += 1) { map(H, xc + (k === 1 ? -r : k === 2 ? r : 0), y + (k === 3 ? -r : k === 4 ? r : 0)); const v = at(g, w, h, PT[0], PT[1]); if (v < 0) return -1; s += v; } return s / 5; };
+  const ratio = (i) => { const xc = STRIP.x + (i + 0.5) * c; const dy = a + ((b - a) * (i + 0.5)) / STRIP.cells; const v = cell(xc, yc + dy, c / 4); const white = cell(xc, yw + dy, c / 5); return v < 0 || white <= 0 ? NaN : v / white; };
+  const no = { n: null, ok: false, margin: 0 };
+  const left = ratio(0); const right = ratio(STRIP.cells - 1); const dark = (left + right) / 2; const cut = (1 + dark) / 2;
+  if (!(left < 0.62 && right < 0.62) || !(ratio(-1.2) > cut && ratio(STRIP.cells + 0.2) > cut)) return no;
+  let margin = Infinity;
+  for (let i = 0; i < STRIP.cells; i += 1) { const r = ratio(i); if (Number.isNaN(r)) return no; bits.push(r < cut ? 1 : 0); margin = Math.min(margin, Math.abs(r - cut) / (cut - dark)); }
+  const n = stripNumber(bits);
+  return { n, ok: n !== null, margin };
+}
+
 /**
  * Step 4: reads the page number strip through a page-to-picture map. Returns { n, ok }: ok
  * means the strip was really there (dark end cells, paper beside it) and its check bits
- * agree; n is the number, or null. A wrong check is never guessed at.
+ * agree; n is the number, or null. A wrong check is never guessed at. With bent true (for a
+ * map all five markers agree on) a strip that does not read where the map puts it is looked
+ * for up to BEND mm above and below, each end on its own, as on a sheet that curls: the
+ * clearest read wins, and only when a second, neighbouring place reads the same number.
  */
-export function readStrip(g, w, h, H) {
-  const c = STRIP.cell; const bits = []; const yc = STRIP.y + c / 2; const yw = STRIP.y - 3;
-  const cell = (xc, y, r) => { let s = 0; for (let k = 0; k < 5; k += 1) { map(H, xc + (k === 1 ? -r : k === 2 ? r : 0), y + (k === 3 ? -r : k === 4 ? r : 0)); const v = at(g, w, h, PT[0], PT[1]); if (v < 0) return -1; s += v; } return s / 5; };
-  const ratio = (i) => { const xc = STRIP.x + (i + 0.5) * c; const v = cell(xc, yc, c / 4); const white = cell(xc, yw, c / 5); return v < 0 || white <= 0 ? NaN : v / white; };
-  const left = ratio(0); const right = ratio(STRIP.cells - 1); const dark = (left + right) / 2; const cut = (1 + dark) / 2;
-  if (!(left < 0.62 && right < 0.62) || !(ratio(-1.2) > cut && ratio(STRIP.cells + 0.2) > cut)) return { n: null, ok: false };
-  for (let i = 0; i < STRIP.cells; i += 1) { const r = ratio(i); if (Number.isNaN(r)) return { n: null, ok: false }; bits.push(r < cut ? 1 : 0); }
-  const n = stripNumber(bits);
-  return { n, ok: n !== null };
+export function readStrip(g, w, h, H, bent = false) {
+  const flat = stripAt(g, w, h, H, 0, 0);
+  if (flat.ok || !bent) return { n: flat.n, ok: flat.ok };
+  const steps = Math.round((2 * BEND) / BEND_STEP) + 1; const reads = new Array(steps * steps); let best = -1;
+  for (let i = 0; i < steps; i += 1) for (let j = 0; j < steps; j += 1) {
+    const r = stripAt(g, w, h, H, -BEND + i * BEND_STEP, -BEND + j * BEND_STEP); reads[i * steps + j] = r;
+    if (r.ok && (best < 0 || r.margin > reads[best].margin)) best = i * steps + j;
+  }
+  if (best < 0 || reads[best].margin < 0.25) return { n: null, ok: false };
+  const bi = Math.floor(best / steps); const bj = best % steps; const n = reads[best].n;
+  for (let i = Math.max(0, bi - 1); i <= Math.min(steps - 1, bi + 1); i += 1) for (let j = Math.max(0, bj - 1); j <= Math.min(steps - 1, bj + 1); j += 1) {
+    if ((i !== bi || j !== bj) && reads[i * steps + j].n === n) return { n, ok: true };
+  }
+  return { n: null, ok: false };
 }
 
 const FOURS = [[0, 1, 2, 3], [1, 2, 3, 4], [0, 2, 3, 4], [0, 1, 3, 4], [0, 1, 2, 4]];   // which four markers to stand on
@@ -262,7 +409,7 @@ const turn = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - by) - (by - ay) * (cx
 export function layPage(det, g, w, h) {
   const n = det.length; if (n < 4) return null;
   const src = new Float64Array(10); const dst = new Float64Array(10); const maybe = [];
-  const finish = (H, ids, found) => { const s = readStrip(g, w, h, H); return { H, ids, found, n: s.n, strip: s.ok }; };
+  const finish = (H, ids, found) => { const s = readStrip(g, w, h, H, found === 5); return { H, ids, found, n: s.n, strip: s.ok }; };
   for (const four of FOURS) {
     const M = four.map((i) => MARKERS[i]); const rest = [0, 1, 2, 3, 4].find((i) => !four.includes(i));
     const way = turn(M[0].x, M[0].y, M[1].x, M[1].y, M[2].x, M[2].y);
@@ -301,7 +448,8 @@ const upscale = (H, f) => { const o = (f - 1) / 2; return [f * H[0] + o * H[6], 
  * (id is 'tl', 'tr', 'br', 'bl', 'mid', or null while the page is not understood yet),
  * corners the sheet's four corners for drawing an outline, hint a key of HINTS and text its
  * words. Places are in pixels of the grey picture: times its f for pixels of the frame.
- * ready turns true when four or five markers are understood and have not moved since the
+ * ready turns true when four or five markers are understood, the page's number is read (a
+ * soft picture finds the squares before it can read the strip) and nothing has moved since the
  * frame before: hold that for half a second, then grab frames for scanPage().
  */
 export function track(g, w, h, prev = null) {
@@ -324,7 +472,7 @@ export function track(g, w, h, prev = null) {
     const shape = ((side(0) + side(2)) / (side(1) + side(3))) / (SHEET.w / SHEET.h); const squash = Math.max(shape, 1 / shape);
     let moved = Infinity;
     if (prev && prev.corners) { moved = 0; for (let i = 0; i < 4; i += 1) moved = Math.max(moved, Math.hypot(c[i][0] - prev.corners[i][0], c[i][1] - prev.corners[i][1])); }
-    out.hint = mean < 40 ? 'dark' : off ? 'back' : lean > 1.45 || squash > 1.26 ? 'flat' : small < 2 ? 'closer' : moved > 0.012 * w ? 'still' : 'ready';
+    out.hint = mean < 40 ? 'dark' : off ? 'back' : lean > 1.45 || squash > 1.26 ? 'flat' : small < 2 ? 'closer' : moved > 0.012 * w ? 'still' : lay.n === null ? 'number' : 'ready';
   }
   out.text = HINTS[out.hint]; out.ready = out.hint === 'ready';
   return out;

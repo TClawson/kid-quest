@@ -14,8 +14,8 @@
 .cr-looks figure, .cr-boxes figure { margin: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .cr-looks figcaption, .cr-boxes figcaption { font-family: var(--px-text); font-size: 0.85rem; text-align: center; }
 .cr-px { width: 100%; display: flex; justify-content: center; }
-/* the canvases are already scaled pixel by pixel; this only keeps a browser from smoothing them */
-.cr-px canvas, .cr-strip { image-rendering: pixelated; display: block; border: 3px solid var(--px-ink); border-radius: 4px; }
+/* the canvases are already scaled pixel by pixel; this only keeps a browser from smoothing them, and their border goes round the pixels, never over them */
+.cr-px canvas, .cr-strip { image-rendering: pixelated; display: block; box-sizing: content-box; border: 3px solid var(--px-ink); border-radius: 4px; }
 .cr-walk { display: flex; justify-content: center; overflow: hidden; }
 .cr-strip { border-radius: 4px; }
 .cr-switch { gap: 8px; align-items: center; justify-content: center; margin: 10px 0; }

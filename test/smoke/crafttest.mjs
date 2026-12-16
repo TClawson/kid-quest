@@ -40,8 +40,9 @@ const src = fs.readFileSync('js/crafttest.js', 'utf8');
 assert.deepEqual(importsOf(src), ['./ctx.js', './craftpages.js', './craftpage.js', './pagescan.js', './craftrig.js', './craftcam.js', './craftshow.js']);
 assert.match(src, /^import \{ esc \} from '\.\/ctx\.js';$/m);
 assert.deepEqual(importsOf(fs.readFileSync('js/craftcam.js', 'utf8')), ['./pagescan.js']);
-assert.deepEqual(importsOf(fs.readFileSync('js/craftshow.js', 'utf8')), ['./craftrig.js']);
-for (const file of ['js/crafttest.js', 'js/craftcam.js', 'js/craftshow.js']) {
+assert.deepEqual(importsOf(fs.readFileSync('js/craftshow.js', 'utf8')), ['./craftlive.js', './craftpage.js', './craftrules.js']);
+assert.deepEqual(importsOf(fs.readFileSync('js/craftlive.js', 'utf8')), ['./craftrig.js', './craftpage.js']);
+for (const file of ['js/crafttest.js', 'js/craftcam.js', 'js/craftshow.js', 'js/craftlive.js']) {
   const code = fs.readFileSync(file, 'utf8').replace(/\/\/.*$/gm, '');
   assert.doesNotMatch(code, /localStorage|indexedDB|sessionStorage|\bstate\.|\bsave\(|cloud|fetch\(/, file);
   assert.doesNotMatch(code.replace(/\/\*[\s\S]*?\*\//g, ''), /—/, `${file}: no em-dashes on screen`);
@@ -240,7 +241,7 @@ try {
     await page.waitForSelector('[data-cr-result="animal"]');
     // both looks in crisp pixels: whole device pixels per sprite pixel
     for (const look of ['A', 'B']) {
-      const c = await page.locator(`[data-sprite="${look}"] canvas`).evaluate((cv) => ({ w: cv.width, h: cv.height, css: cv.getBoundingClientRect().width, r: getComputedStyle(cv).imageRendering }));
+      const c = await page.locator(`[data-sprite="${look}"] canvas`).evaluate((cv) => ({ w: cv.width, h: cv.height, css: cv.clientWidth, r: getComputedStyle(cv).imageRendering }));
       assert.ok(c.w % 128 === 0 || c.h % 128 === 0, `look ${look}: a whole scale (${c.w} x ${c.h})`);
       assert.ok(Math.abs(c.css * dpr - c.w) < 0.6, `look ${look}: one canvas pixel to a device pixel`);
       assert.equal(c.r, 'pixelated');

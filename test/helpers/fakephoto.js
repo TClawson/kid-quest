@@ -164,10 +164,11 @@ const inverse = (m) => {
 /**
  * Photographs a printed page. o: { size: [w, h], fill (how much of the frame the page spans,
  * 0..1), tilt, tiltDir, rot (degrees), shift: [x, y] (-1..1, off centre), seed, blur (pixels),
- * noise (grey levels), bend (lens bulge, 0.01 is 1% at the frame's corner), light: { level,
+ * smear: [x, y] (pixels the hand moved while the shutter was open), noise (grey levels), bend (lens bulge, 0.01 is 1% at the frame's corner), light: { level,
  * grad, shadow, cast: [r, g, b] }, glare: { x, y, r, a } in page millimetres, cover: a marker
  * id or 'strip' hidden under a thumb, clutter (false for a bare table), decoy (a look-alike
- * square on the table), absent (true: the table with no page on it) }. Returns { data (RGBA), width, height, at(x, y) }: at() gives the
+ * square on the table), absent (true: the table with no page on it), curl (mm: a sheet whose
+ * top edge bows up, highest right of the middle, falling off toward the bottom) }. Returns { data (RGBA), width, height, at(x, y) }: at() gives the
  * frame pixel where page point (x, y) truly is.
  */
 export function shoot(page, o = {}) {
@@ -204,8 +205,10 @@ export function shoot(page, o = {}) {
     for (let x = bx0; x < bx1; x += 1) {
       let ux = x; let uy = y;
       if (bend) { const k = 1 + (bend * ((x - cx) ** 2 + (y - cy) ** 2)) / (half * half); ux = cx + (x - cx) * k; uy = cy + (y - cy) * k; }
-      const d = inv[6] * ux + inv[7] * uy + inv[8]; const X = (inv[0] * ux + inv[1] * uy + inv[2]) / d; const Y = (inv[3] * ux + inv[4] * uy + inv[5]) / d;
+      const d = inv[6] * ux + inv[7] * uy + inv[8]; const X = (inv[0] * ux + inv[1] * uy + inv[2]) / d; let Y = (inv[3] * ux + inv[4] * uy + inv[5]) / d;
       if (X < 0 || Y < 0 || X >= SHEET.w || Y >= SHEET.h) continue;
+      if (o.curl) Y += o.curl * Math.max(0, 1 - ((X - 0.6 * SHEET.w) / 90) ** 2) * Math.exp(-Y / 30);   // the paper near the top seen this much higher
+      if (Y >= SHEET.h) continue;
       const i = 3 * (y * W + x);
       if (thumb && ((X - thumb.x) / thumb.rx) ** 2 + ((Y - thumb.y) / thumb.ry) ** 2 < 1) { px[i] = 0.5; px[i + 1] = 0.3; px[i + 2] = 0.2; continue; }
       const fx = clamp(X * lev.s - 0.5, 0, lev.w - 1.001); const fy = clamp(Y * lev.s - 0.5, 0, lev.h - 1.001); const ix = Math.floor(fx); const iy = Math.floor(fy); const tx = fx - ix; const ty = fy - iy;
@@ -238,6 +241,16 @@ export function shoot(page, o = {}) {
           for (let k = -R; k <= R; k += 1) v += kern[k + R] * src[i + k * step];
           dst[i] = v;
         }
+      }
+    }
+  }
+  if (o.smear) {   // a moving hand: every pixel becomes the mean along the way moved (the frame's rim is left as it is)
+    const [mx, my] = o.smear; const k = Math.ceil(Math.hypot(mx, my)) + 1; const pad = Math.ceil(Math.max(Math.abs(mx), Math.abs(my)) / 2) + 1; const src = Float32Array.from(out);
+    for (let y = pad; y < H - pad; y += 1) {
+      for (let x = pad; x < W - pad; x += 1) {
+        let r = 0; let g = 0; let b = 0;
+        for (let q = 0; q < k; q += 1) { const t = q / (k - 1) - 0.5; const j = 3 * (Math.round(y + t * my) * W + Math.round(x + t * mx)); r += src[j]; g += src[j + 1]; b += src[j + 2]; }
+        const i = 3 * (y * W + x); out[i] = r / k; out[i + 1] = g / k; out[i + 2] = b / k;
       }
     }
   }

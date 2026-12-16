@@ -358,10 +358,11 @@ test('checkTemplate: an animal walks, hops or perches, a home has no puppet, and
 
 test('every page in js/craftpages.js keeps the rules, and no two share a number or an id', async (t) => {
   if (!existsSync(new URL('../js/craftpages.js', import.meta.url))) { t.skip('js/craftpages.js is not here yet'); return; }
-  const { PAGES } = await import('../js/craftpages.js');
+  const { PAGES, OLDER, VERSIONS } = await import('../js/craftpages.js');
   assert.ok(Array.isArray(PAGES) && PAGES.length > 0);
-  for (const p of PAGES) {
-    assert.deepEqual(checkTemplate(p), [], `${p.id} keeps the rules`);
+  assert.deepEqual(VERSIONS, [...PAGES, ...OLDER]);
+  for (const p of VERSIONS) {
+    assert.deepEqual(checkTemplate(p), [], `${p.id} (page ${p.n}) keeps the rules`);
     assert.ok(pageSvg(p, LONG).includes(`>${p.name}<`));
     const m = partMasks(p);
     for (const [k, q] of m.parts.entries()) assert.ok(m.owner.includes(k + 1), `${p.id}: part ${q.id} shows at sprite size`);
@@ -374,8 +375,33 @@ test('every page in js/craftpages.js keeps the rules, and no two share a number 
   assert.deepEqual([fox.n, fox.kind, fox.moves, fox.zone, fox.home, fox.size], [3, 'animal', 'walk', 'oak', 'oak-den', 'm']);
   assert.deepEqual(fox.parts.map((p) => p.id), ['tail', 'leg-bf', 'leg-ff', 'body', 'leg-bn', 'leg-fn', 'ear-far', 'ear', 'head']);
   assert.deepEqual([fox.lines.length, fox.fills.length, fox.guides.length], [9, 4, 6]);
-  assert.equal(new Set(PAGES.map((p) => p.n)).size, PAGES.length); assert.equal(new Set(PAGES.map((p) => p.id)).size, PAGES.length);
-  assert.ok(!PAGES.some((p) => p.n === PATCHES.n));
+  assert.equal(new Set(VERSIONS.map((p) => p.n)).size, VERSIONS.length, 'no two versions of any page share a number');
+  assert.equal(new Set(PAGES.map((p) => p.id)).size, PAGES.length);
+  assert.ok(!VERSIONS.some((p) => p.n === PATCHES.n));
+});
+
+test('a page drawn again: the new drawing on the rack under the same id and a new number, the old one kept to scan', async () => {
+  const { PAGES, OLDER, pageFor } = await import('../js/craftpages.js');
+  for (const p of OLDER) {
+    const now = PAGES.find((q) => q.id === p.id);
+    assert.ok(now, `${p.id} (page ${p.n}) is an older drawing of a page on the rack`);
+    assert.equal(now.n, p.n + 200, `${p.id}: drawn again, its number is the old one plus 200`);
+    assert.equal(pageFor(p.id, p.n), p, 'a picture kept from the old print is cut by the old drawing');
+    assert.ok(!PAGES.includes(p), 'and the old drawing is never on the rack');
+  }
+  for (const p of PAGES) {
+    assert.equal(pageFor(p.id, p.n), p);
+    assert.equal(pageFor(p.id), p, 'with no number: the page as it is now');
+    assert.equal(pageFor(p.id, 1023), p, 'a number it never had: the page as it is now');
+  }
+  assert.equal(pageFor('no-such-page', 3), null);
+  // the green frog, drawn again: a squat buddy with its far eye, and a back leg in two parts
+  const frog = pageFor('oak-frog'); const old = pageFor('oak-frog', 10);
+  assert.deepEqual([frog.n, frog.name, frog.kind, frog.moves, frog.home, frog.size, frog.zone], [210, 'Green frog', 'animal', 'hop', 'oak-pond', 's', 'oak']);
+  assert.deepEqual(frog.parts.map((p) => [p.id, p.role]), [['leg-ff', 'leg-ff'], ['eye-far', 'head'], ['body', 'body'], ['leg-bf', 'leg-bf'], ['leg-fn', 'leg-fn'], ['head', 'head'], ['thigh', 'leg-bn'], ['shin', 'leg-bn']]);
+  assert.equal(frog.eyes.length, 2, 'both eyes blink');
+  assert.deepEqual([old.n, old.name], [10, 'Green frog']);
+  assert.deepEqual(old.parts.map((p) => p.id), ['leg-bf', 'body', 'leg-ff', 'leg-bn', 'leg-fn', 'head'], 'the old drawing, as it was printed');
 });
 
 // ---------- the animal at sprite size ----------

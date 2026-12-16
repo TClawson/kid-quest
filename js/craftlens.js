@@ -9,9 +9,10 @@
 // shiny, dark or white, says why in a kid's words with "Try again" (and "Use it anyway" when it
 // did read): never a dead end.
 //
-// The reveal: about a second and a half (a tap skips it) of the flattened page shrinking onto
-// the middle of a strip of grass and turning, pixel by pixel, into the animal, which then moves
-// there in its own way (craftshow.js playStrip); a home just stands. Over it "Ava's red fox is
+// The reveal: about a second (a tap skips it) of the flattened page shrinking onto the middle of
+// a strip of grass and turning, pixel by pixel, into the animal, which then comes alive there
+// (craftshow.js playStrip: it breathes, looks about, and goes off on its own, a tap pokes it); a
+// home just stands. Over it "Ava's red fox is
 // alive!" ("Ava's fox den is here!"), beside it the handwritten name on a little sign and the
 // drawn snack, and "Keep it" or "Scan again". When the page is alive for this kid already, the
 // old one stands small beside the new one: "Swap the old coat for this one?", "Swap" or "Keep
@@ -24,12 +25,12 @@
 // an empty #craft-lens, and mountLens() fills it.
 
 import { ui, kidById, render, save, today } from './ctx.js';
-import { PAGES } from './craftpages.js';
-import { partMasks, SHEET, PAPER } from './craftpage.js';
+import { VERSIONS, pageFor } from './craftpages.js';
+import { partMasks, SHEET, PAPER, SPRITE } from './craftpage.js';
 import { scanPage, pageToFrame, spriteRgba } from './pagescan.js';
-import { puppetFrames } from './craftrig.js';
+import { LIVE_LONG } from './craftrules.js';
 import { openCamera, closeCamera, cameraState, fileButtons, readPhoto } from './craftcam.js';
-import { pixelCanvas, signRgba, moveSet, playStrip } from './craftshow.js';
+import { pixelCanvas, signRgba, livePuppet, playStrip } from './craftshow.js';
 import { artDoc, lookFor, extrasOf, isAlive, keepArt, aliveTitle } from './craftalive.js';
 import { loadArt, saveArt } from './craftstore.js';
 import { sounds } from './fx.js';
@@ -141,8 +142,8 @@ async function runScan(frames) {
   await nextPaint();   // "Bringing it to life" shows before the tablet is busy for a second or two
   if (gen !== L.gen) return;
   let scan;
-  try { scan = scanPage(frames, PAGES); } catch { scan = { ok: false, reason: 'error' }; }
-  const t = scan.ok && PAGES.find((p) => p.id === scan.page);
+  try { scan = scanPage(frames, VERSIONS); } catch { scan = { ok: false, reason: 'error' }; }
+  const t = scan.ok && pageFor(scan.page, scan.n);   // the page as it was printed: an older drawing too
   if (!t || !scan.lookA) { failed(WHY[scan.reason] || WHY['no-page']); return; }
   const kid = kidById(L.kidId);
   let found;
@@ -150,10 +151,11 @@ async function runScan(frames) {
     const doc = artDoc(scan);
     const held = kid ? await loadArt(kid.id, t.id) : null;
     const swap = isAlive(kid, t.id);
+    const was = held && pageFor(t.id, held.doc.n);   // the drawing the old coat was colored on
     found = {
       t, doc, held, swap,
-      anim: moveSet(puppetFrames(lookFor(doc, t), t), t),
-      old: swap && held ? moveSet(puppetFrames(lookFor(held.doc, t), t), t) : null,
+      anim: livePuppet(lookFor(doc, t), t),
+      old: swap && was ? livePuppet(lookFor(held.doc, was), was) : null,
       extras: extrasOf(doc),
       sheet: flatPage(scan, frames, t),
     };
@@ -172,18 +174,19 @@ function failed(why, readable = false) {
   paint();
 }
 
-/** How many pixels across the reveal's page has for each sprite pixel: it starts as a photo, not as blocks. */
+/** How many pixels across the reveal's page has for each pixel of a sprite SPRITE long: it starts as a photo, not as blocks. */
 const FINE = 3;
 
 /**
- * The page as the camera saw it, flattened, with q pixels across for each of the sprite's own,
- * for the reveal: { sheet: { w, h, data (RGBA) }, at: [x, y] where the sprite's top-left pixel
- * is on it (in sprite pixels), q }.
+ * The page as the camera saw it, flattened, with q pixels across for each pixel of the living
+ * animal (LIVE_LONG long; as fine as FINE is for a full-size sprite), for the reveal:
+ * { sheet: { w, h, data (RGBA) }, at: [x, y] where the sprite's top-left pixel is on it (in
+ * sprite pixels), q }.
  */
-function flatPage(scan, frames, t, q = FINE) {
+function flatPage(scan, frames, t, q = Math.ceil((FINE * SPRITE) / LIVE_LONG)) {
   let i = -1; scan.frames.forEach((f, j) => { if (f.ok && f.H && frames[j]) i = j; });
   if (i < 0) return null;
-  const fr = scan.frames[i]; const img = frames[i]; const m = partMasks(t);
+  const fr = scan.frames[i]; const img = frames[i]; const m = partMasks(t, LIVE_LONG);
   const ox = Math.ceil(m.x * m.s); const oy = Math.ceil(m.y * m.s);
   const w = Math.round(SHEET.w * m.s) * q; const h = Math.round(SHEET.h * m.s) * q; const data = new Uint8ClampedArray(w * h * 4);
   const paper = [246, 239, 224];
@@ -341,10 +344,11 @@ function drawReveal() {
   const el = root(); const f = L.found; if (!el || !f) return;
   drawSide();   // first: the side takes its room, and the strip fills what is left
   const stage = el.querySelector('[data-stage]');
-  // the strip as big as the screen lets it be, with room left for the title and, on a phone, the buttons under it
+  // the strip as big as the screen lets it be, with room left for the title and, on a phone, the
+  // buttons under it, and wide enough for the animal to go about and pounce
   const phone = window.innerWidth <= 700;
   const maxH = Math.max(160, window.innerHeight - (phone ? 430 : 190));
-  L.play = playStrip(stage, () => f.anim, { span: phone ? 1.2 : 1.6, maxH, mid: true, intro: L.intro && f.sheet ? f.sheet : null });
+  L.play = playStrip(stage, () => f.anim, { span: phone ? 2 : 2.4, maxH, mid: true, intro: L.intro && f.sheet ? f.sheet : null });
   L.intro = false;   // a redraw does not play it again
 }
 
@@ -355,7 +359,7 @@ function drawSide() {
   const snack = el.querySelector('[data-snack]');
   if (snack && f.extras.snack) snack.replaceChildren(pixelCanvas(spriteRgba(f.extras.snack, null), f.extras.snack.w, f.extras.snack.h, 96, 3, PAPER));
   const old = el.querySelector('[data-old]');
-  if (old && f.old) L.small = playStrip(old, () => f.old, { span: 1, room: 110, min: 0, stay: true });
+  if (old && f.old) L.small = playStrip(old, () => f.old, { span: 1, room: 110, min: 0, stay: true, poke: false });
 }
 
 function stopPlay() {

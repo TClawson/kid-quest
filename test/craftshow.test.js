@@ -1,109 +1,110 @@
-// The grass loop's rhythm (js/craftshow.js startPlay, playBeat, shown, moveSet): how a Craft
-// House animal's frames are played, beat by beat. A walk goes on as it always has; a hop is
-// six frames in the air and a sit; a bird on its perch stirs and then stands still; an animal
-// blinks only while it stands, and turns round only on the ground.
+// A Craft House animal on its strip of grass (js/craftshow.js livePuppet, stripLayout): the
+// puppet at the game's size, and how the strip is laid out for it: its scale (as large as the
+// room lets it be, never past the cap, never taller than asked), the room the animal has to
+// either side, where it starts, and enough sky and grass that its highest leap, the hearts over
+// its head and a frog's trailing legs stay on the strip.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { moveSet, startPlay, playBeat, shown } from '../js/craftshow.js';
-import { STRIDE } from '../js/craftrig.js';
+import { VERSIONS } from '../js/craftpages.js';
+import { partMasks, SPRITE } from '../js/craftpage.js';
+import { drawLive, fxPixels, LiveBrain, actsFor, RATE } from '../js/craftlive.js';
+import { LIVE_LONG } from '../js/craftrules.js';
+import { livePuppet, stripLayout } from '../js/craftshow.js';
 
-// Stand-in frames: all that the loop needs of a frame is to tell one from another.
-const frame = (name) => ({ w: 4, h: 4, data: new Uint8ClampedArray(64), name });
-const puppet = (n, more = {}) => ({ walk: Array.from({ length: n }, (_, i) => frame(`move ${i}`)), stand: frame('stand'), blink: frame('blink'), sleep: frame('sleep'), ...more });
-const ANIMAL = { kind: 'animal', moves: 'walk' };
-const WALKER = moveSet(puppet(4), ANIMAL);
-const HOPPER = moveSet(puppet(6, { lift: [0, 4, 10, 14, 10, 3], step: [0, 3, 4, 4, 4, 2], hold: [2, 1, 1, 1, 1, 1], rest: 10 }), { kind: 'animal', moves: 'hop' });
-const PERCHER = moveSet(puppet(4, { lift: [0, 0, 0, 0], step: [0, 0, 0, 0], hold: [4, 4, 2, 3], rest: 22 }), { kind: 'animal', moves: 'perch' });
-
-/** Plays `beats` beats and tells each: { x, dir, name (the frame shown, by its stand-in name), lift }. */
-function film(all, way, beats) {
-  const P = startPlay(way); const out = [];
-  for (let b = 0; b < beats; b += 1) {
-    if (b) playBeat(P, all, way);
-    const now = shown(P, all, way);
-    const side = P.dir > 0 ? all.right : all.left;
-    const name = now.frame === side.stand ? 'stand' : now.frame === side.blink ? 'blink' : `move ${side.walk.indexOf(now.frame)}`;
-    out.push({ x: P.x, dir: P.dir, name, lift: now.lift });
-  }
-  return out;
+const HUES = ['#e07b28', '#c9403a', '#3f9a4c', '#3568c9', '#8a56b8', '#f2d83b', '#7b4a2b', '#2b8a8a'];
+/** A look at full size with every part in its own flat color, as look B would be. */
+function flatLook(t) {
+  const m = partMasks(t); const px = new Uint8Array(m.w * m.h);
+  for (let k = 0; k < px.length; k += 1) px[k] = m.owner[k] ? ((m.owner[k] - 1) % HUES.length) + 1 : 0;
+  return { w: m.w, h: m.h, pal: HUES.slice(0, Math.min(HUES.length, t.parts.length)), px, ink: m.ink };
 }
+const lives = new Map();
+const live = (t) => { if (!lives.has(t)) lives.set(t, livePuppet(flatLook(t), t)); return lives.get(t); };
+const ANIMALS = VERSIONS.filter((t) => t.kind === 'animal');
+const FOX = VERSIONS.find((t) => t.id === 'oak-fox');
+const spriteW = (L) => L.w - 2 * L.pad;
 
-test('a puppet that says nothing of how it is played walks a stride a frame, a beat each, with no rest', () => {
-  assert.deepEqual([WALKER.right.step, WALKER.right.lift, WALKER.right.hold, WALKER.rest], [[STRIDE, STRIDE, STRIDE, STRIDE], [0, 0, 0, 0], [1, 1, 1, 1], 0]);
-  const still = moveSet(puppet(4), { kind: 'animal', moves: 'perch' });
-  assert.deepEqual(still.right.step, [0, 0, 0, 0]);
-  assert.equal(moveSet(puppet(4), { kind: 'home' }).home, true);
-  // what it is told is kept, and nonsense is not: a hold is at least a beat, nothing is negative
-  const odd = moveSet(puppet(4, { lift: [0, -2, 3, 0], step: [1, -1, 2, 0], hold: [0, 2, 1, 1], rest: -3 }), ANIMAL);
-  assert.deepEqual([odd.right.lift, odd.right.step, odd.right.hold, odd.rest], [[0, 0, 3, 0], [1, 0, 2, 0], [1, 2, 1, 1], 0]);
-  assert.deepEqual(moveSet(puppet(4, { hold: [1, 2] }), ANIMAL).right.hold, [1, 1, 1, 1], 'a list of the wrong length is not used');
-  // both ways hold the same frames turned round, sleep among them
-  assert.notEqual(WALKER.left.stand, WALKER.right.stand); assert.equal(WALKER.left.walk.length, 4); assert.ok(WALKER.right.sleep && WALKER.left.sleep);
-});
-
-test('a walk goes on as it always has: a frame and a stride a beat, a stop to blink, a rest and a turn at each end', () => {
-  // the walk's loop as it was first written, told again here on its own
-  const old = (end, beats) => {
-    const P = { x: 0, dir: 1, i: 0, steps: 0, pause: 0, turn: false, blink: false }; const out = [];
-    for (let b = 0; b < beats; b += 1) {
-      if (b) {
-        P.blink = false;
-        if (P.pause) {
-          P.pause -= 1;
-          if (P.pause === 3) P.blink = true;
-          if (!P.pause && P.turn) { P.dir = -P.dir; P.turn = false; }
-        } else {
-          P.i += 1; P.steps += 1; P.x += P.dir * STRIDE;
-          if (P.x >= end || P.x <= 0) { P.x = Math.max(0, Math.min(end, P.x)); P.pause = 10; P.turn = true; } else if (P.steps % 24 === 0) P.pause = 6;
-        }
-      }
-      out.push({ x: P.x, dir: P.dir, name: P.blink ? 'blink' : P.pause ? 'stand' : `move ${P.i % 4}`, lift: 0 });
-    }
-    return out;
-  };
-  for (const end of [77, 120, 31]) assert.deepEqual(film(WALKER, { travels: true, end, mid: false, stay: false }, 600), old(end, 600), `a strip with ${end} pixels to walk`);
-  assert.equal(startPlay({ travels: true, end: 80, mid: true }).x, 40, 'the reveal starts it in the middle');
-});
-
-test('a hop: six frames up and down, forward only in the air, then a sit; it turns after landing, never in the air', () => {
-  const way = { travels: true, end: 40, mid: false, stay: false }; const f = film(HOPPER, way, 400);
-  // the first round: the duck (shown from the start and for its two beats), the five frames of the hop, then the sit
-  assert.deepEqual(f.slice(0, 8).map((b) => b.name), ['move 0', 'move 0', 'move 1', 'move 2', 'move 3', 'move 4', 'move 5', 'stand']);
-  assert.deepEqual(f.slice(0, 8).map((b) => b.lift), [0, 0, 4, 10, 14, 10, 3, 0]);
-  assert.deepEqual(f.slice(0, 8).map((b) => b.x), [0, 0, 3, 7, 11, 15, 17, 17]);
-  assert.deepEqual(f.slice(7, 17).map((b) => b.name === 'stand' || b.name === 'blink'), Array(10).fill(true), 'it sits for its rest');
-  assert.equal(f[17].name, 'move 0', 'and ducks again');
-  for (let b = 1; b < f.length; b += 1) {
-    if (f[b].x !== f[b - 1].x) assert.ok(f[b].lift > 0, `beat ${b}: it travels only off the ground`);
-    if (f[b].dir !== f[b - 1].dir) assert.ok(f[b - 1].lift === 0 && (f[b - 1].name === 'stand' || f[b - 1].name === 'blink'), `beat ${b}: it turns after standing, on the ground`);
-    if (f[b].name === 'blink') assert.equal(f[b].lift, 0, 'a blink on the ground');
-    assert.ok(f[b].x >= 0 && f[b].x <= way.end, 'inside the strip');
+test('a live puppet is cut to the game\'s size: 56 pixels long, whatever page or version', () => {
+  assert.equal(LIVE_LONG, 56);
+  for (const t of VERSIONS) {
+    const L = live(t); const m = partMasks(t, LIVE_LONG);
+    assert.equal(L.long, 56, t.id);
+    assert.deepEqual([spriteW(L), L.h - 2 * L.pad], [m.w, m.h], `${t.id} ${t.n}: the sprite cut at 56`);
+    assert.equal(Math.max(m.w, m.h), 56, `${t.id} ${t.n}: 56 along its long side`);
   }
-  assert.ok(f.some((b) => b.dir < 0) && f.slice(200).some((b) => b.dir > 0), 'it goes there and back');
-  assert.ok(f.some((b) => b.name === 'blink'), 'it blinks now and then');
-  assert.ok(f.filter((b) => b.name === 'blink').length <= f.length / 24 + 1, 'but not at every sit');
-  assert.equal(f[0].dir, 1, 'it does not turn at the start, where it stands at the strip\'s first pixel');
-  assert.equal(f[20].dir, 1);
+  const big = livePuppet(flatLook(FOX), FOX, SPRITE); assert.equal(big.long, SPRITE, 'a size can still be asked for');
 });
 
-test('a bird on its perch stays put: its frames for their holds, a long stand with a blink, and a turn now and then', () => {
-  const way = { travels: false, end: 40, mid: true, stay: false }; const f = film(PERCHER, way, 400);
-  assert.ok(f.every((b) => b.x === 20 && b.lift === 0), 'it stays where it is, on the ground');
-  // each frame for its hold: 4, 4, 2 and 3 beats, then the stand for the rest, then round again
-  assert.deepEqual(f.slice(0, 13).map((b) => b.name), [...Array(4).fill('move 0'), ...Array(4).fill('move 1'), 'move 2', 'move 2', 'move 3', 'move 3', 'move 3']);
-  assert.deepEqual(f.slice(13, 35).map((b) => (b.name === 'blink' ? 'stand' : b.name)), Array(22).fill('stand'), 'then it stands still for its rest');
-  assert.deepEqual(f.slice(35, 40).map((b) => b.name), [...Array(4).fill('move 0'), 'move 1'], 'and stirs again, each frame for its hold as before');
-  const standing = f.filter((b) => b.name === 'stand' || b.name === 'blink').length;
-  assert.ok(standing > 0.55 * f.length, `it stands most of the time (${standing} of ${f.length} beats)`);
-  assert.ok(f.some((b) => b.name === 'blink'));
-  for (let b = 1; b < f.length; b += 1) if (f[b].name === 'blink') assert.ok(f[b - 1].name === 'stand', 'it blinks out of its stand, never out of a stir');
-  assert.ok(f.some((b) => b.dir < 0), 'it turns round now and then');
+test('the scale: as many device pixels a sprite pixel as the span leaves, never past the cap or the height asked', () => {
+  const L = live(FOX); const sw = spriteW(L);
+  for (const room of [200, 320, 412, 800, 1280, 2560, 6000]) {
+    for (const span of [1, 1.2, 2, 2.4]) {
+      const lay = stripLayout(L, room, { span });
+      const cap = Math.round((6 * SPRITE) / L.long);
+      assert.equal(lay.px, Math.max(1, Math.min(cap, Math.floor(room / Math.max(sw * span, sw + 2)))), `${room} across, span ${span}`);
+      assert.ok(lay.cols * lay.px <= room, 'it fills no more than the room');
+      assert.ok(lay.cols * lay.px > room - lay.px, 'and all of it but less than a pixel');
+    }
+  }
+  assert.equal(stripLayout(L, 6000).px, 14, 'a puppet 56 long: at most 14 device pixels a pixel');
+  assert.equal(stripLayout(L, 6000, { most: 5 }).px, 5, 'or the cap it is given');
+  // a height to keep to
+  for (const maxH of [120, 300, 500, 900]) {
+    const lay = stripLayout(L, 2000, { span: 2, maxH });
+    assert.ok(lay.rows * lay.px <= Math.max(maxH, lay.rows), `${maxH} high at most: ${lay.rows * lay.px}`);
+    assert.ok(lay.px === 1 || (lay.rows * (lay.px + 1) > maxH || lay.px === stripLayout(L, 2000, { span: 2 }).px), 'and no smaller than that asks');
+  }
+  assert.equal(stripLayout(L, 50, { min: 0 }).cols, sw + 2, 'a room too small still holds the whole animal');
+  assert.equal(stripLayout(L, 50).cols * stripLayout(L, 50).px >= 200, true, 'a strip is 200 device pixels across at least, unless told');
 });
 
-test('an animal told to stay stands, blinks and turns, and a home only stands', () => {
-  const stay = film(HOPPER, { travels: false, end: 40, mid: true, stay: true }, 200);
-  assert.ok(stay.every((b) => b.x === 20 && b.lift === 0 && (b.name === 'stand' || b.name === 'blink')));
-  assert.ok(stay.some((b) => b.name === 'blink') && stay.some((b) => b.dir < 0));
-  const home = film(moveSet(puppet(4), { kind: 'home' }), { travels: false, end: 40, mid: true, stay: false }, 100);
-  assert.ok(home.every((b) => b.name === 'stand' && b.dir === 1 && b.x === 20));
+test('the room to either side: from the left edge, or from the middle with mid and stay, the whole animal always on the strip', () => {
+  for (const t of VERSIONS) {
+    const L = live(t); const sw = spriteW(L); const half = Math.ceil(sw / 2) + 1;
+    for (const room of [100, 260, 412, 900, 1280]) {
+      for (const o of [{}, { mid: true }, { stay: true }, { span: 1, min: 0 }, { span: 2.4, mid: true }]) {
+        const lay = stripLayout(L, room, o); const what = `${t.id} ${t.n}, ${room} across, ${JSON.stringify(o)}`;
+        const [lo, hi] = lay.room;
+        assert.ok(lo <= 0 && hi >= 0, `${what}: it may stand where it starts`);
+        assert.ok(lay.start + lo - half >= -1 && lay.start + hi + half <= lay.cols + 1, `${what}: at either end of its room it is still all on the strip`);
+        if (o.mid || o.stay) assert.equal(lay.start, lay.cols >> 1, `${what}: it starts in the middle`);
+        else { assert.equal(lo, 0, `${what}: it starts at the left`); assert.equal(lay.start, half); }
+        assert.equal(lay.ground, lay.sky + (L.anchor[1] - L.pad + 1), `${what}: the grass starts under its feet`);
+        assert.ok(lay.rows > lay.ground, `${what}: grass under it`);
+      }
+    }
+  }
+  const wide = stripLayout(live(FOX), 1280, { span: 2.4, mid: true });
+  assert.ok(wide.room[1] - wide.room[0] >= spriteW(live(FOX)), 'a wide strip leaves the animal room to go about');
+});
+
+test('the sky and the grass hold every move: the highest leap, the hearts and z\'s, a frog\'s trailing legs', () => {
+  for (const t of ANIMALS) {
+    const L = live(t);
+    for (const stay of [false, true]) {
+      const lay = stripLayout(L, 900, { span: 2, mid: true, stay });
+      const brain = new LiveBrain(L, 3); const names = actsFor(L.moves); let at = 0; const done = new Set();
+      for (let i = 0; i < 1200; i += 1) {
+        const want = names[at % names.length];
+        const out = brain.update(1 / RATE, { travels: !stay, room: lay.room, want, poke: i % 240 === 120, asleep: i >= 1000 && i < 1100 });
+        if (out.act === want) at += 1;
+        done.add(out.act);
+        const f = drawLive(L, out.pose); const y0 = lay.ground - 1 - out.lift - f.anchor[1];   // where the frame's top row is on the strip
+        let top = Infinity; let low = -Infinity;
+        for (let j = 0; j < f.w * f.h; j += 1) if (f.data[4 * j + 3]) { const y = y0 + Math.floor(j / f.w); if (y < top) top = y; if (y > low) low = y; }
+        const fx = fxPixels(L, out.pose); for (let k = 1; k < fx.length; k += 5) top = Math.min(top, y0 + fx[k]);
+        assert.ok(top >= 0, `${t.id} ${t.n}${stay ? ' staying' : ''}, ${out.act}: ${-top} rows over the top of the strip`);
+        assert.ok(low < lay.rows, `${t.id} ${t.n}${stay ? ' staying' : ''}, ${out.act}: ${low - lay.rows + 1} rows under the strip`);
+      }
+      for (const name of names) assert.ok(done.has(name), `${t.id}: ${name} was tried`);
+    }
+  }
+});
+
+test('a home stands in the middle of its strip', () => {
+  const den = VERSIONS.find((t) => t.kind === 'home'); const L = live(den);
+  const lay = stripLayout(L, 412, { span: 1.2, mid: true });
+  assert.equal(L.moves, null);
+  assert.equal(lay.start, lay.cols >> 1);
+  assert.ok(lay.cols >= spriteW(L) + 2);
 });

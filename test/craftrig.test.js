@@ -4,7 +4,7 @@
 // fake photo of the colored fox page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PAGES } from '../js/craftpages.js';
+import { PAGES, pageFor } from '../js/craftpages.js';
 import { PATCHES, PAPER, INK, partMasks, zOrder } from '../js/craftpage.js';
 import { scanPage, spriteRgba } from '../js/pagescan.js';
 import { makePuppet, drawFrame, puppetFrames, sleepPose, mirror, walks, posesFor, movesOf, WALK, HOP, PERCH, STAND, STRIDE, PAD } from '../js/craftrig.js';
@@ -284,7 +284,8 @@ test('asleep, every animal shuts its eyes and sinks, its feet where they stood',
     assert.ok(pose.bob === 0 || pose.bob === 1, what);
   }
   // a belly that is on the ground already does not sink into it
-  assert.equal(sleepPose(makePuppet(flatLook(FROG), FROG)).bob, 0, 'the frog');
+  const flat = pageFor('oak-frog', 10);
+  assert.equal(sleepPose(makePuppet(flatLook(flat), flat)).bob, 0, 'the frog as first drawn, lying on its belly');
   assert.equal(sleepPose(makePuppet(flatLook(FOX), FOX)).bob, 1, 'the fox');
 });
 

@@ -7,7 +7,8 @@
 // A page the kid brought to life with the come-alive camera (craftlens.js; kid.craft.pages[<id>].a
 // is its revision, craftalive.js) shows the kid's own animal: on its card the little living
 // picture beside the sheet and an "Alive" tag in place of "New"; on its page the animal big on
-// grass, moving (craftshow.js playStrip), with its name sign and "Alive since Tuesday". The
+// grass, alive (craftshow.js playStrip: a tap pokes it), with its name sign and "Alive since
+// Tuesday". A picture is cut by the drawing it was colored on (craftpages.js pageFor). The
 // picture comes from this device's store (craftstore.js); a page alive with no picture here was
 // scanned on another device and says "Alive on another tablet". mountRack() draws the animals
 // after each redraw.
@@ -35,15 +36,14 @@
 // Today with an ask on it.
 
 import { ui, state, kidById, render, save, toast, today } from './ctx.js';
-import { PAGES } from './craftpages.js';
+import { PAGES, pageFor } from './craftpages.js';
 import { pageSvg } from './craftpage.js';
 import { pagesPerWeek, CRAFT_LOOK } from './craftrules.js';
 import { weekStart, dayOfWeek } from './logic.js';
 import { sounds } from './fx.js';
-import { puppetFrames } from './craftrig.js';
 import { loadArt, heldArt } from './craftstore.js';
 import { isAlive, lookFor, extrasOf, sinceLine } from './craftalive.js';
-import { pixelCanvas, signRgba, moveSet, playStrip } from './craftshow.js';
+import { pixelCanvas, signRgba, livePuppet, playStrip } from './craftshow.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -371,7 +371,7 @@ export function enterRack() {
 // ---------- the living pictures ----------
 
 const asking = new Set();   // pictures being looked for in the device's store
-const moving = new Map();   // key, revision and look to the puppet's moveSet (made once: it takes a moment)
+const moving = new Map();   // key, revision and look to the live puppet (made once: it takes a moment)
 
 /**
  * Does this device hold the kid's picture of a page? true, null (no: scanned on another device),
@@ -390,12 +390,13 @@ function artHere(kid, id) {
   return row ? true : null;
 }
 
-function movesFor(kid, page) {
+function liveFor(kid, page) {
   const row = heldArt(kid.id, page.id); if (!row) return null;
   const key = `${kid.id}|${page.id}|${row.rev}|${CRAFT_LOOK}`;
   if (!moving.has(key)) {
     let set = null;
-    try { set = { moves: moveSet(puppetFrames(lookFor(row.doc, page), page), page), extras: extrasOf(row.doc) }; } catch { set = null; }
+    const t = pageFor(page.id, row.doc.n);   // the drawing it was colored on
+    try { set = { live: livePuppet(lookFor(row.doc, t), t), extras: extrasOf(row.doc) }; } catch { set = null; }
     moving.set(key, set);
   }
   return moving.get(key);
@@ -410,14 +411,14 @@ export function mountRack(root) {
     const box = boxes.shift(); if (!box) return;
     if (box.isConnected) {
       const big = 'aliveBig' in box.dataset; const page = pageById(big ? box.dataset.aliveBig : box.dataset.aliveMini);
-      const set = page && movesFor(kid, page);
+      const set = page && liveFor(kid, page);
       if (set && big) {
         const phone = window.innerWidth <= 700;
         box.player?.stop();
-        box.player = playStrip(box, () => set.moves, { span: phone ? 1.2 : 1.6, maxH: Math.max(150, window.innerHeight - 440), mid: true });
+        box.player = playStrip(box, () => set.live, { span: phone ? 2 : 2.4, maxH: Math.max(150, window.innerHeight - 440), mid: true });
         const sign = box.parentElement?.querySelector('[data-alive-sign]');
         if (sign && set.extras.name) { const s = signRgba(set.extras.name); sign.replaceChildren(pixelCanvas(s.rgba, s.w, s.h, 200, 2)); }
-      } else if (set) playStrip(box, () => set.moves, { span: 1, room: 100, min: 0, stay: true });
+      } else if (set) playStrip(box, () => set.live, { span: 1, room: 100, min: 0, stay: true, poke: false });   // a tap opens the page
     }
     setTimeout(next, 0);
   };
