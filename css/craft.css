@@ -268,8 +268,9 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
 /* ---------- a page alive on the rack (js/craftrack.js) ---------- */
 .rack-alive { background: #2b8a3e; border-color: #b2f2bb; }
 /* the card: the little living picture beside the sheet */
-.rack-card.alive .rack-thumb { gap: 8px; align-items: flex-end; }
-.rack-card.alive .rack-thumb svg { height: 150px; }
+.rack-card.alive, .rack-card.alive .guide-go { grid-template-columns: minmax(0, 1fr); }   /* two pictures never push the card wider */
+.rack-card.alive .rack-thumb { gap: 8px; align-items: center; min-height: 204px; }   /* as tall as a card with the sheet alone */
+.rack-card.alive .rack-thumb svg { flex: 0 1 116px; min-width: 0; width: auto; height: auto; max-height: 150px; }   /* the sheet gives way when the card is narrow */
 .rk-mini { flex: none; display: flex; }
 /* the page: the animal big on grass, its name sign and since when, over the fact and the buttons */
 .rack-page.alive .rk-side { flex-basis: 500px; gap: 10px; }
