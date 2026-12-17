@@ -1,7 +1,7 @@
 // The pure parts of Oak Hollow's wish games (craftpreserve.js plays them): which part of a live
 // animal is under a finger, rubbing strokes for a pat, a tossed snack's arc, aim and catch, a
-// kid's drawn snack shrunk to panel pixels, hide and seek behind the painted scenery, and the
-// "copy me" checker. No DOM; positions are panel pixels, times seconds.
+// kid's drawn snack shrunk to panel pixels, hide and seek behind the painted scenery, who a tap in a
+// crowd is for, and the "copy me" checker. No DOM; positions are panel pixels, times seconds.
 
 import { rgbHex } from './pixelkit.js';
 import { hollowPixels, HOLLOW, SCENERY } from './preserveart.js';
@@ -245,22 +245,48 @@ export function hideShare(spot, size, more = 0) {
 
 /**
  * A frame of an animal hiding at a spot (frame { w, h, data } whose top left corner is at panel
- * pixel X, Y): the scenery's own painted pixels (hollowPixels) copied over it where the scenery
- * stands, and what is out of sight cleared. Returns { w, h, data, box: [x0, y0, x1, y1] of the
- * pixels that show, in panel pixels, or null when none shows }.
+ * pixel X, Y): only what shows of it is kept, the rest cleared (where the scenery stands, the
+ * painting under it shows, and craftpreserve.js draws the scenery again over whatever stands
+ * behind it). Returns { w, h, data, box: [x0, y0, x1, y1] of the pixels that show, in panel pixels,
+ * or null when none shows }.
  */
-export function hideFrame(f, X, Y, spot, night = false) {
-  const back = hollowPixels(night).back; const data = new Uint8ClampedArray(f.data); const W = HOLLOW.W;
+export function hideFrame(f, X, Y, spot) {
+  const data = new Uint8ClampedArray(f.data);
   let x0 = Infinity; let y0 = Infinity; let x1 = -1; let y1 = -1;
   for (let v = 0; v < f.h; v += 1) {
     for (let u = 0; u < f.w; u += 1) {
       const o = 4 * (v * f.w + u); if (!data[o + 3]) continue;
-      const x = X + u; const y = Y + v; const c = hideCut(spot, x, y);
-      if (c === 1) { const i = 4 * (y * W + x); data[o] = back[i]; data[o + 1] = back[i + 1]; data[o + 2] = back[i + 2]; data[o + 3] = 255; } else if (c === 2) data[o + 3] = 0;
+      const x = X + u; const y = Y + v;
+      if (hideCut(spot, x, y)) data[o + 3] = 0;
       else { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     }
   }
   return { w: f.w, h: f.h, data, box: x1 < 0 ? null : [x0, y0, x1, y1] };
+}
+
+// ---------- a tap in a crowd ----------
+
+/** Is panel pixel (x, y) on an opaque pixel of a drawn frame { X, Y, w, h, data } (its top left corner at X, Y; data RGBA, or 1 a pixel with on)? */
+export function opaqueAt(f, x, y) {
+  if (!f) return false;
+  const u = Math.floor(x) - f.X; const v = Math.floor(y) - f.Y;
+  if (u < 0 || v < 0 || u >= f.w || v >= f.h) return false;
+  return f.on ? f.on[v * f.w + u] > 0 : f.data[4 * (v * f.w + u) + 3] > 0;
+}
+
+/**
+ * Who a tap at panel pixel (x, y) is for, in a crowd: { kind: 'animal' | 'home', item, by: 'pixel' |
+ * 'box' } or null. animals: front to back (the last drawn first), each { hit (its drawn frame, for
+ * opaqueAt), box [x, y, w, h] (its box with a little reach) }; homes: each { hit }. An animal's own
+ * pixels first, front to back; then a home's pixels; then the animals' boxes, front to back. So the
+ * animal tapped gets the tap and not the one whose box stands over it, and a home's door is not lost
+ * behind the boxes of the animals in front of it.
+ */
+export function tapPick(x, y, animals, homes = []) {
+  for (const a of animals) if (opaqueAt(a.hit, x, y)) return { kind: 'animal', item: a, by: 'pixel' };
+  for (const h of homes) if (opaqueAt(h.hit, x, y)) return { kind: 'home', item: h, by: 'pixel' };
+  for (const a of animals) { const b = a.box; if (b && x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3]) return { kind: 'animal', item: a, by: 'box' }; }
+  return null;
 }
 
 // ---------- "copy me": the kid repeats the animal's trick ----------

@@ -10,7 +10,7 @@ import { HOLLOW, paintHollow, hollowPixels, nightTint, NIGHT_BLUE } from '../js/
 import { stripOf, hintOf, HINTS, tileLine } from '../js/preservestrip.js';
 import { visitorOf, butterflyAt, AWAY } from '../js/preservevisitor.js';
 import { PAGES } from '../js/craftpages.js';
-import { HOME_LONG, LIVE_LONG, SIZE_LONG, hollowLong } from '../js/craftrules.js';
+import { HOME_LONG, LIVE_LONG, SIZE_LONG, PAGE_LONG, hollowLong } from '../js/craftrules.js';
 import { partMasks, spriteFrame } from '../js/craftpage.js';
 
 const alive = (...ids) => ({ id: 'kid_ava', name: 'Ava', craft: { pages: Object.fromEntries(ids.map((id) => [id, { f: '2026-12-16', a: 1, d: '2026-12-16' }])) } });
@@ -73,7 +73,7 @@ test('the sixteen: each at its Oak Hollow size, by its own home, apart, in the p
   for (const a of cast.animals) {
     const t = pageOf(a.id); const f = spriteFrame(t, hollowLong(t));
     assert.deepEqual([a.w, a.h], [f.w, f.h], `${a.id}: its box at its size`);
-    assert.equal(hollowLong(t), t.id === 'oak-monarch' ? 34 : SIZE_LONG[t.size], `${a.id} is ${t.size}`);
+    assert.equal(hollowLong(t), PAGE_LONG[t.id] ?? SIZE_LONG[t.size], `${a.id} is ${t.size}`);
     assert.ok(inGround(a.floor), `${a.id}: a ground row under it`);
     if (a.moves !== 'perch') { assert.equal(a.spot, t.home); assert.ok(Math.abs(a.x - H.homes.find((h) => h.id === t.home).x) <= 100, `${a.id} by its home (${a.x})`); assert.ok(inGround(a.y)); }
   }
@@ -100,12 +100,17 @@ test('in every mix of pages each animal stands apart, in view, out of the water 
   }
 });
 
-test('perchers: a small bird on its home\'s perch once the home is colored, on its sign post before; a bigger one on the stump', () => {
+test('perchers: a small bird on its home\'s perch, on the colored home or on its ghost; a bigger one on the stump', () => {
   const ghost = castOf(alive('oak-robin', 'oak-monarch', 'oak-owl'));
   const by = Object.fromEntries(ghost.animals.map((a) => [a.id, a]));
   for (const [id, home] of [['oak-robin', 'oak-tree'], ['oak-monarch', 'oak-thicket']]) {
-    const s = H.signs[home]; assert.deepEqual([by[id].perch, by[id].x, by[id].y], ['sign', s.x, s.y - 20], `${id} on the ${home} sign`);
+    const g = ghost.homes.find((h) => h.id === home);
+    assert.equal(g.look, 'ghost', `${home} is a ghost`);
+    assert.deepEqual([by[id].perch, by[id].x, by[id].y], ['home', ...g.perch], `${id} on the ${home} ghost's perch`);
+    assert.ok(by[id].row > g.y, `${id} drawn after the ghost it stands on`);
   }
+  const lost = castOf(alive('a-robin'), [page('a-robin', { moves: 'perch', size: 's', home: 'oak-den' })]).animals[0];
+  assert.deepEqual([lost.perch, lost.x, lost.y], ['sign', H.signs['oak-den'].x, H.signs['oak-den'].y - 20], 'a home with no perch: the top of its sign post');
   assert.equal(by['oak-owl'].perch, 'stump');
   for (const t of OAK.filter((p) => p.kind === 'home' && p.perch)) {
     const m = partMasks(t, HOME_LONG); assert.ok(m.perch && m.owner[Math.round(m.perch[1] + 1) * m.w + Math.round(m.perch[0])], `${t.id}: its perch stands on its picture`);
@@ -139,9 +144,9 @@ test('two made-up animals of one home are not on top of each other', () => {
 test('bedtime beds: one animal of each colored home in its doorway (the fox in the den), the rest beside it, birds on their perches, the owl awake', () => {
   const beds = (ids) => Object.fromEntries(castOf(alive(...ids)).animals.map((a) => [a.id, a.bed]));
   const all = beds(ALL);
-  assert.deepEqual(Object.entries(all).filter(([, b]) => b === 'door').map(([id]) => id).sort(), ['oak-deer', 'oak-fox', 'oak-raccoon', 'oak-squirrel']);
+  assert.deepEqual(Object.entries(all).filter(([, b]) => b === 'door').map(([id]) => id).sort(), ['oak-deer', 'oak-fox', 'oak-heron', 'oak-squirrel']);
   assert.equal(all['oak-owl'], null); assert.deepEqual([all['oak-robin'], all['oak-monarch']], ['perch', 'perch']);
-  for (const id of ['oak-cottontail', 'oak-chipmunk', 'oak-heron', 'oak-bear', 'oak-frog']) assert.equal(all[id], 'spot', id);
+  for (const id of ['oak-cottontail', 'oak-chipmunk', 'oak-raccoon', 'oak-bear', 'oak-frog']) assert.equal(all[id], 'spot', id);
   for (const ids of mixes()) {
     const cast = castOf(alive(...ids)); const b = Object.fromEntries(cast.animals.map((a) => [a.id, a.bed]));
     for (const h of cast.homes) {

@@ -6,13 +6,16 @@
 // whose picture this device holds (craftstore.js; one alive on another tablet is left out), drawn
 // at its size class (craftrules.js hollowLong: small 44, middle 56, large 72 pixels). Walkers and
 // hoppers stand by their own home (PLACES, or the place that hides least) and roam round it, the
-// pond's frog on its mud bank; the owl stands on the stump; a small bird on its home's perch once
-// the home is colored, on the top of its plot's sign post before that. A home page alive here
-// stands colored on its plot (craftrig.js homeFrames at HOME_LONG); one on the rack but not alive,
-// or needed by an animal living here, is a dashed paper-white ghost of its outline over a pale
-// fill; any other plot shows only its painted sign (a tap on it says what will grow there), drawn
-// again over an animal standing behind it. Each animal and home has a soft contact shadow, and at
-// night all of them lean toward the night's blue (the owl half as much: it is the one awake).
+// pond's frog on its mud bank; the owl stands on the stump; a small bird on its home's perch, on
+// the colored home or on its ghost. A home page alive here stands colored on its plot (craftrig.js
+// homeFrames at HOME_LONG); one on the rack but not alive, or needed by an animal living here, is
+// a dashed paper-white ghost of its shape (preservehome.js ghostShape: thin parts close together
+// as one mass) over a pale fill; any other plot shows only its painted sign (a tap on it says what
+// will grow there). Homes, animals, signs, decorations and the painted scenery an animal can stand
+// behind (the old oak, the bank, the stump, the thicket: OCCLUDERS) are drawn back row first by
+// their feet rows, so whatever stands in front is drawn over what stands behind. Each animal and
+// home has a soft contact shadow, and at night all of them lean toward the night's blue (the owl
+// half as much: it is the one awake).
 //
 // Under the panel, "who lives here" (preservestrip.js): a tile for each Oak Hollow page and one
 // hint line. The visitor of the day (preservevisitor.js): a butterfly by day, fireflies at night.
@@ -21,12 +24,15 @@
 // each animal fading in as its picture arrives.
 //
 // Each animal has its own brain (craftlive.js LiveBrain), stepped by requestAnimationFrame at its
-// own rate; the panel is drawn again when a brain has a new pose or the visitor moves. The
-// loop stops when the screen is left or the page is hidden. Night (nightfx.js shownNight) paints
-// the night panel; from 8 PM in Denver until sunrise (bedtime) every animal sleeps except the
-// owl (NIGHT_AWAKE), the robin and the monarch on their perches. A tap on an animal pokes it, and once it reacts its portrait
-// card opens over the scene: the animal big on a crop of the painted panel (craftshow.js
-// playStrip), its handwritten name tag, the page's fact, the drawn snack and "Alive since ...".
+// own rate; the panel is drawn again when a brain has a new pose or the visitor moves. The loop
+// stops when the screen is left or the page is hidden. Night (nightfx.js shownNight) paints the
+// night panel; from 8 PM in Denver until sunrise (bedtime) every animal sleeps except the owl
+// (NIGHT_AWAKE), the robin and the monarch on their perches; a big animal lies down (craftlive.js).
+// A tap goes to the animal whose own drawn pixels are under it (front to back), else a home's
+// pixels, else an animal's box (preserveplay.js tapPick), so in a crowd the animal tapped gets it.
+// A tap on an animal pokes it, and once it reacts its portrait card opens over the scene: the
+// animal big on a crop of the painted panel (craftshow.js playStrip), its handwritten name tag, the
+// page's fact, the drawn snack and "Alive since ...".
 //
 // The Hollow's daily life (preservelife.js rules, preservedecor.js art, preserveplay.js games): the
 // shared heart row top left (a heart flies to it and pops in when a wish is granted), the kid's
@@ -37,7 +43,7 @@
 // from the tray under the panel (a flick, or a tap aimed at the animal), which it jumps to catch. A
 // decoration gift's free spots glow until one is tapped. Hide and seek: the animal dashes behind
 // today's three hiding places one after another (preserveplay.js hidePlace: only a bit of it shows,
-// the scenery's own painted pixels drawn over the rest, now and then it peeks out a little more);
+// drawn just behind the scenery's foot row, now and then it peeks out a little more);
 // a tap on it pops it out, a tap elsewhere asks "Where did it go?", the third find grants the wish.
 // "Copy me": the animal shows its trick, a number over each act, then three picture buttons under
 // the panel; a wrong tap makes it shake its head and show it again. Under the panel a card holds
@@ -46,14 +52,16 @@
 // save); a visit shows only the sibling's heart row and decorations, and saves nothing.
 //
 // Moving in (preservehome.js): at bedtime one animal of each colored home sleeps in its doorway
-// (castOf's bed: the one that fits it best), drawn between the home's back and front, the others
-// curled up where they stand beside it; by day about once a minute (seeded) one animal of a
-// colored home at a time goes and peeks out of the doorway for a few seconds; a tap on the home
-// sends one there (or pops it out when it is in). One whose home is a ghost camps where it
-// stands, turned to the ghost, the home's outline in a thought bubble. A wild visitor (preservelife.js visitorToday; none while every
-// page is on the rack) is a paper-white puppet of its page peeking from behind scenery; once
-// today's chores are done a tap meets it (its page is found) and it wanders the rest of the day.
-// Visits show moving in and sleeping, with no wishes and no visitor.
+// (castOf's bed: the one that fits it best), drawn between the home's back and front and only where
+// it shows through the doorway's opening (a burrow, a hollow: its head and shoulders), the others
+// curled up where they stand beside it; by day about once a minute (seeded) one animal of a colored
+// home at a time goes and peeks out of the doorway for a few seconds; a tap on the home sends one
+// there (or pops it out when it is in). One whose home is a ghost camps where it stands, turned to
+// the ghost, by day the home's outline in a thought bubble (none at bedtime). A wild visitor
+// (preservelife.js visitorToday; none while every page is on the rack) is a paper-white puppet of
+// its page peeking from behind scenery; once today's chores are done a tap meets it (its page is
+// found) and it wanders the rest of the day. Visits show moving in and sleeping, with no wishes and
+// no visitor.
 //
 // The panel is one canvas at HOLLOW's size, grown by a CSS transform to a whole number of device
 // pixels a panel pixel (3 CSS px on a tablet, 2 on a phone, rounded to the device), never
@@ -65,7 +73,7 @@ import { PAGES, pageFor } from './craftpages.js';
 import { partMasks, spriteFrame, PAPER } from './craftpage.js';
 import { CRAFT_LOOK, HOME_LONG, LIVE_LONG, hollowLong } from './craftrules.js';
 import { homeFrames } from './craftrig.js';
-import { drawLive, fxPixels, LiveBrain, ACTS, RATE, actsFor } from './craftlive.js';
+import { drawLive, fxPixels, LiveBrain, actsFor, actPose } from './craftlive.js';
 import { loadArt, heldArt } from './craftstore.js';
 import { isAlive, lookFor, extrasOf, sinceLine } from './craftalive.js';
 import { livePuppet, playStrip, pixelCanvas, signRgba } from './craftshow.js';
@@ -77,10 +85,10 @@ import { stripOf, hintOf, tileLine, tilePicture, opaqueBox } from './preservestr
 import { rackPages } from './craftrack.js';
 import { visitorOf, butterflyAt, paintButterfly, paintFireflies, AWAY } from './preservevisitor.js';
 import { visit, endVisit, startVisit, hostOf, visitRow, visitLine } from './preservevisit.js';
-import { startWishes, openWish, grantWish, patSpot, findToday, takeFind, FINDS, DECOR, SPOTS, decorById, freeSpots, openGift, rewardsOpen, HEARTS_FOR_GIFT, hideRound, trickSequence, trickLength, tricksOf, friendship, visitorToday, meetVisitor } from './preservelife.js';
+import { startWishes, openWish, grantWish, patSpot, findToday, takeFind, FINDS, DECOR, SPOTS, decorById, freeSpots, openGift, rewardsOpen, HEARTS_FOR_GIFT, hideRound, trickSequence, trickLength, tricksOf, trickWord, friendship, visitorToday, meetVisitor } from './preservelife.js';
 import { paintDecor, decorBox, paintDecorSilhouette, VARIANTS, paintFind, paintFindSilhouette, findSize, paintWish, paintWishIcon, paintHearts, paintHeart, paintHeartPop, HEART, paintGift, paintHomeBubble, paintNumber } from './preservedecor.js';
-import { partLook, partAt, rubStart, rubMove, STROKES, GRAVITY, arcAt, aimAt, flickSpeed, NEAR, CATCH, within, bonks, bounceOff, shrinkSprite, hidePlace, hideOut, hideFrame, PEEK_MORE, copyTap } from './preserveplay.js';
-import { doorFrame, doorPlace, homeOutline, paperLook } from './preservehome.js';
+import { partLook, partAt, rubStart, rubMove, STROKES, GRAVITY, arcAt, aimAt, flickSpeed, NEAR, CATCH, within, bonks, bounceOff, shrinkSprite, hidePlace, hideOut, hideFrame, hideMask, PEEK_MORE, copyTap, tapPick } from './preserveplay.js';
+import { doorFrame, doorPlace, doorOpening, ghostShape, homeOutline, paperLook } from './preservehome.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -164,8 +172,8 @@ const overlap = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0]
  * spot: the home it stands by (walkers, and hoppers: the pond's hopper on its mud bank), 'perch' or
  * 'front' (an unknown way of moving, or a home not in the panel); lane: how many stood at that spot
  * before it. perch (a percher's): 'stump' (a bigger bird: the mossy stump, the next beside it on the
- * ground), 'home' (a small one: its home's perch once the home is colored) or 'sign' (the top of its
- * home plot's sign post before that). bed, where it sleeps at bedtime: 'door' (in its colored home's
+ * ground), 'home' (a small one: its home's perch, on the colored home or on its ghost) or 'sign' (the
+ * top of its home plot's sign post, for a home with no perch). bed, where it sleeps at bedtime: 'door' (in its colored home's
  * doorway: the widest of the home's sleepers no wider than DOOR_FIT doorways, else the narrowest),
  * 'spot' (where it stands, beside its home), 'perch' or null (awake: NIGHT_AWAKE).
  * Walkers and hoppers with a PLACES entry stand there unless they would stand in front of the sign
@@ -214,7 +222,7 @@ export function castOf(kid, pages = PAGES, here = () => true, H = HOLLOW) {
     const moves = moveOf(p); const [w, h] = boxOf(p); const plot = plotOf(p); const home = homeOf(p);
     if (moves === 'perch') {
       const small = p.size === 's' && plot;
-      if (small && home?.look === 'color' && home.perch) { const [x, y] = home.perch; put(p, { moves, spot: 'perch', perch: 'home', x, y, row: home.y + 0.5, floor: clamp(home.y + 6, g0, g1), room: [0, 0], travels: false, perchW: 10 }); continue; }
+      if (small && home?.perch) { const [x, y] = home.perch; put(p, { moves, spot: 'perch', perch: 'home', x, y, row: home.y + 0.5, floor: clamp(home.y + 6, g0, g1), room: [0, 0], travels: false, perchW: 10 }); continue; }
       if (small && H.signs[plot.id]) { const s = H.signs[plot.id]; put(p, { moves, spot: 'perch', perch: 'sign', x: s.x, y: s.y - 20, row: Math.max(s.y, home?.y ?? 0) + 0.5, floor: clamp(s.y + 4, g0, g1), room: [0, 0], travels: false, perchW: 14 }); continue; }
       const n = taken.perch ?? -1;
       if (n < 0) { put(p, { moves, spot: 'perch', perch: 'stump', x: H.perch.x + STUMP_DX, y: H.perch.y, row: g1 + 1, floor: clamp(H.perch.y + 34, g0, g1), room: [0, 0], travels: false, perchW: H.perch.w }); continue; }
@@ -324,18 +332,25 @@ function homeOf(kid, h) {
     if (row) {
       const t = pageFor(h.id, row.doc.n); const f = homeFrames(lookFor(row.doc, t), t, HOME_LONG);
       const layers = [f.back, f.front].filter(Boolean);
-      art = { cv: f.back && frameCanvas(f.back), front: f.front && frameCanvas(f.front), box: opaqueBox(layers), door: f.door };
+      art = { cv: f.back && frameCanvas(f.back), front: f.front && frameCanvas(f.front), box: opaqueBox(layers), door: f.door, open: doorOpening(t, HOME_LONG), solid: solidOf(layers) };
     } else art = ghostOf(pageFor(h.id));
   } catch { art = null; }
   homeArt.set(key, art);
   return art;
 }
 
-/** The page's shape at HOME_LONG: a pale paper-white fill, its outline in dashes of paper white, each with a dark pixel under it so it reads on light and dark ground. */
+/** Which pixels of a home's picture are opaque: { w, h, on } (1 a pixel), from its layers. */
+function solidOf(layers) {
+  const { w, h } = layers[0]; const on = new Uint8Array(w * h);
+  for (const f of layers) for (let j = 0; j < on.length; j += 1) if (f.data[4 * j + 3]) on[j] = 1;
+  return { w, h, on };
+}
+
+/** The page's shape at HOME_LONG (preservehome.js ghostShape: thin parts close together are one mass): a pale paper-white fill, its outline in dashes of paper white, each with a dark pixel under it so it reads on light and dark ground. */
 function ghostOf(t) {
-  const m = partMasks(t, HOME_LONG); const { w, h, owner } = m;
+  const { w, h, on } = ghostShape(t, HOME_LONG);
   const data = new Uint8ClampedArray(w * h * 4); const [r, g, b] = [1, 3, 5].map((i) => parseInt(PAPER.slice(i, i + 2), 16));
-  const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h && owner[y * w + x] > 0;
+  const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h && on[y * w + x] > 0;
   const dash = (x, y) => inside(x, y) && !((x + y) & 2) && !(inside(x - 1, y) && inside(x + 1, y) && inside(x, y - 1) && inside(x, y + 1));
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
@@ -343,8 +358,8 @@ function ghostOf(t) {
       if (dash(x, y)) { data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 235; } else if (dash(x - 1, y - 1) || dash(x, y - 1)) { data[i] = 42; data[i + 1] = 32; data[i + 2] = 51; data[i + 3] = 120; } else if (inside(x, y)) { data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 77; }
     }
   }
-  const f = { w, h, data }; const box = opaqueBox([{ w, h, data: data.map((v, i) => (i % 4 === 3 ? (owner[i >> 2] ? 255 : 0) : v)) }]);
-  return { cv: frameCanvas(f), front: null, box, door: doorFrame(t, HOME_LONG, true) };
+  const f = { w, h, data }; const box = opaqueBox([{ w, h, data: data.map((v, i) => (i % 4 === 3 ? (on[i >> 2] ? 255 : 0) : v)) }]);
+  return { cv: frameCanvas(f), front: null, box, door: doorFrame(t, HOME_LONG, true), open: null, solid: { w, h, on } };
 }
 
 // ---------- the screen ----------
@@ -359,13 +374,15 @@ function ghostOf(t) {
 // moves it (in place of its own spot and the brain's steps), face (1 or -1) the way it faces then,
 // trip a move under way (goTo), hideAt the hiding place it is behind (drawn through hideFrame) and
 // peek the box of what shows of it, inHome the home it is drawn inside of (between the home's back
-// and front), bubble a home's outline it dreams of, home its home (homeLifeOf), later a timer.
-const S = { on: false, kidId: null, salt: 0, el: null, cv: null, bg: null, front: null, homes: [], animals: [], night: false, raf: 0, last: 0, checked: 0, dirty: true, card: null, pending: null, player: null, visitor: null, vt: 0, vq: -1, vpos: null, gone: null, hint: null, said: '', saidUntil: 0, bubbleT: 0, seen: { n: -1, ids: new Set() }, wild: null };
+// and front), inDoor (in the doorway: only what shows through the home's opening is drawn), bubble a
+// home's outline it dreams of, home its home (homeLifeOf), later a timer, hit its drawn pixels (a tap
+// finds it by them). drawn: the animals in the order last drawn; bed: bedtime now (no dreams drawn).
+const S = { on: false, kidId: null, salt: 0, el: null, cv: null, bg: null, front: null, homes: [], animals: [], drawn: [], night: false, bed: false, raf: 0, last: 0, checked: 0, dirty: true, card: null, pending: null, player: null, visitor: null, vt: 0, vq: -1, vpos: null, gone: null, hint: null, said: '', saidUntil: 0, bubbleT: 0, seen: { n: -1, ids: new Set() }, wild: null };
 const win = globalThis.window;
 
 /** For tests: what the preserve shows (boxes in panel pixels). */
 export function preserveState() {
-  const one = (a) => ({ id: a.id, x: a.x, y: a.y, act: a.out?.act || null, asleep: a.asleep, box: a.box, place: a.place ? [...a.place] : null, inHome: a.inHome || null, hidden: a.hideAt?.id || null, peek: a.peek || a.peekLast || null, bubble: Boolean(a.bubble), home: a.home ? { id: a.home.id, color: a.home.color, at: a.home.at, visit: a.home.visit, bed: a.home.bed } : null });
+  const one = (a) => ({ id: a.id, x: a.x, y: a.y, act: a.out?.act || null, asleep: a.asleep, box: a.box, place: a.place ? [...a.place] : null, inHome: a.inHome || null, hidden: a.hideAt?.id || null, peek: a.peek || a.peekLast || null, bubble: Boolean(a.bubble), home: a.home ? { id: a.home.id, color: a.home.color, door: a.home.door || null, at: a.home.at, bedAt: a.home.bedAt || null, visit: a.home.visit, bed: a.home.bed } : null, inDoor: Boolean(a.inDoor) });
   return { on: S.on, visit: visit.id, status: visit.status, night: S.night, card: S.card, butterfly: S.vpos, animals: S.animals.map(one), wild: S.wild ? { ...one(S.wild), met: !S.wild.hideAt } : null, life: lifeState() };
 }
 
@@ -424,7 +441,7 @@ export function mountPreserve(root) {
 /** The screen was left: the loop stops and the card closes. */
 function leave() {
   stop(); closeCard(); clearTimeout(S.bubbleT); dropDrag();
-  Object.assign(S, { on: false, el: null, cv: null, animals: [], homes: [], pending: null, hint: null, said: '', wild: null });
+  Object.assign(S, { on: false, el: null, cv: null, animals: [], drawn: [], homes: [], pending: null, hint: null, said: '', wild: null });
 }
 
 /** An animal's own box, [w, h] panel pixels: the picture it is cut to (preserveplay.js hides it by this). */
@@ -442,7 +459,7 @@ function build(el) {
   stop();
   const keepCard = S.kidId === kid.id ? S.card : null;
   S.card = null;
-  Object.assign(S, { on: true, kidId: kid.id, el, dirty: true, pending: null, visitor: visitorOf(kid.id, today()), gone: null, vpos: null });
+  Object.assign(S, { on: true, kidId: kid.id, el, dirty: true, pending: null, visitor: visitorOf(kid.id, today()), gone: null, vpos: null, bed: bedtime() });
   const cast = castOf(kid, PAGES, (id) => Boolean(heldArt(kid.id, id)));
   S.homes = cast.homes.map((h) => ({ ...h, art: homeOf(kid, h) })).filter((h) => h.art);
   const now = new Date(); const t0 = performance.now();
@@ -518,6 +535,7 @@ function frame(t) {
     S.checked = t; const now = new Date();
     if (shownNight(now) !== S.night) paintBack();
     for (const a of S.animals) a.asleep = sleeps(a.id, now);
+    S.bed = bedtime(now);
     showHint(now);
   }
   if (S.wild && S.wild.asleep !== sleeps(S.wild.id) && S.checked === t) S.wild.asleep = sleeps(S.wild.id);
@@ -564,18 +582,22 @@ function draw() {
   for (const d of life.decor) if (d.on === 'tree') decorAt(cx, put, d);   // on the old oak, behind all
   const things = [...life.decor.filter((d) => d.on !== 'tree').map((d) => ({ y: d.y, z: 0, d })), ...(life.find ? [{ y: life.find.y, z: 2, find: life.find }] : []), ...(life.gift ? [{ y: life.gift.y, z: 2, gift: life.gift }] : [])];
   const signs = Object.keys(HOLLOW.signs).filter((id) => !S.homes.some((h) => h.id === id && h.look === 'color')).map((id) => ({ y: HOLLOW.signs[id].y, z: 0.5, sign: id }));   // in front of whoever stands behind it
-  const items = [...S.homes.map((h) => ({ y: h.y, z: 0, h })), ...signs, ...everyone().filter((a) => !a.inHome).map((a) => ({ y: a.place ? where(a)[1] : a.row ?? a.y, z: 1, a })), ...things].sort((u, v) => u.y - v.y || u.z - v.z);
+  const scenery = OCCLUDERS.map((id) => ({ y: occluder(id, S.night).foot, z: 0.5, scenery: id }));   // the stump, the bank, the old oak, the thicket: over whoever stands behind them
+  const rowOf = (a) => (a.hideAt ? hideRow(a.hideAt) : a.place ? where(a)[1] : a.row ?? a.y);
+  const items = [...S.homes.map((h) => ({ y: h.y, z: 0, h })), ...signs, ...scenery, ...everyone().filter((a) => !a.inHome).map((a) => ({ y: rowOf(a), z: 1, a })), ...things].sort((u, v) => u.y - v.y || u.z - v.z);
+  S.drawn = [];
   for (const it of items) {
     if (it.d) { decorAt(cx, put, it.d); continue; }
     if (it.find) { const { h } = findSize(it.find.id); paintFind(put, it.find.id, [it.find.x, Math.min(HOLLOW.H - 2, it.find.y + (h >> 1))], { night: S.night, t: S.vt }); continue; }
     if (it.gift) { paintGift(put, [it.gift.x, it.gift.y], { night: S.night, t: S.vt }); continue; }
     if (it.sign) { const g = signArt(it.sign, S.night); if (g.cv) cx.drawImage(g.cv, g.x, g.y); continue; }
+    if (it.scenery) { const g = occluder(it.scenery, S.night); if (g.cv) cx.drawImage(g.cv, g.x, g.y); continue; }
     if (it.h) {
       const { x, y } = it.h; const [x0, , x1, y1] = it.h.art.box; const art = looks(it.h.art);
-      const dx = x - Math.round((x0 + x1) / 2); const dy = y - y1;
+      const dx = x - Math.round((x0 + x1) / 2); const dy = y - y1; it.h.org = [dx, dy];
       groundShadow(put, S.night, x, y, Math.max(8, (x1 - x0 + 1) * 0.45), 2.6);
       if (art.cv) cx.drawImage(art.cv, dx, dy);
-      for (const a of everyone()) if (a.inHome === it.h.id) drawAnimal(cx, put, a);   // in its doorway: between the home's back and front
+      for (const a of everyone()) if (a.inHome === it.h.id) drawAnimal(cx, put, a, a.inDoor && it.h.art.open ? { ...it.h.art.open, dx, dy } : null);   // in its doorway: between the home's back and front, only what shows through its opening once it is in
       if (art.front) cx.drawImage(art.front, dx, dy);
       continue;
     }
@@ -585,6 +607,26 @@ function draw() {
   if (S.front) cx.drawImage(S.front, 0, 0);
   drawLife(cx, put);
   if (S.night && S.visitor) paintFireflies(put, S.visitor, S.vt);
+}
+
+/** The scenery drawn again over an animal standing behind it (by its foot row), as hollowPixels' owner names it. */
+const OCCLUDERS = ['oak', 'bank', 'stump', 'thicket'];
+const occluders = new Map();
+/** A piece of scenery's own pixels cut from the painting (hollowPixels: what SCENERY painted last), to draw again over an animal behind it: { cv, x, y, foot (its lowest row) }. */
+function occluder(id, night) {
+  const key = `${id} ${night}`; if (occluders.has(key)) return occluders.get(key);
+  const { back, owner } = hollowPixels(night); const who = SCENERY[id]; const W = HOLLOW.W;
+  let x0 = W; let y0 = HOLLOW.H; let x1 = -1; let y1 = -1;
+  for (let j = 0; j < owner.length; j += 1) if (owner[j] === who) { const x = j % W; const y = (j - x) / W; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < 0) { const g = { cv: null, x: 0, y: 0, foot: -1 }; occluders.set(key, g); return g; }
+  const w = x1 - x0 + 1; const h = y1 - y0 + 1; const data = new Uint8ClampedArray(4 * w * h);
+  for (let v = 0; v < h; v += 1) {
+    for (let u = 0; u < w; u += 1) {
+      const i = (y0 + v) * W + x0 + u; if (owner[i] !== who) continue;
+      const o = 4 * (v * w + u); data[o] = back[4 * i]; data[o + 1] = back[4 * i + 1]; data[o + 2] = back[4 * i + 2]; data[o + 3] = 255;
+    }
+  }
+  const g = { cv: frameCanvas({ w, h, data }), x: x0, y: y0, foot: y1 }; occluders.set(key, g); return g;
 }
 
 const signArts = new Map();
@@ -603,8 +645,23 @@ function signArt(id, night) {
   const g = { cv: frameCanvas({ w, h, data }), x: x0, y: y0 }; signArts.set(key, g); return g;
 }
 
-/** An animal on its shadow (none in a doorway or behind scenery), and where a tap finds it. */
-function drawAnimal(cx, put, a) {
+/**
+ * The row an animal hiding at a spot is drawn by: just behind its scenery's foot, so whatever stands
+ * in front of the scenery stands in front of it too; just in front of a home standing over the
+ * hiding place, so the home's picture does not hide it whole.
+ */
+function hideRow(spot) {
+  let y = hideMask(spot).foot - 0.5;
+  for (const h of S.homes) if (spot.x >= h.box[0] && spot.x <= h.box[2] && spot.y >= h.box[1] && spot.y <= h.box[3]) y = Math.max(y, h.y + 0.25);
+  return y;
+}
+
+/**
+ * An animal on its shadow (none in a doorway or behind scenery), and where a tap finds it (a.hit:
+ * its drawn pixels; a.box: its box). clip: { x0, y0, w, h, on, dx, dy }, a home's door opening
+ * (preservehome.js doorOpening) in the home's frame drawn at dx, dy: only what shows through it is drawn.
+ */
+function drawAnimal(cx, put, a, clip = null) {
   const out = a.out; if (!out) return;
   const L = a.live; const pose = a.face ? { ...out.pose, flip: a.face < 0 } : out.pose;
   const f = drawLive(L, pose); const dim = S.night ? (NIGHT_AWAKE.includes(a.id) ? 0.09 : 0.18) : 0;
@@ -615,17 +672,37 @@ function drawAnimal(cx, put, a) {
   if (a.tile.width !== f.w || a.tile.height !== f.h) { a.tile.width = f.w; a.tile.height = f.h; }
   const X = fx - f.anchor[0]; const Y = top - f.anchor[1]; a.at = { X, Y, fx, top };
   let data = dim ? nightTint(f.data, dim) : f.data; a.peek = null;
-  if (a.hideAt) { const hid = hideFrame({ w: f.w, h: f.h, data }, X, Y, a.hideAt, S.night); data = hid.data; a.peek = hid.box; if (hid.box) a.peekLast = hid.box; } else a.peekLast = null;   // behind scenery: its own painted pixels over it (peekLast: what showed last, still tappable while a pose ducks it)
+  if (a.hideAt) { const hid = hideFrame({ w: f.w, h: f.h, data }, X, Y, a.hideAt); data = hid.data; a.peek = hid.box; if (hid.box) a.peekLast = hid.box; } else a.peekLast = null;   // behind scenery: only what shows past it (peekLast: what showed last, still tappable while a pose ducks it)
+  if (clip) data = clipTo(data, f.w, f.h, X - clip.dx - clip.x0, Y - clip.dy - clip.y0, clip);
   a.tile.getContext('2d').putImageData(new ImageData(data, f.w, f.h), 0, 0);
   cx.drawImage(a.tile, X, Y);
+  a.hit = a.hideAt ? null : { X, Y, w: f.w, h: f.h, data }; S.drawn?.push(a);
   if (!a.hideAt) {
     const sp = fxPixels(L, pose);   // hearts, z's, a fly, a tongue
     for (let i = 0; i < sp.length; i += 5) put(X + sp[i], Y + sp[i + 1], `rgb(${lean(sp[i + 2], 0, dim)},${lean(sp[i + 3], 1, dim)},${lean(sp[i + 4], 2, dim)})`);
   }
   cx.globalAlpha = 1;
   // where a tap finds it: the animal's own size, at least 32 CSS px each way (hidden: only what shows of it, the hide game's own tap)
-  const most = Math.ceil(32 / (S.k || 1)); const w = Math.max(most, Math.round(L.geom.w * L.k) + 4); const h = Math.max(most, Math.round(L.geom.h * L.k) + 4);
+  const most = Math.ceil(32 / (S.k || 1));
+  if (clip) { const [x0, y0, x1, y1] = opaqueBox([{ w: f.w, h: f.h, data }]); a.box = x1 < 0 ? null : grow([X + x0, Y + y0, x1 - x0 + 1, y1 - y0 + 1], most); return; }   // in a doorway: what shows of it
+  const w = Math.max(most, Math.round(L.geom.w * L.k) + 4); const h = Math.max(most, Math.round(L.geom.h * L.k) + 4);
   a.box = a.hideAt ? null : [Math.round(fx - w / 2), top - h + 2, w, h];
+}
+
+/** A box [x, y, w, h] grown about its middle to at least `most` each way. */
+const grow = ([x, y, w, h], most) => { const W = Math.max(w, most); const H = Math.max(h, most); return [Math.round(x - (W - w) / 2), Math.round(y - (H - h) / 2), W, H]; };
+
+/** A frame's RGBA bytes (w x h) with only the pixels on mask m ({ w, h, on }) kept, the frame's top left corner at (ox, oy) in the mask. */
+function clipTo(data, w, h, ox, oy, m) {
+  const out = new Uint8ClampedArray(data);
+  for (let v = 0; v < h; v += 1) {
+    for (let u = 0; u < w; u += 1) {
+      const o = 4 * (v * w + u); if (!out[o + 3]) continue;
+      const x = u + ox; const y = v + oy;
+      if (x < 0 || y < 0 || x >= m.w || y >= m.h || !m.on[y * m.w + x]) out[o + 3] = 0;
+    }
+  }
+  return out;
 }
 
 /** Is panel pixel (x, y) on what shows of a hiding animal (at least 32 CSS px each way)? */
@@ -644,10 +721,12 @@ function onTap(e) {
   if (hid?.hideAt) { if (onPeek(hid, x, y)) hideFound(); else { sounds.tap(); say('Where did it go?', 2500); } return; }   // hide and seek: every tap looks for it
   if (S.wild?.hideAt && onPeek(S.wild, x, y)) { tapWild(); return; }
   if (life.own && lifeTap(x, y, true)) return;
-  const hit = [...S.animals].sort((u, v) => v.y - u.y).find((a) => a.box && x >= a.box[0] && x < a.box[0] + a.box[2] && y >= a.box[1] && y < a.box[1] + a.box[3]);
-  if (!hit && life.own && lifeTap(x, y, false)) return;
-  if (hit) { sounds.tap(); hit.poke = true; S.pending = { id: hit.id, at: performance.now() }; return; }
-  if (S.wild?.box && !S.wild.hideAt && x >= S.wild.box[0] && x < S.wild.box[0] + S.wild.box[2] && y >= S.wild.box[1] && y < S.wild.box[1] + S.wild.box[3]) { sounds.tap(); S.wild.poke = true; return; }
+  // an animal's own pixels (front to back), the gift and the find, a home's pixels, then the animals' boxes (preserveplay.js tapPick)
+  const homes = S.homes.filter((h) => h.look === 'color' && h.org && h.art.solid).map((h) => ({ h, hit: { ...h.art.solid, X: h.org[0], Y: h.org[1] } }));
+  const pick = tapPick(x, y, [...S.drawn].reverse(), homes);
+  if (!(pick?.kind === 'animal' && pick.by === 'pixel') && life.own && lifeTap(x, y, false)) return;
+  if (pick?.kind === 'animal') { const a = pick.item; sounds.tap(); a.poke = true; if (!a.wild) S.pending = { id: a.id, at: performance.now() }; return; }
+  if (pick?.kind === 'home' && tapHome(pick.item.h)) return;
   const home = S.homes.find((h) => h.look === 'color' && onHome(h, x, y));
   if (home && tapHome(home)) return;
   const reach = Math.max(6, 16 / (S.k || 1)); const f = S.vpos;   // at least 32 CSS px each way
@@ -703,7 +782,17 @@ function tripStep(a, now) {
 /** Back to its own spot; then the screen lets go of it. */
 function goBack(a, then = null) {
   const home = [a.x + (a.out?.x || 0), a.y];
-  goTo(a, home, () => { Object.assign(a, { place: null, face: 0, inHome: null, bubble: null, hideAt: null }); then?.(); });
+  goTo(a, home, () => { Object.assign(a, { place: null, face: 0, inHome: null, inDoor: false, bubble: null, hideAt: null }); then?.(); });
+}
+/** Into its home's doorway: to the doorway's floor, then (only what shows through the opening drawn) slowly to `to`, then then() runs. */
+function intoDoor(a, to, then = null) {
+  const H = a.home;
+  goTo(a, H.door, () => { a.inDoor = true; goTo(a, to, then, { speed: 30, face: H.face }); });
+}
+/** Out of its home's doorway, back up to the doorway's floor, then then() runs (drawn whole again). */
+function outOfDoor(a, then) {
+  if (!a.inDoor) { then(); return; }
+  goTo(a, a.home.door, () => { a.inDoor = false; then(); }, { speed: 30, face: a.home.face });
 }
 const later = (a, ms, fn) => { a.later = { at: performance.now() + ms, fn }; };
 
@@ -714,11 +803,14 @@ const VISIT_STAY = [3000, 5500];      // ms it stays
 
 /**
  * An animal's home life, when its page's home stands in the panel: { id, color (the home is alive
- * here: it has moved in), at [x, y] its doorway (by a ghost: its own place beside it, where it
- * camps), face, outline (the home's outline for its thought bubble by a ghost), next (ms: its next
- * visit by day), visit (null, 'going', 'there', 'out', 'back'), bed (asleep for the night) }. Null
- * when its home is not in the panel. At bedtime the one of a colored home that fits its doorway
- * (castOf bed 'door') sleeps in it; the others sleep at their own places beside the home.
+ * here: it has moved in), door [x, y] its doorway's floor, at [x, y] where its feet go to peek out
+ * of the doorway and bedAt to sleep in it (by a ghost: its own place beside it, where it camps),
+ * face, outline (the home's outline for its thought bubble by a ghost), next (ms: its next visit by
+ * day), visit (null, 'going', 'there', 'out', 'back'), bed (asleep for the night) }. Null when its
+ * home is not in the panel. A doorway with an opening (a burrow, a hollow) shows only what is in
+ * it (inDoor): the animal's top at the opening's top, and one wider than the opening has its head in
+ * the middle of it, the rest of it inside. At bedtime the one of a colored home that fits its
+ * doorway (castOf bed 'door') sleeps in it; the others sleep at their own places beside the home.
  */
 function homeLifeOf(kid, a) {
   const h = S.homes.find((x) => x.id === pageFor(a.id).home); if (!h) return null;
@@ -726,11 +818,24 @@ function homeLifeOf(kid, a) {
   const gap = () => VISIT_EVERY[0] + roll() * (VISIT_EVERY[1] - VISIT_EVERY[0]);
   const base = { id: h.id, roll, gap, next: performance.now() + gap(), visit: null, bed: false };
   if (h.look === 'color' && h.art.door) {
-    const [x, y] = doorPlace(h, h.art.box, h.art.door);
-    return { ...base, color: true, at: [x, y], face: Math.sign(a.x - x) || 1 };
+    const [x, y] = doorPlace(h, h.art.box, h.art.door); const face = Math.sign(a.x - x) || 1; const o = h.art.open;
+    const inIt = (pose) => {   // where its feet go for its top to be at the opening's top, its head in the middle of it when it is wider
+      if (!o) return [x, y];
+      const f = drawLive(a.live, { ...pose, flip: face < 0 }); const [x0, y0, x1] = opaqueBox([f]); if (x1 < 0) return [x, y];
+      const dx = h.x - Math.round((h.art.box[0] + h.art.box[2]) / 2); const dy = h.y - h.art.box[3];
+      const head = a.live.geom.top[0] * a.live.k;
+      return [x1 - x0 + 1 > o.w - 2 ? Math.round(dx + o.x0 + o.w / 2 - face * head) : x, Math.max(y, Math.round(dy + o.y0 + 1 - (y0 - f.anchor[1])))];
+    };
+    return { ...base, color: true, door: [x, y], at: inIt({}), bedAt: inIt(sleepPose(a.live)), face };
   }
   let outline = null; try { outline = homeOutline(pageFor(h.id)); } catch { outline = null; }
   return { ...base, color: false, at: [a.x, a.y], face: Math.sign(h.x - a.x) || 1, outline };
+}
+/** An animal's pose a while into its sleep (where a doorway sleeper lies is fitted to it). */
+function sleepPose(L) {
+  const b = new LiveBrain(L, 3); let out = b.update(0, { travels: false, asleep: true });
+  for (let i = 0; i < 40; i += 1) out = b.update(1 / 12, { travels: false, asleep: true });
+  return out.pose;
 }
 /** Is the animal in a wish game, or wished on and the kid can play it now? It stays put then. */
 const playing = (a) => life.hide?.a === a || life.trick?.a === a || (life.open && life.wish?.a === a) || S.card === a.id || a.held;
@@ -743,22 +848,23 @@ function homeTick(a, now) {
   if (a.asleep) {
     if (H.bed || H.visit === 'out' || life.hide?.a === a) return;
     const door = H.color && a.bed === 'door'; const perched = a.moves === 'perch' && a.bed === 'perch';
-    Object.assign(a, { place: door ? [...H.at] : perched ? null : [a.x, a.y], face: door ? H.face : perched ? 0 : H.color ? 0 : H.face, inHome: door ? H.id : null, bubble: H.color ? null : H.outline });
+    Object.assign(a, { place: door ? [...H.bedAt] : perched ? null : [a.x, a.y], face: door ? H.face : perched ? 0 : H.color ? 0 : H.face, inHome: door ? H.id : null, inDoor: door, bubble: null });   // no dreams of home drawn at bedtime
     H.bed = true; H.visit = null; S.dirty = true;
     return;
   }
-  if (H.bed) { H.bed = false; a.bubble = null; H.visit = 'back'; goBack(a, () => { H.visit = null; H.next = performance.now() + H.gap(); }); return; }   // morning
-  if (H.visit === 'there' && now > H.until) { H.visit = 'back'; a.bubble = null; goBack(a, () => { H.visit = null; H.next = performance.now() + H.gap(); }); return; }
+  const home = () => { H.visit = 'back'; a.bubble = null; outOfDoor(a, () => goBack(a, () => { H.visit = null; H.next = performance.now() + H.gap(); })); };
+  if (H.bed) { H.bed = false; home(); return; }   // morning
+  if (H.visit === 'there' && now > H.until) { home(); return; }
   if (!H.visit && now > H.next && !playing(a)) { if (homeBusy(a)) H.next = now + H.gap() / 4; else homeVisit(a); }
 }
 /** It goes home: into its doorway to peek out a few seconds, or to sit at its place by its home's ghost with the home in a thought bubble. */
 function homeVisit(a) {
   const H = a.home; H.visit = 'going';
-  if (H.color) a.inHome = H.id;
-  goTo(a, H.at, () => {
+  const there = () => {
     H.visit = 'there'; H.until = performance.now() + VISIT_STAY[0] + H.roll() * (VISIT_STAY[1] - VISIT_STAY[0]); a.face = H.face;
     if (!H.color) { a.bubble = H.outline; a.want = a.moves === 'walk' && actsFor('walk', a.live.geom).includes('sit') ? 'sit' : 'idle'; }
-  });
+  };
+  if (H.color) { a.inHome = H.id; intoDoor(a, H.at, there); } else goTo(a, H.at, there);
 }
 /** Is panel pixel (x, y) on a home's picture? */
 function onHome(h, x, y) {
@@ -772,13 +878,13 @@ function tapHome(h) {
   const H = a.home; sounds.tap();
   if (a.inHome === h.id && (H.bed || H.visit === 'there')) {
     H.visit = 'out'; a.inHome = h.id;
-    goTo(a, [H.at[0], Math.min(HOLLOW.ground[1], H.at[1] + 8)], () => {
+    outOfDoor(a, () => goTo(a, [H.door[0], Math.min(HOLLOW.ground[1], H.door[1] + 8)], () => {
       a.inHome = null; a.poke = a.asleep; if (!a.asleep) a.want = 'happy';
       later(a, 1800, () => {
-        if (a.asleep) { H.bed = false; H.visit = null; a.inHome = h.id; goTo(a, H.at, () => { a.face = H.face; }); return; }   // back in to sleep
+        if (a.asleep) { H.bed = false; H.visit = null; a.inHome = h.id; intoDoor(a, H.bedAt, () => { a.face = H.face; }); return; }   // back in to sleep
         H.bed = false; H.visit = 'back'; goBack(a, () => { H.visit = null; H.next = performance.now() + H.gap(); });
       });
-    }, { speed: 60 });
+    }, { speed: 60 }));
   } else if (!H.visit && !a.trip) homeVisit(a);
   return true;
 }
@@ -794,7 +900,7 @@ function peekStep(a, now) {
 /** It ducks behind a hiding place: to the place beside it, then in behind it, facing the way it peeks. */
 function hideAt(a, spot, then = null) {
   const out = hideOut(spot, a.size); const p = hidePlace(spot, a.size);
-  Object.assign(a, { inHome: null, bubble: null, peekAt: 0, more: 0 });
+  Object.assign(a, { inHome: null, inDoor: false, bubble: null, peekAt: 0, more: 0 });
   goTo(a, [out.x, out.y], () => {
     a.hideAt = spot;
     goTo(a, [p.x, p.y], () => { a.peekAt = performance.now() + 1200 + Math.random() * 2000; then?.(); }, { speed: 55, face: p.face });
@@ -812,7 +918,7 @@ function popOut(a, then) {
 function hideStart() {
   const w = life.wish; const kid = kidById(S.kidId); if (!w || !kid) return;
   const a = w.a; a.size = bodyBox(a.live);
-  if (a.home?.visit) { a.home.visit = null; a.inHome = null; a.bubble = null; }
+  if (a.home?.visit) { a.home.visit = null; a.inHome = null; a.inDoor = false; a.bubble = null; }
   life.hide = { a, spots: hideRound(kid.id, a.id, life.day, a.t.size), i: 0, found: 0 };
   hideAt(a, life.hide.spots[0]);
   say(`Hide and seek! Find the ${nameOf(a.id)}.`, 5000);
@@ -832,13 +938,11 @@ function hideFound() {
 
 // ---------- "copy me" ----------
 
-const TRICK_WORDS = { pounce: 'Pounce', sit: 'Sit', shake: 'Shake', leap: 'Leap', croak: 'Croak', flycatch: 'Catch a fly', flap: 'Flap', swivel: 'Swivel', wink: 'Wink', thump: 'Thump', earflick: 'Ear flick', flick: 'Tail flick', nibble: 'Nibble', preen: 'Preen', sniff: 'Sniff' };
-
 /** The trick wish begins: the animal shows its sequence, one act after another, a number over each. */
 function trickStart() {
   const w = life.wish; const kid = kidById(S.kidId); if (!w || !kid) return;
   const a = w.a;
-  if (a.home?.visit) { a.home.visit = null; a.inHome = null; a.bubble = null; if (a.place) goBack(a); }
+  if (a.home?.visit) { a.home.visit = null; a.inHome = null; a.inDoor = false; a.bubble = null; if (a.place) goBack(a); }
   life.trick = { a, seq: trickSequence(kid.id, a.id, life.day, a.moves, trickLength(friendship(kid, a.id))), phase: 'show', i: 0, done: 0, seen: false, gap: performance.now() + 600 };
   a.held = true;
   say(`Watch the ${nameOf(a.id)}'s trick, then copy it!`, 5000);
@@ -874,11 +978,9 @@ function trickTap(act) {
   else { T.a.want = act; if (r.finished) { T.phase = 'done'; T.end = performance.now() + 1600; say('You copied it!', 3000); } }
   fillTrick();
 }
-/** An act's picture for its button: the animal at the moment that shows the act best (its key tick), cut to its box. */
+/** An act's picture for its button: the animal at its act's most telling moment (craftlive.js actPose), cut to its box. */
 function actPicture(a, act) {
-  const b = new LiveBrain(a.live, 7); const key = ACTS[act]?.key ?? 4; let out = b.update(0, { travels: false, want: act, now: true });
-  for (let i = 0; i < 80 && !(out.act === act && b.act.n > key); i += 1) out = b.update(1 / RATE, { travels: false });
-  const f = drawLive(a.live, out.pose); const [x0, y0, x1, y1] = opaqueBox([f]);
+  const f = drawLive(a.live, actPose(a.live, act)); const [x0, y0, x1, y1] = opaqueBox([f]);
   if (x1 < 0) return null;
   const w = x1 - x0 + 1; const h = y1 - y0 + 1; const data = new Uint8ClampedArray(w * h * 4);
   for (let y = 0; y < h; y += 1) data.set(f.data.subarray(4 * ((y0 + y) * f.w + x0), 4 * ((y0 + y) * f.w + x1 + 1)), 4 * y * w);
@@ -895,7 +997,7 @@ function fillTrick() {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-trick'; b.dataset.trick = act;
       let f = null; try { f = actPicture(T.a, act); } catch { f = null; }
       if (f) b.append(pixelCanvas(f.data, f.w, f.h, 56, 3));
-      const tag = document.createElement('span'); tag.textContent = TRICK_WORDS[act] || act; b.append(tag);
+      const tag = document.createElement('span'); tag.textContent = trickWord(T.a.id, act); b.append(tag);
       b.addEventListener('click', () => trickTap(act));
       row.append(b);
     }
@@ -1280,8 +1382,8 @@ function outlineOf(id) {
 function drawLife(cx, put) {
   life.bubble = null;
   const w = life.wish; const now = performance.now();
-  for (const a of everyone()) {   // a camping animal dreams of its home
-    if (!a.bubble?.w || !a.out) continue;
+  for (const a of everyone()) {   // a camping animal dreams of its home (by day: at bedtime the Hollow is quiet)
+    if (S.bed || !a.bubble?.w || !a.out) continue;
     const [hx, hy] = headOf(a, 'top'); paintHomeBubble(put, a.bubble, [clamp(hx, 12, HOLLOW.W - 12), clamp(hy - 2, 26, HOLLOW.H - 4)], { night: S.night });
   }
   const T = life.trick;

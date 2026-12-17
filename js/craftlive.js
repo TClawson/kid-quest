@@ -69,7 +69,8 @@ const kindOf = (role) => (role === 'head' ? 'head' : role === 'ear' ? 'ear' : ro
  * where the mouth and the top of the head are, from the anchor (x forward, y down); and what
  * kind of body it is: ears, eyes, tail, wing, bushy (a tail as big as the body), holds (its front
  * legs end well above the ground: arms that hold something), flutter (wings behind and in front
- * of the body: a butterfly), biped (legs, and none of them back legs).
+ * of the body: a butterfly), biped (legs, and none of them back legs), big (a large animal's page,
+ * size 'l': on four legs it lies down to sleep), belly (how high the body's lowest row is over the ground).
  */
 export function makeLive(look, t, long = SPRITE) {
   const m = partMasks(t, long);
@@ -131,6 +132,7 @@ export function makeLive(look, t, long = SPRITE) {
     holds: arms.length > 0 && arms.every((p) => p.held),
     flutter: wings.some((p) => p.far) && wings.some((p) => !p.far),
     biped: legs.length > 0 && !legs.some((p) => back(p.role)),
+    big: t.size === 'l', belly: body ? Math.max(0, L.ground - 1 - Math.max(...pieces.filter((p) => p.role === 'body').map((p) => p.box[3]))) / k : 0,
   };
   return L;
 }
@@ -378,7 +380,7 @@ export const ACTS = {
     },
   },
   shake: {
-    for: 'walk', w: 2, N: 16, cool: 100, key: 5, still: true,
+    for: 'walk', w: 2, N: 16, cool: 100, key: 6, still: true,
     run(b, p, n, N) { const e = env(n, N, 2, 3); const s = n % 2 ? 1 : -1; p.head.rot = 15 * s * e; p.body.rot += -4 * s * e; p.root.dx += s * e; p.ears = [-20 * s * e, 20 * s * e]; p.tail = -24 * s * e; p.tip = 22 * s * e; p.eyes = e > 0.5 ? 'shut' : p.eyes; },
   },
   pounce: {
@@ -508,13 +510,19 @@ export const ACTS = {
       const e = sm((n + 1) / 8); const br = wave(n, 44) > 0 ? 1 : 0; const lag = wave(n - 3, 44) > 0 ? 1 : 0; p.eyes = n < 3 ? 'half' : 'shut';
       if (b.kind === 'hop') { p.root.sy = 1 - 0.08 * e + 0.04 * br * e; p.root.sx = 1 + 0.04 * e; p.head.dy += 2 * e; p.head.rot = 5 * e; }
       else if (b.kind === 'perch') { p.root.sx = 1 + 0.04 * e + 0.02 * br; p.body.dy += 2 * e - br * e; p.head.dy += 4 * e - lag * e; p.head.rot = 9 * e; p.wing.rot = b.g.flutter ? 50 * e : 4 * br * e; }
-      else { p.body.dy += 4 * e - br * e; p.head.rot = 24 * e; p.head.dy += 5 * e - lag * e; p.head.dx += 1 * e; p.tail = 16 * e; p.tip = 10 * e; p.ears = [16 * e, 16 * e]; }
+      else if (b.g.big && fourLegs(b.g)) {   // a big animal on four legs lies down: its belly on the ground, front paws out, back legs tucked under
+        p.body.dy += b.g.belly * e - br * e; p.head.rot = 12 * e; p.head.dy += 2 * e - lag * e; p.tail = 16 * e; p.tip = 10 * e; p.ears = [16 * e, 16 * e];
+        eachLeg(b, p, (l, role) => { l.rot = (front(role) ? -80 : -40) * e; });
+      } else { p.body.dy += 4 * e - br * e; p.head.rot = 24 * e; p.head.dy += 5 * e - lag * e; p.head.dx += 1 * e; p.tail = 16 * e; p.tip = 10 * e; p.ears = [16 * e, 16 * e]; }
       if (n > 8) { const t = b.g.top; for (const [kind, o] of [['z', 0], ['Z', 0.5]]) { const u = (n / 30 + o) % 1; p.fx.push({ kind, x: t[0] + 8 + 10 * u + 2 * Math.sin(u * 9), y: t[1] + 6 - 22 * u }); } }
     },
   },
   wake: {
     for: 'none', N: 14, key: 5, still: true, quiet: true,
-    run(b, p, n, N) { const e = env(n, N, 3, 4); p.root.sy = 1 + 0.06 * e; p.root.sx = 1 - 0.03 * e; p.head.rot = -14 * e; p.eyes = n < 4 ? 'shut' : n < 9 ? 'half' : 'open'; p.tail -= 14 * e; p.ears = [-10 * e, -10 * e]; p.wing.rot = 16 * e; },
+    run(b, p, n, N) {
+      const e = env(n, N, 3, 4); p.root.sy = 1 + 0.06 * e; p.root.sx = 1 - 0.03 * e; p.head.rot = -14 * e; p.eyes = n < 4 ? 'shut' : n < 9 ? 'half' : 'open'; p.tail -= 14 * e; p.ears = [-10 * e, -10 * e]; p.wing.rot = 16 * e;
+      if (b.g.big && fourLegs(b.g)) { const u = 1 - sm((n + 1) / 6); p.body.dy += b.g.belly * u; eachLeg(b, p, (l, role) => { l.rot = (front(role) ? -80 : -40) * u; }); }   // getting up from lying down
+    },
   },
   // a quick no: the head shaken side to side (a wrong guess in a "copy me" trick)
   no: {
@@ -666,6 +674,17 @@ export class LiveBrain {
       if (f) { const N = 10 + f.hold; this.folded = Math.min(1, sm((f.n + 1) / 5), sm((N - f.n) / 5)); f.n += 1; if (f.n >= N) { this.folding = null; this.foldAt = n + 12 + Math.floor(r() * 24); } }
     }
   }
+}
+
+/**
+ * The pose that shows an act best, for a picture of it (a "copy me" button): the act's pose at its
+ * key tick (ACTS key: the top of a leap, the deepest dip of a sniff, a preen's wing up, a shake's
+ * head thrown back), by a brain seeded `seed` standing still.
+ */
+export function actPose(L, act, seed = 7) {
+  const b = new LiveBrain(L, seed); const key = ACTS[act]?.key ?? 4; let out = b.update(0, { travels: false, want: act, now: true });
+  for (let i = 0; i < 80 && !(out.act === act && b.act.n > key); i += 1) out = b.update(1 / RATE, { travels: false });
+  return out.pose;
 }
 
 /** A live puppet and its brain together: { live, brain }. */

@@ -2,11 +2,11 @@
 // home's small outline for a thought bubble, the paper-white look of an uncolored page.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { doorFrame, doorPlace, homeOutline, paperLook } from '../js/preservehome.js';
+import { doorFrame, doorPlace, homeOutline, paperLook, closeGaps, fillHoles, ghostShape, doorOpening, GHOST_GAP } from '../js/preservehome.js';
 import { PAGES } from '../js/craftpages.js';
 import { partMasks, PAPER, INK, SPRITE } from '../js/craftpage.js';
 import { HOME_LONG, LIVE_LONG } from '../js/craftrules.js';
-import { homeFrames } from '../js/craftrig.js';
+import { homeFrames, PAD } from '../js/craftrig.js';
 import { makeLive, drawLive } from '../js/craftlive.js';
 import { opaqueBox } from '../js/preservestrip.js';
 import { HOLLOW } from '../js/preserveart.js';
@@ -58,4 +58,46 @@ test('a wild visitor\'s look: every part paper white, its outlines and lines ink
   }
   assert.equal(other, 0, 'only paper and ink');
   assert.ok(white > inked && inked > 50, `${white} white, ${inked} ink`);
+});
+
+test('closing gaps: thin parts a few pixels apart become one mass, parts further apart stay apart, nothing grows past them', () => {
+  const W = 30; const H = 20; const bars = (gap) => { const on = new Uint8Array(W * H); for (let y = 4; y < 16; y += 1) for (const x of [6, 7, 8 + gap, 9 + gap]) on[y * W + x] = 1; return on; };
+  const row = (on, y) => [...Array(W).keys()].map((x) => on[y * W + x]).join('');
+  const near = closeGaps(bars(3), W, H, 2);
+  assert.equal(row(near, 10), `${'0'.repeat(6)}1111111${'0'.repeat(17)}`, 'a 3 pixel gap is closed');
+  assert.equal(row(closeGaps(bars(6), W, H, 2), 10), row(bars(6), 10), 'a 6 pixel gap is not');
+  for (let j = 0; j < W * H; j += 1) { const x = j % W; const y = (j - x) / W; if (x < 6 || x > 12 || y < 4 || y > 15) assert.equal(near[j], 0, `nothing at ${x},${y}`); }
+  const ring = new Uint8Array(W * H); for (let y = 2; y < 12; y += 1) for (let x = 2; x < 12; x += 1) if (x === 2 || x === 11 || y === 2 || y === 11) ring[y * W + x] = 1;
+  const full = fillHoles(ring, W, H); assert.equal(full[6 * W + 6], 1, 'a hole is filled'); assert.equal(full[15 * W + 20], 0, 'the outside is not');
+});
+
+test('a home\'s ghost: its parts as masses, its thin blades closed up, no holes, the same box as its picture', () => {
+  const blades = (on, w, h) => { let most = 0; for (let y = 0; y < h; y += 1) { let runs = 0; for (let x = 0; x < w; x += 1) if (on[y * w + x] && !(x > 0 && on[y * w + x - 1])) runs += 1; most = Math.max(most, runs); } return most; };
+  for (const t of PAGES.filter((p) => p.kind === 'home')) {
+    const m = partMasks(t, HOME_LONG); const g = ghostShape(t, HOME_LONG); const was = Uint8Array.from(m.owner, (v) => (v ? 1 : 0));
+    assert.deepEqual([g.w, g.h], [m.w, m.h]);
+    const box = (on) => { let x0 = m.w; let y0 = m.h; let x1 = -1; let y1 = -1; for (let j = 0; j < on.length; j += 1) if (on[j]) { const x = j % m.w; const y = (j - x) / m.w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; };
+    assert.deepEqual(box(g.on), box(was), `${t.id}: the same box`);
+    for (let j = 0; j < was.length; j += 1) if (was[j]) assert.equal(g.on[j], 1, `${t.id}: every pixel of the page is in it`);
+    assert.deepEqual(fillHoles(g.on, g.w, g.h), g.on, `${t.id}: no holes`);
+    assert.ok(blades(g.on, g.w, g.h) <= blades(was, m.w, m.h), `${t.id}: never more strokes across a row`);
+  }
+  const pond = PAGES.find((p) => p.id === 'oak-pond'); const m = partMasks(pond, HOME_LONG); const g = ghostShape(pond, HOME_LONG);
+  const before = blades(Uint8Array.from(m.owner, (v) => (v ? 1 : 0)), m.w, m.h); const after = blades(g.on, g.w, g.h);
+  assert.ok(GHOST_GAP >= 3 && after <= before - 3, `the pond's reeds read as clumps, not letters (${before} strokes across a row, now ${after})`);
+  const strokes = (o) => { const f = fillHoles(o.data, o.w, o.h); let n = 0; for (let y = 0; y < o.h; y += 1) for (let x = 0; x < o.w; x += 1) if (f[y * o.w + x] && !(x > 0 && f[y * o.w + x - 1])) n += 1; return n; };
+  assert.ok(strokes(homeOutline(pond)) < strokes(homeOutline(pond, 14, 0)), 'the pond\'s dreamed outline: fewer, fuller reed strokes than its blades one by one');
+});
+
+test('a home\'s door opening: the burrow or hollow its doorway is, round the door\'s floor; none for a pond\'s log in open water', () => {
+  const by = Object.fromEntries(PAGES.filter((p) => p.kind === 'home').map((t) => [t.id, t]));
+  for (const id of ['oak-den', 'oak-tree', 'oak-thicket']) {
+    const t = by[id]; const o = doorOpening(t, HOME_LONG, true); const d = doorFrame(t, HOME_LONG, true); assert.ok(o, `${id} has an opening`);
+    assert.ok(o.w <= 2 * d[2] + 2 && o.w >= d[2] * 0.6, `${id}: about the doorway's width (${o.w} for ${d[2].toFixed(1)})`);
+    assert.ok(d[0] > o.x0 && d[0] < o.x0 + o.w && d[1] >= o.y0 + o.h - 6 && d[1] <= o.y0 + o.h + 2, `${id}: its floor at the door`);
+    const u = Math.round(d[0] - o.x0); const v = Math.round(d[1] - o.y0 - 4); assert.equal(o.on[v * o.w + u], 1, `${id}: open just over the floor`);
+    const c = doorOpening(t, HOME_LONG); assert.deepEqual([c.x0 - o.x0, c.y0 - o.y0, c.w, c.h], [PAD, PAD, o.w, o.h], `${id}: in the colored picture's frame, PAD further in`);
+  }
+  assert.equal(doorOpening(by['oak-pond'], HOME_LONG), null, 'the pond: whoever is there shows whole');
+  assert.equal(doorOpening({ ...by['oak-den'], door: undefined }, HOME_LONG), null, 'no door, no opening');
 });

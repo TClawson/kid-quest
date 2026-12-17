@@ -274,6 +274,12 @@ export const TRICKS = { walk: ['pounce', 'sit', 'shake'], hop: ['leap', 'croak',
 export const PAGE_TRICKS = { 'oak-cottontail': ['leap', 'thump', 'earflick'], 'oak-squirrel': ['leap', 'flick', 'nibble'], 'oak-heron': ['preen', 'sniff', 'shake'] };
 /** The three acts of a page's tricks: its own (PAGE_TRICKS), else its kind's (TRICKS). */
 export const tricksOf = (pageId, moves) => PAGE_TRICKS[pageId] || TRICKS[moves] || TRICKS.walk;
+/** A trick button's word for each act. */
+export const TRICK_WORDS = { pounce: 'Pounce', sit: 'Sit', shake: 'Shake', leap: 'Leap', croak: 'Croak', flycatch: 'Catch a fly', flap: 'Flap', swivel: 'Swivel', wink: 'Wink', thump: 'Thump', earflick: 'Ear flick', flick: 'Tail flick', nibble: 'Nibble', preen: 'Preen', sniff: 'Sniff' };
+/** A page's own words for an act, where TRICK_WORDS' would be odd for it: a heron's head down to the ground is a peck. */
+export const PAGE_TRICK_WORDS = { 'oak-heron': { sniff: 'Peck' } };
+/** The word on a page's trick button for an act: its own (PAGE_TRICK_WORDS), else TRICK_WORDS', else the act's name. */
+export const trickWord = (pageId, act) => PAGE_TRICK_WORDS[pageId]?.[act] || TRICK_WORDS[act] || act;
 
 /** How long a trick is: 2 acts, 3 at friendship 5 or more, 4 at 10 or more. */
 export const trickLength = (friendship = 0) => (friendship >= 10 ? 4 : friendship >= 5 ? 3 : 2);

@@ -26,8 +26,8 @@
 // with no bubble, find, gift or cards under the panel, and nothing of hers is saved. Hide and seek:
 // a tap on the bubble sends the fox behind today's first hiding place (only a bit of it shows), a
 // tap elsewhere says "Where did it go?", and finding it three times grants the wish. At bedtime the
-// fox sleeps in its den's doorway (inside the den's picture) when the den is alive, and beside the
-// den's ghost with the den in a thought bubble when it is not.
+// fox sleeps in its den's doorway (inside the den's picture, its head and shoulders in the burrow)
+// when the den is alive, and beside the den's ghost when it is not (no thought bubble at bedtime).
 // Saves screenshots at 1280 x 800 and 412 x 915 (device scale 2) to the folder given.
 // Run: node test/smoke/craftpreserve.mjs [outDir]
 // (needs `ln -s /opt/node-tools/node_modules node_modules` when node_modules is missing)
@@ -467,7 +467,7 @@ async function wholePixels(page) {
   await until(page, () => !window.kqPreserve().animals.find((a) => a.id === 'oak-fox').place, null, 'the fox goes back to its spot');
   // a tap on the colored den (its crown, clear of the fox): the fox runs to its doorway and peeks out, then comes back
   await page.mouse.click(...await onScreen(page, HOLLOW.homes[0].x, HOLLOW.homes[0].y - 62));
-  await until(page, () => { const f = window.kqPreserve().animals.find((a) => a.id === 'oak-fox'); return f.home.visit === 'there' && f.inHome === 'oak-den' && f.place.join() === f.home.at.join(); }, null, 'the fox peeks out of its doorway');
+  await until(page, () => { const f = window.kqPreserve().animals.find((a) => a.id === 'oak-fox'); return f.home.visit === 'there' && f.inHome === 'oak-den' && f.inDoor && f.place.join() === f.home.at.join(); }, null, 'the fox peeks out of its doorway');
   await until(page, () => { const f = window.kqPreserve().animals.find((a) => a.id === 'oak-fox'); return !f.home.visit && !f.place && !f.inHome; }, null, 'the fox comes back');
   await ctx.close();
 }
@@ -512,9 +512,10 @@ async function wholePixels(page) {
   // the den is alive: the fox sleeps in its doorway, drawn inside the den's picture
   const fox = s.animals.find((a) => a.id === 'oak-fox');
   assert.equal(fox.home.color, true, 'it has moved in');
-  assert.equal(fox.inHome, 'oak-den');
-  assert.deepEqual(fox.place, fox.home.at, 'in the doorway');
-  assert.ok(Math.abs(fox.home.at[0] - HOLLOW.homes[0].x) < 30 && fox.home.at[1] < HOLLOW.homes[0].y, 'the den\'s doorway');
+  assert.equal(fox.inHome, 'oak-den'); assert.equal(fox.inDoor, true, 'only what shows through the burrow is drawn');
+  assert.deepEqual(fox.place, fox.home.bedAt, 'in the doorway');
+  assert.ok(Math.abs(fox.home.door[0] - HOLLOW.homes[0].x) < 30 && fox.home.door[1] < HOLLOW.homes[0].y, 'the den\'s doorway');
+  assert.ok(fox.box && Math.abs(fox.box[0] + fox.box[2] / 2 - fox.home.door[0]) < 16 && fox.box[1] + fox.box[3] <= fox.home.door[1] + 12, 'what shows of it is in the doorway');
   await page.clock.runFor(1500);
   await shot(page, 'preserve-night-tablet');
   await shot(page, 'den-doorway-night-tablet');
@@ -540,7 +541,7 @@ async function wholePixels(page) {
   assert.equal(fox.inHome, null);
   assert.deepEqual(fox.place, fox.home.at, 'beside the ghost');
   assert.ok(fox.home.at[0] > HOLLOW.homes[0].x && fox.home.at[0] < HOLLOW.homes[0].x + 90, 'just right of the den\'s plot');
-  assert.equal(fox.bubble, true, 'the den in a thought bubble');
+  assert.equal(fox.bubble, false, 'no thought bubble at bedtime');
   await page.clock.runFor(1200);
   await shot(page, 'ghost-camp-night-tablet');
   await ctx.close();

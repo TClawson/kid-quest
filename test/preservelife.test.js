@@ -621,3 +621,15 @@ test('store: wishes, hearts, gifts, decorations, finds and friendship reach the 
   assert.deepEqual(server.craft, k3.craft);
   assert.ok(!('gift' in server.craft));
 });
+
+test('trick buttons\' words: each act its word, a page\'s own where the usual one is odd (a heron pecks)', async () => {
+  const { trickWord, tricksOf, TRICK_WORDS } = await import('../js/preservelife.js');
+  const { PAGES } = await import('../js/craftpages.js');
+  assert.deepEqual(tricksOf('oak-heron', 'walk').map((a) => trickWord('oak-heron', a)), ['Preen', 'Peck', 'Shake']);
+  assert.equal(trickWord('oak-fox', 'sniff'), 'Sniff'); assert.equal(trickWord('oak-frog', 'flycatch'), 'Catch a fly'); assert.equal(trickWord('oak-fox', 'wiggle'), 'wiggle');
+  for (const t of PAGES.filter((p) => p.kind === 'animal' && p.zone === 'oak')) {
+    const words = tricksOf(t.id, t.moves).map((a) => trickWord(t.id, a));
+    assert.equal(new Set(words).size, 3, `${t.id}: three different words`);
+    for (const a of tricksOf(t.id, t.moves)) assert.ok(TRICK_WORDS[a], `${t.id}: ${a} has a word`);
+  }
+});

@@ -268,3 +268,36 @@ test('a butterfly folds and opens its wings every second or three, all its wing 
     assert.ok(lifts >= 5, `${t.id} lifted its wing ${lifts} times in four minutes`);
   }
 });
+
+test('a big animal on four legs lies down to sleep, belly on the ground, and gets up again; the others sleep as they always did', () => {
+  const page = (id) => PAGES.find((t) => t.id === id);
+  const sleepy = (L, n = 40) => { const b = new LiveBrain(L, 3); let o = b.update(0, { travels: false, asleep: true }); for (let i = 0; i < n; i += 1) o = b.update(1 / RATE, { travels: false, asleep: true }); return { b, o }; };
+  const rows = (f) => { let top = f.h; let low = -1; for (let j = 0; j < f.w * f.h; j += 1) if (f.data[4 * j + 3]) { const y = (j - (j % f.w)) / f.w; top = Math.min(top, y); low = Math.max(low, y); } return [top, low]; };
+  for (const id of ['oak-bear', 'oak-deer']) {
+    const t = page(id); const L = makeLive(flatLook(t), t, hollowLong(t)); assert.ok(L.geom.big && !L.geom.biped && L.geom.belly > 10, `${id}: big, on four legs, its belly off the ground`);
+    const [top, low] = rows(drawLive(L)); const { b, o } = sleepy(L); const [top2, low2] = rows(drawLive(L, o.pose));
+    assert.equal(o.act, 'sleep'); assert.equal(low2, low, `${id}: still on the ground`);
+    assert.ok(top2 - top >= 0.2 * (low - top), `${id} lies down (its top ${top} to ${top2} of ${low - top})`);
+    assert.equal(islands(drawLive(L, o.pose)), 1, `${id} lying down in one piece`);
+    let out = o; const tops = []; for (let i = 0; i < 30; i += 1) { out = b.update(1 / RATE, { travels: false, asleep: false }); tops.push(rows(drawLive(L, out.pose))[0]); }
+    assert.ok(tops[0] > top + 2 && tops.at(-1) <= top + 1, `${id} gets up over a few ticks (${tops.join(' ')})`);
+  }
+  for (const id of ['oak-fox', 'oak-raccoon', 'oak-frog', 'oak-heron', 'oak-owl']) {
+    const t = page(id); const L = makeLive(flatLook(t), t, hollowLong(t)); const { pose } = sleepy(L).o;
+    assert.ok(pose.body.dy <= 4, `${id} sinks no more than it always did (${pose.body.dy})`);
+    assert.ok(Object.values(pose.legs).every((l) => !l.rot), `${id} keeps its legs as they stand`);
+    const [, low] = rows(drawLive(L)); assert.equal(rows(drawLive(L, pose))[1], low, `${id} on the ground`);
+  }
+});
+
+test('a "copy me" button\'s picture: the act at its key tick, so a heron\'s preen, peck and shake look different', async () => {
+  const { actPose } = await import('../js/craftlive.js');
+  const { tricksOf } = await import('../js/preservelife.js');
+  const t = PAGES.find((p) => p.id === 'oak-heron'); const L = makeLive(flatLook(t), t, hollowLong(t));
+  const frames = tricksOf(t.id, t.moves).map((act) => drawLive(L, actPose(L, act)).data);
+  const rest = drawLive(L).data; const differ = (a, b) => { let n = 0; for (let j = 3; j < a.length; j += 4) if (a[j] !== b[j]) n += 1; return n; };
+  const body = differ(rest, new Uint8ClampedArray(rest.length));
+  for (const f of frames) assert.ok(differ(f, rest) > 0.05 * body, 'each act shows in its picture');
+  for (let i = 0; i < 3; i += 1) for (let j = i + 1; j < 3; j += 1) assert.ok(differ(frames[i], frames[j]) > 0.08 * body, `pictures ${i} and ${j} look different (${differ(frames[i], frames[j])} of ${body})`);
+  assert.deepEqual(Array.from(drawLive(L, actPose(L, 'preen')).data), Array.from(drawLive(L, actPose(L, 'preen')).data), 'the same picture every time');
+});
