@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   WISHES_PER_DAY, WISH_KINDS, HEARTS_FOR_GIFT, wishesToday, startWishes, openWish, grantWish, friendship,
-  DECOR, DECOR_COLORS, SPOTS, freeSpots, giftFor, openGift, PAT_ROLES, patSpot, TRICKS, trickLength, trickSequence,
+  DECOR, DECOR_COLORS, SPOTS, freeSpots, giftFor, openGift, PAT_ROLES, patSpot, TRICKS, PAGE_TRICKS, tricksOf, trickLength, trickSequence,
   HIDES, hidesFor, hideRound, FINDS, FIND_SPOTS, findToday, takeFind, VISIT_CHANCE, MAX_VISIT_CHANCE, visitorToday, meetVisitor,
   movedIn, rewardsOpen,
 } from '../js/preservelife.js';
@@ -15,7 +15,8 @@ import { PAGES } from '../js/craftpages.js';
 import { FIND_IDS, DECOR_IDS, VARIANTS } from '../js/preservedecor.js';
 import { HOLLOW } from '../js/preserveart.js';
 import { HOME_LONG, preserveOpen } from '../js/craftrules.js';
-import { ACTS, actsFor } from '../js/craftlive.js';
+import { ACTS, actsFor, makeLive } from '../js/craftlive.js';
+import { partMasks } from '../js/craftpage.js';
 import { rackPages } from '../js/craftrack.js';
 import { emptyState, defaultTasks, addDays } from '../js/logic.js';
 import { splitState, migrate, planWrites, diffDocs, DELETE } from '../js/store.js';
@@ -330,8 +331,10 @@ test('patSpot: seeded, only among the spots a page has, with the part roles that
   const blob = page('made-up-blob', { parts: [{ id: 'body', role: 'body' }] });
   assert.ok(days(20).every((d) => patSpot('kid_ben', blob.id, d, blob).spot === 'back'));
   const bird = page('made-up-bird', { parts: [{ id: 'b', role: 'body' }, { id: 'h', role: 'head' }, { id: 'w', role: 'wing' }] });
-  const ears = days(40).map((d) => patSpot('kid_ben', bird.id, d, bird)).find((s) => s.spot === 'ears');
-  assert.deepEqual(ears, { spot: 'ears', roles: ['head'], parts: ['h'] });
+  assert.ok(days(40).every((d) => patSpot('kid_ben', bird.id, d, bird).spot === 'back'), 'a head with no ear is no ears spot');
+  const hare = page('made-up-hare', { parts: [{ id: 'b', role: 'body' }, { id: 'h', role: 'head' }, { id: 'e', role: 'ear' }] });
+  const ears = days(40).map((d) => patSpot('kid_ben', hare.id, d, hare)).find((s) => s.spot === 'ears');
+  assert.deepEqual(ears, { spot: 'ears', roles: ['head', 'ear'], parts: ['h', 'e'] }, 'with an ear, its head counts too');
   assert.equal(patSpot('kid_ben', 'made-up-none', DAY, page('made-up-none')), null);
 });
 
@@ -351,6 +354,33 @@ test('tricks: 2 acts, 3 at friendship 5, 4 at 10; acts of the animal\'s kind, ne
   assert.deepEqual(trickSequence('kid_ava', 'oak-fox', DAY, 'walk', 4).slice(0, 2), trickSequence('kid_ava', 'oak-fox', DAY, 'walk', 2), 'a longer trick starts the same');
   assert.ok(trickSequence('kid_ava', 'x', DAY, 'swim', 3).every((a) => TRICKS.walk.includes(a)), 'an unknown way of moving uses the walker\'s acts');
   assert.ok(days(30).some((d) => trickSequence('kid_ava', 'oak-fox', d, 'walk', 4).join() !== trickSequence('kid_ben', 'oak-fox', d, 'walk', 4).join()));
+});
+
+test('tricks of the real pages: each its own three where its kind\'s do not fit (a rabbit thumps, a squirrel nibbles, a heron preens), every act one its body does', () => {
+  assert.deepEqual(PAGE_TRICKS, { 'oak-cottontail': ['leap', 'thump', 'earflick'], 'oak-squirrel': ['leap', 'flick', 'nibble'], 'oak-heron': ['preen', 'sniff', 'shake'] });
+  for (const t of PAGES.filter((p) => p.kind === 'animal')) {
+    const acts = tricksOf(t.id, t.moves); const m = partMasks(t);
+    const look = { w: m.w, h: m.h, pal: ['#e07b28', '#3f9a4c', '#3568c9', '#8a56b8'], px: Uint8Array.from(m.owner, (o) => (o ? ((o - 1) % 4) + 1 : 0)), ink: m.ink };
+    const fits = actsFor(t.moves, makeLive(look, t, 56).geom);
+    assert.equal(acts.length, 3, t.id);
+    for (const a of acts) assert.ok(fits.includes(a), `${t.id}: ${a} fits its body (${fits})`);
+    assert.deepEqual(acts, PAGE_TRICKS[t.id] || TRICKS[t.moves]);
+    const seq = trickSequence('kid_ava', t.id, DAY, t.moves, 4);
+    assert.ok(seq.every((a) => acts.includes(a)), `${t.id}: ${seq}`);
+  }
+  assert.ok(days(20).flatMap((d) => trickSequence('kid_ava', 'oak-heron', d, 'walk', 4)).every((a) => !['pounce', 'sit'].includes(a)), 'a heron never pounces or sits');
+});
+
+test('pat spots of the real pages: only where the animal has one (no ears on a heron, robin, owl or frog; no tail on a heron or frog)', () => {
+  const spots = (id) => { const t = PAGES.find((p) => p.id === id); return [...new Set(days(60).map((d) => patSpot('kid_ava', id, d, t).spot))].sort(); };
+  assert.deepEqual(spots('oak-heron'), ['back']);
+  assert.deepEqual(spots('oak-robin'), ['back', 'tail']);
+  assert.deepEqual(spots('oak-owl'), ['back', 'tail']);
+  assert.deepEqual(spots('oak-frog'), ['back']);
+  for (const id of ['oak-fox', 'oak-bear', 'oak-cottontail', 'oak-squirrel']) assert.deepEqual(spots(id), ['back', 'ears', 'tail'], id);
+  for (const t of PAGES.filter((p) => p.kind === 'animal')) {
+    for (const d of days(20)) { const s = patSpot('kid_ava', t.id, d, t); assert.ok(t.parts.some((p) => p.role === PAT_ROLES[s.spot][0]), `${t.id}: ${s.spot}`); }
+  }
 });
 
 test('hide and seek: three different hiding spots in a seeded order', () => {

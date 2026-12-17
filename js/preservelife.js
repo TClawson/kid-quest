@@ -255,12 +255,13 @@ export const PAT_ROLES = { ears: ['ear', 'head'], back: ['body'], tail: ['tail']
 
 /**
  * Today's favorite pat spot of an animal: { spot: 'ears'|'back'|'tail', roles: the page's part
- * roles that count for it, parts: those parts' ids }, seeded among the spots the page has, or
- * null when it has none.
+ * roles that count for it, parts: those parts' ids }, seeded among the spots the page has (one
+ * with a part of the spot's first role: ears only on a page with an ear, its head counting too),
+ * or null when it has none.
  */
 export function patSpot(kidId, pageId, day, page) {
   const parts = page?.parts || [];
-  const has = Object.keys(PAT_ROLES).filter((s) => parts.some((p) => PAT_ROLES[s].includes(p.role)));
+  const has = Object.keys(PAT_ROLES).filter((s) => parts.some((p) => p.role === PAT_ROLES[s][0]));
   if (!has.length) return null;
   const spot = pick(has, rand(kidId, 'pat', pageId, day));
   const mine = parts.filter((p) => PAT_ROLES[spot].includes(p.role));
@@ -269,13 +270,17 @@ export function patSpot(kidId, pageId, day, page) {
 
 /** The acts a "copy me" trick uses, by how the animal moves (each is in craftlive.js ACTS for that kind). */
 export const TRICKS = { walk: ['pounce', 'sit', 'shake'], hop: ['leap', 'croak', 'flycatch'], perch: ['flap', 'swivel', 'wink'] };
+/** A page's own "copy me" acts where its kind's do not fit its body (a rabbit does not croak, a heron does not pounce). */
+export const PAGE_TRICKS = { 'oak-cottontail': ['leap', 'thump', 'earflick'], 'oak-squirrel': ['leap', 'flick', 'nibble'], 'oak-heron': ['preen', 'sniff', 'shake'] };
+/** The three acts of a page's tricks: its own (PAGE_TRICKS), else its kind's (TRICKS). */
+export const tricksOf = (pageId, moves) => PAGE_TRICKS[pageId] || TRICKS[moves] || TRICKS.walk;
 
 /** How long a trick is: 2 acts, 3 at friendship 5 or more, 4 at 10 or more. */
 export const trickLength = (friendship = 0) => (friendship >= 10 ? 4 : friendship >= 5 ? 3 : 2);
 
-/** Today's trick for an animal: n acts of its kind (TRICKS), never one twice in a row; a longer one starts the same. */
+/** Today's trick for an animal: n of its acts (tricksOf), never one twice in a row; a longer one starts the same. */
 export function trickSequence(kidId, pageId, day, moves, n) {
-  const acts = TRICKS[moves] || TRICKS.walk;
+  const acts = tricksOf(pageId, moves);
   const r = rand(kidId, 'trick', pageId, day);
   const out = [];
   while (out.length < n) out.push(pick(acts.filter((a) => a !== out[out.length - 1]), r));

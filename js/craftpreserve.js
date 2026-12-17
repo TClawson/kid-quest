@@ -77,7 +77,7 @@ import { stripOf, hintOf, tileLine, tilePicture, opaqueBox } from './preservestr
 import { rackPages } from './craftrack.js';
 import { visitorOf, butterflyAt, paintButterfly, paintFireflies, AWAY } from './preservevisitor.js';
 import { visit, endVisit, startVisit, hostOf, visitRow, visitLine } from './preservevisit.js';
-import { startWishes, openWish, grantWish, patSpot, findToday, takeFind, FINDS, DECOR, SPOTS, decorById, freeSpots, openGift, rewardsOpen, HEARTS_FOR_GIFT, hideRound, trickSequence, trickLength, TRICKS, friendship, visitorToday, meetVisitor } from './preservelife.js';
+import { startWishes, openWish, grantWish, patSpot, findToday, takeFind, FINDS, DECOR, SPOTS, decorById, freeSpots, openGift, rewardsOpen, HEARTS_FOR_GIFT, hideRound, trickSequence, trickLength, tricksOf, friendship, visitorToday, meetVisitor } from './preservelife.js';
 import { paintDecor, decorBox, paintDecorSilhouette, VARIANTS, paintFind, paintFindSilhouette, findSize, paintWish, paintWishIcon, paintHearts, paintHeart, paintHeartPop, HEART, paintGift, paintHomeBubble, paintNumber } from './preservedecor.js';
 import { partLook, partAt, rubStart, rubMove, STROKES, GRAVITY, arcAt, aimAt, flickSpeed, NEAR, CATCH, within, bonks, bounceOff, shrinkSprite, hidePlace, hideOut, hideFrame, PEEK_MORE, copyTap } from './preserveplay.js';
 import { doorFrame, doorPlace, homeOutline, paperLook } from './preservehome.js';
@@ -832,7 +832,7 @@ function hideFound() {
 
 // ---------- "copy me" ----------
 
-const TRICK_WORDS = { pounce: 'Pounce', sit: 'Sit', shake: 'Shake', leap: 'Leap', croak: 'Croak', flycatch: 'Catch a fly', flap: 'Flap', swivel: 'Swivel', wink: 'Wink' };
+const TRICK_WORDS = { pounce: 'Pounce', sit: 'Sit', shake: 'Shake', leap: 'Leap', croak: 'Croak', flycatch: 'Catch a fly', flap: 'Flap', swivel: 'Swivel', wink: 'Wink', thump: 'Thump', earflick: 'Ear flick', flick: 'Tail flick', nibble: 'Nibble', preen: 'Preen', sniff: 'Sniff' };
 
 /** The trick wish begins: the animal shows its sequence, one act after another, a number over each. */
 function trickStart() {
@@ -891,7 +891,7 @@ function fillTrick() {
   if (slot.dataset.for !== `trick|${T.a.id}`) {
     slot.dataset.for = `trick|${T.a.id}`;
     const row = document.createElement('div'); row.className = 'pv-tricks'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Copy the trick');
-    for (const act of TRICKS[T.a.moves] || TRICKS.walk) {
+    for (const act of tricksOf(T.a.id, T.a.moves)) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-trick'; b.dataset.trick = act;
       let f = null; try { f = actPicture(T.a, act); } catch { f = null; }
       if (f) b.append(pixelCanvas(f.data, f.w, f.h, 56, 3));
@@ -947,6 +947,8 @@ function tapWild() {
 const life = { own: false, day: '', open: false, shown: 0, fly: null, pop: null, decor: [], find: null, sparkle: null, wish: null, spot: null, rub: rubStart(), rubbing: false, bubble: null, toss: null, tries: 0, drag: null, gift: null, placing: null, wait: 0, checked: 0 };
 const ROW = [4, 4];   // the heart row's top left corner
 const JUMP = { walk: 'pounce', hop: 'leap', perch: 'flap' };
+/** How an animal goes for a snack: its kind's jump (JUMP) when its body has it, else a trot (a heron does not pounce). */
+const jumpOf = (a) => (actsFor(a.moves, a.live.geom).includes(JUMP[a.moves]) ? JUMP[a.moves] : 'trot');
 const CHORES = 'Finish today\'s chores first.';
 const say = (line, ms = 4000) => { S.said = line; S.saidUntil = performance.now() + ms; showHint(new Date()); };
 const nameOf = (id) => pageFor(id).name.split(' ').pop().toLowerCase();
@@ -1226,13 +1228,13 @@ function tossStep(now) {
     return;
   }
   const t = (now - T.at) / 1000; const p = arcAt(T.th, t); T.p = p;
-  if (!T.near && within(p, m, NEAR)) { T.near = true; if (!T.bonk) a.want = JUMP[a.moves] || 'pounce'; }
+  if (!T.near && within(p, m, NEAR)) { T.near = true; if (!T.bonk) a.want = jumpOf(a); }
   if (T.bonk && within(p, m, CATCH)) {   // off its nose and down
     T.th = bounceOff(p, T.th.vx); T.at = now; T.bonk = false; T.bonked = true;
     a.want = 'shake'; say('Bonk! Right off its nose. Try again!', 2500);
     return;
   }
-  if (T.near && !T.bonk && !T.bonked && (within(p, m, CATCH + 4) || a.out?.act === JUMP[a.moves])) { T.home = { from: p, at: now }; return; }
+  if (T.near && !T.bonk && !T.bonked && (within(p, m, CATCH + 4) || a.out?.act === jumpOf(a))) { T.home = { from: p, at: now }; return; }
   const falling = T.th.vy + GRAVITY * t > 0; const floor = clamp((a.floor ?? a.y) + 3, HOLLOW.ground[0], HOLLOW.H - 3);
   if (falling && p[1] >= floor && p[0] > -4 && p[0] < HOLLOW.W + 4) { T.land = now; T.p = [p[0], floor]; return; }
   if (t > 4 || p[0] < -16 || p[0] > HOLLOW.W + 16) done();
