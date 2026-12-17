@@ -1,7 +1,7 @@
 // The Craft House's page rack (js/craftrack.js): which pages are on a kid's rack, the weekly paper,
 // printing, asking a grown-up and the parent's answer, the family's paper setting
 // (js/craftrules.js pagesPerWeek), and how an answered ask syncs (js/store.js).
-// The finding rules use made-up pages: every real page is a starter today.
+// The finding rules use made-up pages; one test walks the real ones.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rackPages, findPages, timesPrinted, paperUsed, paperLeft, kidPrint, countSheet, askKey, askPage, openAsks, pageAsk, settleAsk, dropAsk, asksToPrint, asksCardHtml, paperLine, askedLine, sheetFor, MAX_ASKS, SET_NAME } from '../js/craftrack.js';
@@ -32,12 +32,21 @@ test('starters are always on the rack, in page-number order', () => {
   assert.deepEqual(ids(rackPages(null, SET)), ['made-up-early', 'made-up-starter'], 'even with no kid at all');
 });
 
-test('every real page today is a starter, and its find field has a shape the rack knows', () => {
-  assert.deepEqual(ids(rackPages(kidWith())), ids([...PAGES].sort((a, b) => a.n - b.n)).filter((id) => !PAGES.find((p) => p.id === id).find));
+test('the real pages: the den, fox, owl and frog are starters; each other animal comes with its critter in the album, its home with its animals', () => {
+  const real = [...PAGES].sort((a, b) => a.n - b.n);
+  assert.deepEqual(ids(rackPages(kidWith())), ['oak-den', 'oak-fox', 'oak-tree', 'oak-owl', 'oak-pond', 'oak-frog'], 'a new kid: the starters and the homes of their animals');
   for (const p of PAGES) {
     const f = p.find;
     assert.ok(f === undefined || (f === 'animals' && p.kind === 'home') || (typeof f === 'object' && typeof f.album === 'string' && f.album), `${p.id}: find is none, { album } or 'animals' on a home`);
   }
+  for (const p of real.filter((q) => q.kind === 'animal' && q.find)) {
+    const kid = kidWith({ critterAlbum: { [p.find.album]: { q: 'ok', slots: [] } } });
+    const on = ids(rackPages(kid));
+    assert.ok(on.includes(p.id) && on.includes(p.home), `${p.id}: on the rack with its home once ${p.find.album} is in the album`);
+    assert.equal(on.length, new Set(['oak-den', 'oak-fox', 'oak-tree', 'oak-owl', 'oak-pond', 'oak-frog', p.id, p.home]).size, `${p.id}: nothing else comes with it`);
+  }
+  const all = kidWith({ critterAlbum: Object.fromEntries(real.filter((q) => q.find?.album).map((q) => [q.find.album, { q: 'good' }])) });
+  assert.deepEqual(ids(rackPages(all)), ids(real), 'every critter in the album: all sixteen');
 });
 
 test('an animal joins the rack once its critter is in the album, any photo quality; then its home does', () => {

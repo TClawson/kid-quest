@@ -230,7 +230,8 @@ function strays(subs, pts) {
  * most a fifth of it. Eyes are inside the head, and the words fit. No part is asked for by
  * name: a page needs no legs, tail or ears. A home has a door, [x, y, width]: the middle of
  * its doorway's floor inside the art area and a doorway at least 30 mm wide; each of its
- * parts has role 'back' or 'front'.
+ * parts has role 'back' or 'front'. A home may have a perch, [x, y]: a point inside the art area
+ * on the top edge of one of its parts (1 mm under it is inside the part), where a bird stands.
  */
 export function checkTemplate(t) {
   const bad = []; const say = (s) => bad.push(s);
@@ -248,6 +249,12 @@ export function checkTemplate(t) {
     const d = t.door; const ok = Array.isArray(d) && d.length === 3 && d.every(Number.isFinite);
     if (!ok || d[0] < ART.x || d[0] > x1 || d[1] < ART.y || d[1] > y1) say("door: a home needs [x, y, width], the middle of its doorway's floor inside the art area");
     else if (d[2] < RULE.door) say(`door: the doorway is ${d[2]} mm wide, an animal needs ${RULE.door} or more`);
+  }
+  if (t.perch !== undefined) {
+    const q = t.perch; const ok = home && Array.isArray(q) && q.length === 2 && q.every(Number.isFinite);
+    const on = ok && t.parts.some((p) => { try { return pointInPoly(flattenPath(p.d)[0].pts, q[0], q[1] + 1); } catch { return false; } });
+    if (!ok || q[0] < ART.x || q[0] > x1 || q[1] < ART.y || q[1] > y1) say('perch: a home may have [x, y], a point inside the art area where a bird stands');
+    else if (!on) say('perch: a bird there stands on nothing: put it on the top edge of a part');
   }
   const inArt = (subs) => subs.every(({ pts }) => pts.every((v, i) => (i & 1 ? v >= ART.y - eps && v <= y1 + eps : v >= ART.x - eps && v <= x1 + eps)));
   // the art area as pixels: which part is on top where, to see what stays in view
@@ -323,13 +330,13 @@ export function spriteFrame(t, long = SPRITE) {
 const MASKS = new WeakMap();
 /**
  * The template cut at sprite size, which is how a stored picture is taken apart again:
- * { x, y, s, w, h, owner, ink, parts, eyes, lids, feet, door }. owner[i] is 1 + the index of the
+ * { x, y, s, w, h, owner, ink, parts, eyes, lids, feet, door, perch }. owner[i] is 1 + the index of the
  * top part at pixel i (0 outside the picture), ink marks the outline that shows while nothing
  * moves. Each of parts (in template order) has { id, role, z, fill, show, ink, pivot }: fill
  * is every pixel of the part's whole shape, also where a part in front hides it; show only
  * where it is the top part; ink is its whole edge plus the lines and fills that sit on it,
  * hidden or not; pivot is in sprite pixels (null without one). eyes and feet are in sprite
- * pixels too, and so is a home's door [x, y, width]; lids[i] lists the pixels of the solid
+ * pixels too, and so are a home's door [x, y, width] and perch [x, y]; lids[i] lists the pixels of the solid
  * shape eye i is drawn with (those round the eye when it has none), for shutting it.
  * long: the sprite's long side (spriteFrame), for the same page cut smaller.
  */
@@ -376,7 +383,8 @@ export function partMasks(t, long = SPRITE) {
     for (let v = y - 1; v <= y + 1; v += 1) for (let u = x - 1; u <= x + 1; u += 1) if (u >= 0 && v >= 0 && u < w && v < h) lids[a].push(v * w + u);
   });
   const door = Array.isArray(t.door) ? [(t.door[0] - f.x) * f.s, (t.door[1] - f.y) * f.s, t.door[2] * f.s] : null;
-  const out = { ...f, owner, ink, parts, eyes, lids: lids.map((l) => Int32Array.from(l)), feet: t.feet === undefined ? null : (t.feet - f.y) * f.s, door };
+  const perch = Array.isArray(t.perch) ? px(t.perch) : null;
+  const out = { ...f, owner, ink, parts, eyes, lids: lids.map((l) => Int32Array.from(l)), feet: t.feet === undefined ? null : (t.feet - f.y) * f.s, door, perch };
   sizes.set(long, out);
   return out;
 }

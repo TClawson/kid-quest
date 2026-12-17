@@ -387,7 +387,7 @@ export function puppetFrames(look, t, o = {}) {
 }
 
 /**
- * A home's picture in two layers, for an animal to stand between: { w, h, back, front, door }.
+ * A home's picture in two layers, for an animal to stand between: { w, h, back, front, door, perch }.
  * back holds the parts with role 'back' (and any other), front those with role 'front' (null
  * when the page has none); each is a frame { w, h, data } the size of the home's stand, and
  * front drawn over back gives the stand itself. door: [x, y, width] in frame pixels, the
@@ -398,5 +398,5 @@ export function homeFrames(look, t, long = SPRITE) {
   const pup = makePuppet(long === SPRITE ? look : shrinkLook(look, t, long), t, long); const m = partMasks(t, long);
   const layer = (keep) => { const pieces = pup.pieces.filter(keep); return pieces.length ? drawFrame({ ...pup, pieces, eyes: [], rest: null }, STAND) : null; };
   const isFront = (p) => p.role === 'front';
-  return { w: pup.w, h: pup.h, back: layer((p) => !isFront(p)), front: layer(isFront), door: m.door ? [m.door[0] + PAD, m.door[1] + PAD, m.door[2]] : null };
+  return { w: pup.w, h: pup.h, back: layer((p) => !isFront(p)), front: layer(isFront), door: m.door ? [m.door[0] + PAD, m.door[1] + PAD, m.door[2]] : null, perch: m.perch ? [m.perch[0] + PAD, m.perch[1] + PAD] : null };
 }

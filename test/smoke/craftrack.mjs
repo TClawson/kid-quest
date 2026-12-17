@@ -1,5 +1,6 @@
 // The Craft House's page rack (js/craftrack.js) in the real app. A kid walks into the Craft House
-// and to the rack, which opens with every page on it marked "New" (each found today) under the
+// and to the rack, which opens with every page on it marked "New" (each found today: the starters,
+// and the rest because each of their critters is in her album) under the
 // week's paper line; she opens the fox: the sheet, its fact, Print and "Ask a grown-up". Print
 // opens the in-app print view (no new window or tab) with her name on the sheet, one upright
 // Letter page; its Print calls the tablet's print screen (stubbed here and counted) and the count
@@ -37,7 +38,9 @@ function family() {
   s.settings.sound = false;
   s.settings.questView = 'village';
   s.settings.craftPagesPerWeek = PER_WEEK;
-  s.kids.push({ id: 'kid_ava', name: 'Ava', color: '#ff6b6b', tasks: defaultTasks(), startDate: day, seenUnlocks: [], seenMoves: [], owned: [], spent: 0, buddy: { species: 'fox', outfit: { background: 'bg-meadow' } } });
+  // every critter of the album pages photographed: the whole set is on her rack
+  const album = Object.fromEntries(PAGES.filter((p) => p.find?.album).map((p) => [p.find.album, { q: 'good', slots: [] }]));
+  s.kids.push({ id: 'kid_ava', name: 'Ava', color: '#ff6b6b', tasks: defaultTasks(), startDate: day, seenUnlocks: [], seenMoves: [], owned: [], spent: 0, buddy: { species: 'fox', outfit: { background: 'bg-meadow' } }, critterAlbum: album });
   return s;
 }
 
@@ -112,7 +115,7 @@ await page.reload();
 
 // ---- the rack: every page on it, each new, found today ----
 await toRack(page);
-assert.equal(await page.locator('.rack-card').count(), PAGES.length, 'every page there is (all are starters today)');
+assert.equal(await page.locator('.rack-card').count(), PAGES.length, 'every page there is (each critter of the album pages is in her album)');
 assert.equal(await page.locator('.rack-card .rack-new').count(), PAGES.length, 'each carries "New"');
 assert.equal(await text(page, '.page-rack > .rack-paper'), `You can print ${PER_WEEK} more pages this week.`);
 assert.match(await text(page, `.rack-card[data-id="${FOX.id}"] .guide-go`), new RegExp(`${FOX.name}.*Animal`));

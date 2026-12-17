@@ -4,10 +4,10 @@
 // opens, one canvas drawn at whole device pixels and not blank, her fox in it and moving (two
 // frames differ in the fox's box). A tap on the fox opens its portrait card with the page's fact,
 // its name sign, the snack and "Alive since today"; ✕ closes it, and so does a tap outside it.
-// Under the panel the strip shows "4 of 4 alive in Oak Hollow"; a tap on the fox's tile opens its
+// Under the panel the strip shows "4 of 16 alive in Oak Hollow"; a tap on the fox's tile opens its
 // card too, and a tap on a sign post with no home shows a bubble over it. Back returns to the
 // Craft House. Ben has nothing alive: his preserve shows the den's ghost, the line under it and
-// "0 of 4"; a tap on the owl's tile says to color the owl page. At bedtime (5:30 AM in Denver,
+// "0 of 16"; a tap on the owl's tile says to color the owl page. At bedtime (5:30 AM in Denver,
 // the night panel) the fox sleeps, and a tap on it stirs it and still opens its card. On a phone
 // the stage scrolls sideways, starting with the fox in view and a fade at an edge, and the fox's
 // card still opens. Ben's preserve has a button to visit Ava: before his chores a tap says to
@@ -186,7 +186,7 @@ async function wholePixels(page) {
   for (let i = 0; i < 12 && !moved; i += 1) { await page.clock.runFor(250); moved = (await pixels(page, wide)) !== before; }
   assert.ok(moved, 'the fox moves');
   await page.clock.runFor(400);
-  assert.equal(await text(page, '.pv-count'), '4 of 4 alive in Oak Hollow');
+  assert.equal(await text(page, '.pv-count'), '4 of 16 alive in Oak Hollow');
   assert.equal(await page.locator('.pv-tile.on canvas').count(), 4, 'a living picture on each tile');
   assert.equal(await text(page, '.pv-hint'), 'Come back after dark: someone stays awake.');
   // a tap on a sign post with no home yet: a bubble over it for about 2 seconds
@@ -248,7 +248,7 @@ async function wholePixels(page) {
     return n;
   }, [HOLLOW.homes[0].x, HOLLOW.homes[0].y]);
   assert.ok(ghost > 40, `the den's ghost (${ghost} light pixels)`);
-  assert.equal(await text(page, '.pv-count'), '0 of 4 alive in Oak Hollow');
+  assert.equal(await text(page, '.pv-count'), '0 of 16 alive in Oak Hollow');
   assert.equal(await text(page, '.pv-hint'), 'Color the den page and it will stand here.');
   await tap(page, '.pv-tile[data-pv-tile="oak-owl"]');
   assert.equal(await text(page, '.pv-hint'), 'Color the owl page, then bring it to life at the camera.');
@@ -272,7 +272,7 @@ async function wholePixels(page) {
   assert.equal(await text(page, '[data-action="preserve-home"]'), 'Back to mine');
   assert.equal(await page.locator('.pv-tile').count(), 0, 'no tiles on a visit');
   assert.equal(await page.locator('.pv-visit').count(), 0, 'no visit row on a visit');
-  assert.equal(await text(page, '.pv-count'), '4 of 4 alive in Oak Hollow');
+  assert.equal(await text(page, '.pv-count'), '4 of 16 alive in Oak Hollow');
   assert.equal(await text(page, '.pv-hint'), 'Tap an animal to see its card.', 'the gate\'s line is gone: on a visit only how to look');
   await page.clock.runFor(1000);   // they have faded in
   await shot(page, 'visit-tablet');
@@ -288,7 +288,7 @@ async function wholePixels(page) {
   await tap(page, '[data-action="preserve-home"]');
   await until(page, () => window.kqPreserve().visit === null && Boolean(document.querySelector('.pv-tiles')), null, 'back in his own');
   assert.equal(await text(page, '.screen.preserve .kid-title small'), 'Ben\'s nature preserve');
-  assert.equal(await text(page, '.pv-count'), '0 of 4 alive in Oak Hollow');
+  assert.equal(await text(page, '.pv-count'), '0 of 16 alive in Oak Hollow');
   await ctx.close();
 }
 
@@ -481,7 +481,7 @@ async function wholePixels(page) {
   await page.click('[data-action="edit-kid"][data-id="kid_ava"]');
   await page.waitForSelector('.living-pictures .lp-row');
   await until(page, () => document.querySelectorAll('.living-pictures .lp-pic canvas').length === 4, null, 'a still frame on each row');
-  assert.deepEqual(await page.locator('.living-pictures .lp-row b').allTextContents(), [...PAGES].sort((a, b) => a.n - b.n).map((p) => p.name), 'each page alive, in page order');
+  assert.deepEqual(await page.locator('.living-pictures .lp-row b').allTextContents(), [...PAGES].filter((p) => COLORS[p.id]).sort((a, b) => a.n - b.n).map((p) => p.name), 'each page alive, in page order');
   assert.equal(await text(page, '.lp-row[data-lp="oak-fox"] small'), 'Alive since today');
   await page.locator('.living-pictures').scrollIntoViewIfNeeded();
   await shot(page, 'parent-pictures-phone');

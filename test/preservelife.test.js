@@ -1,8 +1,8 @@
 // Oak Hollow's daily life (js/preservelife.js): today's wishes and how they are kept, granting
 // them, the shared heart row and its gifts, decorations and their spots, the pat spot, tricks,
 // hide and seek, the daily find, wild visitors, moving in, when rewards open (js/craftrules.js
-// preserveOpen), and how it all syncs (js/store.js). Pure, no DOM. Gifts and visitors use made-up
-// pages: every real page is a starter today, so nothing is missing from a rack.
+// preserveOpen), and how it all syncs (js/store.js). Pure, no DOM. Gifts and visitors mostly use
+// made-up pages; one test walks the real ones a new kid is missing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -27,6 +27,8 @@ const ben = (craft = {}) => ({ id: 'kid_ben', name: 'Ben', craft });
 const snap = (kid) => JSON.stringify(kid);
 const page = (id, o = {}) => ({ id, n: 900, name: id, kind: 'animal', zone: 'oak', fact: '', parts: [], ...o });
 const alivePage = (d = DAY) => ({ f: d, p: 0, a: 1, d });
+/** Every real page found: nothing missing from the rack. */
+const allFound = () => Object.fromEntries(PAGES.map((p) => [p.id, { f: '2026-12-01', p: 0 }]));
 
 // made-up pages: a starter, and two animals not found yet (their critters are not in the album)
 const STARTER = page('made-up-fox', { n: 901, home: 'made-up-den', moves: 'walk' });
@@ -264,16 +266,40 @@ test('gift order: a decoration first, then pages and decorations by turns, pages
 });
 
 test('gifts with nothing missing are all decorations, then new colors; seeded by kid and day', () => {
-  const kid = ava();
+  const kid = ava({ pages: allFound() });
   const got = giveGifts(kid, 10, PAGES);
   assert.deepEqual(got.map((g) => g.kind), Array(10).fill('decor'));
   assert.equal(new Set(got.slice(0, 8).map((g) => g.id)).size, 8);
   assert.ok(got.slice(8).every((g) => g.repaint));
-  assert.deepEqual(giftFor(ava(), DAY), giftFor(ava(), DAY));
-  const firsts = new Set(days(40).map((d) => JSON.stringify(giftFor(ava(), d))));
+  const a = () => ava({ pages: allFound() }); const b = () => ben({ pages: allFound() });
+  assert.deepEqual(giftFor(a(), DAY), giftFor(a(), DAY));
+  const firsts = new Set(days(40).map((d) => JSON.stringify(giftFor(a(), d))));
   assert.ok(firsts.size > 8, 'the first gift varies by day');
-  assert.ok(days(40).some((d) => JSON.stringify(giftFor(ava(), d)) !== JSON.stringify(giftFor(ben(), d))), 'and by kid');
-  assert.deepEqual(new Set(days(60).map((d) => giftFor(ava(), d).c)), new Set([0, 1, 2]), 'every color variant shows up');
+  assert.ok(days(40).some((d) => JSON.stringify(giftFor(a(), d)) !== JSON.stringify(giftFor(b(), d))), 'and by kid');
+  assert.deepEqual(new Set(days(60).map((d) => giftFor(a(), d).c)), new Set([0, 1, 2]), 'every color variant shows up');
+});
+
+test('the real pages: a new kid\'s visitors are the nine animals not on the rack, each hidden where it fits; a page gift lands on the rack', () => {
+  const missing = PAGES.filter((p) => p.kind === 'animal' && !rackPages(ava()).some((q) => q.id === p.id));
+  assert.equal(missing.length, 9);
+  const seen = new Set(); const at = {};
+  for (const d of days(400)) {
+    const v = visitorToday(ava(), d);
+    if (!v) continue;
+    const t = PAGES.find((p) => p.id === v.id);
+    assert.ok(missing.includes(t), `${v.id} is not missing`);
+    assert.ok(v.hide.sizes.includes(t.size), `${v.id} (${t.size}) behind ${v.hide.id}`);
+    seen.add(v.id); (at[t.size] ||= new Set()).add(v.hide.id);
+  }
+  assert.equal(seen.size, 9, `every missing animal visits some day (${[...seen]})`);
+  assert.deepEqual([...at.l].sort(), ['bank', 'oak', 'stump', 'thicket'], 'a big one has four hiding places');
+  for (const t of missing) assert.ok(hideRound('kid_ava', t.id, DAY, t.size).length === 3, `${t.id}: three hiding places for hide and seek`);
+  // a page gift: the next gift after the first is a missing page; opened, it is on the rack
+  const kid = ava({ gifts: 1 }); const g = giftFor(kid, DAY);
+  assert.equal(g.kind, 'page'); assert.ok(!rackPages(kid).some((p) => p.id === g.id));
+  kid.craft.gift = { d: DAY, from: 'oak-fox', ...g };
+  assert.equal(openGift(kid, DAY).kind, 'page');
+  assert.ok(rackPages(kid).some((p) => p.id === g.id), `${g.id} is on the rack`);
 });
 
 test('a page gift already found meanwhile keeps its entry', () => {
@@ -415,9 +441,9 @@ test('the daily find: new things first, one a day, somewhere else each day', () 
 
 // ---------- wild visitors ----------
 
-test('no visitor while every page is on the rack (every real page is a starter today)', () => {
-  assert.ok(days(200).every((d) => visitorToday(ava(), d) === null));
-  assert.equal(meetVisitor(ava(), DAY, 'oak-fox'), false);
+test('no visitor while every page is on the rack', () => {
+  assert.ok(days(200).every((d) => visitorToday(ava({ pages: allFound() }), d) === null));
+  assert.equal(meetVisitor(ava({ pages: allFound() }), DAY, 'oak-fox'), false);
 });
 
 test('a visitor comes on about two days in five, a missing animal peeking from a hiding spot', () => {

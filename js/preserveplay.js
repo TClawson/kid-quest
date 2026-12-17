@@ -5,6 +5,7 @@
 
 import { rgbHex } from './pixelkit.js';
 import { hollowPixels, HOLLOW, SCENERY } from './preserveart.js';
+import { SIZE_LONG } from './craftrules.js';
 
 // ---------- which part is under a finger ----------
 
@@ -140,8 +141,12 @@ export function shrinkSprite(f, most = 9) {
 
 // ---------- hide and seek: behind the painted scenery ----------
 
-/** The box an animal of each size takes, w x h panel pixels (a living animal is LIVE_LONG, 56, long). */
-export const SIZE_BOX = { s: [56, 44], m: [56, 56], l: [72, 68] };
+/**
+ * The most an animal of each size takes, w x h panel pixels (craftrules.js SIZE_LONG both ways). Where a
+ * size is asked for, an animal's own box [w, h] may be given instead (craftpreserve.js gives each
+ * animal's), so one lower than its size's box still shows a little over what it hides behind.
+ */
+export const SIZE_BOX = Object.fromEntries(Object.entries(SIZE_LONG).map(([k, n]) => [k, [n, n]]));
 /** Panel pixels of a hiding animal that show past its scenery, and how many more when it peeks out. */
 export const SHOWS = 12;
 export const PEEK_MORE = 5;
@@ -149,7 +154,7 @@ export const PEEK_MORE = 5;
 export const PEEK_SHARE = 0.06;
 export const SIDE_SHARE = 0.12;
 const AROUND = { x: 64, up: 90, down: 12 };   // how far round a spot its scenery is looked for
-const boxOf = (size) => SIZE_BOX[size] || SIZE_BOX.m;
+const boxOf = (size) => (Array.isArray(size) ? size : SIZE_BOX[size] || SIZE_BOX.m);
 
 const masks = new Map();
 /**

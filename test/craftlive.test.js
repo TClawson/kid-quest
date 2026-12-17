@@ -7,6 +7,7 @@ import { PAGES } from '../js/craftpages.js';
 import { partMasks } from '../js/craftpage.js';
 import { makePuppet, drawFrame, shrinkLook, STAND, PAD } from '../js/craftrig.js';
 import { makeLive, drawLive, fxPixels, LiveBrain, ACTS, actsFor, bringToLife, RATE } from '../js/craftlive.js';
+import { hollowLong, LIVE_LONG } from '../js/craftrules.js';
 
 const HUES = ['#e07b28', '#c9403a', '#3f9a4c', '#3568c9', '#8a56b8', '#f2d83b', '#7b4a2b', '#2b8a8a'];
 /** A look with every part in its own flat color, as look B would be. */
@@ -15,7 +16,8 @@ function flatLook(t) {
   for (let k = 0; k < px.length; k += 1) px[k] = m.owner[k] ? ((m.owner[k] - 1) % HUES.length) + 1 : 0;
   return { w: m.w, h: m.h, pal: HUES.slice(0, Math.min(HUES.length, t.parts.length)), px, ink: m.ink };
 }
-const ANIMALS = PAGES.filter((t) => t.kind === 'animal');
+/** The fox, owl and frog, run at 128 and 64 and through every act; every animal page is also run at the sizes it is shown at (below). */
+const ANIMALS = PAGES.filter((t) => ['oak-fox', 'oak-owl', 'oak-frog'].includes(t.id));
 const lives = new Map();
 const live = (t, long) => { const key = `${t.id} ${long}`; if (!lives.has(key)) lives.set(key, makeLive(flatLook(t), t, long)); return lives.get(key); };
 
@@ -97,6 +99,21 @@ for (const long of [128, 64]) {
     }
   });
 }
+
+test('every animal page lives at the sizes it is shown at (its Oak Hollow size and the strip\'s): inside its frame, whole in nearly every frame', () => {
+  for (const t of PAGES.filter((q) => q.kind === 'animal')) {
+    for (const long of new Set([hollowLong(t), LIVE_LONG])) {
+      const L = live(t, long); let frames = 0; let torn = 0;
+      const acts = longRun(L, 2, (o, i) => {
+        const f = drawLive(L, o.pose); frames += 1;
+        assert.ok(!onEdge(f), `${t.id} at ${long}, ${o.act} tick ${i}: the animal touches the edge of its frame`);
+        if (islands(f) !== 1) torn += 1;
+      });
+      assert.ok(torn <= frames / 100, `${t.id} at ${long}: torn in ${torn} of ${frames} frames`);
+      assert.ok(acts.has('sleep'), `${t.id} at ${long} never slept`);
+    }
+  }
+});
 
 test('blinking shuts the eyes, a wink one of them, and asleep they stay shut', () => {
   for (const t of ANIMALS) {
