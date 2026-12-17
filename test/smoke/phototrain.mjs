@@ -218,6 +218,7 @@ try {
     await page.waitForFunction(() => document.querySelector('.playground')?.dataset.phase === 'over');
     await page.waitForTimeout(300);
     if (shots) await page.screenshot({ path: `${shots}/phototrain-over.png` });
+    await page.evaluate(() => document.querySelector('.playground').addPlayed(15)); // a game counts once it has been played 15 s
     await page.click('.play-close');
     const after = await page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.cloud.cache')).kids[0]);
     assert.equal(after.playLog.n, 1, 'the ride counts toward the day');

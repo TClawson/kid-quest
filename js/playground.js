@@ -13,6 +13,12 @@ import { fieldLook } from './fieldlooks.js';
 
 let open = null;
 
+// A round counts as one of the day's games only once the kid has been in it this long (Taylor,
+// 2026-12-16: a game tried for a moment and left doesn't use one up). The time is the game's own
+// clock: it runs while a round is played and on its end screen. Short rounds played one after
+// another add up (a round that hasn't counted yet carries its seconds into the next).
+export const PLAYED_SECONDS = 15;
+
 /** Pixel size for the screen: buddies about a sixth of the short side tall. */
 function layout(vw, vh) {
   const S = Math.max(2, Math.round(Math.min(vw, vh) / 130));
@@ -24,6 +30,8 @@ function layout(vw, vh) {
 
 /**
  * opts: { kid, visitor: { buddy, name, gear }, kind, best, sounds, onScore(score): a new best, onOver(score): any game's end,
+ *   onStart(): a round began, onPlayed(): a round has been on screen PLAYED_SECONDS (it counts as a game),
+ *   gamesLeft(), leftText(n): the day's games left (see showLeft),
  *   onCatch(fish): fishing only, the kid landed a fish (see Fishing);
  *   onFind(find), onRun(run), dry, season: the sled's treasure hill only (see Sledding);
  *   season, onTrick(card), book: trick jumps only, see Bike;
@@ -71,6 +79,9 @@ export function openPlay(opts) {
   // fishing: the lake for the kid's map, and today's bait odds
   const game = new Game({ W, H, kind: opts.kind, kid: opts.kid, visitor: opts.visitor, best: opts.best, map: opts.map, day: opts.day, seed: Date.now() % 100000, onCatch: opts.onCatch, onFind: opts.kind === 'dig' ? opts.onDigFind : opts.onFind, onRun: opts.onRun, onBook: opts.onBook, snow: opts.snow, dry: opts.dry, season: opts.season, weather: opts.weather, clues: opts.clues, found: opts.found, requests: opts.requests, night: opts.night, onPhoto: opts.onPhoto, onClue: opts.onClue, zoomer: opts.zoomer, onTrick: opts.onTrick, book: opts.book, newBike: opts.newBike, onRound: opts.onRound, bones: opts.bones, treasures: opts.treasures, maps: opts.maps, fanDry: opts.fanDry, onFan: opts.onFan, onFanSeen: opts.onFanSeen, chase: opts.chase });
   root.game = game; // for tests
+  // for tests: the round's seconds and whether it counted; and time in the round passing at once
+  root.played = () => round && { ...round };
+  root.addPlayed = (secs) => countRound(secs);
   root.dataset.phase = game.phase; // set before the first frame too, so a test can read it right away
   // keepy-uppy, hockey and football play on the map's own ground: the edges match it
   if (['soccer', 'hockey', 'football'].includes(opts.kind)) root.style.background = fieldLook(opts.map).edge;
@@ -97,7 +108,7 @@ export function openPlay(opts) {
     if (game.kind === 'soccer' && game.count > seen.count) snd.kick?.(game.count);
     const pops = game.pops.length ? game.pops[game.pops.length - 1].at : 0;
     if (pops !== seen.pops && game.kind === 'tag' && game.it !== seen.it && game.it) snd.tag?.();
-    if (game.phase === 'play' && seen.phase !== 'play') { opts.onStart?.(); showLeft(); }
+    if (game.phase === 'play' && seen.phase !== 'play') { opts.onStart?.(); if (!round || round.counted) round = { secs: 0, counted: false }; }
     if (game.sound) { snd[game.sound]?.(); game.sound = null; }
     if (game.phase === 'over' && seen.phase !== 'over') {
       snd.over?.(game.newBest);
@@ -212,6 +223,17 @@ export function openPlay(opts) {
   window.addEventListener('touchend', onTouchEnd);
   window.addEventListener('touchcancel', onTouchEnd);
 
+  // the round going now: seconds in it, and whether it has counted as a game yet
+  let round = null;
+  const countRound = (dt) => {
+    if (!round || round.counted) return;
+    round.secs += dt;
+    if (round.secs < PLAYED_SECONDS) return;
+    round.counted = true;
+    opts.onPlayed?.();
+    showLeft();
+  };
+
   let last = performance.now();
   let raf = 0;
   const frame = (now) => {
@@ -222,6 +244,7 @@ export function openPlay(opts) {
     last = now;
     game.step(dt);
     listen();
+    countRound(dt);
     game.draw(fctx);
     game.drawHud(hctx, hudS);
   };

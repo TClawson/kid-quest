@@ -202,6 +202,7 @@ try {
     await page.waitForTimeout(400);
     if (shots) await page.screenshot({ path: `${shots}/skirace-over-${name}.png` });
     const first = await page.evaluate(() => document.querySelector('.playground').game.S.sections[0].sc.id);
+    await page.evaluate(() => document.querySelector('.playground').addPlayed(15)); // a game counts once it has been played 15 s
     await page.click('.play-close');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.cloud.cache')));
     const kid = saved.kids[0];

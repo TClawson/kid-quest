@@ -56,6 +56,9 @@ export const TWISTS = {
 const TIDE_OUT = 16; // pixels the sea goes out over a round
 const HOT_STROKES = 3; const HOT_COOL = 2;
 const CURRENT_EVERY = 25;
+// walking: buddies go around rocks and trees on a grid of STEP-pixel squares (route)
+const STEP = 4;
+const BUCKET = 8;
 const STAR_CHAIN = 5;
 
 const tierOf = (gear) => clamp(gear?.shovel || 1, 1, 3);
@@ -103,6 +106,7 @@ export class Dig {
     this.rounds += 1;
     this.r = rng(this.seed + this.rounds * 7919);
     this.layout = makeLayout(this.map, this.r, this.W, this.H);
+    this.bucketBlocks();
     this.tide = 0;
     this.cells = this.makeCells();
     this.today = digOfDay(this.map, this.day);
@@ -122,9 +126,9 @@ export class Dig {
       this.vis = new Player(hold(this.opts.visitor.buddy), this.opts.visitor.name, 23, start[0] - 18, start[1] + 6);
       for (const p of [this.kid, this.vis]) { p.face = 1; p.brain.set(HAPPY); p.digT = -1; }
     }
-    this.kid.x = start[0]; this.kid.y = start[1]; this.kid.goTo(...start);
+    this.kid.x = start[0]; this.kid.y = start[1]; this.stop(this.kid);
     const vs = this.near(start[0] - 18, start[1] + 8);
-    this.vis.x = vs[0]; this.vis.y = vs[1]; this.vis.goTo(...vs);
+    this.vis.x = vs[0]; this.vis.y = vs[1]; this.stop(this.vis);
     const swim = this.twist === 'current' ? 1.35 : this.twist === 'meteor' ? 1.3 : 1;
     this.kid.speed = 46 * this.shovel.walk * swim; this.vis.speed = 46 * SHOVELS[this.visTier - 1].walk * swim * 0.85;
     this.holes = new Map(); // cell index -> { d, item, done, clinked, flecks, reveal }
@@ -178,17 +182,28 @@ export class Dig {
     return true;
   }
 
+  /** The site's blocks that stand in the way of a buddy, sorted into BUCKET-pixel squares (walkable looks only at its own). */
+  bucketBlocks() {
+    const cols = Math.ceil(this.W / BUCKET) + 1; const rows = Math.ceil(this.H / BUCKET) + 1;
+    const swim = this.twist === 'current';
+    this.buckets = { cols, rows, lists: Array.from({ length: cols * rows }, () => []) };
+    for (const b of this.layout.blocks) {
+      if (swim && !b.big) continue; // swimmers pass over rocks
+      const i0 = Math.max(0, Math.floor((b.x - b.r) / BUCKET)); const i1 = Math.min(cols - 1, Math.floor((b.x + b.r) / BUCKET));
+      const j0 = Math.max(0, Math.floor((b.y - b.r / 1.6) / BUCKET)); const j1 = Math.min(rows - 1, Math.floor((b.y + b.r / 1.6) / BUCKET));
+      for (let j = j0; j <= j1; j += 1) for (let i = i0; i <= i1; i += 1) this.buckets.lists[j * cols + i].push(b);
+    }
+  }
+
   /** Whether a buddy fits at x, y (the cliff, rocks, trees and water block the way; swimmers pass over rocks). */
   walkable(x, y) {
     const L = this.layout;
     if (x < 6 || x > this.W - 6 || y > this.H - 3) return false;
     if (y < L.top(x) + 4) return false;
     if (y > this.sea(x) - 2) return false;
-    const swim = this.twist === 'current';
-    for (const b of L.blocks) {
-      if (swim && !b.big) continue;
-      if (Math.hypot(x - b.x, (y - b.y) * 1.6) < b.r) return false;
-    }
+    const B = this.buckets; const i = Math.floor(x / BUCKET); const j = Math.floor(y / BUCKET);
+    if (i < 0 || j < 0 || i >= B.cols || j >= B.rows) return true;
+    for (const b of B.lists[j * B.cols + i]) if (Math.hypot(x - b.x, (y - b.y) * 1.6) < b.r) return false;
     return true;
   }
 
@@ -200,6 +215,127 @@ export class Dig {
     }
     return [x, y];
   }
+
+  /** Walkable with a pixel to spare all round (a buddy's steps don't land exactly on a line). */
+  roomy(x, y) { return this.walkable(x, y) && this.walkable(x - 1, y) && this.walkable(x + 1, y) && this.walkable(x, y - 1) && this.walkable(x, y + 1); }
+
+  /** Whether a buddy can walk the straight line from a to b (with room to spare, but for the ends). */
+  clear(ax, ay, bx, by) {
+    const len = Math.hypot(bx - ax, by - ay); const n = Math.ceil(len / 0.75);
+    for (let k = 1; k <= n; k += 1) {
+      const x = ax + ((bx - ax) * k) / n; const y = ay + ((by - ay) * k) / n;
+      const end = Math.min(k, n - k) * (len / n) < 2;
+      if (!(end ? this.walkable(x, y) : this.roomy(x, y))) return false;
+    }
+    return true;
+  }
+
+  /**
+   * The way from x0, y0 to x1, y1 around rocks, trees, the cliff and the water: the corners to
+   * walk to, the last one the end (or, when the end can't be reached, the nearest spot that can).
+   * A* over a grid of STEP-pixel squares, then straightened wherever a straight line is clear.
+   */
+  route(x0, y0, x1, y1) {
+    if (this.clear(x0, y0, x1, y1)) return [[x1, y1]];
+    const cols = Math.floor(this.W / STEP) + 1; const rows = Math.floor(this.H / STEP) + 1;
+    const ok = new Int8Array(cols * rows); // 0 not looked at, 1 walkable, -1 not
+    const open = (i, j) => {
+      if (i < 0 || j < 0 || i >= cols || j >= rows) return false;
+      const k = j * cols + i;
+      if (!ok[k]) ok[k] = this.roomy(i * STEP, j * STEP) ? 1 : -1;
+      return ok[k] > 0;
+    };
+    // the grid squares nearest each end that a straight line reaches
+    const nearest = (x, y) => {
+      const ci = Math.round(x / STEP); const cj = Math.round(y / STEP);
+      let best = null; let bd = Infinity;
+      for (let dj = -3; dj <= 3; dj += 1) for (let di = -3; di <= 3; di += 1) {
+        const i = ci + di; const j = cj + dj;
+        if (!open(i, j)) continue;
+        const d = Math.hypot(i * STEP - x, j * STEP - y);
+        if (d < bd && this.clear(x, y, i * STEP, j * STEP)) { bd = d; best = j * cols + i; }
+      }
+      return best;
+    };
+    const from = nearest(x0, y0); const to = nearest(x1, y1);
+    if (from == null) return [[x1, y1]];
+    const gx = to == null ? x1 : (to % cols) * STEP; const gy = to == null ? y1 : Math.floor(to / cols) * STEP;
+    const g = new Float32Array(cols * rows).fill(Infinity); const came = new Int32Array(cols * rows).fill(-1);
+    const done = new Uint8Array(cols * rows);
+    const h = (k) => Math.hypot((k % cols) * STEP - gx, Math.floor(k / cols) * STEP - gy);
+    // a small binary heap of [f, node]
+    const heap = [];
+    const push = (f, k) => {
+      heap.push([f, k]); let i = heap.length - 1;
+      while (i > 0) { const up = (i - 1) >> 1; if (heap[up][0] <= heap[i][0]) break; [heap[up], heap[i]] = [heap[i], heap[up]]; i = up; }
+    };
+    const pop = () => {
+      const top = heap[0]; const last = heap.pop();
+      if (heap.length) {
+        heap[0] = last; let i = 0;
+        for (;;) {
+          const l = i * 2 + 1; const r = l + 1; let m = i;
+          if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+          if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+          if (m === i) break;
+          [heap[m], heap[i]] = [heap[i], heap[m]]; i = m;
+        }
+      }
+      return top;
+    };
+    g[from] = 0; push(h(from), from);
+    let best = from; let bh = h(from);
+    while (heap.length) {
+      const [, k] = pop();
+      if (done[k]) continue;
+      done[k] = 1;
+      const hk = h(k);
+      if (hk < bh) { bh = hk; best = k; }
+      if (k === to) break;
+      const i = k % cols; const j = Math.floor(k / cols);
+      for (let dj = -1; dj <= 1; dj += 1) for (let di = -1; di <= 1; di += 1) {
+        if (!di && !dj) continue;
+        const ni = i + di; const nj = j + dj;
+        if (!open(ni, nj)) continue;
+        // diagonals: both sides open, so the step doesn't clip a corner
+        if (di && dj && !(open(i + di, j) && open(i, j + dj))) continue;
+        const nk = nj * cols + ni;
+        const ng = g[k] + (di && dj ? Math.SQRT2 : 1) * STEP;
+        if (ng < g[nk]) { g[nk] = ng; came[nk] = k; push(ng + h(nk), nk); }
+      }
+    }
+    // the corners, from the start
+    const pts = [];
+    for (let k = best; k >= 0; k = came[k]) { pts.unshift([(k % cols) * STEP, Math.floor(k / cols) * STEP]); if (k === from) break; }
+    if (best === to && this.clear(gx, gy, x1, y1)) pts.push([x1, y1]);
+    // only the squares where the way turns (and its end)
+    for (let k = pts.length - 2; k > 0; k -= 1) {
+      const [ax, ay] = pts[k - 1]; const [bx, by] = pts[k]; const [cx, cy] = pts[k + 1];
+      if ((bx - ax) * (cy - by) === (by - ay) * (cx - bx) && Math.sign(bx - ax) === Math.sign(cx - bx) && Math.sign(by - ay) === Math.sign(cy - by)) pts.splice(k, 1);
+    }
+    // straighten: from each corner, on as far along the way as a straight line reaches
+    const out = []; let at = [x0, y0]; let i = 0;
+    while (i < pts.length) {
+      let j = i;
+      while (j + 1 < pts.length && this.clear(at[0], at[1], pts[j + 1][0], pts[j + 1][1])) j += 1;
+      out.push(pts[j]); at = pts[j]; i = j + 1;
+    }
+    return out.length ? out : [[x0, y0]];
+  }
+
+  /** Send a buddy walking to x, y, around whatever is in the way. */
+  walkTo(p, x, y, again = false) {
+    p.dest = [x, y];
+    if (!again) p.bumps = 0;
+    p.path = this.route(p.x, p.y, x, y);
+    p.goTo(...p.path.shift());
+  }
+
+  /** Stop a buddy where it stands. */
+  stop(p) { p.path = []; p.dest = [p.x, p.y]; p.goTo(p.x, p.y); }
+
+  /** Whether a buddy has got where it was going. */
+  arrived(p, r = 2) { return !p.path?.length && Math.hypot(p.x - p.tx, p.y - p.ty) < r; }
 
   startSpot() {
     for (let k = 0; k < 80; k += 1) {
@@ -285,13 +421,20 @@ export class Dig {
 
   moveBuddy(p, dt) {
     if (p.digT >= 0 || (p.heaving && this.t - p.heaving < 0.35)) { p.run = Math.max(0, p.run - dt * 6); return; }
+    // on round a corner: the next one once this one is close (a slippery buddy carries on past it)
+    if (p.path?.length && Math.hypot(p.tx - p.x, p.ty - p.y) < (p.grip ? 5 : 1.5)) p.goTo(...p.path.shift());
     const px = p.x; const py = p.y;
     p.move(dt);
     if (!this.walkable(p.x, p.y)) {
       if (this.walkable(p.x, py)) p.y = py;
       else if (this.walkable(px, p.y)) p.x = px;
       else { p.x = px; p.y = py; }
-      if (Math.hypot(p.x - px, p.y - py) < 0.01) { p.tx = p.x; p.ty = p.y; }
+      if (Math.hypot(p.x - px, p.y - py) < 0.01) {
+        // bumped into something (a corner cut too close, or the tide moved): find the way again,
+        // up to three times a walk; still stuck, stop
+        const d = p.dest;
+        if (d && p.bumps < 3 && Math.hypot(d[0] - p.x, d[1] - p.y) > 2) { p.bumps += 1; this.walkTo(p, d[0], d[1], true); } else this.stop(p);
+      }
     }
     // moon hops: long floaty bounces
     p.lift = this.twist === 'meteor' && p.run > 0.1 ? Math.round(Math.abs(Math.sin(p.stride * 0.5)) * 6) : 0;
@@ -318,7 +461,7 @@ export class Dig {
     const h = this.holes.get(c.idx);
     if (h?.done) { if (kid) this.pop(h.found ? 'Already dug' : 'Nothing here', c.x, c.y - 18, '#e9ecef'); return; }
     if (kid && this.t < this.hotUntil) { this.pop('Too hot! Cooling...', p.x, p.y - 28, '#ffa94d'); return; }
-    p.tx = p.x; p.ty = p.y;
+    this.stop(p);
     if (Math.abs(c.x - p.x) > 2) p.face = c.x > p.x ? 1 : -1;
     // the clean lift: how well this tap met the ring
     let liftQ = 0;
@@ -410,7 +553,7 @@ export class Dig {
       this.sound = 'big'; this.buzz = [30, 30, 30];
       // the visitor runs over to help lift
       this.ai.cell = -1; this.ai.help = c;
-      this.vis.goTo(...this.near(c.x + 12, c.y + 2));
+      this.walkTo(this.vis, ...this.near(c.x + 12, c.y + 2));
       return;
     }
     this.reveal(h, c, who, q);
@@ -597,7 +740,7 @@ export class Dig {
 
   // ---------- the better shovels ----------
   stepGear() {
-    const moving = Math.hypot(this.kid.tx - this.kid.x, this.kid.ty - this.kid.y) > 0.8;
+    const moving = this.kid.path?.length > 0 || Math.hypot(this.kid.tx - this.kid.x, this.kid.ty - this.kid.y) > 0.8;
     // the steel spade: when the buddy stops after a walk, it taps the ground
     if (this.shovel.test && this.wasMoving && !moving && this.moved > 10) {
       const c = this.digCell(this.kid);
@@ -644,7 +787,7 @@ export class Dig {
     if (this.ai.help) {
       // helping heave a big find out
       const c = this.ai.help;
-      if (Math.hypot(v.x - v.tx, v.y - v.ty) < 2 && this.heave && !(v.heaving > this.heave.at)) {
+      if (this.arrived(v) && this.heave && !(v.heaving > this.heave.at)) {
         v.face = c.x > v.x ? 1 : -1;
         this.heaveTap('vis');
       }
@@ -658,7 +801,7 @@ export class Dig {
       const there = Math.hypot(v.x - spot[0], v.y - spot[1]) < 2.5;
       if (h?.done) { this.ai.cell = -1; this.ai.next = this.t + 0.6 + this.r() * 0.8; return; }
       if (there) { v.face = 1; this.tryDig(v, 'vis'); return; }
-      if (Math.hypot(v.tx - spot[0], v.ty - spot[1]) > 1) v.goTo(...spot);
+      if (!v.dest || Math.hypot(v.dest[0] - spot[0], v.dest[1] - spot[1]) > 1) this.walkTo(v, ...spot);
       if (this.t - this.ai.since > 6) this.ai.cell = -1;
       return;
     }
@@ -682,21 +825,20 @@ export class Dig {
 
   tap(x, y) {
     if (this.phase === 'over') { if (this.t - this.overAt > 1.2) this.restart(); return; }
-    if (this.locked) return;
-    if (this.phase === 'ready') { if (this.onButton(x, y)) { this.press(); return; } this.start(); }
+    // the day's games ran out: no new round (a round already going plays to its end)
+    if (this.phase === 'ready') { if (this.locked) return; if (this.onButton(x, y)) { this.press(); return; } this.start(); }
     if (this.heave) return; // hold still while heaving
     if (this.overtime) return;
     const wx = this.camX + x * this.zoom; const wy = this.camY + y * this.zoom;
     const [tx, ty] = this.near(wx, wy);
     this.queued = 0; this.lift = null;
-    this.kid.goTo(tx, ty);
+    this.walkTo(this.kid, tx, ty);
     this.tapMark = { x: tx, y: ty, at: this.t };
   }
 
   press() {
     if (this.phase === 'over') { if (this.t - this.overAt > 1.2) this.restart(); return; }
-    if (this.locked) return;
-    if (this.phase === 'ready') this.start();
+    if (this.phase === 'ready') { if (this.locked) return; this.start(); }
     this.tryDig(this.kid, 'kid');
   }
 
