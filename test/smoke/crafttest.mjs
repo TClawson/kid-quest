@@ -266,7 +266,9 @@ try {
     await page.click('[data-cr="copy"]');
     await page.waitForFunction(() => document.querySelector('[data-copied]').textContent.includes('Copied'));
     const report = await page.evaluate(() => navigator.clipboard.readText());
-    for (const want of [/Black squares found: 5 of 5/, /Page read: Red fox/, /From: live camera/, /Camera size: 1920 × 1080/, /Scan time: \d+ ms/, /Packed size: \d+ bytes/, /Colors \(look A\): \d+/, /Warnings: /, /Browser: /]) assert.match(report, want);
+    for (const want of [/Black squares found: 5 of 5/, /Page read: Red fox/, /From: live camera/, /Camera size: 1920 × 1080/, /Scan time: \d+ ms/, /Packed size: \d+ bytes/, /Colors \(look A\): \d+/, /Warnings: /, /Browser: /,
+      /Live looks: \d+ in [\d.]+ s, \d+ ms each/, /First black square: [\d.]+ s/, /Whole page found: [\d.]+ s/, /Ready to grab: [\d.]+ s/,
+      /Squares seen per look: 0: \d+, 1: \d+, 2: \d+, 3: \d+, 4: \d+, 5: [1-9]\d*/, /Hints shown: .*back \d+.*ready \d+/, /Camera focus: /]) assert.match(report, want);
     if (shots) {
       await page.locator('[data-walk] canvas').scrollIntoViewIfNeeded();
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -291,11 +293,17 @@ try {
     assert.match(await page.evaluate(() => navigator.clipboard.readText()), /marker-red: #[0-9a-f]{6} rgb/);
     if (shots) await page.screenshot({ path: `${shots}/result-patches-${name}.png`, fullPage: true });
 
-    // "Scan again" opens the camera, and Back closes it
+    // "Scan again" opens the camera, and Back closes it: the report then says how its looks went
+    await page.evaluate(() => window.kqCam.setShot('aside'));
     await page.click('#craft-test [data-cr="again"]');
-    await until(page, () => window.kqCraft().camera === 'live');
+    await until(page, () => window.kqCraft().camera === 'live' && window.kqCraft().found === 5);
     await page.click('[data-cr="cam-close"]');
     await until(page, () => window.kqCraft().camera === 'closed');
+    await page.waitForSelector('#craft-test [data-cr-result="failed"]');
+    assert.match(await page.locator('[data-num="Page read"]').innerText(), /none \(closed\)/);
+    assert.match(await page.locator('[data-num="Whole page found"]').innerText(), /^[\d.]+ s$/);
+    assert.equal(await page.locator('[data-num="Ready to grab"]').innerText(), 'never');
+    assert.match(await page.locator('[data-num="Hints shown"]').innerText(), /back \d+/);
     assert.equal(await page.evaluate(() => window.kq.tracks.every((t) => t.readyState === 'ended')), true);
     assert.equal(await page.evaluate(() => localStorage.getItem('kidquest.v1')), page.kept, 'nothing saved');
     await ctx.close();

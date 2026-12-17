@@ -262,6 +262,45 @@ test('the tracker is quick enough for every camera frame', (t) => {
   t.diagnostic(`tracker: ${best.toFixed(1)} ms a look on a 640 x 360 grey frame`);
 });
 
+// ---------- dim, noisy live video ----------
+
+test('a dim, noisy live picture still shows where the page is, and is never told to move back', (t) => {
+  const said = []; const hints = new Set();
+  const look = (o) => { const f = shoot(plain(), { size: [960, 540], fill: 0.8, tilt: 6, ...o }); const g = toGrey(f.data, f.width, f.height, 1); return { f, g, r: track(g.data, g.w, g.h, null) }; };
+  const finite = (r, what) => { for (const m of r.markers) assert.ok(Number.isFinite(m.x) && Number.isFinite(m.y) && Number.isFinite(m.r) && m.r > 0, `${what}: a square at ${m.x}, ${m.y}`); };
+  for (const [level, noise, blur] of [[0.4, 8, 0.9], [0.4, 10, 2], [0.3, 9, 1.5], [0.25, 10, 2]]) {
+    let laid = 0; let worst = 0; const what = `light ${level}, noise ${noise}, blur ${blur}`;
+    for (let k = 0; k < 6; k += 1) {
+      const { f, g, r } = look({ seed: 80 + k, rot: -4 + 2 * k, blur, noise, light: { level } });
+      finite(r, what); hints.add(r.hint); assert.notEqual(r.hint, 'back', `${what}, seed ${80 + k}`);
+      for (const m of findMarkers(g.data, g.w, g.h)) assert.ok([m.x, m.y, m.mx, m.my].every(Number.isFinite), `${what}: a marker at ${m.x}, ${m.y}`);
+      if (!r.corners) continue;
+      laid += 1;
+      for (const m of r.markers.filter((q) => q.id)) { const M = MARKERS.find((q) => q.id === m.id); const [x, y] = f.at(M.x, M.y); worst = Math.max(worst, Math.hypot(m.x - x, m.y - y)); }
+    }
+    assert.ok(laid >= 5, `${what}: the page was understood in ${laid} of 6 looks`); assert.ok(worst < 1.5, `${what}: a square is ${worst.toFixed(2)} pixels from where it truly is`);
+    said.push(`${what}: ${laid}/6, squares within ${worst.toFixed(2)} px`);
+  }
+  // darker and noisier than the tracker promises to read: it may give up, but honestly
+  for (let k = 0; k < 6; k += 1) {
+    const { r } = look({ seed: 90 + k, rot: 3 * k, blur: 2.5, noise: 14, light: { level: 0.12 } });
+    finite(r, 'very dim'); assert.ok(r.corners ? r.hint !== 'back' : ['dark', 'none'].includes(r.hint), `very dim, seed ${90 + k}: ${r.hint}`);
+  }
+  // half the page out of the picture: too dim to say why, or light enough to ask for the whole page
+  for (const [level, noise, want] of [[0.12, 8, ['dark', 'none']], [0.72, 8, ['page']]]) {
+    const { r } = look({ seed: 97, rot: 2, blur: 1.2, noise, light: { level }, shift: [-1.25, 0] });
+    finite(r, 'half a page'); assert.equal(r.corners, null); assert.ok(want.includes(r.hint), `half a page at light ${level}: ${r.hint}`);
+  }
+  t.diagnostic(`${said.join('; ')}; hints ${[...hints].join(', ')}`);
+});
+
+test('the tracker stays quick on a dim, noisy picture', (t) => {
+  const f = shoot(plain(), { size: [960, 540], fill: 0.8, tilt: 6, rot: 2, seed: 83, blur: 2, noise: 10, light: { level: 0.3 } }); const g = toGrey(f.data, f.width, f.height, 1); let best = Infinity; let r = null;
+  for (let i = 0; i < 6; i += 1) { const t0 = performance.now(); r = track(g.data, g.w, g.h, null); best = Math.min(best, performance.now() - t0); }
+  assert.equal(r.found, 5); assert.ok(best < 60, `${best.toFixed(1)} ms a look`);
+  t.diagnostic(`tracker: ${best.toFixed(1)} ms a look on a dim, noisy 960 x 540 grey frame`);
+});
+
 // ---------- pictures out of focus ----------
 
 test('squares out of focus, or smeared by a moving hand, are still found where they are', (t) => {
@@ -286,6 +325,59 @@ test('squares out of focus, or smeared by a moving hand, are still found where t
   assert.ok(seen >= N / 2, `blur 4: the page was seen in ${seen} of ${N} looks`);
   said.push(`blur 4: the page seen in ${seen} of ${N} looks`);
   for (const s of said) t.diagnostic(s);
+});
+
+// ---------- patterned things beside the page ----------
+
+// One live look and one scan of a page lying on or by something patterned: what the tracker
+// said (after a look before it), the squares findMarkers gave that are on no marker, and the scan.
+function beside(o) {
+  const f = shoot(plain(), o); const k = Math.max(1, Math.round(f.width / 960)); const g = toGrey(f.data, f.width, f.height, k);
+  const truth = MARKERS.map((m) => f.at(m.x, m.y).map((v) => (v - (k - 1) / 2) / k));
+  const stray = findMarkers(g.data, g.w, g.h).filter((d) => !truth.some((p) => Math.hypot(p[0] - d.x, p[1] - d.y) < 2 * Math.max(d.mx, d.my)));
+  return { r: track(g.data, g.w, g.h, track(g.data, g.w, g.h, null)), stray, scan: scanPage([f], [CRITTER, PATCHES]) };
+}
+// (the weave's dots are 1 to 3 of a marker's squares apart: the coarser ones line up like a marker's edges most often)
+const CUSHIONS = [
+  ['a tablet held upright', { size: [540, 960], fill: 0.62, tilt: 5, rot: 3, shift: [-0.2, -0.5], fabric: { pitch: 1.43 } }],
+  ['full size video', { size: [1080, 1920], fill: 0.7, tilt: 8, rot: -5, shift: [-0.3, -0.4], blur: 1.4, fabric: { at: [0.55, 0.5], dir: 50, pitch: 1.6 } }],
+  ['dim and noisy', { size: [540, 960], fill: 0.7, tilt: 10, rot: 6, tiltDir: 120, shift: [0.2, -0.4], noise: 7, light: { level: 0.35 }, fabric: { at: [0.4, 0.6], dir: 100, pitch: 2.4 } }],
+  ['bright, the page far off', { size: [960, 540], fill: 0.55, tilt: 6, rot: 185, shift: [-0.6, 0], light: { level: 0.92 }, fabric: { at: [0.5, 0.5], dir: 0, pitch: 2.16, dot: 0.7 } }],
+  ['soft, turned a quarter', { size: [720, 960], fill: 0.75, tilt: 12, rot: 93, tiltDir: 250, shift: [0, -0.6], blur: 1.8, noise: 4, fabric: { at: [0.5, 0.62], dir: 80, pitch: 3.1 } }],
+  ['turned a lot', { size: [960, 720], fill: 0.8, tilt: 7, rot: 32, shift: [-0.5, 0], fabric: { at: [0.62, 0.5], dir: -10, pitch: 2.5 } }],
+  ['a fine weave', { size: [540, 960], fill: 0.66, tilt: 6, rot: -4, shift: [0.3, -0.5], fabric: { at: [0.45, 0.55], dir: 120, turn: 30, pitch: 1.1 } }],
+  ['a fine weave, full size video', { size: [1080, 1920], fill: 0.8, tilt: 9, rot: 4, shift: [-0.4, -0.3], noise: 5, light: { level: 0.5 }, fabric: { at: [0.6, 0.55], dir: 30, turn: 0, pitch: 1 } }],
+];
+
+test('a woven cushion beside and under the page is not taken for black squares', (t) => {
+  for (const [k, [what, o]] of CUSHIONS.entries()) {
+    const { r, stray, scan } = beside({ seed: 120 + k, ...o });
+    assert.equal(stray.length, 0, `${what}: ${stray.length} squares seen on the cushion`);
+    assert.equal(r.found, 5, `${what}: ${r.found} squares, hint ${r.hint}`); assert.equal(r.hint, 'ready', what); assert.equal(r.n, 7, what);
+    assert.deepEqual(r.markers.map((m) => m.id).sort(), ['bl', 'br', 'mid', 'tl', 'tr'], `${what}: only the page's own squares are shown`);
+    assert.ok(scan.ok, `${what}: ${scan.reason}`); assert.equal(scan.n, 7, what); assert.equal(scan.markers, 5, what); assert.deepEqual(codes(scan), [], what);
+  }
+  t.diagnostic(`${CUSHIONS.length} looks with a dotted cushion: five squares laid, none on the cushion, all scanned`);
+});
+
+test('floorboards, clutter, a look-alike square and a cushion together still leave the page readable', () => {
+  for (const [k, [what, o]] of CUSHIONS.entries()) {
+    const { r, stray, scan } = beside({ seed: 140 + k, ...o, grain: true, decoy: true });
+    assert.ok(stray.length <= 1, `${what}: ${stray.length} squares seen off the page`);   // the look-alike is a true square
+    assert.equal(r.found, 5, `${what}: ${r.found} squares, hint ${r.hint}`); assert.equal(r.hint, 'ready', what);
+    assert.ok(scan.ok, `${what}: ${scan.reason}`); assert.equal(scan.n, 7, what); assert.equal(scan.markers, 5, what);
+  }
+});
+
+test('a cushion with no page on it shows no squares and never says to move back', () => {
+  for (const [k, [what, o]] of CUSHIONS.entries()) {
+    for (const far of [1, 0.5]) {   // the weave as it is, and twice as fine
+      const f = shoot(plain(), { seed: 160 + k, ...o, absent: true, fabric: { ...o.fabric, at: [0.2, 0.2], pitch: far * o.fabric.pitch } }); const kk = Math.max(1, Math.round(f.width / 960)); const g = toGrey(f.data, f.width, f.height, kk);
+      const r = track(g.data, g.w, g.h, null);
+      assert.equal(r.markers.length, 0, `${what}, weave x ${far}: ${r.markers.length} squares`); assert.notEqual(r.hint, 'back', what); assert.equal(r.ready, false);
+      assert.equal(scanPage([f], [CRITTER]).reason, 'no-page', what);
+    }
+  }
 });
 
 test('a page out of focus still scans: lined up, colors on the right parts', (t) => {

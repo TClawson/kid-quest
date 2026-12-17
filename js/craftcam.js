@@ -5,7 +5,10 @@
 // still for half a second it grabs a few frames by itself: no shutter button. Under it, "Take a
 // photo instead" (the camera app) and "Pick a photo" (the gallery). The screen is kept awake while
 // it is open; the back gesture and its Back button close it; closing stops the camera's tracks.
-// The grabbed frames are handed to the caller and nothing of them is kept here.
+// The grabbed frames are handed to the caller and nothing of them is kept here. The camera is
+// asked to keep focusing by itself where it can (focusMode 'continuous'). While it is open the
+// view keeps a small record of how the looks went (liveRecord: no pictures, only counts and
+// times), which the parents' camera test puts in its report.
 //
 // One view for the whole app, opened by one caller at a time (an owner name), which says what the
 // view says when the camera cannot be used (say), and gets the frames (onFrames), a chosen photo
@@ -33,7 +36,7 @@ export const CAM_SAY = {
 };
 
 // o: the open view's caller: { owner, say, title, details, onFrames, onPhoto, onBack }
-const CAM = { open: false, el: null, stream: null, state: '', error: '', timer: 0, prev: null, readySince: 0, grabbing: false, wake: null, small: null, found: 0, o: null };
+const CAM = { open: false, el: null, stream: null, state: '', error: '', timer: 0, prev: null, readySince: 0, grabbing: false, wake: null, small: null, found: 0, o: null, log: null, focus: null };
 
 /** What the camera is doing, for its callers' tests: { open, owner, state ('closed' when shut), found, grabbing, wake }. */
 export function cameraState() {
@@ -83,9 +86,10 @@ function paintCam() {
  *   say: CAM_SAY in the caller's words, title: a line over the hints, details: false to leave out
  *     the browser's own error text,
  *   onFrames(frames, info): the grabbed frames (ImageData) once the view has closed, info
- *     { from: 'live camera', size, used, grabMs, live },
+ *     { from: 'live camera', size, used, grabMs, live, record (liveRecord) },
  *   onPhoto(file, how): a photo was chosen in the view (how: 'camera app' or 'gallery'), the view closed,
- *   onBack(): the view was closed with its Back button or the back gesture,
+ *   onBack(record): the view was closed with its Back button or the back gesture (record: liveRecord
+ *     of the looks so far, or null when the camera never showed a picture),
  * }
  */
 export async function openCamera(o = {}) {
@@ -105,7 +109,7 @@ export async function openCamera(o = {}) {
 
 async function startStream() {
   stopStream();
-  CAM.state = 'starting'; CAM.error = ''; CAM.prev = null; CAM.readySince = 0; CAM.found = 0; CAM.grabbing = false;
+  CAM.state = 'starting'; CAM.error = ''; CAM.prev = null; CAM.readySince = 0; CAM.found = 0; CAM.grabbing = false; CAM.log = null; CAM.focus = null;
   paintCam();
   if (!navigator.mediaDevices?.getUserMedia) { CAM.state = 'none'; paintCam(); return; }
   let stream;
@@ -129,10 +133,37 @@ async function startStream() {
   for (let i = 0; i < 100 && !video.videoWidth && CAM.stream === stream; i += 1) await sleep(50);
   if (CAM.stream !== stream) return;
   if (!video.videoWidth) { stopStream(); CAM.state = 'error'; CAM.error = 'The camera sent no picture.'; paintCam(); return; }
+  CAM.focus = await keepFocusing(stream);
+  if (CAM.stream !== stream) return;
+  CAM.log = { t0: performance.now(), size: [video.videoWidth, video.videoHeight], looks: 0, ms: 0, seen: null, page: null, ready: null, hints: {}, counts: [0, 0, 0, 0, 0, 0] };
   CAM.state = 'live';
   CAM.el.dataset.camState = 'live';
   setHint(HINTS.none);
   CAM.timer = setTimeout(tick, 0);
+}
+
+// Asks the camera to keep focusing by itself, where it can. Returns { can: the focus modes it has, now: the one it uses }.
+async function keepFocusing(stream) {
+  const vt = stream.getVideoTracks?.()[0];
+  let can = []; let now = '';
+  try {
+    can = vt?.getCapabilities?.().focusMode || [];
+    if (can.includes('continuous')) await vt.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+    now = vt?.getSettings?.().focusMode || '';
+  } catch { /* focus stays as the camera has it */ }
+  return { can: [...can], now };
+}
+
+/**
+ * How the live looks went since the camera showed its picture, for a report: { size [w, h] of the
+ * camera's picture, focus { can, now }, secs open, looks, msPerLook, seen (seconds to the first
+ * black square), page (to the page found), ready (to holding still and ready), counts [looks that
+ * saw 0 .. 5 squares], hints { hint: looks } }, or null.
+ */
+export function liveRecord() {
+  const L = CAM.log; if (!L) return null;
+  const at = (t) => (t === null ? null : Math.round((t - L.t0) / 100) / 10);
+  return { size: L.size, focus: CAM.focus, secs: at(performance.now()), looks: L.looks, msPerLook: L.looks ? Math.round(L.ms / L.looks) : 0, seen: at(L.seen), page: at(L.page), ready: at(L.ready), counts: [...L.counts], hints: { ...L.hints } };
 }
 
 function stopStream() {
@@ -166,6 +197,7 @@ function tick() {
   if (!CAM.open || CAM.state !== 'live' || CAM.grabbing) return;
   const video = CAM.el.querySelector('video'); const vw = video.videoWidth; const vh = video.videoHeight;
   if (vw && vh) {
+    const t0 = performance.now();
     const tw = Math.min(TRACK_W, vw); const th = Math.round((vh * tw) / vw);
     CAM.small ||= document.createElement('canvas');
     if (CAM.small.width !== tw || CAM.small.height !== th) { CAM.small.width = tw; CAM.small.height = th; }
@@ -178,6 +210,13 @@ function tick() {
     drawOverlay(t, vw / tw, vw, vh);
     setHint(t.text);
     const now = performance.now();
+    const L = CAM.log;
+    if (L) {
+      L.looks += 1; L.ms += now - t0; L.counts[Math.min(5, t.markers.length)] += 1; L.hints[t.hint] = (L.hints[t.hint] || 0) + 1;
+      if (t.markers.length && L.seen === null) L.seen = now;
+      if (t.corners && L.page === null) L.page = now;
+      if (t.ready && L.ready === null) L.ready = now;
+    }
     if (t.ready) {
       CAM.readySince ||= now;
       if (now - CAM.readySince >= HOLD_MS) { grab(video, now); return; }
@@ -221,10 +260,10 @@ async function grab(video, readyAt) {
     cx.drawImage(video, 0, 0, vw, vh);
     frames.push(cx.getImageData(0, 0, vw, vh));
   }
-  const grabMs = performance.now() - readyAt; const live = CAM.found; const o = CAM.o;
+  const grabMs = performance.now() - readyAt; const live = CAM.found; const o = CAM.o; const record = liveRecord();
   CAM.el.classList.remove('cr-flash');
   closeCamera();
-  await o?.onFrames?.(frames, { from: 'live camera', size: [vw, vh], used: [vw, vh], grabMs, live });
+  await o?.onFrames?.(frames, { from: 'live camera', size: [vw, vh], used: [vw, vh], grabMs, live, record });
 }
 
 // ---------- keeping the screen awake while the camera is open ----------
@@ -271,7 +310,7 @@ export async function readPhoto(file) {
 function onClick(e) {
   const b = e.target.closest('[data-cr]'); if (!b) return;
   const what = b.dataset.cr;
-  if (what === 'cam-close') { const o = CAM.o; closeCamera(); o?.onBack?.(); }
+  if (what === 'cam-close') { const o = CAM.o; const record = liveRecord(); closeCamera(); o?.onBack?.(record); }
   else if (what === 'cam-retry') startStream();
   else if (what === 'take' && CAM.open && CAM.stream) { stopStream(); CAM.state = 'paused'; paintCam(); }   // the camera app needs the camera
 }
@@ -286,5 +325,5 @@ function onChange(e) {
   o?.onPhoto?.(file, how);
 }
 
-window.addEventListener('popstate', () => { if (CAM.open) { const o = CAM.o; hideCam(); o?.onBack?.(); } });
+window.addEventListener('popstate', () => { if (CAM.open) { const o = CAM.o; const record = liveRecord(); hideCam(); o?.onBack?.(record); } });
 globalThis.document?.addEventListener('visibilitychange', () => { if (CAM.open && document.visibilityState === 'visible') takeWake(); });
