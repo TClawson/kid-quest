@@ -8,7 +8,7 @@
 import { HOLLOW } from './preserveart.js';
 
 const WINGS = [['#f59f00', '#ffe8a3'], ['#e64980', '#fcc2d7'], ['#4dabf7', '#e7f5ff'], ['#9775fa', '#f3f0ff'], ['#f76707', '#fff4e6']];
-const RESTS = [[176, 140], [292, 132], [356, 140], [214, 146], [440, 136]];   // over the open meadow, panel pixels
+const RESTS = [[176, 140], [500, 132], [736, 140], [258, 146], [800, 136]];   // over the open meadow, panel pixels
 // wings open, wings up (a antenna, b body, w wing, s its spot)
 const FLY = [
   ['.a...a.', '..aba..', 'wwwbwww', 'wswbwsw', '.wwbww.', '.w.b.w.'],

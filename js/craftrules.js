@@ -57,11 +57,27 @@ export function pagesPerWeek(settings) {
 export const CRAFT_LOOK = 'A';
 
 /**
- * How many pixels long a living animal is, its long side, wherever it lives in the game (the
- * reveal, the page rack, the parents' test): chunky, like the game's own pixel art. The scan
+ * How many pixels long a living animal is, its long side, where it shows alone (the reveal, the
+ * page rack, the parents' test): chunky, like the game's own pixel art. The scan
  * itself is kept at its full size (craftpage.js SPRITE) and cut down to this (craftrig.js shrinkLook).
  */
 export const LIVE_LONG = 56;
+
+/**
+ * How many pixels long an animal is in Oak Hollow (craftpreserve.js: the panel, sibling visits, wild
+ * visitors, hiding, doorways, the copy-me buttons), by its page's size ('s', 'm' or 'l'), so a frog is
+ * smaller than a fox and a bear bigger. LIVE_LONG stays the size of one animal shown alone.
+ */
+export const SIZE_LONG = { s: 44, m: 56, l: 72 };
+
+/**
+ * Pages cut smaller than their size in Oak Hollow: a butterfly is far smaller than a rabbit, and the
+ * two tall animals (a deer, a heron) stand lower than a home; the bear, long and low, keeps its size.
+ */
+export const PAGE_LONG = { 'oak-monarch': 34, 'oak-deer': 64, 'oak-heron': 64 };
+
+/** How many pixels long a page's animal is in Oak Hollow: PAGE_LONG, else its size's SIZE_LONG, else LIVE_LONG. */
+export const hollowLong = (t) => PAGE_LONG[t?.id] ?? SIZE_LONG[t?.size] ?? LIVE_LONG;
 
 /**
  * How many pixels long a colored home stands in the nature preserve (craftpreserve.js), its long

@@ -2,14 +2,17 @@
 // colored animals live. In the village's soft storybook style (style B, like meadowart.js and
 // gardenart.js): warm hue-shifted ramps, ordered dithering, selective outlines (each thing edged
 // in a darker shade of its own color, ink only where it stands on the ground). One art pixel per
-// animal pixel: the living animals (craftlive.js, 56 px long) stand on the same grid.
+// animal pixel: the living animals (craftlive.js, 44 to 72 px long) stand on the same grid.
 //
 // Seen from the side like a stage, not from above like the garden: sky over a soft tree line,
-// then a meadow with depth (nearer is lower). An old oak frames the left edge, its roots running
+// then a meadow with depth (nearer is lower). The panel is twice as wide as a tablet shows at once
+// (HOLLOW.view): the kids drag to see the rest. An old oak frames the left edge, its roots running
 // into an earth bank. Four home plots, left to right, each with a little wooden sign (a picture,
 // no words) waiting for its home picture: the den (the bank and roots at the back), the great oak
 // (open ground and fallen acorns, a mossy stump beside it for a perch), the berry thicket (low
-// bushes at the back) and the pond (still water that mirrors the sky, a muddy near edge).
+// bushes at the back) and the pond (still water that mirrors the sky, a muddy near edge). Between
+// them open meadow with a few quiet things at its back (a fallen log, a few rocks, tall grass and
+// cattails by the pond), and a tree line that varies along the way (a far hill, a tall pair of trees).
 // Kept calmer and lower in contrast than the animals, so the kids' crayon colors pop.
 //
 // Night is its own palette pass (the same scene in night colors, a moon in the sky and the pond),
@@ -17,11 +20,12 @@
 
 import { mix, h2, vnoise, bayer, Buf, grid, inEll, pixelBuffer, nightSkyB, clamp } from './pixelkit.js';
 
-const W = 480; const H = 184;
+const W = 960; const H = 184;
 const MB = 114; // the meadow's back edge: the tree line stands on it
 
 /**
  * Oak Hollow's plan, in panel pixels (one animal pixel each).
+ *  view: about how much of the panel's width a tablet shows at once (the rest is a drag away).
  *  ground: the feet rows animals may stand on, back to front. walk: the x range they roam.
  *  homes: each plot's middle (x) and the feet row a home picture's bottom stands on (y).
  *  signs: each plot's sign post foot. perch: the stump's flat top (x middle, y the feet row, w
@@ -30,18 +34,18 @@ const MB = 114; // the meadow's back edge: the tree line stands on it
  *  hopper's feet row on the mud strip in front of the water.
  */
 export const HOLLOW = {
-  W, H,
+  W, H, view: 480,
   ground: [146, 180],
-  walk: [16, 464],
+  walk: [16, 944],
   homes: [
     { id: 'oak-den', x: 100, y: 162 },
-    { id: 'oak-tree', x: 196, y: 154 },
-    { id: 'oak-thicket', x: 314, y: 156 },
-    { id: 'oak-pond', x: 420, y: 170 },
+    { id: 'oak-tree', x: 340, y: 154 },
+    { id: 'oak-thicket', x: 610, y: 156 },
+    { id: 'oak-pond', x: 900, y: 170 },
   ],
-  signs: { 'oak-den': { x: 36, y: 160 }, 'oak-tree': { x: 206, y: 156 }, 'oak-thicket': { x: 284, y: 158 }, 'oak-pond': { x: 346, y: 166 } },
-  perch: { x: 246, y: 128, w: 30 },
-  pond: { x0: 368, x1: 462, y: 172, feet: 176 },
+  signs: { 'oak-den': { x: 36, y: 160 }, 'oak-tree': { x: 350, y: 156 }, 'oak-thicket': { x: 580, y: 158 }, 'oak-pond': { x: 826, y: 166 } },
+  perch: { x: 436, y: 128, w: 30 },
+  pond: { x0: 848, x1: 942, y: 172, feet: 176 },
 };
 
 // ---------- palettes: day and night, the same keys ----------
@@ -84,7 +88,7 @@ const NIGHT = {
   icon: { paw: '#1a141e', leaf: '#5a8a7a', berry: '#a04a6a', drop: '#5a86c8' },
   fl: ['#7e8aa4', '#8a8a6a', '#6e6a96'],
   ink: '#0a0812', sh: [4, 6, 18],
-  moon: { x: 424, y: 30, r: 7 },
+  moon: { x: 896, y: 30, r: 7 },   // over the pond, which mirrors it
 };
 
 const shade = (P, a) => `rgba(${P.sh.join(',')},${a})`;
@@ -124,27 +128,38 @@ const edges = (P, R) => (t, side) => (side === 'bottom' ? P.ink : side === 'righ
 
 // ---------- the sky and the tree line ----------
 
-/** A line of round crowns: each column's top row, and which crown is on top there. */
-function crowns(seed, step, base, r0, r1, dip = 5) {
+/**
+ * A line of round crowns: each column's top row, and which crown is on top there. lift(x): how
+ * many rows higher the crowns stand round x (a far hill); more: extra crowns { cx, r, b }.
+ */
+function crowns(seed, step, base, r0, r1, dip = 5, lift = () => 0, more = []) {
   const top = new Float32Array(W).fill(H); const who = new Int16Array(W).fill(-1); const cs = [];
-  for (let i = -1; i * step < W + step; i += 1) {
-    const cx = i * step + h2(i, 1, seed) * step * 0.7; const r = r0 + h2(i, 2, seed) * (r1 - r0); const b = base + h2(i, 3, seed) * dip;
+  const add = ({ cx, r, b }) => {
     cs.push({ cx, r, b });
     for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(W, cx + r); x += 1) {
       const t = b - Math.sqrt(Math.max(0, r * r - (x + 0.5 - cx) ** 2)) * 0.85;
       if (t < top[x]) { top[x] = t; who[x] = cs.length - 1; }
     }
+  };
+  for (let i = -1; i * step < W + step; i += 1) {
+    const cx = i * step + h2(i, 1, seed) * step * 0.7;
+    add({ cx, r: r0 + h2(i, 2, seed) * (r1 - r0), b: base + h2(i, 3, seed) * dip - lift(cx) });
   }
+  more.forEach(add);
   return { top, who, cs };
 }
-const FAR = crowns(31, 17, 99, 12, 25, 10);
-const NEAR = crowns(57, 15, 114, 9, 16);
+/** A smooth bump: 0 outside x0 .. x1, `rows` in its middle. */
+const hump = (x, x0, x1, rows) => (x <= x0 || x >= x1 ? 0 : rows * Math.sin((Math.PI * (x - x0)) / (x1 - x0)) ** 2);
+// the far line rises into a long hill behind the thicket and settles low behind the pond; the near
+// line has a tall pair of crowns in the open meadow between the thicket and the pond
+const FAR = crowns(31, 17, 99, 12, 25, 10, (x) => hump(x, 500, 800, 9) - hump(x, 820, 980, 5));
+const NEAR = crowns(57, 15, 114, 9, 16, 5, (x) => hump(x, 230, 300, 3), [{ cx: 742, r: 21, b: 116 }, { cx: 764, r: 15, b: 115 }]);
 
 function sky(px, P, night) {
   if (night) { nightSkyB(px, { W, top: 0, horizon: (x) => FAR.top[x], ramp: P.sky, seed: 9, moon: P.moon, depth: 80 }); return; }
   for (let x = 0; x < W; x += 1) for (let y = 0; y < FAR.top[x]; y += 1) px(x, y, pick(P.sky, (y / 92) * 4 + (vnoise(x, y, 40, 3) - 0.5) * 0.5, x, y, 0.8));
   // a few soft clouds, low in contrast
-  for (const [cx, cy, n] of [[150, 22, 4], [318, 40, 3], [446, 16, 3], [66, 50, 2]]) {
+  for (const [cx, cy, n] of [[150, 22, 4], [318, 40, 3], [446, 16, 3], [66, 50, 2], [574, 30, 2], [668, 12, 4], [784, 44, 3], [930, 20, 2]]) {
     const inC = (x, y) => y <= cy + 2 && Array.from({ length: n }, (_, k) => k).some((k) => inEll(x, y, cx + (k - (n - 1) / 2) * 8, cy - (k % 2 ? 1 : 3) + (k === 0 || k === n - 1 ? 2 : 0), 6.5, 4.5));
     for (let y = cy - 9; y <= cy + 2; y += 1) for (let x = cx - n * 5 - 6; x <= cx + n * 5 + 6; x += 1) {
       if (!inC(x, y)) continue;
@@ -189,10 +204,10 @@ function meadow(px, P) {
     const v = 5.1 - t * 2.4;
     for (let k = 0; k < hgt; k += 1) px(x + (k === hgt - 1 && h2(x, 1, 25) < 0.5 ? 1 : 0), y - k, k === hgt - 1 ? P.g[clamp(Math.round(v + 1), 0, 6)] : P.g[clamp(Math.round(v - 1), 0, 6)]);
   }
-  // a few little flowers in clumps, mostly toward the back
-  for (let i = 0; i < 22; i += 1) {
-    const cx = 20 + h2(i, 1, 26) * 440; const cy = MB + 6 + h2(i, 2, 26) ** 1.6 * 60; const c = P.fl[i % 3];
-    for (let j = 0; j < 4; j += 1) { const x = Math.round(cx + (h2(i, j, 27) - 0.5) * 12); const y = Math.round(cy + (h2(j, i, 28) - 0.5) * 5); px(x, y, c); px(x, y + 1, P.g[2]); }
+  // a few little flowers in clumps, mostly toward the back (as many again over the right half)
+  for (let i = 0; i < 44; i += 1) {
+    const s = i < 22 ? 26 : 126; const cx = i < 22 ? 20 + h2(i, 1, s) * 440 : W / 2 + h2(i, 1, s) * (W / 2 - 20); const cy = MB + 6 + h2(i, 2, s) ** 1.6 * 60; const c = P.fl[i % 3];
+    for (let j = 0; j < 4; j += 1) { const x = Math.round(cx + (h2(i, j, s + 1) - 0.5) * 12); const y = Math.round(cy + (h2(j, i, s + 2) - 0.5) * 5); px(x, y, c); px(x, y + 1, P.g[2]); }
   }
 }
 
@@ -284,10 +299,11 @@ function oldOak(px, P) {
 // ---------- the great oak's plot and the stump ----------
 
 function oakPlot(px, P) {
+  const X = HOLLOW.homes.find((h) => h.id === 'oak-tree').x;   // fallen acorns and leaves round the plot
   const acorn = (x, y) => { px(x, y, P.bark[1]); px(x + 1, y, P.bark[2]); px(x, y + 1, P.wood[3]); px(x + 1, y + 1, P.wood[2]); px(x, y + 2, P.wood[2]); px(x + 1, y + 2, P.wood[1]); };
   const leaf = (x, y, c) => { px(x, y, c[1]); px(x + 1, y, c[0]); px(x + 2, y + 1, c[0]); px(x + 1, y + 1, c[1]); };
-  for (const [x, y] of [[168, 150], [206, 158], [224, 151], [182, 162], [214, 166]]) acorn(x, y);
-  for (const [x, y, k] of [[176, 156, 0], [196, 150, 1], [230, 160, 0], [160, 162, 1], [204, 170, 1]]) leaf(x, y, k ? [P.wood[2], P.wood[3]] : [P.bark[2], P.bark[4]]);
+  for (const [x, y] of [[-28, 150], [10, 158], [28, 151], [-14, 162], [18, 166]]) acorn(X + x, y);
+  for (const [x, y, k] of [[-20, 156, 0], [0, 150, 1], [34, 160, 0], [-36, 162, 1], [8, 170, 1]]) leaf(X + x, y, k ? [P.wood[2], P.wood[3]] : [P.bark[2], P.bark[4]]);
 }
 
 function stump(px, P) {
@@ -320,12 +336,58 @@ function stump(px, P) {
   b.blit(px, X - cx, Y - tz);
 }
 
+// ---------- quiet things at the open meadow's back (all behind the feet rows) ----------
+
+/** A fallen log lying along the meadow's back, x0 .. x0 + len, its underside on row y: moss on top, the cut end's rings at the right. */
+function fallenLog(px, P, x0, y, len) {
+  shadowEll(px, P, x0 + len / 2 + 2, y + 0.5, len / 2 + 4, 1.6, 0.2);
+  const b = new Buf(len + 2, 9, 2); const r = 3.6; const cy = 4.5;
+  b.fill(0, 0, len + 1, 9, (x, yy) => (Math.abs(yy + 0.5 - cy) <= r - (x === 0 && Math.abs(yy + 0.5 - cy) > 2 ? 1 : 0) ? '?' : null), 'log');
+  rimLight(b, P.bark, 3, 2, 1, (x, yy) => (h2(x >> 1, yy, 96) < 0.25 ? P.bark[1] : yy < cy ? P.bark[3] : P.bark[2]));
+  b.map((c, t, x, yy) => (!b.get(x, yy - 1) && vnoise(x, 0, 4, 97) > 0.45 ? P.moss[3] : !b.get(x, yy - 2) && vnoise(x, 1, 4, 97) > 0.55 ? P.moss[2] : c));
+  for (let yy = 1; yy < 8; yy += 1) for (let x = len - 2; x <= len; x += 1) if (b.get(x, yy)) b.set(x, yy, Math.hypot(x - (len - 1), yy + 0.5 - cy) < 1.6 ? P.wood[3] : P.wood[4]);   // the cut end
+  b.set(len - 1, Math.floor(cy), P.wood[2]);
+  b.outline(edges(P, P.bark));
+  b.blit(px, x0, y - 8);
+}
+/** A low rock (w x h) sitting on row y, x its middle: lit from the top left, moss on its crown. */
+function rock(px, P, x, y, w, h) {
+  shadowEll(px, P, x + 1, y + 0.5, w / 2 + 2, 1.4, 0.2);
+  const b = new Buf(w + 2, h + 2, 2); const cx = (w + 1) / 2;
+  b.fill(0, 0, w + 2, h + 2, (u, v) => (inEll(u, v, cx, h + 1, w / 2, h) && v <= h ? '?' : null), 'rock');
+  rimLight(b, P.stone, 2, 1, 0, (u, v) => (u < cx - 1 && v < h * 0.6 ? P.stone[2] : P.stone[1]));
+  b.map((c, t, u, v) => (!b.get(u, v - 1) && u > cx - w * 0.3 && u < cx + w * 0.15 ? P.moss[2] : c));
+  b.outline((t, side) => (side === 'bottom' ? P.ink : side === 'right' ? P.stone[0] : P.stone[1]));
+  b.blit(px, Math.round(x - cx), y - h - 1);
+}
+/** Tall meadow grass, a few blades leaning, rooted on row y from x0 to x1, with a cattail or two. */
+function tallGrass(px, P, x0, x1, y, seed) {
+  for (let x = x0; x <= x1; x += 1) {
+    if (h2(x, 0, seed) < 0.45 + 0.4 * Math.abs((x - (x0 + x1) / 2) / ((x1 - x0) / 2)) ** 2) continue;   // thicker in the middle
+    const hgt = 6 + Math.floor(h2(x, 1, seed) * 9); const lean = h2(x, 2, seed) < 0.5 ? -1 : 1;
+    for (let k = 0; k < hgt; k += 1) px(x + (k > hgt * 0.6 ? lean : 0), y - k, k > hgt - 3 ? P.g[5] : k < 2 ? P.g[2] : P.g[3]);
+    if (h2(x, 3, seed) < 0.12) {   // a cattail: a brown head 2 wide and 4 tall, lit on the left, a thin spike over it
+      const cx = x + lean - (lean > 0 ? 1 : 0);
+      for (let k = 0; k < 4; k += 1) { px(cx, y - hgt - k, P.wood[k === 0 ? 1 : 2]); px(cx + 1, y - hgt - k, P.wood[1]); }
+      px(cx + (lean > 0 ? 1 : 0), y - hgt - 4, P.leaf[3]);
+    }
+  }
+}
+
+function meadowThings(px, P) {
+  rock(px, P, 240, 143, 7, 4);                                          // between the den and the great oak
+  rock(px, P, 498, 143, 11, 6); rock(px, P, 512, 144, 6, 4);           // between the stump and the thicket
+  fallenLog(px, P, 722, 142, 38);                                       // in the open meadow before the pond
+  tallGrass(px, P, 772, 812, 145, 98);                                  // tall grass and cattails by the pond
+}
+
 // ---------- the berry thicket ----------
 
 function thicket(px, P) {
-  const bushes = [[294, 145, 15, 12], [318, 143, 20, 17], [342, 146, 14, 11], [306, 147, 10, 7]];
+  const X = HOLLOW.homes.find((h) => h.id === 'oak-thicket').x;
+  const bushes = [[X - 20, 145, 15, 12], [X + 4, 143, 20, 17], [X + 28, 146, 14, 11], [X - 8, 147, 10, 7]];
   bushes.forEach(([cx, by, rx, ry]) => shadowEll(px, P, cx + 2, by, rx + 3, 2.5, 0.2));
-  const b = new Buf(90, 36, 4); const X0 = 270; const Y0 = 112;
+  const b = new Buf(90, 36, 4); const X0 = X - 44; const Y0 = 112;
   const lumps = [];
   bushes.forEach(([cx, by, rx, ry], i) => { for (let k = 0; k < 5; k += 1) { const a = Math.PI * (0.15 + 0.7 * (k / 4)); lumps.push([cx - X0 + Math.cos(a) * rx * 0.55, by - Y0 - ry * 0.45 - Math.sin(a) * ry * 0.45, rx * 0.55, ry * 0.55, i]); } lumps.push([cx - X0, by - Y0 - ry * 0.4, rx, ry * 0.62, i]); });
   b.fill(0, 0, 90, 36, (x, y) => {
@@ -346,7 +408,7 @@ function thicket(px, P) {
 
 // ---------- the pond ----------
 
-const PZ = { x0: 356, x1: 478, yf: 146, yn: HOLLOW.pond.y };
+const PZ = { x0: HOLLOW.pond.x0 - 12, x1: HOLLOW.pond.x1 + 16, yf: 146, yn: HOLLOW.pond.y };   // the painted water
 const inPond = (x, y) => { const cx = (PZ.x0 + PZ.x1) / 2; const rx = (PZ.x1 - PZ.x0) / 2; const cy = (PZ.yf + PZ.yn) / 2; const ry = (PZ.yn - PZ.yf) / 2; return Math.abs((x + 0.5 - cx) / rx) ** 5 + Math.abs((y + 0.5 - cy) / ry) ** 2 <= 1; };
 function pond(px, P, night) {
   const moon = P.moon;
@@ -375,16 +437,18 @@ function pond(px, P, night) {
     for (let i = 0; i < hw * 2; i += 1) if (h2(x0 + i, y, 76) > 0.22) px(x0 + i, y, i === 0 || i === hw * 2 - 1 ? P.water[4] : P.water[5]);
   }
   // lily pads, flat on the water
-  for (const [x, y, f] of [[386, 156, 1], [436, 163, 0], [458, 151, 0]]) {
+  for (const [u, y, f] of [[30, 156, 1], [80, 163, 0], [102, 151, 0]]) {
+    const x = PZ.x0 + u;
     px(x + 1, y, P.leaf[4], 5, 1); px(x, y + 1, P.leaf[2], 3, 1); px(x + 4, y + 1, P.leaf[2], 3, 1); px(x + 1, y + 2, P.water[1], 6, 1);
     if (f) { px(x + 2, y - 1, P.berry[2]); px(x + 3, y - 1, P.fl[1]); px(x + 4, y - 1, P.berry[2]); px(x + 3, y - 2, P.berry[2]); }
   }
   // reeds and cattails at the far bank
-  for (const [x, n] of [[364, 4], [380, 2], [458, 3], [472, 5]]) reedClump(px, P, x, PZ.yf + 1, n, 10, 77 + x);
+  for (const [u, n] of [[8, 4], [24, 2], [102, 3], [116, 5]]) reedClump(px, P, PZ.x0 + u, PZ.yf + 1, n, 10, 433 + u, 356 + u);
 }
-function reedClump(px, P, x, y, n, tall, seed) {
+/** A clump of n reeds rooted on row y round x, `tall` about their height; their heights seeded by seed and hx. */
+function reedClump(px, P, x, y, n, tall, seed, hx = x) {
   for (let i = 0; i < n; i += 1) {
-    const bx = x + i * 2 - n; const hgt = tall - 3 + Math.floor(h2(i, x, seed) * 7); const lean = i < n / 2 ? -1 : 1;
+    const bx = x + i * 2 - n; const hgt = tall - 3 + Math.floor(h2(i, hx, seed) * 7); const lean = i < n / 2 ? -1 : 1;
     for (let k = 0; k < hgt; k += 1) px(bx + (k > hgt * 0.65 ? lean : 0), y - k, k > hgt - 2 ? P.leaf[4] : i % 2 ? P.leaf[3] : P.leaf[2]);
     if (h2(i, y, seed) < 0.5) { const cx = bx + lean; px(cx, y - hgt - 1, P.wood[2]); px(cx, y - hgt - 2, P.wood[1]); px(cx, y - hgt - 3, P.wood[1]); px(cx, y - hgt - 4, P.leaf[3]); }
   }
@@ -398,6 +462,8 @@ const ICONS = {
   berry: ['...g.', '..g..', '.b.b.', 'bBbbb', '.bbB.'],
   drop: ['..d..', '.ddd.', 'dDddd', 'ddddd', '.ddd.'],
 };
+/** A sign post and its shadow fit in this box round its foot (HOLLOW.signs): left of x, up from y, w x h. */
+export const SIGN_BOX = { left: 10, up: 22, w: 21, h: 25 };
 const SIGN_ICON = { 'oak-den': 'paw', 'oak-tree': 'leaf', 'oak-thicket': 'berry', 'oak-pond': 'drop' };
 function sign(px, P, x, y, icon) {
   shadowEll(px, P, x + 2, y, 6, 1.6, 0.22);
@@ -422,8 +488,8 @@ function front(px, P) {
       for (let k = 0; k < hgt; k += 1) px(Math.round(bx + lean * k * 0.5), H - 1 - k, k > hgt - 2 ? P.g[4] : i % 2 ? P.g[1] : P.g[2]);
     }
   }
-  reedClump(px, P, PZ.x0 + 4, PZ.yn + 6, 4, 16, 91);
-  reedClump(px, P, PZ.x1 - 2, PZ.yn + 5, 3, 13, 92);
+  reedClump(px, P, PZ.x0 + 4, PZ.yn + 6, 4, 16, 91, 360);
+  reedClump(px, P, PZ.x1 - 2, PZ.yn + 5, 3, 13, 92, 476);
 }
 
 // ---------- the whole hollow ----------
@@ -438,8 +504,9 @@ export const SCENERY = { oak: 1, bank: 2, thicket: 3, stump: 4, sign: 5, reeds: 
  * HOLLOW.H RGBA bytes (Uint8ClampedArray): back is the scene; front is clear except what stands
  * in front of the animals. owner is one byte a pixel: the SCENERY painted last over that pixel
  * (the old oak's trunk and crown, the den's bank with its roots and ferns, the thicket's bushes,
- * the stump, the sign posts, the grass and reeds in front), 0 for the rest. Kept per night value:
- * shared, don't change them.
+ * the stump, the sign posts, the grass and reeds in front), 0 for the rest. bare: for each sign
+ * post (HOLLOW.signs) the scene under it, { x, y, w, h, data } (SIGN_BOX round its foot), to paint
+ * over a sign whose home has grown. Kept per night value: shared, don't change them.
  */
 export function hollowPixels(night = false) {
   const key = night ? 'night' : 'day';
@@ -459,15 +526,22 @@ export function hollowPixels(night = false) {
   treeLine(px, P);
   meadow(px, P);
   oakPlot(px, P);
+  meadowThings(px, P);
   as('bank', () => bank(px, P));
   as('thicket', () => thicket(px, P));
   as('stump', () => stump(px, P));
   pond(px, P, night);
-  if (night) for (const [x, y] of [[286, 128], [330, 122], [352, 136], [214, 140], [158, 120], [400, 146]]) { px(x, y, '#e8f4a0'); px(x + 1, y, 'rgba(232,244,160,0.35)'); px(x - 1, y, 'rgba(232,244,160,0.35)'); }
+  if (night) for (const [x, y] of [[158, 120], [214, 140], [262, 128], [392, 122], [488, 136], [530, 124], [676, 140], [718, 126], [790, 132], [880, 146]]) { px(x, y, '#e8f4a0'); px(x + 1, y, 'rgba(232,244,160,0.35)'); px(x - 1, y, 'rgba(232,244,160,0.35)'); }
   as('oak', () => oldOak(px, P));
+  const bare = {};   // the scene under each sign post, kept before it is painted
+  for (const [id, s] of Object.entries(HOLLOW.signs)) {
+    const x0 = s.x - SIGN_BOX.left; const y0 = s.y - SIGN_BOX.up; const { w, h } = SIGN_BOX; const data = new Uint8ClampedArray(4 * w * h);
+    for (let v = 0; v < h; v += 1) for (let u = 0; u < w; u += 1) { const x = x0 + u; const y = y0 + v; if (x >= 0 && y >= 0 && x < W && y < H) data.set(img.data.subarray(4 * (y * W + x), 4 * (y * W + x) + 4), 4 * (v * w + u)); }
+    bare[id] = { x: x0, y: y0, w, h, data };
+  }
   as('sign', () => Object.entries(HOLLOW.signs).forEach(([id, s]) => sign(px, P, s.x, s.y, SIGN_ICON[id])));
   as('reeds', () => front(owns(fr.px), P));
-  const out = { back: img.data, front: fr.data, owner };
+  const out = { back: img.data, front: fr.data, owner, bare };
   kept.set(key, out);
   return out;
 }

@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { PAGES } from '../js/craftpages.js';
 import { SHEET, ART, FRAME, MOD, MARKERS, STRIP, BOXES, WORK, SPRITE, PATCHES, MOVES, stripBits, stripNumber, boxesFor, zOrder, sheetItems, pageSvg, textBox, rasterSheet, checkTemplate, spriteFrame, partMasks } from '../js/craftpage.js';
 import { flattenPath, fillPolys, strokePolys } from '../js/pathkit.js';
 import { CRITTER, oval, pill } from './helpers/fakephoto.js';
@@ -295,6 +296,20 @@ test('checkTemplate checks the eyes, lines, guides, feet and the words', () => {
   assert.deepEqual(checkTemplate({}), ['the page has no id']);
   says(checkTemplate({ id: 'x', n: 3, name: 'X', parts: [] }), /the page has no parts/);
   assert.equal(vary((t) => { t.eyes = [[108, 125]]; t.feet = 230; part(t, 'head').pivot = [0, 0]; }).length, 3, 'every problem is listed, not only the first');
+});
+
+test('checkTemplate: a home\'s perch stands on the top edge of a part; partMasks gives it in pixels', () => {
+  const tree = PAGES.find((t) => t.id === 'oak-tree');
+  assert.deepEqual(checkTemplate(tree), []);
+  const v = (fn) => { const t = structuredClone(tree); fn(t); return checkTemplate(t); };
+  says(v((t) => { t.perch = [ART.x + 2, ART.y + 2]; }), /perch: a bird there stands on nothing/);
+  says(v((t) => { t.perch = [1, 2, 3]; }), /perch: a home may have \[x, y\]/);
+  says(v((t) => { t.perch = [400, 100]; }), /perch: a home may have \[x, y\]/);
+  says(vary((t) => { t.perch = [100, 100]; }), /perch: a home may have \[x, y\]/, 'an animal has no perch');
+  const m = partMasks(tree, 96); const [x, y] = m.perch.map(Math.round);
+  assert.ok(!m.owner[y * m.w + x] || !m.owner[(y - 2) * m.w + x], 'above the branch: air');
+  assert.ok(m.owner[(y + 1) * m.w + x], 'under its feet: the branch');
+  assert.equal(partMasks(PAGES.find((t) => t.id === 'oak-den'), 96).perch, null, 'a home with none: null');
 });
 
 test('checkTemplate: every line, fill and guide names the part it sits on, and stays on it', () => {

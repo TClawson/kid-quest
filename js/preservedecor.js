@@ -592,8 +592,17 @@ export function paintHeart(put, [x, y], full, o = {}) {
     else put(x + i, y + j, ch === 'o' ? (o.night ? 'rgba(10,8,18,0.75)' : 'rgba(59,34,53,0.7)') : ch === 'h' ? 'rgba(255,240,244,0.55)' : 'rgba(255,236,242,0.32)');
   } });
 }
-/** The row of five hearts, the first `n` full, its top left corner at [x, y]. o: { night }. */
+/** A heart's own pixels: [x, y] in its box. */
+const HEART_PX = HEART_ROWS.flatMap((r, j) => [...r].map((ch, i) => (ch === '.' ? null : [i, j])).filter(Boolean));
+/** The pixels just outside a heart (beside or over or under one of its own), for a 1 pixel line round it: [x, y] from its box's top left. */
+export const HEART_RING = (() => {
+  const own = new Set(HEART_PX.map(([i, j]) => `${i},${j}`)); const ring = new Map();
+  for (const [i, j] of HEART_PX) for (const [u, v] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) if (!own.has(`${u},${v}`)) ring.set(`${u},${v}`, [u, v]);
+  return [...ring.values()];
+})();
+/** The row of five hearts, the first `n` full, its top left corner at [x, y]. o: { night, ring (a dark 1 pixel line round each, so they read over leaves and sky alike) }. */
 export function paintHearts(put, [x, y], n, o = {}) {
+  if (o.ring) for (let i = 0; i < 5; i += 1) for (const [u, v] of HEART_RING) put(x + i * HEART.step + u, y + v, o.night ? '#0a0812' : '#2a1830');
   for (let i = 0; i < 5; i += 1) paintHeart(put, [x + i * HEART.step, y], i < n, o);
 }
 /**

@@ -296,6 +296,20 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
 .pv-stage { width: fit-content; max-width: 100%; box-sizing: border-box; margin: 0 auto; overflow-x: auto; overflow-y: hidden; border: 3px solid var(--px-ink); border-radius: 6px; background: var(--px-ink); }
 .pv-box { position: relative; overflow: hidden; }
 .pv-canvas { display: block; image-rendering: pixelated; transform-origin: 0 0; cursor: pointer; }
+/* pinned to the view over the stage: the heart row (its own canvas, grown like the panel), the edge
+   pointers to a wish or a gift out of view, and the "see everyone" button ("Back" while everyone shows) */
+.pv-row { position: absolute; z-index: 2; pointer-events: none; image-rendering: pixelated; transform-origin: 0 0; }
+.pv-row[hidden] { display: none; }
+.pv-point { position: absolute; z-index: 3; display: block; margin: 0; padding: 4px; border: 3px solid var(--px-ink); border-radius: 10px; background: #fffdf5; box-shadow: 0 3px 0 rgba(27, 20, 48, 0.35); cursor: pointer; }
+.pv-point[hidden] { display: none; }
+.pv-point.l { left: 8px; }
+.pv-point.r { right: 8px; }
+.pv-point canvas, .pv-all canvas { display: block; image-rendering: pixelated; pointer-events: none; }
+.pv-point.dim canvas { opacity: 0.55; }
+.pv-point:active, .pv-all:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(27, 20, 48, 0.3); }
+.pv-all { position: absolute; z-index: 3; top: 9px; right: 9px; display: flex; align-items: center; gap: 6px; margin: 0; padding: 4px 10px 4px 7px; border: 3px solid var(--px-ink); border-radius: 10px; background: linear-gradient(#f3e2c0, #dcc08e); font: 700 1rem/1 var(--px-font); color: #4a3d5c; cursor: pointer; box-shadow: 0 3px 0 rgba(27, 20, 48, 0.3); }
+.pv-all:disabled { opacity: 0.5; cursor: default; }
+.pv-stage.panning .pv-canvas { cursor: grabbing; }
 .pv-bubble { position: absolute; z-index: 2; margin: 0; width: max-content; max-width: 190px; box-sizing: border-box; padding: 6px 10px; font: 700 1rem/1.2 var(--px-font); text-align: center; background: #fffdf5; border: 3px solid var(--px-ink); border-radius: 8px; box-shadow: 0 3px 0 rgba(27, 20, 48, 0.35); pointer-events: none; }
 /* who lives here: a tile for each page (its living picture, or a pale silhouette), the count and the hint */
 .pv-life { margin: 12px auto 0; width: min(760px, 100%); box-sizing: border-box; display: grid; gap: 6px; justify-items: center; padding: 10px 12px; }
@@ -342,6 +356,10 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
 .pv-snack figcaption { font: 700 1rem/1 var(--px-font); }
 .pv-fact, .pv-since { margin: 0; }
 @media (max-width: 700px) {
+  .pv-all { top: 7px; right: 7px; padding: 3px 8px 3px 5px; font-size: 0.9rem; }
+  .pv-wrap.wide .pv-all { top: 4px; right: 4px; gap: 4px; padding: 2px 6px 2px 4px; }
+  .pv-point.l { left: 6px; }
+  .pv-point.r { right: 6px; }
   .pv-name { font-size: 1.1rem; }
   .pv-tile { width: 54px; height: 48px; padding: 3px; }
   .pv-count, .pv-hint { font-size: 1rem; }

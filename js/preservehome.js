@@ -1,7 +1,8 @@
 // The pure parts of moving in and of wild visitors in Oak Hollow (craftpreserve.js shows them): where
-// an animal stands in its home's doorway in the panel, the small outline of a home that an animal
-// camping by its ghost dreams of (preservedecor.js paintHomeBubble), and the paper-white look of a
-// visitor whose page is not colored yet. No DOM; positions are panel pixels.
+// an animal stands in its home's doorway in the panel and the opening it shows through there, the
+// shape of a home's ghost, the small outline of a home that an animal camping by its ghost dreams of
+// (preservedecor.js paintHomeBubble), and the paper-white look of a visitor whose page is not colored
+// yet. No DOM; positions are panel pixels.
 
 import { partMasks, PAPER } from './craftpage.js';
 import { PAD } from './craftrig.js';
@@ -30,26 +31,99 @@ export function doorPlace(plot, box, door) {
 }
 
 /**
- * A home's outline, about `most` pixels on its long side, from its page's part masks: the shape of
- * its big parts (each a twentieth of the page's area or more: a burrow, a trunk, a crown, a mound,
- * not a stray leaf or acorn), whole also where other parts lie over them, cut at four times the
- * size with the holes in it filled and shrunk to `most` (a pixel is in where half or more of what it
- * covers is); then { w, h, data } cut to that shape's box, data 1 on each pixel of the shape with a
- * pixel outside it next to it (left, right, above or below; the box's edge counts as outside).
+ * A mask (1 on, 0 off; w x h) with every gap up to 2r pixels wide closed (dilated then eroded
+ * by a disc of radius r), so thin parts close together, like the blades of a reed clump, become one
+ * mass. Nothing is added outside the gaps: the shape's box and its edges on the mask's border stay.
  */
-export function homeOutline(t, most = 14) {
-  const K = 4; const m = partMasks(t, most * K); const { w, h, owner } = m;
-  const area = (f) => f.reduce((n, v) => n + (v ? 1 : 0), 0);
-  const all = area(owner); const big = m.parts.filter((p) => area(p.fill) * 20 >= all);
-  const solid = new Uint8Array(w * h); for (const p of big) for (let j = 0; j < solid.length; j += 1) if (p.fill[j]) solid[j] = 1;
-  const out = new Uint8Array(w * h); const stack = [];   // the outside: pixels off the shape reached from the edge
+export function closeGaps(on, w, h, r = 2) {
+  const P = r; const W = w + 2 * P; const Hh = h + 2 * P; const disc = [];
+  for (let dy = -r; dy <= r; dy += 1) for (let dx = -r; dx <= r; dx += 1) if (dx * dx + dy * dy <= r * r) disc.push([dx, dy]);
+  const grown = new Uint8Array(W * Hh);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (on[y * w + x]) for (const [dx, dy] of disc) grown[(y + P + dy) * W + x + P + dx] = 1;
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      if (on[y * w + x]) { out[y * w + x] = 1; continue; }
+      let all = true;
+      for (const [dx, dy] of disc) { const u = x + P + dx; const v = y + P + dy; if (u < 0 || v < 0 || u >= W || v >= Hh || !grown[v * W + u]) { all = false; break; } }
+      if (all) out[y * w + x] = 1;
+    }
+  }
+  return out;
+}
+
+/** The widest gap (pixels at the size it is drawn) a home's ghost and its dreamed outline close, so a clump of thin parts reads as one shape. */
+export const GHOST_GAP = 5;
+
+/**
+ * A home's ghost shape at `long` pixels: { w, h, on } (partMasks' cut), 1 on each pixel of the page's
+ * parts with gaps up to GHOST_GAP pixels closed (closeGaps) and holes filled, so its outline traces
+ * masses, not blades.
+ */
+export function ghostShape(t, long) {
+  const m = partMasks(t, long);
+  return { w: m.w, h: m.h, on: fillHoles(closeGaps(Uint8Array.from(m.owner, (v) => (v ? 1 : 0)), m.w, m.h, Math.ceil(GHOST_GAP / 2)), m.w, m.h) };
+}
+
+/** A mask with its holes filled: every off pixel not reached from the border through off pixels (left, right, up, down) turned on. */
+export function fillHoles(on, w, h) {
+  const out = new Uint8Array(w * h); const stack = [];
   for (let x = 0; x < w; x += 1) stack.push(x, (h - 1) * w + x);
   for (let y = 0; y < h; y += 1) stack.push(y * w, y * w + w - 1);
   while (stack.length) {
-    const j = stack.pop(); if (out[j] || solid[j]) continue;
+    const j = stack.pop(); if (out[j] || on[j]) continue;
     out[j] = 1; const x = j % w;
     if (x > 0) stack.push(j - 1); if (x < w - 1) stack.push(j + 1); if (j >= w) stack.push(j - w); if (j < w * (h - 1)) stack.push(j + w);
   }
+  return out.map((v) => 1 - v);
+}
+
+/** A doorway is an opening when the part at its middle is no wider than this many doorways (a burrow, a hollow); a pond's log in open water is not. */
+const OPENING_FIT = 2;
+
+/**
+ * A home's door opening in the frames of its picture at `long` pixels (as doorFrame: PAD clear pixels
+ * round the cut, none for a ghost): { x0, y0, w, h, on } with on 1 on each pixel of the part that
+ * fills the doorway (the part at the doorway's middle, a few pixels over its floor: a burrow, a
+ * hollow), grown by a pixel so its edge shows; null when the page has no door or that part is wider
+ * than OPENING_FIT doorways (no opening: whoever is there shows whole).
+ */
+export function doorOpening(t, long, ghost = false) {
+  const m = partMasks(t, long); const d = m.door; if (!d) return null;
+  const pad = ghost ? 0 : PAD; const x = Math.round(d[0]); const y = Math.round(d[1] - Math.max(2, long / 32));
+  const o = x >= 0 && y >= 0 && x < m.w && y < m.h ? m.owner[y * m.w + x] : 0; if (!o) return null;
+  let x0 = m.w; let y0 = m.h; let x1 = -1; let y1 = -1;
+  for (let j = 0; j < m.owner.length; j += 1) if (m.owner[j] === o) { const u = j % m.w; const v = (j - u) / m.w; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
+  if (x1 - x0 + 1 > OPENING_FIT * d[2]) return null;
+  x0 -= 1; y0 -= 1; const w = x1 - x0 + 2; const h = y1 - y0 + 2; const on = new Uint8Array(w * h);
+  for (let v = 0; v < h; v += 1) {
+    for (let u = 0; u < w; u += 1) {
+      let hit = false;
+      for (let b = -1; b <= 1 && !hit; b += 1) for (let a = -1; a <= 1 && !hit; a += 1) { const X = x0 + u + a; const Y = y0 + v + b; hit = X >= 0 && Y >= 0 && X < m.w && Y < m.h && m.owner[Y * m.w + X] === o; }
+      if (hit) on[v * w + u] = 1;
+    }
+  }
+  return { x0: x0 + pad, y0: y0 + pad, w, h, on };
+}
+
+/** The widest gap (pixels at the outline's own size) a dreamed home's outline closes: a reed clump is one stroke, not a row of blades. */
+export const OUTLINE_GAP = 1;
+
+/**
+ * A home's outline, about `most` pixels on its long side, from its page's part masks: the shape of
+ * its big parts (each a twentieth of the page's area or more: a burrow, a trunk, a crown, a mound,
+ * not a stray leaf or acorn), whole also where other parts lie over them, cut at four times the
+ * size with gaps up to `gap` pixels (at `most`) closed (closeGaps) and the holes in it filled, and
+ * shrunk to `most` (a pixel is in where half or more of what it covers is); then { w, h, data } cut to that shape's box, data 1 on each pixel of the shape with a
+ * pixel outside it next to it (left, right, above or below; the box's edge counts as outside).
+ */
+export function homeOutline(t, most = 14, gap = OUTLINE_GAP) {
+  const K = 4; const m = partMasks(t, most * K); const { w, h, owner } = m;
+  const area = (f) => f.reduce((n, v) => n + (v ? 1 : 0), 0);
+  const all = area(owner); const big = m.parts.filter((p) => area(p.fill) * 20 >= all);
+  let solid = new Uint8Array(w * h); for (const p of big) for (let j = 0; j < solid.length; j += 1) if (p.fill[j]) solid[j] = 1;
+  if (gap) solid = closeGaps(solid, w, h, Math.ceil((gap * K) / 2));
+  const out = fillHoles(solid, w, h).map((v) => 1 - v);   // the outside: pixels off the shape reached from the edge
   const sw = Math.ceil(w / K); const sh = Math.ceil(h / K); const shape = new Uint8Array(sw * sh);
   for (let y = 0; y < sh; y += 1) for (let x = 0; x < sw; x += 1) {
     let n = 0; let cells = 0;

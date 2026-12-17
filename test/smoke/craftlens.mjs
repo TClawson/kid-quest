@@ -239,7 +239,7 @@ assert.equal(await text(page, '.rack-card[data-id="oak-fox"] .guide-mark'), 'Ali
 assert.equal(await page.locator('.rack-card[data-id="oak-fox"] .rack-new').count(), 0);
 assert.ok(await orange(page, '.rack-card[data-id="oak-fox"] [data-alive-mini] canvas') > 100, 'the little living fox');
 assert.ok(await crisp(page, '.rack-card[data-id="oak-fox"] [data-alive-mini] canvas'));
-assert.equal(await page.locator('.rack-card:not([data-id="oak-fox"]) .rack-new').count(), 3, 'the other pages are still new');
+assert.equal(await page.locator('.rack-card:not([data-id="oak-fox"]) .rack-new').count(), (await page.locator('.rack-card').count()) - 1, 'the other pages are still new');
 await page.waitForTimeout(300);
 await shot(page, 'rack-alive-tablet');
 await phoneShot(page, 'rack-alive-phone');
