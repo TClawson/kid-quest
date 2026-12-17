@@ -84,8 +84,8 @@ async function printsOneLetter(page, what, path) {
 }
 
 /** From the kid picker (or a kid's screen) into the Craft House and to the rack. */
-async function toRack(page) {
-  await openKid(page, '[data-action="open-kid"][data-id="kid_ava"]');
+async function toRack(page, kidId = 'kid_ava') {
+  await openKid(page, `[data-action="open-kid"][data-id="${kidId}"]`);
   await page.clock.runFor(1500);
   await closeModals(page);
   if (!await page.locator('.craft-house').count()) await tap(page, '.v-craft');
@@ -280,6 +280,45 @@ await page.locator('.craft-paper').scrollIntoViewIfNeeded();
 await shot(page, 'settings-row-tablet');
 
 await ctx.close();
+
+// ---- sharing on a shared screen: Ava gives Ben a page he has not found; it is on his rack ----
+const TAIL = PAGES.find((p) => p.id === 'oak-cottontail');
+const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+const page2 = await ctx2.newPage();
+page2.on('pageerror', (e) => errors.push(e.message));
+await page2.clock.install({ time: at(day, '16:00') });
+await page2.goto(site.url);
+const two = family();
+two.kids.push({ ...structuredClone(two.kids[0]), id: 'kid_ben', name: 'Ben', color: '#4dabf7', critterAlbum: {} });
+await page2.evaluate(([s, d]) => {
+  localStorage.setItem('kidquest.v1', JSON.stringify(s));
+  localStorage.setItem('kidquest.house', JSON.stringify({ kid_ava: { day: d, inside: false, place: 'out' }, kid_ben: { day: d, inside: false, place: 'out' } }));
+  localStorage.setItem('kidquest.night', 'day');
+}, [two, day]);
+await page2.reload();
+await toRack(page2);
+await tap(page2, `.rack-card[data-id="${FOX.id}"] .guide-go`);
+await page2.waitForSelector('.rack-page');
+assert.equal(await page2.locator('.rk-share').count(), 0, 'a page Ben has (a starter): no share row');
+await tap(page2, '[data-action="rack-close"]');
+await tap(page2, `.rack-card[data-id="${TAIL.id}"] .guide-go`);
+await page2.waitForSelector('.rk-share-go[data-to="kid_ben"]');
+assert.equal(await text(page2, '.rk-share-title'), 'Share this page with');
+assert.equal(await text(page2, '.rk-share-go'), '🎁 Ben');
+await tap(page2, '.rk-share-go[data-to="kid_ben"]');
+await page2.waitForSelector('.rk-shared');
+assert.equal(await text(page2, '.rk-shared'), '✓ Ben has it');
+await shot(page2, 'share-row');
+const ben = () => page2.evaluate(() => JSON.parse(localStorage.getItem('kidquest.v1')).kids.find((k) => k.id === 'kid_ben').craft);
+assert.deepEqual((await ben()).shared, { [TAIL.id]: { from: 'kid_ava', d: day } });
+await page2.reload();
+await toRack(page2, 'kid_ben');
+assert.equal(await page2.locator(`.rack-card[data-id="${TAIL.id}"] .rack-new`).count(), 1, 'on his rack, new');
+await tap(page2, `.rack-card[data-id="${TAIL.id}"] .guide-go`);
+await page2.waitForSelector('.rk-from');
+assert.equal(await text(page2, '.rk-from'), '🎁 Ava shared this page with you.');
+await shot(page2, 'shared-page');
+await ctx2.close();
 await browser.close();
 site.close();
 if (errors.length) { console.log(errors.join('\n')); process.exit(1); }

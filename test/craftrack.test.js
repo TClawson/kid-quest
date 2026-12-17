@@ -4,7 +4,7 @@
 // The finding rules use made-up pages; one test walks the real ones.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rackPages, findPages, timesPrinted, paperUsed, paperLeft, kidPrint, countSheet, askKey, askPage, openAsks, pageAsk, settleAsk, dropAsk, asksToPrint, asksCardHtml, paperLine, askedLine, sheetFor, MAX_ASKS, SET_NAME } from '../js/craftrack.js';
+import { rackPages, findPages, shareTargets, shareEntry, receivePage, timesPrinted, paperUsed, paperLeft, kidPrint, countSheet, askKey, askPage, openAsks, pageAsk, settleAsk, dropAsk, asksToPrint, asksCardHtml, paperLine, askedLine, sheetFor, MAX_ASKS, SET_NAME } from '../js/craftrack.js';
 import { pagesPerDay, PAGES_PER_DAY, PAGES_PER_DAY_MIN, PAGES_PER_DAY_MAX } from '../js/craftrules.js';
 import { PAGES } from '../js/craftpages.js';
 import { splitState, migrate, planWrites, diffDocs, DELETE, AddTo, Increase } from '../js/store.js';
@@ -300,4 +300,61 @@ test('countSheet starts a page entry it has not seen', () => {
   const kid = kidWith();
   countSheet(kid, STARTER.id, WED);
   assert.deepEqual(kid.craft, { pages: { [STARTER.id]: { f: WED, p: 1 } }, paper: { d: WED, n: 1 } });
+});
+
+// ---------- sharing with brothers and sisters ----------
+
+test('a shared page is on the rack, its home comes with it, and opening the rack finds it', () => {
+  const ben = kidWith({ id: 'k2', name: 'Ben' });
+  assert.equal(receivePage(ben, ALBUM.id, shareEntry('k1', WED), SET), true);
+  assert.deepEqual(ben.craft.shared, { [ALBUM.id]: { from: 'k1', d: WED } });
+  assert.deepEqual(ids(rackPages(ben, SET)), ['made-up-early', 'made-up-mole', 'made-up-starter', 'made-up-burrow']);
+  findPages(ben, THU, SET);
+  assert.deepEqual(ben.craft.pages[ALBUM.id], { p: 0, f: THU });
+  assert.equal(receivePage(ben, ALBUM.id, shareEntry('k3', THU), SET), false, 'shared twice: the first stays');
+  assert.equal(receivePage(ben, STARTER.id, shareEntry('k1', THU), SET), false, 'a starter: nothing to give');
+  assert.deepEqual(Object.keys(ben.craft.shared), [ALBUM.id]);
+  assert.equal(receivePage(null, ALBUM.id, shareEntry('k1', THU), SET), false);
+});
+
+test('who a page can be shared with: this device\'s kids by their rack, the others by what their document lists, starters had by all', () => {
+  const ava = kidWith({ critterAlbum: { 'made-up-critter': { q: 'ok' } } });
+  const ben = kidWith({ id: 'k2', name: 'Ben', color: '#4dabf7' });
+  const cleo = kidWith({ id: 'k3', name: 'Cleo', color: '#51cf66', critterAlbum: { 'made-up-critter': { q: 'good' } } });
+  const buddies = [
+    { id: 'k1', name: 'Ava', craftFound: [] },
+    { id: 'k2', name: 'Ben (cloud copy)', craftFound: [ALBUM.id] },
+    { id: 'k4', name: 'Dot', color: '#ffd43b', craftFound: [] },
+    { id: 'k5', name: 'Eli', color: '#845ef7', craftFound: [ALBUM.id] },
+  ];
+  assert.deepEqual(shareTargets('k1', ALBUM.id, [ava, ben, cleo], buddies, SET), [
+    { id: 'k2', name: 'Ben', color: '#4dabf7', has: false },
+    { id: 'k3', name: 'Cleo', color: '#51cf66', has: true },
+    { id: 'k4', name: 'Dot', color: '#ffd43b', has: false },
+    { id: 'k5', name: 'Eli', color: '#845ef7', has: true },
+  ], 'never the kid themself; this device\'s copy of a kid wins over the cloud\'s');
+  assert.ok(shareTargets('k1', STARTER.id, [ava, ben], buddies, SET).every((t) => t.has), 'everyone has a starter');
+  assert.deepEqual(shareTargets('k1', ALBUM.id, [ava], [], SET), [], 'an only child: nobody');
+});
+
+test('store: a page shared from another device is one field, and the sibling\'s own saves keep it', () => {
+  const fox = 'oak-fox';
+  const heron = 'oak-heron';
+  // the sibling's document in the cloud gets craft.shared.<page> from the giver's device (cloud.js sharePage)
+  const before = docs({ craft: { pages: { [fox]: { f: MON, p: 1 } } } });
+  let server = applyFields(before.kids.k1, [[['craft', 'shared', heron], shareEntry('k2', WED)]]);
+  assert.deepEqual(server.craft.pages, { [fox]: { f: MON, p: 1 } }, 'their pages untouched');
+  // their tablet saved meanwhile from its older copy: nothing about shared is written
+  const tablet = structuredClone(before);
+  findPages(tablet.kids.k1, WED);
+  tablet.kids.k1.spent = 5;
+  const sent = fieldsOf(before, tablet);
+  assert.ok(!sent.some(([p]) => p.join('.').startsWith('craft.shared') || p.join('.') === 'craft'), 'never shared, never all of craft');
+  server = applyFields(server, sent);
+  assert.deepEqual(server.craft.shared, { [heron]: { from: 'k2', d: WED } });
+  // a sibling on a shared screen: the share goes as its own field
+  const screen = docs({ craft: { pages: { [fox]: { f: MON, p: 0 } } } });
+  const after = structuredClone(screen);
+  assert.equal(receivePage(after.kids.k1, heron, shareEntry('k2', WED)), true);
+  assert.deepEqual(fieldsOf(screen, after).map(([p, v]) => [p.join('.'), v]), [[`craft.shared.${heron}`, { from: 'k2', d: WED }]]);
 });

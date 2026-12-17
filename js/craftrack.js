@@ -29,13 +29,22 @@
 // three levels deep, which store.js sends as its own field (DEEP), so the delete reaches every
 // device. The asks map itself is never deleted, so an ask another device adds meanwhile stays.
 //
+// Sharing: a kid gives a brother or sister a page from their rack and keeps their own. The page
+// lands in the sibling's kid.craft.shared[<pageId>] = { from: the giver's id, d }, which puts it
+// on their rack (rackPages); opening the rack then finds it like any page. A sibling on this
+// device is written here; one on their own device gets one field of their cloud document
+// (cloud.js sharePage), like a December present. Who already has a page: this device's kids by
+// their rack, the others by the found and shared pages their cloud document lists
+// (cloud.js watchBuddies craftFound), and every kid has the starters.
+//
 // The print view sits over the whole app (like the camera test's, whose cr- classes it shares,
 // and the guide shelf's): Back, Print, and the sheet at true size on the named page craftpage
 // (css/craft.css). Android's back gesture closes it. Nothing opens in a new window or tab.
 // app.js loads this module when it is first needed (the pages are big): the rack, or a parent's
 // Today with an ask on it.
 
-import { ui, state, kidById, render, save, toast, today } from './ctx.js';
+import { ui, state, kidById, render, save, toast, today, family, cloudCfg } from './ctx.js';
+import { loadCloud } from './sync-ui.js';
 import { PAGES, pageFor } from './craftpages.js';
 import { pageSvg } from './craftpage.js';
 import { pagesPerDay, CRAFT_LOOK } from './craftrules.js';
@@ -59,14 +68,15 @@ const foundOn = (kid, id) => kid?.craft?.pages?.[id]?.f || null;
 
 /**
  * The pages on a kid's rack, in page-number order: a page with no `find` (a starter); one with
- * find: { album: critterId } once that critter is in kid.critterAlbum (any photo); a home with
- * find: 'animals' once an animal page whose `home` is its id is on the rack; and any page already
- * found (kid.craft.pages[id].f), whatever else changed.
+ * find: { album: critterId } once that critter is in kid.critterAlbum (any photo); one a sibling
+ * shared (kid.craft.shared[id]); a home with find: 'animals' once an animal page whose `home` is
+ * its id is on the rack; and any page already found (kid.craft.pages[id].f), whatever else changed.
  */
 export function rackPages(kid, pages = PAGES) {
   const sorted = [...pages].sort((a, b) => a.n - b.n);
   const own = (p) => Boolean(foundOn(kid, p.id))
     || !p.find
+    || Boolean(kid?.craft?.shared?.[p.id])
     || (typeof p.find === 'object' && Boolean(p.find.album) && Boolean(kid?.critterAlbum?.[p.find.album]));
   const on = new Set(sorted.filter(own).map((p) => p.id));
   for (const p of sorted) {
@@ -91,6 +101,53 @@ export function findPages(kid, day, pages = PAGES) {
 
 /** How often a kid has printed a page (0: never, which shows the "New" tag). */
 export const timesPrinted = (kid, id) => kid?.craft?.pages?.[id]?.p || 0;
+
+// ---------- sharing with brothers and sisters ----------
+
+/**
+ * The brothers and sisters a kid can share a page with: [{ id, name, color, has }], `has` when the
+ * page is on their rack already. kids: this device's (in full); buddies: the others' from the cloud
+ * (family.buddies, each with craftFound); each kid once, this device's first.
+ */
+export function shareTargets(meId, pageId, kids = [], buddies = [], pages = PAGES) {
+  const page = pages.find((p) => p.id === pageId);
+  const seen = new Set([meId]);
+  const out = [];
+  for (const k of kids || []) {
+    if (!k?.id || seen.has(k.id)) continue;
+    seen.add(k.id);
+    out.push({ id: k.id, name: k.name, color: k.color, has: rackPages(k, pages).some((p) => p.id === pageId) });
+  }
+  for (const b of buddies || []) {
+    if (!b?.id || seen.has(b.id)) continue;
+    seen.add(b.id);
+    out.push({ id: b.id, name: b.name, color: b.color, has: !page?.find || (b.craftFound || []).includes(pageId) });
+  }
+  return out;
+}
+
+/** What a shared page writes on the sibling: kid.craft.shared[pageId]. */
+export const shareEntry = (fromId, day) => ({ from: fromId, d: day });
+
+/**
+ * A sibling on this device gets a page shared with them. Returns whether it changed anything
+ * (a page they have already, or one shared before, stays as it was).
+ */
+export function receivePage(kid, pageId, entry, pages = PAGES) {
+  if (!kid || rackPages(kid, pages).some((p) => p.id === pageId)) return false;
+  kid.craft ||= {};
+  kid.craft.shared ||= {};
+  kid.craft.shared[pageId] = { ...entry };
+  return true;
+}
+
+/** Who shared a page with a kid ('' when nobody did, or the giver is unknown here). */
+function sharedBy(kid, pageId) {
+  const from = kid?.craft?.shared?.[pageId]?.from;
+  if (!from) return '';
+  const k = kidById(from) || (family?.buddies || []).find((b) => b.id === from);
+  return k ? firstName(k) : '';
+}
 
 // ---------- paper ----------
 
@@ -337,6 +394,7 @@ function pageHtml(kid, page) {
   const n = timesPrinted(kid, page.id);
   const alive = isAlive(kid, page.id); const art = alive && artHere(kid, page.id);
   const since = alive ? sinceLine(kid.craft.pages[page.id].d, today()) : '';
+  const from = sharedBy(kid, page.id);
   return `
     <div class="screen rack rack-page${alive ? ' alive' : ''}" style="--kid:${esc(kid.color)}" data-id="${esc(page.id)}">
       <header class="gd-head">
@@ -351,14 +409,34 @@ function pageHtml(kid, page) {
             <div class="rk-alive-row"><div class="cr-px rk-sign" data-alive-sign="${esc(page.id)}"></div><p class="rk-since">${esc(since)}</p></div>
           </div>` : alive && art === null ? `<p class="rk-since rk-elsewhere">Alive on another tablet</p>` : ''}
           ${page.fact ? `<p class="rk-fact">${esc(page.fact)}</p>` : ''}
+          ${from ? `<p class="rk-from">🎁 ${esc(from)} shared this page with you.</p>` : ''}
           <p class="rack-paper${left ? '' : ' out'}">${esc(paperLine(left))}</p>
           <div class="rk-buttons">
             ${left ? `<button class="btn huge rk-go" data-action="rack-print" data-id="${esc(page.id)}">🖨️ Print</button>` : ''}
             ${ask ? `<p class="rk-asked">${esc(askedLine(ask))}</p>` : `<button class="btn huge ghost rk-ask" data-action="rack-ask" data-id="${esc(page.id)}">🙋 Ask a grown-up to print</button>`}
           </div>
+          ${shareHtml(kid, page)}
         </div>
       </div>
     </div>`;
+}
+
+// Shares made on this device this session, `<siblingId>:<pageId>`: the row says "has it" at once,
+// before the sibling's cloud document comes back with the page.
+const sharedNow = new Set();
+
+/** Under a page: a button for each brother or sister who does not have it yet ('' when all do). */
+function shareHtml(kid, page) {
+  const list = shareTargets(kid.id, page.id, state.kids, family?.buddies)
+    .map((t) => ({ ...t, has: t.has || sharedNow.has(`${t.id}:${page.id}`), now: sharedNow.has(`${t.id}:${page.id}`) }))
+    .filter((t) => !t.has || t.now);
+  if (!list.length) return '';
+  return `<div class="rk-share">
+            <p class="rk-share-title">Share this page with</p>
+            <div class="rk-share-row">${list.map((t) => (t.has
+    ? `<span class="rk-shared" style="--sib:${esc(t.color)}">✓ ${esc(firstName(t))} has it</span>`
+    : `<button class="btn rk-share-go" style="--sib:${esc(t.color)}" data-action="rack-share" data-id="${esc(page.id)}" data-to="${esc(t.id)}" aria-label="Share ${esc(page.name)} with ${esc(firstName(t))}">🎁 ${esc(firstName(t))}</button>`)).join('')}</div>
+          </div>`;
 }
 
 /** The rack opens (the `rack` station): pages on it are found today, then it is drawn. */
@@ -453,6 +531,21 @@ export const rackActions = {
     const r = askPage(kid, page.id, today());
     if (r === 'asked') { save(); sounds.tap(); toast(`Asked! A grown-up will see your ${page.name} page.`); render(); return; }
     if (r === 'full') toast(`A grown-up already has your ${MAX_ASKS} asks. When they print one, you can ask again.`);
+    render();
+  },
+  'rack-share': (el) => {
+    const kid = kidById(ui.kidId);
+    const page = pageById(el.dataset.id);
+    const to = page && shareTargets(kid?.id, page.id, state.kids, family?.buddies).find((t) => t.id === el.dataset.to);
+    if (!kid || !to || to.has) return;
+    const entry = shareEntry(kid.id, today());
+    const local = kidById(to.id);
+    if (local) { receivePage(local, page.id, entry); save(); }
+    else if (cloudCfg) loadCloud().then((mod) => mod.sharePage(cloudCfg.familyId, to.id, page.id, entry)).catch((err) => console.error('Kid Quest share', err));
+    else return;
+    sharedNow.add(`${to.id}:${page.id}`);
+    sounds.tap();
+    toast(`Shared! ${firstName(to)} has your ${page.name} page now.`);
     render();
   },
   'rack-print-close': () => closePrint(),
