@@ -290,7 +290,7 @@ export function playWith(kid, v, kind) {
       if (critterById(shot.critter)?.rarity === 'legend') kid.critterClues = spendClues(kid.critterClues, critterById(shot.critter).map);
       save();
       if (got.album[shot.critter].q === shot.quality) setTimeout(() => keepPhoto(kid.id, shot.critter, shot.pic), 120);
-      return got.first ? 'new' : 'better';
+      return got.first ? 'new' : got.better ? 'better' : null;
     },
     onClue: (map) => {
       const kid = currentKid(kid0);

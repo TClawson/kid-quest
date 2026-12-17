@@ -1,4 +1,4 @@
-// The critter album: the kid's best photo of every animal from the photo train
+// The critter album: the kid's best photo of every animal (the newest perfect one) from the photo train
 // (js/phototrain.js). Pure logic plus the photos kept on this device; the album page itself is
 // drawn in app.js.
 //
@@ -14,19 +14,22 @@ import { CRITTERS, critterById, CRITTER_MAPS, better, SLOTS, inSeason } from './
 
 /**
  * Adds a photo to the album. shot: { critter, quality, slots, map, season, weather }.
- * Returns { album, isNew, first, better } (album unchanged when nothing new).
+ * The best photo is kept; among perfect ones, the newest (newer: true).
+ * Returns { album, isNew, first, better, newer } (album unchanged when nothing new).
  */
 export function recordPhoto(album = {}, shot, date) {
   if (!shot?.critter || shot.quality === 'blurry' || !critterById(shot.critter)) return { album, isNew: false };
   const old = album[shot.critter];
   const slots = [...new Set([...(old?.slots || []), ...(shot.slots || [])])].filter((s) => SLOTS[s]);
   const up = !old || better(shot.quality, old.q);
+  // another perfect photo takes the place of the old one: the album (and a print) shows the newest
+  const newer = !up && shot.quality === 'perfect' && old.q === 'perfect';
   const gotSlot = slots.length > (old?.slots?.length || 0);
-  if (!up && !gotSlot) return { album, isNew: false };
-  const rec = up
+  if (!up && !newer && !gotSlot) return { album, isNew: false };
+  const rec = up || newer
     ? { q: shot.quality, slots, map: shot.map, date, season: shot.season, weather: shot.weather, ...(shot.quality === 'perfect' && shot.neg ? { neg: shot.neg } : {}) }
     : { ...old, slots };
-  return { album: { ...album, [shot.critter]: rec }, isNew: true, first: !old, better: Boolean(old) && up };
+  return { album: { ...album, [shot.critter]: rec }, isNew: true, first: !old, better: Boolean(old) && up, newer };
 }
 
 /** How many animals the kid has, of how many. */
