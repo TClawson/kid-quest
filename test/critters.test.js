@@ -91,6 +91,17 @@ test('the album keeps each animal\'s best photo and every kind of shot', () => {
   assert.equal(r3.album['meadow-fox'].q, 'perfect');
   assert.deepEqual(r3.album['meadow-fox'].slots.sort(), ['action', 'portrait']);
   for (const s of r3.album['meadow-fox'].slots) assert.ok(SLOTS[s]);
+  // a later perfect photo replaces the old one (newest perfect kept, with its negative for prints)
+  const r4 = recordPhoto(r3.album, { ...shot('perfect', ['portrait']), weather: 'snow', neg: { v: 3, n: 'later' } }, '2026-12-17');
+  assert.ok(r4.isNew && r4.newer && !r4.better && !r4.first);
+  assert.equal(r4.album['meadow-fox'].date, '2026-12-17');
+  assert.equal(r4.album['meadow-fox'].weather, 'snow');
+  assert.deepEqual(r4.album['meadow-fox'].neg, { v: 3, n: 'later' });
+  assert.deepEqual(r4.album['meadow-fox'].slots.sort(), ['action', 'portrait'], 'kinds of shot are not lost');
+  // a good photo after a perfect one never replaces it
+  const r5 = recordPhoto(r4.album, shot('good', ['action']), '2026-12-18');
+  assert.equal(r5.isNew, false);
+  assert.equal(r5.album['meadow-fox'].date, '2026-12-17');
   assert.equal(albumCount(r3.album).found, 1);
   assert.equal(albumCount(r3.album).total, CRITTERS.length);
 });
