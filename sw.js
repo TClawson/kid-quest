@@ -276,6 +276,7 @@ const SHELL = [
   'js/preservelife.js',
   'js/preserveplay.js',
   'js/preservehome.js',
+  'js/preserveview.js',
   'js/craftparent.js',
   'manifest.webmanifest',
   'icons/favicon-48.png',

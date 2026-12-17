@@ -24,7 +24,7 @@
 // each animal fading in as its picture arrives.
 //
 // Each animal has its own brain (craftlive.js LiveBrain), stepped by requestAnimationFrame at its
-// own rate; the panel is drawn again when a brain has a new pose or the visitor moves. The loop
+// own rate; the panel is drawn again when a brain has a new pose, the visitor moves or the view scrolls. The loop
 // stops when the screen is left or the page is hidden. Night (nightfx.js shownNight) paints the
 // night panel; from 8 PM in Denver until sunrise (bedtime) every animal sleeps except the owl
 // (NIGHT_AWAKE), the robin and the monarch on their perches; a big animal lies down (craftlive.js).
@@ -35,7 +35,7 @@
 // page's fact, the drawn snack and "Alive since ...".
 //
 // The Hollow's daily life (preservelife.js rules, preservedecor.js art, preserveplay.js games): the
-// shared heart row top left (a heart flies to it and pops in when a wish is granted), the kid's
+// shared heart row at the view's top left (a heart flies to it and pops in when a wish is granted), the kid's
 // decorations at their spots (by their feet row among homes and animals; the bird house on the
 // oak), today's find glinting at its spot, a wish bubble over the wishing animal (dimmed until
 // today's chores are done) and a gift's bundle at its animal's feet. Pat: rubbing today's spot
@@ -66,9 +66,18 @@
 // The panel is one canvas at HOLLOW's size, grown by a CSS transform to a whole number of device
 // pixels a panel pixel (as many as show about HOLLOW.view panel pixels across: up to 3 CSS px on a
 // tablet, 2 on a phone, rounded to the device), never smoothed. The stage scrolls sideways over
-// the rest (a finger's drag pans it), starting on the den, and keeps where it was when the screen is drawn
-// again; a soft fade at each edge that has more scene. Scrolling moves the drawn canvas only: the
-// panel is not painted again for it.
+// the rest: a finger's drag pans it natively, a mouse's drag by the code (and a finger's while a pat
+// wish keeps the panel's fingers, except on the wishing animal); a soft fade at each edge that has
+// more scene. Where the view starts (preserveview.js viewStart): on the wishing animal when a wish
+// is open, else where the kid left it this session, else on the newest animal, else on the den;
+// drawn again on the same opening, it stays where it was. The heart row is its own small canvas
+// over the stage's top left corner, so it stays with the view (a heart flies to it). An open wish's
+// bubble or a waiting gift out of view gets a pointer at that edge of the view (an arrow and its
+// icon); a tap glides the view there (about 300 ms). Starting a game (a tap on the wish bubble, the
+// snack tray with the animal out of view) glides the view to the animal; in hide and seek the view
+// follows the dash. "Everyone" (the button over the stage's top right corner) shows the whole panel
+// at about half the size, alive and only for looking: no wish bubble, find or hiding wild visitor;
+// a tap on it goes back up close there. Visits pan the same way and have the button.
 
 import { ui, state, kidById, render, save, today } from './ctx.js';
 import { PAGES, pageFor } from './craftpages.js';
@@ -91,6 +100,7 @@ import { startWishes, openWish, grantWish, patSpot, findToday, takeFind, FINDS, 
 import { paintDecor, decorBox, paintDecorSilhouette, VARIANTS, paintFind, paintFindSilhouette, findSize, paintWish, paintWishIcon, paintHearts, paintHeart, paintHeartPop, HEART, paintGift, paintHomeBubble, paintNumber } from './preservedecor.js';
 import { partLook, partAt, rubStart, rubMove, STROKES, GRAVITY, arcAt, aimAt, flickSpeed, NEAR, CATCH, within, bonks, bounceOff, shrinkSprite, hidePlace, hideOut, hideFrame, hideMask, PEEK_MORE, copyTap, tapPick } from './preserveplay.js';
 import { doorFrame, doorPlace, doorOpening, ghostShape, homeOutline, paperLook } from './preservehome.js';
+import { GLIDE_MS, leftFor, viewStart, newestOf, sideOf, follow, glideAt } from './preserveview.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -369,7 +379,15 @@ function ghostOf(t) {
 
 // on: mounted; cv the panel, bg its painting, front what stands over the animals; animals:
 // [{ id, moves, spot, lane, x, y, room, travels, live, brain, out, tile, box, foot, asleep, poke }];
-// view { key, x }: the opening the stage's scroll belongs to and its left edge in panel pixels;
+// view { key, x, wide, auto, kept, at }: the opening the stage's scroll belongs to, the close view's
+// left edge in panel pixels, whether everyone shows (the whole panel, looking only), whether it still
+// stands where the start rule put it (kept: where the kid left it before this opening; at: the
+// scroll the code last set); k: CSS px a panel pixel up
+// close; row the heart row's canvas, pinned to the view over the stage (rowSig: what it shows);
+// points { wish, gift } the edge pointers ({ el, x, sig }); all the "see everyone" button; glide
+// { from, to, at } the view gliding (left edges); follow the animal the view follows as it dashes
+// (hide and seek); down a pointer pressed on the panel ({ x, y, far, rub, pan }), rubbed when the
+// last rub or drag ended (its click is not a tap);
 // card: the page whose portrait is open; pending: a tapped animal whose card opens once it reacts;
 // visitor: today's (visitorOf), vt its clock in seconds, vpos where the butterfly is drawn, gone
 // { at, from } when it was shooed; hint: the hint line, said a passing line it shows until saidUntil;
@@ -381,13 +399,15 @@ function ghostOf(t) {
 // and front), inDoor (in the doorway: only what shows through the home's opening is drawn), bubble a
 // home's outline it dreams of, home its home (homeLifeOf), later a timer, hit its drawn pixels (a tap
 // finds it by them). drawn: the animals in the order last drawn; bed: bedtime now (no dreams drawn).
-const S = { on: false, kidId: null, salt: 0, view: null, el: null, cv: null, bg: null, front: null, homes: [], animals: [], drawn: [], night: false, bed: false, raf: 0, last: 0, checked: 0, dirty: true, card: null, pending: null, player: null, visitor: null, vt: 0, vq: -1, vpos: null, gone: null, hint: null, said: '', saidUntil: 0, bubbleT: 0, seen: { n: -1, ids: new Set() }, wild: null };
+const S = { on: false, kidId: null, salt: 0, view: null, el: null, cv: null, bg: null, front: null, homes: [], animals: [], drawn: [], night: false, bed: false, raf: 0, last: 0, checked: 0, dirty: true, card: null, pending: null, player: null, visitor: null, vt: 0, vq: -1, vpos: null, gone: null, hint: null, said: '', saidUntil: 0, bubbleT: 0, seen: { n: -1, ids: new Set() }, wild: null, k: 0, row: null, rowSig: '', points: null, all: null, glide: null, follow: null, down: null, rubbed: 0 };
 const win = globalThis.window;
 
 /** For tests: what the preserve shows (boxes in panel pixels). */
 export function preserveState() {
   const one = (a) => ({ id: a.id, x: a.x, y: a.y, act: a.out?.act || null, asleep: a.asleep, box: a.box, place: a.place ? [...a.place] : null, inHome: a.inHome || null, hidden: a.hideAt?.id || null, peek: a.peek || a.peekLast || null, bubble: Boolean(a.bubble), home: a.home ? { id: a.home.id, color: a.home.color, door: a.home.door || null, at: a.home.at, bedAt: a.home.bedAt || null, visit: a.home.visit, bed: a.home.bed } : null, inDoor: Boolean(a.inDoor) });
-  return { on: S.on, visit: visit.id, status: visit.status, night: S.night, card: S.card, butterfly: S.vpos, animals: S.animals.map(one), wild: S.wild ? { ...one(S.wild), met: !S.wild.hideAt } : null, life: lifeState() };
+  const side = (p) => (p?.sig ? Number(p.sig.split('|')[0]) : 0);
+  const view = S.view && S.k ? { x: S.view.x, span: spanOf(), wide: Boolean(S.view.wide), gliding: Boolean(S.glide), following: Boolean(S.follow), points: { wish: side(S.points?.wish), gift: side(S.points?.gift) } } : null;
+  return { on: S.on, visit: visit.id, status: visit.status, night: S.night, card: S.card, butterfly: S.vpos, animals: S.animals.map(one), wild: S.wild ? { ...one(S.wild), met: !S.wild.hideAt } : null, life: lifeState(), view };
 }
 
 /** The kid whose Oak Hollow shows: the one visited, or the kid's own. */
@@ -414,7 +434,7 @@ export function viewPreserve() {
         <div class="kid-title"><b>🌿 ${away ? `${esc(kid.name)}'s Oak Hollow` : 'Oak Hollow'}</b><small>${away ? 'Visiting' : `${esc(kid.name)}'s nature preserve`}</small></div>
         ${away ? '<button class="btn pv-home" data-action="preserve-home">Back to mine</button>' : ''}
       </header>
-      <div class="pv-wrap"><div id="craft-preserve" class="pv-stage" data-cast="${esc(sign)}" data-visit="${esc(away ? `${kid.id}:${visit.status}` : '')}"></div></div>
+      <div class="pv-wrap"><div id="craft-preserve" class="pv-stage" data-cast="${esc(sign)}" data-visit="${esc(away ? `${kid.id}:${visit.status}` : '')}"></div><button class="pv-all" type="button" aria-label="See everyone in Oak Hollow">Everyone</button></div>
       ${cast.animals.length || away ? '' : `<p class="pv-empty">${esc(EMPTY_LINE)}</p>`}
       ${away ? '' : '<section class="card pv-life" aria-label="Wishes and finds"><div class="pv-tray-slot"></div><p class="pv-finds-t"></p><div class="pv-finds"></div><p class="pv-set-t">Decorations</p><div class="pv-set"></div></section>'}
       <section class="pv-who" aria-label="Who lives here">
@@ -445,7 +465,7 @@ export function mountPreserve(root) {
 /** The screen was left: the loop stops and the card closes. */
 function leave() {
   stop(); closeCard(); clearTimeout(S.bubbleT); dropDrag();
-  Object.assign(S, { on: false, el: null, cv: null, animals: [], drawn: [], homes: [], pending: null, hint: null, said: '', wild: null });
+  Object.assign(S, { on: false, el: null, cv: null, animals: [], drawn: [], homes: [], pending: null, hint: null, said: '', wild: null, row: null, points: null, all: null, glide: null, follow: null, down: null });
 }
 
 /** An animal's own box, [w, h] panel pixels: the picture it is cut to (preserveplay.js hides it by this). */
@@ -480,13 +500,20 @@ function build(el) {
   S.cv = canvasOf(HOLLOW.W, HOLLOW.H); S.cv.className = 'pv-canvas';
   S.cv.setAttribute('aria-label', `Oak Hollow: ${S.animals.length ? S.animals.map((a) => pageFor(a.id).name).join(', ') : 'nobody lives here yet'}`);
   box.append(S.cv); el.replaceChildren(box);
+  const wrap = el.parentElement;
+  wrap.querySelectorAll('.pv-row, .pv-point').forEach((n) => n.remove());
+  S.row = canvasOf(ROW_W, ROW_H); S.row.className = 'pv-row'; S.rowSig = '';
+  S.points = { wish: pointOf('wish'), gift: pointOf('gift') };
+  wrap.append(S.row, S.points.wish.el, S.points.gift.el);
+  S.all = wrap.querySelector('.pv-all');
+  if (S.all) { S.all.replaceChildren(spriteCanvas(13, 9, paintAllIcon, 2), 'Everyone'); S.all.onclick = (e) => { e.stopPropagation(); sounds.tap(); seeAll(true); }; }
+  S.glide = null; S.follow = null; S.down = null;
+  const key = `${kid.id}|${visit.id ? visit.n : ''}|${S.salt}`;   // the opening the view belongs to
+  if (S.view?.key !== key) S.view = { key, wide: false, x: null, auto: true, kept: kept.get(keptKey(kid.id)) };
   paintBack();
   layout();
-  const key = `${kid.id}|${visit.id ? visit.n : ''}|${S.salt}`;   // drawn again on the same opening: where it was; else on the den
-  if (S.view?.key !== key) S.view = { key, x: (HOLLOW.homes.find((h) => h.id === 'oak-den') || HOLLOW.homes[0]).x - el.clientWidth / S.k / 2 };
-  el.scrollLeft = Math.max(0, Math.round(S.view.x * S.k));
   el.addEventListener('scroll', onScroll, { passive: true });
-  edges();
+  el.addEventListener('wheel', () => { S.glide = null; S.follow = null; }, { passive: true });
   S.cv.addEventListener('click', onTap);
   S.cv.addEventListener('pointerdown', onDown);
   S.cv.addEventListener('pointermove', onRub);
@@ -496,6 +523,14 @@ function build(el) {
   fillStrip(kid);
   lifeStart(kid);
   wildStart(kid);
+  // a new opening: on the wish, else where the kid left it, else the newest animal, else the den, again as pictures
+  // arrive (each drawn again) until the view is moved; drawn again after that: where it was
+  if (S.view.auto && !S.view.wide) {
+    const den = (HOLLOW.homes.find((h) => h.id === 'oak-den') || HOLLOW.homes[0]).x;
+    S.view.x = viewStart({ wish: life.wish ? life.wish.a.x : null, kept: S.view.kept, newest: newestOf(kid, S.animals)?.x, den, span: spanOf(), W: HOLLOW.W });
+  }
+  if (!S.view.wide) scrollView(S.view.x);
+  edges();
   if (keepCard && S.animals.some((a) => a.id === keepCard)) openCard(keepCard);
   start();
 }
@@ -507,7 +542,13 @@ function paintBack() {
   S.dirty = true;
 }
 
-/** The canvas grown to whole device pixels: on a tablet as big as shows about HOLLOW.view panel pixels across, from 2 up to 3 CSS px a panel pixel; 2 on a phone. The stage scrolls over the rest. */
+/**
+ * The canvas grown to whole device pixels: up close on a tablet as big as shows about HOLLOW.view
+ * panel pixels across, from 2 up to 3 CSS px a panel pixel; 2 on a phone (S.k). The stage scrolls
+ * over the rest. Seeing everyone: the whole panel at about half that, in whole device pixels where
+ * it fits (on a narrow phone, as wide as the screen). The heart row's canvas sits over the stage's
+ * top left corner at the close size.
+ */
 function layout() {
   if (!S.cv) return;
   const dpr = win.devicePixelRatio || 1; const box = S.cv.parentElement;
@@ -515,12 +556,43 @@ function layout() {
   const room = (S.el?.closest('.screen')?.clientWidth || win.innerWidth) - 6;   // the screen's width, inside the stage's border
   const q = Math.max(least, Math.min(most, Math.floor((room * dpr) / HOLLOW.view)));
   S.k = q / dpr;
-  box.style.width = `${Math.ceil(HOLLOW.W * S.k)}px`; box.style.height = `${Math.ceil(HOLLOW.H * S.k)}px`;
-  Object.assign(S.cv.style, { width: `${HOLLOW.W}px`, height: `${HOLLOW.H}px`, transform: `scale(${S.k})` });
+  const wide = Boolean(S.view?.wide); let k = S.k;
+  if (wide) {   // inside the screen's padding, so the whole panel shows with nothing to scroll
+    const scr = S.el?.closest('.screen'); const cs = scr && win.getComputedStyle(scr);
+    const inside = (scr ? scr.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) : win.innerWidth) - 6;
+    const fit = Math.floor((inside * dpr) / HOLLOW.W); k = fit >= 1 ? Math.min(fit, Math.max(1, Math.floor(q / 2))) / dpr : Math.floor(inside) / HOLLOW.W;
+  }
+  box.style.width = `${Math.ceil(HOLLOW.W * k)}px`; box.style.height = `${Math.ceil(HOLLOW.H * k)}px`;
+  Object.assign(S.cv.style, { width: `${HOLLOW.W}px`, height: `${HOLLOW.H}px`, transform: `scale(${k})` });
+  S.el?.parentElement?.classList.toggle('wide', wide);
+  if (S.row) {
+    S.row.hidden = wide;
+    Object.assign(S.row.style, { width: `${ROW_W}px`, height: `${ROW_H}px`, transform: `scale(${S.k})`, left: `${3 + (ROW[0] - ROW_PAD) * S.k}px`, top: `${3 + (ROW[1] - ROW_PAD) * S.k}px` });
+  }
+  if (S.points) for (const p of Object.values(S.points)) p.sig = 'again';   // placed afresh on the next frame
 }
-/** The stage scrolled: where the view's left edge is (panel pixels) is kept, and the edge fades follow. */
+/** How many panel pixels the close view shows across. */
+const spanOf = () => (S.el && S.k ? S.el.clientWidth / S.k : HOLLOW.view);
+/** Where the kid left the view this session, by the Oak Hollow shown (their own, or a sibling's on a visit): its left edge. */
+const kept = new Map();
+const keptKey = (id = S.kidId) => `${visit.id ? 'visit' : 'own'}|${id}`;
+/** The close view's left edge to x (panel pixels): the stage scrolled there (as far as it goes). */
+function scrollView(x) {
+  if (!S.el || !S.k || !S.view || S.view.wide) return;
+  S.el.scrollLeft = Math.max(0, x * S.k);
+  S.view.at = S.el.scrollLeft; S.view.x = S.view.at / S.k; kept.set(keptKey(), S.view.x);
+  S.dirty = true;
+}
+/**
+ * The stage scrolled (a finger, the mouse, a glide): where the view's left edge is (panel pixels) is
+ * kept, the edge fades follow and the panel is drawn again (what is pinned to the view moves). A
+ * scroll the code did not ask for (scrollView) is the kid's: the opening's start rule is done.
+ */
 function onScroll() {
-  if (S.view && S.k) S.view.x = S.el.scrollLeft / S.k;
+  if (S.view && S.k && !S.view.wide) {
+    if (Math.abs(S.el.scrollLeft - (S.view.at ?? -9)) > 1) S.view.auto = false;
+    S.view.x = S.el.scrollLeft / S.k; kept.set(keptKey(), S.view.x); S.dirty = true;
+  }
   edges();
 }
 /** A soft fade on each edge of the stage that has more scene past it. */
@@ -529,7 +601,94 @@ function edges() {
   wrap.classList.toggle('fade-l', el.scrollLeft > 2);
   wrap.classList.toggle('fade-r', el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
 }
-win?.addEventListener('resize', () => { if (!S.on) return; const x = S.view?.x; layout(); if (x != null && S.el) S.el.scrollLeft = Math.max(0, Math.round(x * S.k)); edges(); });
+win?.addEventListener('resize', () => { if (!S.on) return; const x = S.view?.x; layout(); if (x != null) scrollView(x); edges(); });
+
+/** The view glides (about 300 ms) to put x (panel pixels) in its middle. */
+function glideTo(x) {
+  if (!S.el || !S.view || S.view.wide) return;
+  const from = S.el.scrollLeft / S.k; const to = leftFor(x, spanOf(), HOLLOW.W);
+  S.view.auto = false;
+  S.glide = Math.abs(to - from) < 1 ? null : { from, to, at: performance.now() };
+}
+/** Each frame: a glide under way, else the view following a dashing animal (hide and seek) while no finger is on the panel. */
+function viewStep(now) {
+  const g = S.glide;
+  if (g) { scrollView(glideAt(g.from, g.to, now - g.at)); if (now - g.at >= GLIDE_MS) S.glide = null; return; }
+  const a = S.follow; if (!a) return;
+  if (life.hide?.a !== a || S.view?.wide) { S.follow = null; return; }
+  if (!a.trip || S.down) return;
+  const x = where(a)[0]; const to = follow(S.view.x, x, spanOf(), HOLLOW.W);
+  if (Math.abs(to - S.view.x) > 40) glideTo(x); else if (Math.abs(to - S.view.x) >= 0.5) scrollView(to);   // far out of view: a glide, not a jump
+}
+
+/**
+ * Everyone at once (on) or back up close (off: with the view's middle at x when a tap on the
+ * panel brought it back, else where it was). Seeing everyone is for looking: no wish bubble, no
+ * find, no hiding wild visitor; it waits while a game is on.
+ */
+function seeAll(on, x = null) {
+  if (!S.view || !S.el || Boolean(S.view.wide) === on) return;
+  if (on && gameOn()) return;
+  S.glide = null; S.follow = null;
+  S.view.wide = on; S.view.auto = false;
+  layout();
+  if (on) { S.el.scrollLeft = 0; say('Here is everyone! Tap a place to go there.', 6000); } else { S.said = ''; scrollView(x == null ? S.view.x : leftFor(x, spanOf(), HOLLOW.W)); showHint(new Date()); }
+  edges(); S.dirty = true;
+}
+/** A game is under way: hide and seek, a trick, a snack in the air, a pat, or a decoration being placed. */
+const gameOn = () => Boolean(life.hide || life.trick || life.toss || life.rubbing || life.placing);
+/** The "see everyone" button's icon: a little wide picture of the Hollow with three animals in it. */
+function paintAllIcon(put) {
+  const ink = '#4a3d5c';
+  for (let y = 0; y < 9; y += 1) for (let x = 0; x < 13; x += 1) put(x, y, x === 0 || y === 0 || x === 12 || y === 8 ? ink : y < 5 ? '#bfe3f2' : '#7fb35c');
+  for (const [x, y, c] of [[3, 5, '#e07b28'], [6, 4, '#8a5a2b'], [9, 5, '#f1f3f5']]) { put(x, y, c); put(x + 1, y, c); put(x, y + 1, c); put(x + 1, y + 1, c); }
+}
+
+// ---------- the edge pointers: a wish or a gift past the view's edge ----------
+
+const POINT_IN = 8;   // a thing this many panel pixels inside the view's edge, or less, is pointed to
+/** An edge pointer's button (hidden until wanted): a tap glides the view to what it points to. */
+function pointOf(key) {
+  const el = document.createElement('button'); el.type = 'button'; el.className = 'pv-point'; el.dataset.point = key; el.hidden = true;
+  const p = { el, x: null, sig: '' };
+  el.addEventListener('click', (e) => { e.stopPropagation(); if (p.x == null) return; sounds.tap(); glideTo(p.x); });
+  return p;
+}
+/** An edge pointer's picture: an arrow out to its side and the wish's icon (or the gift's bundle). */
+function pointArt(kind, side) {
+  const gift = kind === 'gift'; const iw = gift ? 13 : 9; const ih = gift ? 12 : 9; const w = iw + 5; const my = ih >> 1;
+  return spriteCanvas(w, ih, (put) => {
+    const arrow = ['..o', '.oo', 'ooo', '.oo', '..o'];
+    arrow.forEach((r, j) => { for (let i = 0; i < 3; i += 1) if (r[i] === 'o') put(side < 0 ? i : w - 1 - i, my - 2 + j, '#4a3d5c'); });
+    const ox = side < 0 ? 5 : 0;
+    if (gift) paintGift((x, y, c) => put(ox + x, y, c), [6, 11]); else paintWishIcon((x, y, c) => put(ox + x, y, c), kind, [0, 0]);
+  }, pointPx());
+}
+/** CSS px a pixel of an edge pointer's picture. */
+const pointPx = () => (S.k >= 2.5 ? 3 : 2);
+/** Each frame: a pointer at the view's left or right edge for the open wish's bubble and for a waiting gift when they are out of view (none while everyone shows). */
+function pointsStep() {
+  if (!S.points || !S.view) return;
+  const wide = Boolean(S.view.wide); const span = spanOf(); const left = S.view.x || 0; const w = life.wish; const b = life.bubble;
+  const at = {
+    wish: !wide && life.own && w && b ? { kind: w.k, x: b[0] + b[2] / 2, y: b[1] + 7, dim: !life.open, label: `The ${nameOf(w.p)}'s wish: go there` } : null,
+    gift: !wide && life.own && life.gift ? { kind: 'gift', x: life.gift.x, y: life.gift.y - 6, dim: !life.open, label: 'A gift is waiting: go there' } : null,
+  };
+  const top0 = 3 + (ROW[1] + HEART.h + 4) * S.k; const allBottom = S.all ? S.all.offsetTop + S.all.offsetHeight + 6 : top0;
+  for (const key of ['wish', 'gift']) {
+    const p = S.points[key]; const t = at[key]; const side = t ? sideOf(t.x, left, span, POINT_IN) : 0;
+    p.x = side ? t.x : null;
+    const ph = (t?.kind === 'gift' ? 12 : 9) * pointPx() + 14;   // its height: the picture, padding and border
+    const top = side ? Math.round(clamp(3 + t.y * S.k - ph / 2, side < 0 ? top0 : allBottom, 3 + HOLLOW.H * S.k - ph - 4)) : 0;
+    const sig = side ? `${side}|${t.kind}|${t.dim}|${top}` : '';
+    if (sig === p.sig) continue;
+    const was = p.sig.split('|'); p.sig = sig; p.el.hidden = !side; if (!side) continue;
+    if (was[0] !== String(side) || was[1] !== t.kind) p.el.replaceChildren(pointArt(t.kind, side));
+    p.el.className = `pv-point ${side < 0 ? 'l' : 'r'}${t.dim ? ' dim' : ''}`;
+    p.el.style.top = `${top}px`; p.el.setAttribute('aria-label', t.label);
+  }
+  if (S.all) S.all.disabled = gameOn();
+}
 globalThis.document?.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') stop(); else if (S.on && S.cv?.isConnected) start();
 });
@@ -568,7 +727,10 @@ function frame(t) {
     if (!a) S.pending = null; else if ((reacts && t - p.at > 350) || t - p.at > 900) { S.pending = null; openCard(a.id); }
   }
   lifeFrame();
+  viewStep(now);
   if (S.dirty) draw();
+  paintRow(now);
+  pointsStep();
   S.raf = requestAnimationFrame(frame);
 }
 
@@ -590,11 +752,12 @@ function draw() {
   if (S.gone && S.vt - S.gone.at > AWAY + 3) S.gone = null;
   const fly = S.night || !S.visitor ? null : butterflyAt(S.visitor, S.vt, S.gone);
   for (const d of life.decor) if (d.on === 'tree') decorAt(cx, put, d);   // on the old oak, behind all
-  const things = [...life.decor.filter((d) => d.on !== 'tree').map((d) => ({ y: d.y, z: 0, d })), ...(life.find ? [{ y: life.find.y, z: 2, find: life.find }] : []), ...(life.gift ? [{ y: life.gift.y, z: 2, gift: life.gift }] : [])];
+  const wide = Boolean(S.view?.wide);   // everyone at once: no find, no hiding wild visitor (looking for those up close is the game)
+  const things = [...life.decor.filter((d) => d.on !== 'tree').map((d) => ({ y: d.y, z: 0, d })), ...(life.find && !wide ? [{ y: life.find.y, z: 2, find: life.find }] : []), ...(life.gift ? [{ y: life.gift.y, z: 2, gift: life.gift }] : [])];
   const signs = Object.keys(HOLLOW.signs).filter((id) => !S.homes.some((h) => h.id === id && h.look === 'color')).map((id) => ({ y: HOLLOW.signs[id].y, z: 0.5, sign: id }));   // in front of whoever stands behind it
   const scenery = OCCLUDERS.map((id) => ({ y: occluder(id, S.night).foot, z: 0.5, scenery: id }));   // the stump, the bank, the old oak, the thicket: over whoever stands behind them
   const rowOf = (a) => (a.hideAt ? hideRow(a.hideAt) : a.place ? where(a)[1] : a.row ?? a.y);
-  const items = [...S.homes.map((h) => ({ y: h.y, z: 0, h })), ...signs, ...scenery, ...everyone().filter((a) => !a.inHome).map((a) => ({ y: rowOf(a), z: 1, a })), ...things].sort((u, v) => u.y - v.y || u.z - v.z);
+  const items = [...S.homes.map((h) => ({ y: h.y, z: 0, h })), ...signs, ...scenery, ...everyone().filter((a) => !a.inHome && !(wide && a.wild && a.hideAt)).map((a) => ({ y: rowOf(a), z: 1, a })), ...things].sort((u, v) => u.y - v.y || u.z - v.z);
   S.drawn = [];
   for (const it of items) {
     if (it.d) { decorAt(cx, put, it.d); continue; }
@@ -726,7 +889,8 @@ function onTap(e) {
   if (S.card) return;
   const r = S.cv.getBoundingClientRect();
   const x = ((e.clientX - r.left) / r.width) * HOLLOW.W; const y = ((e.clientY - r.top) / r.height) * HOLLOW.H;
-  if (S.rubbed && performance.now() - S.rubbed < 400) { S.rubbed = 0; return; }   // the end of a rub, not a tap
+  if (S.rubbed && performance.now() - S.rubbed < 400) { S.rubbed = 0; return; }   // the end of a rub or a drag, not a tap
+  if (S.view?.wide) { sounds.tap(); seeAll(false, x); return; }   // everyone showing: back up close, there
   const hid = life.hide?.a;
   if (hid?.hideAt) { if (onPeek(hid, x, y)) hideFound(); else { sounds.tap(); say('Where did it go?', 2500); } return; }   // hide and seek: every tap looks for it
   if (S.wild?.hideAt && onPeek(S.wild, x, y)) { tapWild(); return; }
@@ -910,6 +1074,7 @@ function peekStep(a, now) {
 /** It ducks behind a hiding place: to the place beside it, then in behind it, facing the way it peeks. */
 function hideAt(a, spot, then = null) {
   const out = hideOut(spot, a.size); const p = hidePlace(spot, a.size);
+  if (life.hide?.a === a) S.follow = a;   // hide and seek: the view follows the dash
   Object.assign(a, { inHome: null, inDoor: false, bubble: null, peekAt: 0, more: 0 });
   goTo(a, [out.x, out.y], () => {
     a.hideAt = spot;
@@ -1057,7 +1222,9 @@ function tapWild() {
 // sits, placing { id, c, spots } a decoration waiting to be put on a spot; wait (ms: when the next
 // bubble or gift shows after a granted wish); checked (ms: the chores and the day looked at).
 const life = { own: false, day: '', open: false, shown: 0, fly: null, pop: null, decor: [], find: null, sparkle: null, wish: null, spot: null, rub: rubStart(), rubbing: false, bubble: null, toss: null, tries: 0, drag: null, gift: null, placing: null, wait: 0, checked: 0 };
-const ROW = [4, 4];   // the heart row's top left corner
+const ROW = [4, 4];   // the heart row's top left corner, in the view (up close) or the panel (everyone)
+const ROW_PAD = 3;    // the heart row's canvas reaches this far past the row (a heart popping in)
+const ROW_W = 4 * HEART.step + HEART.w + 2 * ROW_PAD; const ROW_H = HEART.h + 2 * ROW_PAD;
 const JUMP = { walk: 'pounce', hop: 'leap', perch: 'flap' };
 /** How an animal goes for a snack: its kind's jump (JUMP) when its body has it, else a trot (a heron does not pounce). */
 const jumpOf = (a) => (actsFor(a.moves, a.live.geom).includes(JUMP[a.moves]) ? JUMP[a.moves] : 'trot');
@@ -1183,6 +1350,7 @@ function tapBubble() {
   sounds.tap();
   const w = life.wish; if (!w) return;
   if (!life.open) { say(CHORES); return; }
+  glideTo(where(w.a)[0]);   // the game begins: the view glides to the animal
   if (w.k === 'pat') say(`The ${nameOf(w.p)} wants a pat. Rub it where it likes it best!`);
   else if (w.k === 'snack') say(`The ${nameOf(w.p)} is hungry. Toss it the snack from the tray!`);
   else if (w.k === 'hide') hideStart();
@@ -1242,17 +1410,30 @@ function partUnder(a, x, y) {
 
 function onDown(e) {
   S.down = { x: e.clientX, y: e.clientY, far: 0 };
+  if (S.view?.wide || S.card) return;
   const w = life.wish;
-  if (!life.own || !w || w.k !== 'pat' || !life.open || S.card) return;
-  const [x, y] = panelAt(e); const b = w.a.box;
-  if (!b || x < b[0] || x >= b[0] + b[2] || y < b[1] || y >= b[1] + b[3]) return;
-  life.rubbing = true; S.down.rub = true; w.a.held = true; w.a.want = 'idle';   // it holds still to be patted
-  life.rub = { ...rubStart(), n: life.rub.n };
-  try { S.cv.setPointerCapture(e.pointerId); } catch { /* a pointer the page cannot hold */ }
-  onRub(e);
+  if (life.own && w && w.k === 'pat' && life.open) {   // a pat: a finger on the wishing animal rubs it
+    const [x, y] = panelAt(e); const b = w.a.box;
+    if (b && x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3]) {
+      life.rubbing = true; S.down.rub = true; w.a.held = true; w.a.want = 'idle';   // it holds still to be patted
+      life.rub = { ...rubStart(), n: life.rub.n };
+      try { S.cv.setPointerCapture(e.pointerId); } catch { /* a pointer the page cannot hold */ }
+      onRub(e);
+      return;
+    }
+  }
+  // anywhere else a drag pans: the mouse's (a finger pans the stage itself), or a finger's while the panel keeps fingers (a pat wish open)
+  if (e.pointerType === 'mouse' ? e.button === 0 : S.cv.style.touchAction === 'none') {
+    S.down.pan = S.el.scrollLeft;
+    try { S.cv.setPointerCapture(e.pointerId); } catch { /* a pointer the page cannot hold */ }
+  }
 }
 function onRub(e) {
   if (S.down) S.down.far = Math.max(S.down.far, Math.hypot(e.clientX - S.down.x, e.clientY - S.down.y));
+  if (S.down?.pan != null) {   // dragging the view
+    if (S.down.far > 3) { S.glide = null; S.follow = null; S.el.classList.add('panning'); S.el.scrollLeft = S.down.pan - (e.clientX - S.down.x); }
+    return;
+  }
   const w = life.wish;
   if (!life.rubbing || !w || w.k !== 'pat') return;
   const [x, y] = panelAt(e);
@@ -1261,8 +1442,10 @@ function onRub(e) {
   if (r.wrong) { w.a.want = 'shake'; say('Not there... try somewhere else!', 2500); } else if (act !== 'idle' && act !== 'shake' && act !== 'happy') w.a.want = 'idle';
   if (r.stroke) { S.dirty = true; if (life.rub.n >= STROKES) grant(); }
 }
-function onUp() {
+function onUp(e) {
   if (S.down?.far > (S.down?.rub ? 3 : 10)) S.rubbed = performance.now();   // the click that ends a rub (or a drag) is not a tap
+  if (e?.type === 'pointercancel' && !S.down?.rub) { S.glide = null; S.follow = null; }   // the browser took the finger: it pans the stage
+  S.el?.classList.remove('panning');
   S.down = null;
   endRub();
 }
@@ -1289,6 +1472,8 @@ function trayDown(e) {
   const w = life.wish; if (!w || w.k !== 'snack') return;
   e.preventDefault();
   dropDrag();
+  const ax = where(w.a)[0];   // the animal up close and in view, to throw at
+  if (S.view?.wide) seeAll(false, ax); else if (S.view && sideOf(ax, S.view.x, spanOf(), spanOf() / 5)) glideTo(ax);
   const f = snackOf(w.a); const ghost = Object.assign(document.createElement('canvas'), { className: 'pv-ghost', width: f.w, height: f.h });
   ghost.getContext('2d').drawImage(f.cv, 0, 0);
   const k = S.k || 2; Object.assign(ghost.style, { width: `${f.w * k}px`, height: `${f.h * k}px` });
@@ -1391,21 +1576,21 @@ function outlineOf(id) {
 /** Over the scene: the wish bubble, spots to choose, the snack in the air, the find's sparkle, then the heart row and a heart on its way. */
 function drawLife(cx, put) {
   life.bubble = null;
-  const w = life.wish; const now = performance.now();
+  const w = life.wish; const now = performance.now(); const wide = Boolean(S.view?.wide);
   for (const a of everyone()) {   // a camping animal dreams of its home (by day: at bedtime the Hollow is quiet)
     if (S.bed || !a.bubble?.w || !a.out) continue;
     const [hx, hy] = headOf(a, 'top'); paintHomeBubble(put, a.bubble, [clamp(hx, 12, HOLLOW.W - 12), clamp(hy - 2, 26, HOLLOW.H - 4)], { night: S.night });
   }
   const T = life.trick;
-  if (T?.phase === 'show' && !T.gap && T.seen) { const [hx, hy] = headOf(T.a, 'top'); paintNumber(put, T.i + 1, [clamp(hx, 7, HOLLOW.W - 7), clamp(hy - 3, 13, HOLLOW.H)], { night: S.night }); }
-  if (w && w.a.out && !w.a.asleep && !life.fly && !life.wait && !life.hide && !life.trick && !w.a.place) {
+  if (T?.phase === 'show' && !T.gap && T.seen && !wide) { const [hx, hy] = headOf(T.a, 'top'); paintNumber(put, T.i + 1, [clamp(hx, 7, HOLLOW.W - 7), clamp(hy - 3, 13, HOLLOW.H)], { night: S.night }); }
+  if (w && w.a.out && !w.a.asleep && !life.fly && !life.wait && !life.hide && !life.trick && !w.a.place && !wide) {
     const [hx, hy] = headOf(w.a, 'top'); const tip = [clamp(hx, 9, HOLLOW.W - 9), clamp(hy - 2, 25, HOLLOW.H - 4)];
     const sn = w.k === 'snack' ? snackOf(w.a) : null;
     const inn = paintWish(put, w.k, tip, { night: S.night, dim: !life.open, icon: !sn || sn.berry });
     if (sn && !sn.berry) { cx.globalAlpha = life.open ? 1 : 0.45; cx.drawImage(sn.cv, inn.x + ((inn.w - sn.w) >> 1), inn.y + ((inn.h - sn.h) >> 1)); cx.globalAlpha = 1; }
     life.bubble = [inn.x - 3, inn.y - 3, 15, 22];
   }
-  if (life.placing) {
+  if (life.placing && !wide) {
     const glow = (0.75 + 0.25 * Math.sin(now / 160)).toFixed(2); const dashes = outlineOf(life.placing.id).filter(([x, y]) => !((x + y) & 2));
     for (const s of life.placing.spots) {   // dashes of light, each with a dark pixel under it so it reads on any ground
       for (const [x, y] of dashes) put(s.x + x, s.y + y + 1, 'rgba(42,32,51,0.45)');
@@ -1419,12 +1604,26 @@ function drawLife(cx, put) {
     for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0], [0.7, -0.7], [0.7, 0.7], [-0.7, 0.7], [-0.7, -0.7]]) put(Math.round(x + dx * r), Math.round(y + dy * r), c);
     put(x, y, c);
   }
-  paintHearts(put, ROW, life.shown, { night: S.night });
-  if (life.pop) paintHeartPop(put, [ROW[0] + life.pop.i * HEART.step, ROW[1]], Math.min(2, Math.floor((now - life.pop.at) / 110)), { night: S.night });
-  if (life.fly) {
-    const u = clamp((now - life.fly.at) / 700, 0, 1); const e = u * u * (3 - 2 * u); const [x0, y0] = life.fly.from; const x1 = ROW[0] + life.fly.i * HEART.step; const y1 = ROW[1];
+  if (wide) {   // everyone: the heart row in the panel's corner (up close it has its own canvas, pinned to the view: paintRow)
+    paintHearts(put, ROW, life.shown, { night: S.night });
+    if (life.pop) paintHeartPop(put, [ROW[0] + life.pop.i * HEART.step, ROW[1]], Math.min(2, Math.floor((now - life.pop.at) / 110)), { night: S.night });
+  }
+  if (life.fly) {   // to its place in the row, wherever the view is
+    const u = clamp((now - life.fly.at) / 700, 0, 1); const e = u * u * (3 - 2 * u); const [x0, y0] = life.fly.from; const x1 = (wide ? 0 : Math.round(S.view?.x || 0)) + ROW[0] + life.fly.i * HEART.step; const y1 = ROW[1];
     paintHeart(put, [Math.round(x0 - 4 + (x1 - x0 + 4) * e), Math.round(y0 - 10 + (y1 - y0 + 10) * e - 18 * Math.sin(Math.PI * u))], true, { night: S.night });
   }
+}
+
+/** The heart row up close: its own canvas over the stage's top left corner, so it stays put as the stage scrolls (painted again only when it changes). */
+function paintRow(now) {
+  const c = S.row; if (!c || S.view?.wide) return;
+  const pop = life.pop ? Math.min(2, Math.floor((now - life.pop.at) / 110)) : -1;
+  const sig = `${life.shown}|${life.pop?.i}|${pop}|${S.night}`; if (sig === S.rowSig) return;
+  S.rowSig = sig;
+  const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
+  const put = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+  paintHearts(put, [ROW_PAD, ROW_PAD], life.shown, { night: S.night });
+  if (life.pop) paintHeartPop(put, [ROW_PAD + life.pop.i * HEART.step, ROW_PAD], pop, { night: S.night });
 }
 
 // ---------- under the panel: the tray, the finds and the decoration set ----------
