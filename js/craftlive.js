@@ -12,7 +12,8 @@
 // around, ear twitches and a swaying tail, and on top of those picks things to do, different
 // for an animal that walks, hops or perches: walk, trot, sniff, tilt its head, bow to play,
 // shake, pounce, chase its tail, sit; hop, leap, catch a fly, croak; swivel and bob its head,
-// stretch a wing, flap up, ruffle, wink. Any of them sleeps at night and answers a poke.
+// stretch a wing, flap up, ruffle, wink. Any of them sleeps at night, answers a poke and, asked,
+// shakes its head no.
 // Pure functions on typed arrays, no DOM; the same seed gives the same life.
 import { makePuppet, shrinkLook, PAD } from './craftrig.js';
 import { partMasks, INK, SPRITE } from './craftpage.js';
@@ -453,6 +454,11 @@ export const ACTS = {
     for: 'none', N: 14, key: 5, still: true, quiet: true,
     run(b, p, n, N) { const e = env(n, N, 3, 4); p.root.sy = 1 + 0.06 * e; p.root.sx = 1 - 0.03 * e; p.head.rot = -14 * e; p.eyes = n < 4 ? 'shut' : n < 9 ? 'half' : 'open'; p.tail -= 14 * e; p.ears = [-10 * e, -10 * e]; p.wing.rot = 16 * e; },
   },
+  // a quick no: the head shaken side to side (a wrong guess in a "copy me" trick)
+  no: {
+    for: 'none', N: 10, key: 3, still: true,
+    run(b, p, n, N) { const e = env(n, N, 1, 2); const s = n % 4 < 2 ? 1 : -1; p.head.rot = 16 * s * e; p.head.dx += s * e; p.ears = [-12 * e, -12 * e]; },
+  },
   // poked: two happy hops with hearts, or a startled jump
   happy: {
     for: 'none', N: 20, key: 3, still: true,
@@ -495,7 +501,7 @@ export const actsFor = (moves) => Object.keys(ACTS).filter((a) => ACTS[a].for ==
  * of what it is doing and how many new poses went by (0: nothing new to draw).
  * inputs: { travels: may it move along the ground; room: [left, right] how far it may be from
  * where it began (or one number for both ways); poke: it was just tapped; asleep: it is night;
- * want: the name of an act to do next }.
+ * want: the name of an act to do next; now: with want, begin it at once (on the ground, awake) }.
  */
 export class LiveBrain {
   constructor(L, seed = 1) {
@@ -508,7 +514,7 @@ export class LiveBrain {
   update(dt, inputs = {}) {
     this.acc += Math.max(0, dt || 0); let moved = 0; let ticks = 0;
     if (inputs.poke) this.poked = true;
-    if (inputs.want) this.wanted = inputs.want;
+    if (inputs.want) { this.wanted = inputs.want; this.rush = Boolean(inputs.now); }
     while (this.acc >= 1 / RATE - 1e-9 || !this.out) { if (this.out) this.acc -= 1 / RATE; moved += this.tick(inputs); ticks += 1; }
     return { ...this.out, moved, ticks };
   }
@@ -546,6 +552,7 @@ export class LiveBrain {
     if (this.poked && grounded && now !== 'happy' && now !== 'startle') { this.poked = false; this.begin(now === 'sleep' || r() < 0.4 ? 'startle' : 'happy'); this.joy = 60; }
     else if (inputs.asleep && grounded && now !== 'sleep' && now !== 'startle' && now !== 'happy') this.begin('sleep');
     else if (!inputs.asleep && now === 'sleep') this.begin('wake');
+    else if (this.rush && this.wanted && grounded && now !== 'sleep' && now !== 'wake') { this.rush = false; this.pick(inputs); }
     if (!this.act || this.act.n >= this.act.N) { if (inputs.asleep) this.begin('sleep'); else this.pick(inputs); }
     const act = this.act; const def = act.def;
     if (!def.quiet) this.ambient(p, n, def.still);
