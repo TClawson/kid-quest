@@ -25,6 +25,8 @@ while (pickVisitors('kid_sam', BUDDIES, TEST_DAY).length < BUDDIES.length) TEST_
 
 const site = await serve('.');
 const browser = await chromium.launch();
+// time in the game passing at once: a game counts toward the day once it has been played 15 s
+const played = (page) => page.evaluate(() => document.querySelector('.playground').addPlayed(15));
 const shots = process.env.SHOTS;
 
 // Tap a visitor in the village: the buddy walks over, then the game (or its menu) opens.
@@ -96,12 +98,26 @@ try {
     const { page, ctx, errors } = await open(devices['Galaxy Tab S4'], false, 0, null, tweak);
     assert.match(await page.locator('.v-visitor').first().locator('.visitor-bubble').innerText(), /2 treasure games left from yesterday/);
     if (shots) await page.screenshot({ path: `${shots}/play-early.png` });
+    // a game left before it has been played 15 seconds doesn't use one up (Taylor, 2026-12-16)
+    {
+      await visit(page, 'kid_max');
+      await page.waitForSelector('.playground');
+      const box = await page.locator('.play-field').boundingBox();
+      await page.mouse.click(box.x + box.width * 0.66, box.y + box.height * 0.5);
+      await page.waitForFunction(() => document.querySelector('.playground')?.dataset.phase === 'play');
+      await page.evaluate(() => document.querySelector('.playground').addPlayed(13));
+      assert.match(await page.locator('.play-left').innerText(), /2 games left today/);
+      assert.equal(await page.evaluate(() => document.querySelector('.playground').played().counted), false);
+      await page.click('.play-close');
+      await page.waitForTimeout(300);
+    }
     for (const left of [/1 game left today/, /0 games left today/]) {
       await visit(page, 'kid_max');
       await page.waitForSelector('.playground');
       const box = await page.locator('.play-field').boundingBox();
       await page.mouse.click(box.x + box.width * 0.66, box.y + box.height * 0.5);
       await page.waitForFunction(() => document.querySelector('.playground')?.dataset.phase === 'play');
+      await played(page);
       assert.match(await page.locator('.play-left').innerText(), left);
       await page.click('.play-close');
     }
@@ -131,6 +147,7 @@ try {
   // new games from the game's end screen after the count reached 0). End the game early, tap the end
   // screen to get back to the start, then tap again to start another.
   const endAndTryAgain = async (page) => {
+    await played(page); // the round counts before it ends
     await page.evaluate(() => { const g = document.querySelector('.playground').game; g.phase = 'over'; g.overAt = g.t - 2; });
     const box = await page.locator('.play-field').boundingBox();
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5); // the end screen: back to the start
@@ -146,6 +163,8 @@ try {
     const box = await page.locator('.play-field').boundingBox();
     await page.mouse.click(box.x + box.width * 0.66, box.y + box.height * 0.5);
     await page.waitForFunction(() => document.querySelector('.playground')?.dataset.phase === 'play');
+    assert.match(await page.locator('.play-left').innerText(), /1 game left today/, 'not counted yet');
+    await played(page);
     assert.match(await page.locator('.play-left').innerText(), /0 games left today/);
     await endAndTryAgain(page);
     assert.equal(await page.locator('.playground').getAttribute('data-phase'), 'ready', 'no new game from the end screen once the day\'s games are used');
@@ -163,9 +182,11 @@ try {
     const box = await page.locator('.play-field').boundingBox();
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
     await page.waitForFunction(() => document.querySelector('.playground')?.dataset.phase === 'play', null, { timeout: 5000 });
+    await played(page);
     assert.match(await page.locator('.play-left').innerText(), /1 more game with Lu's stick/);
     await endAndTryAgain(page);
     assert.equal(await page.locator('.playground').getAttribute('data-phase'), 'play', 'the second borrowed game starts');
+    await played(page);
     assert.match(await page.locator('.play-left').innerText(), /That's all with Lu's stick today/);
     await endAndTryAgain(page);
     assert.equal(await page.locator('.playground').getAttribute('data-phase'), 'ready', 'no third game with the borrowed stick');
@@ -211,6 +232,7 @@ try {
     if (shots) await page.screenshot({ path: `${shots}/play-soccer-over-${name}.png` });
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.cloud.cache') || localStorage.getItem('kidquest.v1')));
     assert.equal(saved.kids[0].playBest?.soccer, score, 'the best score is kept on the kid');
+    await played(page);
     await page.click('.play-close');
     assert.equal(await page.locator('.playground').count(), 0, 'Done closes the game');
 
@@ -224,6 +246,7 @@ try {
     await page.mouse.click(box.x + box.width * 0.1, box.y + box.height * 0.85);
     await page.waitForTimeout(1600);
     if (shots) await page.screenshot({ path: `${shots}/play-tag-${name}.png` });
+    await played(page);
     await page.click('.play-close');
 
     // hockey with Lu's panda (a hockey stick)
@@ -240,6 +263,7 @@ try {
     await page.mouse.move(box.x + box.width - 15 * box.width / await field.evaluate((c) => c.width), box.y + box.height - 15 * box.height / await field.evaluate((c) => c.height));
     await page.mouse.down(); await page.waitForTimeout(300); await page.mouse.up();
     if (shots) await page.screenshot({ path: `${shots}/play-hockey-${name}.png` });
+    await played(page);
     await page.click('.play-close');
     const after = await page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.cloud.cache')));
     assert.equal(after.kids[0].playLog.n, 3 + freeGamesOn(TEST_DAY), 'each game started counts toward the day');

@@ -176,13 +176,17 @@ export function playWith(kid, v, kind) {
       const kid = currentKid(kid0);
       // rides on the bike: the trick book's bigger hints for rare cards open up as they add up
       if (kind === 'tricks') kid.bikeRides = (kid.bikeRides || 0) + 1;
-      // a vacation day's games aren't counted (no limit that day)
-      if (!vacationToday()) {
-        if (borrows(kid, kind)) kid.lendLog = logLend(kid, today(), GEAR_KEY[kind]);
-        kid.playLog = logGame(kid, today(), gamesPerDay(exerciseInfo(kid).weeks) + carriedFor(kid));
-      }
       // one more game on this map without its rare fan (reset when the rare one comes)
       if (MAP_GAMES.includes(kind)) kid.fanDry = { ...(kid.fanDry || {}), [kidTheme(kid)]: (kid.fanDry?.[kidTheme(kid)] || 0) + 1 };
+      save();
+    },
+    // a round uses up one of the day's games (and a borrowed ball's) only once the kid has been
+    // in it PLAYED_SECONDS (playground.js); a vacation day's games aren't counted (no limit that day)
+    onPlayed: () => {
+      const kid = currentKid(kid0);
+      if (vacationToday()) return;
+      if (borrows(kid, kind)) kid.lendLog = logLend(kid, today(), GEAR_KEY[kind]);
+      kid.playLog = logGame(kid, today(), gamesPerDay(exerciseInfo(kid).weeks) + carriedFor(kid));
       save();
     },
     // the map's bubbles change when the games run out

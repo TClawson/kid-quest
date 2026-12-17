@@ -85,6 +85,67 @@ try {
     await page.close();
   }
 
+  // 1b. walking (Taylor, 2026-12-16: "sometimes the kids get stuck and can't move"): the buddy goes
+  // around rocks and trees to where the kid tapped, wherever it starts, on every map with each
+  // shovel; and on the day's last game (locked once it counts) the round still plays to its end
+  {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(site.url);
+    const res = await page.evaluate(async () => {
+      const { Dig } = await import('./js/dig.js');
+      const { SITES } = await import('./js/digfinds.js');
+      const bad = []; let walks = 0; let slowest = 0;
+      for (const map of Object.keys(SITES)) {
+        for (const tier of [1, 3]) {
+          const g = new Dig({ W: 230, H: 130, map, seed: 37, kid: { name: 'A', buddy: { species: 'fox', outfit: {} }, gear: { shovel: tier } }, visitor: { name: 'B', buddy: { species: 'bear', outfit: {} }, gear: { shovel: 1 } } });
+          g.start();
+          let r = 7 + tier; const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
+          const spot = () => { for (;;) { const x = rnd() * g.W; const y = rnd() * g.H; if (g.walkable(x, y)) return [x, y]; } };
+          for (let a = 0; a < 12; a += 1) {
+            const [sx, sy] = spot();
+            for (let b = 0; b < 4; b += 1) {
+              const [tx, ty] = spot();
+              // only spots the site joins up (a pond or the cliff can cut a corner of it off)
+              const way = g.route(sx, sy, tx, ty); const end = way[way.length - 1];
+              if (Math.hypot(end[0] - tx, end[1] - ty) > 3) continue;
+              g.kid.x = sx; g.kid.y = sy; g.kid.mvx = 0; g.kid.mvy = 0;
+              const t0 = performance.now(); g.walkTo(g.kid, tx, ty); slowest = Math.max(slowest, performance.now() - t0);
+              for (let f = 0; f < 60 * 25 && !g.arrived(g.kid, 1.5); f += 1) g.moveBuddy(g.kid, 1 / 60);
+              walks += 1;
+              if (Math.hypot(g.kid.x - tx, g.kid.y - ty) > 6) bad.push(`${map} tier ${tier}: ${[sx, sy, tx, ty].map(Math.round)} stopped at ${[g.kid.x, g.kid.y].map(Math.round)}`);
+            }
+          }
+        }
+      }
+      // the day's last game: the games run out while it is being played, and the buddy still walks and digs
+      const g = new Dig({ W: 230, H: 130, map: 'bg-volcano', seed: 5, kid: { name: 'A', buddy: { species: 'fox', outfit: {} }, gear: {} }, visitor: { name: 'B', buddy: { species: 'bear', outfit: {} }, gear: {} } });
+      g.tap(100, 80);
+      g.locked = true;
+      for (let f = 0; f < 60; f += 1) g.step(1 / 60);
+      const x0 = g.kid.x; const y0 = g.kid.y;
+      g.tap(g.vW * 0.2, g.vH * 0.8);
+      for (let f = 0; f < 90; f += 1) g.step(1 / 60);
+      const walked = Math.hypot(g.kid.x - x0, g.kid.y - y0);
+      g.press();
+      const dug = Boolean(g.stroke);
+      g.left = 0.01; g.stroke = null; g.kid.digT = -1; g.overtime = 0;
+      for (let f = 0; f < 10 && g.phase !== 'over'; f += 1) g.step(1 / 60);
+      g.overAt = g.t - 2; g.tap(100, 80);
+      g.step(1 / 60); g.tap(100, 80);
+      return { bad, walks, slowest, walked, dug, after: g.phase };
+    });
+    assert.ok(res.walks > 500, `walked enough (${res.walks})`);
+    assert.deepEqual(res.bad, [], 'every walk gets there');
+    assert.ok(res.slowest < 200, `finding the way is quick (${res.slowest.toFixed(1)} ms)`);
+    assert.ok(res.walked > 5, `the last game's buddy still walks (${res.walked.toFixed(1)})`);
+    assert.ok(res.dug, "the last game's buddy still digs");
+    assert.equal(res.after, 'ready', 'no new round once the games are used up');
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+
   // 2. in the app: a visitor with a shovel, a round, finds in the book
   for (const [name, device] of [['tablet', { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, hasTouch: true }], ['phone', devices['Pixel 7']]]) {
     const ctx = await browser.newContext(device);
@@ -133,6 +194,7 @@ try {
     await page.waitForFunction(() => document.querySelector('.playground')?.dataset.phase === 'over');
     await page.waitForTimeout(300);
     if (shots) await page.screenshot({ path: `${shots}/dig-over-${name}.png` });
+    await page.evaluate(() => document.querySelector('.playground').addPlayed(15)); // a game counts once it has been played 15 s
     await page.click('.play-close');
     const after = await saved(page);
     assert.equal(after.playLog.n, 1, 'the game counts toward the day');
