@@ -11,9 +11,10 @@
 // LiveBrain is the animal's mind: twelve times a second it layers breathing, blinking, looking
 // around, ear twitches and a swaying tail, and on top of those picks things to do, different
 // for an animal that walks, hops or perches: walk, trot, sniff, tilt its head, bow to play,
-// shake, pounce, chase its tail, sit; hop, leap, catch a fly, croak; swivel and bob its head,
-// stretch a wing, flap up, ruffle, wink. Any of them sleeps at night, answers a poke and, asked,
-// shakes its head no.
+// shake, pounce, chase its tail, sit; hop, leap, and a frog catches a fly and croaks where a
+// furry hopper thumps a foot, flicks its ears or its bushy tail and nibbles what it holds; swivel
+// and bob its head, stretch a wing, flap up, ruffle, wink, and a butterfly slowly folds and opens
+// its wings all the while. Any of them sleeps at night, answers a poke and, asked, shakes its head no.
 // Pure functions on typed arrays, no DOM; the same seed gives the same life.
 import { makePuppet, shrinkLook, PAD } from './craftrig.js';
 import { partMasks, INK, SPRITE } from './craftpage.js';
@@ -65,7 +66,10 @@ const kindOf = (role) => (role === 'head' ? 'head' : role === 'ear' ? 'ear' : ro
  * sprite with room all round for big moves. anchor [x, y] is the frame pixel at the middle of
  * the animal on the ground row it stands on; a mirrored frame's is [w - 1 - x, y]. geom is
  * what a brain needs to know of the body, in pixels of a 128 puppet: each leg's length and
- * where the mouth and the top of the head are, from the anchor (x forward, y down).
+ * where the mouth and the top of the head are, from the anchor (x forward, y down); and what
+ * kind of body it is: ears, eyes, tail, wing, bushy (a tail as big as the body), holds (its front
+ * legs end well above the ground: arms that hold something), flutter (wings behind and in front
+ * of the body: a butterfly), biped (legs, and none of them back legs).
  */
 export function makeLive(look, t, long = SPRITE) {
   const m = partMasks(t, long);
@@ -111,13 +115,22 @@ export function makeLive(look, t, long = SPRITE) {
   if (x1 >= 0) { L.anchor = [(x0 + x1) >> 1, low]; L.ground = low + 1; L.mid = [(x0 + x1 + 1) / 2, body ? body.pivot[1] : H / 2]; }
   // a standing animal with a one-pixel slit in it keeps it: slits are only shut on one that has none
   L.slits = !slitsOf(L.buf, W, H).length;
+  // a leg that ends well above the ground is an arm: it hangs from the body and is never set down
+  const high = Math.max(3, Math.round(8 * k)); for (const p of pieces) if (p.kind === 'leg') p.held = L.ground - p.foot > high;
+  const at = pieces.indexOf(body); const wings = pieces.filter((p) => p.kind === 'wing'); wings.forEach((p) => { p.far = at >= 0 && pieces.indexOf(p) < at; });
+  const area = (list) => { let a = 0; for (const p of list) a = Math.max(a, (p.box[2] - p.box[0] + 1) * (p.box[3] - p.box[1] + 1)); return a; };
+  const tails = pieces.filter((p) => p.kind === 'tail' || p.kind === 'tip'); const legs = pieces.filter((p) => p.kind === 'leg'); const arms = legs.filter((p) => front(p.role));
   const leg = {}; for (const p of pieces) if (p.kind === 'leg') leg[p.role] = Math.max(4, p.foot - p.pivot[1]) / k;
   const hb = head ? head.box : [x0, 0, x1, low];
   L.geom = {
     leg, w: (x1 - x0 + 1) / k, h: (L.ground - (head ? head.box[1] : 0)) / k,
     mouth: [(hb[2] - 0.14 * (hb[2] - hb[0]) - L.anchor[0]) / k, (hb[1] + 0.74 * (hb[3] - hb[1]) - L.ground) / k],
     top: [(hb[2] - 0.3 * (hb[2] - hb[0]) - L.anchor[0]) / k, (hb[1] - L.ground) / k],
-    ears: ears.length, eyes: eyes.length, tail: pieces.some((p) => p.kind === 'tail'), wing: pieces.some((p) => p.kind === 'wing'),
+    ears: ears.length, eyes: eyes.length, tail: pieces.some((p) => p.kind === 'tail'), wing: wings.length > 0,
+    bushy: Boolean(body) && tails.length > 0 && area(tails) > 0.6 * area([body]),
+    holds: arms.length > 0 && arms.every((p) => p.held),
+    flutter: wings.some((p) => p.far) && wings.some((p) => !p.far),
+    biped: legs.length > 0 && !legs.some((p) => back(p.role)),
   };
   return L;
 }
@@ -156,10 +169,13 @@ const NONE = {};
  *   root: { dx, dy, rot, sx, sy, mid }: the whole animal; it turns and stretches about its feet,
  *     or about its middle with mid (in the air);
  *   body: { dx, dy, rot }; head: { dx, dy, rot } on the body; ears: [rot, rot] on the head;
- *   tail: rot; tip: rot (against the tail); wing: { dx, dy, rot };
+ *   tail: rot; tip: rot (against the tail); wing: { dx, dy, rot, sx, sy, far }: every wing part
+ *     turns and stretches about its pivot (sx 0.5: folded to half its width), a wing behind the
+ *     body turned by far more;
  *   legs: { role: { dx, dy, rot, lift } }: a leg hangs from the body at its hip; on the ground it
  *     is set down on the ground row whatever the body does (it slides up under the body, or
- *     reaches down a little), then lifted by lift;
+ *     reaches down a little), then lifted by lift; an arm (a leg that ends well above the ground)
+ *     just hangs from the body;
  *   air: true when the animal is off the ground (legs hang as posed); eyes: 'open', 'half' or
  *   'shut', or one of those for each eye; flip: true to face the other way.
  * The same puppet and pose always give the same bytes.
@@ -170,6 +186,16 @@ export function drawLive(L, pose = NONE) {
   const rt = pose.root || NONE; const bd = pose.body || NONE; const hd = pose.head || NONE; const wg = pose.wing || NONE; const turn = L.long >= 90 ? 3 : 5;
   const R = mul(T(px(rt.dx), px(rt.dy)), about(rt.mid ? L.mid : [L.anchor[0] + 0.5, L.ground], step(rt.rot, 2), step(rt.sx ?? 1, 0.02) || 1, step(rt.sy ?? 1, 0.02) || 1));
   const B = mul(T(px(bd.dx), px(bd.dy)), about(L.bodyAt, step(bd.rot, 2)));
+  // a leg hung from the body at its hip and turned, and how far its foot then is above its ground row
+  const reach = Math.max(1, Math.round(3 * k));
+  const hang = (p) => {
+    const lg = pose.legs?.[p.role] || NONE; const h = p.pivot;
+    const hx = Math.round(B[0] * h[0] + B[2] * h[1] + B[4] - h[0]); const hy = Math.round(B[1] * h[0] + B[3] * h[1] + B[5] - h[1]);
+    const M = mul(R, mul(T(hx + px(lg.dx), hy + px(lg.dy)), about(h, step(lg.rot, 1))));
+    let low = -Infinity; const q = p.pts;
+    for (let i = 0; i < q.length; i += 2) { const y = M[1] * q[i] + M[3] * q[i + 1] + M[5]; if (y > low) low = y; }
+    return [M, Math.round(p.foot - 0.5 - low), lg];
+  };
   const Hd = mul(B, mul(T(px(hd.dx), px(hd.dy)), about(L.headAt, step(hd.rot, turn))));
   let Tl = B;
   for (let at = 0; at < pieces.length; at += 1) {
@@ -178,17 +204,10 @@ export function drawLive(L, pose = NONE) {
     else if (p.kind === 'ear') M = mul(R, mul(Hd, about(p.pivot, step(pose.ears?.[p.n], turn))));
     else if (p.kind === 'tail') { Tl = mul(B, about(p.pivot, step(pose.tail, turn))); M = mul(R, Tl); }
     else if (p.kind === 'tip') M = mul(R, mul(Tl, about(p.pivot, step(pose.tip, turn))));
-    else if (p.kind === 'wing') M = mul(R, mul(B, mul(T(px(wg.dx), px(wg.dy)), about(p.pivot, step(wg.rot, turn)))));
+    else if (p.kind === 'wing') M = mul(R, mul(B, mul(T(px(wg.dx), px(wg.dy)), about(p.pivot, step((wg.rot || 0) + (p.far ? wg.far || 0 : 0), turn), step(wg.sx ?? 1, 0.05) || 1, step(wg.sy ?? 1, 0.05) || 1))));
     else if (p.kind === 'leg') {
-      const lg = pose.legs?.[p.role] || NONE; const h = p.pivot;
-      const hx = Math.round(B[0] * h[0] + B[2] * h[1] + B[4] - h[0]); const hy = Math.round(B[1] * h[0] + B[3] * h[1] + B[5] - h[1]);
-      M = mul(R, mul(T(hx + px(lg.dx), hy + px(lg.dy)), about(h, step(lg.rot, 1))));
-      if (!pose.air) {
-        let low = -Infinity; const q = p.pts;
-        for (let i = 0; i < q.length; i += 2) { const y = M[1] * q[i] + M[3] * q[i + 1] + M[5]; if (y > low) low = y; }
-        const down = Math.min(Math.round(p.foot - 0.5 - low), Math.max(1, Math.round(3 * k)));
-        M = mul(T(0, down - px(lg.lift)), M);
-      }
+      const [m, up, lg] = hang(p); M = m;
+      if (!pose.air && !p.held) M = mul(T(0, Math.min(up, reach) - px(lg.lift)), M);
     } else M = mul(R, B);
     if (whole(M)) stamp(buf, W, H, p, Math.round(M[4]), Math.round(M[5]));
     else { if (!p.r8) p.r8 = up8(p.r, p.w, p.h); turned(buf, W, H, p, M); }
@@ -280,12 +299,14 @@ function rand(seed) {
   let a = (seed >>> 0) || 1;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-const blank = () => ({ root: { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, mid: false }, body: { dx: 0, dy: 0, rot: 0 }, head: { dx: 0, dy: 0, rot: 0 }, ears: [0, 0], tail: 0, tip: 0, wing: { dx: 0, dy: 0, rot: 0 }, legs: {}, eyes: 'open', air: false, lift: 0, flip: false, fx: [] });
+const blank = () => ({ root: { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, mid: false }, body: { dx: 0, dy: 0, rot: 0 }, head: { dx: 0, dy: 0, rot: 0 }, ears: [0, 0], tail: 0, tip: 0, wing: { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, far: 0 }, legs: {}, eyes: 'open', air: false, lift: 0, flip: false, fx: [] });
 const sm = (u) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
 /** 0 to 1 over the first `a` ticks of N, back to 0 over the last `r`. */
 const env = (n, N, a, r) => sm(Math.min((n + 1) / a, (N - 1 - n) / r, 1));
 const wave = (n, period) => Math.sin((2 * Math.PI * n) / period);
 const front = (role) => /^leg-f/.test(role);
+const smooth = (g) => !g.ears;   // a frog: no ears to flick
+const fourLegs = (g) => !g.biped;   // not a bird that walks: it cannot bow, pounce or sit on its haunches
 const back = (role) => /^leg-b/.test(role);
 const leg = (p, role) => { if (!p.legs[role]) p.legs[role] = { dx: 0, dy: 0, rot: 0, lift: 0 }; return p.legs[role]; };
 const eachLeg = (b, p, fn) => { for (const role of Object.keys(b.g.leg)) fn(leg(p, role), role, b.g.leg[role]); };
@@ -301,6 +322,8 @@ function gait(b, p, n, o) {
   });
   b.go = (4 * o.A) / o.N;
 }
+// How far a walking foot reaches fore and aft: under half a leg, so long legs stride out.
+const stride = (b) => { const l = Object.values(b.g.leg); return Math.max(10, Math.min(16, (0.42 * l.reduce((a, v) => a + v, 0)) / Math.max(1, l.length))); };
 // A jump: it ducks for o.C ticks, flies for o.A (o.H high, o.D far, nose up by o.tilt and then
 // down), lands squashed for o.L. Returns 'duck', 'air', 'land' or 'done' with how far through.
 function jump(b, p, n, o) {
@@ -318,15 +341,21 @@ function jump(b, p, n, o) {
  * What an animal can do. Each: for (which ways of moving), w (how often it is picked), N (ticks:
  * a number, [from, to] or a function of the brain's dice), cool (ticks before it is picked again), far (pixels of a 128 puppet it
  * needs ahead of it), key (the tick that shows it best), still (the head is not left to look
- * about), and run(b, p, n, N, v): pose p at tick n, with v the act's own notes.
+ * about), needs (a test of the puppet's geom: the act is only for bodies that pass it), and run(b, p, n, N, v): pose p at tick n, with v the act's own notes.
  */
 export const ACTS = {
   idle: { for: 'all', w: 3, N: [10, 26], cool: 0, key: 4, run() {} },
   slowblink: { for: 'all', w: 1.2, N: 16, cool: 60, key: 7, run(b, p, n) { p.eyes = n < 3 || n > 12 ? 'half' : 'shut'; p.head.dy += n >= 3 && n <= 12 ? 1 : 0; } },
 
   walk: {
-    for: 'walk', w: 5, N: (r) => 8 * (3 + Math.floor(r() * 3)), cool: 0, far: 170, key: 5, moves: true,
-    run(b, p, n) { gait(b, p, n, { N: 8, A: 8, h: 4, lag: 0.25 }); p.body.dy += n % 4 === 1 ? 1 : 0; p.head.dy += n % 4 === 2 ? 1 : 0; p.head.rot += n % 4 < 2 ? 2 : -2; p.tip += n % 8 < 4 ? 5 : -5; },
+    for: 'walk', w: 5, N: (r) => 10 * (2 + Math.floor(r() * 3)), cool: 0, far: 170, key: 5, moves: true,
+    run(b, p, n) {
+      // a stride as long as the legs allow; the body sinks a pixel as the feet land spread, the head a beat after
+      gait(b, p, n, { N: 10, A: stride(b), h: 6, lag: 0.25 }); const i = n % 5;
+      p.body.dy += i === 0 || i === 4 ? 2 : 0; p.head.dy += i === 1 ? 1 : 0; p.tip += n % 10 < 5 ? 5 : -5;
+      if (b.g.biped) { p.head.dx += i === 1 || i === 2 ? 3 : i === 4 ? -2 : 0; p.wing.rot += i === 0 ? 5 : 0; }   // a bird: the head darts on and waits for the body
+      else p.head.rot += i < 2 ? 2 : -2;
+    },
   },
   trot: {
     for: 'walk', w: 3, N: (r) => 6 * (3 + Math.floor(r() * 3)), cool: 40, far: 250, key: 4, moves: true,
@@ -341,7 +370,7 @@ export const ACTS = {
     run(b, p, n, N) { const e = env(n, N, 2, 3); const side = n < 14 ? -1 : 1; const turn = n === 13 || n === 14 ? 0.3 : 1; p.head.rot = side * (side < 0 ? 20 : 14) * e * turn; p.head.dy -= 1 * e; p.ears = [-14 * e, -10 * e]; p.tail -= 8 * e; },
   },
   bow: {
-    for: 'walk', w: 2.5, N: 30, cool: 90, key: 14, still: true,
+    for: 'walk', w: 2.5, N: 30, cool: 90, key: 14, still: true, needs: fourLegs,
     run(b, p, n, N) {
       const e = env(n, N, 4, 4); p.body.rot += 16 * e; p.body.dy += 5 * e; eachLeg(b, p, (l, role) => { if (front(role)) l.rot = -64 * e; });
       p.head.rot = -20 * e; p.head.dy += 1 * e; p.tail += -16 * e + (e > 0.9 ? 16 * (n % 2 ? 1 : -1) : 0); p.tip += e > 0.9 ? 12 * (n % 2 ? -1 : 1) : 0; p.ears = [-10 * e, -10 * e];
@@ -353,7 +382,7 @@ export const ACTS = {
     run(b, p, n, N) { const e = env(n, N, 2, 3); const s = n % 2 ? 1 : -1; p.head.rot = 15 * s * e; p.body.rot += -4 * s * e; p.root.dx += s * e; p.ears = [-20 * s * e, 20 * s * e]; p.tail = -24 * s * e; p.tip = 22 * s * e; p.eyes = e > 0.5 ? 'shut' : p.eyes; },
   },
   pounce: {
-    for: 'walk', w: 2.5, N: 23, cool: 110, far: 110, key: 9, still: true,
+    for: 'walk', w: 2.5, N: 23, cool: 110, far: 110, key: 9, still: true, needs: fourLegs,
     run(b, p, n) {
       if (n < 6) {   // down on its haunches, eyes on the spot, a wiggle
         const c = sm((n + 1) / 4); p.body.dy += 6 * c; p.body.rot += -5 * c; p.head.rot = 12 * c; p.head.dy += 2 * c; p.tail -= 16 * c; p.ears = [-12 * c, -12 * c]; if (n >= 2) p.root.dx += n % 2 ? 1 : -1;
@@ -366,7 +395,7 @@ export const ACTS = {
     },
   },
   chase: {
-    for: 'walk', w: 1.5, N: 22, cool: 140, key: 7, still: true,
+    for: 'walk', w: 1.5, N: 22, cool: 140, key: 7, still: true, needs: fourLegs,
     run(b, p, n, N) {
       const e = env(n, N, 2, 3); const j = n % 4; if (n > 0 && j === 0 && n <= 16) b.facing = -b.facing;
       p.body.rot += 6 * e; p.head.rot = 26 * e; p.head.dx -= 3 * e; p.head.dy += 3 * e; p.tail = (j < 2 ? 30 : 12) * e; p.tip = (j < 2 ? 20 : -16) * e; p.root.dx += (j - 1.5) * 2 * e; if (j === 0) { p.root.sx = 0.9; p.root.dy -= 2 * e; }
@@ -374,12 +403,17 @@ export const ACTS = {
     },
   },
   sit: {
-    for: 'walk', w: 2, N: [36, 48], cool: 120, key: 16, still: false,
+    for: 'walk', w: 2, N: [36, 48], cool: 120, key: 16, still: false, needs: fourLegs,
     run(b, p, n, N) {
       const e = env(n, N, 6, 6); p.body.rot += -26 * e; p.body.dy += 9 * e; p.body.dx -= 2 * e;
       eachLeg(b, p, (l, role) => { if (back(role)) { l.rot = -72 * e; l.dx = 2 * e; } else l.rot = 5 * e; });
       p.head.rot += 22 * e; p.head.dy += 1 * e; p.tail += 10 * e;
     },
+  },
+  // a bird on two legs: a wing lifted and the beak run through its feathers
+  preen: {
+    for: 'walk', w: 3, N: 30, cool: 80, key: 14, still: true, needs: (g) => g.biped && g.wing,
+    run(b, p, n, N) { const e = env(n, N, 5, 5); const nib = e > 0.9 && n % 4 < 2 ? 1 : 0; p.wing.rot = 30 * e; p.wing.dy -= 2 * e; p.head.rot = (22 + 6 * nib) * e; p.head.dx -= 4 * e; p.head.dy += (3 + nib) * e; p.body.rot += -3 * e; if (e > 0.9 && n % 8 > 5) p.eyes = 'shut'; },
   },
 
   hop: {
@@ -391,7 +425,7 @@ export const ACTS = {
     run(b, p, n) { hopPose(b, p, n, { C: 5, A: 8, L: 4, H: 52, D: 84, tilt: 26, squash: 0.2 }); },
   },
   flycatch: {
-    for: 'hop', w: 3, N: 34, cool: 90, key: 19, still: true,
+    for: 'hop', w: 3, N: 34, cool: 90, key: 19, still: true, needs: smooth,
     run(b, p, n) {
       const m = b.g.mouth; const at = (i) => [m[0] + 44 + 12 * Math.cos(i * 0.9) + (i > 12 ? -6 : 0), m[1] - 30 + 10 * Math.sin(i * 1.5) + (i > 12 ? 8 : 0)];
       if (n < 18) { const f = at(n); p.fx.push({ kind: 'fly', x: f[0], y: f[1], up: n % 2 }); p.head.rot = -6 + (f[1] - m[1] + 30) * 0.5; p.head.dx += f[0] > m[0] + 44 ? 1 : 0; if (n > 13) { p.root.sy = 0.95; p.root.sx = 1.03; } }
@@ -401,12 +435,40 @@ export const ACTS = {
     },
   },
   croak: {
-    for: 'hop', w: 2.5, N: 21, cool: 70, key: 8, still: true,
+    for: 'hop', w: 2.5, N: 21, cool: 70, key: 8, still: true, needs: smooth,
     run(b, p, n) { const u = Math.max(0, wave(n, 7)); p.root.sx = 1 + 0.1 * u; p.root.sy = 1 + 0.04 * u; p.head.rot = -8 * u; p.head.dy -= 1 * u; if (u > 0.7) p.fx.push({ kind: 'note', x: b.g.mouth[0] + 14, y: b.g.mouth[1] + 2 }, { kind: 'note', x: b.g.mouth[0] + 21, y: b.g.mouth[1] + 4 }); },
   },
   peer: {
     for: 'hop', w: 2, N: 24, cool: 40, key: 6, still: true,
     run(b, p, n, N) { const e = env(n, N, 3, 3); p.head.rot = (n < 12 ? -12 : 8) * e; p.head.dx += (n < 12 ? -1 : 2) * e; p.body.rot += (n < 12 ? -3 : 2) * e; },
+  },
+  // a furry hopper: a back foot drummed on the ground, ears up
+  thump: {
+    for: 'hop', w: 2.5, N: 22, cool: 70, key: 7, still: true, needs: (g) => g.ears > 0,
+    run(b, p, n, N) {
+      const e = env(n, N, 2, 3); const i = n % 5; const hit = i === 3 && n < 19;
+      eachLeg(b, p, (l, role) => { if (back(role) && i < 3 && n < 18) { l.lift = 5; l.rot = -12; } });
+      p.ears = [-12 * e, -8 * e]; p.head.rot = -8 * e; p.head.dy -= 1 * e; p.tail -= 14 * e;
+      if (hit) { p.root.sy = 0.95; p.root.sx = 1.03; p.body.dy += 1; }
+    },
+  },
+  earflick: {
+    for: 'hop', w: 2.5, N: 22, cool: 60, key: 5, still: true, needs: (g) => g.ears > 0,
+    run(b, p, n, N) { const e = env(n, N, 2, 3); const s = n % 4 < 2 ? 1 : -1; const t = (n + 2) % 4 < 2 ? 1 : -1; p.ears = [(8 + 20 * s) * e, (8 + 20 * t) * e]; p.head.rot = (n < 11 ? -10 : 8) * e; p.head.dy -= n % 4 === 0 ? 1 : 0; },
+  },
+  // a bushy tail flicked in two quick bursts
+  flick: {
+    for: 'hop', w: 3, N: 24, cool: 60, key: 4, still: true, needs: (g) => g.ears > 0 && g.bushy,
+    run(b, p, n, N) { const e = env(n, N, 2, 3); const on = n % 12 < 8; const s = on ? (n % 4 < 2 ? 1 : -0.4) : 0; p.tail = 12 * s * e; p.tip = 28 * s * e; p.body.rot += on && n % 4 < 2 ? -2 : 0; p.head.rot = -8 * e; p.ears = [-8 * e, -8 * e]; },
+  },
+  // what it holds in its paws lifted to its mouth and nibbled
+  nibble: {
+    for: 'hop', w: 3, N: 30, cool: 70, key: 12, still: true, needs: (g) => g.ears > 0 && g.holds,
+    run(b, p, n, N) {
+      const e = env(n, N, 5, 5); const bite = e > 0.9 && n % 2 ? 1 : 0;
+      eachLeg(b, p, (l, role) => { if (front(role)) { l.rot = -22 * e; l.dy = -2 * e - bite; } });
+      p.head.rot = 12 * e; p.head.dy += 1 * e + bite; p.ears = [10 * e, 10 * e]; if (e > 0.9 && n % 8 > 5) p.eyes = 'half';
+    },
   },
 
   swivel: {
@@ -445,7 +507,7 @@ export const ACTS = {
     run(b, p, n) {
       const e = sm((n + 1) / 8); const br = wave(n, 44) > 0 ? 1 : 0; const lag = wave(n - 3, 44) > 0 ? 1 : 0; p.eyes = n < 3 ? 'half' : 'shut';
       if (b.kind === 'hop') { p.root.sy = 1 - 0.08 * e + 0.04 * br * e; p.root.sx = 1 + 0.04 * e; p.head.dy += 2 * e; p.head.rot = 5 * e; }
-      else if (b.kind === 'perch') { p.root.sx = 1 + 0.04 * e + 0.02 * br; p.body.dy += 2 * e - br * e; p.head.dy += 4 * e - lag * e; p.head.rot = 9 * e; p.wing.rot = 4 * br * e; }
+      else if (b.kind === 'perch') { p.root.sx = 1 + 0.04 * e + 0.02 * br; p.body.dy += 2 * e - br * e; p.head.dy += 4 * e - lag * e; p.head.rot = 9 * e; p.wing.rot = b.g.flutter ? 50 * e : 4 * br * e; }
       else { p.body.dy += 4 * e - br * e; p.head.rot = 24 * e; p.head.dy += 5 * e - lag * e; p.head.dx += 1 * e; p.tail = 16 * e; p.tip = 10 * e; p.ears = [16 * e, 16 * e]; }
       if (n > 8) { const t = b.g.top; for (const [kind, o] of [['z', 0], ['Z', 0.5]]) { const u = (n / 30 + o) % 1; p.fx.push({ kind, x: t[0] + 8 + 10 * u + 2 * Math.sin(u * 9), y: t[1] + 6 - 22 * u }); } }
     },
@@ -490,8 +552,15 @@ function hopPose(b, p, n, o) {
   if (ph === 'land') { p.head.dy += 3 * (1 - u); p.head.rot = 6 * (1 - u); if (u > 0.5) p.eyes = 'half'; }
 }
 
-/** The names of what an animal that moves this way ('walk', 'hop', 'perch') can do of its own accord. */
-export const actsFor = (moves) => Object.keys(ACTS).filter((a) => ACTS[a].for === 'all' || ACTS[a].for === moves);
+// A butterfly's wings folded up over its back by u (0 open as drawn, 1 shut): narrower, and
+// turned upright, the far wing a little further so it shows behind the near one.
+function fold(p, u) { p.wing.sx = 1 - 0.6 * u; p.wing.rot += 12 * u; p.wing.far = 10 * u; }
+
+/**
+ * The names of what an animal that moves this way ('walk', 'hop', 'perch') can do of its own
+ * accord; with a live puppet's geom, only what fits its body (a frog croaks, a rabbit thumps, a heron preens).
+ */
+export const actsFor = (moves, geom = null) => Object.keys(ACTS).filter((a) => (ACTS[a].for === 'all' || ACTS[a].for === moves) && (!geom || !ACTS[a].needs || ACTS[a].needs(geom)));
 
 /**
  * An animal's mind. update(dt, inputs) moves time on by dt seconds and returns
@@ -508,7 +577,8 @@ export class LiveBrain {
     this.L = L; this.g = L.geom; this.kind = L.moves; this.r = rand(seed * 7919 + 13);
     this.n = 0; this.acc = 0; this.x = 0; this.facing = 1; this.go = 0; this.act = null; this.cool = {}; this.out = null; this.poked = false; this.wanted = null;
     this.blinkAt = 10 + Math.floor(this.r() * 20); this.blinks = []; this.look = { rot: 0, dx: 0 }; this.lookTo = { rot: 0, dx: 0 }; this.lookAt = 8;
-    this.twitchAt = 20 + Math.floor(this.r() * 30); this.twitch = null; this.joy = 0; this.turned = 0; this.airborne = false;
+    this.twitchAt = 20 + Math.floor(this.r() * 30); this.twitch = null; this.joy = 0; this.turned = 0; this.airborne = false; this.folded = 0;
+    this.foldAt = this.g?.flutter ? 6 + Math.floor(this.r() * 12) : Infinity; this.folding = null;
   }
 
   update(dt, inputs = {}) {
@@ -535,7 +605,7 @@ export class LiveBrain {
     let name = null;
     if (this.wanted && ACTS[this.wanted]) { name = this.wanted; this.wanted = null; }
     else {
-      const list = actsFor(this.kind).filter((a) => !(this.cool[a] > this.n) && fits(ACTS[a]) && a !== this.last);
+      const list = actsFor(this.kind, this.g).filter((a) => !(this.cool[a] > this.n) && fits(ACTS[a]) && a !== this.last);
       let sum = 0; for (const a of list) sum += ACTS[a].w;
       let at = this.r() * sum; name = 'idle';
       for (const a of list) { at -= ACTS[a].w; if (at <= 0) { name = a; break; } }
@@ -555,8 +625,11 @@ export class LiveBrain {
     else if (this.rush && this.wanted && grounded && now !== 'sleep' && now !== 'wake') { this.rush = false; this.pick(inputs); }
     if (!this.act || this.act.n >= this.act.N) { if (inputs.asleep) this.begin('sleep'); else this.pick(inputs); }
     const act = this.act; const def = act.def;
+    this.folded = 0;
     if (!def.quiet) this.ambient(p, n, def.still);
     def.run(this, p, act.n, act.N, act.v); act.n += 1;
+    // a butterfly never swings its wings round like a bird: a wing lift folds them up instead
+    if (this.g.flutter) { const u = Math.max(this.folded, Math.min(1, Math.abs(p.wing.rot) / 50)); p.wing.rot = 0; p.wing.dy = 0; fold(p, u); }
     if (this.turned > 0) { p.root.sx = 0.86; this.turned -= 1; }
     if (this.joy > 0) this.joy -= 1;
     // along the ground, as far as there is room
@@ -586,6 +659,12 @@ export class LiveBrain {
     if (this.twitch) { if (this.twitch.seq.shift()) p.ears[this.twitch.ear] += 18 * this.twitch.dir; if (!this.twitch.seq.length) this.twitch = null; }
     const happy = this.joy > 0; const per = happy ? 6 : 28; const amp = happy ? 18 : 7;
     p.tail += amp * wave(n, per); p.tip += (amp + 3) * wave(n - (happy ? 1 : 4), per);
+    // a butterfly at rest: every second or three its wings fold up, wait and open again
+    if (this.g.flutter) {
+      if (!this.folding && n >= this.foldAt) this.folding = { n: 0, hold: 2 + Math.floor(r() * 7) };
+      const f = this.folding;
+      if (f) { const N = 10 + f.hold; this.folded = Math.min(1, sm((f.n + 1) / 5), sm((N - f.n) / 5)); f.n += 1; if (f.n >= N) { this.folding = null; this.foldAt = n + 12 + Math.floor(r() * 24); } }
+    }
   }
 }
 
