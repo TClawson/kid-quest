@@ -32,21 +32,21 @@ export function preserveOpen(state, kid, today, needs = PLAY_NEEDS_CHORES) {
   return needs ? studioOpen(state, kid, today) : { ...OPEN };
 }
 
-/** How many coloring pages a kid may print on their own in a week, when a parent has not set it. */
-export const PAGES_PER_WEEK = 3;
+/** How many coloring pages a kid may print on their own in a day, when a parent has not set it. */
+export const PAGES_PER_DAY = 3;
 /** The fewest and the most a parent can set. */
-export const PAGES_PER_WEEK_MIN = 1;
-export const PAGES_PER_WEEK_MAX = 10;
+export const PAGES_PER_DAY_MIN = 1;
+export const PAGES_PER_DAY_MAX = 10;
 
 /**
- * The family's weekly sheets per kid (state.settings.craftPagesPerWeek): a whole number from 1 to
- * 10, rounded and kept in bounds; PAGES_PER_WEEK when it is not set or not a number.
+ * The family's daily sheets per kid (state.settings.craftPagesPerDay): a whole number from 1 to
+ * 10, rounded and kept in bounds; PAGES_PER_DAY when it is not set or not a number.
  */
-export function pagesPerWeek(settings) {
-  const raw = settings?.craftPagesPerWeek;
+export function pagesPerDay(settings) {
+  const raw = settings?.craftPagesPerDay;
   const v = raw === '' || raw == null ? NaN : Number(raw);
-  if (!Number.isFinite(v)) return PAGES_PER_WEEK;
-  return Math.min(PAGES_PER_WEEK_MAX, Math.max(PAGES_PER_WEEK_MIN, Math.round(v)));
+  if (!Number.isFinite(v)) return PAGES_PER_DAY;
+  return Math.min(PAGES_PER_DAY_MAX, Math.max(PAGES_PER_DAY_MIN, Math.round(v)));
 }
 
 /**

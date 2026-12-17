@@ -343,17 +343,20 @@ export function startSync({ familyId, role, kidId }, { onState, onStatus = () =>
   }
 }
 
-// Every kid's name, buddy (with outfit and what it owns), gear, ornaments found, December presents (so a giver can change theirs), best exercise streak, game scores and living pictures' revisions in the family, for visiting buddies
+// Every kid's name, buddy (with outfit and what it owns), gear, ornaments found, December presents (so a giver can change theirs), best exercise streak, game scores, living pictures' revisions and the coloring pages on their rack in the family, for visiting buddies
 // on a kid's device, which otherwise only loads its own kid. daily, startDate and tasks let the device work out how
 // the whole family did each day (familygarden.js grows the village from that).
 // A kid's living pictures for a visit to their preserve (craftsync.js): each page alive and its revision, { <pageId>: rev }.
 const alivePages = (pages) => Object.fromEntries(Object.entries(pages || {}).filter(([, e]) => Number(e?.a) > 0).map(([id, e]) => [id, Number(e.a)]));
 
+// The pages on a kid's rack that their document lists: found ones and ones a sibling shared (craftrack.js).
+const foundPages = (craft) => [...new Set([...Object.keys(craft?.pages || {}), ...Object.keys(craft?.shared || {})])];
+
 export function watchBuddies(familyId, onBuddies) {
   unsubs.push(fb.onSnapshot(kidsCol(familyId), (snap) => {
     onBuddies(snap.docs.map((d) => {
       const k = d.data();
-      return { id: d.id, name: k.name, color: k.color, buddy: k.buddy, owned: k.owned || [], exBest: k.exBest || 0, today: k.today || null, milestone: k.milestone || null, playBest: k.playBest || {}, gameBests: k.gameBests || null, daily: k.daily || {}, startDate: k.startDate || null, tasks: k.tasks || [], buddyOwned: k.buddyOwned || {}, xmasFound: k.xmas?.found || [], xmasGifts: k.xmasGifts || {}, craftPages: alivePages(k.craft?.pages) };
+      return { id: d.id, name: k.name, color: k.color, buddy: k.buddy, owned: k.owned || [], exBest: k.exBest || 0, today: k.today || null, milestone: k.milestone || null, playBest: k.playBest || {}, gameBests: k.gameBests || null, daily: k.daily || {}, startDate: k.startDate || null, tasks: k.tasks || [], buddyOwned: k.buddyOwned || {}, xmasFound: k.xmas?.found || [], xmasGifts: k.xmasGifts || {}, craftPages: alivePages(k.craft?.pages), craftFound: foundPages(k.craft) };
     }));
   }, (err) => console.error('Kid Quest buddies', err)));
 }
@@ -371,6 +374,14 @@ export function sendCheer(familyId, toKidId, milestoneId, fromKidId, cheer) {
 export function sendGift(familyId, toKidId, gift) {
   const batch = fb.writeBatch(db);
   batch.update(fb.doc(kidsCol(familyId), toKidId), new fb.FieldPath('xmasGifts', gift.id), clean(gift));
+  return batch.commit();
+}
+
+// A coloring page shared with a sibling (craftrack.js): one field on that kid's document,
+// craft.shared[pageId] = { from, d }. Works offline like any save.
+export function sharePage(familyId, toKidId, pageId, entry) {
+  const batch = fb.writeBatch(db);
+  batch.update(fb.doc(kidsCol(familyId), toKidId), new fb.FieldPath('craft', 'shared', pageId), clean(entry));
   return batch.commit();
 }
 

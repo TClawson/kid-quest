@@ -223,6 +223,12 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
 .rk-buttons .btn.huge { width: 100%; }
 .rk-asked { margin: 0; padding: 10px 12px; font: 700 1.2rem/1.2 var(--px-font); text-align: center; border: 3px dashed var(--px-ink); border-radius: 6px; background: #fffaf0; }
 .rk-out-bar { font-family: system-ui, sans-serif; font-weight: 700; }
+.rk-from { margin: 0; font: 700 1.1rem/1.25 var(--px-font); color: var(--px-ink); }
+.rk-share { display: grid; gap: 6px; }
+.rk-share-title { margin: 0; font: 700 1.05rem/1.2 var(--px-font); color: var(--px-ink); }
+.rk-share-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.rk-share-go { border-color: var(--sib, var(--px-ink)); box-shadow: inset 0 -4px 0 var(--sib, transparent); }
+.rk-shared { padding: 8px 12px; font: 700 1.05rem/1.2 var(--px-font); border: 3px dashed var(--sib, var(--px-ink)); border-radius: 6px; background: #f4fce3; }
 @media (max-width: 700px) {
   .screen.rack-page { height: auto; overflow: visible; }
   .rk-body { flex-direction: column; }

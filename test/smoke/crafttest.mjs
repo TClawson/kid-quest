@@ -82,7 +82,7 @@ async function open(ctx) {
   if (await page.locator('[data-action="test-tools"][aria-expanded="false"]').count()) await page.click('[data-action="test-tools"]');
   await page.click('[data-action="craft-open"]');
   await page.waitForSelector('#craft-test[data-cr-state="home"]');
-  await page.evaluate(async () => { window.kqCraft = (await import('./js/crafttest.js')).craftTestState; });
+  await page.evaluate(async () => { window.kqCraft = (await import('./js/crafttest.js')).craftTestState; window.kqLive = (await import('./js/craftcam.js')).liveRecord; });
   page.kept = await page.evaluate(() => localStorage.getItem('kidquest.v1'));   // as the app keeps it, once it has opened
   return page;
 }
@@ -296,7 +296,8 @@ try {
     // "Scan again" opens the camera, and Back closes it: the report then says how its looks went
     await page.evaluate(() => window.kqCam.setShot('aside'));
     await page.click('#craft-test [data-cr="again"]');
-    await until(page, () => window.kqCraft().camera === 'live' && window.kqCraft().found === 5);
+    // the stream's first look can still be the shot before; wait for a look at this one, which asks to move back
+    await until(page, () => window.kqCraft().camera === 'live' && window.kqCraft().found === 5 && (window.kqLive()?.hints?.back || 0) > 0);
     await page.click('[data-cr="cam-close"]');
     await until(page, () => window.kqCraft().camera === 'closed');
     await page.waitForSelector('#craft-test [data-cr-result="failed"]');

@@ -1,7 +1,7 @@
 // The Craft House's page rack (js/craftrack.js) in the real app. A kid walks into the Craft House
 // and to the rack, which opens with every page on it marked "New" (each found today: the starters,
 // and the rest because each of their critters is in her album) under the
-// week's paper line; she opens the fox: the sheet, its fact, Print and "Ask a grown-up". Print
+// day's paper line; she opens the fox: the sheet, its fact, Print and "Ask a grown-up". Print
 // opens the in-app print view (no new window or tab) with her name on the sheet, one upright
 // Letter page; its Print calls the tablet's print screen (stubbed here and counted) and the count
 // goes down. The back gesture closes the view. At the family's number (2 here) the paper runs out:
@@ -17,7 +17,7 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { serve } from '../helpers/serve.mjs';
-import { emptyState, defaultTasks, fallbackHash, weekStart, dayOfWeek } from '../../js/logic.js';
+import { emptyState, defaultTasks, fallbackHash, dayOfWeek } from '../../js/logic.js';
 import { openKid, openParents } from '../helpers/open-kid.mjs';
 import { TEST_DAY, at } from '../helpers/clock.mjs';
 import { PAGES } from '../../js/craftpages.js';
@@ -26,18 +26,17 @@ import { SET_NAME, askKey } from '../../js/craftrack.js';
 const out = (process.argv[2] || 'previews/craftrack').replace(/\/$/, '');
 fs.mkdirSync(out, { recursive: true });
 const day = TEST_DAY;
-const monday = weekStart(day);
 const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dayOfWeek(day)];
 const FOX = PAGES.find((p) => p.id === 'oak-fox');
 const KEY = askKey(FOX.id);
-const PER_WEEK = 2;
+const PER_DAY = 2;
 
 function family() {
   const s = emptyState();
   s.settings.pinHash = fallbackHash('kidquest:1234');
   s.settings.sound = false;
   s.settings.questView = 'village';
-  s.settings.craftPagesPerWeek = PER_WEEK;
+  s.settings.craftPagesPerDay = PER_DAY;
   // every critter of the album pages photographed: the whole set is on her rack
   const album = Object.fromEntries(PAGES.filter((p) => p.find?.album).map((p) => [p.find.album, { q: 'good', slots: [] }]));
   s.kids.push({ id: 'kid_ava', name: 'Ava', color: '#ff6b6b', tasks: defaultTasks(), startDate: day, seenUnlocks: [], seenMoves: [], owned: [], spent: 0, buddy: { species: 'fox', outfit: { background: 'bg-meadow' } }, critterAlbum: album });
@@ -85,8 +84,8 @@ async function printsOneLetter(page, what, path) {
 }
 
 /** From the kid picker (or a kid's screen) into the Craft House and to the rack. */
-async function toRack(page) {
-  await openKid(page, '[data-action="open-kid"][data-id="kid_ava"]');
+async function toRack(page, kidId = 'kid_ava') {
+  await openKid(page, `[data-action="open-kid"][data-id="${kidId}"]`);
   await page.clock.runFor(1500);
   await closeModals(page);
   if (!await page.locator('.craft-house').count()) await tap(page, '.v-craft');
@@ -117,7 +116,7 @@ await page.reload();
 await toRack(page);
 assert.equal(await page.locator('.rack-card').count(), PAGES.length, 'every page there is (each critter of the album pages is in her album)');
 assert.equal(await page.locator('.rack-card .rack-new').count(), PAGES.length, 'each carries "New"');
-assert.equal(await text(page, '.page-rack > .rack-paper'), `You can print ${PER_WEEK} more pages this week.`);
+assert.equal(await text(page, '.page-rack > .rack-paper'), `You can print ${PER_DAY} more pages today.`);
 assert.match(await text(page, `.rack-card[data-id="${FOX.id}"] .guide-go`), new RegExp(`${FOX.name}.*Animal`));
 assert.ok(await page.locator(`.rack-card[data-id="${FOX.id}"] .rack-thumb svg`).count(), 'the sheet itself, small');
 const found = await saved(page);
@@ -150,12 +149,12 @@ await printsOneLetter(page, 'the fox for Ava', `${out}/fox-for-ava.pdf`);
 await shot(page, 'print-view-tablet');
 await page.click('.rk-print [data-action="rack-print-go"]');
 assert.equal(await prints(page), 1, 'the print screen once');
-assert.deepEqual((await saved(page)).paper, { w: monday, n: 1 });
+assert.deepEqual((await saved(page)).paper, { d: day, n: 1 });
 assert.equal((await saved(page)).pages[FOX.id].p, 1);
 assert.equal(await page.locator('.rk-print [data-action="rack-print-go"]').count(), 1, 'one sheet left: Print stays');
 await page.click('.rk-print [data-action="rack-print-close"]');
 await page.waitForSelector('.rk-print', { state: 'hidden' });
-assert.equal(await text(page, '.rack-page .rack-paper'), 'You can print 1 more page this week.', 'the count went down');
+assert.equal(await text(page, '.rack-page .rack-paper'), 'You can print 1 more page today.', 'the count went down');
 assert.match(await text(page, '.gd-title small'), /Printed once/);
 
 // the last sheet; the back gesture closes the view
@@ -168,11 +167,11 @@ assert.match(await text(page, '.rk-print .rk-out-bar'), /used up/);
 await page.goBack();
 await page.waitForSelector('.rk-print', { state: 'hidden' });
 assert.equal(await page.locator(`.rack-page[data-id="${FOX.id}"]`).count(), 1, 'still on the page');
-assert.deepEqual((await saved(page)).paper, { w: monday, n: PER_WEEK });
+assert.deepEqual((await saved(page)).paper, { d: day, n: PER_DAY });
 
 // ---- the paper is used up at the family's number: only "Ask a grown-up" is left ----
 assert.equal(await page.locator('.rk-go').count(), 0, 'Print is gone');
-assert.equal(await text(page, '.rack-page .rack-paper'), 'Your paper for this week is used up. More on Monday.');
+assert.equal(await text(page, '.rack-page .rack-paper'), 'Your paper for today is used up. More tomorrow.');
 await page.click('.rk-ask');
 await page.waitForSelector('.rk-asked');
 assert.equal(await text(page, '.rk-asked'), `Asked on ${weekday}. Waiting for a grown-up.`);
@@ -200,7 +199,7 @@ await page.setViewportSize({ width: 1280, height: 800 });
 // ---- a reload keeps it all ----
 await page.reload();
 await toRack(page);
-assert.equal(await text(page, '.page-rack > .rack-paper'), 'Your paper for this week is used up. More on Monday.');
+assert.equal(await text(page, '.page-rack > .rack-paper'), 'Your paper for today is used up. More tomorrow.');
 assert.match(await text(page, `.rack-card[data-id="${FOX.id}"] .guide-go`), /Printed 2 times/);
 assert.equal(await page.locator(`.rack-card[data-id="${FOX.id}"] .rack-new`).count(), 0, 'printed: no "New"');
 await page.click(`.rack-card[data-id="${FOX.id}"] .guide-go`);
@@ -214,7 +213,7 @@ await until(page, () => Boolean(document.querySelector('.craft-house[data-live]'
 await toParentsToday(page);
 await page.waitForSelector('.craft-asks .ca-row');
 assert.equal(await page.locator('.craft-asks .ca-row').count(), 1);
-assert.equal(await text(page, '.craft-asks .ca-row .grow'), `Ava asks for a coloring page: ${FOX.name} (${PER_WEEK} of ${PER_WEEK} sheets used this week)`);
+assert.equal(await text(page, '.craft-asks .ca-row .grow'), `Ava asks for a coloring page: ${FOX.name} (${PER_DAY} of ${PER_DAY} sheets used today)`);
 await page.setViewportSize({ width: 412, height: 915 });
 await page.locator('.craft-asks').scrollIntoViewIfNeeded();
 await page.clock.runFor(300);
@@ -232,7 +231,7 @@ await page.click('.rk-print [data-action="rack-print-go"]');
 assert.equal(await prints(page), before + 2, 'the print screen each time');
 let craft = await saved(page);
 assert.deepEqual(craft.asks, {}, 'the ask is settled');
-assert.deepEqual(craft.paper, { w: monday, n: PER_WEEK + 1 }, 'counted once, however often printed');
+assert.deepEqual(craft.paper, { d: day, n: PER_DAY + 1 }, 'counted once, however often printed');
 assert.equal(craft.pages[FOX.id].p, 3);
 await page.click('.rk-print [data-action="rack-print-close"]');
 await page.waitForSelector('.rk-print', { state: 'hidden' });
@@ -247,12 +246,12 @@ await page.waitForSelector('.rk-asked');
 await page.reload();
 await toParentsToday(page);
 await page.waitForSelector('.craft-asks .ca-row');
-assert.match(await text(page, '.craft-asks .ca-row .grow'), new RegExp(`\\(${PER_WEEK + 1} of ${PER_WEEK} sheets used this week\\)`));
+assert.match(await text(page, '.craft-asks .ca-row .grow'), new RegExp(`\\(${PER_DAY + 1} of ${PER_DAY} sheets used today\\)`));
 await page.click('.craft-asks [data-action="rack-ask-no"]');
 await page.waitForSelector('.craft-asks', { state: 'detached' });
 craft = await saved(page);
 assert.deepEqual(craft.asks, {}, '"Not now" removes the ask');
-assert.deepEqual(craft.paper, { w: monday, n: PER_WEEK + 1 }, 'and counts nothing');
+assert.deepEqual(craft.paper, { d: day, n: PER_DAY + 1 }, 'and counts nothing');
 
 // ---- and after another reload nothing comes back ----
 await page.reload();
@@ -266,10 +265,10 @@ assert.deepEqual(craft.pages[FOX.id], { f: day, p: 3 });
 // ---- the family's number in Settings, beside the allowance: a whole number from 1 to 10 ----
 await page.click('[data-action="tab"][data-tab="settings"]');
 await page.waitForSelector('.craft-paper input[data-craft-pages]');
-assert.match(await text(page, '.craft-paper label'), /Coloring pages a kid may print each week/);
-assert.equal(await page.inputValue('.craft-paper input[data-craft-pages]'), String(PER_WEEK));
+assert.match(await text(page, '.craft-paper label'), /Coloring pages a kid may print each day/);
+assert.equal(await page.inputValue('.craft-paper input[data-craft-pages]'), String(PER_DAY));
 const setPages = async (v) => { await page.fill('.craft-paper input[data-craft-pages]', v); await page.dispatchEvent('.craft-paper input[data-craft-pages]', 'change'); };
-const setting = () => page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.v1')).settings.craftPagesPerWeek);
+const setting = () => page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.v1')).settings.craftPagesPerDay);
 await setPages('4');
 assert.equal(await setting(), 4);
 await setPages('15');
@@ -281,6 +280,45 @@ await page.locator('.craft-paper').scrollIntoViewIfNeeded();
 await shot(page, 'settings-row-tablet');
 
 await ctx.close();
+
+// ---- sharing on a shared screen: Ava gives Ben a page he has not found; it is on his rack ----
+const TAIL = PAGES.find((p) => p.id === 'oak-cottontail');
+const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+const page2 = await ctx2.newPage();
+page2.on('pageerror', (e) => errors.push(e.message));
+await page2.clock.install({ time: at(day, '16:00') });
+await page2.goto(site.url);
+const two = family();
+two.kids.push({ ...structuredClone(two.kids[0]), id: 'kid_ben', name: 'Ben', color: '#4dabf7', critterAlbum: {} });
+await page2.evaluate(([s, d]) => {
+  localStorage.setItem('kidquest.v1', JSON.stringify(s));
+  localStorage.setItem('kidquest.house', JSON.stringify({ kid_ava: { day: d, inside: false, place: 'out' }, kid_ben: { day: d, inside: false, place: 'out' } }));
+  localStorage.setItem('kidquest.night', 'day');
+}, [two, day]);
+await page2.reload();
+await toRack(page2);
+await tap(page2, `.rack-card[data-id="${FOX.id}"] .guide-go`);
+await page2.waitForSelector('.rack-page');
+assert.equal(await page2.locator('.rk-share').count(), 0, 'a page Ben has (a starter): no share row');
+await tap(page2, '[data-action="rack-close"]');
+await tap(page2, `.rack-card[data-id="${TAIL.id}"] .guide-go`);
+await page2.waitForSelector('.rk-share-go[data-to="kid_ben"]');
+assert.equal(await text(page2, '.rk-share-title'), 'Share this page with');
+assert.equal(await text(page2, '.rk-share-go'), '🎁 Ben');
+await tap(page2, '.rk-share-go[data-to="kid_ben"]');
+await page2.waitForSelector('.rk-shared');
+assert.equal(await text(page2, '.rk-shared'), '✓ Ben has it');
+await shot(page2, 'share-row');
+const ben = () => page2.evaluate(() => JSON.parse(localStorage.getItem('kidquest.v1')).kids.find((k) => k.id === 'kid_ben').craft);
+assert.deepEqual((await ben()).shared, { [TAIL.id]: { from: 'kid_ava', d: day } });
+await page2.reload();
+await toRack(page2, 'kid_ben');
+assert.equal(await page2.locator(`.rack-card[data-id="${TAIL.id}"] .rack-new`).count(), 1, 'on his rack, new');
+await tap(page2, `.rack-card[data-id="${TAIL.id}"] .guide-go`);
+await page2.waitForSelector('.rk-from');
+assert.equal(await text(page2, '.rk-from'), '🎁 Ava shared this page with you.');
+await shot(page2, 'shared-page');
+await ctx2.close();
 await browser.close();
 site.close();
 if (errors.length) { console.log(errors.join('\n')); process.exit(1); }
