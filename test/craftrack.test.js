@@ -1,16 +1,17 @@
-// The Craft House's page rack (js/craftrack.js): which pages are on a kid's rack, the weekly paper,
+// The Craft House's page rack (js/craftrack.js): which pages are on a kid's rack, the daily paper,
 // printing, asking a grown-up and the parent's answer, the family's paper setting
-// (js/craftrules.js pagesPerWeek), and how an answered ask syncs (js/store.js).
+// (js/craftrules.js pagesPerDay), and how an answered ask syncs (js/store.js).
 // The finding rules use made-up pages; one test walks the real ones.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rackPages, findPages, timesPrinted, paperUsed, paperLeft, kidPrint, countSheet, askKey, askPage, openAsks, pageAsk, settleAsk, dropAsk, asksToPrint, asksCardHtml, paperLine, askedLine, sheetFor, MAX_ASKS, SET_NAME } from '../js/craftrack.js';
-import { pagesPerWeek, PAGES_PER_WEEK, PAGES_PER_WEEK_MIN, PAGES_PER_WEEK_MAX } from '../js/craftrules.js';
+import { pagesPerDay, PAGES_PER_DAY, PAGES_PER_DAY_MIN, PAGES_PER_DAY_MAX } from '../js/craftrules.js';
 import { PAGES } from '../js/craftpages.js';
 import { splitState, migrate, planWrites, diffDocs, DELETE, AddTo, Increase } from '../js/store.js';
 
-// a Wednesday, its Monday, and the next Monday
+// a Wednesday, the next day, its Monday, and the next Monday
 const WED = '2026-12-16';
+const THU = '2026-12-17';
 const MON = '2026-12-14';
 const NEXT = '2026-12-21';
 
@@ -82,36 +83,38 @@ test('opening the rack finds each new page once, and keeps what was there', () =
 
 // ---------- paper ----------
 
-test('the paper: counted per week from Monday, a new week starts at 0', () => {
+test('the paper: counted per day, a new day starts at 0', () => {
   const settings = {};
   const kid = kidWith();
-  assert.equal(paperLeft(kid, settings, WED), PAGES_PER_WEEK);
-  for (let i = 0; i < PAGES_PER_WEEK; i += 1) assert.equal(kidPrint(kid, STARTER.id, settings, WED), true);
-  assert.deepEqual(kid.craft.paper, { w: MON, n: PAGES_PER_WEEK });
-  assert.equal(paperLeft(kid, settings, '2026-12-20'), 0, 'used up through Sunday');
-  assert.equal(kidPrint(kid, STARTER.id, settings, '2026-12-20'), false, 'no more on their own');
-  assert.equal(timesPrinted(kid, STARTER.id), PAGES_PER_WEEK, 'the refused print counted nothing');
-  // Monday: a fresh week
-  assert.equal(paperUsed(kid, NEXT), 0);
-  assert.equal(paperLeft(kid, settings, NEXT), PAGES_PER_WEEK);
-  assert.equal(kidPrint(kid, STARTER.id, settings, NEXT), true);
-  assert.deepEqual(kid.craft.paper, { w: NEXT, n: 1 });
+  assert.equal(paperLeft(kid, settings, WED), PAGES_PER_DAY);
+  for (let i = 0; i < PAGES_PER_DAY; i += 1) assert.equal(kidPrint(kid, STARTER.id, settings, WED), true);
+  assert.deepEqual(kid.craft.paper, { d: WED, n: PAGES_PER_DAY });
+  assert.equal(paperLeft(kid, settings, WED), 0, 'used up for the day');
+  assert.equal(kidPrint(kid, STARTER.id, settings, WED), false, 'no more on their own');
+  assert.equal(timesPrinted(kid, STARTER.id), PAGES_PER_DAY, 'the refused print counted nothing');
+  // the next day: fresh paper
+  assert.equal(paperUsed(kid, THU), 0);
+  assert.equal(paperLeft(kid, settings, THU), PAGES_PER_DAY);
+  assert.equal(kidPrint(kid, STARTER.id, settings, THU), true);
+  assert.deepEqual(kid.craft.paper, { d: THU, n: 1 });
   // the family's own number
-  assert.equal(paperLeft(kid, { craftPagesPerWeek: 5 }, NEXT), 4);
-  assert.equal(paperLine(2), 'You can print 2 more pages this week.');
-  assert.equal(paperLine(1), 'You can print 1 more page this week.');
-  assert.equal(paperLine(0), 'Your paper for this week is used up. More on Monday.');
+  assert.equal(paperLeft(kid, { craftPagesPerDay: 5 }, THU), 4);
+  // a record kept by week ({ w, n }) counts nothing, so that day's paper is whole
+  assert.equal(paperUsed(kidWith({ craft: { paper: { w: MON, n: 3 } } }), WED), 0);
+  assert.equal(paperLine(2), 'You can print 2 more pages today.');
+  assert.equal(paperLine(1), 'You can print 1 more page today.');
+  assert.equal(paperLine(0), 'Your paper for today is used up. More tomorrow.');
 });
 
-test('printing counts the sheet on the page and in the week; a printed page loses its "New"', () => {
+test('printing counts the sheet on the page and in the day; a printed page loses its "New"', () => {
   const kid = kidWith();
   findPages(kid, MON, SET);
   assert.equal(timesPrinted(kid, STARTER.id), 0);
-  kidPrint(kid, STARTER.id, { craftPagesPerWeek: 2 }, WED);
-  kidPrint(kid, STARTER.id, { craftPagesPerWeek: 2 }, WED);
+  kidPrint(kid, STARTER.id, { craftPagesPerDay: 2 }, WED);
+  kidPrint(kid, STARTER.id, { craftPagesPerDay: 2 }, WED);
   assert.deepEqual(kid.craft.pages[STARTER.id], { f: MON, p: 2 });
-  assert.deepEqual(kid.craft.paper, { w: MON, n: 2 });
-  assert.equal(kidPrint(kid, STARTER2.id, { craftPagesPerWeek: 2 }, WED), false);
+  assert.deepEqual(kid.craft.paper, { d: WED, n: 2 });
+  assert.equal(kidPrint(kid, STARTER2.id, { craftPagesPerDay: 2 }, WED), false);
   assert.equal(timesPrinted(kid, STARTER2.id), 0);
 });
 
@@ -132,8 +135,8 @@ test('asking: one ask per page, the same key on every device, three open at most
   assert.equal(askPage(kid, STARTER.id, '2026-12-17', SET), 'open', 'the same page again: still the one ask');
   assert.equal(Object.keys(kid.craft.asks).length, 1);
   assert.equal(askPage(kid, 'no-such-page', WED, SET), 'none');
-  // with every sheet of the week printed, asking still works
-  for (let i = 0; i < PAGES_PER_WEEK; i += 1) kidPrint(kid, STARTER.id, {}, WED);
+  // with every sheet of the day printed, asking still works
+  for (let i = 0; i < PAGES_PER_DAY; i += 1) kidPrint(kid, STARTER.id, {}, WED);
   assert.equal(paperLeft(kid, {}, WED), 0);
   assert.equal(askPage(kid, STARTER2.id, WED, SET), 'asked');
   assert.equal(askPage(kid, ALBUM.id, WED, SET), 'asked');
@@ -156,20 +159,20 @@ test('two devices asking for the same page make one ask in the cloud', () => {
 
 // ---------- the parent's answer ----------
 
-test('a parent prints an ask: the ask goes, the sheet counts in the kid\'s week, once', () => {
-  const kid = kidWith({ craft: { pages: { [STARTER.id]: { f: MON, p: 1 } }, paper: { w: MON, n: 3 } } });
+test('a parent prints an ask: the ask goes, the sheet counts in the kid\'s day, once', () => {
+  const kid = kidWith({ craft: { pages: { [STARTER.id]: { f: MON, p: 1 } }, paper: { d: WED, n: 3 } } });
   askPage(kid, STARTER.id, WED, SET);
   const key = askKey(STARTER.id);
   assert.equal(settleAsk(kid, key, WED), true);
   assert.deepEqual(kid.craft.asks, {}, 'the ask is gone, the map stays');
   assert.deepEqual(kid.craft.pages[STARTER.id], { f: MON, p: 2 });
-  assert.deepEqual(kid.craft.paper, { w: MON, n: 4 }, 'counted beyond the kid\'s own number: a grown-up said yes');
+  assert.deepEqual(kid.craft.paper, { d: WED, n: 4 }, 'counted beyond the kid\'s own number: a grown-up said yes');
   assert.equal(settleAsk(kid, key, WED), false, 'printing the same ask again counts nothing');
-  assert.deepEqual(kid.craft.paper, { w: MON, n: 4 });
-  // an ask from last week, printed this week, counts in this week
+  assert.deepEqual(kid.craft.paper, { d: WED, n: 4 });
+  // an ask from an earlier day, printed on a later one, counts on the day it is printed
   askPage(kid, STARTER2.id, '2026-12-19', SET);
   settleAsk(kid, askKey(STARTER2.id), NEXT);
-  assert.deepEqual(kid.craft.paper, { w: NEXT, n: 1 });
+  assert.deepEqual(kid.craft.paper, { d: NEXT, n: 1 });
   assert.deepEqual(kid.craft.pages[STARTER2.id], { f: NEXT, p: 1 });
 });
 
@@ -184,9 +187,9 @@ test('"Not now" only removes the ask', () => {
   assert.equal(askPage(kid, STARTER.id, WED, SET), 'asked', 'the kid may ask again');
 });
 
-test('the parent\'s card: a row per open ask with the kid\'s week, nothing when no one asks', () => {
+test('the parent\'s card: a row per open ask with the kid\'s day, nothing when no one asks', () => {
   const page = PAGES[0];
-  const ava = kidWith({ craft: { paper: { w: MON, n: 2 } } });
+  const ava = kidWith({ craft: { paper: { d: WED, n: 2 } } });
   const eli = kidWith({ id: 'k2', name: 'Eli' });
   assert.equal(asksCardHtml([ava, eli], {}, WED), '');
   askPage(ava, page.id, WED);
@@ -194,11 +197,11 @@ test('the parent\'s card: a row per open ask with the kid\'s week, nothing when 
   assert.deepEqual(asksToPrint([ava, eli]).map((r) => [r.kid.name, r.page.id, r.key]), [['Ava', page.id, askKey(page.id)], ['Eli', page.id, askKey(page.id)]]);
   const html = asksCardHtml([ava, eli], {}, WED);
   assert.ok(html.includes(`Ava asks for a coloring page: ${page.name}`));
-  assert.ok(html.includes('(2 of 3 sheets used this week)'));
-  assert.ok(html.includes('(0 of 3 sheets used this week)'));
+  assert.ok(html.includes('(2 of 3 sheets used today)'));
+  assert.ok(html.includes('(0 of 3 sheets used today)'));
   assert.equal((html.match(/data-action="rack-ask-print"/g) || []).length, 2);
   assert.equal((html.match(/data-action="rack-ask-no"/g) || []).length, 2);
-  assert.ok(asksCardHtml([ava], { craftPagesPerWeek: 5 }, NEXT).includes('(0 of 5 sheets used this week)'), 'a new week, the family\'s number');
+  assert.ok(asksCardHtml([ava], { craftPagesPerDay: 5 }, NEXT).includes('(0 of 5 sheets used today)'), 'a new day, the family\'s number');
   // an ask for a page that is not there (an older device's data) shows nothing
   const odd = kidWith({ craft: { asks: { 'page-gone': { t: 'page', page: 'gone', d: WED } } } });
   assert.equal(asksCardHtml([odd], {}, WED), '');
@@ -206,20 +209,20 @@ test('the parent\'s card: a row per open ask with the kid\'s week, nothing when 
 
 // ---------- the family's setting ----------
 
-test('the weekly paper setting: 3 unless set, a whole number from 1 to 10', () => {
-  assert.deepEqual([PAGES_PER_WEEK, PAGES_PER_WEEK_MIN, PAGES_PER_WEEK_MAX], [3, 1, 10]);
-  assert.equal(pagesPerWeek(undefined), 3);
-  assert.equal(pagesPerWeek({}), 3);
-  assert.equal(pagesPerWeek({ craftPagesPerWeek: '' }), 3);
-  assert.equal(pagesPerWeek({ craftPagesPerWeek: 'lots' }), 3);
-  assert.equal(pagesPerWeek({ craftPagesPerWeek: 5 }), 5);
-  assert.equal(pagesPerWeek({ craftPagesPerWeek: '7' }), 7);
-  assert.equal(pagesPerWeek({ craftPagesPerWeek: 2.6 }), 3);
-  assert.equal(pagesPerWeek({ craftPagesPerWeek: 0 }), 1);
-  assert.equal(pagesPerWeek({ craftPagesPerWeek: -4 }), 1);
-  assert.equal(pagesPerWeek({ craftPagesPerWeek: 11 }), 10);
-  assert.equal(pagesPerWeek({ craftPagesPerWeek: 1 }), 1);
-  assert.equal(pagesPerWeek({ craftPagesPerWeek: 10 }), 10);
+test('the daily paper setting: 3 unless set, a whole number from 1 to 10', () => {
+  assert.deepEqual([PAGES_PER_DAY, PAGES_PER_DAY_MIN, PAGES_PER_DAY_MAX], [3, 1, 10]);
+  assert.equal(pagesPerDay(undefined), 3);
+  assert.equal(pagesPerDay({}), 3);
+  assert.equal(pagesPerDay({ craftPagesPerDay: '' }), 3);
+  assert.equal(pagesPerDay({ craftPagesPerDay: 'lots' }), 3);
+  assert.equal(pagesPerDay({ craftPagesPerDay: 5 }), 5);
+  assert.equal(pagesPerDay({ craftPagesPerDay: '7' }), 7);
+  assert.equal(pagesPerDay({ craftPagesPerDay: 2.6 }), 3);
+  assert.equal(pagesPerDay({ craftPagesPerDay: 0 }), 1);
+  assert.equal(pagesPerDay({ craftPagesPerDay: -4 }), 1);
+  assert.equal(pagesPerDay({ craftPagesPerDay: 11 }), 10);
+  assert.equal(pagesPerDay({ craftPagesPerDay: 1 }), 1);
+  assert.equal(pagesPerDay({ craftPagesPerDay: 10 }), 10);
 });
 
 // ---------- sync: an answered ask is gone on every device ----------
@@ -267,7 +270,7 @@ test('store: an answered ask is sent as a delete of that one field, and does not
   server = applyFields(server, [[['craft', 'asks', 'page-other'], { t: 'page', page: 'other', d: WED }]]);
   server = applyFields(server, sent);
   assert.deepEqual(Object.keys(server.craft.asks), ['page-other'], 'the answered ask is gone, the new one stays');
-  assert.deepEqual(server.craft.paper, { w: MON, n: 1 });
+  assert.deepEqual(server.craft.paper, { d: WED, n: 1 });
 
   // the tablet takes the cloud's copy and saves something else later: the old ask is not sent back
   const tabletNow = docs({ craft: structuredClone(server.craft) });
@@ -296,5 +299,5 @@ test('store: "Not now" on the last ask deletes the field and keeps the (empty) m
 test('countSheet starts a page entry it has not seen', () => {
   const kid = kidWith();
   countSheet(kid, STARTER.id, WED);
-  assert.deepEqual(kid.craft, { pages: { [STARTER.id]: { f: WED, p: 1 } }, paper: { w: MON, n: 1 } });
+  assert.deepEqual(kid.craft, { pages: { [STARTER.id]: { f: WED, p: 1 } }, paper: { d: WED, n: 1 } });
 });

@@ -1,7 +1,7 @@
 // The Craft House's page rack (the `rack` station, crafthouse.js): the coloring pages a kid has
 // found, to print at home. The rack shows a card per page (the sheet small, its name, "Animal" or
 // "Home", a "New" tag until it is first printed, else how often it was printed) under a line
-// saying how much paper is left this week. A page opens big, with its fact, "🖨️ Print" and
+// saying how much paper is left today. A page opens big, with its fact, "🖨️ Print" and
 // "🙋 Ask a grown-up to print".
 //
 // A page the kid brought to life with the come-alive camera (craftlens.js; kid.craft.pages[<id>].a
@@ -18,14 +18,14 @@
 // found stays. Opening the rack keeps the day each page was found in
 // kid.craft.pages[<id>] = { f, p } (f found on, p times printed).
 //
-// Paper: kid.craft.paper = { w: that week's Monday, n: sheets printed that week }. A kid prints
-// on their own up to the family's weekly number (craftrules.js pagesPerWeek, a parent's setting),
+// Paper: kid.craft.paper = { d: the day, n: sheets printed that day }. A kid prints on their
+// own up to the family's daily number (craftrules.js pagesPerDay, a parent's setting),
 // each tap of Print in the print view counting one sheet; with the paper used up only "Ask a
 // grown-up" is left. Asking is always allowed: kid.craft.asks['page-<id>'] = { t: 'page', page,
 // d }, one ask per page (two devices asking for the same page make one), at most MAX_ASKS open.
 // The parent's Today lists the open asks (asksCardHtml); its Print opens the same print view with
 // that kid's name, and printing settles the ask once (the ask goes, the sheet counts in the kid's
-// week); "Not now" only removes the ask. An answered ask is deleted from the map: the entry is
+// day); "Not now" only removes the ask. An answered ask is deleted from the map: the entry is
 // three levels deep, which store.js sends as its own field (DEEP), so the delete reaches every
 // device. The asks map itself is never deleted, so an ask another device adds meanwhile stays.
 //
@@ -38,8 +38,8 @@
 import { ui, state, kidById, render, save, toast, today } from './ctx.js';
 import { PAGES, pageFor } from './craftpages.js';
 import { pageSvg } from './craftpage.js';
-import { pagesPerWeek, CRAFT_LOOK } from './craftrules.js';
-import { weekStart, dayOfWeek } from './logic.js';
+import { pagesPerDay, CRAFT_LOOK } from './craftrules.js';
+import { dayOfWeek } from './logic.js';
 import { sounds } from './fx.js';
 import { loadArt, heldArt } from './craftstore.js';
 import { isAlive, lookFor, extrasOf, sinceLine } from './craftalive.js';
@@ -94,25 +94,25 @@ export const timesPrinted = (kid, id) => kid?.craft?.pages?.[id]?.p || 0;
 
 // ---------- paper ----------
 
-/** Sheets a kid has printed in the week of `day` (a new week starts at 0). */
+/** Sheets a kid has printed on `day` (a new day starts at 0). */
 export function paperUsed(kid, day) {
   const paper = kid?.craft?.paper;
-  return paper && paper.w === weekStart(day) ? paper.n || 0 : 0;
+  return paper && paper.d === day ? paper.n || 0 : 0;
 }
 
-/** Sheets a kid may still print on their own in the week of `day`. */
-export const paperLeft = (kid, settings, day) => Math.max(0, pagesPerWeek(settings) - paperUsed(kid, day));
+/** Sheets a kid may still print on their own on `day`. */
+export const paperLeft = (kid, settings, day) => Math.max(0, pagesPerDay(settings) - paperUsed(kid, day));
 
-/** One sheet of a page printed: the page's count and the week's paper both go up by one. */
+/** One sheet of a page printed: the page's count and the day's paper both go up by one. */
 export function countSheet(kid, id, day) {
   kid.craft ||= {};
   kid.craft.pages ||= {};
   const e = kid.craft.pages[id] || {};
   kid.craft.pages[id] = { ...e, f: e.f || day, p: (e.p || 0) + 1 };
-  kid.craft.paper = { w: weekStart(day), n: paperUsed(kid, day) + 1 };
+  kid.craft.paper = { d: day, n: paperUsed(kid, day) + 1 };
 }
 
-/** A kid's own Print: counts one sheet while the week's paper lasts. Returns whether it counted. */
+/** A kid's own Print: counts one sheet while the day's paper lasts. Returns whether it counted. */
 export function kidPrint(kid, id, settings, day) {
   if (!kid || paperLeft(kid, settings, day) <= 0) return false;
   countSheet(kid, id, day);
@@ -152,7 +152,7 @@ export function askPage(kid, id, day, pages = PAGES) {
 }
 
 /**
- * A parent printed an ask: the ask goes and the sheet counts in the kid's week of `day`.
+ * A parent printed an ask: the ask goes and the sheet counts in the kid's `day`.
  * Returns whether there was an ask to settle (so a second print of the same ask counts nothing).
  */
 export function settleAsk(kid, key, day) {
@@ -184,20 +184,20 @@ export function asksToPrint(kids, pages = PAGES) {
 
 /**
  * The parent's Today: a card beside the guides' "Seen it" card with a row per open ask ("Ava asks
- * for a coloring page: Red fox (2 of 3 sheets used this week)"), its Print and "Not now".
+ * for a coloring page: Red fox (2 of 3 sheets used today)"), its Print and "Not now".
  * Nothing at all when no kid is asking.
  */
 export function asksCardHtml(kids, settings, day, pages = PAGES) {
   const list = asksToPrint(kids, pages);
   if (!list.length) return '';
-  const per = pagesPerWeek(settings);
+  const per = pagesPerDay(settings);
   return `<section class="card craft-seen craft-asks">
       <h2>🖍️ Coloring pages to print</h2>
-      <p class="muted small">A kid asked a grown-up to print a page from the Craft House. Print opens the page with their name on it; once printed, the sheet counts in their week.</p>
+      <p class="muted small">A kid asked a grown-up to print a page from the Craft House. Print opens the page with their name on it; once printed, the sheet counts in their day.</p>
       ${list.map(({ kid, key, page }) => `
         <div class="list-row cs-row ca-row" data-kid="${esc(kid.id)}" data-key="${esc(key)}">
           <span class="cs-ic" aria-hidden="true">🖍️</span>
-          <div class="grow"><b>${esc(kid.name)} asks for a coloring page: ${esc(page.name)}</b> <small class="muted">(${paperUsed(kid, day)} of ${per} sheets used this week)</small></div>
+          <div class="grow"><b>${esc(kid.name)} asks for a coloring page: ${esc(page.name)}</b> <small class="muted">(${paperUsed(kid, day)} of ${per} sheets used today)</small></div>
           <button class="btn" data-action="rack-ask-print" data-kid="${esc(kid.id)}" data-key="${esc(key)}" aria-label="Print ${esc(page.name)} for ${esc(kid.name)}">🖨️ Print</button>
           <button class="btn ghost" data-action="rack-ask-no" data-kid="${esc(kid.id)}" data-key="${esc(key)}" aria-label="Not now: ${esc(kid.name)}'s ${esc(page.name)}">Not now</button>
         </div>`).join('')}
@@ -209,12 +209,12 @@ export function asksCardHtml(kids, settings, day, pages = PAGES) {
 const firstName = (kid) => String(kid?.name || '').trim().split(/\s+/)[0];
 const kindName = (p) => (p.kind === 'home' ? 'Home' : 'Animal');
 const printedWords = (n) => (n === 1 ? 'Printed once' : `Printed ${n} times`);
-const OUT_WORDS = 'Your paper for this week is used up. More on Monday.';
+const OUT_WORDS = 'Your paper for today is used up. More tomorrow.';
 
-/** The line over the rack: how many more pages a kid can print this week. */
+/** The line over the rack: how many more pages a kid can print today. */
 export function paperLine(left) {
   if (left <= 0) return OUT_WORDS;
-  return `You can print ${left} more ${left === 1 ? 'page' : 'pages'} this week.`;
+  return `You can print ${left} more ${left === 1 ? 'page' : 'pages'} today.`;
 }
 
 /** What an open ask says on its page. */

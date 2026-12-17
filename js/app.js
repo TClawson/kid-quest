@@ -33,7 +33,7 @@ import { chartArt } from './chartart.js';
 import { ROUTINES, FREE_SEEDS, planDraft, routineList, moveChore, nudgeChore, flexTasks, dayCheck, toggleDay, growable, growTurns, canGrow, signPlan, signedThisWeek, seedThisWeek } from './planrules.js';
 import { musicHouseHtml, mountMusicHouses, cameInMusic } from './musichouse.js';
 import { craftHouseHtml, mountCraftHouses, cameInCraft } from './crafthouse.js';
-import { makingOpen, preserveOpen, pagesPerWeek, PAGES_PER_WEEK_MIN, PAGES_PER_WEEK_MAX } from './craftrules.js';
+import { makingOpen, preserveOpen, pagesPerDay, PAGES_PER_DAY_MIN, PAGES_PER_DAY_MAX } from './craftrules.js';
 import { viewGuides, guideActions, openGuides, guideOpen, guideBadges, seenCardHtml } from './craftguides.js';
 import { musicTier, daysToMusicHouse, daysForMusicHouse, studioOpen, labOpen, deskOpen, tierInfo } from './musicrules.js';
 import { spotById, homeLayout, isPlaced, placeFurniture, needsMusicHouse, tankOf, tankRoom } from './furniture.js';
@@ -3253,13 +3253,13 @@ function allowanceCard() {
     </div>`;
 }
 
-/** Parents › Settings: how many coloring pages a kid may print on their own each week (craftrules.js pagesPerWeek). */
+/** Parents › Settings: how many coloring pages a kid may print on their own each day (craftrules.js pagesPerDay). */
 function craftPaperCard() {
   return `
     <div class="card craft-paper">
       <h2>🖍️ Craft House paper</h2>
-      <div class="row wrap allow-row"><label>Coloring pages a kid may print each week <input type="number" min="${PAGES_PER_WEEK_MIN}" max="${PAGES_PER_WEEK_MAX}" step="1" class="num" data-craft-pages value="${pagesPerWeek(state.settings)}" aria-label="Coloring pages a kid may print each week"></label></div>
-      <small class="muted">A kid prints from the Craft House's page rack on their own up to this many sheets a week, from ${PAGES_PER_WEEK_MIN} to ${PAGES_PER_WEEK_MAX}. A new week starts on Monday. After that they can still ask a grown-up, and the ask shows on Today.</small>
+      <div class="row wrap allow-row"><label>Coloring pages a kid may print each day <input type="number" min="${PAGES_PER_DAY_MIN}" max="${PAGES_PER_DAY_MAX}" step="1" class="num" data-craft-pages value="${pagesPerDay(state.settings)}" aria-label="Coloring pages a kid may print each day"></label></div>
+      <small class="muted">A kid prints from the Craft House's page rack on their own up to this many sheets a day, from ${PAGES_PER_DAY_MIN} to ${PAGES_PER_DAY_MAX}. After that they can still ask a grown-up, and the ask shows on Today.</small>
     </div>`;
 }
 
@@ -4151,7 +4151,7 @@ document.addEventListener('change', (e) => {
     save(); render(); return;
   }
   if ('craftPages' in el.dataset) {
-    state.settings.craftPagesPerWeek = pagesPerWeek({ craftPagesPerWeek: el.value.trim() === '' ? state.settings.craftPagesPerWeek : el.value });
+    state.settings.craftPagesPerDay = pagesPerDay({ craftPagesPerDay: el.value.trim() === '' ? state.settings.craftPagesPerDay : el.value });
     save(); render(); return;
   }
   if ('allowanceOn' in el.dataset) {
