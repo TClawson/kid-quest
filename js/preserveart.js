@@ -366,14 +366,18 @@ function tallGrass(px, P, x0, x1, y, seed) {
     if (h2(x, 0, seed) < 0.45 + 0.4 * Math.abs((x - (x0 + x1) / 2) / ((x1 - x0) / 2)) ** 2) continue;   // thicker in the middle
     const hgt = 6 + Math.floor(h2(x, 1, seed) * 9); const lean = h2(x, 2, seed) < 0.5 ? -1 : 1;
     for (let k = 0; k < hgt; k += 1) px(x + (k > hgt * 0.6 ? lean : 0), y - k, k > hgt - 3 ? P.g[5] : k < 2 ? P.g[2] : P.g[3]);
-    if (h2(x, 3, seed) < 0.12) { const cx = x + lean; for (let k = 1; k <= 4; k += 1) px(cx, y - hgt - k, k === 4 ? P.leaf[3] : P.wood[k === 1 ? 2 : 1]); }
+    if (h2(x, 3, seed) < 0.12) {   // a cattail: a brown head 2 wide and 4 tall, lit on the left, a thin spike over it
+      const cx = x + lean - (lean > 0 ? 1 : 0);
+      for (let k = 0; k < 4; k += 1) { px(cx, y - hgt - k, P.wood[k === 0 ? 1 : 2]); px(cx + 1, y - hgt - k, P.wood[1]); }
+      px(cx + (lean > 0 ? 1 : 0), y - hgt - 4, P.leaf[3]);
+    }
   }
 }
 
 function meadowThings(px, P) {
-  fallenLog(px, P, 206, 142, 38);                                       // between the den and the great oak
+  rock(px, P, 240, 143, 7, 4);                                          // between the den and the great oak
   rock(px, P, 498, 143, 11, 6); rock(px, P, 512, 144, 6, 4);           // between the stump and the thicket
-  rock(px, P, 724, 141, 7, 4);                                          // in the open meadow before the pond
+  fallenLog(px, P, 722, 142, 38);                                       // in the open meadow before the pond
   tallGrass(px, P, 772, 812, 145, 98);                                  // tall grass and cattails by the pond
 }
 
@@ -458,6 +462,8 @@ const ICONS = {
   berry: ['...g.', '..g..', '.b.b.', 'bBbbb', '.bbB.'],
   drop: ['..d..', '.ddd.', 'dDddd', 'ddddd', '.ddd.'],
 };
+/** A sign post and its shadow fit in this box round its foot (HOLLOW.signs): left of x, up from y, w x h. */
+export const SIGN_BOX = { left: 10, up: 22, w: 21, h: 25 };
 const SIGN_ICON = { 'oak-den': 'paw', 'oak-tree': 'leaf', 'oak-thicket': 'berry', 'oak-pond': 'drop' };
 function sign(px, P, x, y, icon) {
   shadowEll(px, P, x + 2, y, 6, 1.6, 0.22);
@@ -498,8 +504,9 @@ export const SCENERY = { oak: 1, bank: 2, thicket: 3, stump: 4, sign: 5, reeds: 
  * HOLLOW.H RGBA bytes (Uint8ClampedArray): back is the scene; front is clear except what stands
  * in front of the animals. owner is one byte a pixel: the SCENERY painted last over that pixel
  * (the old oak's trunk and crown, the den's bank with its roots and ferns, the thicket's bushes,
- * the stump, the sign posts, the grass and reeds in front), 0 for the rest. Kept per night value:
- * shared, don't change them.
+ * the stump, the sign posts, the grass and reeds in front), 0 for the rest. bare: for each sign
+ * post (HOLLOW.signs) the scene under it, { x, y, w, h, data } (SIGN_BOX round its foot), to paint
+ * over a sign whose home has grown. Kept per night value: shared, don't change them.
  */
 export function hollowPixels(night = false) {
   const key = night ? 'night' : 'day';
@@ -526,9 +533,15 @@ export function hollowPixels(night = false) {
   pond(px, P, night);
   if (night) for (const [x, y] of [[158, 120], [214, 140], [262, 128], [392, 122], [488, 136], [530, 124], [676, 140], [718, 126], [790, 132], [880, 146]]) { px(x, y, '#e8f4a0'); px(x + 1, y, 'rgba(232,244,160,0.35)'); px(x - 1, y, 'rgba(232,244,160,0.35)'); }
   as('oak', () => oldOak(px, P));
+  const bare = {};   // the scene under each sign post, kept before it is painted
+  for (const [id, s] of Object.entries(HOLLOW.signs)) {
+    const x0 = s.x - SIGN_BOX.left; const y0 = s.y - SIGN_BOX.up; const { w, h } = SIGN_BOX; const data = new Uint8ClampedArray(4 * w * h);
+    for (let v = 0; v < h; v += 1) for (let u = 0; u < w; u += 1) { const x = x0 + u; const y = y0 + v; if (x >= 0 && y >= 0 && x < W && y < H) data.set(img.data.subarray(4 * (y * W + x), 4 * (y * W + x) + 4), 4 * (v * w + u)); }
+    bare[id] = { x: x0, y: y0, w, h, data };
+  }
   as('sign', () => Object.entries(HOLLOW.signs).forEach(([id, s]) => sign(px, P, s.x, s.y, SIGN_ICON[id])));
   as('reeds', () => front(owns(fr.px), P));
-  const out = { back: img.data, front: fr.data, owner };
+  const out = { back: img.data, front: fr.data, owner, bare };
   kept.set(key, out);
   return out;
 }

@@ -206,3 +206,28 @@ test('a tap in a crowd: an animal\'s own pixels front to back, then a home\'s pi
   assert.equal(tapPick(20, 20, front, [den]), null, 'nothing there');
   function pick(p) { return p && [p.kind, p.item.id, p.by]; }
 });
+
+test('a "copy me" button\'s picture is cut to what tells the act apart: a heron\'s head and neck, an owl\'s head; others whole', async () => {
+  const { trickPicture, trickFocus } = await import('../js/preserveplay.js');
+  const { actPose } = await import('../js/craftlive.js');
+  const { tricksOf } = await import('../js/preservelife.js');
+  const { hollowLong } = await import('../js/craftrules.js');
+  const HUES = ['#e07b28', '#c9403a', '#3f9a4c', '#3568c9', '#8a56b8', '#f2d83b', '#7b4a2b', '#2b8a8a'];
+  const pictures = (id) => {
+    const t = PAGES.find((p) => p.id === id); const long = hollowLong(t); const m = partMasks(t, long);
+    const flat = { w: m.w, h: m.h, pal: HUES, px: Uint8Array.from(m.owner, (o) => (o ? ((o - 1) % HUES.length) + 1 : 0)) };
+    const L = makeLive(flat, t, long); const P = makeLive(partLook(m), t, long);
+    return tricksOf(t.id, t.moves).map((act) => { const pose = actPose(L, act); const f = drawLive(L, pose); const whole = trickPicture(f, drawLive(P, pose), { ...t, id: '' }, ''); return { act, whole, cut: trickPicture(f, drawLive(P, pose), t, act) }; });
+  };
+  const heron = pictures('oak-heron');
+  assert.deepEqual(heron.map((p) => p.act), ['preen', 'sniff', 'shake']);
+  for (const p of heron) assert.ok(p.cut.h < 0.75 * p.whole.h, `the heron's ${p.act}: its head and neck, not its legs (${p.cut.h} of ${p.whole.h} rows)`);
+  const same = (a, b) => a.w === b.w && a.h === b.h && a.data.every((v, i) => v === b.data[i]);
+  for (let i = 0; i < 3; i += 1) for (let j = i + 1; j < 3; j += 1) assert.ok(!same(heron[i].cut, heron[j].cut), `the heron's ${heron[i].act} and ${heron[j].act} differ`);
+  const owl = pictures('oak-owl');
+  assert.ok(same(owl[0].cut, owl[0].whole), 'the owl\'s flap: the whole owl');
+  assert.ok(owl[1].cut.h < owl[1].whole.h && owl[2].cut.h < owl[2].whole.h, 'its swivel and wink: its head');
+  for (const p of pictures('oak-fox')) assert.ok(same(p.cut, p.whole), `the fox's ${p.act}: the whole fox`);
+  assert.equal(trickFocus('oak-monarch', 'wink'), null, 'a butterfly\'s head is too small to show alone');
+  assert.deepEqual(trickFocus('oak-robin', 'wink'), ['head', 'ear']);
+});

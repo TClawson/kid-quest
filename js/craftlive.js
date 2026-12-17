@@ -19,6 +19,13 @@
 import { makePuppet, shrinkLook, PAD } from './craftrig.js';
 import { partMasks, INK, SPRITE } from './craftpage.js';
 
+/**
+ * Pages whose animal lies down curled up to sleep though it is not large (a large one on four legs
+ * always lies down), with how far its tail turns then, in degrees: up over its back (more than 0)
+ * or down along the ground (less).
+ */
+export const CURLS_UP = { 'oak-chipmunk': 46, 'oak-raccoon': -40 };
+
 /** Poses a second, as the buddies. */
 export const RATE = 12;
 const INKV = 255;   // an ink pixel in a piece's raster; 0 is clear, c + 1 palette color c
@@ -70,7 +77,8 @@ const kindOf = (role) => (role === 'head' ? 'head' : role === 'ear' ? 'ear' : ro
  * kind of body it is: ears, eyes, tail, wing, bushy (a tail as big as the body), holds (its front
  * legs end well above the ground: arms that hold something), flutter (wings behind and in front
  * of the body: a butterfly), biped (legs, and none of them back legs), big (a large animal's page,
- * size 'l': on four legs it lies down to sleep), belly (how high the body's lowest row is over the ground).
+ * size 'l': on four legs it lies down to sleep), curls (CURLS_UP: a smaller one on four
+ * legs that lies down curled up, its head tucked and its tail turned this far; else null), belly (how high the body's lowest row is over the ground).
  */
 export function makeLive(look, t, long = SPRITE) {
   const m = partMasks(t, long);
@@ -132,7 +140,7 @@ export function makeLive(look, t, long = SPRITE) {
     holds: arms.length > 0 && arms.every((p) => p.held),
     flutter: wings.some((p) => p.far) && wings.some((p) => !p.far),
     biped: legs.length > 0 && !legs.some((p) => back(p.role)),
-    big: t.size === 'l', belly: body ? Math.max(0, L.ground - 1 - Math.max(...pieces.filter((p) => p.role === 'body').map((p) => p.box[3]))) / k : 0,
+    big: t.size === 'l', curls: CURLS_UP[t.id] ?? null, belly: body ? Math.max(0, L.ground - 1 - Math.max(...pieces.filter((p) => p.role === 'body').map((p) => p.box[3]))) / k : 0,
   };
   return L;
 }
@@ -309,6 +317,8 @@ const wave = (n, period) => Math.sin((2 * Math.PI * n) / period);
 const front = (role) => /^leg-f/.test(role);
 const smooth = (g) => !g.ears;   // a frog: no ears to flick
 const fourLegs = (g) => !g.biped;   // not a bird that walks: it cannot bow, pounce or sit on its haunches
+/** Does it lie down to sleep: a big animal on four legs, or one that curls up (geom.curls). */
+const lies = (g) => (g.big || g.curls != null) && fourLegs(g);
 const back = (role) => /^leg-b/.test(role);
 const leg = (p, role) => { if (!p.legs[role]) p.legs[role] = { dx: 0, dy: 0, rot: 0, lift: 0 }; return p.legs[role]; };
 const eachLeg = (b, p, fn) => { for (const role of Object.keys(b.g.leg)) fn(leg(p, role), role, b.g.leg[role]); };
@@ -474,7 +484,7 @@ export const ACTS = {
   },
 
   swivel: {
-    for: 'perch', w: 4, N: 34, cool: 30, key: 6, still: true,
+    for: 'perch', w: 4, N: 34, cool: 30, key: 19, still: true,
     run(b, p, n) { const to = n < 12 ? -36 : n < 24 ? 32 : 0; const from = n < 12 ? 0 : n < 24 ? -36 : 32; const i = n < 12 ? n : n < 24 ? n - 12 : n - 24; const r = i === 0 ? (from + to) / 2 : to + (i === 1 ? (to - from) * 0.12 : 0); p.head.rot = r; p.head.dx += -r / 9; p.body.dx += r > 20 ? -1 : r < -20 ? 1 : 0; if (i === 5 || i === 6) p.eyes = 'shut'; },
   },
   bob: {
@@ -510,8 +520,9 @@ export const ACTS = {
       const e = sm((n + 1) / 8); const br = wave(n, 44) > 0 ? 1 : 0; const lag = wave(n - 3, 44) > 0 ? 1 : 0; p.eyes = n < 3 ? 'half' : 'shut';
       if (b.kind === 'hop') { p.root.sy = 1 - 0.08 * e + 0.04 * br * e; p.root.sx = 1 + 0.04 * e; p.head.dy += 2 * e; p.head.rot = 5 * e; }
       else if (b.kind === 'perch') { p.root.sx = 1 + 0.04 * e + 0.02 * br; p.body.dy += 2 * e - br * e; p.head.dy += 4 * e - lag * e; p.head.rot = 9 * e; p.wing.rot = b.g.flutter ? 50 * e : 4 * br * e; }
-      else if (b.g.big && fourLegs(b.g)) {   // a big animal on four legs lies down: its belly on the ground, front paws out, back legs tucked under
-        p.body.dy += b.g.belly * e - br * e; p.head.rot = 12 * e; p.head.dy += 2 * e - lag * e; p.tail = 16 * e; p.tip = 10 * e; p.ears = [16 * e, 16 * e];
+      else if (lies(b.g)) {   // a big animal on four legs lies down: its belly on the ground, front paws out, back legs tucked under; a curling one tucks its head and tail in too
+        const c = b.g.curls == null ? 0 : 1; const tail = b.g.curls ?? 16;
+        p.body.dy += b.g.belly * e - br * e; p.head.rot = (12 + 16 * c) * e; p.head.dy += (2 + 3 * c) * e - lag * e; p.head.dx -= 2 * c * e; p.tail = tail * e; p.tip = (tail > 16 ? 34 : c ? 0 : 10) * e; p.ears = [16 * e, 16 * e];
         eachLeg(b, p, (l, role) => { l.rot = (front(role) ? -80 : -40) * e; });
       } else { p.body.dy += 4 * e - br * e; p.head.rot = 24 * e; p.head.dy += 5 * e - lag * e; p.head.dx += 1 * e; p.tail = 16 * e; p.tip = 10 * e; p.ears = [16 * e, 16 * e]; }
       if (n > 8) { const t = b.g.top; for (const [kind, o] of [['z', 0], ['Z', 0.5]]) { const u = (n / 30 + o) % 1; p.fx.push({ kind, x: t[0] + 8 + 10 * u + 2 * Math.sin(u * 9), y: t[1] + 6 - 22 * u }); } }
@@ -521,7 +532,7 @@ export const ACTS = {
     for: 'none', N: 14, key: 5, still: true, quiet: true,
     run(b, p, n, N) {
       const e = env(n, N, 3, 4); p.root.sy = 1 + 0.06 * e; p.root.sx = 1 - 0.03 * e; p.head.rot = -14 * e; p.eyes = n < 4 ? 'shut' : n < 9 ? 'half' : 'open'; p.tail -= 14 * e; p.ears = [-10 * e, -10 * e]; p.wing.rot = 16 * e;
-      if (b.g.big && fourLegs(b.g)) { const u = 1 - sm((n + 1) / 6); p.body.dy += b.g.belly * u; eachLeg(b, p, (l, role) => { l.rot = (front(role) ? -80 : -40) * u; }); }   // getting up from lying down
+      if (lies(b.g)) { const u = 1 - sm((n + 1) / 6); p.body.dy += b.g.belly * u; eachLeg(b, p, (l, role) => { l.rot = (front(role) ? -80 : -40) * u; }); }   // getting up from lying down
     },
   },
   // a quick no: the head shaken side to side (a wrong guess in a "copy me" trick)

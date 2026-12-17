@@ -209,9 +209,14 @@ async function wholePixels(page) {
   // "see everyone": the whole panel at once, smaller, looking only; a tap on it goes back up close there
   await page.click('.pv-all');
   await page.clock.runFor(300);
-  const all = await page.evaluate(() => { const s = document.querySelector('#craft-preserve'); const r = document.querySelector('.pv-canvas').getBoundingClientRect(); return { wide: window.kqPreserve().view.wide, fits: s.scrollWidth <= s.clientWidth + 1, w: r.width, button: getComputedStyle(document.querySelector('.pv-all')).display, row: document.querySelector('.pv-row').hidden, points: [...document.querySelectorAll('.pv-point')].filter((b) => !b.hidden).length }; });
-  assert.deepEqual(all, { wide: true, fits: true, w: HOLLOW.W, button: 'none', row: true, points: 0 }, 'the whole panel in view at 1 CSS px a panel pixel (2 device px); the button, the pinned row and the edge pointers gone');
+  const all = await page.evaluate(() => { const s = document.querySelector('#craft-preserve'); const r = document.querySelector('.pv-canvas').getBoundingClientRect(); return { wide: window.kqPreserve().view.wide, fits: s.scrollWidth <= s.clientWidth + 1, w: r.width, button: getComputedStyle(document.querySelector('.pv-all')).display !== 'none' && document.querySelector('.pv-all').textContent, row: document.querySelector('.pv-row').hidden, points: [...document.querySelectorAll('.pv-point')].filter((b) => !b.hidden).length }; });
+  assert.deepEqual(all, { wide: true, fits: true, w: HOLLOW.W, button: 'Back', row: true, points: 0 }, 'the whole panel in view at 1 CSS px a panel pixel (2 device px); the button says Back; the pinned row and the edge pointers gone');
   await shot(page, 'everyone-tablet');
+  await page.click('.pv-all');   // Back: up close where the view was
+  assert.equal((await pv(page)).view.wide, false, 'Back goes back up close');
+  assert.ok(Math.abs((await viewOf(page)).scroll - dragged.scroll) < 2, 'where the view was');
+  assert.equal(await text(page, '.pv-all'), 'Everyone', 'the button says Everyone again');
+  await page.click('.pv-all'); await page.clock.runFor(300);
   const pond = HOLLOW.homes[3]; const cr = await page.locator('.pv-canvas').boundingBox();
   await page.mouse.click(cr.x + ((pond.x + 0.5) / HOLLOW.W) * cr.width, cr.y + cr.height / 2);
   v = await viewOf(page);

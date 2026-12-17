@@ -287,3 +287,37 @@ test('at night a pixel leans toward the night\'s blue, alpha kept', () => {
   assert.deepEqual([...d.slice(0, 4)], [255, 255, 255].map((v, i) => Math.round(v + (NIGHT_BLUE[i] - v) * 0.18)).concat(255));
   assert.deepEqual([...d.slice(4)], [9, 9, 9, 0], 'a clear pixel stays as it is');
 });
+
+test('the scene under each sign post is kept, to paint over the sign of a home that has grown', async () => {
+  const { SIGN_BOX } = await import('../js/preserveart.js');
+  for (const night of [false, true]) {
+    const { back, owner, bare } = hollowPixels(night); let sign = 0; let differ = 0;
+    for (const [id, s] of Object.entries(HOLLOW.signs)) {
+      const b = bare[id]; assert.deepEqual([b.x, b.y, b.w, b.h], [s.x - SIGN_BOX.left, s.y - SIGN_BOX.up, SIGN_BOX.w, SIGN_BOX.h]);
+      for (let v = 0; v < b.h; v += 1) for (let u = 0; u < b.w; u += 1) {
+        const i = (b.y + v) * HOLLOW.W + b.x + u; const o = 4 * (v * b.w + u);
+        if (owner[i] === 5) { sign += 1; if (back[4 * i] !== b.data[o] || back[4 * i + 1] !== b.data[o + 1] || back[4 * i + 2] !== b.data[o + 2]) differ += 1; }
+        assert.equal(b.data[o + 3], 255, 'the patch is solid');
+      }
+    }
+    assert.ok(sign > 4 * 150 && differ > 0.9 * sign, `the posts are not in it (${differ} of ${sign} post pixels differ)`);
+  }
+});
+
+test('the fallen log lies in the open meadow before the pond, behind nobody\'s place with all sixteen out', () => {
+  const cast = castOf(alive(...ALL)); const back = hollowPixels(false).back;
+  const wood = (x, y) => { const i = 4 * (y * HOLLOW.W + x); return back[i] > back[i + 1] && back[i] > back[i + 2]; };
+  let n = 0; for (let x = 724; x < 758; x += 1) if (wood(x, 138)) n += 1;
+  assert.ok(n > 20, `the log's bark across 722..760 (${n})`);
+  for (const a of cast.animals) if (a.y > 142 && a.moves !== 'perch') assert.ok(a.x + a.w / 2 <= 722 || a.x - a.w / 2 >= 760, `${a.id} stands clear of the log (${a.x - a.w / 2}..${a.x + a.w / 2})`);
+});
+
+test('the pinned heart row has a dark line round each heart, so empty hearts read over leaves', async () => {
+  const { paintHearts, HEART_RING, HEART } = await import('../js/preservedecor.js');
+  const plain = new Map(); const ringed = new Map();
+  paintHearts((x, y, c) => plain.set(`${x},${y}`, c), [3, 3], 2);
+  paintHearts((x, y, c) => ringed.set(`${x},${y}`, c), [3, 3], 2, { ring: true });
+  assert.ok(HEART_RING.length >= 20, `a ring all round (${HEART_RING.length} pixels)`);
+  for (let i = 0; i < 5; i += 1) for (const [u, v] of HEART_RING) { const k = `${3 + i * HEART.step + u},${3 + v}`; assert.ok(!plain.has(k) && /^#[0-3]/.test(ringed.get(k)), `heart ${i}: dark at ${k}`); }
+  for (const [k, c] of plain) assert.equal(ringed.get(k), c, 'the hearts themselves unchanged');
+});

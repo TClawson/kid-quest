@@ -269,12 +269,12 @@ test('a butterfly folds and opens its wings every second or three, all its wing 
   }
 });
 
-test('a big animal on four legs lies down to sleep, belly on the ground, and gets up again; the others sleep as they always did', () => {
+test('a big animal on four legs lies down to sleep, belly on the ground, and gets up again (a chipmunk and a raccoon curled up); the others sleep as they always did', () => {
   const page = (id) => PAGES.find((t) => t.id === id);
   const sleepy = (L, n = 40) => { const b = new LiveBrain(L, 3); let o = b.update(0, { travels: false, asleep: true }); for (let i = 0; i < n; i += 1) o = b.update(1 / RATE, { travels: false, asleep: true }); return { b, o }; };
   const rows = (f) => { let top = f.h; let low = -1; for (let j = 0; j < f.w * f.h; j += 1) if (f.data[4 * j + 3]) { const y = (j - (j % f.w)) / f.w; top = Math.min(top, y); low = Math.max(low, y); } return [top, low]; };
-  for (const id of ['oak-bear', 'oak-deer']) {
-    const t = page(id); const L = makeLive(flatLook(t), t, hollowLong(t)); assert.ok(L.geom.big && !L.geom.biped && L.geom.belly > 10, `${id}: big, on four legs, its belly off the ground`);
+  for (const id of ['oak-bear', 'oak-deer', 'oak-chipmunk', 'oak-raccoon']) {
+    const t = page(id); const L = makeLive(flatLook(t), t, hollowLong(t)); assert.ok((L.geom.big || L.geom.curls != null) && !L.geom.biped && L.geom.belly > 4, `${id}: big or curling up, on four legs, its belly off the ground`);
     const [top, low] = rows(drawLive(L)); const { b, o } = sleepy(L); const [top2, low2] = rows(drawLive(L, o.pose));
     assert.equal(o.act, 'sleep'); assert.equal(low2, low, `${id}: still on the ground`);
     assert.ok(top2 - top >= 0.2 * (low - top), `${id} lies down (its top ${top} to ${top2} of ${low - top})`);
@@ -282,7 +282,7 @@ test('a big animal on four legs lies down to sleep, belly on the ground, and get
     let out = o; const tops = []; for (let i = 0; i < 30; i += 1) { out = b.update(1 / RATE, { travels: false, asleep: false }); tops.push(rows(drawLive(L, out.pose))[0]); }
     assert.ok(tops[0] > top + 2 && tops.at(-1) <= top + 1, `${id} gets up over a few ticks (${tops.join(' ')})`);
   }
-  for (const id of ['oak-fox', 'oak-raccoon', 'oak-frog', 'oak-heron', 'oak-owl']) {
+  for (const id of ['oak-fox', 'oak-frog', 'oak-heron', 'oak-owl']) {
     const t = page(id); const L = makeLive(flatLook(t), t, hollowLong(t)); const { pose } = sleepy(L).o;
     assert.ok(pose.body.dy <= 4, `${id} sinks no more than it always did (${pose.body.dy})`);
     assert.ok(Object.values(pose.legs).every((l) => !l.rot), `${id} keeps its legs as they stand`);

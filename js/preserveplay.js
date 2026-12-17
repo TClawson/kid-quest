@@ -300,3 +300,37 @@ export function copyTap(seq, done, act) {
   const n = ok ? done + 1 : 0;
   return { ok, done: n, finished: ok && n >= seq.length };
 }
+
+/**
+ * What a "copy me" button shows of an act: the parts that tell it from the other two (by role or
+ * id), cut close; an act not here (or null) shows the whole animal. PAGE_TRICK_FOCUS: a page's own
+ * (a heron preens, pecks and shakes with its head and neck; a butterfly's head is too small to show
+ * alone).
+ */
+export const TRICK_FOCUS = { earflick: ['head', 'ear'], swivel: ['head', 'ear'], wink: ['head', 'ear'], nibble: ['head', 'leg-fn', 'leg-ff'] };
+export const PAGE_TRICK_FOCUS = { 'oak-heron': { preen: ['head', 'neck', 'wing'], sniff: ['head', 'neck'], shake: ['head', 'neck'] }, 'oak-monarch': { swivel: null, wink: null } };
+/** The parts an act's button shows (a page's own PAGE_TRICK_FOCUS, else TRICK_FOCUS), or null for the whole animal. */
+export const trickFocus = (pageId, act) => { const own = PAGE_TRICK_FOCUS[pageId]; return own && act in own ? own[act] : TRICK_FOCUS[act] ?? null; };
+const FOCUS_PAD = 2;   // pixels round the focus parts' box
+/**
+ * A "copy me" button's picture: f (the act's telling pose, craftlive.js drawLive { w, h, data }) cut
+ * to the box of the act's focus parts and FOCUS_PAD round it, else to the whole animal. parts: the
+ * same pose drawn from a partLook puppet; t: the page. { w, h, data }, or null when nothing shows.
+ */
+export function trickPicture(f, parts, t, act) {
+  const focus = trickFocus(t.id, act);
+  const keep = focus && t.parts.map((p) => focus.includes(p.role) || focus.includes(p.id));
+  let x0 = f.w; let y0 = f.h; let x1 = -1; let y1 = -1;
+  for (let y = 0; y < f.h; y += 1) {
+    for (let x = 0; x < f.w; x += 1) {
+      if (!f.data[4 * (y * f.w + x) + 3]) continue;
+      if (keep) { const i = partAt(parts, x, y, 2); if (!(i >= 0 && keep[i])) continue; }
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+  }
+  if (x1 < 0) return keep ? trickPicture(f, parts, { ...t, id: '' }, '') : null;
+  if (keep) { x0 = Math.max(0, x0 - FOCUS_PAD); y0 = Math.max(0, y0 - FOCUS_PAD); x1 = Math.min(f.w - 1, x1 + FOCUS_PAD); y1 = Math.min(f.h - 1, y1 + FOCUS_PAD); }
+  const w = x1 - x0 + 1; const h = y1 - y0 + 1; const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y += 1) data.set(f.data.subarray(4 * ((y0 + y) * f.w + x0), 4 * ((y0 + y) * f.w + x1 + 1)), 4 * y * w);
+  return { w, h, data };
+}

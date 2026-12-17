@@ -8,7 +8,7 @@
 // hoppers stand by their own home (PLACES, or the place that hides least) and roam round it, the
 // pond's frog on its mud bank; the owl stands on the stump; a small bird on its home's perch, on
 // the colored home or on its ghost. A home page alive here stands colored on its plot (craftrig.js
-// homeFrames at HOME_LONG); one on the rack but not alive, or needed by an animal living here, is
+// homeFrames at HOME_LONG), its plot's sign post gone; one on the rack but not alive, or needed by an animal living here, is
 // a dashed paper-white ghost of its shape (preservehome.js ghostShape: thin parts close together
 // as one mass) over a pale fill; any other plot shows only its painted sign (a tap on it says what
 // will grow there). Homes, animals, signs, decorations and the painted scenery an animal can stand
@@ -77,7 +77,7 @@
 // snack tray with the animal out of view) glides the view to the animal; in hide and seek the view
 // follows the dash. "Everyone" (the button over the stage's top right corner) shows the whole panel
 // at about half the size, alive and only for looking: no wish bubble, find or hiding wild visitor;
-// a tap on it goes back up close there. Visits pan the same way and have the button.
+// a tap on it goes back up close there, and the same button, "Back" then, back where the view was. Visits pan the same way and have the button.
 
 import { ui, state, kidById, render, save, today } from './ctx.js';
 import { PAGES, pageFor } from './craftpages.js';
@@ -98,7 +98,7 @@ import { visitorOf, butterflyAt, paintButterfly, paintFireflies, AWAY } from './
 import { visit, endVisit, startVisit, hostOf, visitRow, visitLine } from './preservevisit.js';
 import { startWishes, openWish, grantWish, patSpot, findToday, takeFind, FINDS, DECOR, SPOTS, decorById, freeSpots, openGift, rewardsOpen, HEARTS_FOR_GIFT, hideRound, trickSequence, trickLength, tricksOf, trickWord, friendship, visitorToday, meetVisitor } from './preservelife.js';
 import { paintDecor, decorBox, paintDecorSilhouette, VARIANTS, paintFind, paintFindSilhouette, findSize, paintWish, paintWishIcon, paintHearts, paintHeart, paintHeartPop, HEART, paintGift, paintHomeBubble, paintNumber } from './preservedecor.js';
-import { partLook, partAt, rubStart, rubMove, STROKES, GRAVITY, arcAt, aimAt, flickSpeed, NEAR, CATCH, within, bonks, bounceOff, shrinkSprite, hidePlace, hideOut, hideFrame, hideMask, PEEK_MORE, copyTap, tapPick } from './preserveplay.js';
+import { partLook, partAt, rubStart, rubMove, STROKES, GRAVITY, arcAt, aimAt, flickSpeed, NEAR, CATCH, within, bonks, bounceOff, shrinkSprite, hidePlace, hideOut, hideFrame, hideMask, PEEK_MORE, copyTap, tapPick, trickPicture } from './preserveplay.js';
 import { doorFrame, doorPlace, doorOpening, ghostShape, homeOutline, paperLook } from './preservehome.js';
 import { GLIDE_MS, leftFor, viewStart, newestOf, sideOf, follow, glideAt } from './preserveview.js';
 
@@ -134,6 +134,12 @@ export const PLACES = {
   'oak-bear': [-74, 12, -30, 30], 'oak-deer': [80, 2, -20, 30],
   'oak-raccoon': [-110, 6, -40, 30], 'oak-heron': [-46, 2, -30, 20], 'oak-frog': [30, 6, -50, 12],
 };
+/**
+ * How far an animal sleeps from its place by a colored home with a doorway: one in the doorway
+ * from its place there (the heron's feet off the pond page's water lily), one beside the home from
+ * where it stands (the cottontail clear of the fox's face in the den's doorway).
+ */
+const BED_DX = { door: { 'oak-heron': -12 }, spot: { 'oak-cottontail': -20 } };
 /** A sleeping animal curls up to about half its length: the one that fits a doorway best is the widest no wider than this many doorways. */
 const DOOR_FIT = 2.1;
 /** How far right of the stump's middle the bird on it stands (clear of a bird on the great oak's branch). */
@@ -506,7 +512,7 @@ function build(el) {
   S.points = { wish: pointOf('wish'), gift: pointOf('gift') };
   wrap.append(S.row, S.points.wish.el, S.points.gift.el);
   S.all = wrap.querySelector('.pv-all');
-  if (S.all) { S.all.replaceChildren(spriteCanvas(13, 9, paintAllIcon, 2), 'Everyone'); S.all.onclick = (e) => { e.stopPropagation(); sounds.tap(); seeAll(true); }; }
+  if (S.all) S.all.onclick = (e) => { e.stopPropagation(); sounds.tap(); seeAll(!S.view?.wide); };
   S.glide = null; S.follow = null; S.down = null;
   const key = `${kid.id}|${visit.id ? visit.n : ''}|${S.salt}`;   // the opening the view belongs to
   if (S.view?.key !== key) S.view = { key, wide: false, x: null, auto: true, kept: kept.get(keptKey(kid.id)) };
@@ -535,10 +541,13 @@ function build(el) {
   start();
 }
 
+/** The painted panel for now (day or night), without the sign posts of homes that have grown (a colored home takes its sign's place). */
 function paintBack() {
   S.night = shownNight();
   S.bg = canvasOf(HOLLOW.W, HOLLOW.H);
   S.front = paintHollow(S.bg, { night: S.night })?.front || null;
+  const { bare } = hollowPixels(S.night); const g = S.bg.getContext('2d');
+  for (const h of S.homes) if (h.look === 'color' && bare[h.id]) { const b = bare[h.id]; g.putImageData(new ImageData(b.data, b.w, b.h), b.x, b.y); }
   S.dirty = true;
 }
 
@@ -565,6 +574,7 @@ function layout() {
   box.style.width = `${Math.ceil(HOLLOW.W * k)}px`; box.style.height = `${Math.ceil(HOLLOW.H * k)}px`;
   Object.assign(S.cv.style, { width: `${HOLLOW.W}px`, height: `${HOLLOW.H}px`, transform: `scale(${k})` });
   S.el?.parentElement?.classList.toggle('wide', wide);
+  allButton(wide);
   if (S.row) {
     S.row.hidden = wide;
     Object.assign(S.row.style, { width: `${ROW_W}px`, height: `${ROW_H}px`, transform: `scale(${S.k})`, left: `${3 + (ROW[0] - ROW_PAD) * S.k}px`, top: `${3 + (ROW[1] - ROW_PAD) * S.k}px` });
@@ -635,6 +645,13 @@ function seeAll(on, x = null) {
   if (on) { S.el.scrollLeft = 0; say('Here is everyone! Tap a place to go there.', 6000); } else { S.said = ''; scrollView(x == null ? S.view.x : leftFor(x, spanOf(), HOLLOW.W)); showHint(new Date()); }
   edges(); S.dirty = true;
 }
+/** The "Everyone" button, or while everyone shows the same button as "Back" (up close again). */
+function allButton(wide) {
+  const b = S.all; if (!b || b.dataset.wide === String(wide)) return;
+  b.dataset.wide = String(wide);
+  b.replaceChildren(spriteCanvas(13, 9, wide ? paintBackIcon : paintAllIcon, 2), wide ? 'Back' : 'Everyone');
+  b.setAttribute('aria-label', wide ? 'Back up close' : 'See everyone in Oak Hollow');
+}
 /** A game is under way: hide and seek, a trick, a snack in the air, a pat, or a decoration being placed. */
 const gameOn = () => Boolean(life.hide || life.trick || life.toss || life.rubbing || life.placing);
 /** The "see everyone" button's icon: a little wide picture of the Hollow with three animals in it. */
@@ -642,6 +659,13 @@ function paintAllIcon(put) {
   const ink = '#4a3d5c';
   for (let y = 0; y < 9; y += 1) for (let x = 0; x < 13; x += 1) put(x, y, x === 0 || y === 0 || x === 12 || y === 8 ? ink : y < 5 ? '#bfe3f2' : '#7fb35c');
   for (const [x, y, c] of [[3, 5, '#e07b28'], [6, 4, '#8a5a2b'], [9, 5, '#f1f3f5']]) { put(x, y, c); put(x + 1, y, c); put(x, y + 1, c); put(x + 1, y + 1, c); }
+}
+
+/** The "Back" button's icon: an arrow pointing left, in the button's ink. */
+function paintBackIcon(put) {
+  const ink = '#4a3d5c';
+  for (const [x, y] of [[4, 1], [3, 2], [2, 3], [1, 4], [2, 5], [3, 6], [4, 7]]) { put(x, y, ink); put(x + 1, y, ink); }
+  for (let x = 3; x <= 11; x += 1) { put(x, 4, ink); if (x > 4) { put(x, 3, ink); put(x, 5, ink); } }
 }
 
 // ---------- the edge pointers: a wish or a gift past the view's edge ----------
@@ -984,7 +1008,7 @@ const VISIT_STAY = [3000, 5500];      // ms it stays
  * home is not in the panel. A doorway with an opening (a burrow, a hollow) shows only what is in
  * it (inDoor): the animal's top at the opening's top, and one wider than the opening has its head in
  * the middle of it, the rest of it inside. At bedtime the one of a colored home that fits its
- * doorway (castOf bed 'door') sleeps in it; the others sleep at their own places beside the home.
+ * doorway (castOf bed 'door') sleeps in it; the others sleep at their own places beside the home (BED_DX moves a few a little).
  */
 function homeLifeOf(kid, a) {
   const h = S.homes.find((x) => x.id === pageFor(a.id).home); if (!h) return null;
@@ -1000,7 +1024,8 @@ function homeLifeOf(kid, a) {
       const head = a.live.geom.top[0] * a.live.k;
       return [x1 - x0 + 1 > o.w - 2 ? Math.round(dx + o.x0 + o.w / 2 - face * head) : x, Math.max(y, Math.round(dy + o.y0 + 1 - (y0 - f.anchor[1])))];
     };
-    return { ...base, color: true, door: [x, y], at: inIt({}), bedAt: inIt(sleepPose(a.live)), face };
+    const bed = inIt(sleepPose(a.live));
+    return { ...base, color: true, door: [x, y], at: inIt({}), bedAt: [bed[0] + (BED_DX.door[a.id] || 0), bed[1]], aside: clamp(BED_DX.spot[a.id] || 0, a.room[0], a.room[1]), face };
   }
   let outline = null; try { outline = homeOutline(pageFor(h.id)); } catch { outline = null; }
   return { ...base, color: false, at: [a.x, a.y], face: Math.sign(h.x - a.x) || 1, outline };
@@ -1022,7 +1047,7 @@ function homeTick(a, now) {
   if (a.asleep) {
     if (H.bed || H.visit === 'out' || life.hide?.a === a) return;
     const door = H.color && a.bed === 'door'; const perched = a.moves === 'perch' && a.bed === 'perch';
-    Object.assign(a, { place: door ? [...H.bedAt] : perched ? null : [a.x, a.y], face: door ? H.face : perched ? 0 : H.color ? 0 : H.face, inHome: door ? H.id : null, inDoor: door, bubble: null });   // no dreams of home drawn at bedtime
+    Object.assign(a, { place: door ? [...H.bedAt] : perched ? null : [a.x + (H.color ? H.aside : 0), a.y], face: door ? H.face : perched ? 0 : H.color ? 0 : H.face, inHome: door ? H.id : null, inDoor: door, bubble: null });   // no dreams of home drawn at bedtime
     H.bed = true; H.visit = null; S.dirty = true;
     return;
   }
@@ -1153,13 +1178,10 @@ function trickTap(act) {
   else { T.a.want = act; if (r.finished) { T.phase = 'done'; T.end = performance.now() + 1600; say('You copied it!', 3000); } }
   fillTrick();
 }
-/** An act's picture for its button: the animal at its act's most telling moment (craftlive.js actPose), cut to its box. */
+/** An act's picture for its button: the animal at its act's most telling moment (craftlive.js actPose), cut to what tells that act apart (preserveplay.js trickPicture). */
 function actPicture(a, act) {
-  const f = drawLive(a.live, actPose(a.live, act)); const [x0, y0, x1, y1] = opaqueBox([f]);
-  if (x1 < 0) return null;
-  const w = x1 - x0 + 1; const h = y1 - y0 + 1; const data = new Uint8ClampedArray(w * h * 4);
-  for (let y = 0; y < h; y += 1) data.set(f.data.subarray(4 * ((y0 + y) * f.w + x0), 4 * ((y0 + y) * f.w + x1 + 1)), 4 * y * w);
-  return { w, h, data };
+  const pose = actPose(a.live, act);
+  return trickPicture(drawLive(a.live, pose), drawLive(partsOf(a), pose), a.t, act);
 }
 /** The three trick buttons under the panel while a trick is played (pressable once it is the kid's turn). */
 function fillTrick() {
@@ -1171,7 +1193,7 @@ function fillTrick() {
     for (const act of tricksOf(T.a.id, T.a.moves)) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-trick'; b.dataset.trick = act;
       let f = null; try { f = actPicture(T.a, act); } catch { f = null; }
-      if (f) b.append(pixelCanvas(f.data, f.w, f.h, 56, 3));
+      if (f) b.append(pixelCanvas(f.data, f.w, f.h, Math.round((56 * f.w) / Math.max(f.w, f.h)), 6));   // as big as fits 56 CSS px each way: a close crop bigger than a whole animal
       const tag = document.createElement('span'); tag.textContent = trickWord(T.a.id, act); b.append(tag);
       b.addEventListener('click', () => trickTap(act));
       row.append(b);
@@ -1605,7 +1627,7 @@ function drawLife(cx, put) {
     put(x, y, c);
   }
   if (wide) {   // everyone: the heart row in the panel's corner (up close it has its own canvas, pinned to the view: paintRow)
-    paintHearts(put, ROW, life.shown, { night: S.night });
+    paintHearts(put, ROW, life.shown, { night: S.night, ring: true });
     if (life.pop) paintHeartPop(put, [ROW[0] + life.pop.i * HEART.step, ROW[1]], Math.min(2, Math.floor((now - life.pop.at) / 110)), { night: S.night });
   }
   if (life.fly) {   // to its place in the row, wherever the view is
@@ -1622,7 +1644,7 @@ function paintRow(now) {
   S.rowSig = sig;
   const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
   const put = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
-  paintHearts(put, [ROW_PAD, ROW_PAD], life.shown, { night: S.night });
+  paintHearts(put, [ROW_PAD, ROW_PAD], life.shown, { night: S.night, ring: true });
   if (life.pop) paintHeartPop(put, [ROW_PAD + life.pop.i * HEART.step, ROW_PAD], pop, { night: S.night });
 }
 
