@@ -64,9 +64,11 @@
 // no visitor.
 //
 // The panel is one canvas at HOLLOW's size, grown by a CSS transform to a whole number of device
-// pixels a panel pixel (3 CSS px on a tablet, 2 on a phone, rounded to the device), never
-// smoothed; the stage scrolls sideways when it is wider than the screen, starting with the first
-// animal in the middle, a soft fade at each edge that has more scene.
+// pixels a panel pixel (as many as show about HOLLOW.view panel pixels across: up to 3 CSS px on a
+// tablet, 2 on a phone, rounded to the device), never smoothed. The stage scrolls sideways over
+// the rest (a finger's drag pans it), starting on the den, and keeps where it was when the screen is drawn
+// again; a soft fade at each edge that has more scene. Scrolling moves the drawn canvas only: the
+// panel is not painted again for it.
 
 import { ui, state, kidById, render, save, today } from './ctx.js';
 import { PAGES, pageFor } from './craftpages.js';
@@ -111,15 +113,16 @@ const W8 = { far: 0.1, sign: 25, home: 0.3, door: 10, own: 3, behind: 1.2, decor
 /**
  * Where each Oak Hollow animal stands by its home, from its home's plot (HOLLOW.homes): [dx, dy, left,
  * right], its feet and how far it roams each way. Chosen so the sixteen stand apart with the doorways,
- * the signs and the decoration spots in view (a small one in front of a bigger one, the big ones by
- * their own doors), and never in the pond's water. A page not here takes the place by its home that
- * hides least (castOf).
+ * the signs and the decoration spots in view (no two boxes overlapping by more than 15% of the
+ * smaller, none over a quarter of a colored doorway, nobody in front of the stump's top; the pond's
+ * heron left of its doorway, the frog right of it), and never in the pond's water. A page not
+ * here takes the place by its home that hides least (castOf).
  */
 export const PLACES = {
-  'oak-fox': [50, 4, -56, 60], 'oak-chipmunk': [90, 9, -36, 36], 'oak-cottontail': [-34, 8, -36, 30],
-  'oak-squirrel': [28, 17, -36, 32],
-  'oak-deer': [16, 1, -30, 3], 'oak-bear': [-32, 16, -30, 30],
-  'oak-heron': [24, 2, -30, 20], 'oak-raccoon': [-34, 5, -30, 40], 'oak-frog': [-2, 6, -50, 40],
+  'oak-cottontail': [-34, 8, -36, 30], 'oak-fox': [62, 4, -30, 60], 'oak-chipmunk': [108, 10, -36, 36],
+  'oak-squirrel': [-66, 14, -20, 30],
+  'oak-bear': [-74, 12, -30, 30], 'oak-deer': [80, 2, -20, 30],
+  'oak-raccoon': [-110, 6, -40, 30], 'oak-heron': [-46, 2, -30, 20], 'oak-frog': [30, 6, -50, 12],
 };
 /** A sleeping animal curls up to about half its length: the one that fits a doorway best is the widest no wider than this many doorways. */
 const DOOR_FIT = 2.1;
@@ -366,6 +369,7 @@ function ghostOf(t) {
 
 // on: mounted; cv the panel, bg its painting, front what stands over the animals; animals:
 // [{ id, moves, spot, lane, x, y, room, travels, live, brain, out, tile, box, foot, asleep, poke }];
+// view { key, x }: the opening the stage's scroll belongs to and its left edge in panel pixels;
 // card: the page whose portrait is open; pending: a tapped animal whose card opens once it reacts;
 // visitor: today's (visitorOf), vt its clock in seconds, vpos where the butterfly is drawn, gone
 // { at, from } when it was shooed; hint: the hint line, said a passing line it shows until saidUntil;
@@ -377,7 +381,7 @@ function ghostOf(t) {
 // and front), inDoor (in the doorway: only what shows through the home's opening is drawn), bubble a
 // home's outline it dreams of, home its home (homeLifeOf), later a timer, hit its drawn pixels (a tap
 // finds it by them). drawn: the animals in the order last drawn; bed: bedtime now (no dreams drawn).
-const S = { on: false, kidId: null, salt: 0, el: null, cv: null, bg: null, front: null, homes: [], animals: [], drawn: [], night: false, bed: false, raf: 0, last: 0, checked: 0, dirty: true, card: null, pending: null, player: null, visitor: null, vt: 0, vq: -1, vpos: null, gone: null, hint: null, said: '', saidUntil: 0, bubbleT: 0, seen: { n: -1, ids: new Set() }, wild: null };
+const S = { on: false, kidId: null, salt: 0, view: null, el: null, cv: null, bg: null, front: null, homes: [], animals: [], drawn: [], night: false, bed: false, raf: 0, last: 0, checked: 0, dirty: true, card: null, pending: null, player: null, visitor: null, vt: 0, vq: -1, vpos: null, gone: null, hint: null, said: '', saidUntil: 0, bubbleT: 0, seen: { n: -1, ids: new Set() }, wild: null };
 const win = globalThis.window;
 
 /** For tests: what the preserve shows (boxes in panel pixels). */
@@ -478,9 +482,10 @@ function build(el) {
   box.append(S.cv); el.replaceChildren(box);
   paintBack();
   layout();
-  const first = S.animals[0];   // a phone starts with the first animal in the middle (the den's plot when nobody lives here)
-  el.scrollLeft = Math.max(0, first ? first.x * S.k - el.clientWidth / 2 : HOLLOW.homes[0].x * S.k - el.clientWidth * 0.25);
-  el.addEventListener('scroll', edges, { passive: true });
+  const key = `${kid.id}|${visit.id ? visit.n : ''}|${S.salt}`;   // drawn again on the same opening: where it was; else on the den
+  if (S.view?.key !== key) S.view = { key, x: (HOLLOW.homes.find((h) => h.id === 'oak-den') || HOLLOW.homes[0]).x - el.clientWidth / S.k / 2 };
+  el.scrollLeft = Math.max(0, Math.round(S.view.x * S.k));
+  el.addEventListener('scroll', onScroll, { passive: true });
   edges();
   S.cv.addEventListener('click', onTap);
   S.cv.addEventListener('pointerdown', onDown);
@@ -502,16 +507,21 @@ function paintBack() {
   S.dirty = true;
 }
 
-/** The canvas grown to whole device pixels: on a tablet as big as shows the whole panel, from 2 up to 3 CSS px a panel pixel; 2 on a phone, which scrolls. */
+/** The canvas grown to whole device pixels: on a tablet as big as shows about HOLLOW.view panel pixels across, from 2 up to 3 CSS px a panel pixel; 2 on a phone. The stage scrolls over the rest. */
 function layout() {
   if (!S.cv) return;
   const dpr = win.devicePixelRatio || 1; const box = S.cv.parentElement;
   const least = Math.max(1, Math.round(2 * dpr)); const most = win.innerWidth <= 700 ? least : Math.max(least, Math.round(3 * dpr));
   const room = (S.el?.closest('.screen')?.clientWidth || win.innerWidth) - 6;   // the screen's width, inside the stage's border
-  const q = Math.max(least, Math.min(most, Math.floor((room * dpr) / HOLLOW.W)));
+  const q = Math.max(least, Math.min(most, Math.floor((room * dpr) / HOLLOW.view)));
   S.k = q / dpr;
   box.style.width = `${Math.ceil(HOLLOW.W * S.k)}px`; box.style.height = `${Math.ceil(HOLLOW.H * S.k)}px`;
   Object.assign(S.cv.style, { width: `${HOLLOW.W}px`, height: `${HOLLOW.H}px`, transform: `scale(${S.k})` });
+}
+/** The stage scrolled: where the view's left edge is (panel pixels) is kept, and the edge fades follow. */
+function onScroll() {
+  if (S.view && S.k) S.view.x = S.el.scrollLeft / S.k;
+  edges();
 }
 /** A soft fade on each edge of the stage that has more scene past it. */
 function edges() {
@@ -519,7 +529,7 @@ function edges() {
   wrap.classList.toggle('fade-l', el.scrollLeft > 2);
   wrap.classList.toggle('fade-r', el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
 }
-win?.addEventListener('resize', () => { if (S.on) { layout(); edges(); } });
+win?.addEventListener('resize', () => { if (!S.on) return; const x = S.view?.x; layout(); if (x != null && S.el) S.el.scrollLeft = Math.max(0, Math.round(x * S.k)); edges(); });
 globalThis.document?.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') stop(); else if (S.on && S.cv?.isConnected) start();
 });

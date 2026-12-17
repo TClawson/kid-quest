@@ -108,8 +108,24 @@ const pv = (page) => page.evaluate(() => window.kqPreserve());
 const foxOf = async (page) => (await pv(page)).animals.find((a) => a.id === 'oak-fox');
 /** The panel's pixels in a box [x, y, w, h] (panel pixels), as a string to compare. */
 const pixels = (page, box) => page.evaluate((b) => [...document.querySelector('.pv-canvas').getContext('2d').getImageData(b[0], b[1], b[2], b[3]).data].join(','), box);
-/** Where a panel pixel is on the screen (CSS px). */
-const onScreen = (page, x, y) => page.evaluate(([u, v, W, H]) => { const r = document.querySelector('.pv-canvas').getBoundingClientRect(); return [r.left + ((u + 0.5) * r.width) / W, r.top + ((v + 0.5) * r.height) / H]; }, [x, y, HOLLOW.W, HOLLOW.H]);
+/** Where a panel pixel is on the screen (CSS px), the stage scrolled first to show it when it is out of view (the panel is wider than the screen). */
+const onScreen = (page, x, y) => page.evaluate(([u, v, W, H]) => {
+  const st = document.querySelector('#craft-preserve'); const cv = document.querySelector('.pv-canvas'); const s = st.getBoundingClientRect();
+  let r = cv.getBoundingClientRect(); const at = r.left + ((u + 0.5) * r.width) / W;
+  if (at < s.left + 40 || at > s.right - 40) { st.scrollLeft += at - (s.left + s.right) / 2; r = cv.getBoundingClientRect(); }
+  return [r.left + ((u + 0.5) * r.width) / W, r.top + ((v + 0.5) * r.height) / H];
+}, [x, y, HOLLOW.W, HOLLOW.H]);
+/** Scrolls the stage to `left` (CSS px; Infinity: the right end) and waits for its scroll event. */
+const panTo = (page, left) => page.evaluate((x) => new Promise((done) => {
+  const st = document.querySelector('#craft-preserve'); const to = Math.min(st.scrollWidth - st.clientWidth, x ?? Infinity);
+  if (Math.abs(st.scrollLeft - to) < 1) { done(); return; }
+  st.addEventListener('scroll', () => done(), { once: true }); st.scrollLeft = to;
+}), Number.isFinite(left) ? left : null);
+/** The stage's view: its screen box, scroll, the panel pixels it shows [x0, x1] and its edge fades. */
+const viewOf = (page) => page.evaluate((W) => {
+  const st = document.querySelector('#craft-preserve'); const r = st.getBoundingClientRect(); const k = document.querySelector('.pv-canvas').getBoundingClientRect().width / W;
+  return { left: r.left, right: r.right, scroll: st.scrollLeft, max: st.scrollWidth - st.clientWidth, shows: [st.scrollLeft / k, (st.scrollLeft + st.clientWidth) / k], fade: [...st.parentElement.classList].filter((c) => c.startsWith('fade-')).sort() };
+}, HOLLOW.W);
 
 async function open(viewport, { time = at(day, '16:00'), night = 'day', fam = family() } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
@@ -169,7 +185,17 @@ async function wholePixels(page) {
   const tabs = ctx.pages().length;
   await toPreserve(page, 'kid_ava');
   assert.equal(await text(page, '.screen.preserve .kid-title b'), '🌿 Oak Hollow');
-  assert.equal(await wholePixels(page), 5, 'on a 1280 px tablet the whole panel shows: 2.5 CSS px a panel pixel');
+  assert.equal(await wholePixels(page), 5, 'on a 1280 px tablet 2.5 CSS px a panel pixel: about half the panel shows');
+  // the tablet shows about HOLLOW.view of the panel, starting on the den; a scroll pans to the pond and the fades follow
+  let v = await viewOf(page);
+  assert.ok(v.max > 0 && v.shows[1] - v.shows[0] > HOLLOW.view * 0.9 && v.shows[1] - v.shows[0] < HOLLOW.view * 1.2, `about ${HOLLOW.view} panel pixels in view (${v.shows})`);
+  assert.ok(v.shows[0] <= HOLLOW.homes[0].x - 40 && v.shows[1] >= HOLLOW.homes[0].x + 40, `it starts on the den (${v.shows})`);
+  assert.deepEqual(v.fade, ['fade-r'], 'a fade at the right, where there is more scene');
+  await panTo(page, Infinity);
+  v = await viewOf(page);
+  assert.ok(v.shows[1] >= HOLLOW.W - 1 && v.shows[0] < HOLLOW.homes[3].x - 50, `scrolled to the pond (${v.shows})`);
+  assert.deepEqual(v.fade, ['fade-l'], 'then a fade at the left only');
+  await panTo(page, 0);
   await until(page, () => window.kqPreserve().animals.length === 3 && window.kqPreserve().animals.every((a) => a.box), null, 'fox, owl and frog drawn');
   assert.equal(await page.locator('.pv-empty').count(), 0, 'not empty');
   const look = await page.evaluate(() => {
@@ -555,11 +581,9 @@ async function wholePixels(page) {
   const side = await page.evaluate(() => { const s = document.querySelector('#craft-preserve'); return [s.scrollWidth, s.clientWidth]; });
   assert.ok(side[0] > side[1], 'the stage scrolls sideways');
   await until(page, () => Boolean(window.kqPreserve().animals.find((a) => a.id === 'oak-fox')?.box), null, 'the fox is drawn');
-  const view = await page.evaluate(() => { const s = document.querySelector('#craft-preserve'); const r = s.getBoundingClientRect(); return { left: r.left, right: r.right, scroll: s.scrollLeft, fade: [...s.parentElement.classList].filter((c) => c.startsWith('fade-')) }; });
-  const [fx] = await onScreen(page, (await foxOf(page)).x, 0);
-  assert.ok(view.scroll > 0, 'it starts scrolled');
-  assert.ok(fx > view.left + (view.right - view.left) * 0.25 && fx < view.right - (view.right - view.left) * 0.25, `the fox in the middle (${fx} in ${view.left}..${view.right})`);
-  assert.ok(view.fade.length >= 1, `a fade at an edge with more scene (${view.fade})`);
+  const view = await viewOf(page);
+  assert.ok(view.shows[0] <= HOLLOW.homes[0].x - 30 && view.shows[1] >= HOLLOW.homes[0].x + 30, `it starts on the den (${view.shows})`);
+  assert.ok(view.fade.includes('fade-r'), `a fade at the right, where there is more scene (${view.fade})`);
   await page.clock.runFor(400);
   await shot(page, 'preserve-phone');
   await tapFox(page);

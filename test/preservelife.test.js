@@ -176,7 +176,8 @@ test('eight decorations, three colors each, and spots for every kind', () => {
   assert.equal(new Set(SPOTS.map((s) => s.id)).size, SPOTS.length);
   for (const on of ['ground', 'tree']) assert.ok(SPOTS.filter((s) => s.on === on).length >= DECOR.filter((d) => d.on === on).length, `${on}: a spot for each`);
   const ground = SPOTS.filter((s) => s.on === 'ground').length;
-  assert.ok(ground >= 9 && ground <= 12, 'about ten ground spots');
+  assert.ok(ground >= 12 && ground <= 15, 'about a dozen ground spots along the wide Hollow');
+  for (const [x0, x1] of [[180, 300], [460, 560], [660, 840]]) assert.ok(SPOTS.some((s) => s.on === 'ground' && s.x >= x0 && s.x <= x1), `a spot in the open meadow ${x0} .. ${x1}`);
   assert.equal(SPOTS.filter((s) => s.on === 'tree').length, 2);
 });
 
@@ -415,11 +416,11 @@ test('hide and seek: three different hiding spots in a seeded order', () => {
 
 // ---------- the daily find ----------
 
-test('twenty finds, and twelve places to tuck them: in the panel, never in the water, behind a home or under a decoration', () => {
+test('twenty finds, and sixteen places to tuck them: in the panel, never in the water, behind a home or under a decoration', () => {
   assert.ok(FINDS.length >= 18 && FINDS.length <= 22);
   assert.equal(new Set(FINDS.map((f) => f.id)).size, FINDS.length);
   assert.ok(FINDS.every((f) => f.name && /^[a-z-]+$/.test(f.id)));
-  assert.equal(FIND_SPOTS.length, 12);
+  assert.equal(FIND_SPOTS.length, 16);
   assert.equal(new Set(FIND_SPOTS.map((s) => `${s.x},${s.y}`)).size, FIND_SPOTS.length);
   for (const s of FIND_SPOTS) {
     const at = `${s.x},${s.y}`;
@@ -465,7 +466,8 @@ test('the daily find: new things first, one a day, somewhere else each day', () 
   places.forEach((p, i) => { if (i) assert.notEqual(p, places[i - 1], `days ${i - 1} and ${i}`); });
   const count = {}; places.forEach((p) => { count[p] = (count[p] || 0) + 1; });
   assert.equal(Object.keys(count).length, FIND_SPOTS.length);
-  assert.ok(Object.values(count).every((n) => n >= 8 && n <= 12), JSON.stringify(count));
+  const per = places.length / FIND_SPOTS.length;   // each run of FIND_SPOTS.length days visits every place once
+  assert.ok(Object.values(count).every((n) => n >= Math.floor(per) && n <= Math.ceil(per)), JSON.stringify(count));
   assert.ok(days(30).some((d) => JSON.stringify(findToday(ava(), d)) !== JSON.stringify(findToday(ben(), d))), 'kids differ');
 });
 

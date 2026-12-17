@@ -168,9 +168,13 @@ export const SPOTS = [
   { id: 'den-right', x: 132, y: 176, on: 'ground' },
   { id: 'fern-path', x: 154, y: 168, on: 'ground' },
   { id: 'meadow', x: 172, y: 180, on: 'ground' },
-  { id: 'oak-plot', x: 226, y: 172, on: 'ground' },
-  { id: 'stump-front', x: 252, y: 170, on: 'ground' },
-  { id: 'thicket-path', x: 274, y: 178, on: 'ground' },
+  { id: 'log-meadow', x: 250, y: 176, on: 'ground' },
+  { id: 'oak-plot', x: 370, y: 172, on: 'ground' },
+  { id: 'stump-front', x: 442, y: 170, on: 'ground' },
+  { id: 'rocks', x: 490, y: 176, on: 'ground' },
+  { id: 'thicket-path', x: 570, y: 178, on: 'ground' },
+  { id: 'meadow-east', x: 728, y: 176, on: 'ground' },
+  { id: 'pond-path', x: 752, y: 180, on: 'ground' },
   { id: 'trunk', x: 10, y: 70, on: 'tree' },
   { id: 'limb', x: 54, y: 32, on: 'tree' },
 ];
@@ -303,10 +307,10 @@ export function trickSequence(kidId, pageId, day, moves, n) {
 export const HIDES = [
   { id: 'oak', x: 22, y: 148, peek: 'right', sizes: 'sml' },      // behind the old oak's trunk at the left edge
   { id: 'bank', x: 140, y: 140, peek: 'up', sizes: 'sml' },       // behind the den's earth bank, where it slopes down
-  { id: 'sign', x: 206, y: 154, peek: 'left', sizes: '' },        // behind the great oak plot's sign
-  { id: 'stump', x: 262, y: 148, peek: 'right', sizes: 'sml' },   // behind the stump
-  { id: 'thicket', x: 320, y: 142, peek: 'up', sizes: 'sml' },    // behind the thicket's big bush
-  { id: 'reeds', x: 362, y: 176, peek: 'left', sizes: '' },       // in the near reeds at the pond's left end
+  { id: 'sign', x: 350, y: 154, peek: 'left', sizes: '' },        // behind the great oak plot's sign
+  { id: 'stump', x: 452, y: 148, peek: 'right', sizes: 'sml' },   // behind the stump
+  { id: 'thicket', x: 616, y: 142, peek: 'up', sizes: 'sml' },    // behind the thicket's big bush
+  { id: 'reeds', x: 842, y: 176, peek: 'left', sizes: '' },       // in the near reeds at the pond's left end
 ];
 
 /** The hiding places that hide an animal of this size ('s', 'm' or 'l'; another counts as 'm'). */
@@ -348,19 +352,23 @@ export const FINDS = [
 export const FIND_SPOTS = [
   { x: 31, y: 181 },     // half behind the tuft at the left
   { x: 131, y: 181 },    // half behind a tuft before the den
-  { x: 255, y: 181 },    // half behind a tuft before the stump
-  { x: 311, y: 181 },    // half behind a tuft before the thicket
-  { x: 238, y: 155 },    // by the stump's roots
+  { x: 440, y: 181 },    // half behind a tuft before the stump
+  { x: 610, y: 181 },    // half behind a tuft before the thicket
+  { x: 428, y: 155 },    // by the stump's roots
   { x: 24, y: 151 },     // at the old oak's foot
   { x: 32, y: 163 },     // under the den's sign
-  { x: 210, y: 159 },    // under the great oak's sign
-  { x: 288, y: 161 },    // under the thicket's sign
-  { x: 350, y: 169 },    // under the pond's sign
-  { x: 364, y: 180 },    // at the near reeds, the pond's left end
-  { x: 470, y: 181 },    // at the reeds by the right edge
+  { x: 354, y: 159 },    // under the great oak's sign
+  { x: 584, y: 161 },    // under the thicket's sign
+  { x: 830, y: 169 },    // under the pond's sign
+  { x: 844, y: 180 },    // at the near reeds, the pond's left end
+  { x: 950, y: 181 },    // at the reeds by the right edge
+  { x: 250, y: 181 },    // half behind a tuft in the meadow past the den
+  { x: 494, y: 181 },    // half behind a tuft past the stump
+  { x: 723, y: 181 },    // half behind a tuft in the open meadow
+  { x: 778, y: 181 },    // half behind a tuft before the pond
 ];
 
-/** Which FIND_SPOTS place a day uses: each run of 12 days visits every place once, in a seeded order, and never one two days running. */
+/** Which FIND_SPOTS place a day uses: each run of as many days as there are places visits every place once, in a seeded order, and never one two days running. */
 function findSpotIndex(kidId, day) {
   const N = FIND_SPOTS.length;
   const k = dayNumber(day); const b = Math.floor(k / N);

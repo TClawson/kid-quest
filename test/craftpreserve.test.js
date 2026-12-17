@@ -12,6 +12,7 @@ import { visitorOf, butterflyAt, AWAY } from '../js/preservevisitor.js';
 import { PAGES } from '../js/craftpages.js';
 import { HOME_LONG, LIVE_LONG, SIZE_LONG, PAGE_LONG, hollowLong } from '../js/craftrules.js';
 import { partMasks, spriteFrame } from '../js/craftpage.js';
+import { doorOpening } from '../js/preservehome.js';
 
 const alive = (...ids) => ({ id: 'kid_ava', name: 'Ava', craft: { pages: Object.fromEntries(ids.map((id) => [id, { f: '2026-12-16', a: 1, d: '2026-12-16' }])) } });
 const page = (id, o) => ({ id, n: 900, name: id, kind: 'animal', zone: 'oak', fact: '', parts: [], ...o });
@@ -21,8 +22,9 @@ const inGround = (y) => y >= H.ground[0] && y <= H.ground[1];
 const denver = (day, hm) => new Date(`${day}T${hm}:00-07:00`);
 
 test('the stand-in panel keeps the contract: every key, numbers in the panel', () => {
-  for (const k of ['W', 'H', 'ground', 'walk', 'homes', 'signs', 'perch', 'pond']) assert.ok(k in HOLLOW, k);
+  for (const k of ['W', 'H', 'view', 'ground', 'walk', 'homes', 'signs', 'perch', 'pond']) assert.ok(k in HOLLOW, k);
   assert.ok(Number.isInteger(H.W) && Number.isInteger(H.H));
+  assert.ok(H.view > 0 && H.view * 2 <= H.W, 'a tablet shows about half the panel at once');
   assert.equal(H.ground.length, 2); assert.ok(H.ground[0] < H.ground[1] && H.ground[1] <= H.H);
   assert.equal(H.walk.length, 2); assert.ok(H.walk[0] >= 0 && H.walk[1] <= H.W);
   assert.deepEqual(H.homes.map((h) => h.id), ['oak-den', 'oak-tree', 'oak-thicket', 'oak-pond']);
@@ -75,7 +77,7 @@ test('the sixteen: each at its Oak Hollow size, by its own home, apart, in the p
     assert.deepEqual([a.w, a.h], [f.w, f.h], `${a.id}: its box at its size`);
     assert.equal(hollowLong(t), PAGE_LONG[t.id] ?? SIZE_LONG[t.size], `${a.id} is ${t.size}`);
     assert.ok(inGround(a.floor), `${a.id}: a ground row under it`);
-    if (a.moves !== 'perch') { assert.equal(a.spot, t.home); assert.ok(Math.abs(a.x - H.homes.find((h) => h.id === t.home).x) <= 100, `${a.id} by its home (${a.x})`); assert.ok(inGround(a.y)); }
+    if (a.moves !== 'perch') { assert.equal(a.spot, t.home); assert.ok(Math.abs(a.x - H.homes.find((h) => h.id === t.home).x) <= 120, `${a.id} by its home (${a.x})`); assert.ok(inGround(a.y)); }
   }
   assert.deepEqual(faults(cast), []);
   const by = Object.fromEntries(cast.animals.map((a) => [a.id, a]));
@@ -86,6 +88,28 @@ test('the sixteen: each at its Oak Hollow size, by its own home, apart, in the p
   assert.deepEqual([by['oak-robin'].perch, by['oak-robin'].x, by['oak-robin'].y], ['home', ...tree.perch], 'the robin on the great oak\'s branch');
   assert.deepEqual([by['oak-monarch'].perch, by['oak-monarch'].x, by['oak-monarch'].y], ['home', ...thicket.perch], 'the monarch on the thicket');
   for (const a of cast.animals) if (a.moves === 'perch') { assert.deepEqual(a.room, [0, 0]); assert.equal(a.travels, false); }
+});
+
+test('the sixteen out at once: boxes overlap by at most 15% of the smaller, a colored doorway at most a quarter covered, nobody in front of the stump top', () => {
+  const cast = castOf(alive(...ALL)); const row = (q) => q.row ?? q.y;
+  for (const [i, a] of cast.animals.entries()) {
+    for (const b of cast.animals.slice(i + 1)) {
+      const o = overlap(boxOf(a), boxOf(b)); const least = Math.min(a.w * a.h, b.w * b.h);
+      assert.ok(o <= 0.15 * least, `${a.id} and ${b.id} overlap by ${Math.round((100 * o) / least)}% of the smaller`);
+    }
+  }
+  for (const h of cast.homes.filter((x) => x.look === 'color' && x.door)) {
+    // the doorway: its opening when the page has one (doorOpening, in the frame homeGeom places), else the door's width and 24 rows over its floor
+    const t = pageOf(h.id); const k = partMasks(t, HOME_LONG); const o = doorOpening(t, HOME_LONG, true);
+    const dx = h.door[0] - Math.round(k.door[0]); const dy = h.door[1] - Math.round(k.door[1]);
+    const door = o ? [o.x0 + dx, o.y0 + dy, o.x0 + o.w + dx, o.y0 + o.h + dy] : [h.door[0] - h.door[2] / 2, h.door[1] - 24, h.door[0] + h.door[2] / 2, h.door[1]];
+    const all = (door[2] - door[0]) * (door[3] - door[1]);
+    for (const a of cast.animals) if (row(a) > h.y) assert.ok(overlap(boxOf(a), door) <= 0.25 * all, `${a.id} covers ${Math.round((100 * overlap(boxOf(a), door)) / all)}% of the ${h.id} doorway`);
+  }
+  const top = [H.perch.x - 21, H.perch.y - 4, H.perch.x + 22, H.perch.y + 4]; const foot = H.perch.y + 23;   // the stump's flat top, and its foot row
+  for (const a of cast.animals) if (a.perch !== 'stump' && row(a) >= foot) assert.equal(overlap(boxOf(a), top), 0, `${a.id} in front of the stump top`);
+  const by = Object.fromEntries(cast.animals.map((a) => [a.id, a])); const pond = cast.homes.find((h) => h.id === 'oak-pond');
+  assert.ok(by['oak-heron'].x < pond.door[0] && by['oak-frog'].x > pond.door[0], 'the heron left of the pond\'s doorway, the frog right of it');
 });
 
 test('in every mix of pages each animal stands apart, in view, out of the water and off the signs still to grow', () => {
