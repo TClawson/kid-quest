@@ -587,6 +587,28 @@ try {
     assert.equal(await sceneFit(pg, '[data-station-working="kid_ben"]'), 4);
     await wait3(30_000);
     await shot('scene-books');
+    // Ava's teeth were already brushed before she started: a second tap too soon brings up "I
+    // finished", which checks the chore off at once (the same as a later second tap)
+    await tap3(D);
+    await pg.waitForSelector('[data-station-working="kid_ava"]');
+    await wait3(6000);
+    await tap3(D);
+    await pg.waitForSelector('[data-station-msg] [data-action="station-finish"][data-kid="kid_ava"][data-task="t_teeth"]');
+    assert.match(await pg.locator('[data-station-msg]').innerText(), /Keep going/);
+    const fbox = await pg.locator('[data-action="station-finish"]').boundingBox();
+    assert.ok(fbox.y >= 0 && fbox.y + fbox.height <= PHONE.height && fbox.height >= 44, `the button is on screen and big enough ${JSON.stringify(fbox)}`);
+    await shot('finish-button');
+    await pg.click('[data-action="station-finish"]');
+    await pg.waitForSelector('[data-station-party="kid_ava"]');
+    const teethRec = await rec(pg, 'kid_ava', 't_teeth');
+    assert.equal(teethRec.status, 'done');
+    assert.equal(teethRec.by, 'token');
+    assert.equal(await pg.locator('[data-station-msg]').count(), 0, 'the message goes with the party');
+    assert.deepEqual((await station(pg)).playing.map((x) => x.kidId), ['kid_ben'], 'Ben\'s books still in play');
+    // any other wave shows no button
+    await wait3(6000);
+    await tap3(A); // Ava's bed: already done, a plain wave with no button
+    assert.equal(await pg.locator('[data-action="station-finish"]').count(), 0);
     await ctx3.close();
   }
 } finally {

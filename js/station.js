@@ -88,11 +88,13 @@ import { startTimer, startEars, wakeEars } from './timer-ui.js';
 import {
   SONG_MINUTES, defaultSong, linkable, isTimerChore, findToken, tokensFor, linkToken, unlinkToken, setSong,
   freshTap, inPlayFrom, decideTap, songProgress, songLead, sceneTiming, sceneSeed,
-  tapScreen, outsideTap, visitOver, backView,
+  tapScreen, outsideTap, visitOver, backView, finishRecord,
 } from './stationrules.js';
 
 const PARTY_MS = 5000;
 const MSG_MS = 4000;
+/** How long a second tap too soon keeps its "I finished" button up. */
+const SOON_MS = 12000;
 const CHIME_EVERY = 2000;
 /** The chore scenes are drawn at 12 frames a second (stationscenes.js). */
 const SCENE_FRAME = 1000 / 12;
@@ -457,6 +459,16 @@ export const stationActions = {
   },
   'station-start': () => openStation(),
   'station-allow': () => { startReader(onTap); },
+  // "I finished" under a second tap too soon: the chore checks off as a later second tap would
+  'station-finish': (el) => {
+    const kid = kidById(el.dataset.kid);
+    const p = kid && S.playing.get(kid.id);
+    if (ui.view !== 'station' || !p || p.task !== el.dataset.task) { S.msg = null; render(); return; }
+    const now = Date.now();
+    const t = today();
+    finishChore(kid, t, p.task, finishRecord(taskById(kid, t, p.task), now, p.startedAt), now);
+    render();
+  },
 };
 
 // ---------- the station screen ----------
@@ -591,6 +603,9 @@ export function onTap(serial, now = Date.now()) {
     live(liveKey(kid)).hop();
     sounds.tap();
     say(kid.id, r.kind === 'timer' ? tapText('timer', kid, null, taskId) : tapText(r.reason, kid, r.playing), now);
+    // a second tap too soon: the kid may have done the chore before the first tap, so a button
+    // lets them say so instead of waiting out the twenty seconds
+    if (r.reason === 'soon') S.msg = { ...S.msg, finish: { kidId: kid.id, task: taskId }, until: now + SOON_MS };
   } else if (r.kind === 'start') {
     applyTaskChange(state, kid.id, t, taskId, r.save);
     save();
@@ -601,20 +616,28 @@ export function onTap(serial, now = Date.now()) {
     S.msg = null;
     setTimeout(() => syncSong(Date.now()), 700);
   } else if (r.kind === 'finish') {
-    applyTaskChange(state, kid.id, t, taskId, r.save);
-    save();
-    const p = S.playing.get(kid.id);
-    const flourish = Boolean(p) && songProgress(p, now).left > 0;
-    S.playing.delete(kid.id);
-    S.phases.delete(kid.id);
-    S.party = { kidId: kid.id, task: taskId, at: now, until: now + PARTY_MS, flourish, pending: r.save.status === 'pending', startedAt: p?.startedAt ?? now };
-    S.msg = null;
-    sounds.task();
-    if (flourish) setTimeout(() => sounds.fanfare(), 350);
-    confetti(flourish ? 140 : 90, 2400);
-    syncSong(now);
+    finishChore(kid, t, taskId, r.save, now);
   }
   render();
+}
+
+/**
+ * Check off a kid's chore in play: from its token's second tap, or from the "I finished" button
+ * a second tap too soon brings up (the kid did the chore before tapping the token at all).
+ */
+function finishChore(kid, t, taskId, saveRec, now) {
+  applyTaskChange(state, kid.id, t, taskId, saveRec);
+  save();
+  const p = S.playing.get(kid.id);
+  const flourish = Boolean(p) && songProgress(p, now).left > 0;
+  S.playing.delete(kid.id);
+  S.phases.delete(kid.id);
+  S.party = { kidId: kid.id, task: taskId, at: now, until: now + PARTY_MS, flourish, pending: saveRec.status === 'pending', startedAt: p?.startedAt ?? now };
+  S.msg = null;
+  sounds.task();
+  if (flourish) setTimeout(() => sounds.fanfare(), 350);
+  confetti(flourish ? 140 : 90, 2400);
+  syncSong(now);
 }
 
 function say(kidId, text, now) {
@@ -952,7 +975,7 @@ export function viewStation() {
       <button class="bs-exit" data-action="station-exit" aria-label="${S.visit ? 'Back to the game' : 'Leave the station'}">✕</button>
       ${soundHeld() ? '<p class="bs-sound" data-station-sound>🔈 Touch the screen for sound</p>' : ''}
       <div class="bs-stage">${big.join('')}</div>
-      ${S.msg ? `<p class="bs-msg" data-station-msg ${msgKid ? `style="--kid:${msgKid.color}"` : ''}>${esc(S.msg.text)}</p>` : ''}
+      ${S.msg ? `<div class="bs-msg" data-station-msg ${msgKid ? `style="--kid:${msgKid.color}"` : ''}><p>${esc(S.msg.text)}</p>${S.msg.finish ? `<button class="btn huge bs-finish" data-action="station-finish" data-kid="${esc(S.msg.finish.kidId)}" data-task="${esc(S.msg.finish.task)}">✅ I finished</button>` : ''}</div>` : ''}
       ${!r.scanning ? `<div class="bs-reader">
           ${r.error ? `<p class="listen-error">${esc(r.error)}</p>` : ''}
           <button class="btn huge" data-action="station-allow" ${r.starting ? 'disabled' : ''}>${r.kind === 'usb' ? '🔌 Connect the token reader' : '📡 Start listening for tokens'}</button>
