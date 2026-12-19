@@ -3,8 +3,8 @@
 //     present lands by the door, is the kid's in the synced state, and stays there through a
 //     reload (no second flight) until it is opened. Opening it gives the prize and the day's
 //     letter, which is kept in the mailbox by the door (Santa's letters book).
-//   - The advent house opens on the wall of doors: today's door and a missed one open once the
-//     chores are approved, a third waits for tomorrow, a later day's door waits for its day, and
+//   - The advent house opens on the wall of doors: today's door and every missed
+//     one open once the chores are approved (no daily limit), a later day's door waits for its day, and
 //     a kid whose chores wait for a parent sees "Waiting for a grown-up".
 //   - The little one (Little games): Santa's present is a picture (no letter), and her doors give
 //     her stickers.
@@ -171,12 +171,12 @@ try {
   await shot(page, '6-door-open');
   await tapDoor(page, 3); // a missed day's door
   assert.match(await page.textContent('#modal .xm-door-prize'), /Door 3:/);
-  await tapDoor(page, 5); // a third door today
-  assert.match(await page.textContent('#modal .xm-line'), /2 doors today/);
+  await tapDoor(page, 5); // a third door today: missed doors all open once chores are done
+  assert.match(await page.textContent('#modal .xm-door-prize'), /Door 5:/);
   await tapDoor(page, 11); // an open door says what it gave
   assert.match(await page.textContent('#modal .xm-line'), /Door 11:/);
   ava = await kidState(page, 'kid_ava');
-  assert.deepEqual(Object.keys(ava.xmas.doors).sort(), ['2026-11', '2026-3']);
+  assert.deepEqual(Object.keys(ava.xmas.doors).sort(), ['2026-11', '2026-3', '2026-5']);
   assert.equal(ava.xmas.doors['2026-11'].on, DAY);
   // the same prizes on any device: the roll is seeded by kid and door
   const again = await page.evaluate(async () => {

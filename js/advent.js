@@ -81,8 +81,6 @@ export function lettersKept(kid) {
 // ---------- the advent calendar ----------
 
 export const DOORS = 25;
-/** Doors a kid may open in a day (missed ones catch up, two at a time). Door 25 doesn't count. */
-export const MAX_DOORS_A_DAY = 2;
 export const STAR_DOOR = 25;
 export const STAR_DOOR_COINS = 100;
 export const DOOR_GEMS = 3;
@@ -120,8 +118,9 @@ export function missedDoors(kid, today) {
 /**
  * Can door n open today? approval: storeOpen's { open, left } (today's chores done and approved).
  * Returns { ok: true } or { ok: false, why }: 'over' (not December), 'opened', 'later' (its day
- * hasn't come), 'max' (two doors today already), 'chores' (chores to do), 'waiting' (for a grown-up).
- * Door 25 needs no chores and doesn't count toward the two; it opens from 25 December.
+ * hasn't come), 'chores' (chores to do), 'waiting' (for a grown-up). Once today's chores are
+ * approved, every missed door may open the same day (Taylor 2026-12-19: no daily limit).
+ * Door 25 needs no chores; it opens from 25 December.
  */
 export function doorState(kid, today, n, approval = { open: false, left: 0 }) {
   if (!isXmas(today)) return { ok: false, why: 'over' };
@@ -129,7 +128,6 @@ export function doorState(kid, today, n, approval = { open: false, left: 0 }) {
   if (doorsOf(kid, today.slice(0, 4))[n]) return { ok: false, why: 'opened' };
   if (n > dateOf(today)) return { ok: false, why: 'later' };
   if (n === STAR_DOOR) return { ok: true };
-  if (doorsToday(kid, today) >= MAX_DOORS_A_DAY) return { ok: false, why: 'max' };
   if (!approval.open) return { ok: false, why: approval.left > 0 ? 'chores' : 'waiting' };
   return { ok: true };
 }

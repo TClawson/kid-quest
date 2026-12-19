@@ -8,8 +8,8 @@
 
 import {
   santaDue, santaFlies, santaRecord, presentsWaiting, openSanta, lettersKept, SANTA_PRIZES,
-  doorsOf, doorState, missedDoors, rollDoor, rollLittleDoor, openDoor, doorWords, doorsToday,
-  STAR_DOOR, STAR_DOOR_COINS, MAX_DOORS_A_DAY,
+  doorsOf, doorState, missedDoors, rollDoor, rollLittleDoor, openDoor, doorWords,
+  STAR_DOOR, STAR_DOOR_COINS,
 } from './advent.js';
 import { santaNote } from './santanotes.js';
 import { storeOpen } from './logic.js';
@@ -161,7 +161,6 @@ export function openLetters(kidId, at = null) {
 const WHY = {
   chores: 'Finish today\'s chores to open a door.',
   waiting: 'Waiting for a grown-up',
-  max: `That's ${MAX_DOORS_A_DAY} doors today. More tomorrow!`,
   over: 'The advent calendar comes back next December.',
 };
 
@@ -177,7 +176,7 @@ function wallLine(kid, t, approval) {
   const s = doorState(kid, t, shut.find((n) => n !== STAR_DOOR), approval);
   if (!s.ok) return shut.includes(STAR_DOOR) ? `${WHY[s.why].replace(/[^.!]$/, '$&.')} Door 25 needs no chores!` : WHY[s.why];
   const missed = missedDoors(kid, t).length;
-  return missed ? `Tap a door to open it! Missed doors still open, ${MAX_DOORS_A_DAY} a day.` : 'Tap today\'s door to open it!';
+  return missed ? `Tap a door to open it! You can open all your missed doors too!` : 'Tap today\'s door to open it!';
 }
 
 /** The wall of 25 doors (adventart.js), three twinkle frames, with the kid's real prizes behind the open ones. */
@@ -220,7 +219,7 @@ export function openAdvent(kidId, o = {}, msg = null) {
   const approval = storeOpen(state, kid, t);
   const frames = wallFrames(kid, mapId, t, little);
   const line = msg || { text: little ? '' : wallLine(kid, t, approval) };
-  const doorsLeft = isXmas(t) && doorsToday(kid, t) < MAX_DOORS_A_DAY && approval.open;
+  const doorsLeft = isXmas(t) && approval.open;
   const icon = little ? (doorsLeft ? '🌟' : '⏳') : '';
   if (!o.keep) sounds.tap();
   openModal(`
