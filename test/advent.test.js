@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   SANTA_PRIZES, rollSanta, santaDue, santaFlies, presentsWaiting, openSanta, lettersKept,
   doorState, doorsToday, missedDoors, rollDoor, rollLittleDoor, openDoor, xmasPay, xmasGames,
-  outfitColors, outfitsMissing, DOOR_TABLE, STAR_DOOR, MAX_DOORS_A_DAY,
+  outfitColors, outfitsMissing, DOOR_TABLE, STAR_DOOR,
 } from '../js/advent.js';
 import { ORNAMENTS, pickMissing } from '../js/xmas.js';
 import { SANTA_NOTES, santaNote } from '../js/santanotes.js';
@@ -81,23 +81,26 @@ test('a door opens once today\'s chores are done and approved', () => {
   assert.deepEqual(doorState(k, '2027-01-01', 1, OK), { ok: false, why: 'over' });
 });
 
-test('at most 2 doors a day; missed doors wait until 31 December', () => {
+test('every missed door opens the same day once chores are done; missed doors wait until 31 December', () => {
   const k = kid();
   assert.deepEqual(missedDoors(k, '2026-12-11'), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  openDoor(k, '2026-12-11', 11, { kind: 'coins', coins: 20 });
-  openDoor(k, '2026-12-11', 3, { kind: 'coins', coins: 20 });
-  assert.equal(doorsToday(k, '2026-12-11'), MAX_DOORS_A_DAY);
-  assert.deepEqual(doorState(k, '2026-12-11', 4, OK), { ok: false, why: 'max' });
+  assert.deepEqual(doorState(k, '2026-12-11', 4, { open: false, left: 1 }), { ok: false, why: 'chores' }, 'missed doors still wait for chores');
+  for (let n = 1; n <= 11; n += 1) {
+    assert.deepEqual(doorState(k, '2026-12-11', n, OK), { ok: true }, `door ${n}`);
+    openDoor(k, '2026-12-11', n, { kind: 'coins', coins: 20 });
+  }
+  assert.equal(doorsToday(k, '2026-12-11'), 11);
+  assert.deepEqual(missedDoors(k, '2026-12-11'), []);
   assert.deepEqual(doorState(k, '2026-12-11', 11, OK), { ok: false, why: 'opened' });
-  assert.deepEqual(doorState(k, '2026-12-12', 4, OK), { ok: true }, 'tomorrow, two more');
-  assert.ok(!missedDoors(k, '2026-12-12').includes(3));
+  assert.deepEqual(doorState(k, '2026-12-11', 12, OK), { ok: false, why: 'later' });
   // after Christmas the missed doors still open, until 31 December
-  assert.deepEqual(doorState(k, '2026-12-31', 24, OK), { ok: true });
-  assert.deepEqual(missedDoors(k, '2026-12-31').length, 22);
-  assert.deepEqual(missedDoors(k, '2027-01-01'), []);
+  const k2 = kid();
+  assert.deepEqual(doorState(k2, '2026-12-31', 24, OK), { ok: true });
+  assert.deepEqual(missedDoors(k2, '2026-12-31').length, 24);
+  assert.deepEqual(missedDoors(k2, '2027-01-01'), []);
 });
 
-test('door 25 needs no chores, opens with earlier doors shut, and doesn\'t count toward the two', () => {
+test('door 25 needs no chores, and opens with earlier doors shut', () => {
   const k = kid();
   assert.deepEqual(doorState(k, '2026-12-24', STAR_DOOR, OK), { ok: false, why: 'later' });
   assert.deepEqual(doorState(k, '2026-12-25', STAR_DOOR, { open: false, left: 5 }), { ok: true });
