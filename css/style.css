@@ -763,3 +763,6 @@ span.bs-song { font-size: 0.9rem; color: var(--muted); padding: 0 4px 0 0; }
 
 /* a photo of a big picture painted once, lying under its canvas (pixelkit.js keepShown) */
 .kq-photo { pointer-events: none; user-select: none; max-width: none; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+/* a second tap too soon: the message carries an "I finished" button */
+.bs-msg p { margin: 0; }
+.bs-msg .bs-finish { margin-top: 10px; }
