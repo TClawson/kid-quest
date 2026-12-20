@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   emptyState, defaultTasks, addDays, entryFor, tasksForDay, newId, dayStatus, streakInfo,
-  storeOpen, exerciseStreakInfo, missedEvening, weeklyRewardInfo, kidToday,
+  storeOpen, exerciseStreakInfo, weeklyRewardInfo, kidToday,
   isVacation, excusedOn, toggleVacationDay, switchVacation, upcomingVacation,
 } from '../js/logic.js';
 import { floorDays } from '../js/houserules.js';
@@ -78,17 +78,6 @@ test('vacation days count neither for nor against strong weeks', () => {
   assert.equal(exerciseStreakInfo(state, kid, end).weeks, 0);
   state.settings.vacation = { on: true, days: { [addDays(MONDAY, 4)]: true, [addDays(MONDAY, 5)]: true, [addDays(MONDAY, 6)]: true } };
   assert.equal(exerciseStreakInfo(state, kid, end).weeks, 1);
-});
-
-test('a missed evening chore on a vacation day does not lock the shop next day', () => {
-  const { state, kids } = setup();
-  const kid = kids[0];
-  kid.tasks.push({ id: 'sh', name: 'Shower', icon: '🚿', period: 'evening', evening: true, days: [0, 1, 2, 3, 4, 5, 6] });
-  const y = addDays(MONDAY, 1);
-  const t = addDays(MONDAY, 2);
-  assert.equal(missedEvening(state, kid, t).length, 1);
-  state.settings.vacation = { on: true, days: { [y]: true } };
-  assert.equal(missedEvening(state, kid, t).length, 0);
 });
 
 test('the floor stays tidy through vacation days', () => {

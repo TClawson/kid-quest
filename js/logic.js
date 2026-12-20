@@ -461,48 +461,31 @@ export function isEvening(task) {
 }
 
 /**
- * Yesterday's evening chores the kid didn't do. Waiting for a parent counts as
- * done (the kid did their part; a parent may approve it in the morning), and an
- * excused day or a day before the kid started has nothing missed.
- */
-export function missedEvening(state, kid, today) {
-  const y = addDays(today, -1);
-  if (kid.startDate && y < kid.startDate) return [];
-  const entry = entryFor(state, kid.id, y);
-  if (excusedOn(state, kid.id, y)) return [];
-  return questTasks(tasksForDay(state, kid, y, today))
-    .filter((t) => isEvening(t) && !['done', 'pending'].includes(entry?.tasks?.[t.id]?.status));
-}
-
-/**
  * The buddy store (dress-up and shop) opens once every one of today's chores is
  * done and approved: a task still waiting for a parent keeps it shut. Off-week
  * tasks aren't scheduled, exercise is optional, and an excused day opens the
  * store straight away.
  * Evening chores don't count, so a kid whose shower is after dinner can still
- * shop after their day chores. But if an evening chore was missed yesterday,
- * today the store waits for every chore, evening ones included.
+ * shop after their day chores.
  * - evening: how many of today's evening chores were left out
- * - missed: names of yesterday's missed evening chores (non-empty means strict)
  */
 export function storeOpen(state, kid, today) {
   const q = questDone(state, kid, today);
-  return { open: q.excused || q.complete, left: q.left, waiting: q.waiting, evening: q.evening, missed: q.missed };
+  return { open: q.excused || q.complete, left: q.left, waiting: q.waiting, evening: q.evening };
 }
 
 /**
  * Whether today's quest counts as done for the things that wait for it (the shop, the
  * visitor games, the recording studio): every one of today's chores done and approved,
- * leaving out evening chores (they happen after dinner) unless one was missed last night.
+ * leaving out evening chores (they happen after dinner).
  * Unlike storeOpen, an excused day isn't folded in: callers decide what an excused day means.
  * - complete: every chore that counts is done and approved
  * - left / waiting: chores that count still to do, and done but waiting for a parent
- * - evening, missed, excused, vacation: as in storeOpen and dayStatus
+ * - evening, excused, vacation: as in storeOpen and dayStatus
  */
 export function questDone(state, kid, today) {
   const s = dayStatus(state, kid, today, today);
-  const missed = missedEvening(state, kid, today).map((t) => t.name);
-  const need = missed.length ? s.tasks : s.tasks.filter((t) => !isEvening(t));
+  const need = s.tasks.filter((t) => !isEvening(t));
   const entry = entryFor(state, kid.id, today);
   let done = 0;
   let waiting = 0;
@@ -516,7 +499,6 @@ export function questDone(state, kid, today) {
     left: Math.max(0, need.length - done - waiting),
     waiting,
     evening: s.tasks.length - need.length,
-    missed,
     excused: s.excused,
     vacation: s.vacation,
   };
@@ -525,9 +507,8 @@ export function questDone(state, kid, today) {
 /** One line telling the kid why the shop is shut (or that evening chores don't hold it). */
 export function storeLockText(lock) {
   if (lock.open) return '';
-  const why = lock.missed.length ? `${lock.missed.length === 1 ? `${lock.missed[0]} was` : 'Evening chores were'} missed last night, so today the shop waits for every chore, evening ones too. ` : '';
   const what = lock.left ? `Finish today's chores first (${lock.left} to go${lock.evening ? ', not counting evening chores' : ''})` : `Opens when a parent approves your chores (${lock.waiting} waiting)`;
-  return why + what;
+  return what;
 }
 
 // Results that are slow to work out (they replay a kid's whole history) can be

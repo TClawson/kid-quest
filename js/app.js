@@ -1381,7 +1381,7 @@ function villageView(kid, s, entry, mood) {
     visit: villageVisit(kid, s),
     // drawn twice as big, with fine pixels like the rest of the village
     landmark: lm ? { html: secretSvg(theme, 1, { smooth: 2 }), name: lm.name, w: size.w * 2, h: size.h * 2 } : null,
-    shop: { open: store.open, left: store.left || 0, evening: store.evening, missed: store.missed },
+    shop: { open: store.open, left: store.left || 0, evening: store.evening },
     kidId: kid.id,
     kidName: kid.name,
     kidColor: /^#[0-9a-f]{6}$/i.test(kid.color || '') ? kid.color : '#e03131',
@@ -2092,11 +2092,11 @@ function questGivers(kid) {
   return out;
 }
 
-/** Why the shop is shut, in a few words (storeOpen's rules, the evening-chores one too). today.js puts the shirt or the padlock before it. */
+/** Why the shop is shut, in a few words (storeOpen's rules). today.js puts the shirt or the padlock before it. */
 function shopLine(lock) {
   const n = (k, what) => `${k} ${what}${k === 1 ? '' : 's'}`;
   if (lock.open) return 'The shop is open';
-  if (lock.left) return `Shop opens after ${n(lock.left, lock.evening ? 'more day quest' : 'more quest')}${lock.missed.length ? ' (evening ones count today)' : ''}`;
+  if (lock.left) return `Shop opens after ${n(lock.left, lock.evening ? 'more day quest' : 'more quest')}`;
   return `Shop opens when a parent checks ${lock.waiting === 1 ? 'your quest' : `${lock.waiting} quests`}`;
 }
 
@@ -2130,7 +2130,7 @@ function todayModel(kid) {
   const groups = [
     { id: 'morning', icon: 'sunrise', name: 'Morning', note: `by ${formatTime(state.settings.morningBy)}${g.morning.length && g.morning.every((it) => inHouse.has(it.task.id)) ? ' · in your house' : ''}`, list: g.morning },
     { id: 'afternoon', icon: 'sun', name: 'After school', note: `by ${formatTime(state.settings.bedtime)}`, list: g.afternoon },
-    { id: 'evening', icon: 'moon', name: 'Evening', note: lock.missed.length ? 'counts for the shop today (one was missed last night)' : "doesn't keep the shop shut", list: g.evening },
+    { id: 'evening', icon: 'moon', name: 'Evening', note: "doesn't keep the shop shut", list: g.evening },
     { id: 'exercise', icon: 'dumbbell', name: 'Bonus exercise', note: ex.goal ? `${ex.thisWeek} of ${ex.goal} days this week` : 'an excused week', list: g.exercise },
   ].filter((x) => x.list.length).map(({ list, ...x }) => ({ ...x, rows: rows(list) }));
   const c = chestFor(kid, t);
@@ -3050,7 +3050,7 @@ function parentEditKid() {
     <h2>🌙 Evening chores</h2>
     ${taskRows('evening') || '<p class="muted small">None yet. Night teeth, pajamas or a shower after dinner go here.</p>'}
     <button class="btn ghost" data-action="add-task" data-period="evening">+ Add evening chore</button>
-    <small class="muted section-hint">Evening chores don't keep the buddy shop shut, so the shop can open after the day chores. If one is missed, the next day the shop waits for every chore, evening ones too.</small>
+    <small class="muted section-hint">Evening chores don't keep the buddy shop shut, so the shop can open after the day chores.</small>
     <h2>💪 Bonus exercise</h2>
     ${taskRows('exercise') || '<p class="muted small">None yet. Add a run, a bike ride, soccer practice or anything active.</p>'}
     <button class="btn ghost" data-action="add-task" data-period="exercise">+ Add exercise</button>

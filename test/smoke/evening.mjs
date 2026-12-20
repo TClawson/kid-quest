@@ -1,5 +1,5 @@
 // Browser test: an evening chore (a shower after dinner) doesn't keep the buddy store shut,
-// but a missed one locks it the next day until every chore is done.
+// even the day after one was missed.
 // Run: node test/smoke/evening.mjs  (SHOTS=dir also saves screenshots)
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -82,23 +82,17 @@ try {
   assert.equal(await page.locator('.k-hud .k-shop.open').count(), 1);
   if (shots) await page.screenshot({ path: `${shots}/2-open-before-shower.png` });
 
-  // shower missed last night: today the store waits for the shower too
+  // shower missed last night: the store still opens after the day chores
   await load(make(true));
   await openKid(page, '[data-action="open-kid"][data-id="kid_sam"]');
   await page.waitForTimeout(300);
   await closePops(page);
-  assert.equal(await page.locator('.k-hud .k-shop.locked').count(), 1, 'the shop is shut');
-  // Today's list says the evening chore counts today
+  assert.equal(await page.locator('.k-hud .k-shop.locked').count(), 0, 'a missed shower last night does not shut the shop');
+  assert.equal(await page.locator('.k-hud .k-shop.open').count(), 1);
   await page.click('.k-hud [data-action="today"]');
-  assert.match(await page.locator('.t-grp[data-group="evening"]').innerText(), /counts for the shop today \(one was missed last night\)/);
-  if (shots) await page.screenshot({ path: `${shots}/3-locked-after-missed.png` });
+  assert.match(await page.locator('.t-grp[data-group="evening"]').innerText(), /doesn't keep the shop shut/);
+  if (shots) await page.screenshot({ path: `${shots}/3-open-after-missed.png` });
   await closePops(page);
-  // and the locked Shop says why
-  await page.click('.k-hud [data-action="wardrobe"]');
-  await page.waitForTimeout(200);
-  assert.match(await page.locator('.toast').innerText(), /Shower was missed last night, so today the shop waits for every chore, evening ones too/);
-  assert.equal(await page.locator('.screen.wardrobe .shop-shut').count(), 1, 'it opens for what the kid owns, buying shut');
-  if (shots) await page.screenshot({ path: `${shots}/4-locked-toast.png` });
   assert.deepEqual(errors, []);
   console.log('evening chores: ok');
 } finally {
