@@ -26,6 +26,7 @@ import { houseHtml, mountHouses, cameIn, houseGoal } from './house.js';
 import { todayHud, todayListHtml } from './today.js';
 import { kidHudHtml, statusHtml, menuHtml } from './hud.js';
 import { icon, iconize } from './iconart.js';
+import { chestMaterial, addMaterial, matById, matIcon } from './craftmats.js';
 import { houseChores, shelfLevel, placeOf, setPlace, setInside, HOUSE_CHORES, HOUSE_SLOTS, houseChoreById, setHouseRole, houseTask, linkRoomChores } from './houserules.js';
 import { CHORE_SETS, SET_CHORES, choreSetById, setChanges, applySet, routineOfTask } from './choresets.js';
 import { tokenPages, chartRoutines, stickers, defaultStyle, chartSignature, chartOutdated, titleSize, labelSize, hasFinish, columnWidth, DAY_ORDER } from './charts.js';
@@ -78,7 +79,7 @@ import { openCritterAlbum, openCritterPage } from './albumview.js';
 import { housePhotos, openPhotoWall, printActions, villageRequests } from './printsview.js';
 import { SPOTS as FISH_SPOTS, boatThumb } from './fishing.js';
 import { PERSONALITIES } from './tagfun.js';
-import { chestTier, chestPrize, chestPiece, treasureFound, mapsNeedingPieces, chestReady, prizeText, TROPHIES, PIECES_PER_MAP, tierById, LATE_DAYS } from './treasure.js';
+import { chestTier, chestPrize, chestPiece, treasureFound, mapsNeedingPieces, chestReady, prizeText, TROPHIES, PIECES_PER_MAP, tierById, LATE_DAYS, rng } from './treasure.js';
 import { chestSvg, trophySvg, mapPiecesSvg, secretSvg, secretSize, SECRETS } from './treasure-art.js';
 import { playShow, showPlaying } from './mapshow.js';
 import { lingerOn } from './linger.js';
@@ -831,9 +832,15 @@ function openChest(kid, key) {
   const prize = chestPrize({ seed: `${kid.id}|${key}`, tier: c.tier, found, maps, games });
   // December: 1 in 2 chests also hold an ornament of the map the kid is on (xmas-ui.js)
   const orn = chestXmas(kid, kidTheme(kid), key);
-  entryFor(state, kid.id, key, true).chest = { ...prize, ...(orn ? { ornament: orn } : {}), at: Date.now() };
-  save();
+  // the Craft House workbench: a silver or gold chest adds a map material (craftmats.js)
+  const mat = chestMaterial(c.tier.id, kidTheme(kid), rng(`${kid.id}|${key}|mat`));
+  entryFor(state, kid.id, key, true).chest = { ...prize, ...(orn ? { ornament: orn } : {}), ...(mat ? { mat } : {}), at: Date.now() };
+  if (mat) addMaterial(kid, mat);
   const after = treasureFound(state.log, kid.id);
+  // finishing a treasure map adds a Prism
+  const mapDone = chestPiece(prize) && (after.pieces[chestPiece(prize)] || 0) >= PIECES_PER_MAP && (found.pieces[chestPiece(prize)] || 0) < PIECES_PER_MAP;
+  if (mapDone) addMaterial(kid, 'prism');
+  save();
   const words = prizeText(prize, mapName);
   let art = '';
   let extra = '';
@@ -853,6 +860,10 @@ function openChest(kid, key) {
     ? `<p class="prize-big">You finished the ${esc(mapName(piece))} treasure map! Something secret is waiting in that village now. 👀</p>`
     : `<p class="muted">It's part of the ${esc(mapName(piece))} map: ${n} of ${PIECES_PER_MAP} pieces.</p>`}
         </div>`;
+  }
+  const finds = [mat, mapDone ? 'prism' : null].filter(Boolean);
+  if (finds.length) {
+    extra += `<p class="prize-mat">${finds.map((id) => `${icon(matIcon(id))} ${id === 'prism' ? 'And a Prism' : `And ${esc(matById(id).name)}`}`).join('<br>')} for your jar at the Craft House!</p>`;
   }
   sounds.tap();
   openModal(`

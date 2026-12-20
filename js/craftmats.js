@@ -21,6 +21,18 @@
 // The jars (synced, kid.craft): got[id] counts every material that ever went into a jar, used[id]
 // every one that left it; both only grow, so two devices adding at once both count (store.js sends
 // them as increments). A jar holds got - used.
+//
+// The starter week (the plan's "Starter week", Taylor 2026-12-17): at the first visit to the bench
+// a kid picks a starter squad (kid.craft.starter { sq, d }). For STARTER_DAYS from that day every
+// game that rolls finds something, drawn from a bag holding exactly that squad's five troopers
+// (STARTER_BAGS, the recipes' sums; craftrecipes.test.js checks them), the first trooper's five
+// first, so the bench's tutorial recipe comes together on the first day. After the week, finds go
+// back to the normal rate but still come from the bag until it is empty. What was drawn counts up
+// in kid.craft.sbag[id] (synced as increments, like the jars).
+//
+// Other finds: a silver or gold treasure chest adds a map material (chestMaterial), finishing a
+// treasure map adds a Prism, and an earned chore week lets the kid pick a map material at the
+// bench (claimWeek, kid.craft.week[monday] = the one picked).
 
 /**
  * The nine materials, in shelf order. kind: 'everyday', 'map' (maps: where it is found) or 'rare'.
@@ -127,6 +139,99 @@ export function useMaterial(kid, id, n = 1) {
   return jar(kid, id);
 }
 
+// ---------- the starter week ----------
+
+/** How long the starter week lasts, from the day the squad is picked. */
+export const STARTER_DAYS = 7;
+/** What each starter squad's bag holds: its five troopers' recipes added up (25 each). */
+export const STARTER_BAGS = {
+  rangers: { clay: 10, starmetal: 11, stone: 2, wood: 2 },
+  ember: { clay: 10, ember: 11, stone: 3, wood: 1 },
+};
+/** The first draws from a bag: the squad's first trooper (3 Clay and 2 of its map material). */
+export const STARTER_FIRST = {
+  rangers: ['clay', 'starmetal', 'clay', 'starmetal', 'clay'],
+  ember: ['clay', 'ember', 'clay', 'ember', 'clay'],
+};
+
+const dayPlus = (key, n) => { const d = new Date(`${key}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+/** A kid's starter squad ({ sq, d }), or null before they pick one. */
+export const starterOf = (kid) => (STARTER_BAGS[kid?.craft?.starter?.sq] && kid.craft.starter.d ? kid.craft.starter : null);
+
+/** The kid picks their starter squad (once): the week starts today. */
+export function startStarter(kid, squad, day) {
+  if (starterOf(kid) || !STARTER_BAGS[squad]) return false;
+  kid.craft ||= {};
+  kid.craft.starter = { sq: squad, d: day };
+  return true;
+}
+
+/** What is left in a kid's starter bag: { id: n } (empty before a squad is picked, and once it is used up). */
+export function bagLeft(kid) {
+  const st = starterOf(kid);
+  if (!st) return {};
+  const out = {};
+  for (const [id, n] of Object.entries(STARTER_BAGS[st.sq])) {
+    const left = n - count(kid.craft.sbag?.[id]);
+    if (left > 0) out[id] = left;
+  }
+  return out;
+}
+/** How many are left in the bag. */
+export const bagTotal = (kid) => Object.values(bagLeft(kid)).reduce((a, b) => a + b, 0);
+
+/** Which day of the starter week it is (1 to STARTER_DAYS), or 0 outside it. */
+export function starterDay(kid, day) {
+  const st = starterOf(kid);
+  if (!st || !day || day < st.d) return 0;
+  for (let i = 0; i < STARTER_DAYS; i += 1) if (dayPlus(st.d, i) === day) return i + 1;
+  return 0;
+}
+
+/** One material out of the bag: the first trooper's first, then any, as many as are left. */
+function drawBag(kid, rnd) {
+  const st = starterOf(kid);
+  const left = bagLeft(kid);
+  const total = Object.values(left).reduce((a, b) => a + b, 0);
+  if (!st || !total) return null;
+  const drawn = Object.keys(STARTER_BAGS[st.sq]).reduce((n, id) => n + count(kid.craft.sbag?.[id]), 0);
+  let id = STARTER_FIRST[st.sq][drawn];
+  if (!left[id]) {
+    let r = rnd() * total;
+    id = Object.keys(left).find((k) => (r -= left[k]) < 0) || Object.keys(left).at(-1);
+  }
+  kid.craft.sbag ||= {};
+  kid.craft.sbag[id] = count(kid.craft.sbag[id]) + 1;
+  return id;
+}
+
+// ---------- other finds ----------
+
+/** The map materials here now. */
+export const mapMaterials = () => openMaterials().filter((m) => m.kind === 'map').map((m) => m.id);
+
+/** A silver or gold chest's material: the map's own if it has one, else one of the others. */
+export function chestMaterial(tier, map, rnd = Math.random) {
+  if (tier !== 'silver' && tier !== 'gold') return null;
+  const own = mapMaterial(map);
+  if (own) return own;
+  const all = mapMaterials();
+  return all[Math.floor(rnd() * all.length) % all.length] || null;
+}
+
+/** A chore week's pick: one map material, once per week (monday: the week's Monday). */
+export function claimWeek(kid, monday, id) {
+  if (!monday || kid?.craft?.week?.[monday] || !mapMaterials().includes(id)) return false;
+  kid.craft ||= {};
+  kid.craft.week ||= {};
+  kid.craft.week[monday] = id;
+  addMaterial(kid, id);
+  return true;
+}
+/** Whether a kid has picked their material for a chore week. */
+export const claimedWeek = (kid, monday) => Boolean(kid?.craft?.week?.[monday]);
+
 /** A swap gives this many of one kind for one of another (the plan's 3-for-1). */
 export const SWAP_GIVE = 3;
 
@@ -144,7 +249,11 @@ export function findAfterGame(kid, { game, map, day, rnd = Math.random }) {
   const rolls = kid.craft.rolls?.d === day ? count(kid.craft.rolls.n) : 0;
   if (rolls >= ROLLS_PER_DAY) return null;
   kid.craft.rolls = { d: day, n: rolls + 1 };
-  const found = rollFind({ game, map, dry: count(kid.craft.dry), rnd });
+  // the starter week: every game finds, from the bag; after it, a find still comes from the bag
+  // (but a Prism stays a Prism) until the bag is empty
+  const starter = starterDay(kid, day) > 0 && bagTotal(kid) > 0;
+  let found = starter ? drawBag(kid, rnd) : rollFind({ game, map, dry: count(kid.craft.dry), rnd });
+  if (!starter && found && found !== 'prism' && bagTotal(kid) > 0) found = drawBag(kid, rnd);
   if (!found) {
     kid.craft.dry = count(kid.craft.dry) + 1;
     return null;

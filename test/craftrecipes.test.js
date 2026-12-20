@@ -10,7 +10,7 @@ import {
   findable, sparks, hintFor, tryMix, mixTotal, askToMake, sayYes, sayNotNow, markPrinted, madeList, waitingList,
   printedList, cantMake, missingFor, squadShelf, printUrl, extraPrints, PRINT_BASE,
 } from '../js/craftrecipes.js';
-import { MATERIALS, matById, addMaterial, jar } from '../js/craftmats.js';
+import { MATERIALS, matById, addMaterial, jar, STARTER_BAGS, STARTER_FIRST } from '../js/craftmats.js';
 import { splitState, migrate, planWrites, diffDocs, Increase } from '../js/store.js';
 
 const DAY = '2026-12-21';
@@ -29,8 +29,11 @@ test('two squads here now, each with five troopers of five materials and a hero'
     }
     assert.equal(mixTotal(sumOf(troopers)), 25, 'a squad is 25: the starter bag');
   }
-  assert.deepEqual(sumOf(squadRecipes('rangers').filter((r) => r.kind === 'trooper')), { clay: 10, starmetal: 11, stone: 2, wood: 2 });
-  assert.deepEqual(sumOf(squadRecipes('ember').filter((r) => r.kind === 'trooper')), { clay: 10, ember: 11, stone: 3, wood: 1 });
+  for (const squad of ['rangers', 'ember']) {
+    const troopers = squadRecipes(squad).filter((r) => r.kind === 'trooper');
+    assert.deepEqual(sumOf(troopers), STARTER_BAGS[squad], `${squad}: the starter bag is its five troopers`);
+    assert.deepEqual(sumOf([{ mix: Object.fromEntries(STARTER_FIRST[squad].map((id, i, a) => [id, a.filter((x) => x === id).length])) }]), troopers[0].mix, 'the first draws are its first trooper');
+  }
   assert.deepEqual(recipeById('ranger-hero').mix, { clay: 5, starmetal: 3, prism: 1 });
   assert.ok(recipeById('ember-hero').later, 'the Ember Clan hero comes later');
 });
