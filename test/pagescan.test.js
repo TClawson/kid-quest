@@ -301,6 +301,54 @@ test('the tracker stays quick on a dim, noisy picture', (t) => {
   t.diagnostic(`tracker: ${best.toFixed(1)} ms a look on a dim, noisy 960 x 540 grey frame`);
 });
 
+// ---------- a printer short of ink ----------
+
+// A page printed with thin light streaks across it (a dry nozzle in the printer's head), seen
+// close enough for a streak to show: one through the bottom squares' middles, as on a real
+// print; three through every square and the number strip; one wide and white. A streak cuts a
+// square's dark middle in two, so it no longer reads dark, light, dark across.
+const STREAKS = [
+  ['one through the bottom squares', { at: 257.7, pitch: 35.9, w: 0.5, gap: 0.9 }],
+  ['three through every square and the strip', { at: 21.28, pitch: 5.9125, w: 0.35, gap: 0.85 }],
+  ['one wide and white', { at: 257.65, pitch: 44.7, w: 0.6, gap: 1 }],
+];
+const STREAK_LOOKS = [
+  ['close, upright', { size: [960, 1280], fill: 0.88, tilt: 4, rot: 1.5 }],
+  ['close, turned a quarter', { size: [1280, 960], fill: 0.88, tilt: 5, rot: 88 }],
+  ['turned a lot', { size: [960, 720], fill: 0.8, tilt: 7, rot: 32 }],
+  ['a big photo', { size: [1440, 1920], fill: 0.85, tilt: 6, rot: 2 }],
+];
+const streaked = lazy(() => STREAKS.map(([what, streaks]) => [what, printPage(CRITTER, { ...PLAN, streaks })]));
+
+test('thin light streaks from a printer short of ink do not hide the squares', (t) => {
+  let worstAt = 0; let worstLine = 0; let n = 0;
+  for (const [k, [what, page]] of streaked().entries()) {
+    for (const [j, [how, o]] of STREAK_LOOKS.entries()) {
+      const f = shoot(page, { seed: 300 + 10 * k + j, ...o }); const kk = Math.max(1, Math.round(f.width / 960)); const g = toGrey(f.data, f.width, f.height, kk); const label = `${what}, ${how}`;
+      const r = track(g.data, g.w, g.h, track(g.data, g.w, g.h, null));
+      assert.equal(r.found, 5, `${label}: ${r.found} squares, hint ${r.hint}`); assert.equal(r.hint, 'ready', label); assert.equal(r.n, 7, label);
+      const truth = MARKERS.map((m) => f.at(m.x, m.y).map((v) => (v - (kk - 1) / 2) / kk));
+      for (const m of r.markers) {
+        const off = Math.min(...truth.map((p) => Math.hypot(p[0] - m.x, p[1] - m.y))); worstAt = Math.max(worstAt, off);
+        assert.ok(off < 1, `${label}: a square ${off.toFixed(2)} px from where it is`);
+      }
+      const scan = scanPage([f], [CRITTER, PATCHES]);
+      assert.ok(scan.ok, `${label}: ${scan.reason}`); assert.equal(scan.n, 7, label); assert.equal(scan.markers, 5, label); assert.deepEqual(codes(scan), [], label);
+      const off = worstOff(scan.frames[0], f); worstLine = Math.max(worstLine, off);
+      assert.ok(off < ONE_PERCENT, `${label}: lines are ${off.toFixed(2)} mm off`);
+      n += 1;
+    }
+  }
+  t.diagnostic(`${n} looks at streaked prints: five squares each, within ${worstAt.toFixed(2)} px; scans lined up within ${worstLine.toFixed(2)} mm`);
+});
+
+test('the tracker stays quick when streaks hide every square', (t) => {
+  const f = shoot(streaked()[1][1], { seed: 311, ...STREAK_LOOKS[1][1] }); const g = toGrey(f.data, f.width, f.height, 1); let best = Infinity; let r = null;
+  for (let i = 0; i < 6; i += 1) { const t0 = performance.now(); r = track(g.data, g.w, g.h, null); best = Math.min(best, performance.now() - t0); }
+  assert.equal(r.found, 5); assert.ok(best < 120, `${best.toFixed(1)} ms a look`);
+  t.diagnostic(`tracker: ${best.toFixed(1)} ms a look on a streaked 1280 x 960 grey frame`);
+});
+
 // ---------- pictures out of focus ----------
 
 test('squares out of focus, or smeared by a moving hand, are still found where they are', (t) => {

@@ -51,7 +51,9 @@ const LIGHT = [0.75, 0.75, 0.7]; const DARK = [0.04, 0.04, 0.06];
  * Prints a template and colors it. plan: { seed, over (how far color strays over the lines,
  * 0 for none), colors: { partId: '#hex' | { c, cover, kind } }, patches: { patchId: same },
  * back (a color for the whole background),
- * name, snack (draw in the boxes), flip: [strip cells to spoil] }. Returns the page as
+ * name, snack (draw in the boxes), flip: [strip cells to spoil], streaks: { at, pitch, w, gap }
+ * (a printer short of ink in one nozzle: light lines across the sheet, w mm thick, every pitch
+ * mm from at mm down, each missing gap of the ink, 0..1) }. Returns the page as
  * pictures at three sizes plus what was truly painted: truth[partId] is the part's average
  * color with paper as 255.
  */
@@ -68,6 +70,15 @@ export function printPage(t, plan = {}) {
     const x0 = Math.round((STRIP.x + c * STRIP.cell) * PS); const y0 = Math.round(STRIP.y * PS); const m = Math.round(STRIP.cell * PS);
     const to = ink[(y0 + (m >> 1)) * w + x0 + (m >> 1)] > 0.5 ? 0 : 1;
     for (let y = y0; y < y0 + m; y += 1) for (let x = x0; x < x0 + m; x += 1) ink[y * w + x] = to;
+  }
+  if (plan.streaks) {   // each pixel row loses ink for the share of it a streak covers
+    const { at = 0, pitch = 1e9, w: sw = 0.4, gap = 0.7 } = plan.streaks;
+    for (let y = 0; y < h; y += 1) {
+      const y0 = y / PS; const y1 = (y + 1) / PS; let cov = 0;
+      for (let k = Math.floor((y0 - at - sw) / pitch); at + k * pitch <= y1; k += 1) { const a = at + k * pitch; cov += Math.max(0, Math.min(y1, a + sw) - Math.max(y0, a)); }
+      const keep = 1 - gap * Math.min(1, cov * PS);
+      if (keep < 1) for (let x = 0, i = y * w; x < w; x += 1, i += 1) { ink[i] *= keep; words[i] *= keep; }
+    }
   }
   const rgb = new Float32Array(n * 3).fill(WHITE); const seed = plan.seed || 1; const over = plan.over ?? 1;
   // one coat of color over the pixels `reach` allows; colors multiply, as real markers and crayons do
