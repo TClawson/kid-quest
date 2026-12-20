@@ -73,7 +73,8 @@ const buddyAt = (page) => page.evaluate(() => { const b = document.querySelector
 const TABLET = { width: 1280, height: 800 };
 const PHONE = { width: 412, height: 915 };
 
-for (const [theme, viewport, spot, label] of [['bg-meadow', TABLET, 'book', 'tablet'], ['bg-west', PHONE, 'shelf', 'phone']]) {
+// (the Maker's Book is the one spot left that still says it opens soon)
+for (const [theme, viewport, spot, label] of [['bg-meadow', TABLET, 'book', 'tablet'], ['bg-west', PHONE, 'book', 'phone']]) {
   const L = villageLayout(theme);
   const { ctx, page } = await open(viewport, theme);
   // the Craft House stands in the village, open from the first day

@@ -2,9 +2,8 @@
 // (musichouse.js). The kid's badges for finished guides hang on its badge wall (craftart.js). It stands in every village from the first day. The kid taps to walk the
 // buddy round it; walking up to a spot uses it. The guide shelf (craftguides.js), the page rack
 // (craftrack.js), the come-alive camera (craftlens.js), the back door to the nature preserve
-// (craftpreserve.js) and the workbench (craftbench.js) open their own screens; every other spot
-// still says it opens soon. Their own screens come later (the Maker's Book and the shelf of things
-// made).
+// (craftpreserve.js), the workbench (craftbench.js) and the shelf of things made (the workbench's
+// Made tab) open their own screens. The Maker's Book still says it opens soon.
 // The door in the front wall leads back out to the village, in front of the Craft House.
 
 import { CROOM, paintCraftRoom, paintBadges } from './craftart.js';
