@@ -287,33 +287,12 @@ function softRows(g, w, h, T, found, near) {
   }
 }
 
-/**
- * The square markers in a grey picture: [{ x, y, mx, my, hits }], best first. (x, y) is a
- * marker's centre, mx and my the width of one of its seven squares measured along a row and
- * along a column. Works on anything from about 2 pixels a square up, and on a picture blurred
- * by about as much as one of those squares is wide (such a marker also carries soft: true,
- * and its squares measure a little wide). A marker is always confirmed along a row and a column,
- * and then all over (marked()), so a patterned cloth or floor does not pass for one.
- * A noisy picture (dim live video) is smoothed first, as much as its noise asks for. What comes
- * back is always inside the picture, square-ish, and of a size with the others.
- */
-export function findMarkers(g, w, h) {
-  if (STEPS.length < Math.max(w, h) + 8) { STEPS = new Int16Array(Math.max(w, h) + 8); ROWS = new Int16Array(STEPS.length); LINE = new Int16Array(STEPS.length); }
-  // how big a brightness step counts as an edge: a share of the picture's own contrast
-  const hist = HIST_G.fill(0); const rough = HIST_N.fill(0); let count = 0;
-  for (let y = 2; y < h; y += 7) for (let x = 2, i = y * w + 2; x < w - 1; x += 7, i += 7) { hist[g[i]] += 1; rough[Math.abs(g[i - 1] - 2 * g[i] + g[i + 1])] += 1; count += 1; }
-  let lo = 0; let hi = 255;
-  for (let s = 0; lo < 255 && s + hist[lo] < count * 0.05; lo += 1) s += hist[lo];
-  for (let s = 0; hi > 0 && s + hist[hi] < count * 0.05; hi -= 1) s += hist[hi];
-  const T = clamp((hi - lo) * 0.12, 7, 28);
-  // the sensor's noise, from how far a pixel stands off the mean of its two neighbours (the
-  // middle such distance; a pixel on a line or an edge does not move it). Noise that could
-  // pass for an edge is smoothed away first, more of it with a wider smoothing.
-  let med = 0; for (let s = rough[0]; med < 510 && s < count * 0.5; s += rough[med]) med += 1;
-  const noise = (med + 0.5) / 1.65; const wide = noise * NOISY * 0.375 > T;
-  if (noise * NOISY > T) g = smooth(g, w, h, wide);
-  const found = []; const e = new Float64Array(6);
-  const near = (x, y) => { for (const k of found) if (Math.abs(x - k.x) < 1.8 * k.mx && Math.abs(y - k.y) < 1.8 * k.my) return k; return null; };
+// The first, quick look for markers: along every row it follows the brightness steps past T,
+// and tries each run of six that reads dark, light, dark, light, dark with a marker's spacing
+// (1:1:3:1:1), then checks the place along a column (cross) and all over (marked). Adds what
+// it confirms to `found`, and counts another sighting of one already there.
+function sharpRows(g, w, h, T, found, near) {
+  const e = new Float64Array(6);
   for (let y = 1; y < h - 1; y += 1) {
     const o = y * w; let alt = 0; let last = 0; let rs = 0; let rp = 0; let rv = 0;
     for (let x = 1; x < w; x += 1) {
@@ -341,13 +320,56 @@ export function findMarkers(g, w, h) {
       rs = s; rp = x; rv = d * s;
     }
   }
+}
+
+/**
+ * The square markers in a grey picture: [{ x, y, mx, my, hits }], best first. (x, y) is a
+ * marker's centre, mx and my the width of one of its seven squares measured along a row and
+ * along a column. Works on anything from about 2 pixels a square up, and on a picture blurred
+ * by about as much as one of those squares is wide (such a marker also carries soft: true,
+ * and its squares measure a little wide). A marker is always confirmed along a row and a column,
+ * and then all over (marked()), so a patterned cloth or floor does not pass for one. When the
+ * page is not all found, it looks again on a copy with thin light streaks closed, as a printer
+ * short of ink leaves through the squares; a marker only seen there carries streak: true.
+ * A noisy picture (dim live video) is smoothed first, as much as its noise asks for. What comes
+ * back is always inside the picture, square-ish, and of a size with the others.
+ */
+export function findMarkers(g, w, h) {
+  if (STEPS.length < Math.max(w, h) + 8) { STEPS = new Int16Array(Math.max(w, h) + 8); ROWS = new Int16Array(STEPS.length); LINE = new Int16Array(STEPS.length); }
+  // how big a brightness step counts as an edge: a share of the picture's own contrast
+  const hist = HIST_G.fill(0); const rough = HIST_N.fill(0); let count = 0;
+  for (let y = 2; y < h; y += 7) for (let x = 2, i = y * w + 2; x < w - 1; x += 7, i += 7) { hist[g[i]] += 1; rough[Math.abs(g[i - 1] - 2 * g[i] + g[i + 1])] += 1; count += 1; }
+  let lo = 0; let hi = 255;
+  for (let s = 0; lo < 255 && s + hist[lo] < count * 0.05; lo += 1) s += hist[lo];
+  for (let s = 0; hi > 0 && s + hist[hi] < count * 0.05; hi -= 1) s += hist[hi];
+  const T = clamp((hi - lo) * 0.12, 7, 28);
+  // the sensor's noise, from how far a pixel stands off the mean of its two neighbours (the
+  // middle such distance; a pixel on a line or an edge does not move it). Noise that could
+  // pass for an edge is smoothed away first, more of it with a wider smoothing.
+  let med = 0; for (let s = rough[0]; med < 510 && s < count * 0.5; s += rough[med]) med += 1;
+  const noise = (med + 0.5) / 1.65; const wide = noise * NOISY * 0.375 > T;
+  if (noise * NOISY > T) g = smooth(g, w, h, wide);
+  const found = [];
+  const near = (x, y) => { for (const k of found) if (Math.abs(x - k.x) < 1.8 * k.mx && Math.abs(y - k.y) < 1.8 * k.my) return k; return null; };
+  sharpRows(g, w, h, T, found, near);
   // a sharp picture shows all five this way; when it does not, look again the way that reads blurred ones
-  let sure = 0; for (const k of found) if (k.hits >= 2) { found[sure] = k; sure += 1; }
-  found.length = sure;   // a place seen only once the first way gets its second chance in softRows
-  if (sure < NEED) softRows(g, w, h, T, found, near);
+  const sure = () => { let n = 0; for (const k of found) if (k.hits >= 2) { found[n] = k; n += 1; } found.length = n; return n; };
+  if (sure() < NEED) softRows(g, w, h, T, found, near);   // a place seen only once the first way gets its second chance there
+  // still short: look once more on a copy with thin light streaks closed (a printer that skipped a line of ink)
+  let o = null;
+  if (sure() < NEED) {
+    const m = middleSize(found) || (0.8 * Math.min(w, h)) / (SHEET.w / MOD);   // none seen: a page across most of the picture's short side
+    if (!(m < STREAK_MIN)) {
+      o = closeStreaks(g, w, h, streakSpan(m)); const had = new Set(found);
+      sharpRows(o, w, h, T, found, near);
+      for (const k of found) if (!had.has(k)) k.streak = true;
+    }
+  }
   const out = found.filter((k) => k.hits >= 2).sort((a, b) => b.hits - a.hits).slice(0, 8);
   for (const k of out) {
-    const { x, y, mx, my } = k; refine(g, w, h, k);
+    // once there is a copy without streaks, a sharp marker is placed on it: one found the first way
+    // may have had a streak through it that pulled its middle off
+    const { x, y, mx, my } = k; refine(o && (k.streak || !k.soft) ? o : g, w, h, k);
     // a fit that ran off (two nearly parallel lines crossed) is not kept
     if (!(Math.abs(k.x - x) < 2 * mx && Math.abs(k.y - y) < 2 * my && k.mx > 0.5 * mx && k.mx < 2 * mx && k.my > 0.5 * my && k.my < 2 * my)) { k.x = x; k.y = y; k.mx = mx; k.my = my; }
   }
@@ -375,6 +397,68 @@ function smooth(g, w, h, wide) {
     for (let i = 0; i < w; i += 1) { out[i] = g[i]; out[n - 1 - i] = g[n - 1 - i]; }
   }
   return out.length === n ? out : out.subarray(0, n);
+}
+
+// A printer whose head is short of ink in one place leaves thin light streaks across the
+// sheet. One through a marker cuts its dark middle (or its dark ring) in two, so the marker no
+// longer reads 1:1:3:1:1 across the streak, and its middle is no longer dark all through. On a
+// copy where each pixel is the lightest of the darkest within a span (a grey "opening": the
+// darkest over the span, then the lightest over it) light lines narrower than the span are
+// gone, while the light ring, a whole square wide, and every dark shape keep their size and
+// place. The span is a little under half a marker's square (a streak is often a fifth of one,
+// and the camera's blur widens it), odd, and never under 3 pixels.
+let OPEN = new Uint8Array(0); let OPEN_T = new Uint8Array(0);   // scratch: the copy, and one pass of it
+const STREAK_MIN = 3;   // markers this small (pixels a square) are too fine for the copy: their light ring would go too
+const streakSpan = (m) => Math.max(3, 2 * Math.floor(0.225 * m) + 1);
+
+// The middle size (pixels a square, the narrower way) of the markers seen on two rows or more, or 0 for none.
+function middleSize(det) {
+  const sizes = []; for (const k of det) if (k.hits >= 2) sizes.push(Math.min(k.mx, k.my));
+  sizes.sort((a, b) => a - b);
+  return sizes.length ? sizes[(sizes.length - 1) >> 1] : 0;
+}
+
+// The darkest (Min) or lightest (Max) of each pixel and its two neighbours along a row (Row) or
+// down a column (Col), from src into dst. At the picture's edge the pixel stands in for the
+// missing neighbour. Kept to four plain loops without branches (d >> 31 is -1 when d < 0, so
+// b + (d & (d >> 31)) is the smaller of a and b for d = a - b): a paper's grain makes which
+// neighbour is darker a coin toss, and a branch on it makes them several times slower.
+function rowMin(src, dst, w, h) {
+  for (let y = 0; y < h; y += 1) {
+    const o = y * w; let a = src[o]; let b = a;
+    for (let x = 0; x < w - 1; x += 1) { const c = src[o + x + 1]; let d = a - b; const m = b + (d & (d >> 31)); d = m - c; dst[o + x] = c + (d & (d >> 31)); a = b; b = c; }
+    const d = a - b; dst[o + w - 1] = b + (d & (d >> 31));
+  }
+}
+function rowMax(src, dst, w, h) {
+  for (let y = 0; y < h; y += 1) {
+    const o = y * w; let a = src[o]; let b = a;
+    for (let x = 0; x < w - 1; x += 1) { const c = src[o + x + 1]; let d = a - b; const m = a - (d & (d >> 31)); d = m - c; dst[o + x] = m - (d & (d >> 31)); a = b; b = c; }
+    const d = a - b; dst[o + w - 1] = a - (d & (d >> 31));
+  }
+}
+function colMin(src, dst, w, h) {
+  const n = w * h;
+  for (let i = 0; i < w; i += 1) { const d = src[i] - src[i + w]; dst[i] = src[i + w] + (d & (d >> 31)); }
+  for (let i = w; i < n - w; i += 1) { const c = src[i + w]; let d = src[i - w] - src[i]; const m = src[i] + (d & (d >> 31)); d = m - c; dst[i] = c + (d & (d >> 31)); }
+  for (let i = n - w; i < n; i += 1) { const d = src[i] - src[i - w]; dst[i] = src[i - w] + (d & (d >> 31)); }
+}
+function colMax(src, dst, w, h) {
+  const n = w * h;
+  for (let i = 0; i < w; i += 1) { const d = src[i] - src[i + w]; dst[i] = src[i] - (d & (d >> 31)); }
+  for (let i = w; i < n - w; i += 1) { const c = src[i + w]; let d = src[i - w] - src[i]; const m = src[i - w] - (d & (d >> 31)); d = m - c; dst[i] = m - (d & (d >> 31)); }
+  for (let i = n - w; i < n; i += 1) { const d = src[i] - src[i - w]; dst[i] = src[i] - (d & (d >> 31)); }
+}
+
+// The copy of the picture with light lines narrower than k pixels closed (see above).
+function closeStreaks(g, w, h, k) {
+  const n = w * h; if (OPEN.length < n) { OPEN = new Uint8Array(n); OPEN_T = new Uint8Array(n); }
+  const o = OPEN.length === n ? OPEN : OPEN.subarray(0, n); const t = OPEN_T.length === n ? OPEN_T : OPEN_T.subarray(0, n); const r = k >> 1;
+  // a span of 2r + 1 is r spans of 3 one after another
+  rowMin(g, t, w, h); colMin(t, o, w, h);
+  for (let i = 1; i < r; i += 1) { rowMin(o, t, w, h); colMin(t, o, w, h); }
+  for (let i = 0; i < r; i += 1) { rowMax(o, t, w, h); colMax(t, o, w, h); }
+  return o;
 }
 
 // A page's five markers are printed the same size, and a camera that sees the whole page sees
