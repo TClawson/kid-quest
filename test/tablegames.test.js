@@ -71,7 +71,7 @@ test('perks come from the special materials, never the squad\'s own', () => {
   assert.deepEqual(names('ranger-heavy'), ['Tough']);
   assert.deepEqual(names('ranger-engineer'), ['Tough'], 'Wood gives no perk');
   assert.deepEqual(names('ranger-hero'), ['Veteran']);
-  assert.deepEqual(names('ember-hero'), ['Veteran'], 'the hero still to come counts its Prism');
+  assert.deepEqual(names('ember-hero'), ['Veteran'], 'the Ash King counts its Prism');
   // both squads come out even: the same perks, figure for figure
   const tally = (sq) => JOBS.map((j) => names(SQUAD_JOBS[sq][j]).join('+')).join('|');
   assert.equal(tally('rangers'), tally('ember'));

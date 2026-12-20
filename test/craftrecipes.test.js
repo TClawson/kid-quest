@@ -35,7 +35,9 @@ test('two squads here now, each with five troopers of five materials and a hero'
     assert.deepEqual(sumOf([{ mix: Object.fromEntries(STARTER_FIRST[squad].map((id, i, a) => [id, a.filter((x) => x === id).length])) }]), troopers[0].mix, 'the first draws are its first trooper');
   }
   assert.deepEqual(recipeById('ranger-hero').mix, { clay: 5, starmetal: 3, prism: 1 });
-  assert.ok(recipeById('ember-hero').later, 'the Ember Clan hero comes later');
+  assert.deepEqual(recipeById('ember-hero').mix, { clay: 5, ember: 3, prism: 1 }, 'the Ash King costs as much as the other hero');
+  assert.ok(!recipeById('ember-hero').later, 'the Ash King can be found now');
+  assert.deepEqual(recipeById('ember-hero').poses.map(([id]) => id), ['stride']);
 });
 
 test('every open mix is its own, uses materials here now, at most four kinds', () => {
@@ -48,7 +50,7 @@ test('every open mix is its own, uses materials here now, at most four kinds', (
     for (const id of Object.keys(r.mix)) assert.ok(matById(id) && !matById(id).later, `${r.id}: ${id}`);
     assert.equal(matchMix({ ...r.mix }, openRecipes()), r);
   }
-  assert.equal(openRecipes().length, 11);
+  assert.equal(openRecipes().length, 12);
 });
 
 test('the book never says an amount, and each riddle gets clearer', () => {
@@ -198,9 +200,9 @@ test('making it: the ask spends the jars, Not now gives them back, Printed puts 
 
 test('every pose has its print file, and the Stone Shaper\'s wall too', () => {
   const names = openRecipes().flatMap((r) => r.poses.map(([p]) => printFile(r, p)));
-  assert.equal(names.length, 31);
-  assert.equal(new Set(names).size, 31);
-  assert.ok(names.includes('ranger-rifleman-fire.zip') && names.includes('ranger-hero-ride.zip') && names.includes('ember-shaper-march.zip'));
+  assert.equal(names.length, 32);
+  assert.equal(new Set(names).size, 32);
+  assert.ok(names.includes('ranger-rifleman-fire.zip') && names.includes('ranger-hero-ride.zip') && names.includes('ember-shaper-march.zip') && names.includes('ember-hero-stride.zip'));
   assert.deepEqual(extraPrints(recipeById('ember-shaper')), [['ember-shaper-wall.zip', 'His wall (three pieces)']]);
   assert.deepEqual(extraPrints(recipeById('ember-warrior')), []);
 });
@@ -223,8 +225,8 @@ test('a sibling\'s find shows that something was found and one material in it, n
     { id: 's', name: 'Sam', found: { 'ember-flamecaller': { d: '2026-12-21' }, 'ember-hero': { d: '2026-12-21' } } },
   ];
   const news = siblingNews(sibs, DAY);
-  assert.deepEqual(news.map((n) => [n.name, n.r, n.m]), [['Sam', 'ember-flamecaller', 'clay'], ['Ben', 'ranger-rifleman', 'starmetal']],
-    'the last week, newest first; old finds, unknown and later recipes left out');
+  assert.deepEqual(news.map((n) => [n.name, n.r, n.m]), [['Sam', 'ember-flamecaller', 'clay'], ['Sam', 'ember-hero', 'prism'], ['Ben', 'ranger-rifleman', 'starmetal']],
+    'the last week, newest first; old finds and unknown recipes left out');
   for (const n of news) assert.ok(!('mix' in n), 'no mix in the news');
   assert.equal(siblingNews(sibs, DAY, 7, 1).length, 1, 'at most max');
 });

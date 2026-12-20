@@ -133,9 +133,9 @@ try {
     await page.waitForSelector('#modal:not([hidden]) .bn-poses');
     assert.equal(await page.locator('#modal h2').innerText(), 'Ranger Rifleman');
     await page.click('#modal [data-action="modal-close"]');
-    // the Ember Clan: all shadows; still to come: three squads and the kits
+    // the Ember Clan: all shadows and the Ash King asleep; still to come: three squads and the kits
     await tap(page, '.bn-stab[data-squad="ember"]');
-    assert.deepEqual(await page.$$eval('.bn-grid .bn-card', (els) => els.map((e) => [...e.classList].filter((c) => c !== 'bn-card').join(' '))), ['shadow', 'shadow', 'shadow', 'shadow', 'shadow', 'later']);
+    assert.deepEqual(await page.$$eval('.bn-grid .bn-card', (els) => els.map((e) => [...e.classList].filter((c) => c !== 'bn-card').join(' '))), ['shadow', 'shadow', 'shadow', 'shadow', 'shadow', 'asleep']);
     await drawn(page, '.bn-grid');
     await page.screenshot({ path: `${out}/book-ember-tablet.png` });
     await tap(page, '.bn-stab[data-squad="more"]');
@@ -285,7 +285,7 @@ try {
     await page.screenshot({ path: `${out}/starter-bench-phone.png`, fullPage: true });
     await tap(page, '.bn-tab[data-tab="book"]');
     assert.equal(await page.locator('.bn-stab.on').getAttribute('data-squad'), 'ember', 'the book opens on the starter squad');
-    assert.deepEqual(await page.$$eval('.bn-grid .bn-card', (els) => els.map((e) => [...e.classList].filter((c) => c !== 'bn-card').join(' '))), ['tutorial', 'shadow', 'shadow', 'shadow', 'shadow', 'later']);
+    assert.deepEqual(await page.$$eval('.bn-grid .bn-card', (els) => els.map((e) => [...e.classList].filter((c) => c !== 'bn-card').join(' '))), ['tutorial', 'shadow', 'shadow', 'shadow', 'shadow', 'asleep']);
     await drawn(page, '.bn-grid');
     await page.screenshot({ path: `${out}/starter-book-phone.png`, fullPage: true });
     assert.deepEqual(errors, []);
