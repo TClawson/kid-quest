@@ -20,7 +20,7 @@
 // What a kid has found is synced on the kid (kid.craft.found[<id>] = { d: the day }), and so are the
 // tries toward each thing (kid.craft.tries[<id>] = how many near misses pointed at it).
 
-import { matById, jar } from './craftmats.js';
+import { matById, jar, useMaterial, addMaterial } from './craftmats.js';
 
 /** The most kinds of material on the bench at once. */
 export const MAX_KINDS = 4;
@@ -140,6 +140,7 @@ export const RECIPES = [
   },
   {
     id: 'ember-shaper', squad: 'ember', kind: 'trooper', name: 'Stone Shaper', mix: { clay: 1, ember: 2, stone: 2 },
+    extras: [['ember-shaper-wall', 'His wall (three pieces)']],
     poses: [['raise', 'Raise a wall'], ['strike', 'Strike'], ['march', 'March']],
     riddles: [
       'One who raises walls out of the ground: glowing, heavy, and a little soft.',
@@ -224,9 +225,9 @@ export function riddleFor(kid, recipe) {
   return recipe.riddles[Math.min(level, recipe.riddles.length - 1)];
 }
 
-/** How many of a squad's troopers a kid has made (kid.craft.made: { <key>: { r: recipe id, ... } }). */
+/** How many of a squad's troopers a kid has had printed (kid.craft.made, see "Making it for real"). */
 export function troopersMade(kid, squad) {
-  return Object.values(kid?.craft?.made || {}).filter((m) => recipeById(m?.r)?.squad === squad && recipeById(m.r).kind === 'trooper').length;
+  return madeList(kid).filter((m) => m.s === 'printed' && m.recipe.squad === squad && m.recipe.kind === 'trooper').length;
 }
 
 /** Whether a squad's hero has woken for a kid: HERO_AFTER of its troopers made. */
@@ -329,3 +330,96 @@ export function tryMix(kid, mix, day) {
 
 /** The total of a mix (for the bench's count). */
 export const mixTotal = (mix) => total(cleanMix(mix));
+
+// ---------- making it for real ----------
+//
+// A kid picks a pose of a thing they have found and asks a grown-up to print it: the jars give up
+// the recipe's materials at once, and kid.craft.made[<key>] = { r: recipe, p: pose, d: day asked,
+// s: 'ask' } waits on the bench. In Parents › Today the grown-up says Yes (s: 'yes', then Download
+// gets the print files) or Not now (the materials go back in the jars and the ask goes), and taps
+// Printed once it is off the printer (s: 'printed', pd: that day): it moves to the kid's shelf of
+// things made, and counts toward waking its squad's hero. Each entry is three levels deep, so it
+// syncs as its own field (store.js DEEP) and a delete reaches every device.
+
+/** Where the print files are: a public GitHub release (Taylor, 2026-12-20), a zip per recipe and pose. */
+export const PRINT_TAG = 'workshop-figures-1';
+export const PRINT_BASE = `https://github.com/TClawson/kid-quest/releases/download/${PRINT_TAG}/`;
+/** The download for a recipe's pose. */
+export const printUrl = (recipe, pose) => `${PRINT_BASE}${recipe.id}-${pose}.zip`;
+/** A recipe's other downloads: [[url, words]] (the Stone Shaper's wall). */
+export const extraPrints = (recipe) => (recipe.extras || []).map(([file, words]) => [`${PRINT_BASE}${file}.zip`, words]);
+
+/** A pose of a recipe by id: [id, name], or null. */
+export const poseOf = (recipe, pose) => recipe?.poses?.find((p) => p[0] === pose) || null;
+
+/** Everything a kid has asked for or made, oldest first: [{ key, recipe, p, d, s, pd }]. */
+export function madeList(kid) {
+  return Object.entries(kid?.craft?.made || {})
+    .map(([key, m]) => ({ key, ...m, recipe: recipeById(m?.r) }))
+    .filter((m) => m.recipe && ['ask', 'yes', 'printed'].includes(m.s))
+    .sort((a, b) => String(a.d).localeCompare(String(b.d)) || a.key.localeCompare(b.key));
+}
+/** What waits for a grown-up (asked, or said yes to and not printed yet). */
+export const waitingList = (kid) => madeList(kid).filter((m) => m.s !== 'printed');
+/** What is on the kid's shelf. */
+export const printedList = (kid) => madeList(kid).filter((m) => m.s === 'printed');
+
+/** Why a kid can't ask for a print of a recipe's pose yet ('' when they can). */
+export function cantMake(kid, recipe, pose) {
+  if (!recipe || recipe.later || !hasFound(kid, recipe.id)) return 'not found';
+  if (!poseOf(recipe, pose)) return 'no pose';
+  if (!canAfford(kid, recipe.mix)) return 'materials';
+  return '';
+}
+
+/** The materials still missing for a recipe: { id: how many more }. */
+export function missingFor(kid, recipe) {
+  const out = {};
+  for (const [id, n] of Object.entries(recipe?.mix || {})) if (jar(kid, id) < n) out[id] = n - jar(kid, id);
+  return out;
+}
+
+/** A kid asks for a print: the jars give up the recipe, the ask waits. Returns the entry, or null. */
+export function askToMake(kid, recipe, pose, day, key) {
+  if (cantMake(kid, recipe, pose) || !key || kid.craft?.made?.[key]) return null;
+  for (const [id, n] of Object.entries(recipe.mix)) useMaterial(kid, id, n);
+  kid.craft.made ||= {};
+  kid.craft.made[key] = { r: recipe.id, p: pose, d: day, s: 'ask' };
+  return kid.craft.made[key];
+}
+
+/** The grown-up's Yes: the ask is ready to print. */
+export function sayYes(kid, key) {
+  const m = kid?.craft?.made?.[key];
+  if (!m || m.s !== 'ask') return false;
+  m.s = 'yes';
+  return true;
+}
+
+/** The grown-up's Not now: every material goes back in the jars and the ask goes. */
+export function sayNotNow(kid, key) {
+  const m = kid?.craft?.made?.[key];
+  const recipe = recipeById(m?.r);
+  if (!m || !recipe || m.s === 'printed') return false;
+  for (const [id, n] of Object.entries(recipe.mix)) addMaterial(kid, id, n);
+  delete kid.craft.made[key];
+  return true;
+}
+
+/** Off the printer: it moves to the kid's shelf. */
+export function markPrinted(kid, key, day) {
+  const m = kid?.craft?.made?.[key];
+  if (!m || m.s === 'printed' || !recipeById(m.r)) return false;
+  m.s = 'printed';
+  m.pd = day;
+  return true;
+}
+
+/** A squad's page on the shelf: which of its troopers are made, and its hero. */
+export function squadShelf(kid, squad) {
+  const printed = printedList(kid);
+  const troopers = squadRecipes(squad).filter((r) => r.kind === 'trooper' && !r.later);
+  const have = troopers.filter((r) => printed.some((m) => m.r === r.id));
+  const hero = squadRecipes(squad).find((r) => r.kind === 'hero');
+  return { troopers: troopers.length, made: have.length, hero: Boolean(hero && printed.some((m) => m.r === hero.id)) };
+}

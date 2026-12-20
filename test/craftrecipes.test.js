@@ -7,9 +7,10 @@ import { readFileSync } from 'node:fs';
 import {
   RECIPES, SQUADS, MAX_KINDS, RIDDLE_STEPS, HERO_AFTER, NEAR, recipeById, openRecipes, squadRecipes, cleanMix,
   matchMix, mixDistance, canAfford, hasFound, foundOn, markFound, riddleFor, triesToward, troopersMade, heroAwake,
-  findable, sparks, hintFor, tryMix, mixTotal,
+  findable, sparks, hintFor, tryMix, mixTotal, askToMake, sayYes, sayNotNow, markPrinted, madeList, waitingList,
+  printedList, cantMake, missingFor, squadShelf, printUrl, extraPrints, PRINT_BASE,
 } from '../js/craftrecipes.js';
-import { MATERIALS, matById, addMaterial } from '../js/craftmats.js';
+import { MATERIALS, matById, addMaterial, jar } from '../js/craftmats.js';
 import { splitState, migrate, planWrites, diffDocs, Increase } from '../js/store.js';
 
 const DAY = '2026-12-21';
@@ -116,10 +117,11 @@ test('a hero wakes after three of its troopers are made, then it can be found', 
   assert.ok(!findable(kid).includes(hero));
   assert.equal(tryMix(kid, hero.mix, DAY).found, undefined, 'asleep: the mix makes nothing');
   assert.ok(!sparks(kid, { prism: 1, starmetal: 1 }).length, 'and a Prism does not spark for it');
-  kid.craft.made = { a: { r: 'ranger-rifleman' }, b: { r: 'ranger-rifleman' }, c: { r: 'ember-warrior' } };
+  kid.craft.made = { a: { r: 'ranger-rifleman', p: 'fire', d: DAY, s: 'printed' }, b: { r: 'ranger-rifleman', p: 'leap', d: DAY, s: 'printed' }, c: { r: 'ember-warrior', p: 'brace', d: DAY, s: 'printed' }, e: { r: 'ranger-veteran', p: 'hold', d: DAY, s: 'ask' } };
   assert.equal(troopersMade(kid, 'rangers'), 2);
   assert.ok(!heroAwake(kid, 'rangers'));
-  kid.craft.made.d = { r: 'ranger-veteran' };
+  assert.equal(troopersMade(kid, 'rangers'), 2, 'an ask not printed yet does not count');
+  kid.craft.made.d = { r: 'ranger-veteran', p: 'hold', d: DAY, s: 'printed' };
   assert.equal(troopersMade(kid, 'rangers'), HERO_AFTER);
   assert.ok(heroAwake(kid, 'rangers'));
   assert.deepEqual(sparks(kid, { prism: 1, starmetal: 1 }), [['prism', 'starmetal']]);
@@ -154,4 +156,58 @@ test('the picture sheets have a row per recipe and a column per pose', () => {
     assert.equal(h, 80 * rows.length, `${squad} height`);
     assert.ok(png.length < 120 * 1024, `${squad} sheet stays small (${png.length} bytes)`);
   }
+});
+
+test('making it: the ask spends the jars, Not now gives them back, Printed puts it on the shelf', () => {
+  const kid = fresh();
+  const rif = recipeById('ranger-rifleman');
+  addMaterial(kid, 'clay', 4);
+  addMaterial(kid, 'starmetal', 1);
+  assert.equal(cantMake(kid, rif, 'fire'), 'not found');
+  markFound(kid, rif.id, DAY);
+  assert.equal(cantMake(kid, rif, 'fire'), 'materials');
+  assert.deepEqual(missingFor(kid, rif), { starmetal: 1 });
+  assert.equal(askToMake(kid, rif, 'fire', DAY, 'k1'), null);
+  addMaterial(kid, 'starmetal', 1);
+  assert.equal(cantMake(kid, rif, 'jump'), 'no pose');
+  assert.equal(cantMake(kid, rif, 'fire'), '');
+  assert.deepEqual(askToMake(kid, rif, 'fire', DAY, 'k1'), { r: rif.id, p: 'fire', d: DAY, s: 'ask' });
+  assert.deepEqual([jar(kid, 'clay'), jar(kid, 'starmetal')], [1, 0], 'the jars give it up at once');
+  assert.equal(askToMake(kid, rif, 'fire', DAY, 'k2'), null, 'not enough for a second');
+  assert.deepEqual(waitingList(kid).map((m) => m.key), ['k1']);
+  // Not now: everything back
+  assert.ok(sayNotNow(kid, 'k1'));
+  assert.deepEqual([jar(kid, 'clay'), jar(kid, 'starmetal')], [4, 2]);
+  assert.deepEqual(madeList(kid), []);
+  // again: Yes, then Printed
+  askToMake(kid, rif, 'leap', DAY, 'k3');
+  assert.ok(!markPrinted(kid, 'nope', DAY));
+  assert.ok(sayYes(kid, 'k3'));
+  assert.ok(!sayYes(kid, 'k3'), 'only once');
+  assert.ok(markPrinted(kid, 'k3', '2026-12-22'));
+  assert.deepEqual(kid.craft.made.k3, { r: rif.id, p: 'leap', d: DAY, s: 'printed', pd: '2026-12-22' });
+  assert.ok(!sayNotNow(kid, 'k3'), 'a print can\'t be taken back');
+  assert.deepEqual(printedList(kid).map((m) => m.key), ['k3']);
+  assert.deepEqual(waitingList(kid), []);
+  assert.deepEqual(squadShelf(kid, 'rangers'), { troopers: 5, made: 1, hero: false });
+  assert.equal(troopersMade(kid, 'rangers'), 1);
+});
+
+test('every pose has its download, and the Stone Shaper\'s wall too', () => {
+  assert.equal(PRINT_BASE, 'https://github.com/TClawson/kid-quest/releases/download/workshop-figures-1/');
+  const names = openRecipes().flatMap((r) => r.poses.map(([p]) => printUrl(r, p).slice(PRINT_BASE.length)));
+  assert.equal(names.length, 31);
+  assert.ok(names.includes('ranger-rifleman-fire.zip') && names.includes('ranger-hero-ride.zip') && names.includes('ember-shaper-march.zip'));
+  assert.deepEqual(extraPrints(recipeById('ember-shaper')), [[`${PRINT_BASE}ember-shaper-wall.zip`, 'His wall (three pieces)']]);
+  assert.deepEqual(extraPrints(recipeById('ember-warrior')), []);
+});
+
+test('an ask syncs as its own field, and Not now deletes it on every device', () => {
+  const mk = (kid) => splitState(migrate({ kids: [{ id: 'k1', name: 'Ava', tasks: [], buddy: { species: 'fox', outfit: {} }, ...kid }], log: {} }));
+  const asked = mk({ craft: { got: { clay: 3, starmetal: 2 }, used: { clay: 3, starmetal: 2 }, made: { m1: { r: 'ranger-rifleman', p: 'fire', d: DAY, s: 'ask' } } } });
+  const answered = mk({ craft: { got: { clay: 6, starmetal: 4 }, used: { clay: 3, starmetal: 2 }, made: {} } });
+  const fields = planWrites(diffDocs(asked, answered), asked, answered).find((w) => w.path === 'kids/k1')?.fields || [];
+  const byPath = Object.fromEntries(fields.map(([p, v]) => [p.join('.'), v]));
+  assert.ok(Object.keys(byPath).includes('craft.made.m1'), 'the ask goes on its own');
+  assert.deepEqual(byPath['craft.got.clay'], new Increase(3));
 });
