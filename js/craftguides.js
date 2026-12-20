@@ -16,12 +16,14 @@
 //
 // Adding a guide is one entry in GUIDES: { id, title, icon, blurb, need, make(kid) -> a guide
 // (guidekit.js shape), pages?(kid, guide) -> extra print pages (inner HTML, one per page),
-// badge: { cloth, pic: five rows of five, pal: { letter: color } } }.
+// badge: { cloth, pic: five rows of five, pal: { letter: color } }, did?: the last step's button
+// instead of "I did it!" (the games say "We played it!") }.
 
 import { ui, kidById, render, save, toast, today } from './ctx.js';
 import { pixelBuddyGuide, blankGridSvg, sketchGuide } from './guidekit.js';
 import { SKETCH_FOX } from './sketchfox.js';
 import { stopperKnotsGuide, squareKnotGuide, bowlineGuide } from './knots.js';
+import { starboardGuide, skirmishGuide, starboardPages, skirmishPages } from './tablegames.js';
 import { sounds, confetti } from './fx.js';
 
 // its own, so the printed pages and the parent's card can be made (and tested) without the app
@@ -81,6 +83,28 @@ export const GUIDES = [
     make: bowlineGuide,
     // the long part, a loop, and the red end inside the loop, on green felt
     badge: { cloth: '#2f6b4f', pic: ['Y....', '.YYY.', '.YR.Y', '.Y..Y', '..YY.'], pal: { Y: '#f2c56b', R: '#ff6b6b' } },
+  },
+  // the two tabletop games for the printed figures (tablegames.js): the rules one step per screen,
+  // and printed rules, cards and paper pieces for a test game. Their names are working names.
+  {
+    id: 'starboard', title: 'Starboard', icon: '♟️',
+    blurb: 'A quick battle for two squads on a chess board, with ray guns. Starboard is only a working name: think of a better one!',
+    need: 'A chess or checkers board, two squads (figures or the paper pieces) and two books',
+    make: starboardGuide,
+    pages: starboardPages,
+    did: 'We played it!',
+    // a gold star on a checkered board, on navy felt
+    badge: { cloth: '#2b4a7a', pic: ['WKWKW', 'KWYWK', 'WYYYW', 'KWYWK', 'WKWKW'], pal: { W: '#f2e2c4', K: '#8a5a33', Y: '#fcc419' } },
+  },
+  {
+    id: 'portal-skirmish', title: 'Portal Skirmish', icon: '🌀',
+    blurb: 'A tabletop battle for your squads, with a range stick and dice. Portal Skirmish is only a working name: think of a better one!',
+    need: 'Your figures or the paper ones, the range stick, some dice, and books and boxes for cover',
+    make: skirmishGuide,
+    pages: skirmishPages,
+    did: 'We played it!',
+    // a glowing portal with a Spark in it, on night-blue felt
+    badge: { cloth: '#24324f', pic: ['.PPP.', 'P.Y.P', 'PYYYP', 'P.Y.P', '.PPP.'], pal: { P: '#b197fc', Y: '#ffd43b' } },
   },
 ];
 export const guideInfo = (id) => GUIDES.find((g) => g.id === id) || null;
@@ -256,7 +280,7 @@ function shelfHtml(kid) {
         <small>${esc(g.blurb)} ${guide.steps.length - 1} steps.</small>
       </button>
       <button class="btn ghost guide-print" data-action="guide-print" data-id="${esc(g.id)}" aria-label="Print ${esc(g.title)}">🖨️ Print</button>
-      ${d ? `<span class="guide-mark${ui.guideJust === g.id ? ' pop' : ''}" title="Done on ${esc(d)}">✔ I did it!</span>` : ''}
+      ${d ? `<span class="guide-mark${ui.guideJust === g.id ? ' pop' : ''}" title="Done on ${esc(d)}">✔ ${esc(g.did || 'I did it!')}</span>` : ''}
     </div>`;
   };
   return `
@@ -278,7 +302,7 @@ function stepHtml(kid, info) {
   const s = guide.steps[at];
   const next = at < last
     ? `<button class="btn huge gd-next" data-action="guide-step" data-to="${at + 1}">${at === 0 ? 'Start' : 'Next'} →</button>`
-    : `<button class="btn huge gd-did" data-action="guide-did" data-id="${esc(info.id)}">🎉 I did it!</button>`;
+    : `<button class="btn huge gd-did" data-action="guide-did" data-id="${esc(info.id)}">🎉 ${esc(info.did || 'I did it!')}</button>`;
   return `
     <div class="screen guides guide-step${at === 0 ? ' need' : ''}" style="--kid:${esc(kid.color)}" data-step="${at}" data-last="${last}">
       <header class="gd-head">
@@ -320,7 +344,8 @@ export const guideActions = {
     if (first) save();
     sounds.day();
     confetti(80, 1600);
-    toast(first ? `You did it! ${info.title} ✔` : `You did it again! ${info.title} ✔`);
+    const cheer = info.did ? ['Good game!', 'Good game again!'] : ['You did it!', 'You did it again!'];
+    toast(`${first ? cheer[0] : cheer[1]} ${info.title} ✔`);
     ui.guideJust = id;
     toShelf();
   },

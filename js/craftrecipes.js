@@ -162,6 +162,21 @@ export const openRecipes = () => RECIPES.filter((r) => !r.later && !squadById(r.
 /** A squad's recipes, troopers first. */
 export const squadRecipes = (squad) => RECIPES.filter((r) => r.squad === squad);
 
+// ---------- the pictures: the figures' Blender renders cut down to pixels ----------
+
+/** A picture's size in art pixels (a cell of a squad's sheet). */
+export const PIC_W = 64;
+export const PIC_H = 80;
+/** A squad's sheet of pictures: a row per recipe in book order (the later ones left out), a column per pose. */
+export const sheetUrl = (squad) => `icons/workshop/${squad}.png`;
+
+/** Where a recipe's pose sits on its squad's sheet: [x, y] in art pixels, or null (no picture). */
+export function picCell(recipe, pose = 0) {
+  const row = squadRecipes(recipe.squad).filter((r) => !r.later).indexOf(recipe);
+  if (row < 0 || recipe.later || pose < 0 || pose >= (recipe.poses?.length || 0)) return null;
+  return [pose * PIC_W, row * PIC_H];
+}
+
 /** The wood-and-print kits Taylor chose (2026-12-17): in the book as things to come. */
 export const KITS_LATER = ['Crank automaton', 'Tabletop pinball', 'Rubber-band car', 'Trebuchet', 'Marble run wall'];
 
