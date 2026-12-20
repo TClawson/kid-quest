@@ -4555,14 +4555,31 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   // The service worker serves the cached app first, so after a new version is deployed the
   // first open still shows the old one. When the new worker takes over, reload once to show it,
   // unless a piano timer, the recording studio or the Note-o-Matic is on screen (then the next open picks it up).
+  // A page left open for days (the kids' tablet in the background, the buddy station) only looked
+  // for a new version when it was first loaded, so it kept the old one: it now looks again each time
+  // it comes to the front and every half hour, and a new version that arrives on a busy screen
+  // reloads once that screen is left.
   const hadController = Boolean(navigator.serviceWorker.controller);
+  const busy = () => ['timer', 'watch', 'studio', 'lab', 'compose', 'station'].includes(ui.view);
   let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading || ui.view === 'timer' || ui.view === 'watch' || ui.view === 'studio' || ui.view === 'lab' || ui.view === 'compose' || ui.view === 'station') return;
+  let waiting = false; // a new version took over while a busy screen was showing
+  const reloadIfFree = () => {
+    if (!waiting || reloading || busy()) return;
     reloading = true;
     window.location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    waiting = true;
+    reloadIfFree();
   });
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => reg.update()).catch(() => {});
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    const look = () => reg.update().catch(() => {});
+    look();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(); });
+    setInterval(look, 30 * 60 * 1000);
+  }).catch(() => {});
+  setInterval(reloadIfFree, 5000);
 }
 navigator.storage?.persist?.().catch(() => {});
 
