@@ -32,7 +32,7 @@ import { tokenPages, chartRoutines, stickers, defaultStyle, chartSignature, char
 import { chartArt } from './chartart.js';
 import { ROUTINES, FREE_SEEDS, planDraft, routineList, moveChore, nudgeChore, flexTasks, dayCheck, toggleDay, growable, growTurns, canGrow, signPlan, signedThisWeek, seedThisWeek } from './planrules.js';
 import { musicHouseHtml, mountMusicHouses, cameInMusic } from './musichouse.js';
-import { craftHouseHtml, mountCraftHouses, cameInCraft, benchSoonHtml } from './crafthouse.js';
+import { craftHouseHtml, mountCraftHouses, cameInCraft } from './crafthouse.js';
 import { makingOpen, preserveOpen, pagesPerDay, PAGES_PER_DAY_MIN, PAGES_PER_DAY_MAX } from './craftrules.js';
 import { viewGuides, guideActions, openGuides, guideOpen, guideBadges, seenCardHtml } from './craftguides.js';
 import { musicTier, daysToMusicHouse, daysForMusicHouse, studioOpen, labOpen, deskOpen, tierInfo } from './musicrules.js';
@@ -1448,8 +1448,7 @@ const craftHandlers = {
     if (id === 'rack') { openRack(); return true; }
     if (id === 'lens') { openLens(); return true; }
     if (id === 'gate') { openPreserve(); return true; }
-    // the workbench is still to come: it shows the jars the games are filling meanwhile
-    if (id === 'bench') { const kid = kidById(ui.kidId); if (!kid) return false; openModal(benchSoonHtml(kid)); return true; }
+    if (id === 'bench') { openBench(); return true; }
     return false;
   },
   onExit: () => {
@@ -3488,6 +3487,29 @@ function openPreserve() {
 }
 const mountPreserve = (root) => { craftPreserve?.mountPreserve(root); };
 
+// The Craft House's workbench (craftbench.js) brings the recipes and the figure pictures with it, so
+// it loads when a kid first walks up to it. Once it has arrived its buttons join the actions and the
+// screen is drawn.
+let craftBench = null;
+let benchLoad = null;
+const loadBench = () => (benchLoad ||= import('./craftbench.js').then((m) => {
+  craftBench = m;
+  Object.assign(actions, m.benchActions);
+  return m;
+}).catch(() => { benchLoad = null; return null; }));
+const viewBench = () => {
+  if (craftBench) return craftBench.viewBench();
+  loadBench().then((m) => { if (m && ui.view === 'bench') m.enterBench(); });
+  return '<div class="screen bench"><header class="kid-head"><button class="btn ghost round" data-action="bench-back" aria-label="Back to the Craft House">←</button><div class="kid-title"><b>🔧 Workbench</b></div></header><p class="muted">Getting the bench ready…</p></div>';
+};
+/** The bench station in the Craft House: the workbench, its recipe book and swaps. */
+function openBench() {
+  ui.view = 'bench';
+  if (craftBench) craftBench.enterBench(); else render();
+  window.scrollTo(0, 0);
+}
+const mountBench = (root) => { craftBench?.mountBench(root); };
+
 // A kid's living pictures in Parents (Kids › a kid) bring the coloring pages with them, so they
 // load when a parent opens a kid who has a page alive.
 let craftParent = null;
@@ -3512,7 +3534,7 @@ function rackAsksCard() {
   return '';
 }
 
-const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, craft: viewCraft, guides: viewGuides, rack: viewRack, lens: viewLens, preserve: viewPreserve, station: viewStation, tokens: viewTokens };
+const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, craft: viewCraft, guides: viewGuides, rack: viewRack, lens: viewLens, preserve: viewPreserve, bench: viewBench, station: viewStation, tokens: viewTokens };
 
 // Rows that scroll sideways (wardrobe tabs, buddy picker...) keep their place when the screen is redrawn.
 const SIDE_SCROLLERS = '.tabs, .pick';
@@ -3618,6 +3640,7 @@ function render() {
   mountLens($app);
   mountRack($app);
   mountPreserve($app);
+  mountBench($app);
   mountLiving($app);
   keepAwake(guideOpen()); // a how-to guide keeps the screen lit (idlesleep.js)
   mountStationCard($app);
@@ -3687,6 +3710,8 @@ const actions = {
   'lens-back': () => { ui.view = 'kid'; render(); },
   // out of the nature preserve, back into the Craft House (also before it has loaded)
   'preserve-back': () => { ui.view = 'kid'; render(); },
+  // out of the workbench, back into the Craft House (also before it has loaded)
+  'bench-back': () => { ui.view = 'kid'; render(); },
   'test-tools': () => { ui.testTools = !ui.testTools; render(); },
   'listen-start': () => startListenTest(),
   'listen-mode': (el) => {

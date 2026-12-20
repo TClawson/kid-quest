@@ -394,3 +394,62 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
 .jar.empty { opacity: 0.6; }
 .jar.later { background: #d8c8a8; }
 .jar-cover { display: grid; place-items: center; width: 30px; height: 30px; font-weight: 700; font-size: 1.2rem; color: #6a5440; }
+
+/* ---------- the workbench (js/craftbench.js) ----------
+   Three tabs. The bench: the jars on their shelf (a tap puts one on the bench), the bench top with a
+   pile for each kind (a tap takes one back; piles that go together spark), what happened, Try. The
+   recipe book: a card for each thing, found ones with their picture, the others a shadow and a
+   riddle. Swap: three of one kind for one of another. The pictures are pixel art (64 x 80) drawn
+   twice their size or more; each squad has its own backdrop and shadow color. */
+.bn-tabs, .bn-stabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.bn-tab, .bn-stab { flex: 1 1 auto; min-height: 44px; padding: 6px 12px; font: 700 1.15rem/1.1 var(--px-font); color: var(--px-ink); background: #fffaf0; border: 3px solid var(--px-ink); border-radius: 6px; box-shadow: 0 3px 0 var(--px-ink); cursor: pointer; }
+.bn-stab { flex: 0 1 auto; font-size: 1rem; min-height: 40px; }
+.bn-tab.on, .bn-stab.on { background: #ffd43b; transform: translateY(2px); box-shadow: 0 1px 0 var(--px-ink); }
+.bn-help { margin: 0 0 8px; color: var(--muted); line-height: 1.35; }
+.bn-help b { color: var(--px-ink); }
+.bn-h { margin: 10px 0 4px; font: 700 1.2rem/1.2 var(--px-font); color: var(--px-ink); }
+.bn-count { display: inline-block; margin-left: 4px; padding: 1px 8px; font-weight: 700; color: var(--px-ink); background: #fff3bf; border: 2px solid var(--px-ink); border-radius: 10px; white-space: nowrap; }
+/* the jars as buttons */
+button.jar { font: inherit; cursor: pointer; }
+button.jar:active:not(:disabled) { transform: translateY(2px); }
+button.jar:disabled { cursor: default; }
+.jar.picked { background: #fff3bf; outline: 3px solid #f08c00; outline-offset: 1px; }
+/* the bench top: a plank with the piles on it */
+.bn-mat { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; min-height: 92px; margin: 0 0 10px; padding: 12px; background: #c99560; border: 3px solid #6a4226; border-radius: 8px; box-shadow: inset 0 -8px 0 #a8743f, 0 4px 0 #6a4226; }
+.bn-empty { font: 700 1.1rem/1 var(--px-font); color: #6a4226; opacity: 0.8; }
+.bn-pile { position: relative; display: grid; justify-items: center; gap: 2px; min-width: 64px; padding: 6px 8px 4px; font: inherit; color: var(--px-ink); background: #f3dcb8; border: 3px solid var(--px-ink); border-radius: 8px; cursor: pointer; }
+.bn-pile .ic { --ip: 4; width: auto; }
+.bn-pile span.ic[data-icon] > svg { margin: 0; }
+.bn-pile b { font-size: 1.2rem; line-height: 1; }
+.bn-pile:active { transform: translateY(2px); }
+/* two kinds that go together in something not found yet glow side by side */
+.bn-pile.spark { background: #fff3bf; animation: bn-spark 1.2s steps(3) infinite; }
+.bn-pile.spark::after { content: '✦'; position: absolute; top: -12px; right: -8px; font-size: 1.1rem; color: #f08c00; text-shadow: 0 0 2px #fff; }
+@keyframes bn-spark { 0%, 100% { box-shadow: 0 0 0 2px #ffd43b; } 50% { box-shadow: 0 0 0 6px #ffe066, 0 0 14px 4px #ffd43b; } }
+.bn-say { margin: 0 0 10px; padding: 8px 12px; font-weight: 700; line-height: 1.3; color: var(--px-ink); background: #f1f3f5; border: 3px solid var(--px-ink); border-radius: 6px; }
+.bn-say.near { background: #fff3bf; }
+.bn-say.found { background: #d3f9d8; }
+.bn-say.known { background: #e7f5ff; }
+.bn-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bn-buttons .btn.huge { flex: 1 1 200px; }
+/* the recipe book */
+.bn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin: 0 0 14px; }
+.bn-card { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 10px 8px; text-align: center; font: inherit; color: var(--px-ink); background: #fffaf0; border: 3px solid var(--px-ink); border-radius: 6px; box-shadow: 0 4px 0 var(--px-ink); }
+.bn-card b { font-family: var(--px-font); font-size: 1.2rem; line-height: 1.1; }
+.bn-card small { color: var(--muted); line-height: 1.3; }
+button.bn-card { cursor: pointer; }
+button.bn-card:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--px-ink); }
+.bn-card.shadow small { color: var(--px-ink); font-style: italic; }
+.bn-card.later, .bn-card.asleep { background: #efe6d6; }
+.bn-q { display: grid; place-items: center; width: 100%; max-width: 128px; aspect-ratio: 64 / 80; font: 700 3rem/1 var(--px-font); color: #a8916c; background: #e3d6bd; border: 2px dashed #a8916c; border-radius: 4px; box-sizing: border-box; }
+.bn-card.asleep .bn-q { color: #f08c00; border-color: #f08c00; }
+.bn-pic { display: block; width: 100%; max-width: 128px; height: auto; aspect-ratio: 64 / 80; image-rendering: pixelated; border: 2px solid var(--px-ink); border-radius: 4px; box-sizing: border-box; }
+.sq-rangers .bn-pic { background: #1d2540; --shadow: #4a5a8c; }
+.sq-ember .bn-pic { background: #efe2c4; --shadow: #8c7a5a; }
+/* a thing found: its poses big */
+.bn-found-line { margin: 0 0 10px; line-height: 1.35; }
+.bn-poses { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 160px)); justify-content: center; gap: 10px; margin: 0 0 10px; }
+.bn-pose { margin: 0; display: grid; justify-items: center; gap: 4px; min-width: 0; }
+.bn-pose .bn-pic.big { max-width: 160px; }
+.bn-pose figcaption { font: 700 1.05rem/1.1 var(--px-font); color: var(--px-ink); text-align: center; }
+@media (prefers-reduced-motion: reduce) { .bn-pile.spark { animation: none; box-shadow: 0 0 0 4px #ffd43b; } }

@@ -1,0 +1,176 @@
+// The Craft House's workbench (js/craftbench.js, js/craftrecipes.js) in the real app: walking up to
+// the bench opens it; a tap on a jar puts one on the bench and a tap on a pile takes it back; two
+// kinds that go together spark; a near miss says how it went; the right mix finds the Ranger
+// Rifleman, shows its three poses drawn from the picture sheet, and is saved without spending a
+// thing; the recipe book shows it in full and the rest as shadows with riddles, the hero asleep and
+// the squads still to come; a swap gives three of one kind for one of another.
+// Run: node test/smoke/craftbench.mjs [outDir]
+// (needs `ln -s /opt/node-tools/node_modules node_modules` when node_modules is missing)
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { chromium } from 'playwright';
+import { serve } from '../helpers/serve.mjs';
+import { emptyState, defaultTasks, fallbackHash } from '../../js/logic.js';
+import { TEST_DAY as TODAY, at } from '../helpers/clock.mjs';
+import { openKid } from '../helpers/open-kid.mjs';
+
+const out = (process.argv[2] || 'previews/craftbench').replace(/\/$/, '');
+fs.mkdirSync(out, { recursive: true });
+
+const site = await serve('.');
+const browser = await chromium.launch();
+
+/** Ava in the Craft House with some materials, walked up to the workbench. */
+async function atBench(viewport, craft) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.clock.install({ time: at(TODAY, '16:00') });
+  await page.goto(site.url);
+  const s = emptyState();
+  s.settings.pinHash = fallbackHash('kidquest:1234');
+  s.settings.sound = false;
+  s.kids.push({ id: 'kid_ava', name: 'Ava', color: '#ff6b6b', tasks: defaultTasks(), startDate: TODAY, seenUnlocks: [], seenMoves: [], owned: [], spent: 0, buddy: { species: 'fox', outfit: { background: 'bg-meadow' } }, craft });
+  await page.evaluate(([st, d]) => { localStorage.setItem('kidquest.v1', JSON.stringify(st)); localStorage.setItem('kidquest.house', JSON.stringify({ kid_ava: { day: d, inside: false, place: 'craft' } })); localStorage.setItem('kidquest.night', 'day'); }, [s, TODAY]);
+  await page.reload();
+  await openKid(page, '[data-action="open-kid"][data-id="kid_ava"]');
+  await page.clock.runFor(1500);
+  for (let i = 0; i < 6 && await page.locator('#modal:not([hidden])').count(); i += 1) { await page.click('#modal [data-action="modal-close"]'); await page.clock.runFor(400); }
+  await page.waitForSelector('.craft-house');
+  await page.evaluate(() => document.querySelector('.c-station[data-spot="bench"]').click());
+  for (let t = 0; t < 30000 && !await page.locator('.screen.bench .bn-tabs').count(); t += 250) await page.clock.runFor(250);
+  await page.waitForSelector('.screen.bench .bn-tabs');
+  return { ctx, page, errors };
+}
+
+const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.v1')).kids[0].craft);
+const tap = async (page, sel) => { await page.click(sel); await page.clock.runFor(100); };
+/** Every picture on the screen (or in the pop-up) has been drawn from its sheet. */
+async function drawn(page, scope) {
+  for (let t = 0; t < 5000; t += 100) {
+    if (await page.$$eval(`${scope} canvas[data-pic]`, (cs) => cs.length && cs.every((c) => c.dataset.drawn === '1'))) return;
+    await page.waitForTimeout(100);
+  }
+  assert.fail(`the pictures in ${scope} were drawn`);
+}
+
+try {
+  {
+    const { ctx, page, errors } = await atBench({ width: 1280, height: 800 }, { got: { clay: 6, starmetal: 3, stone: 1, ember: 2, prism: 1 } });
+    // the shelf: what's here now first, the covered jars last
+    const shelf = await page.$$eval('.bn-shelf .jar', (els) => els.map((e) => (e.classList.contains('later') ? 'later' : `${e.dataset.mat}:${e.querySelector('b').textContent}`)));
+    assert.deepEqual(shelf, ['wood:0', 'stone:1', 'clay:6', 'ember:2', 'starmetal:3', 'prism:1', 'later', 'later', 'later']);
+    assert.equal(await page.locator('.bn-shelf .jar[data-mat="wood"]').isDisabled(), true, 'an empty jar can\'t be tapped');
+    assert.equal(await page.locator('.bn-try').isDisabled(), true, 'nothing to try yet');
+    // three Clay and one Star Metal: they spark together; a tap on a pile takes one back
+    for (let i = 0; i < 3; i += 1) await tap(page, '.bn-shelf .jar[data-mat="clay"]');
+    await tap(page, '.bn-shelf .jar[data-mat="starmetal"]');
+    await tap(page, '.bn-shelf .jar[data-mat="stone"]');
+    assert.equal(await page.locator('.bn-shelf .jar[data-mat="clay"] b').innerText(), '3', 'the jar shows what is left');
+    await tap(page, '.bn-pile[data-mat="stone"]');
+    assert.deepEqual(await page.$$eval('.bn-pile', (els) => els.map((e) => `${e.dataset.mat}:${e.querySelector('b').textContent}${e.classList.contains('spark') ? ' spark' : ''}`)), ['clay:3 spark', 'starmetal:1 spark']);
+    // a near miss
+    await tap(page, '.bn-try');
+    assert.equal(await page.locator('.bn-say').innerText(), 'Almost. A little more of the starry one.');
+    assert.equal(await page.locator('.bn-say').getAttribute('class'), 'bn-say near');
+    assert.deepEqual((await saved(page)).tries, { 'ranger-rifleman': 1 });
+    await page.screenshot({ path: `${out}/bench-near-tablet.png` });
+    // the right mix: the Ranger Rifleman, its three poses drawn, nothing spent
+    await tap(page, '.bn-shelf .jar[data-mat="starmetal"]');
+    await tap(page, '.bn-try');
+    await page.waitForSelector('#modal:not([hidden]) .bn-poses');
+    assert.match(await page.locator('#modal h2').innerText(), /You found the Ranger Rifleman!/);
+    assert.deepEqual(await page.$$eval('#modal .bn-pose figcaption', (els) => els.map((e) => e.textContent)), ['Fire', 'Charge', 'Rocket leap']);
+    await drawn(page, '#modal');
+    const craft = await saved(page);
+    assert.deepEqual(craft.found, { 'ranger-rifleman': { d: TODAY } });
+    assert.equal(craft.used, undefined, 'trying never spends');
+    await page.waitForTimeout(600); // the pop-up's fade-in runs on real time
+    await page.screenshot({ path: `${out}/found-tablet.png` });
+    await page.click('#modal [data-action="modal-close"]');
+    assert.match(await page.locator('.bn-say').innerText(), /You found the Ranger Rifleman!/);
+    // the same mix again: known
+    await tap(page, '.bn-try');
+    assert.equal(await page.locator('#modal:not([hidden])').count(), 0, 'no pop-up for a thing already found');
+    assert.match(await page.locator('.bn-say').innerText(), /You know this one: the Ranger Rifleman/);
+
+    // the recipe book: the rifleman in full, four shadows with riddles, the hero asleep
+    await tap(page, '.bn-tab[data-tab="book"]');
+    const cards = await page.$$eval('.bn-grid .bn-card', (els) => els.map((e) => [...e.classList].filter((c) => c !== 'bn-card').join(' ')));
+    assert.deepEqual(cards, ['found', 'shadow', 'shadow', 'shadow', 'shadow', 'asleep']);
+    assert.match(await page.locator('.bn-count').innerText(), /1 of 6 found/);
+    assert.match(await page.locator('.bn-card.asleep').innerText(), /Something big wakes after you make 3 Star Rangers\. \(0 of 3 made\)/);
+    const riddles = await page.$$eval('.bn-card.shadow small', (els) => els.map((e) => e.textContent));
+    assert.equal(riddles.length, 4);
+    for (const r of riddles) assert.doesNotMatch(r, /\d|\b(two|three|four|five)\b/i, `no amounts: "${r}"`);
+    await drawn(page, '.bn-grid');
+    // a shadow is one flat color: no part of the figure shows through
+    const colors = await page.$eval('.bn-card.shadow canvas', (c) => {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      const seen = new Set();
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3]) seen.add(`${d[i]},${d[i + 1]},${d[i + 2]}`);
+      return [...seen];
+    });
+    assert.equal(colors.length, 1, `a shadow is one color (${colors.length})`);
+    await page.screenshot({ path: `${out}/book-rangers-tablet.png` });
+    // a found card shows its poses again
+    await tap(page, '.bn-card.found');
+    await page.waitForSelector('#modal:not([hidden]) .bn-poses');
+    assert.equal(await page.locator('#modal h2').innerText(), 'Ranger Rifleman');
+    await page.click('#modal [data-action="modal-close"]');
+    // the Ember Clan: all shadows; still to come: three squads and the kits
+    await tap(page, '.bn-stab[data-squad="ember"]');
+    assert.deepEqual(await page.$$eval('.bn-grid .bn-card', (els) => els.map((e) => [...e.classList].filter((c) => c !== 'bn-card').join(' '))), ['shadow', 'shadow', 'shadow', 'shadow', 'shadow', 'later']);
+    await drawn(page, '.bn-grid');
+    await page.screenshot({ path: `${out}/book-ember-tablet.png` });
+    await tap(page, '.bn-stab[data-squad="more"]');
+    assert.equal(await page.locator('.bn-card.later').count(), 3 + 5);
+    assert.equal(await page.locator('canvas').count() - await page.locator('.craft-house canvas').count(), 0, 'nothing drawn for what is still to come');
+
+    // a swap: three Clay for one Ember
+    await tap(page, '.bn-tab[data-tab="swap"]');
+    assert.deepEqual(await page.$$eval('.bn-shelf .jar', (els) => els.map((e) => e.dataset.mat)), ['clay', 'starmetal'], 'only a jar with three or more can be given');
+    await tap(page, '.jar[data-action="swap-give"][data-mat="clay"]');
+    assert.deepEqual(await page.$$eval('.jar[data-action="swap-get"]', (els) => els.map((e) => e.dataset.mat)), ['wood', 'stone', 'ember', 'starmetal'], 'never a Prism');
+    await tap(page, '.jar[data-action="swap-get"][data-mat="ember"]');
+    await page.screenshot({ path: `${out}/swap-tablet.png` });
+    await tap(page, '[data-action="swap-go"]');
+    await page.waitForSelector('#modal:not([hidden]) [data-action="modal-yes"]');
+    await page.click('#modal [data-action="modal-yes"]');
+    await page.clock.runFor(200);
+    const after = await saved(page);
+    assert.deepEqual([after.got.clay - (after.used?.clay || 0), after.got.ember - (after.used?.ember || 0)], [3, 3]);
+    assert.match(await page.locator('.toast').innerText(), /Swapped! 1 Ember is in your jar\./);
+    // back to the Craft House
+    await tap(page, '[data-action="bench-back"]');
+    await page.waitForSelector('.craft-house');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+
+  // a phone: the bench and the book fit the screen
+  {
+    const { ctx, page, errors } = await atBench({ width: 412, height: 915 }, { got: { clay: 3, starmetal: 2, wood: 1, ember: 1 }, found: { 'ranger-rifleman': { d: TODAY }, 'ember-warrior': { d: TODAY } } });
+    for (let i = 0; i < 2; i += 1) await tap(page, '.bn-shelf .jar[data-mat="clay"]');
+    await tap(page, '.bn-shelf .jar[data-mat="starmetal"]');
+    await tap(page, '.bn-shelf .jar[data-mat="wood"]');
+    await tap(page, '.bn-try');
+    const wide = () => page.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(await wide() <= 412, `the bench fits (${await wide()})`);
+    await page.screenshot({ path: `${out}/bench-phone.png` });
+    await tap(page, '.bn-tab[data-tab="book"]');
+    await drawn(page, '.bn-grid');
+    assert.ok(await wide() <= 412, `the book fits (${await wide()})`);
+    await page.screenshot({ path: `${out}/book-phone.png`, fullPage: true });
+    await tap(page, '.bn-stab[data-squad="ember"]');
+    await drawn(page, '.bn-grid');
+    await page.screenshot({ path: `${out}/book-ember-phone.png`, fullPage: true });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+  console.log('craftbench smoke: ok');
+} finally {
+  await browser.close();
+  site.close();
+}

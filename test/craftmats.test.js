@@ -5,7 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MATERIALS, matById, openMaterials, mapMaterial, gameMaterial, rollFind, findAfterGame, jar, jars, jarTotal,
-  addMaterial, foundWords, FIND_CHANCE, PITY_AFTER, ROLLS_PER_DAY, GAME_MATERIAL, matIcon,
+  addMaterial, foundWords, FIND_CHANCE, PITY_AFTER, ROLLS_PER_DAY, GAME_MATERIAL, matIcon, useMaterial, swapTargets,
+  SWAP_GIVE,
 } from '../js/craftmats.js';
 import { GAME_NAMES } from '../js/play.js';
 import { ICON_NAMES } from '../js/iconart.js';
@@ -177,4 +178,28 @@ test('a first find on a kid with no craft yet sends just that jar', () => {
   const after = mk({ craft: { got: { wood: 1 }, rolls: { d: '2026-12-21', n: 1 }, dry: 0, last: { m: 'wood', d: '2026-12-21', g: 'sledding' } } });
   const sent = fieldsOf(start, after).map(([p]) => p.join('.')).sort();
   assert.deepEqual(sent, ['craft.dry', 'craft.got.wood', 'craft.last.d', 'craft.last.g', 'craft.last.m', 'craft.rolls.d', 'craft.rolls.n']);
+});
+
+test('a swap: three of one kind for one of another, never for a Prism', () => {
+  assert.equal(SWAP_GIVE, 3);
+  assert.deepEqual(swapTargets('clay'), ['wood', 'stone', 'ember', 'starmetal']);
+  assert.deepEqual(swapTargets('prism'), ['wood', 'stone', 'clay', 'ember', 'starmetal']);
+  const kid = { craft: { got: { clay: 4 } } };
+  assert.equal(useMaterial(kid, 'clay', SWAP_GIVE), 1);
+  addMaterial(kid, 'ember', 1);
+  assert.deepEqual([jar(kid, 'clay'), jar(kid, 'ember'), jarTotal(kid)], [1, 1, 2]);
+  assert.equal(useMaterial(kid, 'clay', 5), 0, 'never more than the jar holds');
+  assert.deepEqual(kid.craft.used, { clay: 4 });
+  assert.equal(useMaterial(kid, 'gold', 1), 0, 'not a material');
+});
+
+test('a swap on one device and a find on another both count', () => {
+  const start = mk({ craft: { got: { clay: 4 } } });
+  let server = structuredClone(start.kids.k1);
+  const tablet = mk({ craft: { got: { clay: 4, ember: 1 }, used: { clay: 3 } } });
+  server = applyFields(server, fieldsOf(start, tablet));
+  const phone = mk({ craft: { got: { clay: 5 } } });
+  server = applyFields(server, fieldsOf(start, phone));
+  assert.deepEqual(server.craft, { got: { clay: 5, ember: 1 }, used: { clay: 3 } });
+  assert.equal(jar(server, 'clay'), 2);
 });

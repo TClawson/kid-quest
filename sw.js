@@ -260,6 +260,8 @@ const SHELL = [
   'js/knots.js',
   'js/craftrules.js',
   'js/craftmats.js',
+  'js/craftrecipes.js',
+  'js/craftbench.js',
   'js/craftrack.js',
   'js/craftcam.js',
   'js/craftshow.js',
@@ -295,6 +297,8 @@ const SHELL = [
   'icons/places/bg-west.png',
   'icons/places/bg-rainbow.png',
   'icons/places/bg-galaxy.png',
+  'icons/workshop/rangers.png',
+  'icons/workshop/ember.png',
 ];
 
 self.addEventListener('install', (e) => {

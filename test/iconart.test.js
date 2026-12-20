@@ -130,7 +130,7 @@ function iconCalls(src) {
 }
 
 test('the sources that draw icons are the ones this test reads', () => {
-  assert.deepEqual(users.sort(), ['app.js', 'crafthouse.js', 'garden.js', 'house.js', 'hud.js', 'play-ui.js', 'today.js', 'village.js']);
+  assert.deepEqual(users.sort(), ['app.js', 'craftbench.js', 'garden.js', 'house.js', 'hud.js', 'play-ui.js', 'today.js', 'village.js']);
 });
 
 test('every icon named in an icon(...) call exists', () => {
