@@ -7,6 +7,7 @@ import {
   MATERIALS, matById, openMaterials, mapMaterial, gameMaterial, rollFind, findAfterGame, jar, jars, jarTotal,
   addMaterial, foundWords, FIND_CHANCE, PITY_AFTER, ROLLS_PER_DAY, GAME_MATERIAL, matIcon, useMaterial, swapTargets,
   SWAP_GIVE, STARTER_BAGS, starterDay, startStarter, bagLeft, bagTotal, chestMaterial, mapMaterials, claimWeek, claimedWeek,
+  canGive, giveOut, giftEntry, receiveGift, recentGifts,
 } from '../js/craftmats.js';
 import { GAME_NAMES } from '../js/play.js';
 import { ICON_NAMES } from '../js/iconart.js';
@@ -256,4 +257,40 @@ test('a chest\'s material, and a chore week\'s pick once a week', () => {
   assert.ok(claimedWeek(kid, '2026-12-14'));
   assert.ok(!claimWeek(kid, '2026-12-14', 'starmetal'), 'once a week');
   assert.equal(jar(kid, 'ember'), 1);
+});
+
+test('a gift: one material a day to a brother or sister, and a note on theirs', () => {
+  const ava = { id: 'a', craft: { got: { clay: 2, prism: 1 } } };
+  const ben = { id: 'b', craft: {} };
+  assert.ok(canGive(ava, '2026-12-21'));
+  assert.ok(!giveOut(ava, 'ember', 'b', '2026-12-21'), 'not one she has');
+  assert.ok(!giveOut(ava, 'clay', '', '2026-12-21'), 'to someone');
+  assert.ok(giveOut(ava, 'clay', 'b', '2026-12-21'));
+  assert.deepEqual(ava.craft.gave, { d: '2026-12-21', to: 'b', m: 'clay' });
+  assert.equal(jar(ava, 'clay'), 1);
+  assert.ok(!canGive(ava, '2026-12-21') && !giveOut(ava, 'clay', 'b', '2026-12-21'), 'one a day');
+  assert.ok(receiveGift(ben, 'clay', 'g1', giftEntry('a', 'clay', '2026-12-21')));
+  assert.ok(!receiveGift(ben, 'clay', 'g1', giftEntry('a', 'clay', '2026-12-21')), 'a gift lands once');
+  assert.equal(jar(ben, 'clay'), 1);
+  assert.ok(canGive(ava, '2026-12-22') && giveOut(ava, 'prism', 'b', '2026-12-22'), 'the next day, even a Prism');
+  receiveGift(ben, 'prism', 'g2', giftEntry('a', 'prism', '2026-12-22'));
+  assert.deepEqual(recentGifts(ben, '2026-12-22').map((g) => [g.key, g.from, g.m]), [['g2', 'a', 'prism'], ['g1', 'a', 'clay']]);
+  assert.deepEqual(recentGifts(ben, '2026-12-25').map((g) => g.key), [], 'three days later they are old news');
+});
+
+test('a gift from a sibling\'s device and a find on this one both count', () => {
+  const start = mk({ craft: { got: { clay: 2 } } });
+  let server = structuredClone(start.kids.k1);
+  // the giver's device writes two fields straight to the cloud (cloud.js giveMaterial): an increment and the note
+  server = applyFields(server, [[['craft', 'got', 'clay'], new Increase(1)], [['craft', 'gifts', 'g1'], giftEntry('k2', 'clay', '2026-12-21')]]);
+  const tablet = mk({ craft: { got: { clay: 3 } } });
+  server = applyFields(server, fieldsOf(start, tablet));
+  assert.equal(jar(server, 'clay'), 4, 'the gift and the find');
+  // the giver's own jar: the gift goes out as a count and the day's note as fields of its own
+  const gStart = mk({ craft: { got: { clay: 2 } } });
+  const gAfter = structuredClone(gStart);
+  giveOut(gAfter.kids.k1, 'clay', 'k2', '2026-12-21');
+  assert.deepEqual(fieldsOf(gStart, gAfter).map(([p, v]) => [p.join('.'), v]).sort(), [
+    ['craft.gave.d', '2026-12-21'], ['craft.gave.m', 'clay'], ['craft.gave.to', 'k2'], ['craft.used.clay', 1],
+  ]);
 });

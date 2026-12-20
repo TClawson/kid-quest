@@ -8,7 +8,7 @@ import {
   RECIPES, SQUADS, MAX_KINDS, RIDDLE_STEPS, HERO_AFTER, NEAR, recipeById, openRecipes, squadRecipes, cleanMix,
   matchMix, mixDistance, canAfford, hasFound, foundOn, markFound, riddleFor, triesToward, troopersMade, heroAwake,
   findable, sparks, hintFor, tryMix, mixTotal, askToMake, sayYes, sayNotNow, markPrinted, madeList, waitingList,
-  printedList, cantMake, missingFor, squadShelf, printUrl, extraPrints, PRINT_BASE,
+  printedList, cantMake, missingFor, squadShelf, printUrl, extraPrints, PRINT_BASE, newsMaterial, siblingNews,
 } from '../js/craftrecipes.js';
 import { MATERIALS, matById, addMaterial, jar, STARTER_BAGS, STARTER_FIRST } from '../js/craftmats.js';
 import { splitState, migrate, planWrites, diffDocs, Increase } from '../js/store.js';
@@ -213,4 +213,18 @@ test('an ask syncs as its own field, and Not now deletes it on every device', ()
   const byPath = Object.fromEntries(fields.map(([p, v]) => [p.join('.'), v]));
   assert.ok(Object.keys(byPath).includes('craft.made.m1'), 'the ask goes on its own');
   assert.deepEqual(byPath['craft.got.clay'], new Increase(3));
+});
+
+test('a sibling\'s find shows that something was found and one material in it, never the mix', () => {
+  assert.equal(newsMaterial(recipeById('ranger-rifleman')), 'starmetal', 'the one it needs least of');
+  assert.equal(newsMaterial(recipeById('ranger-hero')), 'prism');
+  const sibs = [
+    { id: 'b', name: 'Ben', found: { 'ranger-rifleman': { d: '2026-12-20' }, 'ember-warrior': { d: '2026-12-10' }, nope: { d: '2026-12-20' } } },
+    { id: 's', name: 'Sam', found: { 'ember-flamecaller': { d: '2026-12-21' }, 'ember-hero': { d: '2026-12-21' } } },
+  ];
+  const news = siblingNews(sibs, DAY);
+  assert.deepEqual(news.map((n) => [n.name, n.r, n.m]), [['Sam', 'ember-flamecaller', 'clay'], ['Ben', 'ranger-rifleman', 'starmetal']],
+    'the last week, newest first; old finds, unknown and later recipes left out');
+  for (const n of news) assert.ok(!('mix' in n), 'no mix in the news');
+  assert.equal(siblingNews(sibs, DAY, 7, 1).length, 1, 'at most max');
 });

@@ -356,7 +356,7 @@ export function watchBuddies(familyId, onBuddies) {
   unsubs.push(fb.onSnapshot(kidsCol(familyId), (snap) => {
     onBuddies(snap.docs.map((d) => {
       const k = d.data();
-      return { id: d.id, name: k.name, color: k.color, buddy: k.buddy, owned: k.owned || [], exBest: k.exBest || 0, today: k.today || null, milestone: k.milestone || null, playBest: k.playBest || {}, gameBests: k.gameBests || null, daily: k.daily || {}, startDate: k.startDate || null, tasks: k.tasks || [], buddyOwned: k.buddyOwned || {}, xmasFound: k.xmas?.found || [], xmasGifts: k.xmasGifts || {}, craftPages: alivePages(k.craft?.pages), craftFound: foundPages(k.craft) };
+      return { id: d.id, name: k.name, color: k.color, buddy: k.buddy, owned: k.owned || [], exBest: k.exBest || 0, today: k.today || null, milestone: k.milestone || null, playBest: k.playBest || {}, gameBests: k.gameBests || null, daily: k.daily || {}, startDate: k.startDate || null, tasks: k.tasks || [], buddyOwned: k.buddyOwned || {}, xmasFound: k.xmas?.found || [], xmasGifts: k.xmasGifts || {}, craftPages: alivePages(k.craft?.pages), craftFound: foundPages(k.craft), benchFound: k.craft?.found || {}, benchStarted: Boolean(k.craft?.starter) };
     }));
   }, (err) => console.error('Kid Quest buddies', err)));
 }
@@ -382,6 +382,14 @@ export function sendGift(familyId, toKidId, gift) {
 export function sharePage(familyId, toKidId, pageId, entry) {
   const batch = fb.writeBatch(db);
   batch.update(fb.doc(kidsCol(familyId), toKidId), new fb.FieldPath('craft', 'shared', pageId), clean(entry));
+  return batch.commit();
+}
+
+// A brother or sister gives a kid one material from their jar (craftbench.js): one more in the
+// kid's jar (an increment, so it adds to whatever else lands meanwhile) and a note of the gift.
+export function giveMaterial(familyId, toKidId, mat, key, entry) {
+  const batch = fb.writeBatch(db);
+  batch.update(fb.doc(kidsCol(familyId), toKidId), new fb.FieldPath('craft', 'got', mat), fb.increment(1), new fb.FieldPath('craft', 'gifts', key), clean(entry));
   return batch.commit();
 }
 

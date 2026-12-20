@@ -423,3 +423,30 @@ export function squadShelf(kid, squad) {
   const hero = squadRecipes(squad).find((r) => r.kind === 'hero');
   return { troopers: troopers.length, made: have.length, hero: Boolean(hero && printed.some((m) => m.r === hero.id)) };
 }
+
+// ---------- news from brothers and sisters ----------
+//
+// When a kid finds something new, their brothers and sisters see that something was found and
+// one material that was in it, never the whole mix (the plan): the one it needs least of.
+
+/** The one material a sibling's news names for a recipe: the smallest amount, first in the mix. */
+export function newsMaterial(recipe) {
+  const entries = Object.entries(recipe?.mix || {});
+  return entries.reduce((best, e) => (!best || e[1] < best[1] ? e : best), null)?.[0] || null;
+}
+
+/** Siblings' finds of the last `days` days, newest first: [{ id, name, r, d, m }] (sibs: [{ id, name, found }]). */
+export function siblingNews(sibs, day, days = 7, max = 3) {
+  const from = new Date(`${day}T12:00:00Z`);
+  from.setUTCDate(from.getUTCDate() - (days - 1));
+  const since = from.toISOString().slice(0, 10);
+  const out = [];
+  for (const s of sibs || []) {
+    for (const [r, f] of Object.entries(s?.found || {})) {
+      const recipe = recipeById(r);
+      if (!recipe || recipe.later || !f?.d || f.d < since || f.d > day) continue;
+      out.push({ id: s.id, name: s.name, r, d: f.d, m: newsMaterial(recipe) });
+    }
+  }
+  return out.sort((a, b) => b.d.localeCompare(a.d) || a.name.localeCompare(b.name)).slice(0, max);
+}

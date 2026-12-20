@@ -8,7 +8,9 @@
 // Today the grown-up says Yes, gets the Download link, and taps Printed: it moves to the kid's
 // shelf of things made (the Craft House's shelf spot opens it). Not now gives the materials back.
 // The first visit picks a starter squad (its week's line and the tutorial recipe shown openly), and
-// a chore week done Monday to Friday gives a map material of the kid's choice.
+// a chore week done Monday to Friday gives a map material of the kid's choice. A brother's find
+// shows on the bench as news (one material, never the mix); a gift of one material a day goes to a
+// brother who has picked his squad, and shows on the bench of the kid who got it.
 // Run: node test/smoke/craftbench.mjs [outDir]
 // (needs `ln -s /opt/node-tools/node_modules node_modules` when node_modules is missing)
 import assert from 'node:assert/strict';
@@ -30,7 +32,7 @@ const browser = await chromium.launch();
 const OLD_START = { starter: { sq: 'rangers', d: '2026-11-01' }, sbag: STARTER_BAGS.rangers };
 
 /** Ava in the Craft House with some materials, walked up to the workbench. */
-async function atBench(viewport, craft, { tasks = defaultTasks(), log = {}, start = TODAY } = {}) {
+async function atBench(viewport, craft, { tasks = defaultTasks(), log = {}, start = TODAY, others = [] } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const errors = [];
@@ -41,6 +43,7 @@ async function atBench(viewport, craft, { tasks = defaultTasks(), log = {}, star
   s.settings.pinHash = fallbackHash('kidquest:1234');
   s.settings.sound = false;
   s.kids.push({ id: 'kid_ava', name: 'Ava', color: '#ff6b6b', tasks, startDate: start, seenUnlocks: [], seenMoves: [], owned: [], spent: 0, buddy: { species: 'fox', outfit: { background: 'bg-meadow' } }, craft });
+  for (const o of others) s.kids.push({ color: '#4dabf7', tasks: defaultTasks(), startDate: start, seenUnlocks: [], seenMoves: [], owned: [], spent: 0, buddy: { species: 'cat', outfit: {} }, ...o });
   s.log = log;
   await page.evaluate(([st, d]) => { localStorage.setItem('kidquest.v1', JSON.stringify(st)); localStorage.setItem('kidquest.house', JSON.stringify({ kid_ava: { day: d, inside: false, place: 'craft' } })); localStorage.setItem('kidquest.night', 'day'); }, [s, TODAY]);
   await page.reload();
@@ -303,6 +306,46 @@ try {
     assert.deepEqual(craft.week, { [monday]: 'starmetal' });
     assert.equal(craft.got.starmetal, 1);
     assert.equal(await page.locator('.bn-week').count(), 0, 'once a week');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+  // brothers and sisters: Ben's find is news on Ava's bench; Ava gives Ben one Clay (Sam has no squad yet)
+  {
+    const others = [
+      { id: 'kid_ben', name: 'Ben', craft: { ...OLD_START, found: { 'ember-warrior': { d: TODAY } } } },
+      { id: 'kid_sam', name: 'Sam' },
+    ];
+    const { ctx, page, errors } = await atBench({ width: 1280, height: 800 }, { ...OLD_START, got: { clay: 2, starmetal: 1 } }, { others });
+    const news = await page.locator('.bn-news li').allInnerTexts();
+    assert.equal(news.length, 1);
+    assert.match(news[0], /Ben found something new today! It had Ember in it\./);
+    await tap(page, '[data-action="bench-tab"][data-tab="swap"]');
+    assert.deepEqual(await page.$$eval('[data-action="gift-to"]', (els) => els.map((e) => e.dataset.to)), ['kid_ben'], 'only a brother or sister with a squad');
+    await tap(page, '[data-action="gift-to"][data-to="kid_ben"]');
+    await tap(page, '[data-action="gift-mat"][data-mat="clay"]');
+    await page.screenshot({ path: `${out}/gift-tablet.png`, fullPage: true });
+    await tap(page, '[data-action="gift-go"]');
+    await page.waitForSelector('#modal:not([hidden]) [data-action="modal-yes"]');
+    await page.click('#modal [data-action="modal-yes"]');
+    await page.clock.runFor(300);
+    const kids = await page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.v1')).kids);
+    assert.deepEqual(kids[0].craft.gave, { d: TODAY, to: 'kid_ben', m: 'clay' });
+    assert.equal(kids[0].craft.got.clay - (kids[0].craft.used?.clay || 0), 1, 'it left Ava\'s jar');
+    assert.equal(kids[1].craft.got.clay, 1, 'and is in Ben\'s');
+    assert.deepEqual(Object.values(kids[1].craft.gifts), [{ from: 'kid_ava', m: 'clay', d: TODAY }]);
+    assert.match(await page.innerText('.bn-gift-h ~ .bn-say'), /You gave Ben 1 Clay today/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+
+  // a gift Ava got shows on her bench (on a phone)
+  {
+    const others = [{ id: 'kid_ben', name: 'Ben', craft: { ...OLD_START } }];
+    const { ctx, page, errors } = await atBench({ width: 412, height: 915 }, { ...OLD_START, got: { ember: 1 }, gifts: { g1: { from: 'kid_ben', m: 'ember', d: TODAY } } }, { others });
+    assert.match(await page.innerText('.bn-gift'), /Ben gave you 1 Ember today!/);
+    await page.screenshot({ path: `${out}/gift-got-phone.png`, fullPage: true });
+    await tap(page, '[data-action="bench-tab"][data-tab="swap"]');
+    await page.screenshot({ path: `${out}/gift-tab-phone.png`, fullPage: true });
     assert.deepEqual(errors, []);
     await ctx.close();
   }
