@@ -294,7 +294,7 @@ test('the guide "Square knot": on the shelf after the stopper knots, with two ro
   for (const s of guide.steps) assert.ok(wordCount(s.words) <= 14, s.words);
   const ids = guide.steps.flatMap((s) => [...s.svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
   assert.equal(new Set(ids).size, ids.length, 'no id twice on the printed page');
-  assert.deepEqual(GUIDES.map((g) => g.id), ['pixel-buddy', 'sketch-fox', 'stopper-knots', 'square-knot', 'bowline']);
+  assert.deepEqual(GUIDES.map((g) => g.id), ['pixel-buddy', 'sketch-fox', 'stopper-knots', 'square-knot', 'bowline', 'starboard', 'portal-skirmish']);
   const info = GUIDES.find((g) => g.id === 'square-knot');
   assert.equal(info.title, 'Square knot');
   assert.deepEqual(info.make({}).steps.map((s) => s.title), guide.steps.map((s) => s.title));

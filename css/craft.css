@@ -200,6 +200,81 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
   .gp-page:last-child { break-after: auto; }
 }
 
+/* ---------- the tabletop games' printed pages (js/tablegames.js): rules, cards and paper pieces ----------
+   Sized in inches like the guide pages; the pieces to cut out are in millimeters, at their real size. */
+.gp-page h2, .gp-page h3 { color: #2a1838; text-shadow: none; letter-spacing: 0; }
+.gp-page h2 { font-family: 'Jersey 10', var(--px-font, system-ui), sans-serif; font-weight: 400; font-size: 0.25in; line-height: 0.26in; margin: 0.05in 0 0.03in; break-after: avoid; }
+.gp-page .tg-two h2:first-child, .gp-page .tg-rules > h2:first-child { margin-top: 0; }
+.tg-rules, .tg-two { font-size: 0.123in; line-height: 0.16in; }
+.tg-rules { flex: 1 1 0; min-height: 0; columns: 2; column-gap: 0.3in; column-fill: balance; }
+.tg-two { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.3in; }
+.tg-rules p, .tg-two p, .tg-rules ul, .tg-rules ol, .tg-two ul, .tg-two ol { margin: 0 0 0.06in; }
+.tg-rules ul, .tg-rules ol, .tg-two ul, .tg-two ol { padding-left: 0.18in; }
+.tg-rules li, .tg-two li { margin: 0 0 0.03in; break-inside: avoid; }
+.tg-two .tg-nohead { margin-top: 0.34in; }
+.tg-name { flex: none; margin: 0; display: flex; gap: 0.08in; align-items: baseline; font-size: 0.15in; font-weight: 800; }
+.tg-name span { flex: 1; border-bottom: 0.015in solid #2a1838; }
+.tg-try { font-style: normal; font-size: 0.082in; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; color: #6b4500; background: #fff3bf; border: 0.01in solid #e8a400; border-radius: 0.04in; padding: 0 0.035in; white-space: nowrap; }
+.tg-note { font-style: italic; color: #4a3a52; }
+.tg-tab { flex: none; width: 100%; border-collapse: collapse; font-size: 0.117in; line-height: 0.15in; }
+.tg-tab th, .tg-tab td { border: 0.012in solid #2a1838; padding: 0.03in 0.05in; text-align: left; vertical-align: top; }
+.tg-tab thead th { background: #f1e9db; }
+.tg-tab th small { display: block; font-weight: 400; font-size: 0.095in; line-height: 0.12in; color: #6a5a72; }
+.tg-sbtab td:first-child { width: 0.3in; text-align: center; vertical-align: middle; }
+.tg-sbtab th:nth-child(2) { width: 1.25in; }
+.tg-sign { width: 0.26in; height: 0.26in; display: inline-block; vertical-align: middle; }
+.tg-tally { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 0.03in; }
+.tg-tally i { font-style: normal; font-size: 0.075in; line-height: 1; text-align: right; height: 0.2in; padding: 0.01in 0.02in; box-sizing: border-box; border: 0.012in solid #2a1838; color: #8a7a92; }
+.tg-missions td.tg-die { width: 0.25in; text-align: center; font-weight: 800; font-size: 0.15in; }
+.tg-missions th:nth-child(2) { width: 1.3in; }
+.tg-track td { width: 1in; height: 0.3in; }
+/* Starboard's piece cards: two halves, one per player */
+.tg-half { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 0.06in; border: 0.02in dashed #2a1838; border-radius: 0.08in; padding: 0.1in; }
+.gp-page .tg-half h3 { flex: none; margin: 0; font-size: 0.17in; font-weight: 800; }
+.tg-half h3 small { font-weight: 400; font-size: 0.11in; color: #6a5a72; margin-left: 0.08in; }
+.tg-sbcards { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 0.08in; }
+.tg-sbcard { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 0.03in; border: 0.015in solid #2a1838; border-radius: 0.05in; padding: 0.05in 0.06in; font-size: 0.105in; line-height: 0.135in; }
+.tg-sbcard b { display: flex; align-items: center; gap: 0.05in; font-size: 0.14in; }
+.tg-sbcard .tg-sign { width: 0.22in; height: 0.22in; }
+.tg-sbcard p { margin: 0; }
+.tg-diag { width: 100%; height: 100%; min-height: 0; display: block; }
+.tg-every { flex: none; margin: 0; font-size: 0.11in; line-height: 0.14in; }
+.tg-cut { flex: none; text-align: center; font-size: 0.14in; line-height: 0.1in; color: #6a5a72; }
+/* paper pieces and markers, at their real size */
+.gp-page .tg-sqh { flex: none; margin: 0; font-family: system-ui, sans-serif; font-size: 0.14in; font-weight: 800; border-left: 0.08in solid var(--sq, #2a1838); padding-left: 0.08in; }
+.tg-pieces { flex: none; display: flex; flex-wrap: wrap; gap: 2.5mm 4mm; align-items: center; }
+.tg-pieces.tg-tight { column-gap: 2mm; }
+.tg-cutout { flex: none; }
+.tg-cutout > svg { display: block; width: 100%; height: 100%; }
+.tg-p40 { width: 40mm; height: 40mm; }
+.tg-p30 { width: 30mm; height: 30mm; }
+.tg-p26 { width: 26mm; height: 26mm; }
+.tg-p22 { width: 22mm; height: 22mm; }
+.tg-p20 { width: 20mm; height: 20mm; }
+.tg-p14 { width: 14mm; height: 14mm; }
+.tg-wall { width: 64mm; height: 32mm; }
+.tg-sticks { flex: none; display: grid; gap: 3mm; }
+.tg-stickcut { width: 180mm; height: 16mm; }
+.tg-calib { flex: none; display: flex; align-items: center; gap: 0.12in; font-size: 0.11in; }
+.tg-calib i { flex: none; position: relative; width: 100mm; height: 0; border-top: 0.6mm solid #2a1838; }
+.tg-calib i::before, .tg-calib i::after { content: ''; position: absolute; top: -2mm; height: 3.4mm; border-left: 0.6mm solid #2a1838; }
+.tg-calib i::before { left: -0.3mm; }
+.tg-calib i::after { right: -0.3mm; }
+/* Portal Skirmish's figure cards: six to a page */
+.tg-cards { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 0.12in; }
+.tg-card { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; border: 0.02in dashed #2a1838; border-radius: 0.08in; overflow: hidden; background: #fff; }
+.tg-ch { display: flex; justify-content: space-between; align-items: center; gap: 0.06in; padding: 0.05in 0.08in; background: var(--sq); color: #fff; font-size: 0.15in; line-height: 0.18in; }
+.tg-ch b small { display: block; font-weight: 400; font-size: 0.095in; line-height: 0.12in; }
+.tg-ch span { flex: none; display: flex; align-items: center; gap: 0.04in; padding: 0.01in 0.08in 0.01in 0.02in; border-radius: 0.12in; background: #fff; color: #2a1838; font-size: 0.12in; font-weight: 800; }
+.tg-ch .tg-sign { width: 0.2in; height: 0.2in; }
+.tg-cb { min-height: 0; display: grid; grid-template-columns: 1.3in minmax(0, 1fr); gap: 0.08in; padding: 0.06in 0.08in; background: var(--sql); }
+.tg-cpic { width: 1.3in; height: 1.625in; max-height: 100%; align-self: center; }
+.tg-stats { list-style: none; margin: 0; padding: 0; display: grid; align-content: start; gap: 0.035in; font-size: 0.108in; line-height: 0.14in; }
+.tg-perk { padding-top: 0.03in; border-top: 0.01in dotted #6a5a72; }
+.tg-cf { display: flex; align-items: center; gap: 0.06in; padding: 0.05in 0.08in; border-top: 0.012in solid #2a1838; font-size: 0.12in; font-weight: 800; }
+.tg-box { flex: none; width: 0.2in; height: 0.2in; box-sizing: border-box; border: 0.02in solid #2a1838; background: #fff; }
+.tg-cf small { margin-left: auto; font-weight: 400; font-size: 0.095in; color: #6a5a72; }
+
 /* the parent's Today: guides to see (optional; craftguides.js seenCardHtml) */
 .craft-seen .cs-ic { font-size: 1.4rem; }
 

@@ -30,6 +30,7 @@ import {
   MAX_KINDS, SQUADS, KITS_LATER, squadById, squadRecipes, recipeById, cleanMix, tryMix, sparks, hasFound, foundOn,
   riddleFor, heroAwake, HERO_AFTER, troopersMade, mixTotal, poseOf, cantMake, missingFor, askToMake, waitingList,
   printedList, squadShelf, sayYes, sayNotNow, markPrinted, printFile, extraPrints, PRINT_FOLDER, siblingNews,
+  PIC_W, PIC_H, sheetUrl, picCell,
 } from './craftrecipes.js';
 import { icon } from './iconart.js';
 import { dayOfWeek, weeklyRewardInfo, weekStart, addDays } from './logic.js';
@@ -38,18 +39,8 @@ import { sounds } from './fx.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-/** A picture's size in art pixels (a cell of a squad's sheet). */
-export const PIC_W = 64;
-export const PIC_H = 80;
-/** A squad's sheet of pictures. */
-export const sheetUrl = (squad) => `icons/workshop/${squad}.png`;
-
-/** Where a recipe's pose sits on its squad's sheet: [x, y] in art pixels, or null (no picture). */
-export function picCell(recipe, pose = 0) {
-  const row = squadRecipes(recipe.squad).filter((r) => !r.later).indexOf(recipe);
-  if (row < 0 || recipe.later || pose < 0 || pose >= (recipe.poses?.length || 0)) return null;
-  return [pose * PIC_W, row * PIC_H];
-}
+// the pictures' sheets: craftrecipes.js (PIC_W, PIC_H, sheetUrl, picCell), kept here too for old callers
+export { PIC_W, PIC_H, sheetUrl, picCell };
 
 // ---------- the bench's own state (not saved) ----------
 

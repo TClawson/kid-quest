@@ -121,7 +121,7 @@ await until(page, () => Boolean(document.querySelector('.craft-house')), null, '
 await page.clock.runFor(600);
 await tap(page, '.c-station[data-spot="guides"]');
 await until(page, () => Boolean(document.querySelector('.guide-shelf')), null, 'the guide shelf opens');
-assert.equal(await page.locator('.guide-card').count(), 5, 'the five real guides, no placeholders');
+assert.equal(await page.locator('.guide-card').count(), 7, 'the seven real guides (the two games too), no placeholders');
 assert.match(await page.locator('.guide-card[data-id="pixel-buddy"] b').first().textContent(), /Pixel buddy on graph paper/);
 assert.match(await page.locator('.guide-card[data-id="sketch-fox"] b').first().textContent(), /Sketch a fox from shapes/);
 assert.match(await page.locator('.guide-card[data-id="stopper-knots"] b').first().textContent(), /Overhand and figure-eight/);
