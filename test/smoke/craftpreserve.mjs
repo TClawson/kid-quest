@@ -165,7 +165,13 @@ async function toPreserve(page, kidId) {
 async function tapFox(page) {
   await until(page, () => Boolean(window.kqPreserve().animals.find((a) => a.id === 'oak-fox')?.box), null, 'the fox is drawn');
   const b = (await foxOf(page)).box;
-  const [x, y] = await onScreen(page, b[0] + b[2] / 2, b[1] + b[3] / 2);
+  // the day's wild visitor may be hiding with its peek over the fox (a tap there finds the visitor,
+  // not the fox), so tap a spot of the fox's box well away from any peek
+  const peek = (await pv(page)).wild?.peek;
+  const clear = ([u, v]) => !peek || Math.abs(u - (peek[0] + peek[2]) / 2) > (peek[2] - peek[0]) / 2 + 16 || Math.abs(v - (peek[1] + peek[3]) / 2) > (peek[3] - peek[1]) / 2 + 16;
+  const spots = [[0.5, 0.5], [0.5, 0.9], [0.15, 0.9], [0.85, 0.9], [0.1, 0.5], [0.9, 0.5], [0.5, 0.1]].map(([fx, fy]) => [b[0] + b[2] * fx, b[1] + b[3] * fy]);
+  const spot = spots.find(clear) || spots[0];
+  const [x, y] = await onScreen(page, spot[0], spot[1]);
   await page.mouse.click(x, y);
   await until(page, () => Boolean(document.querySelector('.pv-veil .pv-card .pv-portrait canvas')), null, 'the fox\'s portrait card opens');
 }
@@ -598,7 +604,13 @@ async function wholePixels(page) {
   await shot(page, 'den-doorway-night-tablet');
   // a tap on the sleeping fox: it stirs, and its card opens
   const b = (await foxOf(page)).box;
-  const [x, y] = await onScreen(page, b[0] + b[2] / 2, b[1] + b[3] / 2);
+  // the day's wild visitor may be hiding with its peek over the fox (a tap there finds the visitor,
+  // not the fox), so tap a spot of the fox's box well away from any peek
+  const peek = (await pv(page)).wild?.peek;
+  const clear = ([u, v]) => !peek || Math.abs(u - (peek[0] + peek[2]) / 2) > (peek[2] - peek[0]) / 2 + 16 || Math.abs(v - (peek[1] + peek[3]) / 2) > (peek[3] - peek[1]) / 2 + 16;
+  const spots = [[0.5, 0.5], [0.5, 0.9], [0.15, 0.9], [0.85, 0.9], [0.1, 0.5], [0.9, 0.5], [0.5, 0.1]].map(([fx, fy]) => [b[0] + b[2] * fx, b[1] + b[3] * fy]);
+  const spot = spots.find(clear) || spots[0];
+  const [x, y] = await onScreen(page, spot[0], spot[1]);
   await page.mouse.click(x, y);
   let stirred = false;
   for (let t = 0; t < 1200 && !stirred; t += 50) { await page.clock.runFor(50); const fox = await foxOf(page); stirred = fox.act !== 'sleep'; }
