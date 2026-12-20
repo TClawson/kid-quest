@@ -1,0 +1,331 @@
+// The workbench's recipes (Craft House plan in words, agreed 2026-12-17): what a kid can find by
+// trying mixes of materials (craftmats.js) at the bench, like crafting in Minecraft. Pure rules, no
+// DOM: the recipes, matching a mix, the bench's hints, the book's riddles and what a kid has found.
+//
+// How finding works (the plan's "For a kid"):
+// - A kid puts materials on the bench (up to MAX_KINDS kinds, any amounts) and taps Try. A mix that
+//   is exactly a recipe finds it, and it is theirs to make from then on. Trying never costs
+//   anything: the materials stay in their jars.
+// - The bench guides without telling. Two materials that go together in something not found yet
+//   give off a spark side by side (sparks). A near miss says how it went (hintFor): "It wobbles.
+//   Something heavier?" or "Almost. A little more of the soft one."
+// - The recipe book shows a thing not found yet as a shadow and a one-line riddle, which gets
+//   clearer after a few tries toward it (riddleFor). It never lists amounts.
+// - A squad's hero wakes once three of its troopers are made (heroAwake).
+//
+// Only the Star Rangers and the Ember Clan have print files now (Taylor, 2026-12-20). The other
+// squads, the Ember Clan's hero and the wood-and-print kits are in the book as things to come.
+// Every trooper costs five materials, so a squad of five is 25: what the starter week's bag holds.
+//
+// What a kid has found is synced on the kid (kid.craft.found[<id>] = { d: the day }), and so are the
+// tries toward each thing (kid.craft.tries[<id>] = how many near misses pointed at it).
+
+import { matById, jar } from './craftmats.js';
+
+/** The most kinds of material on the bench at once. */
+export const MAX_KINDS = 4;
+/** Tries toward a thing before its riddle gets clearer, then clearest. */
+export const RIDDLE_STEPS = [2, 4];
+/** Troopers of a squad made before its hero wakes. */
+export const HERO_AFTER = 3;
+
+/** The squads: here now, or later (their material, their hero). */
+export const SQUADS = [
+  { id: 'rangers', name: 'Star Rangers', mat: 'starmetal', about: 'Suited explorers of the moon and the stars, with ray guns, packs and scanners.' },
+  { id: 'ember', name: 'Ember Clan', mat: 'ember', about: 'Rock-armored volcano folk, with lava running in the cracks.' },
+  { id: 'castle', name: 'Castle Guard', mat: 'iron', later: true },
+  { id: 'tide', name: 'Tide Watch', mat: 'seaglass', later: true },
+  { id: 'wild', name: 'Wild Runners', mat: 'vine', later: true },
+];
+export const squadById = (id) => SQUADS.find((s) => s.id === id);
+
+/**
+ * The recipes. kind 'trooper' or 'hero'; mix: { material: amount }; poses: [[id, name]] (the kid picks
+ * one when making it); riddles: the book's three lines, from the haziest to the clearest (the book never
+ * says amounts: the clearest names the materials, the bench's near-miss hints do the counting); later:
+ * in the book as a thing to come (no mix to find yet).
+ */
+export const RECIPES = [
+  // ---- the Star Rangers (Star Metal) ----
+  {
+    id: 'ranger-rifleman', squad: 'rangers', kind: 'trooper', name: 'Ranger Rifleman', mix: { clay: 3, starmetal: 2 },
+    poses: [['fire', 'Fire'], ['charge', 'Charge'], ['leap', 'Rocket leap']],
+    riddles: [
+      'A ranger with a ray rifle: something soft to mold, and something from the stars.',
+      'A ranger with a ray rifle: more of the soft lumps than the star pieces.',
+      'A ranger with a ray rifle: Clay and Star Metal, with more of the Clay.',
+    ],
+  },
+  {
+    id: 'ranger-veteran', squad: 'rangers', kind: 'trooper', name: 'Ranger Veteran', mix: { clay: 2, starmetal: 3 },
+    poses: [['hold', 'Hold the line'], ['advance', 'Advance'], ['overwatch', 'Overwatch']],
+    riddles: [
+      'The squad\'s old hand, who has walked on every moon: soft to mold, and from the stars.',
+      'The squad\'s old hand: more star pieces than soft lumps.',
+      'The squad\'s old hand: Clay and Star Metal, with more of the Star Metal.',
+    ],
+  },
+  {
+    id: 'ranger-heavy', squad: 'rangers', kind: 'trooper', name: 'Ranger Heavy Gunner', mix: { clay: 2, starmetal: 2, stone: 1 },
+    poses: [['blast', 'Blast'], ['advance', 'Advance'], ['kneel', 'Brace']],
+    riddles: [
+      'A ranger who carries the big ray cannon: soft, starry, and something heavy.',
+      'The big ray cannon: as much soft as starry, and a little of something heavy.',
+      'The big ray cannon: Clay and Star Metal in equal parts, and a little Stone.',
+    ],
+  },
+  {
+    id: 'ranger-sharpshooter', squad: 'rangers', kind: 'trooper', name: 'Ranger Sharpshooter', mix: { clay: 2, starmetal: 2, wood: 1 },
+    poses: [['stand', 'Stand and aim'], ['kneel', 'Kneel'], ['perch', 'Perch']],
+    riddles: [
+      'A ranger who waits, then hits from far away: soft, starry, and something that once grew.',
+      'The one who waits: as much soft as starry, and a little of something that grew.',
+      'The one who waits: Clay and Star Metal in equal parts, and a little Wood.',
+    ],
+  },
+  {
+    id: 'ranger-engineer', squad: 'rangers', kind: 'trooper', name: 'Ranger Engineer', mix: { clay: 1, starmetal: 2, wood: 1, stone: 1 },
+    poses: [['advance', 'Advance'], ['fire', 'Fire'], ['shield', 'Shield up']],
+    riddles: [
+      'A ranger who can fix anything with a scanner and a wrench: a bit of everything goes in.',
+      'The fixer: soft, starry, heavy and grown, and the starry one most of all.',
+      'The fixer: Clay, Star Metal, Wood and Stone, with the most Star Metal.',
+    ],
+  },
+  {
+    id: 'ranger-hero', squad: 'rangers', kind: 'hero', name: 'Moon Worm Rider', mix: { clay: 5, starmetal: 3, prism: 1 },
+    poses: [['ride', 'Ride']],
+    riddles: [
+      'Something huge rides up out of the moon dust. It needs something rare and bright.',
+      'The rider from the dust: lots of soft and starry, and one rare bright crystal.',
+      'The rider from the dust: lots of Clay, plenty of Star Metal, and a Prism.',
+    ],
+  },
+  // ---- the Ember Clan (Ember) ----
+  {
+    id: 'ember-warrior', squad: 'ember', kind: 'trooper', name: 'Ash Warrior', mix: { clay: 3, ember: 2 },
+    poses: [['brace', 'Brace'], ['charge', 'Charge'], ['drive', 'Drive']],
+    riddles: [
+      'A clan warrior with a burning spear: something soft to mold, and something with fire inside.',
+      'The burning spear: more of the soft lumps than the glowing rocks.',
+      'The burning spear: Clay and Ember, with more of the Clay.',
+    ],
+  },
+  {
+    id: 'ember-flamecaller', squad: 'ember', kind: 'trooper', name: 'Flamecaller', mix: { clay: 2, ember: 3 },
+    poses: [['command', 'Command'], ['call', 'Call the fire'], ['advance', 'Advance']],
+    riddles: [
+      'The one who calls fire down her staff: soft to mold, and fire inside.',
+      'The fire caller: more glowing rocks than soft lumps.',
+      'The fire caller: Clay and Ember, with more of the Ember.',
+    ],
+  },
+  {
+    id: 'ember-hauler', squad: 'ember', kind: 'trooper', name: 'Magma Hauler', mix: { clay: 2, ember: 2, stone: 1 },
+    poses: [['haul', 'Haul'], ['blast', 'Blast'], ['mortar', 'Mortar']],
+    riddles: [
+      'A clan fighter strong enough to carry a lava cannon: soft, glowing, and something heavy.',
+      'The cannon carrier: as much soft as glowing, and a little of something heavy.',
+      'The cannon carrier: Clay and Ember in equal parts, and a little Stone.',
+    ],
+  },
+  {
+    id: 'ember-stalker', squad: 'ember', kind: 'trooper', name: 'Cinder Stalker', mix: { clay: 2, ember: 2, wood: 1 },
+    poses: [['loose', 'Loose an arrow'], ['kneel', 'Kneel'], ['perch', 'Perch']],
+    riddles: [
+      'A quiet clan archer: soft, glowing, and something that once grew.',
+      'The quiet archer: as much soft as glowing, and a little of something that grew.',
+      'The quiet archer: Clay and Ember in equal parts, and a little Wood.',
+    ],
+  },
+  {
+    id: 'ember-shaper', squad: 'ember', kind: 'trooper', name: 'Stone Shaper', mix: { clay: 1, ember: 2, stone: 2 },
+    poses: [['raise', 'Raise a wall'], ['strike', 'Strike'], ['march', 'March']],
+    riddles: [
+      'One who raises walls out of the ground: glowing, heavy, and a little soft.',
+      'The wall raiser: more heavy and glowing than soft.',
+      'The wall raiser: Ember and Stone in equal parts, and a little Clay.',
+    ],
+  },
+  {
+    id: 'ember-hero', squad: 'ember', kind: 'hero', name: 'Ember Clan hero', later: true,
+    riddles: ['Something with big teeth is stirring deep in the volcano. It wakes later.'],
+  },
+];
+
+const BY_ID = new Map(RECIPES.map((r) => [r.id, r]));
+/** A recipe by id, or undefined. */
+export const recipeById = (id) => BY_ID.get(id);
+/** The recipes that can be found now (their squad is here, and they are not marked later). */
+export const openRecipes = () => RECIPES.filter((r) => !r.later && !squadById(r.squad)?.later);
+/** A squad's recipes, troopers first. */
+export const squadRecipes = (squad) => RECIPES.filter((r) => r.squad === squad);
+
+/** The wood-and-print kits Taylor chose (2026-12-17): in the book as things to come. */
+export const KITS_LATER = ['Crank automaton', 'Tabletop pinball', 'Rubber-band car', 'Trebuchet', 'Marble run wall'];
+
+// ---------- a mix on the bench ----------
+
+/** A mix as written ({ id: amount }), only real materials with whole amounts over nothing. */
+export function cleanMix(mix) {
+  const out = {};
+  for (const [id, n] of Object.entries(mix || {})) {
+    const v = Math.floor(Number(n));
+    if (matById(id) && v > 0) out[id] = v;
+  }
+  return out;
+}
+const kinds = (mix) => Object.keys(mix);
+const total = (mix) => Object.values(mix).reduce((a, b) => a + b, 0);
+const sameMix = (a, b) => kinds(a).length === kinds(b).length && kinds(a).every((k) => a[k] === b[k]);
+
+/** The recipe a mix makes exactly (one that can be found now), or null. */
+export function matchMix(mix, recipes = openRecipes()) {
+  const m = cleanMix(mix);
+  if (!kinds(m).length) return null;
+  return recipes.find((r) => r.mix && sameMix(r.mix, m)) || null;
+}
+
+/** Whether a kid has the materials for a mix in their jars. */
+export const canAfford = (kid, mix) => Object.entries(cleanMix(mix)).every(([id, n]) => jar(kid, id) >= n);
+
+/** How far a mix is from a recipe: every amount apart, added up (a missing kind counts its whole amount). */
+export function mixDistance(mix, recipe) {
+  const m = cleanMix(mix); const r = recipe.mix;
+  const ids = new Set([...kinds(m), ...kinds(r)]);
+  let d = 0;
+  for (const id of ids) d += Math.abs((m[id] || 0) - (r[id] || 0));
+  return d;
+}
+
+// ---------- what a kid has found ----------
+
+/** The day a kid found a recipe, or null. */
+export const foundOn = (kid, id) => kid?.craft?.found?.[id]?.d || null;
+/** Whether a kid has found a recipe. */
+export const hasFound = (kid, id) => Boolean(foundOn(kid, id));
+
+/** Marks a recipe found today. True when it is new. */
+export function markFound(kid, id, day) {
+  if (hasFound(kid, id) || !recipeById(id)) return false;
+  kid.craft ||= {};
+  kid.craft.found ||= {};
+  kid.craft.found[id] = { d: day };
+  return true;
+}
+
+/** Tries toward a recipe (near misses that pointed at it). */
+export const triesToward = (kid, id) => Math.max(0, Math.floor(Number(kid?.craft?.tries?.[id]) || 0));
+
+/** The book's riddle for a recipe: clearer after RIDDLE_STEPS tries toward it. */
+export function riddleFor(kid, recipe) {
+  const t = triesToward(kid, recipe.id);
+  const level = RIDDLE_STEPS.filter((s) => t >= s).length;
+  return recipe.riddles[Math.min(level, recipe.riddles.length - 1)];
+}
+
+/** How many of a squad's troopers a kid has made (kid.craft.made: { <key>: { r: recipe id, ... } }). */
+export function troopersMade(kid, squad) {
+  return Object.values(kid?.craft?.made || {}).filter((m) => recipeById(m?.r)?.squad === squad && recipeById(m.r).kind === 'trooper').length;
+}
+
+/** Whether a squad's hero has woken for a kid: HERO_AFTER of its troopers made. */
+export const heroAwake = (kid, squad) => troopersMade(kid, squad) >= HERO_AFTER;
+
+/** The recipes a kid can find now: open ones, with a hero only once it has woken. */
+export function findable(kid) {
+  return openRecipes().filter((r) => r.kind !== 'hero' || heroAwake(kid, r.squad) || hasFound(kid, r.id));
+}
+
+// ---------- the bench's guiding ----------
+
+// how the bench names each material in its hints and riddles: never its name, a clue to it
+const SAY = {
+  clay: { one: 'the soft one', some: 'something soft to mold' },
+  stone: { one: 'the heavy one', some: 'something heavier' },
+  wood: { one: 'the one that grew', some: 'something that once grew' },
+  starmetal: { one: 'the starry one', some: 'something from the stars' },
+  ember: { one: 'the glowing one', some: 'something with fire inside' },
+  prism: { one: 'the rare bright one', some: 'something rare and bright' },
+  iron: { one: 'the hard one', some: 'something hard' },
+  seaglass: { one: 'the sea one', some: 'something from the sea' },
+  vine: { one: 'the green one', some: 'something green' },
+};
+export const sayOne = (id) => SAY[id]?.one || 'that one';
+export const saySome = (id) => SAY[id]?.some || 'something else';
+
+/**
+ * Pairs of materials on the bench that go together in something the kid hasn't found yet: they
+ * spark side by side. Returns [[a, b]] in the mix's order.
+ */
+export function sparks(kid, mix) {
+  const ids = kinds(cleanMix(mix));
+  const want = findable(kid).filter((r) => !hasFound(kid, r.id));
+  const out = [];
+  for (let i = 0; i < ids.length; i += 1) {
+    for (let j = i + 1; j < ids.length; j += 1) {
+      if (want.some((r) => r.mix[ids[i]] && r.mix[ids[j]])) out.push([ids[i], ids[j]]);
+    }
+  }
+  return out;
+}
+
+/**
+ * What a mix points at: of the things within NEAR of it, one not found yet if there is one (the
+ * closest, then the one tried toward most, then book order), else the closest found one; or null.
+ */
+function nearest(kid, mix) {
+  const near = findable(kid).map((r) => ({ r, d: mixDistance(mix, r) })).filter((x) => x.d <= NEAR);
+  const pick = (xs) => xs.sort((a, b) => a.d - b.d || triesToward(kid, b.r.id) - triesToward(kid, a.r.id))[0] || null;
+  return pick(near.filter((x) => !hasFound(kid, x.r.id))) || pick(near);
+}
+
+/** A near miss is at most this far from its recipe. */
+export const NEAR = 2;
+
+/**
+ * What the bench says when a mix makes nothing: { text, toward } (toward: the recipe it was near,
+ * or null). It never names a material: only how the mix went.
+ */
+export function hintFor(kid, mix) {
+  const m = cleanMix(mix);
+  if (!kinds(m).length) return { text: 'Put some materials on the bench first.', toward: null };
+  if (kinds(m).length === 1) return { text: 'One kind alone just sits there. Try it with something else.', toward: null };
+  const near = nearest(kid, m);
+  if (!near) return { text: 'Nothing happens. Try a different mix.', toward: null };
+  const r = near.r.mix;
+  const missing = kinds(r).filter((id) => !m[id]);
+  const extra = kinds(m).filter((id) => !r[id]);
+  let text;
+  if (missing.length && !extra.length) {
+    text = missing.includes('prism') ? 'It glows for a moment, then fades. Something rare and bright?' : `It wobbles. ${saySome(missing[0]).replace(/^./, (c) => c.toUpperCase())}?`;
+  } else if (extra.length && !missing.length) {
+    text = 'So close! Something on the bench doesn\'t belong.';
+  } else if (!missing.length && !extra.length) {
+    // the same kinds, amounts off: name the one furthest off
+    const id = kinds(r).sort((a, b) => Math.abs(m[b] - r[b]) - Math.abs(m[a] - r[a]))[0];
+    text = m[id] < r[id] ? `Almost. A little more of ${sayOne(id)}.` : `Almost. A little less of ${sayOne(id)}.`;
+  } else {
+    text = 'It shifts and settles. Something is not quite right.';
+  }
+  return { text, toward: hasFound(kid, near.r.id) ? null : near.r };
+}
+
+/**
+ * One try at the bench (it costs nothing): { found: recipe, isNew } for a mix that makes something,
+ * else { hint: text, toward }. A new find is marked; a near miss counts a try toward its recipe.
+ */
+export function tryMix(kid, mix, day) {
+  const r = matchMix(mix, findable(kid));
+  if (r) return { found: r, isNew: markFound(kid, r.id, day) };
+  const h = hintFor(kid, mix);
+  if (h.toward) {
+    kid.craft ||= {};
+    kid.craft.tries ||= {};
+    kid.craft.tries[h.toward.id] = triesToward(kid, h.toward.id) + 1;
+  }
+  return { hint: h.text, toward: h.toward };
+}
+
+/** The total of a mix (for the bench's count). */
+export const mixTotal = (mix) => total(cleanMix(mix));

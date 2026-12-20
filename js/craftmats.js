@@ -117,6 +117,22 @@ export function addMaterial(kid, id, n = 1) {
   return jar(kid, id);
 }
 
+/** Takes n out of a kid's jar (a swap, a print): at most what the jar holds. Returns what is left. */
+export function useMaterial(kid, id, n = 1) {
+  const take = Math.min(Math.floor(n), jar(kid, id));
+  if (!matById(id) || !(take > 0)) return jar(kid, id);
+  kid.craft ||= {};
+  kid.craft.used ||= {};
+  kid.craft.used[id] = count(kid.craft.used[id]) + take;
+  return jar(kid, id);
+}
+
+/** A swap gives this many of one kind for one of another (the plan's 3-for-1). */
+export const SWAP_GIVE = 3;
+
+/** What a swap can get for `give`: any material here now except the one given and a Prism. */
+export const swapTargets = (give) => openMaterials().filter((m) => m.id !== give && m.id !== 'prism').map((m) => m.id);
+
 /**
  * The roll at the end of a game that counted, kept on the kid: today's rolls (kid.craft.rolls
  * { d, n }), the games in a row with nothing (kid.craft.dry), the jar, and the last find
