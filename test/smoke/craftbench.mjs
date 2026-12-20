@@ -3,7 +3,10 @@
 // kinds that go together spark; a near miss says how it went; the right mix finds the Ranger
 // Rifleman, shows its three poses drawn from the picture sheet, and is saved without spending a
 // thing; the recipe book shows it in full and the rest as shadows with riddles, the hero asleep and
-// the squads still to come; a swap gives three of one kind for one of another.
+// the squads still to come; a swap gives three of one kind for one of another. Making it for
+// real: pick a pose, ask a grown-up (the jars give it up, it waits on the bench), and in Parents ›
+// Today the grown-up says Yes, gets the Download link, and taps Printed: it moves to the kid's
+// shelf of things made (the Craft House's shelf spot opens it). Not now gives the materials back.
 // Run: node test/smoke/craftbench.mjs [outDir]
 // (needs `ln -s /opt/node-tools/node_modules node_modules` when node_modules is missing)
 import assert from 'node:assert/strict';
@@ -12,7 +15,7 @@ import { chromium } from 'playwright';
 import { serve } from '../helpers/serve.mjs';
 import { emptyState, defaultTasks, fallbackHash } from '../../js/logic.js';
 import { TEST_DAY as TODAY, at } from '../helpers/clock.mjs';
-import { openKid } from '../helpers/open-kid.mjs';
+import { openKid, openParents } from '../helpers/open-kid.mjs';
 
 const out = (process.argv[2] || 'previews/craftbench').replace(/\/$/, '');
 fs.mkdirSync(out, { recursive: true });
@@ -81,7 +84,8 @@ try {
     await tap(page, '.bn-try');
     await page.waitForSelector('#modal:not([hidden]) .bn-poses');
     assert.match(await page.locator('#modal h2').innerText(), /You found the Ranger Rifleman!/);
-    assert.deepEqual(await page.$$eval('#modal .bn-pose figcaption', (els) => els.map((e) => e.textContent)), ['Fire', 'Charge', 'Rocket leap']);
+    assert.deepEqual(await page.$$eval('#modal .bn-pose span', (els) => els.map((e) => e.textContent)), ['Fire', 'Charge', 'Rocket leap']);
+    assert.equal(await page.locator('#modal [data-action="bench-make"]').isDisabled(), true, 'a pose first');
     await drawn(page, '#modal');
     const craft = await saved(page);
     assert.deepEqual(craft.found, { 'ranger-rifleman': { d: TODAY } });
@@ -151,14 +155,15 @@ try {
 
   // a phone: the bench and the book fit the screen
   {
-    const { ctx, page, errors } = await atBench({ width: 412, height: 915 }, { got: { clay: 3, starmetal: 2, wood: 1, ember: 1 }, found: { 'ranger-rifleman': { d: TODAY }, 'ember-warrior': { d: TODAY } } });
+    const { ctx, page, errors } = await atBench({ width: 412, height: 915 }, { got: { clay: 3, starmetal: 2, wood: 1, ember: 1 }, found: { 'ranger-rifleman': { d: TODAY }, 'ember-warrior': { d: TODAY } }, made: { m0: { r: 'ranger-rifleman', p: 'leap', d: TODAY, s: 'yes' } } });
     for (let i = 0; i < 2; i += 1) await tap(page, '.bn-shelf .jar[data-mat="clay"]');
     await tap(page, '.bn-shelf .jar[data-mat="starmetal"]');
     await tap(page, '.bn-shelf .jar[data-mat="wood"]');
     await tap(page, '.bn-try');
     const wide = () => page.evaluate(() => document.documentElement.scrollWidth);
     assert.ok(await wide() <= 412, `the bench fits (${await wide()})`);
-    await page.screenshot({ path: `${out}/bench-phone.png` });
+    assert.match(await page.locator('.bn-waits').innerText(), /Ranger Rifleman[\s\S]*Rocket leap[\s\S]*Printing soon!/);
+    await page.screenshot({ path: `${out}/bench-phone.png`, fullPage: true });
     await tap(page, '.bn-tab[data-tab="book"]');
     await drawn(page, '.bn-grid');
     assert.ok(await wide() <= 412, `the book fits (${await wide()})`);
@@ -166,6 +171,88 @@ try {
     await tap(page, '.bn-stab[data-squad="ember"]');
     await drawn(page, '.bn-grid');
     await page.screenshot({ path: `${out}/book-ember-phone.png`, fullPage: true });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+  // making it for real: pick a pose, ask; the grown-up says yes, downloads, marks it printed
+  {
+    const { ctx, page, errors } = await atBench({ width: 1280, height: 800 }, { got: { clay: 4, starmetal: 2, ember: 2 }, found: { 'ranger-rifleman': { d: TODAY }, 'ember-warrior': { d: TODAY } } });
+    await tap(page, '.bn-tab[data-tab="book"]');
+    await tap(page, '.bn-card.found');
+    await page.waitForSelector('#modal:not([hidden]) .bn-poses');
+    await drawn(page, '#modal');
+    assert.match(await page.locator('#modal .bn-costs').innerText(), /It takes\s*3\s*Clay\s*2\s*Star Metal/);
+    await page.click('#modal .bn-pose[data-pose="charge"]');
+    await page.waitForSelector('#modal .bn-pose.on[data-pose="charge"]');
+    await drawn(page, '#modal');
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${out}/make-pick-tablet.png` });
+    await page.click('#modal [data-action="bench-make"]');
+    await page.waitForSelector('#modal', { state: 'hidden' });
+    let craft = await saved(page);
+    const [key] = Object.keys(craft.made);
+    assert.deepEqual(craft.made[key], { r: 'ranger-rifleman', p: 'charge', d: TODAY, s: 'ask' });
+    assert.deepEqual(craft.used, { clay: 3, starmetal: 2 }, 'the jars give it up');
+    assert.match(await page.locator('.bn-say').innerText(), /Asked! A grown-up will print your Ranger Rifleman\./);
+    assert.match(await page.locator('.bn-waits').innerText(), /Ranger Rifleman[\s\S]*Charge[\s\S]*Waiting/);
+    await drawn(page, '.bn-waits');
+    await page.screenshot({ path: `${out}/waiting-tablet.png` });
+    // nothing on the shelf yet
+    await tap(page, '.bn-tab[data-tab="made"]');
+    assert.match(await page.locator('.screen.bench').innerText(), /Nothing made yet/);
+    // Parents › Today
+    await tap(page, '[data-action="bench-back"]');
+    await openParents(page);
+    await page.waitForSelector('[data-pin="1"], .screen.parent');
+    if (await page.locator('[data-pin="1"]').count()) for (const k of '1234') await page.click(`[data-pin="${k}"]`);
+    await page.waitForSelector('.craft-makes .mk-row');
+    assert.match(await page.locator('.craft-makes .mk-row .grow').innerText(), /Ava asks for a 3D print: Ranger Rifleman \(Charge\)/);
+    await tap(page, '.craft-makes [data-action="make-yes"]');
+    const href = await page.locator('.craft-makes a[data-dl]').getAttribute('href');
+    assert.equal(href, 'https://github.com/TClawson/kid-quest/releases/download/workshop-figures-1/ranger-rifleman-charge.zip');
+    assert.equal((await saved(page)).made[key].s, 'yes');
+    await drawn(page, '.craft-makes');
+    await page.locator('.craft-makes').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${out}/parent-yes-tablet.png` });
+    await tap(page, '.craft-makes [data-action="make-printed"]');
+    craft = await saved(page);
+    assert.deepEqual(craft.made[key], { r: 'ranger-rifleman', p: 'charge', d: TODAY, s: 'printed', pd: TODAY });
+    assert.equal(await page.locator('.craft-makes').count(), 0, 'nothing left to print');
+    assert.match(await page.locator('.toast').innerText(), /Ava's Ranger Rifleman is on their shelf of things made\./);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+  // the shelf spot opens the things made; Not now gives the materials back
+  {
+    const { ctx, page, errors } = await atBench({ width: 412, height: 915 }, {
+      got: { clay: 6, starmetal: 4, ember: 2 }, used: { clay: 2, ember: 3 },
+      found: { 'ranger-rifleman': { d: TODAY }, 'ember-warrior': { d: TODAY } },
+      made: { m1: { r: 'ranger-rifleman', p: 'fire', d: TODAY, s: 'printed', pd: TODAY }, m2: { r: 'ember-warrior', p: 'drive', d: TODAY, s: 'printed', pd: TODAY }, m3: { r: 'ranger-rifleman', p: 'leap', d: TODAY, s: 'ask' } },
+    });
+    await tap(page, '[data-action="bench-back"]');
+    await page.waitForSelector('.craft-house');
+    await page.evaluate(() => document.querySelector('.c-station[data-spot="shelf"]').click());
+    for (let t = 0; t < 30000 && !await page.locator('.bn-tab.on[data-tab="made"]').count(); t += 250) await page.clock.runFor(250);
+    assert.deepEqual(await page.$$eval('.bn-shelfpage .bn-h', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim())), ['Star Rangers 1 of 5 troopers', 'Ember Clan 1 of 5 troopers']);
+    assert.equal(await page.locator('.bn-made .bn-pose').count(), 2);
+    await drawn(page, '.bn-made');
+    await page.screenshot({ path: `${out}/made-phone.png`, fullPage: true });
+    await tap(page, '[data-action="bench-back"]');
+    await openParents(page);
+    await page.waitForSelector('[data-pin="1"], .screen.parent');
+    if (await page.locator('[data-pin="1"]').count()) for (const k of '1234') await page.click(`[data-pin="${k}"]`);
+    await page.waitForSelector('.craft-makes .mk-row');
+    await page.locator('.craft-makes').scrollIntoViewIfNeeded();
+    await drawn(page, '.craft-makes');
+    await page.screenshot({ path: `${out}/parent-ask-phone.png` });
+    await tap(page, '.craft-makes [data-action="make-no"]');
+    await page.waitForSelector('#modal:not([hidden]) [data-action="modal-yes"]');
+    await page.click('#modal [data-action="modal-yes"]');
+    await page.clock.runFor(200);
+    const craft = await saved(page);
+    assert.equal(craft.made.m3, undefined, 'the ask is gone');
+    assert.deepEqual([craft.got.clay - craft.used.clay, craft.got.starmetal - (craft.used.starmetal || 0)], [7, 6], 'its materials are back');
+    assert.equal(await page.locator('.craft-makes').count(), 0);
     assert.deepEqual(errors, []);
     await ctx.close();
   }

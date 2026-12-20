@@ -1449,6 +1449,7 @@ const craftHandlers = {
     if (id === 'lens') { openLens(); return true; }
     if (id === 'gate') { openPreserve(); return true; }
     if (id === 'bench') { openBench(); return true; }
+    if (id === 'shelf') { openBench('made'); return true; }
     return false;
   },
   onExit: () => {
@@ -2828,6 +2829,7 @@ function parentToday() {
     ${rewardStrip()}
     <div class="today-list">${state.kids.map(todayCard).join('')}</div>
     ${rackAsksCard()}
+    ${benchAsksCard()}
     ${seenCardHtml(state.kids, friendlyDate)}`;
 }
 
@@ -3494,20 +3496,21 @@ let craftBench = null;
 let benchLoad = null;
 const loadBench = () => (benchLoad ||= import('./craftbench.js').then((m) => {
   craftBench = m;
-  Object.assign(actions, m.benchActions);
+  Object.assign(actions, m.benchActions, m.makeActions);
   return m;
 }).catch(() => { benchLoad = null; return null; }));
 const viewBench = () => {
   if (craftBench) return craftBench.viewBench();
-  loadBench().then((m) => { if (m && ui.view === 'bench') m.enterBench(); });
+  loadBench().then((m) => { if (m && ui.view === 'bench') { m.enterBench(benchTab); benchTab = null; } });
   return '<div class="screen bench"><header class="kid-head"><button class="btn ghost round" data-action="bench-back" aria-label="Back to the Craft House">←</button><div class="kid-title"><b>🔧 Workbench</b></div></header><p class="muted">Getting the bench ready…</p></div>';
 };
-/** The bench station in the Craft House: the workbench, its recipe book and swaps. */
-function openBench() {
+/** The bench station in the Craft House: the workbench, its recipe book and swaps (the shelf of things made opens it on Made). */
+function openBench(tab = null) {
   ui.view = 'bench';
-  if (craftBench) craftBench.enterBench(); else render();
+  if (craftBench) craftBench.enterBench(tab); else { benchTab = tab; render(); }
   window.scrollTo(0, 0);
 }
+let benchTab = null; // the tab to open on once the bench has loaded
 const mountBench = (root) => { craftBench?.mountBench(root); };
 
 // A kid's living pictures in Parents (Kids › a kid) bring the coloring pages with them, so they
@@ -3526,6 +3529,13 @@ function livingPicturesCard(kid) {
   return '';
 }
 const mountLiving = (root) => { if (ui.view === 'parent' && ui.editKidId) craftParent?.mountLiving(root); };
+
+/** The parent's Today: the kids' asks for a 3D print, once the bench has loaded (it loads when there are any). */
+function benchAsksCard() {
+  if (craftBench) return craftBench.makesCardHtml(state.kids);
+  if (state.kids.some((k) => Object.values(k.craft?.made || {}).some((m) => m?.s === 'ask' || m?.s === 'yes'))) loadBench().then((m) => { if (m && ui.view === 'parent') render(); });
+  return '';
+}
 
 /** The parent's Today: the kids' asks for a print, once the rack has loaded (it loads when there are any). */
 function rackAsksCard() {

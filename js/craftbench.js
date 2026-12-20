@@ -15,11 +15,12 @@
 // a shadow is the same picture filled with one color. What's on the bench (ui.bench) is not saved.
 // app.js loads this module when a kid first walks up to the bench.
 
-import { ui, kidById, render, save, toast, today, openModal, confirmModal } from './ctx.js';
+import { ui, kidById, render, save, toast, today, openModal, closeModal, confirmModal } from './ctx.js';
 import { MATERIALS, matById, matIcon, jar, addMaterial, useMaterial, swapTargets, SWAP_GIVE } from './craftmats.js';
 import {
-  MAX_KINDS, SQUADS, KITS_LATER, squadById, squadRecipes, cleanMix, tryMix, sparks, hasFound, foundOn,
-  riddleFor, heroAwake, HERO_AFTER, troopersMade, mixTotal,
+  MAX_KINDS, SQUADS, KITS_LATER, squadById, squadRecipes, recipeById, cleanMix, tryMix, sparks, hasFound, foundOn,
+  riddleFor, heroAwake, HERO_AFTER, troopersMade, mixTotal, poseOf, cantMake, missingFor, askToMake, waitingList,
+  printedList, squadShelf, sayYes, sayNotNow, markPrinted, printUrl, extraPrints,
 } from './craftrecipes.js';
 import { icon } from './iconart.js';
 import { dayOfWeek } from './logic.js';
@@ -60,14 +61,14 @@ export function viewBench() {
   // a pile can't be more than the jar holds (a sibling's gift spent elsewhere, another device)
   for (const id of Object.keys(b.mix)) { b.mix[id] = Math.min(b.mix[id], jar(kid, id)); if (!b.mix[id]) delete b.mix[id]; }
   const tab = (id, label) => `<button class="bn-tab${b.tab === id ? ' on' : ''}" data-action="bench-tab" data-tab="${id}" aria-pressed="${b.tab === id}">${label}</button>`;
-  const body = b.tab === 'book' ? bookHtml(kid) : b.tab === 'swap' ? swapHtml(kid) : benchHtml(kid);
+  const body = b.tab === 'book' ? bookHtml(kid) : b.tab === 'swap' ? swapHtml(kid) : b.tab === 'made' ? madeHtml(kid) : benchHtml(kid);
   return `
     <div class="screen bench" style="--kid:${esc(kid.color)}">
       <header class="kid-head">
         <button class="btn ghost round" data-action="bench-back" aria-label="Back to the Craft House">←</button>
         <div class="kid-title"><b>🔧 Workbench</b><small>${esc(kid.name)}'s bench</small></div>
       </header>
-      <nav class="bn-tabs">${tab('bench', 'Bench')}${tab('book', 'Recipe book')}${tab('swap', 'Swap')}</nav>
+      <nav class="bn-tabs">${tab('bench', 'Bench')}${tab('book', 'Recipe book')}${tab('swap', 'Swap')}${tab('made', 'Made')}</nav>
       ${body}
     </div>`;
 }
@@ -96,7 +97,46 @@ function benchHtml(kid) {
     <div class="bn-buttons">
       <button class="btn huge bn-try" data-action="bench-try" ${mixTotal(mix) ? '' : 'disabled'}>✨ Try</button>
       ${ids.length ? '<button class="btn ghost bn-clear" data-action="bench-clear">Clear</button>' : ''}
-    </div>`;
+    </div>
+    ${waitingHtml(kid)}`;
+}
+
+/** What waits for a grown-up, on the bench with a tag. */
+function waitingHtml(kid) {
+  const list = waitingList(kid);
+  if (!list.length) return '';
+  return `<h3 class="bn-h">Waiting for a grown-up</h3>
+    <div class="bn-waits">${list.map((m) => `<div class="bn-wait sq-${esc(m.recipe.squad)}">
+      ${picHtml(m.recipe, m.p, 'small')}
+      <span><b>${esc(m.recipe.name)}</b><small>${esc(poseOf(m.recipe, m.p)?.[1] || '')} · asked on ${esc(dayName(m.d))}</small></span>
+      <span class="bn-tag ${m.s === 'yes' ? 'yes' : ''}">${m.s === 'yes' ? 'Printing soon!' : 'Waiting'}</span>
+    </div>`).join('')}</div>`;
+}
+
+/** A picture of a recipe's pose (drawn from its sheet once on the screen). */
+function picHtml(recipe, pose, size = '') {
+  const i = Math.max(0, recipe.poses.findIndex((p) => p[0] === pose));
+  return `<canvas class="bn-pic ${size}" data-pic="${esc(recipe.id)}" data-pose="${i}" width="${PIC_W}" height="${PIC_H}" aria-hidden="true"></canvas>`;
+}
+const dayName = (day) => (day ? WEEKDAY[dayOfWeek(day)] : '');
+
+// ---------- the shelf of things made ----------
+
+function madeHtml(kid) {
+  const printed = printedList(kid);
+  const squads = SQUADS.filter((sq) => !sq.later);
+  const pages = squads.map((sq) => {
+    const sh = squadShelf(kid, sq.id);
+    const mine = printed.filter((m) => m.recipe.squad === sq.id);
+    return `<section class="bn-shelfpage sq-${esc(sq.id)}">
+      <h3 class="bn-h">${esc(sq.name)} <span class="bn-count">${sh.made} of ${sh.troopers} troopers</span>${sh.hero ? ' <span class="bn-count">and the hero!</span>' : ''}</h3>
+      ${mine.length ? `<div class="bn-made">${mine.map((m) => `<figure class="bn-pose">${picHtml(m.recipe, m.p)}<figcaption>${esc(m.recipe.name)}<small>${esc(poseOf(m.recipe, m.p)?.[1] || '')}</small></figcaption></figure>`).join('')}</div>`
+    : `<p class="bn-help">None yet.</p>`}
+    </section>`;
+  }).join('');
+  return `
+    <p class="bn-help">${printed.length ? 'Everything a grown-up has printed for you.' : 'Nothing made yet. Find something in the recipe book, pick a pose and ask a grown-up to print it!'}</p>
+    ${pages}`;
 }
 
 const sinceWords = (day) => (day ? `Found on ${WEEKDAY[dayOfWeek(day)]}` : '');
@@ -163,10 +203,11 @@ function swapHtml(kid) {
     ${b.give && b.get ? `<div class="bn-buttons"><button class="btn huge" data-action="swap-go">Swap ${SWAP_GIVE} ${esc(matById(b.give).name)} for 1 ${esc(matById(b.get).name)}</button></div>` : ''}`;
 }
 
-/** The bench opens (the `bench` station): as it was left, unless another kid left it. */
-export function enterBench() {
+/** The bench opens (the `bench` station; the `shelf` station opens it on Made): as it was left, unless another kid left it. */
+export function enterBench(tab = null) {
   const b = bench();
   if (b.kid !== ui.kidId) Object.assign(b, { tab: 'bench', mix: {}, squad: 'rangers', give: null, get: null, kid: ui.kidId });
+  if (tab) b.tab = tab;
   b.said = null;
   render();
 }
@@ -209,28 +250,41 @@ export function drawPic(canvas, recipe, pose = 0, shadow = null) {
 /** After a redraw: every picture on the screen (and in a pop-up) is drawn from its sheet. */
 export function mountBench(root) {
   for (const c of root.querySelectorAll('canvas[data-pic]:not([data-drawn])')) {
-    const r = squadRecipes(squadOf(c.dataset.pic)).find((x) => x.id === c.dataset.pic);
-    if (!r) continue;
+    const r = recipeById(c.dataset.pic);
+    if (!r || r.later) continue;
     const shadow = c.dataset.shadow ? getComputedStyle(c).getPropertyValue('--shadow').trim() || '#000000' : null;
     drawPic(c, r, Number(c.dataset.pose) || 0, shadow);
   }
 }
-const squadOf = (id) => SQUADS.find((s) => id.startsWith(s.id === 'rangers' ? 'ranger-' : `${s.id}-`))?.id || '';
 
 // ---------- what the buttons do ----------
 
 const kidNow = () => kidById(ui.kidId);
 
-/** The pop-up for a thing found: its poses big, with their names. */
-function showRecipe(r, fresh) {
+/** The pop-up for a thing found: its poses big to pick from, what it costs, and the ask for a print. */
+function showRecipe(r, fresh, pick = null) {
+  const kid = kidNow();
+  if (!kid) return;
   const squad = squadById(r.squad);
-  const poses = r.poses.map((p, i) => `<figure class="bn-pose"><canvas class="bn-pic big" data-pic="${esc(r.id)}" data-pose="${i}" width="${PIC_W}" height="${PIC_H}" aria-hidden="true"></canvas><figcaption>${esc(p[1])}</figcaption></figure>`).join('');
+  const chosen = pick ?? (r.poses.length === 1 ? r.poses[0][0] : null);
+  const poses = r.poses.map(([id, name], i) => `<button class="bn-pose pick${chosen === id ? ' on' : ''}" data-action="bench-pose" data-id="${esc(r.id)}" data-pose="${esc(id)}" data-fresh="${fresh ? 1 : ''}" aria-pressed="${chosen === id}">
+      <canvas class="bn-pic big" data-pic="${esc(r.id)}" data-pose="${i}" width="${PIC_W}" height="${PIC_H}" aria-hidden="true"></canvas><span>${esc(name)}</span></button>`).join('');
+  const cost = Object.entries(r.mix).map(([id, n]) => `<span class="bn-cost">${icon(matIcon(id))}<b>${n}</b> ${esc(matById(id).name)}</span>`).join('');
+  const why = cantMake(kid, r, chosen || r.poses[0][0]);
+  const missing = Object.entries(missingFor(kid, r)).map(([id, n]) => `${n} more ${matById(id).name}`).join(' and ');
+  const lead = fresh
+    ? `A new ${esc(squad.name)} ${r.kind === 'hero' ? 'hero' : 'trooper'} is in your recipe book. Your materials are still in their jars.`
+    : `One of the ${esc(squad.name)}.`;
   openModal(`
     <h2>${esc(fresh ? `You found the ${r.name}!` : r.name)}</h2>
-    <p class="bn-found-line">${fresh ? `A new ${esc(squad.name)} ${r.kind === 'hero' ? 'hero' : 'trooper'} is in your recipe book. Your materials are still in their jars.` : `${esc(r.about || `One of the ${squad.name}.`)}`}</p>
+    <p class="bn-found-line">${lead} To make it for real, pick a pose:</p>
     <div class="bn-poses sq-${esc(squad.id)}" style="--n:${r.poses.length}">${poses}</div>
-    <p class="bn-help">Making it for real comes soon: you'll pick a pose and a grown-up will print it.</p>
-    <div class="row end"><button class="btn" data-action="modal-close">${fresh ? 'Awesome!' : 'OK'}</button></div>`);
+    <p class="bn-costs">It takes ${cost}</p>
+    ${why === 'materials' ? `<p class="bn-help">You need ${esc(missing)}. Keep playing games to fill your jars!</p>` : ''}
+    <div class="row end">
+      <button class="btn ghost" data-action="modal-close">${fresh ? 'Later' : 'Close'}</button>
+      <button class="btn" data-action="bench-make" data-id="${esc(r.id)}" data-pose="${esc(chosen || '')}" ${!why && chosen ? '' : 'disabled'}>🖨️ Ask a grown-up to print it</button>
+    </div>`);
   const open = document.getElementById('modal');
   if (open) mountBench(open);
 }
@@ -278,10 +332,32 @@ export const benchActions = {
   },
   'bench-show': (el) => {
     const kid = kidNow();
-    const r = squadRecipes(squadOf(el.dataset.id)).find((x) => x.id === el.dataset.id);
+    const r = recipeById(el.dataset.id);
     if (!kid || !r || !hasFound(kid, r.id)) return;
     sounds.tap();
     showRecipe(r, false);
+  },
+  'bench-pose': (el) => {
+    const r = recipeById(el.dataset.id);
+    if (!r || !poseOf(r, el.dataset.pose)) return;
+    sounds.tap();
+    showRecipe(r, Boolean(el.dataset.fresh), el.dataset.pose);
+  },
+  'bench-make': (el) => {
+    const kid = kidNow();
+    const r = recipeById(el.dataset.id);
+    if (!kid || !r) return;
+    const key = `m${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+    const made = askToMake(kid, r, el.dataset.pose, today(), key);
+    if (!made) return;
+    save();
+    closeModal();
+    sounds.find();
+    const b = bench();
+    b.tab = 'bench';
+    b.said = { kind: 'found', text: `Asked! A grown-up will print your ${r.name}.` };
+    render();
+    window.scrollTo(0, 0);
   },
   'swap-give': (el) => { const b = bench(); b.give = el.dataset.mat; b.get = null; sounds.tap(); render(); },
   'swap-get': (el) => { bench().get = el.dataset.mat; sounds.tap(); render(); },
@@ -305,6 +381,72 @@ export const benchActions = {
         render();
       },
     });
+  },
+};
+
+// ---------- the grown-up's side: Parents › Today ----------
+
+/** Whether any kid has a print waiting for a grown-up (app.js loads this module for the card then). */
+export const anyWaiting = (kids) => (kids || []).some((k) => waitingList(k).length);
+
+/** Parents › Today: every kid's ask for a 3D print, with Yes / Not now, then Download and Printed. */
+export function makesCardHtml(kids) {
+  const rows = (kids || []).flatMap((kid) => waitingList(kid).map((m) => ({ kid, ...m })));
+  if (!rows.length) return '';
+  return `<section class="card craft-seen craft-makes">
+      <h2>🔧 Things to 3D print</h2>
+      <p class="muted small">A kid found something at the Craft House workbench and spent their materials on it. Not now puts the materials back in their jars. Download gets a zip with the figure at game size (import it at 100% in Bambu Studio), its clip-ins and a README with the print settings.</p>
+      ${rows.map(({ kid, key, recipe, p, d, s: st }) => {
+    const pose = poseOf(recipe, p)?.[1] || '';
+    const what = `${recipe.name} (${pose})`;
+    const acts = st === 'ask'
+      ? `<button class="btn" data-action="make-yes" data-kid="${esc(kid.id)}" data-key="${esc(key)}" aria-label="Yes: ${esc(kid.name)}'s ${esc(what)}">Yes</button>`
+      : `<a class="btn" href="${esc(printUrl(recipe, p))}" target="_blank" rel="noopener" data-dl="${esc(recipe.id)}-${esc(p)}">⬇️ Download</a>
+         ${extraPrints(recipe).map(([url, words]) => `<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">⬇️ ${esc(words)}</a>`).join('')}
+         <button class="btn" data-action="make-printed" data-kid="${esc(kid.id)}" data-key="${esc(key)}" aria-label="Printed: ${esc(kid.name)}'s ${esc(what)}">✓ Printed</button>`;
+    return `
+        <div class="list-row cs-row mk-row sq-${esc(recipe.squad)}" data-kid="${esc(kid.id)}" data-key="${esc(key)}">
+          ${picHtml(recipe, p, 'small')}
+          <div class="grow"><b>${esc(kid.name)} asks for a 3D print: ${esc(what)}</b> <small class="muted">${st === 'yes' ? 'You said yes. Ready to print.' : `Asked on ${esc(dayName(d))}.`}</small></div>
+          <span class="mk-acts">${acts}
+          <button class="btn ghost" data-action="make-no" data-kid="${esc(kid.id)}" data-key="${esc(key)}" aria-label="Not now: ${esc(kid.name)}'s ${esc(what)}">Not now</button></span>
+        </div>`;
+  }).join('')}
+    </section>`;
+}
+
+export const makeActions = {
+  'make-yes': (el) => {
+    const kid = kidById(el.dataset.kid);
+    if (!sayYes(kid, el.dataset.key)) return;
+    save();
+    render();
+  },
+  'make-no': (el) => {
+    const kid = kidById(el.dataset.kid);
+    const m = kid?.craft?.made?.[el.dataset.key];
+    const r = recipeById(m?.r);
+    if (!r) return;
+    confirmModal({
+      title: `Not now: ${kid.name}'s ${r.name}?`,
+      text: 'Their materials go back in their jars, and they can ask again.',
+      yes: 'Not now',
+      onYes: () => {
+        const now = kidById(el.dataset.kid);
+        if (!sayNotNow(now, el.dataset.key)) return;
+        save();
+        toast(`Not now: ${kid.name}'s materials are back in their jars.`);
+        render();
+      },
+    });
+  },
+  'make-printed': (el) => {
+    const kid = kidById(el.dataset.kid);
+    const r = recipeById(kid?.craft?.made?.[el.dataset.key]?.r);
+    if (!markPrinted(kid, el.dataset.key, today())) return;
+    save();
+    toast(`${kid.name}'s ${r.name} is on their shelf of things made.`);
+    render();
   },
 };
 
