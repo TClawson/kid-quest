@@ -8,22 +8,28 @@
 // - Recipe book: a page for each squad here now, a card for each thing: found ones in full, the
 //   others as a shadow with a riddle; a hero as a question mark until three of its squad's troopers
 //   are made. The squads still to come and the wood-and-print kits have their own page.
-// - Swap: three of one kind for one of the kid's choice (never a Prism, never one still to come).
+// - Swap & gift: three of one kind for one of the kid's choice (never a Prism, never one still to
+//   come), and one material a day given to a brother or sister who has picked a squad (theirs on
+//   this device is written here; one on their own device gets two fields of their cloud document,
+//   cloud.js giveMaterial). A gift shows on their bench for three days.
+// Brothers' and sisters' finds of the last week show on the bench as news: that something was
+// found and one material that was in it, never the whole mix (craftrecipes.js siblingNews).
 //
 // The pictures are the figures' Blender renders cut down to pixels, one sheet per squad
 // (icons/workshop/<squad>.png: a row per recipe in book order, a column per pose, PIC_W x PIC_H each);
 // a shadow is the same picture filled with one color. What's on the bench (ui.bench) is not saved.
 // app.js loads this module when a kid first walks up to the bench.
 
-import { ui, state, kidById, render, save, toast, today, openModal, closeModal, confirmModal } from './ctx.js';
+import { ui, state, kidById, render, save, toast, today, openModal, closeModal, confirmModal, family, cloudCfg } from './ctx.js';
+import { loadCloud } from './sync-ui.js';
 import {
   MATERIALS, matById, matIcon, jar, addMaterial, useMaterial, swapTargets, SWAP_GIVE, starterOf, startStarter, starterDay,
-  bagTotal, STARTER_DAYS, mapMaterials, claimWeek, claimedWeek,
+  bagTotal, STARTER_DAYS, mapMaterials, claimWeek, claimedWeek, canGive, giveOut, giftEntry, receiveGift, recentGifts,
 } from './craftmats.js';
 import {
   MAX_KINDS, SQUADS, KITS_LATER, squadById, squadRecipes, recipeById, cleanMix, tryMix, sparks, hasFound, foundOn,
   riddleFor, heroAwake, HERO_AFTER, troopersMade, mixTotal, poseOf, cantMake, missingFor, askToMake, waitingList,
-  printedList, squadShelf, sayYes, sayNotNow, markPrinted, printUrl, extraPrints,
+  printedList, squadShelf, sayYes, sayNotNow, markPrinted, printFile, extraPrints, PRINT_FOLDER, siblingNews,
 } from './craftrecipes.js';
 import { icon } from './iconart.js';
 import { dayOfWeek, weeklyRewardInfo, weekStart, addDays } from './logic.js';
@@ -48,7 +54,7 @@ export function picCell(recipe, pose = 0) {
 // ---------- the bench's own state (not saved) ----------
 
 function bench() {
-  ui.bench ||= { tab: 'bench', mix: {}, said: null, squad: 'rangers', give: null, get: null };
+  ui.bench ||= { tab: 'bench', mix: {}, said: null, squad: 'rangers', give: null, get: null, giftTo: null, giftMat: null };
   return ui.bench;
 }
 
@@ -75,10 +81,60 @@ export function viewBench() {
   return `
     <div class="screen bench" style="--kid:${esc(kid.color)}">
       ${head}
-      ${starterLine(kid)}${weekPickHtml(kid)}
-      <nav class="bn-tabs">${tab('bench', 'Bench')}${tab('book', 'Recipe book')}${tab('swap', 'Swap')}${tab('made', 'Made')}</nav>
+      ${starterLine(kid)}${giftLine(kid)}${weekPickHtml(kid)}
+      <nav class="bn-tabs">${tab('bench', 'Bench')}${tab('book', 'Recipe book')}${tab('swap', 'Swap & gift')}${tab('made', 'Made')}</nav>
       ${body}
     </div>`;
+}
+
+// ---------- brothers and sisters ----------
+
+const firstName = (k) => String(k?.name || '').trim().split(/\s+/)[0];
+
+/**
+ * The kid's brothers and sisters: [{ id, name, color, local, started, found }], each once, this
+ * device's first (in full), then the others from the cloud (family.buddies). started: they have
+ * picked a squad at the workbench (only they can get a gift); found: what they have found there.
+ */
+export function siblingsOf(meId, kids = state.kids, buddies = family?.buddies) {
+  const seen = new Set([meId]);
+  const out = [];
+  for (const k of kids || []) {
+    if (!k?.id || seen.has(k.id)) continue;
+    seen.add(k.id);
+    out.push({ id: k.id, name: k.name, color: k.color, local: true, started: Boolean(starterOf(k)), found: k.craft?.found || {} });
+  }
+  for (const b of buddies || []) {
+    if (!b?.id || seen.has(b.id)) continue;
+    seen.add(b.id);
+    out.push({ id: b.id, name: b.name, color: b.color, local: false, started: Boolean(b.benchStarted), found: b.benchFound || {} });
+  }
+  return out;
+}
+
+const nameOf = (id) => firstName(kidById(id) || (family?.buddies || []).find((b) => b.id === id)) || 'Someone';
+
+/** The banner for gifts from the last three days (the newest, and how many more). */
+function giftLine(kid) {
+  const gifts = recentGifts(kid, today());
+  if (!gifts.length) return '';
+  const g = gifts[0];
+  const when = g.d === today() ? 'today' : `on ${dayName(g.d)}`;
+  const more = gifts.length > 1 ? ` (and ${gifts.length - 1} more gift${gifts.length > 2 ? 's' : ''} this week)` : '';
+  return `<p class="bn-banner bn-gift">🎁 ${esc(nameOf(g.from))} gave you 1 ${esc(matById(g.m).name)} ${when}!${more}</p>`;
+}
+
+/** Brothers' and sisters' finds of the last week, as news on the bench. */
+function newsHtml(kid) {
+  const news = siblingNews(siblingsOf(kid.id), today());
+  if (!news.length) return '';
+  return `<ul class="bn-news">${news.map((n) => {
+    const r = recipeById(n.r);
+    const when = n.d === today() ? 'today' : `on ${dayName(n.d)}`;
+    return `<li>📣 ${hasFound(kid, n.r)
+      ? `${esc(firstName(n))} found the ${esc(r.name)} too, ${when}.`
+      : `${esc(firstName(n))} found something new ${when}! It had ${esc(matById(n.m).name)} in it.`}</li>`;
+  }).join('')}</ul>`;
 }
 
 // ---------- the starter week (craftmats.js) ----------
@@ -151,6 +207,7 @@ function benchHtml(kid) {
   return `
     ${tutorialFor(kid) ? `<p class="bn-say near bn-tut">Your first recipe, the ${esc(tutorialFor(kid).name)}: put ${esc(mixWords(tutorialFor(kid).mix))} on the bench and tap Try!</p>` : ''}
     <p class="bn-help">Tap a jar to put one on the bench. Tap the bench to take one back. Trying is free: everything goes back in the jars.</p>
+    ${newsHtml(kid)}
     <div class="jar-shelf bn-shelf">${shelfOrder().map((m) => (full && !mix[m.id] && !m.later
     ? `<button class="jar empty" disabled aria-label="${esc(m.name)}: the bench holds ${MAX_KINDS} kinds">${icon(matIcon(m.id))}<b>${leftIn(kid, m.id)}</b><small>${esc(m.name)}</small></button>`
     : jarButton(kid, m, 'bench-add'))).join('')}</div>
@@ -268,13 +325,33 @@ function swapHtml(kid) {
     ${can.length ? `<div class="jar-shelf bn-shelf">${can.map((m) => pick(m, b.give === m.id, 'swap-give')).join('')}</div>` : `<p class="bn-say">You need ${SWAP_GIVE} of one kind to swap. Keep playing games to fill your jars!</p>`}
     ${b.give ? `<h3 class="bn-h">2. Get 1</h3>
     <div class="jar-shelf bn-shelf">${targets.map((id) => pick(matById(id), b.get === id, 'swap-get')).join('')}</div>` : ''}
-    ${b.give && b.get ? `<div class="bn-buttons"><button class="btn huge" data-action="swap-go">Swap ${SWAP_GIVE} ${esc(matById(b.give).name)} for 1 ${esc(matById(b.get).name)}</button></div>` : ''}`;
+    ${b.give && b.get ? `<div class="bn-buttons"><button class="btn huge" data-action="swap-go">Swap ${SWAP_GIVE} ${esc(matById(b.give).name)} for 1 ${esc(matById(b.get).name)}</button></div>` : ''}
+    ${giftHtml(kid)}`;
+}
+
+/** The gift corner: one material a day to a brother or sister who has picked a squad. */
+function giftHtml(kid) {
+  const b = bench();
+  const sibs = siblingsOf(kid.id).filter((s) => s.started);
+  const have = MATERIALS.filter((m) => !m.later && jar(kid, m.id) >= 1);
+  if (b.giftTo && !sibs.some((s) => s.id === b.giftTo)) b.giftTo = null;
+  if (b.giftMat && !have.some((m) => m.id === b.giftMat)) b.giftMat = null;
+  const head = '<h3 class="bn-h bn-gift-h">🎁 Give a gift</h3><p class="bn-help">Give 1 material to a brother or sister. One gift a day.</p>';
+  const gave = kid.craft?.gave;
+  if (!canGive(kid, today())) return `${head}<p class="bn-say">You gave ${esc(nameOf(gave.to))} 1 ${esc(matById(gave.m)?.name || '')} today. You can give another gift tomorrow.</p>`;
+  if (!sibs.length) return `${head}<p class="bn-say">Gifts open once a brother or sister picks their squad at the workbench.</p>`;
+  if (!have.length) return `${head}<p class="bn-say">Your jars are empty. Play games to find something to give!</p>`;
+  const to = sibs.find((s) => s.id === b.giftTo);
+  return `${head}
+    <div class="bn-sibs">${sibs.map((s) => `<button class="btn bn-sib${s.id === b.giftTo ? ' picked' : ''}" data-action="gift-to" data-to="${esc(s.id)}" aria-pressed="${s.id === b.giftTo}" style="--sib:${esc(s.color || '#888')}">${esc(firstName(s))}</button>`).join('')}</div>
+    ${to ? `<div class="jar-shelf bn-shelf">${have.map((m) => `<button class="jar${b.giftMat === m.id ? ' picked' : ''}" data-action="gift-mat" data-mat="${m.id}" aria-pressed="${b.giftMat === m.id}">${icon(matIcon(m.id))}<b>${jar(kid, m.id)}</b><small>${esc(m.name)}</small></button>`).join('')}</div>` : ''}
+    ${to && b.giftMat ? `<div class="bn-buttons"><button class="btn huge" data-action="gift-go">🎁 Give 1 ${esc(matById(b.giftMat).name)} to ${esc(firstName(to))}</button></div>` : ''}`;
 }
 
 /** The bench opens (the `bench` station; the `shelf` station opens it on Made): as it was left, unless another kid left it. */
 export function enterBench(tab = null) {
   const b = bench();
-  if (b.kid !== ui.kidId) Object.assign(b, { tab: 'bench', mix: {}, squad: starterOf(kidById(ui.kidId))?.sq || 'rangers', give: null, get: null, kid: ui.kidId });
+  if (b.kid !== ui.kidId) Object.assign(b, { tab: 'bench', mix: {}, squad: starterOf(kidById(ui.kidId))?.sq || 'rangers', give: null, get: null, giftTo: null, giftMat: null, kid: ui.kidId });
   if (tab) b.tab = tab;
   b.said = null;
   render();
@@ -480,6 +557,35 @@ export const benchActions = {
       },
     });
   },
+  'gift-to': (el) => { const b = bench(); b.giftTo = el.dataset.to; sounds.tap(); render(); },
+  'gift-mat': (el) => { bench().giftMat = el.dataset.mat; sounds.tap(); render(); },
+  'gift-go': () => {
+    const kid = kidNow(); const b = bench();
+    const to = kid && siblingsOf(kid.id).find((s) => s.id === b.giftTo && s.started);
+    const mat = matById(b.giftMat);
+    if (!kid || !to || !mat || jar(kid, mat.id) < 1 || !canGive(kid, today())) return;
+    confirmModal({
+      title: `Give ${firstName(to)} 1 ${mat.name}?`,
+      text: 'It leaves your jar and goes in theirs. You can give one gift a day.',
+      yes: 'Give it',
+      onYes: () => {
+        const now = kidNow();
+        const local = kidById(to.id);
+        if (!now || (!local && !cloudCfg)) return;
+        const day = today();
+        if (!giveOut(now, mat.id, to.id, day)) return;
+        const key = `g${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+        const entry = giftEntry(now.id, mat.id, day);
+        if (local) receiveGift(local, mat.id, key, entry);
+        else loadCloud().then((mod) => mod.giveMaterial(cloudCfg.familyId, to.id, mat.id, key, entry)).catch((err) => console.error('Kid Quest gift', err));
+        save();
+        sounds.find();
+        toast(`Given! ${firstName(to)} has your ${mat.name} now.`);
+        b.giftTo = null; b.giftMat = null;
+        render();
+      },
+    });
+  },
 };
 
 // ---------- the grown-up's side: Parents › Today ----------
@@ -493,14 +599,13 @@ export function makesCardHtml(kids) {
   if (!rows.length) return '';
   return `<section class="card craft-seen craft-makes">
       <h2>🔧 Things to 3D print</h2>
-      <p class="muted small">A kid found something at the Craft House workbench and spent their materials on it. Not now puts the materials back in their jars. Download gets a zip with the figure at game size (import it at 100% in Bambu Studio), its clip-ins and a README with the print settings.</p>
+      <p class="muted small">A kid found something at the Craft House workbench and spent their materials on it. Not now puts the materials back in their jars. Once you say yes, the card names its print file: a zip in the project files (${esc(PRINT_FOLDER)}) with the figure at game size (import it at 100% in Bambu Studio), its clip-ins and a README with the print settings.</p>
       ${rows.map(({ kid, key, recipe, p, d, s: st }) => {
     const pose = poseOf(recipe, p)?.[1] || '';
     const what = `${recipe.name} (${pose})`;
     const acts = st === 'ask'
       ? `<button class="btn" data-action="make-yes" data-kid="${esc(kid.id)}" data-key="${esc(key)}" aria-label="Yes: ${esc(kid.name)}'s ${esc(what)}">Yes</button>`
-      : `<a class="btn" href="${esc(printUrl(recipe, p))}" target="_blank" rel="noopener" data-dl="${esc(recipe.id)}-${esc(p)}">⬇️ Download</a>
-         ${extraPrints(recipe).map(([url, words]) => `<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">⬇️ ${esc(words)}</a>`).join('')}
+      : `${[[printFile(recipe, p), 'Print file'], ...extraPrints(recipe)].map(([file, words]) => `<span class="mk-file">📁 ${esc(words)}: <code>${esc(file)}</code> <button class="btn ghost small-btn" data-action="make-copy" data-file="${esc(file)}" aria-label="Copy the name ${esc(file)}">Copy</button></span>`).join('')}
          <button class="btn" data-action="make-printed" data-kid="${esc(kid.id)}" data-key="${esc(key)}" aria-label="Printed: ${esc(kid.name)}'s ${esc(what)}">✓ Printed</button>`;
     return `
         <div class="list-row cs-row mk-row sq-${esc(recipe.squad)}" data-kid="${esc(kid.id)}" data-key="${esc(key)}">
@@ -514,6 +619,12 @@ export function makesCardHtml(kids) {
 }
 
 export const makeActions = {
+  'make-copy': (el) => {
+    const file = el.dataset.file;
+    if (!file) return;
+    const done = () => toast(`Copied ${file}. Find it in the project files: ${PRINT_FOLDER}.`);
+    navigator.clipboard?.writeText(file).then(done, done) ?? done();
+  },
   'make-yes': (el) => {
     const kid = kidById(el.dataset.kid);
     if (!sayYes(kid, el.dataset.key)) return;

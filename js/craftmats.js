@@ -232,6 +232,44 @@ export function claimWeek(kid, monday, id) {
 /** Whether a kid has picked their material for a chore week. */
 export const claimedWeek = (kid, monday) => Boolean(kid?.craft?.week?.[monday]);
 
+// ---------- gifts between brothers and sisters ----------
+//
+// A kid can give one material a day to a brother or sister (the plan's decision 3, A): it leaves
+// their jar (kid.craft.gave { d, to, m } marks the day's gift) and lands in the sibling's
+// (craft.got, an increment) with a note (craft.gifts[<key>] = { from, m, d }).
+
+/** Whether a kid can still give a material today. */
+export const canGive = (kid, day) => kid?.craft?.gave?.d !== day;
+
+/** A kid gives one of a material to a sibling (to: their id). True when it left the jar. */
+export function giveOut(kid, id, to, day) {
+  if (!canGive(kid, day) || !to || !matById(id) || jar(kid, id) < 1) return false;
+  useMaterial(kid, id, 1);
+  kid.craft.gave = { d: day, to, m: id };
+  return true;
+}
+
+/** What a gift writes on the sibling (their gifts[key]). */
+export const giftEntry = (from, id, day) => ({ from, m: id, d: day });
+
+/** A sibling on this device gets a gift: one in the jar and its note. */
+export function receiveGift(kid, id, key, entry) {
+  if (!matById(id) || kid?.craft?.gifts?.[key]) return false;
+  addMaterial(kid, id, 1);
+  kid.craft.gifts ||= {};
+  kid.craft.gifts[key] = entry;
+  return true;
+}
+
+/** The gifts a kid got in the last few days, newest first: [{ key, from, m, d }]. */
+export function recentGifts(kid, day, days = 3) {
+  const from = dayPlus(day, -(days - 1));
+  return Object.entries(kid?.craft?.gifts || {})
+    .map(([key, g]) => ({ key, ...g }))
+    .filter((g) => matById(g.m) && g.d >= from && g.d <= day)
+    .sort((a, b) => String(b.d).localeCompare(String(a.d)) || b.key.localeCompare(a.key));
+}
+
 /** A swap gives this many of one kind for one of another (the plan's 3-for-1). */
 export const SWAP_GIVE = 3;
 
