@@ -406,6 +406,14 @@ span.dot.other { background: #f76707; }
 .play-top b { flex: 1; }
 .play-left { display: block; font-size: 0.8rem; font-weight: 400; opacity: 0.9; }
 .play-close { pointer-events: auto; }
+.play-note { position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 64px); left: 50%; transform: translateX(-50%); width: min(92vw, 420px); display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: #fff6dc; color: #3a2a1a; border: 3px solid #3a2a1a; border-radius: 10px; box-shadow: 0 4px 0 rgba(27, 20, 48, 0.45); pointer-events: none; z-index: 2; animation: note-in 0.25s ease-out; }
+.play-note[hidden] { display: none; }
+.play-note .ic { --ip: 4; flex: none; width: auto; }
+.play-note span.ic[data-icon] > svg { margin: 0; }
+.play-note > span:last-child { display: grid; gap: 2px; }
+.play-note small { font-size: 0.8rem; color: #6a5440; }
+@keyframes note-in { from { transform: translate(-50%, -12px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .play-note { animation: none; } }
 
 /* habits: month count, habit stars, the kid's plan, last week's look-back, the family party */
 .month-line { margin: 10px 0 0; }

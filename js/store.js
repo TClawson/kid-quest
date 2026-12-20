@@ -233,7 +233,11 @@ const KID_COUNTS = new Set(['spent', 'gemsSpent', 'printTickets', 'ticketsUsed']
 // December (xmas.js): the ornaments found and the maps whose photo gave one only grow; tinsel is a count
 const XMAS_LISTS = new Set(['found', 'photo']);
 const isList = (p) => (p.length === 1 && KID_LISTS.has(p[0])) || (p.length === 2 && p[0] === 'buddyOwned') || (p.length === 2 && p[0] === 'xmas' && XMAS_LISTS.has(p[1]));
-const isCount = (p) => (p.length === 1 && KID_COUNTS.has(p[0])) || (p.length === 2 && p[0] === 'xmas' && p[1] === 'tinsel');
+// the workshop's jars (craftmats.js): every material that went in (craft.got.<id>) and every one
+// that left (craft.used.<id>) only grow, so two devices filling one jar at once both count
+const CRAFT_COUNTS = new Set(['got', 'used']);
+const isCount = (p) => (p.length === 1 && KID_COUNTS.has(p[0])) || (p.length === 2 && p[0] === 'xmas' && p[1] === 'tinsel')
+  || (p.length === 3 && p[0] === 'craft' && CRAFT_COUNTS.has(p[1]));
 
 // December maps a kid gets for the first time are sent a field at a time, so another device's
 // present or ornament written meanwhile is kept (xmas.js, xmasgifts.js); so is a kid's first
