@@ -1580,6 +1580,133 @@ const ICONS = {
     ],
     pal: { r: '#f0483c', h: '#8a90ac', S: '#d4d8e8', s: '#9aa0b8', k: '#3a3450' },
   },
+  // ---------- the workshop's materials (js/craftmats.js), one for each jar ----------
+  // Wood: a stack of planks tied with a strap, their ends showing
+  'mat-wood': {
+    rows: [
+      'WWWWbWWe',
+      'wwkwbwwE',
+      '....b...',
+      'WWWWbWWe',
+      'wwwwbkwE',
+      '....b...',
+      'WWWWbWWe',
+      'wkwwbwwE',
+    ],
+    pal: { W: '#e8b070', w: '#b87a40', k: '#8a5426', e: '#f6d8a8', E: '#d0a060', b: '#7a5232' },
+  },
+  // Stone: a cut grey block, its top lit
+  'mat-stone': {
+    rows: [
+      '.LLLLLL.',
+      'LWLLLLLs',
+      'MMMMMMMD',
+      'MMMMNMMD',
+      'MNMMMMMD',
+      'MMMMMMND',
+      'MMMNMMMD',
+      '.MMMMMD.',
+    ],
+    pal: { W: '#f6f6f2', L: '#d6d6d2', s: '#b0b0ae', M: '#a8a8a6', N: '#8a8a88', D: '#767678' },
+  },
+  // Clay: a soft orange lump
+  'mat-clay': {
+    rows: [
+      '........',
+      '...OOO..',
+      '..OYYOO.',
+      '.OYYOOOo',
+      'OOYOOOOo',
+      'OOOOOOoo',
+      'OOOOOooo',
+      '.ooooooo',
+    ],
+    pal: { Y: '#ffb880', O: '#f07a3a', o: '#c45a28' },
+  },
+  // Iron: a dark bar with rivets
+  'mat-iron': {
+    rows: [
+      '........',
+      '.HHHHHH.',
+      'HhrhrhrG',
+      'GGGGGGGg',
+      'GGGGGGGg',
+      'GGGGGGgg',
+      '.gggggg.',
+      '........',
+    ],
+    pal: { H: '#a4aab4', h: '#7c828e', r: '#d4d8e0', G: '#5c616c', g: '#40444e' },
+  },
+  // Ember: a black rock with one glowing crack (one gentle line: never a zigzag)
+  'mat-ember': {
+    rows: [
+      '..GGKK..',
+      '.GKKKKK.',
+      'GKKKKoKK',
+      'KKKKoKKk',
+      'KKKyKKKk',
+      'KKoKKKkk',
+      '.KoKKkk.',
+      '..kkkk..',
+    ],
+    pal: { G: '#5e5458', K: '#3a3236', k: '#262024', o: '#ff8a24', y: '#ffd24a' },
+  },
+  // Sea Glass: a smooth blue-green shard
+  'mat-seaglass': {
+    rows: [
+      '...aA...',
+      '..aAAb..',
+      '.aWAAbb.',
+      'aWAAAbbc',
+      'aAAAbbbc',
+      '.AAbbbc.',
+      '..bbcc..',
+      '...cc...',
+    ],
+    pal: { W: '#eafff8', a: '#b8f0e0', A: '#7ad8c2', b: '#4ab2a2', c: '#30908a' },
+  },
+  // Star Metal: a thick silver hexagon (a light streak, never a cross)
+  'mat-starmetal': {
+    rows: [
+      '........',
+      '..MMMM..',
+      '.MWWLLm.',
+      'MWLLLLLm',
+      'MLLLLLmm',
+      '.mLLLmm.',
+      '..mmmm..',
+      '........',
+    ],
+    pal: { W: '#ffffff', L: '#dfe6f4', M: '#b4bccf', m: '#848ca6' },
+  },
+  // Vine: a big leaf off the vine
+  'mat-vine': {
+    rows: [
+      '......Ll',
+      '....LLLl',
+      '..LLLLvl',
+      '.LLLLvll',
+      '.LLLvlll',
+      'LLLvllg.',
+      'Lvvllg..',
+      'v.gg....',
+    ],
+    pal: { L: '#8ad866', l: '#4fa83e', g: '#2e7a2e', v: '#d0f4a8' },
+  },
+  // Prism: a small rainbow crystal
+  'mat-prism': {
+    rows: [
+      '...WR...',
+      '..WRRO..',
+      '.WRROOY.',
+      '.RROOYY.',
+      '.ROOYYG.',
+      '.OOYYGG.',
+      '.OYYGGB.',
+      '.YYGGBB.',
+    ],
+    pal: { W: '#ffffff', R: '#ff6060', O: '#ffa444', Y: '#ffe266', G: '#66d488', B: '#5ea4ff' },
+  },
   // ---------- the village's talk box (js/village.js) ----------
   // the kid's own plan on a quest card: a sheet with a pencil (the plan above, made small)
   'note-t': {

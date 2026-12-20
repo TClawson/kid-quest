@@ -32,7 +32,7 @@ import { tokenPages, chartRoutines, stickers, defaultStyle, chartSignature, char
 import { chartArt } from './chartart.js';
 import { ROUTINES, FREE_SEEDS, planDraft, routineList, moveChore, nudgeChore, flexTasks, dayCheck, toggleDay, growable, growTurns, canGrow, signPlan, signedThisWeek, seedThisWeek } from './planrules.js';
 import { musicHouseHtml, mountMusicHouses, cameInMusic } from './musichouse.js';
-import { craftHouseHtml, mountCraftHouses, cameInCraft } from './crafthouse.js';
+import { craftHouseHtml, mountCraftHouses, cameInCraft, benchSoonHtml } from './crafthouse.js';
 import { makingOpen, preserveOpen, pagesPerDay, PAGES_PER_DAY_MIN, PAGES_PER_DAY_MAX } from './craftrules.js';
 import { viewGuides, guideActions, openGuides, guideOpen, guideBadges, seenCardHtml } from './craftguides.js';
 import { musicTier, daysToMusicHouse, daysForMusicHouse, studioOpen, labOpen, deskOpen, tierInfo } from './musicrules.js';
@@ -294,6 +294,8 @@ function toast(text, action) {
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = text;
+  // a toast with nothing to tap lets taps through to what is under it (a find told after a game)
+  if (!action) el.style.pointerEvents = 'none';
   if (action) {
     const b = document.createElement('button');
     b.className = 'toast-btn';
@@ -1446,6 +1448,8 @@ const craftHandlers = {
     if (id === 'rack') { openRack(); return true; }
     if (id === 'lens') { openLens(); return true; }
     if (id === 'gate') { openPreserve(); return true; }
+    // the workbench is still to come: it shows the jars the games are filling meanwhile
+    if (id === 'bench') { const kid = kidById(ui.kidId); if (!kid) return false; openModal(benchSoonHtml(kid)); return true; }
     return false;
   },
   onExit: () => {

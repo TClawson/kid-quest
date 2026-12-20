@@ -30,7 +30,9 @@ function layout(vw, vh) {
 
 /**
  * opts: { kid, visitor: { buddy, name, gear }, kind, best, sounds, onScore(score): a new best, onOver(score): any game's end,
- *   onStart(): a round began, onPlayed(): a round has been on screen PLAYED_SECONDS (it counts as a game),
+ *   onStart(): a round began, onPlayed(): a round has been on screen PLAYED_SECONDS (it counts as a game);
+ *     it may answer a note ({ id, title, html }: a material the buddy found), shown when the round ends,
+ *   onNoteMissed(note): the screen closed before that note was shown,
  *   gamesLeft(), leftText(n): the day's games left (see showLeft),
  *   onCatch(fish): fishing only, the kid landed a fish (see Fishing);
  *   onFind(find), onRun(run), dry, season: the sled's treasure hill only (see Sledding);
@@ -110,7 +112,9 @@ export function openPlay(opts) {
     if (pops !== seen.pops && game.kind === 'tag' && game.it !== seen.it && game.it) snd.tag?.();
     if (game.phase === 'play' && seen.phase !== 'play') { opts.onStart?.(); if (!round || round.counted) round = { secs: 0, counted: false }; }
     if (game.sound) { snd[game.sound]?.(); game.sound = null; }
+    if (game.phase === 'play' && seen.phase !== 'play') hideNote();
     if (game.phase === 'over' && seen.phase !== 'over') {
+      if (note) showNote();
       snd.over?.(game.newBest);
       if (game.newBest) opts.onScore?.(game.score);
       opts.onOver?.(game.score);
@@ -230,9 +234,34 @@ export function openPlay(opts) {
     round.secs += dt;
     if (round.secs < PLAYED_SECONDS) return;
     round.counted = true;
-    opts.onPlayed?.();
+    const said = opts.onPlayed?.();
+    if (said) { note = said; root.dataset.find = said.id || ''; if (game.phase === 'over') showNote(); }
     showLeft();
   };
+
+  // A note from the game that counted (a material the buddy found, craftmats.js): it waits for the
+  // round's end and stays a few seconds, under the top bar, clear of the game's own buttons
+  let note = null; let noteShown = false; let noteTimer = 0;
+  const $note = document.createElement('div');
+  $note.className = 'play-note';
+  $note.hidden = true;
+  $note.setAttribute('role', 'status');
+  root.appendChild($note);
+  function showNote() {
+    if (!note || noteShown) return;
+    noteShown = true;
+    $note.innerHTML = note.html;
+    $note.hidden = false;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(hideNote, 6000);
+    setTimeout(() => snd.chime?.(), 450);
+  }
+  function hideNote() {
+    if (!noteShown) return;
+    $note.hidden = true;
+    clearTimeout(noteTimer);
+    note = null; noteShown = false;
+  }
 
   let last = performance.now();
   let raf = 0;
@@ -254,6 +283,8 @@ export function openPlay(opts) {
 
   const close = () => {
     cancelAnimationFrame(raf);
+    clearTimeout(noteTimer);
+    if (note && !noteShown) opts.onNoteMissed?.(note);
     root.removeEventListener('pointerdown', onDown);
     root.removeEventListener('pointermove', onMove);
     root.removeEventListener('contextmenu', noMenu);

@@ -10,6 +10,8 @@ import { CROOM, paintCraftRoom, paintBadges } from './craftart.js';
 import { walkRoom } from './roomwalk.js';
 import { pixelBuffer, keptCanvas, lostCanvas, keepShown } from './pixelkit.js';
 import { keptTalk } from './village.js';
+import { MATERIALS, jar, matIcon } from './craftmats.js';
+import { icon } from './iconart.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const R = CROOM;
@@ -54,6 +56,27 @@ export function craftHouseHtml(m) {
       </div>
       ${m.hud || ''}
     </section>`;
+}
+
+/**
+ * The kid's jars, one per material (craftmats.js), each with its count. A material whose squad comes
+ * later is a covered jar at the end of the shelf: no picture, no name.
+ */
+export function jarShelfHtml(kid) {
+  const shelf = [...MATERIALS.filter((m) => !m.later), ...MATERIALS.filter((m) => m.later)];
+  return `<div class="jar-shelf">${shelf.map((m) => (m.later
+    ? '<div class="jar later" aria-label="A covered jar"><span class="jar-cover" aria-hidden="true">?</span><small>Later</small></div>'
+    : `<div class="jar${jar(kid, m.id) ? '' : ' empty'}" data-mat="${m.id}">${icon(matIcon(m.id))}<b>${jar(kid, m.id)}</b><small>${esc(m.name)}</small></div>`)).join('')}</div>`;
+}
+
+/** The workbench while it is still to come: the kid's jars so far, and where materials come from. */
+export function benchSoonHtml(kid) {
+  return `
+    <h2>🔧 Workbench</h2>
+    <p class="muted">Your jars</p>
+    ${jarShelfHtml(kid)}
+    <p>The workbench opens soon. You will put materials together here to make real things! Every game you play might find a material for your jars, and some maps hide a special one of their own.</p>
+    <button class="btn" data-action="modal-close">OK!</button>`;
 }
 
 // Per kid, while the app is open: where the buddy stands in the Craft House.
