@@ -15,15 +15,18 @@
 // a shadow is the same picture filled with one color. What's on the bench (ui.bench) is not saved.
 // app.js loads this module when a kid first walks up to the bench.
 
-import { ui, kidById, render, save, toast, today, openModal, closeModal, confirmModal } from './ctx.js';
-import { MATERIALS, matById, matIcon, jar, addMaterial, useMaterial, swapTargets, SWAP_GIVE } from './craftmats.js';
+import { ui, state, kidById, render, save, toast, today, openModal, closeModal, confirmModal } from './ctx.js';
+import {
+  MATERIALS, matById, matIcon, jar, addMaterial, useMaterial, swapTargets, SWAP_GIVE, starterOf, startStarter, starterDay,
+  bagTotal, STARTER_DAYS, mapMaterials, claimWeek, claimedWeek,
+} from './craftmats.js';
 import {
   MAX_KINDS, SQUADS, KITS_LATER, squadById, squadRecipes, recipeById, cleanMix, tryMix, sparks, hasFound, foundOn,
   riddleFor, heroAwake, HERO_AFTER, troopersMade, mixTotal, poseOf, cantMake, missingFor, askToMake, waitingList,
   printedList, squadShelf, sayYes, sayNotNow, markPrinted, printUrl, extraPrints,
 } from './craftrecipes.js';
 import { icon } from './iconart.js';
-import { dayOfWeek } from './logic.js';
+import { dayOfWeek, weeklyRewardInfo, weekStart, addDays } from './logic.js';
 import { sounds } from './fx.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -61,16 +64,74 @@ export function viewBench() {
   // a pile can't be more than the jar holds (a sibling's gift spent elsewhere, another device)
   for (const id of Object.keys(b.mix)) { b.mix[id] = Math.min(b.mix[id], jar(kid, id)); if (!b.mix[id]) delete b.mix[id]; }
   const tab = (id, label) => `<button class="bn-tab${b.tab === id ? ' on' : ''}" data-action="bench-tab" data-tab="${id}" aria-pressed="${b.tab === id}">${label}</button>`;
-  const body = b.tab === 'book' ? bookHtml(kid) : b.tab === 'swap' ? swapHtml(kid) : b.tab === 'made' ? madeHtml(kid) : benchHtml(kid);
-  return `
-    <div class="screen bench" style="--kid:${esc(kid.color)}">
+  const head = `
       <header class="kid-head">
         <button class="btn ghost round" data-action="bench-back" aria-label="Back to the Craft House">←</button>
         <div class="kid-title"><b>🔧 Workbench</b><small>${esc(kid.name)}'s bench</small></div>
-      </header>
+      </header>`;
+  // the first visit: pick a starter squad
+  if (!starterOf(kid)) return `<div class="screen bench" style="--kid:${esc(kid.color)}">${head}${starterPickHtml()}</div>`;
+  const body = b.tab === 'book' ? bookHtml(kid) : b.tab === 'swap' ? swapHtml(kid) : b.tab === 'made' ? madeHtml(kid) : benchHtml(kid);
+  return `
+    <div class="screen bench" style="--kid:${esc(kid.color)}">
+      ${head}
+      ${starterLine(kid)}${weekPickHtml(kid)}
       <nav class="bn-tabs">${tab('bench', 'Bench')}${tab('book', 'Recipe book')}${tab('swap', 'Swap')}${tab('made', 'Made')}</nav>
       ${body}
     </div>`;
+}
+
+// ---------- the starter week (craftmats.js) ----------
+
+/** The first trooper of a squad: the starter week's tutorial recipe. */
+const tutorialOf = (squad) => squadRecipes(squad).find((r) => r.kind === 'trooper' && !r.later);
+/** The tutorial recipe while it is shown openly: in the starter week (or while its bag lasts), until it is found. */
+function tutorialFor(kid) {
+  const st = starterOf(kid);
+  const r = st && tutorialOf(st.sq);
+  if (!r || hasFound(kid, r.id)) return null;
+  return starterDay(kid, today()) > 0 || bagTotal(kid) > 0 ? r : null;
+}
+const mixWords = (mix) => Object.entries(mix).map(([id, n]) => `${n} ${matById(id).name}`).join(' and ');
+
+function starterPickHtml() {
+  const squads = SQUADS.filter((sq) => !sq.later);
+  return `
+    <section class="bn-starter">
+      <h2 class="bn-h">Pick your starter squad</h2>
+      <p class="bn-help">For your first ${STARTER_DAYS} days at the workbench, every game you play finds a material for your starter squad: enough to make all five of its troopers. You can find the other squads later.</p>
+      <div class="bn-grid bn-squads">${squads.map((sq) => `
+        <div class="bn-card bn-squad sq-${esc(sq.id)}">
+          <div class="bn-lineup">${squadRecipes(sq.id).filter((r) => r.kind === 'trooper' && !r.later).map((r) => `<canvas class="bn-pic" data-pic="${esc(r.id)}" data-pose="0" data-shadow="1" width="${PIC_W}" height="${PIC_H}" aria-hidden="true"></canvas>`).join('')}</div>
+          <b>${esc(sq.name)}</b><small>${esc(sq.about)}</small>
+          <button class="btn" data-action="bench-starter" data-squad="${esc(sq.id)}">Pick the ${esc(sq.name)}</button>
+        </div>`).join('')}</div>
+    </section>`;
+}
+
+/** The line over the tabs in the starter week, and after it while the bag lasts. */
+function starterLine(kid) {
+  const st = starterOf(kid);
+  const day = starterDay(kid, today());
+  const left = bagTotal(kid);
+  const name = squadById(st.sq).name;
+  if (day && left) return `<p class="bn-banner">🌟 Starter week, day ${day} of ${STARTER_DAYS}: every game you play finds a material for the ${esc(name)}. ${left} more to come.</p>`;
+  if (left) return `<p class="bn-banner">🌟 Your finds still bring materials for the ${esc(name)}: ${left} more to come.</p>`;
+  return '';
+}
+
+/** A chore week's material: this week's or last week's, once each, when every school day was done. */
+function weeksToPick(kid) {
+  const now = today();
+  const lastSunday = addDays(weekStart(now), -1);
+  return [weeklyRewardInfo(state, kid, lastSunday), weeklyRewardInfo(state, kid, now)]
+    .filter((w) => w.earned && !claimedWeek(kid, w.monday)).map((w) => w.monday);
+}
+function weekPickHtml(kid) {
+  const [monday] = weeksToPick(kid);
+  if (!monday) return '';
+  return `<div class="bn-banner bn-week">🧹 You did all your chores this week! Pick a map material for your jar:
+    <span class="bn-week-picks">${mapMaterials().map((id) => `<button class="jar" data-action="bench-week" data-monday="${esc(monday)}" data-mat="${esc(id)}">${icon(matIcon(id))}<b>+1</b><small>${esc(matById(id).name)}</small></button>`).join('')}</span></div>`;
 }
 
 function jarButton(kid, m, action) {
@@ -88,6 +149,7 @@ function benchHtml(kid) {
   const full = ids.length >= MAX_KINDS;
   const piles = ids.map((id) => `<button class="bn-pile${lit.has(id) ? ' spark' : ''}" data-action="bench-take" data-mat="${id}" aria-label="Take one ${esc(matById(id).name)} back (${mix[id]} on the bench)">${icon(matIcon(id))}<b>${mix[id]}</b></button>`).join('');
   return `
+    ${tutorialFor(kid) ? `<p class="bn-say near bn-tut">Your first recipe, the ${esc(tutorialFor(kid).name)}: put ${esc(mixWords(tutorialFor(kid).mix))} on the bench and tap Try!</p>` : ''}
     <p class="bn-help">Tap a jar to put one on the bench. Tap the bench to take one back. Trying is free: everything goes back in the jars.</p>
     <div class="jar-shelf bn-shelf">${shelfOrder().map((m) => (full && !mix[m.id] && !m.later
     ? `<button class="jar empty" disabled aria-label="${esc(m.name)}: the bench holds ${MAX_KINDS} kinds">${icon(matIcon(m.id))}<b>${leftIn(kid, m.id)}</b><small>${esc(m.name)}</small></button>`
@@ -150,6 +212,12 @@ function cardHtml(kid, r) {
     const made = troopersMade(kid, r.squad);
     return `<div class="bn-card asleep"><span class="bn-q" aria-hidden="true">?</span><b>${esc(squad.name)} hero</b><small>Something big wakes after you make ${HERO_AFTER} ${esc(squad.name)}. (${Math.min(made, HERO_AFTER)} of ${HERO_AFTER} made)</small></div>`;
   }
+  if (tutorialFor(kid) === r) {
+    return `<div class="bn-card tutorial">
+        <canvas class="bn-pic" data-pic="${esc(r.id)}" data-pose="0" width="${PIC_W}" height="${PIC_H}" aria-hidden="true"></canvas>
+        <b>${esc(r.name)}</b><small>Your first recipe: ${esc(mixWords(r.mix))}. Put them on the bench and tap Try!</small>
+      </div>`;
+  }
   if (hasFound(kid, r.id)) {
     return `<button class="bn-card found" data-action="bench-show" data-id="${esc(r.id)}" aria-label="${esc(r.name)}">
         <canvas class="bn-pic" data-pic="${esc(r.id)}" data-pose="0" width="${PIC_W}" height="${PIC_H}" aria-hidden="true"></canvas>
@@ -206,7 +274,7 @@ function swapHtml(kid) {
 /** The bench opens (the `bench` station; the `shelf` station opens it on Made): as it was left, unless another kid left it. */
 export function enterBench(tab = null) {
   const b = bench();
-  if (b.kid !== ui.kidId) Object.assign(b, { tab: 'bench', mix: {}, squad: 'rangers', give: null, get: null, kid: ui.kidId });
+  if (b.kid !== ui.kidId) Object.assign(b, { tab: 'bench', mix: {}, squad: starterOf(kidById(ui.kidId))?.sq || 'rangers', give: null, get: null, kid: ui.kidId });
   if (tab) b.tab = tab;
   b.said = null;
   render();
@@ -336,6 +404,36 @@ export const benchActions = {
     if (!kid || !r || !hasFound(kid, r.id)) return;
     sounds.tap();
     showRecipe(r, false);
+  },
+  'bench-starter': (el) => {
+    const kid = kidNow();
+    const sq = squadById(el.dataset.squad);
+    if (!kid || !sq || starterOf(kid)) return;
+    confirmModal({
+      title: `Start with the ${sq.name}?`,
+      text: `For ${STARTER_DAYS} days every game you play finds a material for the ${sq.name}. You can find the other squads later.`,
+      yes: `Pick the ${sq.name}`,
+      onYes: () => {
+        const now = kidNow();
+        if (!now || !startStarter(now, sq.id, today())) return;
+        save();
+        sounds.find();
+        const r = tutorialOf(sq.id);
+        Object.assign(bench(), { tab: 'bench', squad: sq.id, said: null });
+        toast(`Your starter week has begun! Play games to fill your jars, then make the ${r.name}.`);
+        render();
+        window.scrollTo(0, 0);
+      },
+    });
+  },
+  'bench-week': (el) => {
+    const kid = kidNow();
+    const id = el.dataset.mat;
+    if (!kid || !weeksToPick(kid).includes(el.dataset.monday) || !claimWeek(kid, el.dataset.monday, id)) return;
+    save();
+    sounds.find();
+    toast(`1 ${matById(id).name} is in your jar. Great chore week!`);
+    render();
   },
   'bench-pose': (el) => {
     const r = recipeById(el.dataset.id);

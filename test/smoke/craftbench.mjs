@@ -7,13 +7,16 @@
 // real: pick a pose, ask a grown-up (the jars give it up, it waits on the bench), and in Parents ›
 // Today the grown-up says Yes, gets the Download link, and taps Printed: it moves to the kid's
 // shelf of things made (the Craft House's shelf spot opens it). Not now gives the materials back.
+// The first visit picks a starter squad (its week's line and the tutorial recipe shown openly), and
+// a chore week done Monday to Friday gives a map material of the kid's choice.
 // Run: node test/smoke/craftbench.mjs [outDir]
 // (needs `ln -s /opt/node-tools/node_modules node_modules` when node_modules is missing)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { serve } from '../helpers/serve.mjs';
-import { emptyState, defaultTasks, fallbackHash } from '../../js/logic.js';
+import { emptyState, defaultTasks, fallbackHash, addDays, weekStart } from '../../js/logic.js';
+import { STARTER_BAGS } from '../../js/craftmats.js';
 import { TEST_DAY as TODAY, at } from '../helpers/clock.mjs';
 import { openKid, openParents } from '../helpers/open-kid.mjs';
 
@@ -23,8 +26,11 @@ fs.mkdirSync(out, { recursive: true });
 const site = await serve('.');
 const browser = await chromium.launch();
 
+// a kid whose starter week is long over and its bag used up: the bench as it is from then on
+const OLD_START = { starter: { sq: 'rangers', d: '2026-11-01' }, sbag: STARTER_BAGS.rangers };
+
 /** Ava in the Craft House with some materials, walked up to the workbench. */
-async function atBench(viewport, craft) {
+async function atBench(viewport, craft, { tasks = defaultTasks(), log = {}, start = TODAY } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const errors = [];
@@ -34,7 +40,8 @@ async function atBench(viewport, craft) {
   const s = emptyState();
   s.settings.pinHash = fallbackHash('kidquest:1234');
   s.settings.sound = false;
-  s.kids.push({ id: 'kid_ava', name: 'Ava', color: '#ff6b6b', tasks: defaultTasks(), startDate: TODAY, seenUnlocks: [], seenMoves: [], owned: [], spent: 0, buddy: { species: 'fox', outfit: { background: 'bg-meadow' } }, craft });
+  s.kids.push({ id: 'kid_ava', name: 'Ava', color: '#ff6b6b', tasks, startDate: start, seenUnlocks: [], seenMoves: [], owned: [], spent: 0, buddy: { species: 'fox', outfit: { background: 'bg-meadow' } }, craft });
+  s.log = log;
   await page.evaluate(([st, d]) => { localStorage.setItem('kidquest.v1', JSON.stringify(st)); localStorage.setItem('kidquest.house', JSON.stringify({ kid_ava: { day: d, inside: false, place: 'craft' } })); localStorage.setItem('kidquest.night', 'day'); }, [s, TODAY]);
   await page.reload();
   await openKid(page, '[data-action="open-kid"][data-id="kid_ava"]');
@@ -42,8 +49,8 @@ async function atBench(viewport, craft) {
   for (let i = 0; i < 6 && await page.locator('#modal:not([hidden])').count(); i += 1) { await page.click('#modal [data-action="modal-close"]'); await page.clock.runFor(400); }
   await page.waitForSelector('.craft-house');
   await page.evaluate(() => document.querySelector('.c-station[data-spot="bench"]').click());
-  for (let t = 0; t < 30000 && !await page.locator('.screen.bench .bn-tabs').count(); t += 250) await page.clock.runFor(250);
-  await page.waitForSelector('.screen.bench .bn-tabs');
+  for (let t = 0; t < 30000 && !await page.locator('.screen.bench .bn-tabs, .bn-starter').count(); t += 250) await page.clock.runFor(250);
+  await page.waitForSelector('.screen.bench .bn-tabs, .bn-starter');
   return { ctx, page, errors };
 }
 
@@ -60,7 +67,7 @@ async function drawn(page, scope) {
 
 try {
   {
-    const { ctx, page, errors } = await atBench({ width: 1280, height: 800 }, { got: { clay: 6, starmetal: 3, stone: 1, ember: 2, prism: 1 } });
+    const { ctx, page, errors } = await atBench({ width: 1280, height: 800 }, { ...OLD_START, got: { clay: 6, starmetal: 3, stone: 1, ember: 2, prism: 1 } });
     // the shelf: what's here now first, the covered jars last
     const shelf = await page.$$eval('.bn-shelf .jar', (els) => els.map((e) => (e.classList.contains('later') ? 'later' : `${e.dataset.mat}:${e.querySelector('b').textContent}`)));
     assert.deepEqual(shelf, ['wood:0', 'stone:1', 'clay:6', 'ember:2', 'starmetal:3', 'prism:1', 'later', 'later', 'later']);
@@ -155,7 +162,7 @@ try {
 
   // a phone: the bench and the book fit the screen
   {
-    const { ctx, page, errors } = await atBench({ width: 412, height: 915 }, { got: { clay: 3, starmetal: 2, wood: 1, ember: 1 }, found: { 'ranger-rifleman': { d: TODAY }, 'ember-warrior': { d: TODAY } }, made: { m0: { r: 'ranger-rifleman', p: 'leap', d: TODAY, s: 'yes' } } });
+    const { ctx, page, errors } = await atBench({ width: 412, height: 915 }, { ...OLD_START, got: { clay: 3, starmetal: 2, wood: 1, ember: 1 }, found: { 'ranger-rifleman': { d: TODAY }, 'ember-warrior': { d: TODAY } }, made: { m0: { r: 'ranger-rifleman', p: 'leap', d: TODAY, s: 'yes' } } });
     for (let i = 0; i < 2; i += 1) await tap(page, '.bn-shelf .jar[data-mat="clay"]');
     await tap(page, '.bn-shelf .jar[data-mat="starmetal"]');
     await tap(page, '.bn-shelf .jar[data-mat="wood"]');
@@ -176,7 +183,7 @@ try {
   }
   // making it for real: pick a pose, ask; the grown-up says yes, downloads, marks it printed
   {
-    const { ctx, page, errors } = await atBench({ width: 1280, height: 800 }, { got: { clay: 4, starmetal: 2, ember: 2 }, found: { 'ranger-rifleman': { d: TODAY }, 'ember-warrior': { d: TODAY } } });
+    const { ctx, page, errors } = await atBench({ width: 1280, height: 800 }, { ...OLD_START, got: { clay: 4, starmetal: 2, ember: 2 }, found: { 'ranger-rifleman': { d: TODAY }, 'ember-warrior': { d: TODAY } } });
     await tap(page, '.bn-tab[data-tab="book"]');
     await tap(page, '.bn-card.found');
     await page.waitForSelector('#modal:not([hidden]) .bn-poses');
@@ -225,7 +232,7 @@ try {
   // the shelf spot opens the things made; Not now gives the materials back
   {
     const { ctx, page, errors } = await atBench({ width: 412, height: 915 }, {
-      got: { clay: 6, starmetal: 4, ember: 2 }, used: { clay: 2, ember: 3 },
+      ...OLD_START, got: { clay: 6, starmetal: 4, ember: 2 }, used: { clay: 2, ember: 3 },
       found: { 'ranger-rifleman': { d: TODAY }, 'ember-warrior': { d: TODAY } },
       made: { m1: { r: 'ranger-rifleman', p: 'fire', d: TODAY, s: 'printed', pd: TODAY }, m2: { r: 'ember-warrior', p: 'drive', d: TODAY, s: 'printed', pd: TODAY }, m3: { r: 'ranger-rifleman', p: 'leap', d: TODAY, s: 'ask' } },
     });
@@ -253,6 +260,49 @@ try {
     assert.equal(craft.made.m3, undefined, 'the ask is gone');
     assert.deepEqual([craft.got.clay - craft.used.clay, craft.got.starmetal - (craft.used.starmetal || 0)], [7, 6], 'its materials are back');
     assert.equal(await page.locator('.craft-makes').count(), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+  // the first visit: pick a starter squad; its week's line and the tutorial recipe, shown openly
+  {
+    const { ctx, page, errors } = await atBench({ width: 412, height: 915 }, {});
+    assert.equal(await page.locator('.bn-tabs').count(), 0, 'no bench before a squad is picked');
+    assert.deepEqual(await page.$$eval('.bn-squad b', (els) => els.map((e) => e.textContent)), ['Star Rangers', 'Ember Clan']);
+    await drawn(page, '.bn-starter');
+    await page.screenshot({ path: `${out}/starter-pick-phone.png`, fullPage: true });
+    await tap(page, '[data-action="bench-starter"][data-squad="ember"]');
+    await page.waitForSelector('#modal:not([hidden]) [data-action="modal-yes"]');
+    await page.click('#modal [data-action="modal-yes"]');
+    await page.clock.runFor(200);
+    await page.waitForSelector('.bn-tabs');
+    assert.deepEqual((await saved(page)).starter, { sq: 'ember', d: TODAY });
+    assert.match(await page.locator('.bn-banner').innerText(), /Starter week, day 1 of 7: every game you play finds a material for the Ember Clan\. 25 more to come\./);
+    assert.match(await page.locator('.bn-tut').innerText(), /Your first recipe, the Ash Warrior: put 3 Clay and 2 Ember on the bench and tap Try!/);
+    await page.screenshot({ path: `${out}/starter-bench-phone.png`, fullPage: true });
+    await tap(page, '.bn-tab[data-tab="book"]');
+    assert.equal(await page.locator('.bn-stab.on').getAttribute('data-squad'), 'ember', 'the book opens on the starter squad');
+    assert.deepEqual(await page.$$eval('.bn-grid .bn-card', (els) => els.map((e) => [...e.classList].filter((c) => c !== 'bn-card').join(' '))), ['tutorial', 'shadow', 'shadow', 'shadow', 'shadow', 'later']);
+    await drawn(page, '.bn-grid');
+    await page.screenshot({ path: `${out}/starter-book-phone.png`, fullPage: true });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+
+  // a chore week done Monday to Friday: pick a map material, once
+  {
+    const tasks = defaultTasks();
+    const monday = addDays(weekStart(TODAY), -7);
+    const log = {};
+    for (let i = 0; i < 5; i += 1) log[addDays(monday, i)] = { kid_ava: { tasks: Object.fromEntries(tasks.filter((t) => t.period !== 'exercise').map((t) => [t.id, { status: 'done' }])), excused: false } };
+    const { ctx, page, errors } = await atBench({ width: 1280, height: 800 }, { ...OLD_START }, { tasks, log, start: addDays(monday, -7) });
+    await page.waitForSelector('.bn-week');
+    assert.deepEqual(await page.$$eval('.bn-week [data-action="bench-week"]', (els) => els.map((e) => e.dataset.mat)), ['ember', 'starmetal']);
+    await page.screenshot({ path: `${out}/week-pick-tablet.png` });
+    await tap(page, '.bn-week [data-mat="starmetal"]');
+    const craft = await saved(page);
+    assert.deepEqual(craft.week, { [monday]: 'starmetal' });
+    assert.equal(craft.got.starmetal, 1);
+    assert.equal(await page.locator('.bn-week').count(), 0, 'once a week');
     assert.deepEqual(errors, []);
     await ctx.close();
   }

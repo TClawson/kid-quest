@@ -235,8 +235,8 @@ const XMAS_LISTS = new Set(['found', 'photo']);
 const isList = (p) => (p.length === 1 && KID_LISTS.has(p[0])) || (p.length === 2 && p[0] === 'buddyOwned') || (p.length === 2 && p[0] === 'xmas' && XMAS_LISTS.has(p[1]));
 // the workshop's jars (craftmats.js): every material that went in (craft.got.<id>) and every one
 // that left (craft.used.<id>) only grow, so two devices filling one jar at once both count; so do the
-// bench's tries toward a thing (craft.tries.<id>, craftrecipes.js)
-const CRAFT_COUNTS = new Set(['got', 'used', 'tries']);
+// bench's tries toward a thing (craft.tries.<id>, craftrecipes.js) and the starter bag's draws (craft.sbag.<id>)
+const CRAFT_COUNTS = new Set(['got', 'used', 'tries', 'sbag']);
 const isCount = (p) => (p.length === 1 && KID_COUNTS.has(p[0])) || (p.length === 2 && p[0] === 'xmas' && p[1] === 'tinsel')
   || (p.length === 3 && p[0] === 'craft' && CRAFT_COUNTS.has(p[1]));
 

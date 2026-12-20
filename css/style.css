@@ -774,3 +774,5 @@ span.bs-song { font-size: 0.9rem; color: var(--muted); padding: 0 4px 0 0; }
 /* a second tap too soon: the message carries an "I finished" button */
 .bs-msg p { margin: 0; }
 .bs-msg .bs-finish { margin-top: 10px; }
+.prize-mat { margin: 10px 0; font-weight: 700; line-height: 1.6; }
+.prize-mat .ic { --ip: 3; width: auto; vertical-align: middle; }
