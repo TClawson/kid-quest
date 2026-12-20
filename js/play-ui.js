@@ -69,7 +69,7 @@ const lendLeft = (kid, day, gear) => (isVacation(state, day) ? Infinity : lendLe
 export const gamesLeftFor = (kid) => vacationToday() ? Infinity : gamesLeft(kid, today(), exerciseInfo(kid).weeks, chestGames(kid, today()) + carriedFor(kid));
 // Before today's chores are done, only last night's carried chest games can be played, and
 // December's presents opened today (Santa's, an advent door's): a present is for playing now.
-// Evening chores don't count, unless one was missed last night (questDone, like the shop).
+// Evening chores don't count (questDone, like the shop).
 /** Extra games from December presents opened today (Santa's, an advent door's). */
 export const presentGames = (kid) => xmasGames(kid, today());
 const earlyFor = (kid) => carriedFor(kid) + presentGames(kid);
