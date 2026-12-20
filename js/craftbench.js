@@ -29,7 +29,7 @@ import {
 import {
   MAX_KINDS, SQUADS, KITS_LATER, squadById, squadRecipes, recipeById, cleanMix, tryMix, sparks, hasFound, foundOn,
   riddleFor, heroAwake, HERO_AFTER, troopersMade, mixTotal, poseOf, cantMake, missingFor, askToMake, waitingList,
-  printedList, squadShelf, sayYes, sayNotNow, markPrinted, printUrl, extraPrints, siblingNews,
+  printedList, squadShelf, sayYes, sayNotNow, markPrinted, printFile, extraPrints, PRINT_FOLDER, siblingNews,
 } from './craftrecipes.js';
 import { icon } from './iconart.js';
 import { dayOfWeek, weeklyRewardInfo, weekStart, addDays } from './logic.js';
@@ -599,14 +599,13 @@ export function makesCardHtml(kids) {
   if (!rows.length) return '';
   return `<section class="card craft-seen craft-makes">
       <h2>🔧 Things to 3D print</h2>
-      <p class="muted small">A kid found something at the Craft House workbench and spent their materials on it. Not now puts the materials back in their jars. Download gets a zip with the figure at game size (import it at 100% in Bambu Studio), its clip-ins and a README with the print settings.</p>
+      <p class="muted small">A kid found something at the Craft House workbench and spent their materials on it. Not now puts the materials back in their jars. Once you say yes, the card names its print file: a zip in the project files (${esc(PRINT_FOLDER)}) with the figure at game size (import it at 100% in Bambu Studio), its clip-ins and a README with the print settings.</p>
       ${rows.map(({ kid, key, recipe, p, d, s: st }) => {
     const pose = poseOf(recipe, p)?.[1] || '';
     const what = `${recipe.name} (${pose})`;
     const acts = st === 'ask'
       ? `<button class="btn" data-action="make-yes" data-kid="${esc(kid.id)}" data-key="${esc(key)}" aria-label="Yes: ${esc(kid.name)}'s ${esc(what)}">Yes</button>`
-      : `<a class="btn" href="${esc(printUrl(recipe, p))}" target="_blank" rel="noopener" data-dl="${esc(recipe.id)}-${esc(p)}">⬇️ Download</a>
-         ${extraPrints(recipe).map(([url, words]) => `<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">⬇️ ${esc(words)}</a>`).join('')}
+      : `${[[printFile(recipe, p), 'Print file'], ...extraPrints(recipe)].map(([file, words]) => `<span class="mk-file">📁 ${esc(words)}: <code>${esc(file)}</code> <button class="btn ghost small-btn" data-action="make-copy" data-file="${esc(file)}" aria-label="Copy the name ${esc(file)}">Copy</button></span>`).join('')}
          <button class="btn" data-action="make-printed" data-kid="${esc(kid.id)}" data-key="${esc(key)}" aria-label="Printed: ${esc(kid.name)}'s ${esc(what)}">✓ Printed</button>`;
     return `
         <div class="list-row cs-row mk-row sq-${esc(recipe.squad)}" data-kid="${esc(kid.id)}" data-key="${esc(key)}">
@@ -620,6 +619,12 @@ export function makesCardHtml(kids) {
 }
 
 export const makeActions = {
+  'make-copy': (el) => {
+    const file = el.dataset.file;
+    if (!file) return;
+    const done = () => toast(`Copied ${file}. Find it in the project files: ${PRINT_FOLDER}.`);
+    navigator.clipboard?.writeText(file).then(done, done) ?? done();
+  },
   'make-yes': (el) => {
     const kid = kidById(el.dataset.kid);
     if (!sayYes(kid, el.dataset.key)) return;

@@ -335,19 +335,21 @@ export const mixTotal = (mix) => total(cleanMix(mix));
 //
 // A kid picks a pose of a thing they have found and asks a grown-up to print it: the jars give up
 // the recipe's materials at once, and kid.craft.made[<key>] = { r: recipe, p: pose, d: day asked,
-// s: 'ask' } waits on the bench. In Parents › Today the grown-up says Yes (s: 'yes', then Download
-// gets the print files) or Not now (the materials go back in the jars and the ask goes), and taps
+// s: 'ask' } waits on the bench. In Parents › Today the grown-up says Yes (s: 'yes', then the card
+// names the print file to take from the project files) or Not now (the materials go back in the jars and the ask goes), and taps
 // Printed once it is off the printer (s: 'printed', pd: that day): it moves to the kid's shelf of
 // things made, and counts toward waking its squad's hero. Each entry is three levels deep, so it
 // syncs as its own field (store.js DEEP) and a delete reaches every device.
 
-/** Where the print files are: a public GitHub release (Taylor, 2026-12-20), a zip per recipe and pose. */
-export const PRINT_TAG = 'workshop-figures-1';
-export const PRINT_BASE = `https://github.com/TClawson/kid-quest/releases/download/${PRINT_TAG}/`;
-/** The download for a recipe's pose. */
-export const printUrl = (recipe, pose) => `${PRINT_BASE}${recipe.id}-${pose}.zip`;
-/** A recipe's other downloads: [[url, words]] (the Stone Shaper's wall). */
-export const extraPrints = (recipe) => (recipe.extras || []).map(([file, words]) => [`${PRINT_BASE}${file}.zip`, words]);
+/**
+ * Where the print files are: the grown-up's own project files, one zip per recipe and pose
+ * (Taylor, 2026-12-20: the files are big, so no download link; the card names the file instead).
+ */
+export const PRINT_FOLDER = 'craft-house › workshop › downloads';
+/** The print file for a recipe's pose. */
+export const printFile = (recipe, pose) => `${recipe.id}-${pose}.zip`;
+/** A recipe's other print files: [[file, words]] (the Stone Shaper's wall). */
+export const extraPrints = (recipe) => (recipe.extras || []).map(([file, words]) => [`${file}.zip`, words]);
 
 /** A pose of a recipe by id: [id, name], or null. */
 export const poseOf = (recipe, pose) => recipe?.poses?.find((p) => p[0] === pose) || null;

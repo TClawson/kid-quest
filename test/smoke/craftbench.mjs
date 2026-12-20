@@ -5,7 +5,7 @@
 // thing; the recipe book shows it in full and the rest as shadows with riddles, the hero asleep and
 // the squads still to come; a swap gives three of one kind for one of another. Making it for
 // real: pick a pose, ask a grown-up (the jars give it up, it waits on the bench), and in Parents ›
-// Today the grown-up says Yes, gets the Download link, and taps Printed: it moves to the kid's
+// Today the grown-up says Yes, gets the print file's name, and taps Printed: it moves to the kid's
 // shelf of things made (the Craft House's shelf spot opens it). Not now gives the materials back.
 // The first visit picks a starter squad (its week's line and the tutorial recipe shown openly), and
 // a chore week done Monday to Friday gives a map material of the kid's choice. A brother's find
@@ -218,8 +218,9 @@ try {
     await page.waitForSelector('.craft-makes .mk-row');
     assert.match(await page.locator('.craft-makes .mk-row .grow').innerText(), /Ava asks for a 3D print: Ranger Rifleman \(Charge\)/);
     await tap(page, '.craft-makes [data-action="make-yes"]');
-    const href = await page.locator('.craft-makes a[data-dl]').getAttribute('href');
-    assert.equal(href, 'https://github.com/TClawson/kid-quest/releases/download/workshop-figures-1/ranger-rifleman-charge.zip');
+    assert.equal(await page.locator('.craft-makes .mk-file code').innerText(), 'ranger-rifleman-charge.zip');
+    await tap(page, '.craft-makes [data-action="make-copy"]');
+    assert.match(await page.locator('.toast').innerText(), /Copied ranger-rifleman-charge\.zip/);
     assert.equal((await saved(page)).made[key].s, 'yes');
     await drawn(page, '.craft-makes');
     await page.locator('.craft-makes').scrollIntoViewIfNeeded();

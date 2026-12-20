@@ -8,7 +8,7 @@ import {
   RECIPES, SQUADS, MAX_KINDS, RIDDLE_STEPS, HERO_AFTER, NEAR, recipeById, openRecipes, squadRecipes, cleanMix,
   matchMix, mixDistance, canAfford, hasFound, foundOn, markFound, riddleFor, triesToward, troopersMade, heroAwake,
   findable, sparks, hintFor, tryMix, mixTotal, askToMake, sayYes, sayNotNow, markPrinted, madeList, waitingList,
-  printedList, cantMake, missingFor, squadShelf, printUrl, extraPrints, PRINT_BASE, newsMaterial, siblingNews,
+  printedList, cantMake, missingFor, squadShelf, printFile, extraPrints, newsMaterial, siblingNews,
 } from '../js/craftrecipes.js';
 import { MATERIALS, matById, addMaterial, jar, STARTER_BAGS, STARTER_FIRST } from '../js/craftmats.js';
 import { splitState, migrate, planWrites, diffDocs, Increase } from '../js/store.js';
@@ -196,12 +196,12 @@ test('making it: the ask spends the jars, Not now gives them back, Printed puts 
   assert.equal(troopersMade(kid, 'rangers'), 1);
 });
 
-test('every pose has its download, and the Stone Shaper\'s wall too', () => {
-  assert.equal(PRINT_BASE, 'https://github.com/TClawson/kid-quest/releases/download/workshop-figures-1/');
-  const names = openRecipes().flatMap((r) => r.poses.map(([p]) => printUrl(r, p).slice(PRINT_BASE.length)));
+test('every pose has its print file, and the Stone Shaper\'s wall too', () => {
+  const names = openRecipes().flatMap((r) => r.poses.map(([p]) => printFile(r, p)));
   assert.equal(names.length, 31);
+  assert.equal(new Set(names).size, 31);
   assert.ok(names.includes('ranger-rifleman-fire.zip') && names.includes('ranger-hero-ride.zip') && names.includes('ember-shaper-march.zip'));
-  assert.deepEqual(extraPrints(recipeById('ember-shaper')), [[`${PRINT_BASE}ember-shaper-wall.zip`, 'His wall (three pieces)']]);
+  assert.deepEqual(extraPrints(recipeById('ember-shaper')), [['ember-shaper-wall.zip', 'His wall (three pieces)']]);
   assert.deepEqual(extraPrints(recipeById('ember-warrior')), []);
 });
 
