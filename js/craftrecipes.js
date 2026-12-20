@@ -149,8 +149,13 @@ export const RECIPES = [
     ],
   },
   {
-    id: 'ember-hero', squad: 'ember', kind: 'hero', name: 'Ember Clan hero', later: true,
-    riddles: ['Something with big teeth is stirring deep in the volcano. It wakes later.'],
+    id: 'ember-hero', squad: 'ember', kind: 'hero', name: 'Ash King', mix: { clay: 5, ember: 3, prism: 1 },
+    poses: [['stride', 'Stride and roar']],
+    riddles: [
+      'The clan\'s king rides up out of the volcano on something with big teeth. He needs something rare and bright.',
+      'The king on the big-toothed beast: lots of soft and glowing, and one rare bright crystal.',
+      'The king on the big-toothed beast: lots of Clay, plenty of Ember, and a Prism.',
+    ],
   },
 ];
 
