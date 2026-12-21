@@ -271,6 +271,7 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
 .tg-cpic { width: 1.3in; height: 1.625in; max-height: 100%; align-self: center; }
 .tg-stats { list-style: none; margin: 0; padding: 0; display: grid; align-content: start; gap: 0.035in; font-size: 0.108in; line-height: 0.14in; }
 .tg-perk { padding-top: 0.03in; border-top: 0.01in dotted #6a5a72; }
+.tg-trait { padding-bottom: 0.03in; border-bottom: 0.012in solid var(--sq); }
 .tg-cf { display: flex; align-items: center; gap: 0.06in; padding: 0.05in 0.08in; border-top: 0.012in solid #2a1838; font-size: 0.12in; font-weight: 800; }
 .tg-box { flex: none; width: 0.2in; height: 0.2in; box-sizing: border-box; border: 0.02in solid #2a1838; background: #fff; }
 .tg-cf small { margin-left: auto; font-weight: 400; font-size: 0.095in; color: #6a5a72; }

@@ -824,6 +824,18 @@ export const SK_JOBS = {
   sharp: { gun: '2 dice · up to Long', rules: [['Long eye', 'Hits at Long on a 4 or more.'], ['Aimed shot', "When it aims, cover doesn't help the target."]] },
   spec: { gun: '1 die · up to Mid', gunTry: true },
 };
+/**
+ * Each squad's one trait (Taylor 2026-12-21: a kid asked for squads that play more differently, kept
+ * simple and even). The Rangers' guns hit one easier; the Ember Clan's saves are one easier, never
+ * better than 3 (else a Clan figure in cover that takes cover would save on a 2). A dice simulation
+ * of five troopers a side, with and without heroes, at close, middle and open tables, put the Rangers
+ * at 43 to 51 wins in 100. Printed on every card of the squad and on the missions page.
+ */
+export const SQUAD_TRAITS = {
+  rangers: ['Ray guns', 'Every shot hits one easier: 3 or more, 2 at Short, 4 at Long. A 1 always misses.'],
+  ember: ['Rock armor', 'Every save is one easier: 4 or more, 3 in cover. Never better than 3.'],
+};
+
 /** The squads' own Specialist and hero moves. */
 export const SK_SQUAD = {
   rangers: {
@@ -845,7 +857,9 @@ export function figureCard(squad, job) {
   const hero = job === 'hero';
   const perks = perksOf(recipe);
   const soon = recipe?.later ? ' <small>(coming soon: use a stand-in)</small>' : '';
+  const trait = SQUAD_TRAITS[squad];
   const lines = [
+    trait ? `<li class="tg-trait"><b>${esc(trait[0])}:</b> ${esc(trait[1])} ${TRY}</li>` : '',
     hero ? '<li><b>Actions</b> 3 a turn</li>' : '',
     `<li><b>Gun</b> ${esc(jd.gun)}${jd.gunTry ? ` ${TRY}` : ''}</li>`,
     ...rules.map(([n, w, t]) => `<li><b>${esc(n)}:</b> ${esc(w)}${t ? ` ${TRY}` : ''}</li>`),
@@ -922,11 +936,15 @@ function skRulesPage1() {
 function skRulesPage2() {
   const missions = MISSIONS.map(([n, set, win], i) => `<tr><td class="tg-die">${i + 1}</td><th>${esc(n)}</th><td>${esc(set)} ${esc(win)}</td></tr>`).join('');
   const perks = Object.entries(PERKS).map(([m, [n, w]]) => `<tr><th>${esc(matById(m)?.name || m)}</th><td><b>${esc(n)}:</b> ${esc(w)}${m === 'prism' ? ' A Prism figure counts as two when the sides are matched.' : ''}</td></tr>`).join('');
+  const traits = KIT_SQUADS.filter((sq) => SQUAD_TRAITS[sq]).map((sq) => `<tr><th>${esc(squadById(sq).name)}</th><td><b>${esc(SQUAD_TRAITS[sq][0])}:</b> ${esc(SQUAD_TRAITS[sq][1])}</td></tr>`).join('');
   const track = [1, 2, 3, 4, 5].map((r) => `<tr><th>Round ${r}</th><td></td><td></td></tr>`).join('');
   return `${top('🌀', 'Missions and perks', 'Portal Skirmish. Roll a die before the game for the mission. A tie? Play one more round.')}
     <table class="tg-tab tg-missions"><thead><tr><th>🎲</th><th>Mission</th><th>Set up and how to win</th></tr></thead><tbody>${missions}</tbody></table>
     <div class="tg-two">
       <div>
+        <h2>Squad traits</h2>
+        <p>Each squad fights its own way. ${TRY} It is on every card too.</p>
+        <table class="tg-tab tg-traits">${traits}</table>
         <h2>Crafted gear: perks</h2>
         <p>The materials in a figure's recipe show on it and give a small perk. Every figure of a squad has its squad's own material, so only the other special ones count. ${TRY} Each card shows its perks.</p>
         <table class="tg-tab">${perks}</table>

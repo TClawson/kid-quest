@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   JOBS, SQUAD_JOBS, KIT_SQUADS, PERKS, perksOf, starboardGuide, skirmishGuide, starboardPages, skirmishPages,
-  moveDiagram, figureCard, pieceSvg, rangeStickSvg, MISSIONS, SB_RULES, SK_JOBS, SK_SQUAD,
+  moveDiagram, figureCard, pieceSvg, rangeStickSvg, MISSIONS, SB_RULES, SK_JOBS, SK_SQUAD, SQUAD_TRAITS,
 } from '../js/tablegames.js';
 import { checkGuide, wordCount } from '../js/guidekit.js';
 import { GUIDES, guideInfo, printPagesHtml, finishGuide } from '../js/craftguides.js';
@@ -106,6 +106,29 @@ test('a figure card: its own picture from its squad\'s sheet, its gun, its job a
       for (const p of perksOf(r)) assert.ok(card.includes(p.name), `${r.id}: perk ${p.name}`);
     }
   }
+});
+
+test('each squad has one trait, on every one of its cards and on the missions page', () => {
+  assert.deepEqual(Object.keys(SQUAD_TRAITS).sort(), [...KIT_SQUADS].sort());
+  assert.deepEqual(SQUAD_TRAITS.rangers[0], 'Ray guns');
+  assert.deepEqual(SQUAD_TRAITS.ember[0], 'Rock armor');
+  for (const sq of KIT_SQUADS) {
+    const [name, words] = SQUAD_TRAITS[sq];
+    assert.ok(words.split(/\s+/).length <= 18, `${sq}: one short line`);
+    for (const job of JOBS) {
+      const card = figureCard(sq, job);
+      assert.equal(count(card, /class="tg-trait"/g), 1, `${sq} ${job}: one trait line`);
+      assert.ok(card.includes(`<b>${name}:</b>`), `${sq} ${job}: its own squad's trait`);
+      for (const other of KIT_SQUADS.filter((o) => o !== sq)) assert.ok(!card.includes(SQUAD_TRAITS[other][0]), `${sq} ${job}: not ${other}'s`);
+    }
+  }
+  const missions = skirmishPages()[1];
+  assert.match(missions, /<h2>Squad traits<\/h2>/);
+  for (const sq of KIT_SQUADS) assert.ok(missions.includes(SQUAD_TRAITS[sq][0]), sq);
+  // the Clan's saves stop at 3, so cover and Take cover never make a save of 2
+  assert.match(SQUAD_TRAITS.ember[1], /Never better than 3/);
+  // Starboard stays the same for both squads
+  for (const page of starboardPages()) for (const sq of KIT_SQUADS) assert.ok(!page.includes(SQUAD_TRAITS[sq][0]));
 });
 
 test('the printed pages: rules with a name line and "try" marks, a card per figure, real-size pieces', () => {
