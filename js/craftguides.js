@@ -17,13 +17,17 @@
 // Adding a guide is one entry in GUIDES: { id, title, icon, blurb, need, make(kid) -> a guide
 // (guidekit.js shape), pages?(kid, guide) -> extra print pages (inner HTML, one per page),
 // badge: { cloth, pic: five rows of five, pal: { letter: color } }, did?: the last step's button
-// instead of "I did it!" (the games say "We played it!") }.
+// instead of "I did it!" (the games say "We played it!"), cheer?: [first time, again] for the
+// toast when it is done, show?(kid): whether this kid sees it
+// (the figures' painting guides, paintguides.js, show once the kid has made that figure; they sit
+// on the shelf under their own heading) }.
 
 import { ui, kidById, render, save, toast, today } from './ctx.js';
 import { pixelBuddyGuide, blankGridSvg, sketchGuide } from './guidekit.js';
 import { SKETCH_FOX } from './sketchfox.js';
 import { stopperKnotsGuide, squareKnotGuide, bowlineGuide } from './knots.js';
 import { starboardGuide, skirmishGuide, starboardPages, skirmishPages } from './tablegames.js';
+import { paintGuideEntries } from './paintguides.js';
 import { sounds, confetti } from './fx.js';
 
 // its own, so the printed pages and the parent's card can be made (and tested) without the app
@@ -106,8 +110,13 @@ export const GUIDES = [
     // a glowing portal with a Spark in it, on night-blue felt
     badge: { cloth: '#24324f', pic: ['.PPP.', 'P.Y.P', 'PYYYP', 'P.Y.P', '.PPP.'], pal: { P: '#b197fc', Y: '#ffd43b' } },
   },
+  // a painting guide for each printed figure, shown once the kid has made it (paintguides.js)
+  ...paintGuideEntries(),
 ];
 export const guideInfo = (id) => GUIDES.find((g) => g.id === id) || null;
+
+/** The guides a kid sees on the shelf, in order (a guide with show() only when it says so). */
+export const shelfGuides = (kid) => GUIDES.filter((g) => !g.show || g.show(kid));
 
 // ---------- what a kid has done (synced: kid.craft.guides, see mergeSafe in store.js) ----------
 
@@ -262,13 +271,16 @@ export const guideOpen = () => ui?.view === 'guides' && Boolean(ui.guideId);
 export function viewGuides() {
   const kid = kidById(ui.kidId);
   if (!kid) { ui.view = 'kid'; ui.guideId = null; return ''; }
-  const info = ui.guideId && guideInfo(ui.guideId);
+  let info = ui.guideId && guideInfo(ui.guideId);
+  if (info?.show && !info.show(kid)) info = null;
   if (ui.guideId && !info) ui.guideId = null;
   return info ? stepHtml(kid, info) : shelfHtml(kid);
 }
 
 function shelfHtml(kid) {
-  const done = GUIDES.filter((g) => guideDone(kid, g.id)).length;
+  const list = shelfGuides(kid);
+  const done = list.filter((g) => guideDone(kid, g.id)).length;
+  const paints = list.filter((g) => g.paint);
   const card = (g) => {
     const d = guideDone(kid, g.id);
     const guide = g.make(kid);
@@ -287,10 +299,13 @@ function shelfHtml(kid) {
     <div class="screen guides guide-shelf" style="--kid:${esc(kid.color)}">
       <header class="kid-head">
         <button class="btn ghost round" data-action="guides-back" aria-label="Back to the Craft House">←</button>
-        <div class="kid-title"><b>📚 Guide shelf</b><small>${esc(kid.name)}'s how-to guides · ${done} of ${GUIDES.length} done</small></div>
+        <div class="kid-title"><b>📚 Guide shelf</b><small>${esc(kid.name)}'s how-to guides · ${done} of ${list.length} done</small></div>
       </header>
       <p class="muted guide-intro">Learn to make a real thing, one step at a time. Tap a guide to start, and do it again whenever you like!</p>
-      <div class="guide-grid">${GUIDES.map(card).join('')}</div>
+      <div class="guide-grid">${list.filter((g) => !g.paint).map(card).join('')}</div>
+      ${paints.length ? `<h3 class="guide-sec">🎨 Paint your figures</h3>
+      <p class="muted guide-intro">A guide for each figure you have made at the workshop bench, from the bare print to the finished paint job.</p>
+      <div class="guide-grid">${paints.map(card).join('')}</div>` : ''}
     </div>`;
 }
 
@@ -328,6 +343,8 @@ const toShelf = () => { ui.guideId = null; ui.guideStep = 0; render(); window.sc
 export const guideActions = {
   'guides-back': () => { ui.view = 'kid'; ui.guideId = null; ui.guideJust = null; render(); },
   'guide-open': (el) => { ui.guideId = el.dataset.id; ui.guideStep = 0; ui.guideJust = null; sounds.tap(); render(); window.scrollTo(0, 0); },
+  // from the workshop bench's Made tab: straight into a figure's painting guide
+  'guide-paint': (el) => { ui.view = 'guides'; ui.guideId = el.dataset.id; ui.guideStep = 0; ui.guideJust = null; sounds.tap(); render(); window.scrollTo(0, 0); },
   'guide-close': () => toShelf(),
   'guide-step': (el) => { ui.guideStep = Number(el.dataset.to) || 0; sounds.tap(); render(); window.scrollTo(0, 0); },
   'guide-replay': () => {
@@ -344,7 +361,7 @@ export const guideActions = {
     if (first) save();
     sounds.day();
     confetti(80, 1600);
-    const cheer = info.did ? ['Good game!', 'Good game again!'] : ['You did it!', 'You did it again!'];
+    const cheer = info.cheer || (info.did ? ['Good game!', 'Good game again!'] : ['You did it!', 'You did it again!']);
     toast(`${first ? cheer[0] : cheer[1]} ${info.title} ✔`);
     ui.guideJust = id;
     toShelf();

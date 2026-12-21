@@ -36,6 +36,7 @@ import { icon } from './iconart.js';
 import { dayOfWeek, weeklyRewardInfo, weekStart, addDays } from './logic.js';
 import { STARTER_DAY_FINDS } from './chorefinds.js';
 import { sounds } from './fx.js';
+import { PAINT } from './paintguides.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -241,7 +242,7 @@ function madeHtml(kid) {
     const mine = printed.filter((m) => m.recipe.squad === sq.id);
     return `<section class="bn-shelfpage sq-${esc(sq.id)}">
       <h3 class="bn-h">${esc(sq.name)} <span class="bn-count">${sh.made} of ${sh.troopers} troopers</span>${sh.hero ? ' <span class="bn-count">and the hero!</span>' : ''}</h3>
-      ${mine.length ? `<div class="bn-made">${mine.map((m) => `<figure class="bn-pose">${picHtml(m.recipe, m.p)}<figcaption>${esc(m.recipe.name)}<small>${esc(poseOf(m.recipe, m.p)?.[1] || '')}</small></figcaption></figure>`).join('')}</div>`
+      ${mine.length ? `<div class="bn-made">${mine.map((m) => `<figure class="bn-pose">${picHtml(m.recipe, m.p)}<figcaption>${esc(m.recipe.name)}<small>${esc(poseOf(m.recipe, m.p)?.[1] || '')}</small></figcaption>${PAINT[m.r] ? `<button class="btn ghost bn-paint" data-action="guide-paint" data-id="paint-${esc(m.r)}">🎨 Paint it</button>` : ''}</figure>`).join('')}</div>`
     : `<p class="bn-help">None yet.</p>`}
     </section>`;
   }).join('');

@@ -259,6 +259,7 @@ const SHELL = [
   'js/ropekit.js',
   'js/knots.js',
   'js/tablegames.js',
+  'js/paintguides.js',
   'js/craftrules.js',
   'js/craftmats.js',
   'js/chorefinds.js',
