@@ -511,7 +511,7 @@ win?.addEventListener('resize', () => {
 
 // ---------- what the buttons do ----------
 
-const pageById = (id) => PAGES.find((p) => p.id === id) || null;
+export const pageById = (id) => PAGES.find((p) => p.id === id) || null;
 
 export const rackActions = {
   'rack-back': () => { ui.view = 'kid'; ui.rackPage = null; render(); },

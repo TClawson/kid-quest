@@ -25,17 +25,9 @@ import { ZOOMER_SHARE, ZOOMER_PITY } from './phototrain.js';
 import { villagerName } from './village.js';
 import { recordFan } from './fans.js';
 import { playXmas, photoXmas } from './xmas-ui.js';
-import { findAfterGame, foundWords, matIcon } from './craftmats.js';
-import { icon } from './iconart.js';
 import {
   state, today, esc, save, render, openModal, currentKid, mover, exerciseInfo, kidTheme, toast,
 } from './ctx.js';
-
-/** The note a game shows when the kid's buddy found a material (playground.js showNote). */
-const foundNote = (id) => {
-  const w = foundWords(id);
-  return { id, title: w.title, html: `${icon(matIcon(id))}<span><b>${esc(w.title)}</b><small>${esc(w.line)}</small></span>` };
-};
 
 // ---------- playing with a visitor ----------
 // What there is to play with a visitor: the game for the ball or stick the
@@ -189,21 +181,17 @@ export function playWith(kid, v, kind) {
       save();
     },
     // a round uses up one of the day's games (and a borrowed ball's) only once the kid has been
-    // in it PLAYED_SECONDS (playground.js); a vacation day's games aren't counted (no limit that day)
-    // A game that counts may also find a material for the workshop's jars (craftmats.js), a vacation
-    // day's too (only so many a day roll); what it found shows when the round ends (playground.js).
+    // in it PLAYED_SECONDS (playground.js); a vacation day's games aren't counted (no limit that day).
+    // (Games found workshop materials until 2026-12-20; chores find them now: chorefinds.js.)
     onPlayed: () => {
       const kid = currentKid(kid0);
-      const found = findAfterGame(kid, { game: kind, map: kidTheme(kid), day: today() });
       if (!vacationToday()) {
         if (borrows(kid, kind)) kid.lendLog = logLend(kid, today(), GEAR_KEY[kind]);
         kid.playLog = logGame(kid, today(), gamesPerDay(exerciseInfo(kid).weeks) + carriedFor(kid));
       }
       save();
-      return found ? foundNote(found) : null;
+      return null;
     },
-    // a find the kid closed the game before seeing: it is told in the village
-    onNoteMissed: (note) => toast(`${note.title} It is in your jar at the Craft House.`),
     // the map's bubbles change when the games run out
     onClose: () => render(),
     onScore: (score) => {

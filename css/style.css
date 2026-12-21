@@ -413,6 +413,17 @@ span.dot.other { background: #f76707; }
 .play-note > span:last-child { display: grid; gap: 2px; }
 .play-note small { font-size: 0.8rem; color: #6a5440; }
 @keyframes note-in { from { transform: translate(-50%, -12px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+/* what a chore found (app.js showFinds): the game's find card, at the top of the kid's screen */
+.chore-find { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 56px); left: 50%; transform: translateX(-50%); width: min(92vw, 440px); display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: #fff6dc; color: #3a2a1a; border: 3px solid #3a2a1a; border-radius: 10px; box-shadow: 0 4px 0 rgba(27, 20, 48, 0.45); pointer-events: none; z-index: 41; animation: note-in 0.25s ease-out; }
+.chore-find .cf-icons { flex: none; display: flex; gap: 2px; }
+.chore-find .ic { --ip: 4; flex: none; width: auto; }
+.chore-find span.ic[data-icon] > svg { margin: 0; }
+.chore-find > span:last-child { display: grid; gap: 2px; }
+.chore-find small { font-size: 0.8rem; color: #6a5440; }
+/* a coloring page a chore found: its sheet big over the words (app.js showFinds) */
+.chore-find.cf-page { flex-direction: column; text-align: center; width: min(92vw, 360px); }
+.chore-find .cp-sheet { display: block; width: min(56vw, 230px, 34vh); background: #fff; border: 2px solid #3a2a1a; border-radius: 4px; }
+.chore-find .cp-sheet svg { display: block; width: 100%; height: auto; }
 @media (prefers-reduced-motion: reduce) { .play-note { animation: none; } }
 
 /* habits: month count, habit stars, the kid's plan, last week's look-back, the family party */
