@@ -280,7 +280,7 @@ try {
     await page.clock.runFor(200);
     await page.waitForSelector('.bn-tabs');
     assert.deepEqual((await saved(page)).starter, { sq: 'ember', d: TODAY });
-    assert.match(await page.locator('.bn-banner').innerText(), /Starter week, day 1 of 7: every game you play finds a material for the Ember Clan\. 25 more to come\./);
+    assert.match(await page.locator('.bn-banner').innerText(), /Starter week, day 1 of 7: your chores hide 4 materials a day for the Ember Clan\. 25 more to come\./);
     assert.match(await page.locator('.bn-tut').innerText(), /Your first recipe, the Ash Warrior: put 3 Clay and 2 Ember on the bench and tap Try!/);
     await page.screenshot({ path: `${out}/starter-bench-phone.png`, fullPage: true });
     await tap(page, '.bn-tab[data-tab="book"]');

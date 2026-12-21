@@ -1,15 +1,13 @@
-// The workshop's materials (js/craftmats.js): what each game and map gives, the roll at the end of
-// a game with its pity floor and daily cap, the rates over many games, the jars, and how the jars
-// sync between two devices.
+// The workshop's materials (js/craftmats.js): what each map gives, the jars (with what chores found,
+// chorefinds.js), the starter bag, and how the jars sync between two devices. The finds themselves
+// are tested in chorefinds.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MATERIALS, matById, openMaterials, mapMaterial, gameMaterial, rollFind, findAfterGame, jar, jars, jarTotal,
-  addMaterial, foundWords, FIND_CHANCE, PITY_AFTER, ROLLS_PER_DAY, GAME_MATERIAL, matIcon, useMaterial, swapTargets,
-  SWAP_GIVE, STARTER_BAGS, starterDay, startStarter, bagLeft, bagTotal, chestMaterial, mapMaterials, claimWeek, claimedWeek,
+  MATERIALS, matById, openMaterials, mapMaterial, jar, jars, jarTotal, addMaterial, matIcon, useMaterial, swapTargets,
+  SWAP_GIVE, STARTER_BAGS, STARTER_FIRST, starterDay, startStarter, bagLeft, bagTotal, bagPick, chestMaterial, mapMaterials, claimWeek, claimedWeek,
   canGive, giveOut, giftEntry, receiveGift, recentGifts,
 } from '../js/craftmats.js';
-import { GAME_NAMES } from '../js/play.js';
 import { ICON_NAMES } from '../js/iconart.js';
 import { splitState, migrate, planWrites, diffDocs, AddTo, Increase, DELETE } from '../js/store.js';
 
@@ -45,85 +43,6 @@ test('each map gives its own material now only when its squad is here', () => {
   }
 });
 
-test('every game has its own everyday material', () => {
-  for (const g of Object.keys(GAME_NAMES)) {
-    assert.ok(['wood', 'stone', 'clay'].includes(GAME_MATERIAL[g]), `${g} gives an everyday material`);
-  }
-  assert.equal(gameMaterial('sledding'), 'wood');
-  assert.equal(gameMaterial('dig'), 'stone');
-  assert.equal(gameMaterial('fishing'), 'clay');
-  assert.equal(gameMaterial('nonesuch'), 'clay');
-});
-
-test('a roll: nothing, the game\'s own, the map\'s, a Prism', () => {
-  // 0.5 >= 1/3: nothing
-  assert.equal(rollFind({ game: 'fishing', map: 'bg-space', rnd: seq(0.5) }), null);
-  // found (0.1), no Prism (0.5), not the map's (0.9): the game's own
-  assert.equal(rollFind({ game: 'fishing', map: 'bg-space', rnd: seq(0.1, 0.5, 0.9) }), 'clay');
-  // found, no Prism, the map's (0.2 < 1/3)
-  assert.equal(rollFind({ game: 'fishing', map: 'bg-space', rnd: seq(0.1, 0.5, 0.2) }), 'starmetal');
-  // a map with no material now: always the game's own
-  assert.equal(rollFind({ game: 'dig', map: 'bg-ocean', rnd: seq(0.1, 0.5, 0.0) }), 'stone');
-  // the photo train gives the map's more often (0.5 < 2/3)
-  assert.equal(rollFind({ game: 'train', map: 'bg-volcano', rnd: seq(0.1, 0.5, 0.5) }), 'ember');
-  assert.equal(rollFind({ game: 'fishing', map: 'bg-volcano', rnd: seq(0.1, 0.5, 0.5) }), 'clay');
-  // a Prism: under 1/20, or under 1/10 on the Rainbow map
-  assert.equal(rollFind({ game: 'soccer', map: 'bg-space', rnd: seq(0.1, 0.04) }), 'prism');
-  assert.equal(rollFind({ game: 'soccer', map: 'bg-space', rnd: seq(0.1, 0.07, 0.9) }), 'clay');
-  assert.equal(rollFind({ game: 'soccer', map: 'bg-rainbow', rnd: seq(0.1, 0.07) }), 'prism');
-});
-
-test('after three games in a row with nothing, the next always finds something', () => {
-  assert.equal(rollFind({ game: 'fishing', map: 'bg-meadow', dry: PITY_AFTER - 1, rnd: seq(0.99) }), null);
-  assert.equal(rollFind({ game: 'fishing', map: 'bg-meadow', dry: PITY_AFTER, rnd: seq(0.99) }), 'clay');
-  const kid = { id: 'k1' };
-  const day = '2026-12-21';
-  const never = () => 0.99;
-  for (let i = 0; i < PITY_AFTER; i += 1) assert.equal(findAfterGame(kid, { game: 'fishing', map: 'bg-meadow', day, rnd: never }), null);
-  assert.equal(kid.craft.dry, PITY_AFTER);
-  assert.equal(findAfterGame(kid, { game: 'fishing', map: 'bg-meadow', day, rnd: never }), 'clay', 'the fourth game finds');
-  assert.equal(kid.craft.dry, 0);
-  assert.equal(jar(kid, 'clay'), 1);
-  assert.deepEqual(kid.craft.last, { m: 'clay', d: day, g: 'fishing' });
-});
-
-test('only ten games a day roll, so a vacation day cannot be farmed', () => {
-  const kid = {};
-  const always = seq(0.1, 0.5); // found, not a Prism; the meadow has no material now: the game's own
-  let found = 0;
-  for (let i = 0; i < 40; i += 1) if (findAfterGame(kid, { game: 'sledding', map: 'bg-meadow', day: '2026-12-24', rnd: always })) found += 1;
-  assert.equal(found, ROLLS_PER_DAY);
-  assert.deepEqual(kid.craft.rolls, { d: '2026-12-24', n: ROLLS_PER_DAY });
-  assert.equal(findAfterGame(kid, { game: 'sledding', map: 'bg-meadow', day: '2026-12-25', rnd: always }), 'wood', 'a new day rolls again');
-  assert.equal(jar(kid, 'wood'), ROLLS_PER_DAY + 1);
-});
-
-test('over many games: about ten finds a week, a third from the map, a Prism every two weeks or so', () => {
-  const rnd = seeded(20261220);
-  const kid = {};
-  const games = ['fishing', 'sledding', 'dig', 'soccer'];
-  const weeks = 400;
-  let finds = 0;
-  for (let w = 0; w < weeks; w += 1) {
-    // 4 games a day and 2 more on Saturday: 30 a week
-    for (let g = 0; g < 30; g += 1) {
-      const got = findAfterGame(kid, { game: games[g % 4], map: 'bg-space', day: `w${w}d${Math.floor(g / 4)}`, rnd });
-      if (got) finds += 1;
-    }
-  }
-  const perWeek = finds / weeks;
-  // one in three, with the pity floor: about 12 of 30 (1 / (1 + 2/3 + 4/9 + 8/27))
-  assert.ok(perWeek > 11 && perWeek < 13.5, `finds a week ${perWeek.toFixed(2)}`);
-  assert.ok(FIND_CHANCE > 0.3 && FIND_CHANCE < 0.35);
-  const j = jars(kid);
-  const prismWeeks = weeks / j.prism;
-  assert.ok(prismWeeks > 1.2 && prismWeeks < 2.2, `a Prism every ${prismWeeks.toFixed(2)} weeks`);
-  const mapShare = j.starmetal / finds;
-  assert.ok(mapShare > 0.28 && mapShare < 0.36, `map share ${mapShare.toFixed(3)}`);
-  assert.equal(j.iron + j.seaglass + j.vine + j.ember, 0, 'nothing from squads not here (and not this map)');
-  assert.equal(jarTotal(kid), finds);
-});
-
 test('the jars: got minus used, never below nothing; bad counts read as none', () => {
   const kid = { craft: { got: { clay: 5, ember: 2, wood: 'x' }, used: { clay: 3, ember: 4 } } };
   assert.equal(jar(kid, 'clay'), 2);
@@ -137,10 +56,21 @@ test('the jars: got minus used, never below nothing; bad counts read as none', (
   assert.equal(addMaterial({}, 'prism'), 1);
 });
 
-test('the found card names the material, the buddy and where it goes', () => {
-  assert.deepEqual(foundWords('clay', 'Pip'), { title: 'Found: Clay!', line: 'Pip found a soft orange lump. It goes in your Clay jar at the Craft House workbench.' });
-  assert.equal(foundWords('prism').title, 'A rare find: Prism!');
-  assert.match(foundWords('starmetal').line, /^Your buddy found a silver hexagon\./);
+test('the jars count what chores found, bag draws too; bad entries count nothing', () => {
+  const kid = { craft: { got: { clay: 1 }, used: { clay: 2, wood: 1 }, chore: {
+    '2026-12-21|t1': { m: ['clay', 'prism'] },
+    '2026-12-21|t2': { s: ['clay', 'starmetal'], pg: 'oak-robin' },
+    '2026-12-22|t1': { m: ['wood'], s: ['clay'] },
+    '2026-12-22|t2': { pg: 'oak-deer' },
+    '2026-12-22|t3': { m: 'clay', s: null },
+    '2026-12-22|t4': null,
+  } } };
+  assert.equal(jar(kid, 'clay'), 1 + 3 - 2);
+  assert.equal(jar(kid, 'starmetal'), 1);
+  assert.equal(jar(kid, 'prism'), 1);
+  assert.equal(jar(kid, 'wood'), 0, 'one found, one used');
+  assert.equal(jarTotal(kid), 4);
+  assert.equal(useMaterial(kid, 'clay', 1), 1, 'what chores found can be used like any other');
 });
 
 // ---- sync: two devices fill one kid's jars ----
@@ -174,11 +104,24 @@ test('two devices adding to one jar at once both count', () => {
   assert.deepEqual(server.craft.guides, { 'pixel-buddy': { d: '2026-12-16' } }, 'nothing else changed');
 });
 
-test('a first find on a kid with no craft yet sends just that jar', () => {
+test('a first chore find on a kid with no craft yet sends just that chore\'s entry', () => {
   const start = mk({});
-  const after = mk({ craft: { got: { wood: 1 }, rolls: { d: '2026-12-21', n: 1 }, dry: 0, last: { m: 'wood', d: '2026-12-21', g: 'sledding' } } });
-  const sent = fieldsOf(start, after).map(([p]) => p.join('.')).sort();
-  assert.deepEqual(sent, ['craft.dry', 'craft.got.wood', 'craft.last.d', 'craft.last.g', 'craft.last.m', 'craft.rolls.d', 'craft.rolls.n']);
+  const after = mk({ craft: { chore: { '2026-12-21|t1': { m: ['wood'] } } } });
+  assert.deepEqual(fieldsOf(start, after), [[['craft', 'chore', '2026-12-21|t1'], { m: ['wood'] }]]);
+});
+
+test('two devices claiming the same chore count it once; two chores on two devices both count', () => {
+  const start = mk({ craft: { got: { clay: 1 }, chore: { '2026-12-21|t0': { m: ['wood'] } } } });
+  let server = structuredClone(start.kids.k1);
+  const e1 = { s: ['clay'] };
+  const tablet = mk({ craft: { got: { clay: 1 }, chore: { '2026-12-21|t0': { m: ['wood'] }, '2026-12-21|t1': e1 } } });
+  server = applyFields(server, fieldsOf(start, tablet));
+  // the station, before it heard from the tablet: the same chore, and one more
+  const station = mk({ craft: { got: { clay: 1 }, chore: { '2026-12-21|t0': { m: ['wood'] }, '2026-12-21|t1': e1, '2026-12-21|t2': { m: ['stone'] } } } });
+  const sent = fieldsOf(start, station);
+  assert.deepEqual(sent.map(([p]) => p.join('.')).sort(), ['craft.chore.2026-12-21|t1', 'craft.chore.2026-12-21|t2'], 'one field per chore');
+  server = applyFields(server, sent);
+  assert.deepEqual([jar(server, 'clay'), jar(server, 'wood'), jar(server, 'stone')], [2, 1, 1], 'the chore found on both counts once');
 });
 
 test('a swap: three of one kind for one of another, never for a Prism', () => {
@@ -205,11 +148,12 @@ test('a swap on one device and a find on another both count', () => {
   assert.equal(jar(server, 'clay'), 2);
 });
 
-test('the starter week: every game finds, from a bag of exactly one squad, the first trooper first', () => {
+test('the starter week: a bag of exactly one squad, the first trooper first, counted from the chores\' entries', () => {
   const kid = { id: 'k', craft: {} };
   const day = '2026-12-21';
   const next = (d, n) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
   assert.equal(starterDay(kid, day), 0);
+  assert.equal(bagPick(kid), null, 'no bag before a squad is picked');
   assert.ok(startStarter(kid, 'rangers', day));
   assert.ok(!startStarter(kid, 'ember', day), 'picked once');
   assert.deepEqual(bagLeft(kid), STARTER_BAGS.rangers);
@@ -217,30 +161,27 @@ test('the starter week: every game finds, from a bag of exactly one squad, the f
   assert.equal(starterDay(kid, day), 1);
   assert.equal(starterDay(kid, next(day, 6)), 7);
   assert.equal(starterDay(kid, next(day, 7)), 0);
-  // the first five: the rifleman, whatever the game and map, and never a miss
-  const never = () => 0.99;
-  const first = [];
-  for (let i = 0; i < 5; i += 1) first.push(findAfterGame(kid, { game: 'sledding', map: 'bg-volcano', day, rnd: never }));
-  assert.deepEqual(first, ['clay', 'starmetal', 'clay', 'starmetal', 'clay']);
-  // the week empties the bag at most ten a day; nothing it doesn't hold
-  let d = day;
-  for (let i = 0; i < 6 && bagTotal(kid); i += 1) {
-    d = next(d, 1);
-    for (let g = 0; g < 6 && bagTotal(kid); g += 1) assert.ok(findAfterGame(kid, { game: 'dig', map: 'bg-meadow', day: d, rnd: seeded(i * 10 + g) }));
+  // draws kept in a chore's s part leave the bag; the first five are the rifleman's
+  kid.craft.chore = {};
+  const rnd = seeded(7);
+  for (let i = 0; i < 25; i += 1) {
+    const id = bagPick(kid, rnd);
+    assert.ok(id, `draw ${i + 1}`);
+    kid.craft.chore[`${day}|t${i}`] = { s: [id] };
+    if (i === 4) assert.deepEqual(Object.values(kid.craft.chore).map((e) => e.s[0]), STARTER_FIRST.rangers);
   }
-  assert.equal(bagTotal(kid), 0, 'a full week empties the bag');
+  assert.equal(bagTotal(kid), 0);
+  assert.equal(bagPick(kid, rnd), null, 'an empty bag gives nothing');
   assert.deepEqual(jars(kid), { wood: 2, stone: 2, clay: 10, iron: 0, ember: 0, seaglass: 0, starmetal: 11, vine: 0, prism: 0 });
 });
 
-test('after the starter week: the normal rate, still from the bag until it is empty', () => {
-  const kid = { id: 'k', craft: { starter: { sq: 'ember', d: '2026-12-01' } } };
-  const day = '2026-12-21';
-  assert.equal(starterDay(kid, day), 0);
-  assert.equal(findAfterGame(kid, { game: 'dig', map: 'bg-meadow', day, rnd: () => 0.9 }), null, 'a miss is a miss again');
-  const got = findAfterGame(kid, { game: 'dig', map: 'bg-meadow', day, rnd: seq(0.1, 0.5) });
-  assert.ok(Object.keys(STARTER_BAGS.ember).includes(got), `from the bag: ${got}`);
-  assert.equal(findAfterGame(kid, { game: 'dig', map: 'bg-meadow', day, rnd: seq(0.1, 0.01) }), 'prism', 'a Prism stays a Prism');
-  assert.equal(bagTotal(kid), 24);
+test('draws games made from the bag before chores found things still count', () => {
+  const kid = { id: 'k', craft: { starter: { sq: 'ember', d: '2026-12-20' }, sbag: { clay: 3, ember: 2 }, got: { clay: 3, ember: 2 } } };
+  assert.equal(bagTotal(kid), 20);
+  kid.craft.chore = { '2026-12-21|t1': { s: ['clay'] }, '2026-12-21|t2': { m: ['prism'] } };
+  assert.equal(bagTotal(kid), 19, 'a Prism is not from the bag');
+  assert.equal(bagLeft(kid).clay, 10 - 4);
+  assert.equal(jar(kid, 'clay'), 4);
 });
 
 test('a chest\'s material, and a chore week\'s pick once a week', () => {

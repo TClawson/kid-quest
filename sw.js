@@ -261,6 +261,7 @@ const SHELL = [
   'js/tablegames.js',
   'js/craftrules.js',
   'js/craftmats.js',
+  'js/chorefinds.js',
   'js/craftrecipes.js',
   'js/craftbench.js',
   'js/craftrack.js',

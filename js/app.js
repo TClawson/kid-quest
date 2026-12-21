@@ -27,6 +27,7 @@ import { todayHud, todayListHtml } from './today.js';
 import { kidHudHtml, statusHtml, menuHtml } from './hud.js';
 import { icon, iconize } from './iconart.js';
 import { chestMaterial, addMaterial, matById, matIcon } from './craftmats.js';
+import { claimChoreFinds, choreFindWords } from './chorefinds.js';
 import { houseChores, shelfLevel, placeOf, setPlace, setInside, HOUSE_CHORES, HOUSE_SLOTS, houseChoreById, setHouseRole, houseTask, linkRoomChores } from './houserules.js';
 import { CHORE_SETS, SET_CHORES, choreSetById, setChanges, applySet, routineOfTask } from './choresets.js';
 import { tokenPages, chartRoutines, stickers, defaultStyle, chartSignature, chartOutdated, titleSize, labelSize, hasFinish, columnWidth, DAY_ORDER } from './charts.js';
@@ -3613,8 +3614,62 @@ function reconcile() {
     // keep today's tasks and their pay as they are now, for the history
     snapshotToday(state, kid, today());
     changed = true; // save() only sends it if it actually changed
+    // done chores give the workshop materials and coloring pages they hide (chorefinds.js): on
+    // the kid's own screen, so the kid sees what they found (a little-games kid gets pages only)
+    const got = claimChoreFinds(state, kid, today(), { map: kidTheme(kid), mats: !playsLittle(kid) });
+    if (got.mats.length || got.pages.length) tellFinds(kid, got);
   }
   if (changed) save();
+}
+
+// ---------- what chores found (chorefinds.js) ----------
+// What a chore found shows on a card at the top of the kid's screen for a few seconds, like a
+// game's find did: the materials, then a coloring page with its sheet big (drawn by the page rack's
+// module, loaded when first needed), so the littlest sees the picture. Taps go through the card.
+// The page waits for a pop-up showing (a quest complete) to close, so the two don't overlap.
+const finds = { kid: null, mats: [], pages: [], timer: 0, until: 0 };
+function tellFinds(kid, got) {
+  if (finds.kid !== kid.id) Object.assign(finds, { kid: kid.id, mats: [], pages: [] });
+  finds.mats.push(...got.mats);
+  finds.pages.push(...got.pages);
+  clearTimeout(finds.timer);
+  finds.timer = setTimeout(showFinds, Math.max(900, finds.until - Date.now()));
+}
+function findCard(html, cls, ms) {
+  document.querySelectorAll('.chore-find').forEach((el) => el.remove());
+  const el = document.createElement('div');
+  el.className = `chore-find ${cls}`;
+  el.setAttribute('role', 'status');
+  el.innerHTML = html;
+  document.body.appendChild(el);
+  finds.until = Date.now() + ms;
+  setTimeout(() => el.remove(), ms);
+}
+function showFinds() {
+  const kid = kidById(finds.kid);
+  if (!kid || ui.view !== 'kid' || ui.kidId !== kid.id) return;
+  const next = () => { if (finds.mats.length || finds.pages.length) finds.timer = setTimeout(showFinds, Math.max(300, finds.until - Date.now() + 300)); };
+  if (finds.mats.length) {
+    const ids = finds.mats.splice(0);
+    const w = choreFindWords(ids);
+    findCard(`<span class="cf-icons">${[...new Set(ids)].map((id) => icon(matIcon(id))).join('')}</span><span><b>${esc(w.title)}</b><small>${esc(w.line)}</small></span>`, 'cf-mats', readMs(`${w.title} ${w.line}`, 4500));
+    sounds.chime();
+    next();
+    return;
+  }
+  if (!finds.pages.length) return;
+  if (!$modal.hidden) { finds.timer = setTimeout(showFinds, 1200); return; }
+  loadRack().then((m) => {
+    const now = kidById(finds.kid);
+    if (!m || !now || ui.view !== 'kid' || ui.kidId !== now.id || !finds.pages.length) return;
+    if (!$modal.hidden) { finds.timer = setTimeout(showFinds, 1200); return; }
+    const page = m.pageById(finds.pages.shift());
+    if (!page) { next(); return; }
+    findCard(`<span class="cp-sheet">${m.sheetFor(page, now)}</span><span><b>A new coloring page: ${esc(page.name)}!</b><small>Your chores found it. It is on the page rack at the Craft House.</small></span>`, 'cf-page', 7000);
+    sounds.day();
+    confetti(90, 2200);
+    next();
+  });
 }
 
 function render() {

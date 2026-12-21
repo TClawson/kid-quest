@@ -34,6 +34,7 @@ import {
 } from './craftrecipes.js';
 import { icon } from './iconart.js';
 import { dayOfWeek, weeklyRewardInfo, weekStart, addDays } from './logic.js';
+import { STARTER_DAY_FINDS } from './chorefinds.js';
 import { sounds } from './fx.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -146,7 +147,7 @@ function starterPickHtml() {
   return `
     <section class="bn-starter">
       <h2 class="bn-h">Pick your starter squad</h2>
-      <p class="bn-help">For your first ${STARTER_DAYS} days at the workbench, every game you play finds a material for your starter squad: enough to make all five of its troopers. You can find the other squads later.</p>
+      <p class="bn-help">For your first ${STARTER_DAYS} days at the workbench, your chores hide ${STARTER_DAY_FINDS} materials a day for your starter squad: enough to make all five of its troopers. You can find the other squads later.</p>
       <div class="bn-grid bn-squads">${squads.map((sq) => `
         <div class="bn-card bn-squad sq-${esc(sq.id)}">
           <div class="bn-lineup">${squadRecipes(sq.id).filter((r) => r.kind === 'trooper' && !r.later).map((r) => `<canvas class="bn-pic" data-pic="${esc(r.id)}" data-pose="0" data-shadow="1" width="${PIC_W}" height="${PIC_H}" aria-hidden="true"></canvas>`).join('')}</div>
@@ -162,7 +163,7 @@ function starterLine(kid) {
   const day = starterDay(kid, today());
   const left = bagTotal(kid);
   const name = squadById(st.sq).name;
-  if (day && left) return `<p class="bn-banner">🌟 Starter week, day ${day} of ${STARTER_DAYS}: every game you play finds a material for the ${esc(name)}. ${left} more to come.</p>`;
+  if (day && left) return `<p class="bn-banner">🌟 Starter week, day ${day} of ${STARTER_DAYS}: your chores hide ${STARTER_DAY_FINDS} materials a day for the ${esc(name)}. ${left} more to come.</p>`;
   if (left) return `<p class="bn-banner">🌟 Your finds still bring materials for the ${esc(name)}: ${left} more to come.</p>`;
   return '';
 }
@@ -313,7 +314,7 @@ function swapHtml(kid) {
   return `
     <p class="bn-help">Swap ${SWAP_GIVE} of one kind for 1 of your choice. Prisms are too rare to swap for.</p>
     <h3 class="bn-h">1. Give ${SWAP_GIVE} of</h3>
-    ${can.length ? `<div class="jar-shelf bn-shelf">${can.map((m) => pick(m, b.give === m.id, 'swap-give')).join('')}</div>` : `<p class="bn-say">You need ${SWAP_GIVE} of one kind to swap. Keep playing games to fill your jars!</p>`}
+    ${can.length ? `<div class="jar-shelf bn-shelf">${can.map((m) => pick(m, b.give === m.id, 'swap-give')).join('')}</div>` : `<p class="bn-say">You need ${SWAP_GIVE} of one kind to swap. Do your chores to fill your jars!</p>`}
     ${b.give ? `<h3 class="bn-h">2. Get 1</h3>
     <div class="jar-shelf bn-shelf">${targets.map((id) => pick(matById(id), b.get === id, 'swap-get')).join('')}</div>` : ''}
     ${b.give && b.get ? `<div class="bn-buttons"><button class="btn huge" data-action="swap-go">Swap ${SWAP_GIVE} ${esc(matById(b.give).name)} for 1 ${esc(matById(b.get).name)}</button></div>` : ''}
@@ -331,7 +332,7 @@ function giftHtml(kid) {
   const gave = kid.craft?.gave;
   if (!canGive(kid, today())) return `${head}<p class="bn-say">You gave ${esc(nameOf(gave.to))} 1 ${esc(matById(gave.m)?.name || '')} today. You can give another gift tomorrow.</p>`;
   if (!sibs.length) return `${head}<p class="bn-say">Gifts open once a brother or sister picks their squad at the workbench.</p>`;
-  if (!have.length) return `${head}<p class="bn-say">Your jars are empty. Play games to find something to give!</p>`;
+  if (!have.length) return `${head}<p class="bn-say">Your jars are empty. Do your chores to find something to give!</p>`;
   const to = sibs.find((s) => s.id === b.giftTo);
   return `${head}
     <div class="bn-sibs">${sibs.map((s) => `<button class="btn bn-sib${s.id === b.giftTo ? ' picked' : ''}" data-action="gift-to" data-to="${esc(s.id)}" aria-pressed="${s.id === b.giftTo}" style="--sib:${esc(s.color || '#888')}">${esc(firstName(s))}</button>`).join('')}</div>
@@ -416,7 +417,7 @@ function showRecipe(r, fresh, pick = null) {
     <p class="bn-found-line">${lead} To make it for real, pick a pose:</p>
     <div class="bn-poses sq-${esc(squad.id)}" style="--n:${r.poses.length}">${poses}</div>
     <p class="bn-costs">It takes ${cost}</p>
-    ${why === 'materials' ? `<p class="bn-help">You need ${esc(missing)}. Keep playing games to fill your jars!</p>` : ''}
+    ${why === 'materials' ? `<p class="bn-help">You need ${esc(missing)}. Do your chores to fill your jars!</p>` : ''}
     <div class="row end">
       <button class="btn ghost" data-action="modal-close">${fresh ? 'Later' : 'Close'}</button>
       <button class="btn" data-action="bench-make" data-id="${esc(r.id)}" data-pose="${esc(chosen || '')}" ${!why && chosen ? '' : 'disabled'}>🖨️ Ask a grown-up to print it</button>
@@ -479,7 +480,7 @@ export const benchActions = {
     if (!kid || !sq || starterOf(kid)) return;
     confirmModal({
       title: `Start with the ${sq.name}?`,
-      text: `For ${STARTER_DAYS} days every game you play finds a material for the ${sq.name}. You can find the other squads later.`,
+      text: `For ${STARTER_DAYS} days your chores hide ${STARTER_DAY_FINDS} materials a day for the ${sq.name}. You can find the other squads later.`,
       yes: `Pick the ${sq.name}`,
       onYes: () => {
         const now = kidNow();
@@ -488,7 +489,7 @@ export const benchActions = {
         sounds.find();
         const r = tutorialOf(sq.id);
         Object.assign(bench(), { tab: 'bench', squad: sq.id, said: null });
-        toast(`Your starter week has begun! Play games to fill your jars, then make the ${r.name}.`);
+        toast(`Your starter week has begun! Do your chores to fill your jars, then make the ${r.name}.`);
         render();
         window.scrollTo(0, 0);
       },
