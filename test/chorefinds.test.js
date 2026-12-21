@@ -140,6 +140,54 @@ test('every device works out the same finds', () => {
   assert.equal(Object.values(a).reduce((n, e) => n + (e.m?.length || 0) + (e.s?.length || 0), 0), 6 * DAY_FINDS);
 });
 
+test('the same finds however and wherever a chore is checked off (Taylor, 2026-12-21)', () => {
+  // Taylor: "equal chances at materials regardless of how it gets checked off or which device".
+  // A kid's tablet claims as each chore is ticked; a station tap or a parent's phone only marks the
+  // chore, and the kid's map claims it later (the next day, or once approved); two devices that
+  // never saw each other's claims both claim, and the cloud keeps one entry per chore.
+  const n = 7;
+  const days = Array.from({ length: 10 }, (_, d) => addDays(DAY, d));
+  const fresh = () => { const kid = kidWith(n); return { kid, state: stateOf(kid) }; };
+  const finds = (kid) => JSON.stringify(Object.fromEntries(Object.entries(kid.craft?.chore || {}).map(([k, e]) => [k, [...(e.m || []), ...(e.s || [])]]).sort()));
+  const done = (list) => list.filter((_, i) => i % 3 !== 1); // two thirds of the chores
+  const ways = {
+    tablet() {
+      const { kid, state } = fresh();
+      for (const day of days) for (const id of done(ids(n))) { mark(state, kid, day, [id]); claimChoreFinds(state, kid, day, { map: 'bg-meadow' }); }
+      return kid;
+    },
+    stationThenMapNextDay() {
+      const { kid, state } = fresh();
+      for (const day of days) { mark(state, kid, day, done(ids(n))); claimChoreFinds(state, kid, addDays(day, 1), { map: 'bg-meadow' }); }
+      return kid;
+    },
+    waitedForParentThenApproved() {
+      const { kid, state } = fresh();
+      for (const day of days) { mark(state, kid, day, done(ids(n)), 'pending'); claimChoreFinds(state, kid, day, { map: 'bg-meadow' }); }
+      for (const day of days) mark(state, kid, day, done(ids(n)));
+      claimChoreFinds(state, kid, addDays(DAY, 12), { map: 'bg-meadow' });
+      return kid;
+    },
+    twoDevicesUnaware() {
+      const { kid, state } = fresh();
+      const a = structuredClone(kid);
+      const b = structuredClone(kid);
+      for (const day of days) {
+        const list = done(ids(n));
+        mark(state, kid, day, list.slice(0, 2));
+        claimChoreFinds(state, a, day, { map: 'bg-meadow' });
+        mark(state, kid, day, list);
+        claimChoreFinds(state, b, day, { map: 'bg-meadow' });
+      }
+      kid.craft = { chore: { ...a.craft.chore, ...b.craft.chore } };
+      return kid;
+    },
+  };
+  const want = finds(ways.tablet());
+  assert.ok(Object.keys(JSON.parse(want)).length >= days.length, 'chores found things');
+  for (const [name, way] of Object.entries(ways)) assert.equal(finds(way()), want, name);
+});
+
 test('late approvals find up to two weeks back; days before chores found things give nothing', () => {
   const kid = kidWith(2);
   const state = stateOf(kid);
