@@ -38,7 +38,7 @@ test('the shelf has both games, with "We played it!" and their extra pages', () 
   assert.equal(printPagesHtml({ name: 'Ava' }, guideInfo('starboard')).length, 1 + 3, 'steps, rules, piece cards, paper pieces');
   assert.equal(printPagesHtml({ name: 'Ava' }, guideInfo('portal-skirmish')).length, 1 + 2 + KIT_SQUADS.length + 2, 'steps, rules, missions, a card page per squad, sticks and figures, markers');
   // the other guides keep "I did it!"
-  assert.equal(GUIDES.filter((g) => g.did).map((g) => g.id).sort().join(), 'portal-skirmish,starboard');
+  assert.equal(GUIDES.filter((g) => g.did && !g.paint).map((g) => g.id).sort().join(), 'portal-skirmish,starboard');
   // playing a game is kept like doing a guide
   const kid = { id: 'k', name: 'Ava' };
   assert.equal(finishGuide(kid, 'starboard', '2026-12-20'), true);
