@@ -143,7 +143,7 @@ function heardIn(sounds, from, len, unit) {
 }
 
 test('every bar of the long loops fits its section', () => {
-  assert.deepEqual(Object.keys(LOOPS).sort(), ['bg-fjord', 'bg-meadow', 'bg-ocean']);
+  assert.deepEqual(Object.keys(LOOPS).sort(), ['bg-fjord', 'bg-meadow', 'bg-ocean', 'bg-west']);
   for (const [id, song] of Object.entries(LOOPS)) {
     for (const sec of song.sections) {
       const beat = sec.beat || song.beat || 8;
@@ -270,6 +270,19 @@ test('Alaskan Fjord in the village: a day on the fjord in twelve parts, every ba
   assert.equal(bar(0, starts[40]), bar(0));
   assert.equal(bar(1, starts[40] + len(0)), bar(1));
   assert.notEqual(bar(39), bar(0));
+});
+
+test('the Wild West plays its own loop, not the meadow\'s: slides, a strummed guitar, about 30 seconds round', async () => {
+  const score = loopScore('bg-west');
+  const L = score[0].beat * score[0].step;
+  const n = score.length;
+  assert.ok(n * L > 25 && n * L < 35, `${n * L} seconds`);
+  const sounds = await village('bg-west', (n + 1) * L);
+  const bar = (b) => heardIn(sounds, b * L, L, score[0].step);
+  for (let b = 0; b <= n; b += 1) assert.ok(bar(b).length > 0, `bar ${b + 1} plays`);
+  assert.equal(bar(n), bar(0), 'and round again, on time');
+  // home is an open fifth: no C or C sharp in the first bar's bass and chord
+  assert.deepEqual(score[0].tones[0].map((t) => t % 12), [9, 9, 4]);
 });
 
 test('a theme without a long loop still plays its 16-bar song in the village', async () => {

@@ -11,11 +11,15 @@
 //   leadWave, leadVol, lead2Vol, bassVol, arp, bass, drums, fill: as in songs.js, for this
 //     section (else the loop's own). arp.from and the drums count the section's bars; the fill
 //     is the section's last bar.
-//   lead2: a second voice under the tune, a bar per lead bar (null: none in that bar).
+//     A voice can be a wave's name or a voice's settings (as in studiokit.js VOICES). In a
+//     tune, 'C4>C#4' slides into C sharp from C, like a bent string.
+//   lead2: a second voice under the tune, a bar per lead bar (null: none in that bar), in the
+//     tune's voice or its own (lead2Wave).
+//   kit: the drums' sound (as in studiokit.js KITS), else the game's.
 //   inv: per bar, the chord tone the bass takes where its pattern asks for the root (a tone,
 //     or [tone, octave shift]).
 //   comp: { steps, vol, lo, len, env, bars }: the chord, soft, on those steps of each bar (or
-//     only in bars), voiced upwards from midi lo.
+//     only in bars), voiced upwards from midi lo; strum: seconds from one string to the next.
 //   flow: { pattern, wave, vol, env, len, off }: one accompaniment note per step ([chord tone,
 //     octave] or null), except in the bars in off.
 const R = 0, T = 1, F = 2;
@@ -59,6 +63,11 @@ const rep = (x, n) => Array(n).fill(x);
 const ROLLING = { pattern: [null, [F, 2], [R, 3], [F, 2], [R, 3], [T, 3], [R, 3], [F, 2]], wave: 'triangle', vol: 0.2, env: 'pluck', len: 1.5 };
 const HELD = [[R, 2, 7.5], ...rep(null, 7)];
 const QUIET = [['........']];
+
+// The Wild West's band: a plucked, twangy guitar, a low hum, and stomps and claps for drums.
+const TWANG = { harm: [1, 0.75, 0.5, 0.36, 0.26, 0.18, 0.12, 0.08], env: 'pluck', ring: 0.7, attack: 0.004, twin: 5, soft: 9 };
+const HUM = { harm: [1, 0.5, 0.28, 0.14, 0.08], env: 'hold', attack: 0.035, twin: 6, soft: 6, vibrato: { rate: 4.6, cents: 9 } };
+const STOMP = { kick: [105, 38, 0.3], tom: [150, 62, 0.26], snare: { len: 0.13, hp: 1000, vol: 0.4 }, hat: { len: 0.05, hp: 7500, vol: 0.1 }, open: { len: 0.2, hp: 6500, vol: 0.1 } };
 
 export const LOOPS = {
   'bg-ocean': {
@@ -404,6 +413,39 @@ export const LOOPS = {
         comp: { steps: [4], vol: 0.1, lo: 54, len: 4, env: 'hold', bars: [3] },
         drums: QUIET,
       },
+    ],
+  },
+  // The Wild West: a slow stomp in A, on Taylor's eight chords, with two bars of call and echo
+  // that pull back to the start. The map's own short loop (16 steps a bar); its songbook piece
+  // is still being written.
+  'bg-west': {
+    name: 'The Sheriff', gain: 1.15, bpm: 76, beat: 16, echo: 0.22, kit: STOMP,
+    leadWave: HUM, leadVol: 0.42, lead2Wave: TWANG, lead2Vol: 0.8, bassVol: 0.5, drumVol: 0.75, arp: null,
+    sections: [
+      { name: 'Alone', barEighths: 8,
+        lead: [
+          'E4 - - - - - D4 - C4 - - - A3 - - -', 'C4 - - - A3 - C4 - F4 - - - - - - -',
+          'E4 - - - - - D4 - B3 - - - G3 - - -', 'G3>G#3 - - - - - - - B3 - - - - - - .'],
+        lead2: [null, '. . . . . . . . . . . . C4 - A3 -', null, '. . . . . . . . E3 - G#3 - B3 - D4 -'],
+        chords: ['A5', 'F', 'Em', 'E'],
+        bass: [[R, 2, 5], null, null, null, null, null, [F, 2, 1.8], null, [R, 2, 5], null, null, null, null, null, null, null],
+        comp: { steps: [4, 12], wave: TWANG, vol: 0.09, lo: 52, len: 3, strum: 0.014 },
+        drums: [['k.....k.k.......', '....s.......s...']] },
+      { name: 'Standing tall', barEighths: 8,
+        lead: [
+          'E4 - - - - - G4 - A4 - - - C5 - - -', 'B4 - - - A4 - G4 - E4 - - - - - - -',
+          'G4>G#4 - - - - - B4 - D5 - - - B4 - G#4 -', 'A4 - - - - - - - - - - - . . . .'],
+        lead2: ['. . . . . . . . E4 - - - E4 - - -', 'E4 - - - - - - - B3 - - - - - - -', '. . . . . . . . G#4 - - - E4 - - -', '. . . . A3 - C4>C#4 - E4 - - - G4 - E4 -'],
+        chords: ['Am', 'Em', 'E', 'A5'],
+        bass: [[R, 2, 5], null, null, [R, 2, 0.9], null, null, [F, 2, 1.8], null, [R, 2, 3], null, null, [R, 2, 0.9], null, null, [F, 2, 1.8], null],
+        comp: { steps: [4, 12], wave: TWANG, vol: 0.11, lo: 52, len: 3, strum: 0.014 },
+        drums: [['k.....k.k.......', '....s.......s...', 'h.h.h.h.h.h.h.h.']] },
+      { name: 'The street', barEighths: 8,
+        lead: ['. . . . . . . . . . . . . . . .', '. . . . . . . . B4 - G4 - E4 - D4 -'],
+        lead2: ['A3 - - - E4 - D4 - C4>C#4 - - - A3 - - -', 'E3 - - - G3>G#3 - B3 - D4 - - - . . . .'],
+        chords: ['A5', 'E'],
+        bass: [[R, 2, 5], null, null, [R, 2, 0.9], null, null, [F, 2, 1.8], null, [R, 2, 3], null, null, null, null, null, null, null],
+        drums: [['k.....k.k.......', '....s.......s...'], ['k.....k.k.......', '....s.......s.ss']] },
     ],
   },
 };
