@@ -11,8 +11,8 @@
 //   leadWave, leadVol, lead2Vol, bassVol, arp, bass, drums, fill: as in songs.js, for this
 //     section (else the loop's own). arp.from and the drums count the section's bars; the fill
 //     is the section's last bar.
-//     A voice can be a wave's name or a voice's settings (as in studiokit.js VOICES). In a
-//     tune, 'C4>C#4' slides into C sharp from C, like a bent string.
+//     A voice can be a wave's name or a voice's settings (as in studiokit.js VOICES,
+//     and more: see styledVoice in music.js). In a tune, 'C4>C#4' slides into C sharp from C.
 //   lead2: a second voice under the tune, a bar per lead bar (null: none in that bar), in the
 //     tune's voice or its own (lead2Wave).
 //   kit: the drums' sound (as in studiokit.js KITS), else the game's.
@@ -66,7 +66,12 @@ const QUIET = [['........']];
 
 // The Wild West's band: a plucked, twangy guitar, a low hum, and stomps and claps for drums.
 const TWANG = { harm: [1, 0.75, 0.5, 0.36, 0.26, 0.18, 0.12, 0.08], env: 'pluck', ring: 0.7, attack: 0.004, twin: 5, soft: 9 };
-const HUM = { harm: [1, 0.5, 0.28, 0.14, 0.08], env: 'hold', attack: 0.035, twin: 6, soft: 6, vibrato: { rate: 4.6, cents: 9 } };
+// The hum is shaped like a person's "oh" (the body's bumps are a mouth's), with a little breath.
+const HUM = {
+  harm: [1, 0.72, 0.52, 0.4, 0.3, 0.24, 0.19, 0.15, 0.12, 0.1, 0.08, 0.07], env: 'hold', attack: 0.075, fade: 0.6,
+  vibrato: { rate: 5, cents: 18, delay: 0.32 }, breath: 0.07,
+  body: [['lowpass', 2700, 0, 0.6], ['peaking', 480, 10, 2.2], ['peaking', 820, 7, 2.6], ['peaking', 1500, -9, 1], ['peaking', 2450, 5, 3]],
+};
 const STOMP = { kick: [105, 38, 0.3], tom: [150, 62, 0.26], snare: { len: 0.13, hp: 1000, vol: 0.4 }, hat: { len: 0.05, hp: 7500, vol: 0.1 }, open: { len: 0.2, hp: 6500, vol: 0.1 } };
 const WEST_RIFF_E = 'E2 - - - G2>G#2 - B2 - D3 - - - B2 - - -';
 
@@ -420,9 +425,9 @@ export const LOOPS = {
   // of call and echo that pull back to the start. The map's own short loop (16 steps a bar); its
   // songbook piece is still being written.
   'bg-west': {
-    name: 'The Sheriff', bpm: 74, beat: 16, echo: 0.24, gain: 1.25,
+    name: 'The Sheriff', bpm: 74, beat: 16, echo: 0.28, gain: 1.25,
     kit: STOMP, drumVol: 0.78, bassVol: 0.42,
-    leadWave: HUM, leadVol: 0.42, lead2Wave: TWANG, lead2Vol: 0.95,
+    leadWave: HUM, leadVol: 0.36, lead2Wave: TWANG, lead2Vol: 0.95,
     bass: [[R, 2, 3], ...rep(null, 7), [R, 2, 1.8], null, [R, 2, 3], ...rep(null, 5)],
     sections: [
       { // the tune, low, with the riff under it
@@ -444,7 +449,7 @@ export const LOOPS = {
         name: 'Standing tall',
         barEighths: 8,
         lead: [
-          'E4 - - - - - G4 - A4 - - - C5 - - -', 'B4 - - - A4 - G4 - E4 - - - - - - -',
+          'D4>E4 - - - - - G4 - G4>A4 - - - C5 - - -', 'B4 - - - A4 - G4 - E4 - - - - - - -',
           'G4>G#4 - - - - - B4 - D5 - - - B4 - G#4 -', 'A4 - - - - - - - - - - - . . . .',
         ],
         lead2: [
