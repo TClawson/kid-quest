@@ -122,6 +122,7 @@ try {
   await app.waitForSelector('#modal .photo-wall');
   assert.equal(await app.locator('#modal .pw-slot img').count(), 1);
   // ---------- villager photo requests in the village (photoreq.js) ----------
+  await app.close(); // one copy of the game at a time on a device (onecopy.js)
   const app2 = await ctx.newPage();
   app2.on('pageerror', (e) => errors.push(e.message));
   await app2.clock.install({ time: new Date(`${day}T16:30:00`) });
