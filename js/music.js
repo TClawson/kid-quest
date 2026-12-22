@@ -18,11 +18,15 @@ function midi(name) {
 }
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 
-/** Chord name ('C', 'F#m', 'Bb', 'Bdim') to pitch classes [root, third, fifth]. */
+/**
+ * Chord name ('C', 'F#m', 'Bb', 'Bdim') to pitch classes [root, third, fifth]. An open fifth
+ * ('A5', neither major nor minor) has the root again where the third would be.
+ */
 function chordTones(name) {
-  const m = /^([A-G][#b]?)(m|dim)?$/.exec(name);
+  const m = /^([A-G][#b]?)(m|dim|5)?$/.exec(name);
   if (!m) throw new Error(`bad chord ${name}`);
   const root = (midi(`${m[1]}0`) - 12 + 120) % 12;
+  if (m[2] === '5') return [root, root + 12, root + 7];
   const third = m[2] ? 3 : 4;
   const fifth = m[2] === 'dim' ? 6 : 7;
   return [root, root + third, root + fifth];
@@ -111,16 +115,19 @@ function rig(ac, out, song, seconds) {
 /**
  * One note. wave: an oscillator type or one of r.waves (the game's own sounds, as they always
  * were), or a voice's settings (studiokit.js VOICES: wave or harm, env, attack, ring,
- * vibrato, twin, soft) for the studio's remix kit.
+ * vibrato, twin, soft) for the studio's remix kit. from: a pitch to slide up or down from as
+ * the note starts (a bent string).
  */
-function voice(r, wave, f, t, dur, vol, env = 'hold', dest = r.out) {
-  if (wave && typeof wave === 'object') { styledVoice(r, wave, f, t, dur, vol ?? wave.vol, dest); return; }
+const SLIDE = 0.075; // seconds a slide takes
+function voice(r, wave, f, t, dur, vol, env = 'hold', dest = r.out, from = 0) {
+  if (wave && typeof wave === 'object') { styledVoice(r, wave, f, t, dur, vol ?? wave.vol, dest, from); return; }
   const { ac } = r;
   const o = ac.createOscillator();
   const g = ac.createGain();
   if (r.waves[wave]) o.setPeriodicWave(r.waves[wave]);
   else o.type = wave;
-  o.frequency.setValueAtTime(f, t);
+  o.frequency.setValueAtTime(from || f, t);
+  if (from) o.frequency.exponentialRampToValueAtTime(f, t + SLIDE);
   if (env === 'pluck') {
     // quick ring-out, like a steel drum or a bell
     g.gain.setValueAtTime(vol, t);
@@ -150,7 +157,7 @@ function harmWave(r, harm) {
 }
 
 /** A note in one of the remix kit's voices (see voice()). */
-function styledVoice(r, v, f, t, dur, vol, dest) {
+function styledVoice(r, v, f, t, dur, vol, dest, from = 0) {
   const { ac } = r;
   const env = v.env || 'hold';
   // a plucked voice with a ring lets a short note ring on
@@ -183,7 +190,8 @@ function styledVoice(r, v, f, t, dur, vol, dest) {
     if (v.harm) o.setPeriodicWave(harmWave(r, v.harm));
     else if (r.waves[v.wave]) o.setPeriodicWave(r.waves[v.wave]);
     else o.type = v.wave || 'square';
-    o.frequency.setValueAtTime(f, t);
+    o.frequency.setValueAtTime(from || f, t);
+    if (from) o.frequency.exponentialRampToValueAtTime(f, t + SLIDE);
     if (cents) o.detune.value = cents;
     if (level === 1) o.connect(into);
     else { const lg = ac.createGain(); lg.gain.value = level; o.connect(lg).connect(into); }
@@ -359,10 +367,15 @@ function scheduleLoopStep(r, song, b, i, t) {
   const wave = pick('leadWave') || 'square';
   const vol = pick('leadVol') ?? 0.32;
   const tones = b.tones[i];
-  const n = b.lead[i];
-  if (n !== '-' && n !== '.') voice(r, wave, hz(midi(n)), t, holdLength(b.lead, i) * step * 0.95, vol, pick('leadEnv'), r.lead);
-  const m = b.lead2?.[i];
-  if (m && m !== '-' && m !== '.') voice(r, wave, hz(midi(m)), t, holdLength(b.lead2, i) * step * 0.95, vol * (pick('lead2Vol') ?? 0.4), pick('leadEnv'), r.lead);
+  // one note of a tune; 'C4>C#4' slides into C sharp from C
+  const sing = (line, w, v) => {
+    const token = line[i];
+    if (token === '-' || token === '.') return;
+    const [from, to] = token.includes('>') ? token.split('>') : [null, token];
+    voice(r, w, hz(midi(to)), t, holdLength(line, i) * step * 0.95, v, pick('leadEnv'), r.lead, from ? hz(midi(from)) : 0);
+  };
+  sing(b.lead, wave, vol);
+  if (b.lead2) sing(b.lead2, pick('lead2Wave') || wave, vol * (pick('lead2Vol') ?? 0.4));
 
   const arp = pick('arp');
   if (arp && b.k >= (arp.from || 0)) {
@@ -388,7 +401,10 @@ function scheduleLoopStep(r, song, b, i, t) {
   if (comp && comp.steps.includes(i) && (!comp.bars || comp.bars.includes(b.k))) {
     // each chord tone folded into the octave above lo, so the chords sit close together
     const lo = comp.lo ?? 53;
-    for (const tone of tones) voice(r, comp.wave || 'triangle', hz(lo + ((((tone - lo) % 12) + 12) % 12)), t, step * (comp.len || 1.6), comp.vol ?? 0.1, comp.env || 'pluck');
+    // strum: seconds from one string to the next, low to high
+    const strings = [...new Set(tones.map((tone) => lo + ((((tone - lo) % 12) + 12) % 12)))];
+    if (comp.strum) strings.sort((x, y) => x - y);
+    strings.forEach((n, k) => voice(r, comp.wave || 'triangle', hz(n), t + k * (comp.strum || 0), step * (comp.len || 1.6), comp.vol ?? 0.1, comp.env || 'pluck'));
   }
 
   const flow = pick('flow');
@@ -400,7 +416,7 @@ function scheduleLoopStep(r, song, b, i, t) {
   const fill = pick('fill') && b.k === b.n - 1 ? pick('fill') : null;
   for (const line of fill || set) {
     const ch = line[i];
-    if (ch && ch !== '.') drum(r, t, ch, pick('drumVol') ?? 1);
+    if (ch && ch !== '.') drum(r, t, ch, pick('drumVol') ?? 1, pick('kit'));
   }
 }
 
@@ -538,7 +554,7 @@ function tick() {
 
 /** Play the music for a map theme (a background id like 'bg-space'). Switches songs if another is playing. */
 export function startMusic(theme = 'bg-meadow') {
-  const id = SONGS[theme] ? theme : 'bg-meadow';
+  const id = SONGS[theme] || LOOPS[theme] ? theme : 'bg-meadow';
   if (live?.id === id) return;
   if (live) stopMusic();
   try {
