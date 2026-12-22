@@ -68,6 +68,7 @@ const QUIET = [['........']];
 const TWANG = { harm: [1, 0.75, 0.5, 0.36, 0.26, 0.18, 0.12, 0.08], env: 'pluck', ring: 0.7, attack: 0.004, twin: 5, soft: 9 };
 const HUM = { harm: [1, 0.5, 0.28, 0.14, 0.08], env: 'hold', attack: 0.035, twin: 6, soft: 6, vibrato: { rate: 4.6, cents: 9 } };
 const STOMP = { kick: [105, 38, 0.3], tom: [150, 62, 0.26], snare: { len: 0.13, hp: 1000, vol: 0.4 }, hat: { len: 0.05, hp: 7500, vol: 0.1 }, open: { len: 0.2, hp: 6500, vol: 0.1 } };
+const WEST_RIFF_E = 'E2 - - - G2>G#2 - B2 - D3 - - - B2 - - -';
 
 export const LOOPS = {
   'bg-ocean': {
@@ -415,37 +416,53 @@ export const LOOPS = {
       },
     ],
   },
-  // The Wild West: a slow stomp in A, on Taylor's eight chords, with two bars of call and echo
-  // that pull back to the start. The map's own short loop (16 steps a bar); its songbook piece
-  // is still being written.
+  // The Wild West: a slow stomp in A, on Taylor's eight chords, over a low bent riff, with two bars
+  // of call and echo that pull back to the start. The map's own short loop (16 steps a bar); its
+  // songbook piece is still being written.
   'bg-west': {
-    name: 'The Sheriff', gain: 1.15, bpm: 76, beat: 16, echo: 0.22, kit: STOMP,
-    leadWave: HUM, leadVol: 0.42, lead2Wave: TWANG, lead2Vol: 0.8, bassVol: 0.5, drumVol: 0.75, arp: null,
+    name: 'The Sheriff', bpm: 74, beat: 16, echo: 0.24, gain: 1.25,
+    kit: STOMP, drumVol: 0.78, bassVol: 0.42,
+    leadWave: HUM, leadVol: 0.42, lead2Wave: TWANG, lead2Vol: 0.95,
+    bass: [[R, 2, 3], ...rep(null, 7), [R, 2, 1.8], null, [R, 2, 3], ...rep(null, 5)],
     sections: [
-      { name: 'Alone', barEighths: 8,
+      { // the tune, low, with the riff under it
+        name: 'Alone',
+        barEighths: 8,
+        lead2Vol: 0.7,
         lead: [
           'E4 - - - - - D4 - C4 - - - A3 - - -', 'C4 - - - A3 - C4 - F4 - - - - - - -',
-          'E4 - - - - - D4 - B3 - - - G3 - - -', 'G3>G#3 - - - - - - - B3 - - - - - - .'],
-        lead2: [null, '. . . . . . . . . . . . C4 - A3 -', null, '. . . . . . . . E3 - G#3 - B3 - D4 -'],
+          'E4 - - - - - D4 - B3 - - - G3 - - -', 'G3>G#3 - - - - - - - B3 - - - - - - .',
+        ],
+        lead2: [
+          'A2 - - - C3 - E3 - G3 - - - E3 - - -', 'F2 - - - C3 - - - F3 - - - C3 - A2 -',
+          'E2 - - - G2 - B2 - D3 - - - B2 - - -', WEST_RIFF_E,
+        ],
         chords: ['A5', 'F', 'Em', 'E'],
-        bass: [[R, 2, 5], null, null, null, null, null, [F, 2, 1.8], null, [R, 2, 5], null, null, null, null, null, null, null],
-        comp: { steps: [4, 12], wave: TWANG, vol: 0.09, lo: 52, len: 3, strum: 0.014 },
-        drums: [['k.....k.k.......', '....s.......s...']] },
-      { name: 'Standing tall', barEighths: 8,
+        drums: [['k.......k.k.....', '....s.......s...']],
+      },
+      { // the tune taller, the guitar strumming on the claps
+        name: 'Standing tall',
+        barEighths: 8,
         lead: [
           'E4 - - - - - G4 - A4 - - - C5 - - -', 'B4 - - - A4 - G4 - E4 - - - - - - -',
-          'G4>G#4 - - - - - B4 - D5 - - - B4 - G#4 -', 'A4 - - - - - - - - - - - . . . .'],
-        lead2: ['. . . . . . . . E4 - - - E4 - - -', 'E4 - - - - - - - B3 - - - - - - -', '. . . . . . . . G#4 - - - E4 - - -', '. . . . A3 - C4>C#4 - E4 - - - G4 - E4 -'],
+          'G4>G#4 - - - - - B4 - D5 - - - B4 - G#4 -', 'A4 - - - - - - - - - - - . . . .',
+        ],
+        lead2: [
+          'A2 - - - - - E3 - A3 - - - E3 - - -', 'E2 - - - - - B2 - E3 - - - B2 - - -',
+          WEST_RIFF_E, 'A2 - - - C3>C#3 - E3 - G3 - - - E3 - - -',
+        ],
         chords: ['Am', 'Em', 'E', 'A5'],
-        bass: [[R, 2, 5], null, null, [R, 2, 0.9], null, null, [F, 2, 1.8], null, [R, 2, 3], null, null, [R, 2, 0.9], null, null, [F, 2, 1.8], null],
-        comp: { steps: [4, 12], wave: TWANG, vol: 0.11, lo: 52, len: 3, strum: 0.014 },
-        drums: [['k.....k.k.......', '....s.......s...', 'h.h.h.h.h.h.h.h.']] },
-      { name: 'The street', barEighths: 8,
-        lead: ['. . . . . . . . . . . . . . . .', '. . . . . . . . B4 - G4 - E4 - D4 -'],
-        lead2: ['A3 - - - E4 - D4 - C4>C#4 - - - A3 - - -', 'E3 - - - G3>G#3 - B3 - D4 - - - . . . .'],
-        chords: ['A5', 'E'],
-        bass: [[R, 2, 5], null, null, [R, 2, 0.9], null, null, [F, 2, 1.8], null, [R, 2, 3], null, null, null, null, null, null, null],
-        drums: [['k.....k.k.......', '....s.......s...'], ['k.....k.k.......', '....s.......s.ss']] },
+        comp: { steps: [4, 12], wave: TWANG, vol: 0.1, lo: 52, len: 3, strum: 0.016 },
+        drums: [['k.......k.k.....', '....s.......s...', 'h.h.h.h.h.h.h.h.']],
+      },
+      { // the riff calls, the tune echoes, the guitar walks up to the start
+        name: 'The street',
+        barEighths: 8,
+        lead: ['. . . . . . . . . . . . . . . .', 'A4 - G4 - E4 - C4>C#4 - B3 - - - D4 - - -'],
+        lead2: ['A2 - - - C3>C#3 - E3 - G3 - E3 - C3>C#3 - A2 -', 'A2 - - - - - - - E2 - G2 - G#2 - - -'],
+        chords: ['A5', 'A5 E'],
+        drums: [['k.......k.k.....', '....s.......s...'], ['k.......k.k.....', '....s.......s.ss']],
+      },
     ],
   },
 };
