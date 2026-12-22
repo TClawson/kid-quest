@@ -156,7 +156,12 @@ function harmWave(r, harm) {
   return r.waves[key];
 }
 
-/** A note in one of the remix kit's voices (see voice()). */
+/**
+ * A note in one of the remix kit's voices (see voice()). A loop's voice (maploops.js) can also
+ * have: fade (a held note sinks to this share of its loudness, as a breath runs out), breath
+ * (air in the sound, a share of the note's loudness), body (filters that stay put whatever the
+ * note, like a mouth: [type, Hz, gain in dB, Q]) and vibrato.delay (seconds before it sets in).
+ */
 function styledVoice(r, v, f, t, dur, vol, dest, from = 0) {
   const { ac } = r;
   const env = v.env || 'hold';
@@ -172,16 +177,37 @@ function styledVoice(r, v, f, t, dur, vol, dest, from = 0) {
     g.gain.exponentialRampToValueAtTime(vol * 0.25, t + Math.max(attack + 0.005, Math.min(len * 0.8, 0.35)));
     g.gain.linearRampToValueAtTime(0.0001, t + len);
   } else {
-    g.gain.setValueAtTime(vol, t + Math.max(attack, len * 0.8));
+    const off = t + Math.max(attack, len * 0.8);
+    if (v.fade) g.gain.linearRampToValueAtTime(vol * v.fade, off);
+    else g.gain.setValueAtTime(vol, off);
     g.gain.linearRampToValueAtTime(0.0001, t + len);
   }
   let into = g;
+  for (const [type, at, gain, q] of v.body || []) {
+    const b = ac.createBiquadFilter();
+    b.type = type;
+    b.frequency.value = at;
+    b.gain.value = gain;
+    b.Q.value = q;
+    b.connect(into);
+    into = b;
+  }
+  if (v.breath) {
+    const air = ac.createBufferSource();
+    const level = ac.createGain();
+    air.buffer = r.noise;
+    air.loop = true;
+    level.gain.value = v.breath;
+    air.connect(level).connect(into);
+    air.start(t);
+    air.stop(t + len + 0.02);
+  }
   if (v.soft) {
     // a low-pass takes the edge off
     const lp = ac.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = Math.min(18000, f * v.soft);
-    lp.connect(g);
+    lp.connect(into);
     into = lp;
   }
   const oscs = [];
@@ -204,7 +230,10 @@ function styledVoice(r, v, f, t, dur, vol, dest, from = 0) {
     const lfo = ac.createOscillator();
     const depth = ac.createGain();
     lfo.frequency.value = v.vibrato.rate;
-    depth.gain.value = v.vibrato.cents;
+    if (v.vibrato.delay) {
+      depth.gain.setValueAtTime(0, t + v.vibrato.delay);
+      depth.gain.linearRampToValueAtTime(v.vibrato.cents, t + v.vibrato.delay + 0.35);
+    } else depth.gain.value = v.vibrato.cents;
     lfo.connect(depth);
     for (const o of oscs) depth.connect(o.detune);
     lfo.start(t);
