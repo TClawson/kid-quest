@@ -787,3 +787,9 @@ span.bs-song { font-size: 0.9rem; color: var(--muted); padding: 0 4px 0 0; }
 .bs-msg .bs-finish { margin-top: 10px; }
 .prize-mat { margin: 10px 0; font-weight: 700; line-height: 1.6; }
 .prize-mat .ic { --ip: 3; width: auto; vertical-align: middle; }
+
+/* A second copy of the game on this device, idle (js/onecopy.js) */
+.other-copy { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: #1d1b3a; color: #fff; }
+.other-copy h1, .other-copy p { margin: 0; color: inherit; }
+.other-copy img { image-rendering: pixelated; border-radius: 20px; }
+.other-copy .btn { margin-top: 12px; }

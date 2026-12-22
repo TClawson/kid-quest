@@ -11,6 +11,7 @@ import {
   todaySummary, familyDay, FAMILY_GOAL, milestoneFor, milestoneFresh, readMs,
   isVacation, toggleVacationDay, switchVacation, upcomingVacation,
 } from './logic.js';
+import { onlyCopy } from './onecopy.js';
 import { sounds, confetti, setSound } from './fx.js';
 import { buddySvg, buddyLine, MOVE_ART, catchFor, ballSvg } from './avatar.js';
 import { liveHtml, live, liveStart, partyAll } from './live.js';
@@ -4656,6 +4657,11 @@ setInterval(() => {
 
 // ---------- start ----------
 
+// Screens a reload would interrupt: a new version waits for them to be left, and so does another
+// copy of the game that wants to take over from this one while it is hidden (onecopy.js).
+const busy = () => ['timer', 'watch', 'studio', 'lab', 'compose', 'station'].includes(ui.view);
+onlyCopy.busy = busy;
+
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   // The service worker serves the cached app first, so after a new version is deployed the
   // first open still shows the old one. When the new worker takes over, reload once to show it,
@@ -4665,7 +4671,6 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   // it comes to the front and every half hour, and a new version that arrives on a busy screen
   // reloads once that screen is left.
   const hadController = Boolean(navigator.serviceWorker.controller);
-  const busy = () => ['timer', 'watch', 'studio', 'lab', 'compose', 'station'].includes(ui.view);
   let reloading = false;
   let waiting = false; // a new version took over while a busy screen was showing
   const reloadIfFree = () => {
