@@ -295,7 +295,7 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
 .rk-styles { display: flex; flex-wrap: wrap; gap: 8px; }
 .rk-style { flex: 1 1 150px; padding: 8px 10px; background: var(--px-paper); color: var(--px-ink); box-shadow: inset 0 -4px 0 var(--px-paper-2), 0 4px 0 var(--px-ink); }
 .rk-style.on { background: #7fdbf0; box-shadow: inset 0 4px 0 rgba(42, 24, 56, .22); transform: translateY(3px); }
-.rk-soon { margin: 0; font: 700 1.05rem/1.3 var(--px-font); color: var(--px-ink); }
+.rk-lives { margin: 0; font: 700 1.05rem/1.3 var(--px-font); color: var(--px-ink); }
 .rack-thumb { background: #e6dcf2; padding: 10px; }
 /* the sheet, small, reads as a sheet of paper */
 .rack-thumb svg { height: 180px; width: auto; box-shadow: 0 2px 6px rgba(42, 24, 56, 0.35); }
@@ -463,7 +463,17 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
 .pv-visits-t { margin: 0; font: 700 1.1rem/1 var(--px-font); color: #4a3d5c; }
 .pv-visit { border-left: 8px solid var(--sib, #888); font-family: var(--px-font); }
 .pv-visit.shut { opacity: 0.75; }
-.pv-home { margin-left: auto; white-space: nowrap; }
+.pv-home, .pv-go { margin-left: auto; white-space: nowrap; }
+
+/* ---------- Coral Cove (js/cove.js): the preserve's ocean; it uses Oak Hollow's rules above ---------- */
+.cove .pv-tile { background: linear-gradient(#a6e4de 0 78%, #e8dfb4 78%); }
+.cove .pv-tile:not(.on) { background: #9fc3cf; }
+.cove .pv-canvas { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.cove .pv-hint { color: #1f4a72; }
+.cove .pv-wrap::before { width: 22px; background: linear-gradient(to right, rgba(18, 58, 92, 0.5), rgba(18, 58, 92, 0)); }
+.cove .pv-wrap::after { width: 22px; background: linear-gradient(to left, rgba(18, 58, 92, 0.5), rgba(18, 58, 92, 0)); }
+/* the dive: a small canvas over the whole screen, shown big (js/cove.js dive) */
+.cv-dive { position: fixed; inset: 0; z-index: 60; width: 100vw; height: 100vh; pointer-events: none; image-rendering: pixelated; }
 /* a kid's living pictures in Parents: a still frame, the page and the day it came alive, Remove */
 .lp-row .lp-pic { flex: 0 0 auto; width: 56px; height: 48px; display: grid; place-items: center; border: 2px solid var(--px-ink, #1b1430); border-radius: 6px; background: linear-gradient(#d4ecf7 0 58%, #a9cf86 58%); }
 .lp-row .lp-pic canvas { display: block; max-width: 100%; max-height: 100%; image-rendering: pixelated; }

@@ -27,17 +27,26 @@ test('a swimmer gets a swimmer\'s mind, a walker the walker\'s', () => {
 
 test('it stays in the room and the depth it is given, gets about in both, and turns to face where it goes', () => {
   for (const [id, L] of lives) {
-    const b = brainOf(L, 4); const xs = []; const ys = []; let wrong = 0; let last = 0;
+    const b = brainOf(L, 4); const xs = []; const ys = []; let wrong = 0; let last = 0; let turned = 0;
     for (let i = 0; i < 12 * 150; i += 1) {
       const o = b.update(DT, { travels: true, room: [-150, 170], depth: [-30, 40] });
       assert.ok(o.x >= -150 && o.x <= 170 && o.y >= -30 && o.y <= 40, `${id}: ${o.x}, ${o.y}`);
       assert.ok(Math.abs(o.moved) <= 8, `${id}: no jumps (${o.moved})`);
       if (o.act === 'cruise' && Math.abs(o.moved) > 0.8 && Math.sign(o.moved) !== o.facing) wrong += 1;
+      if (o.act === 'turn') turned += 1;
       last = o.x; xs.push(o.x); ys.push(o.y);
     }
     assert.ok(Math.max(...xs) - Math.min(...xs) > 120, `${id} went ${Math.max(...xs) - Math.min(...xs)} along`);
     assert.ok(Math.max(...ys) - Math.min(...ys) > 20, `${id} went ${Math.max(...ys) - Math.min(...ys)} up and down`);
-    assert.ok(wrong < 40, `${id} swam backwards ${wrong} times`); assert.ok(Number.isFinite(last));
+    if (STROKES[L.geom.swim].round) { assert.ok(turned === 0, `${id} has no front and never turns`); } else { assert.ok(turned > 3, `${id} turned ${turned} times`); assert.ok(wrong < 40, `${id} swam backwards ${wrong} times`); }
+    assert.ok(Number.isFinite(last));
+  }
+});
+
+test('in haste it swims faster, still without jumps', () => {
+  for (const [id, L] of lives) {
+    const far = (haste) => { const b = brainOf(L, 4); b.steer(400, 0); let o; for (let i = 0; i < 48; i += 1) { o = b.update(DT, { travels: true, room: [-10, 400], depth: [-20, 20], want: 'cruise', now: i === 0, haste }); assert.ok(Math.abs(o.moved) <= 12, `${id}: ${o.moved}`); } return o.x; };
+    assert.ok(far(3) > 1.7 * far(1), `${id}: ${far(1)} and ${far(3)} in haste`);
   }
 });
 

@@ -440,7 +440,7 @@ function pageHtml(kid, page) {
           ${art ? `<div class="rk-alive">
             <div class="rk-stage" data-alive-big="${esc(page.id)}"></div>
             <div class="rk-alive-row"><div class="cr-px rk-sign" data-alive-sign="${esc(page.id)}"></div><p class="rk-since">${esc(since)}</p></div>
-            ${page.zone === 'reef' ? `<p class="rk-soon">It swims here until ${esc(SET_NAMES.reef)} opens.</p>` : ''}
+            ${page.zone === 'reef' ? `<p class="rk-lives">It lives in ${esc(SET_NAMES.reef)}, out the back door.</p>` : ''}
           </div>` : alive && art === null ? `<p class="rk-since rk-elsewhere">Alive on another tablet</p>` : ''}
           ${page.fact ? `<p class="rk-fact">${esc(page.fact)}</p>` : ''}
           ${from ? `<p class="rk-from">🎁 ${esc(from)} shared this page with you.</p>` : ''}
