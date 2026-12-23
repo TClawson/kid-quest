@@ -59,7 +59,7 @@ import { openTrickBook, openTrickPage } from './trickbook-ui.js';
 import { bookPages, bookCount, fishSpecies, tankFishes, tankSlots, putInTank, takeFromTank, NICK_MAX, recordLb, recordClass } from './fishbook.js';
 import { realFish, fmtWeight, CLASSES, weightRanges } from './fishfacts.js';
 import { fishPic } from './fishart.js';
-import { startMusic, stopMusic, playShowAudio, muffleMusic, wakeMusic } from './music.js';
+import { startMusic, stopMusic, playShowAudio, muffleMusic, wakeMusic, dimMusic } from './music.js';
 import { startIdleSleep, sleepCard, asleep, keepAwake } from './idlesleep.js';
 import { viewSongbook, mountSongbook, songbookActions, openSongbook, printCardHtml } from './songbook.js';
 import { viewStudio, mountStudio, studioActions, openStudio } from './studio.js';
@@ -3543,6 +3543,16 @@ function livingPicturesCard(kid) {
 }
 const mountLiving = (root) => { if (ui.view === 'parent' && ui.editKidId) craftParent?.mountLiving(root); };
 
+// The tabletop games' battle screen (battle.js), from the guide shelf: it loads when it is first opened.
+let battle = null;
+let battleLoad = null;
+let softSong = false; // the map songs were turned down for a battle
+const loadBattle = () => (battleLoad ||= import('./battle.js').then((m) => { battle = m; return m; }).catch(() => { battleLoad = null; return null; }));
+const viewBattle = () => (battle ? battle.viewBattle() : viewGuides());
+function openBattle(guideId) {
+  loadBattle().then((m) => { if (m) m.openBattle(m.GAME_OF[guideId]); else toast('The battle screen needs the internet the first time.'); });
+}
+
 /** The parent's Today: the kids' asks for a 3D print, once the bench has loaded (it loads when there are any). */
 function benchAsksCard() {
   if (craftBench) return craftBench.makesCardHtml(state.kids);
@@ -3557,7 +3567,7 @@ function rackAsksCard() {
   return '';
 }
 
-const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, craft: viewCraft, guides: viewGuides, rack: viewRack, lens: viewLens, preserve: viewPreserve, bench: viewBench, station: viewStation, tokens: viewTokens };
+const views = { setup: viewSetup, home: viewHome, kid: viewKid, timer: viewTimer, watch: viewWatch, songbook: viewSongbook, studio: viewStudio, lab: viewLab, compose: viewCompose, parent: viewParent, wardrobe: viewWardrobe, listen: viewListen, nfc: viewNfc, craft: viewCraft, guides: viewGuides, rack: viewRack, lens: viewLens, preserve: viewPreserve, bench: viewBench, battle: viewBattle, station: viewStation, tokens: viewTokens };
 
 // Rows that scroll sideways (wardrobe tabs, buddy picker...) keep their place when the screen is redrawn.
 const SIDE_SCROLLERS = '.tabs, .pick';
@@ -3718,8 +3728,9 @@ function render() {
   mountRack($app);
   mountPreserve($app);
   mountBench($app);
+  battle?.mountBattle($app, syncMusic);
   mountLiving($app);
-  keepAwake(guideOpen()); // a how-to guide keeps the screen lit (idlesleep.js)
+  keepAwake(guideOpen() || ui.view === 'battle'); // a how-to guide or a battle keeps the screen lit (idlesleep.js)
   mountStationCard($app);
   mountLab($app);
   mountCompose($app);
@@ -3741,6 +3752,14 @@ function render() {
 function syncMusic() {
   if (ui.view === 'station') return; // the buddy station plays its own work song (station.js)
   if (asleep()) { stopMusic(); stopRecord(); return; } // the screen fell asleep, left alone (idlesleep.js)
+  if (ui.view === 'battle') { // the battle screen's own song, softly, when it is on there
+    const song = state.settings.sound && document.visibilityState === 'visible' ? battle?.battleSong() : '';
+    muffleMusic(false); stopRecord();
+    if (song) { startMusic(song); dimMusic(0.45, 0.5); } else stopMusic();
+    softSong = true;
+    return;
+  }
+  if (softSong) { softSong = false; dimMusic(1, 0.5); }
   const onMap = ui.view === 'kid';
   const kid = kidById(ui.kidId);
   const heard = onMap && state.settings.sound && document.visibilityState === 'visible';
@@ -3787,6 +3806,7 @@ const actions = {
   'lens-back': () => { ui.view = 'kid'; render(); },
   // out of the nature preserve, back into the Craft House (also before it has loaded)
   'preserve-back': () => { ui.view = 'kid'; render(); },
+  'battle-open': (el) => openBattle(el.dataset.id),
   // out of the workbench, back into the Craft House (also before it has loaded)
   'bench-back': () => { ui.view = 'kid'; render(); },
   'test-tools': () => { ui.testTools = !ui.testTools; render(); },

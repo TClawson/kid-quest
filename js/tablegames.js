@@ -441,6 +441,10 @@ const MISSION_ICONS = [
 ];
 const MISSION_SHORT = ['Spark grab', 'Hold the portal', 'Rescue', 'Beacons', 'Breakout', 'Last squad'];
 
+/** A mission's sign (0 to 5) and an action's (0 to 4: move, shoot, aim, take cover, job), for the battle screen. */
+export const missionPic = (i) => `<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${MISSION_ICONS[i](20, 20)}</svg>`;
+export const actionPic = (i) => `<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${ACTIONS[i][1](20, 20)}</svg>`;
+
 function skMission() {
   let out = svgOpen('Roll a die for the mission: six missions, one for each number') + paper();
   out += die(36, 82, 40, 3, { i: 0 });
@@ -670,7 +674,7 @@ export function figurePic(recipe, cls = 'tg-pic') {
 }
 
 /** A job's sign in a squad's color (or ink), as a small SVG. */
-const jobSign = (job, color = INK, cls = 'tg-sign') => `<svg class="${cls}" viewBox="-1.1 -1.1 2.2 2.2" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle r="1" fill="${color}"/>${glyph(job, '#fff')}</svg>`;
+export const jobSign = (job, color = INK, cls = 'tg-sign') => `<svg class="${cls}" viewBox="-1.1 -1.1 2.2 2.2" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle r="1" fill="${color}"/>${glyph(job, '#fff')}</svg>`;
 
 /** A paper piece to cut out: a round token with the figure's picture, its job's sign and name. */
 export function pieceSvg(squad, job, { name = true } = {}) {
@@ -824,6 +828,12 @@ export const SK_JOBS = {
   sharp: { gun: '2 dice · up to Long', rules: [['Long eye', 'Hits at Long on a 4 or more.'], ['Aimed shot', "When it aims, cover doesn't help the target."]] },
   spec: { gun: '1 die · up to Mid', gunTry: true },
 };
+/** The same guns and traits as numbers, for the battle screen's dice (battlerules.js): keep both in step. */
+export const GUNS = {
+  hero: { dice: 3, reach: 1 }, leader: { dice: 1, reach: 0 }, line: { dice: 2, reach: 2 },
+  heavy: { dice: 4, reach: 2 }, sharp: { dice: 2, reach: 2 }, spec: { dice: 1, reach: 1 },
+}; // reach: 0 Short, 1 Mid, 2 Long
+export const TRAIT_FX = { rangers: { hit: 1 }, ember: { save: 1, saveBest: 3 } }; // one easier to hit; to save, never better than 3
 /**
  * Each squad's one trait (Taylor 2026-12-21: a kid asked for squads that play more differently, kept
  * simple and even). The Rangers' guns hit one easier; the Ember Clan's saves are one easier, never
@@ -903,9 +913,9 @@ function skRulesPage1() {
       </ul>
       <h2>A round</h2>
       <ul>
-        <li>Both players roll a die. The high roll picks who starts.</li>
+        <li>Both players roll a die. The high roll goes first.</li>
         <li>Take turns: use one figure, then the other side uses one, until every figure has gone. If one side runs out, the other finishes its figures.</li>
-        <li>Tick the round off. After round 5 the game ends.</li>
+        <li>Tick the round off. After round 5 the game ends. If a side has nobody left, it ends at once, and the side still standing gets what is left of the mission. ${TRY}</li>
       </ul>
       <h2>Two actions</h2>
       <p>Each figure does two of these on its turn (a hero does three):</p>
