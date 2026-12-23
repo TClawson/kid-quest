@@ -7,6 +7,10 @@ import {
 import { makeLayout, CUE_KINDS } from '../js/digsite.js';
 import { rng } from '../js/pixelkit.js';
 import { TWISTS } from '../js/dig.js';
+import { existsSync } from 'node:fs';
+import {
+  dinoPrint, canAskDino, askDino, waitingDinos, yesDino, notNowDino, printedDino, dinoPrintPic, dinoPrintFile,
+} from '../js/dinoprints.js';
 
 const MAPS = Object.keys(SITES);
 
@@ -198,4 +202,36 @@ test('the west: an Allosaurus skull, an old mine, caliche hardpan and a dust dev
   assert.ok(cal.length >= 2, 'caliche patches');
   assert.equal(L.hardAt(cal[0].x, cal[0].y), 1, 'caliche is hard ground');
   for (const t of SITES['bg-west'].treasures) assert.ok(t.fact.length > 20, t.id);
+});
+
+test('a finished skeleton can be 3D printed: ask, yes, printed, and ask again', () => {
+  const kid = { digBones: {} };
+  for (const b of DINOS.find((d) => d.id === 'trex').bones.slice(1)) kid.digBones[boneKey('trex', b.part)] = { n: 1, q: 1 };
+  assert.equal(canAskDino(kid, 'trex'), false, 'the skull is missing');
+  assert.equal(askDino(kid, 'trex', '2026-12-23'), false);
+  assert.equal(kid.craft, undefined, 'nothing is written');
+  kid.digBones['trex-skull'] = { n: 1, q: 1 };
+  assert.ok(askDino(kid, 'trex', '2026-12-23'));
+  assert.deepEqual(kid.craft.dinos.trex, { d: '2026-12-23', s: 'ask' });
+  assert.equal(askDino(kid, 'trex', '2026-12-24'), false, 'one ask at a time');
+  assert.deepEqual(waitingDinos(kid).map((m) => [m.dino.id, m.s]), [['trex', 'ask']]);
+  assert.ok(notNowDino(kid, 'trex'));
+  assert.equal(dinoPrint(kid, 'trex'), null, 'the ask is gone');
+  askDino(kid, 'trex', '2026-12-24');
+  assert.ok(yesDino(kid, 'trex'));
+  assert.equal(yesDino(kid, 'trex'), false);
+  assert.ok(printedDino(kid, 'trex', '2026-12-25'));
+  assert.deepEqual(kid.craft.dinos.trex, { d: '2026-12-24', s: 'printed', pd: '2026-12-25', n: 1 });
+  assert.equal(waitingDinos(kid).length, 0);
+  assert.ok(askDino(kid, 'trex', '2026-12-26'), 'another one');
+  assert.ok(notNowDino(kid, 'trex'));
+  assert.equal(dinoPrint(kid, 'trex').s, 'printed', 'the first one is still printed');
+  assert.equal(askDino(kid, 'nessie', '2026-12-26'), false);
+});
+
+test('every skeleton has its print pictures', () => {
+  for (const d of DINOS) {
+    assert.ok(existsSync(dinoPrintPic(d.id)) && existsSync(dinoPrintPic(d.id, true)), d.id);
+    assert.equal(dinoPrintFile(d.id), `dino-${d.id}.zip`);
+  }
 });

@@ -54,7 +54,7 @@ import { openSkiBook } from './skibook-ui.js';
 import { openFindsBook, openFindPage, bookTabs } from './findsbook-ui.js';
 import { openFansBook, openFanPage } from './fansbook-ui.js';
 import { releaseDay, releaseLabel } from './releases.js';
-import { openDigBook, openDinoPage, openTreasurePage, openDisplayPicker, digShow } from './digbook-ui.js';
+import { openDigBook, openDinoPage, openTreasurePage, openDisplayPicker, digShow, dinoAsksCardHtml, dinoPrintActions } from './digbook-ui.js';
 import { openTrickBook, openTrickPage } from './trickbook-ui.js';
 import { bookPages, bookCount, fishSpecies, tankFishes, tankSlots, putInTank, takeFromTank, NICK_MAX, recordLb, recordClass } from './fishbook.js';
 import { realFish, fmtWeight, CLASSES, weightRanges } from './fishfacts.js';
@@ -2843,6 +2843,7 @@ function parentToday() {
     <div class="today-list">${state.kids.map(todayCard).join('')}</div>
     ${rackAsksCard()}
     ${benchAsksCard()}
+    ${dinoAsksCardHtml(state.kids)}
     ${seenCardHtml(state.kids, friendlyDate)}`;
 }
 
@@ -4463,6 +4464,7 @@ actions['dig-tab'] = (el) => { sounds.tap(); ui.dgTab = el.dataset.tab; openDigB
 actions['dig-dino'] = (el) => { digScroll(); sounds.tap(); openDinoPage(kidById(ui.kidId), el.dataset.id); };
 actions['dig-treasure'] = (el) => { digScroll(); sounds.tap(); openTreasurePage(kidById(ui.kidId), el.dataset.key); };
 actions['dig-book-back'] = () => openDigBook(kidById(ui.kidId), ui.dgTab || 'skeletons', ui.dgScroll || 0);
+Object.assign(actions, dinoPrintActions); // asking for a 3D print of a finished skeleton (dinoprints.js)
 actions['dig-show'] = (el) => {
   const kid = kidById(ui.kidId);
   if (!kid) return;
