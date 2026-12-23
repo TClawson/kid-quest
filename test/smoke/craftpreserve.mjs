@@ -539,9 +539,15 @@ async function wholePixels(page) {
     }
     await page.clock.runFor(200);
     if (L.hide.spot === 'stump' || n === 0) await shot(page, L.hide.spot === 'stump' ? 'hide-stump-tablet' : 'hide-tablet');
-    const p = (await life()).hide.peek;
-    await page.mouse.click(...await onScreen(page, Math.floor((p[0] + p[2]) / 2), Math.floor((p[1] + p[3]) / 2)));
-    await until(page, (k) => (window.kqPreserve().life.hide?.found ?? 3) > k, n, `found (${n + 1})`);
+    // a tap on what shows of it; on a slow machine it can peek out more, or the view glide back to it, between the look and the tap, so then it is tapped again
+    const found = () => page.evaluate((k) => (window.kqPreserve().life.hide?.found ?? 3) > k, n);
+    for (let tries = 0; tries < 5 && !await found(); tries += 1) {
+      await until(page, () => window.kqPreserve().life.hide.settled, null, 'it sits still');
+      const p = (await life()).hide.peek;
+      await page.mouse.click(...await onScreen(page, Math.floor((p[0] + p[2]) / 2), Math.floor((p[1] + p[3]) / 2)));
+      if (!await found()) await page.clock.runFor(700);
+    }
+    assert.ok(await found(), `found (${n + 1})`);
   }
   assert.equal(new Set(seen).size, 3, `three different places (${seen})`);
   await until(page, () => !window.kqPreserve().life.busy && !window.kqPreserve().life.hide, null, 'the wish is granted');
