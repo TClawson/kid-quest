@@ -270,7 +270,7 @@ function rangeHtml(f) {
   const reach = R.reachOf(f);
   const x = R.figOf(B, M.target);
   const n = R.gunDice(B);
-  const row = R.RANGES.map((name, i) => `<button class="bt-rng r${i}${M.range === i ? ' on' : ''}" data-b="range:${i}" ${i > reach ? 'disabled' : ''}><b>${name}</b><small>${i > reach ? 'too far' : `hits on ${orMore(R.hitNeed(f, i, B.turn.moved))}`}</small></button>`).join('');
+  const row = R.RANGES.map((name, i) => `<button class="bt-rng r${i}${M.range === i ? ' on' : ''}" data-b="range:${i}" ${i > reach ? 'disabled' : ''}><b>${name}</b><small>${i > reach ? 'too far' : `hits on ${orMore(R.hitNeed(f, i, B.turn.moved, x))}`}</small></button>`).join('');
   const need = (c) => R.saveNeed(f, x, M.range, c, B.turn.aimed);
   const save = (c) => `it saves on ${orMore(need(c))}`;
   return `<div class="bt-rngs">${row}</div>
@@ -436,8 +436,8 @@ function askSplash() {
 function askJob(f) {
   const j = R.jobAction(f);
   if (j.kind === 'raise') { mark(); R.doJob(B); stage.glow(f.side, '#74c0fc'); toast(`${j.name}: put its marker on the table.`); return; }
-  M = { mode: 'many', then: 'job', picks: [], not: [f.id], only: j.kind === 'rally' ? f.side : null, small: j.kind === 'rally' ? 'They drop their Rattled markers.' : j.words };
-  M.words = j.kind === 'rally' ? 'Tap every friend within Short.' : j.kind === 'quake' ? 'Tap every figure within Short.' : 'Tap every figure it touches.';
+  M = { mode: 'many', then: 'job', picks: [], not: [f.id], only: j.kind === 'rally' ? f.side : j.enemies ? 1 - f.side : null, small: j.kind === 'rally' ? 'They drop their Rattled markers.' : j.words };
+  M.words = j.kind === 'rally' ? 'Tap every friend within Short.' : j.enemies ? 'Tap every enemy within Short.' : j.kind === 'quake' ? 'Tap every figure within Short.' : 'Tap every figure it touches.';
   if (j.kind === 'rally') M.not = [];
 }
 async function jobDone(ids) {
@@ -594,7 +594,7 @@ function onTapped(e) {
 
 // ---------- music ----------
 
-const WORLD_SONG = { rangers: 'bg-space', ember: 'bg-volcano' };
+const WORLD_SONG = { rangers: 'bg-space', ember: 'bg-volcano', tide: 'bg-fjord' };
 const musicOn = () => { try { return (localStorage.getItem(`${KEY}.music`) || (state.settings.music === false ? 'off' : 'on')) === 'on'; } catch { return true; } };
 /** The song for the battle now: the world of the side that went first this round; '' for quiet (app.js syncMusic). */
 export function battleSong() {

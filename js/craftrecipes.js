@@ -13,8 +13,8 @@
 //   clearer after a few tries toward it (riddleFor). It never lists amounts.
 // - A squad's hero wakes once three of its troopers are made (heroAwake).
 //
-// Only the Star Rangers and the Ember Clan have print files now (Taylor, 2026-12-20). The other
-// squads, the Ember Clan's hero and the wood-and-print kits are in the book as things to come.
+// The Star Rangers, the Ember Clan and the Tide Watch have print files now (the Tide Watch since
+// 2026-12-23). The other squads and the wood-and-print kits are in the book as things to come.
 // Every trooper costs five materials, so a squad of five is 25: what the starter week's bag holds.
 //
 // What a kid has found is synced on the kid (kid.craft.found[<id>] = { d: the day }), and so are the
@@ -33,8 +33,8 @@ export const HERO_AFTER = 3;
 export const SQUADS = [
   { id: 'rangers', name: 'Star Rangers', mat: 'starmetal', about: 'Suited explorers of the moon and the stars, with ray guns, packs and scanners.' },
   { id: 'ember', name: 'Ember Clan', mat: 'ember', about: 'Rock-armored volcano folk, with lava running in the cracks.' },
+  { id: 'tide', name: 'Tide Watch', mat: 'seaglass', about: 'Storm-worn sailors and divers in oilskin and copper, with glowing sea glass.' },
   { id: 'castle', name: 'Castle Guard', mat: 'iron', later: true },
-  { id: 'tide', name: 'Tide Watch', mat: 'seaglass', later: true },
   { id: 'wild', name: 'Wild Runners', mat: 'vine', later: true },
 ];
 export const squadById = (id) => SQUADS.find((s) => s.id === id);
@@ -155,6 +155,62 @@ export const RECIPES = [
       'The clan\'s king rides up out of the volcano on something with big teeth. He needs something rare and bright.',
       'The king on the big-toothed beast: lots of soft and glowing, and one rare bright crystal.',
       'The king on the big-toothed beast: lots of Clay, plenty of Ember, and a Prism.',
+    ],
+  },
+  // ---- the Tide Watch (Sea Glass) ----
+  {
+    id: 'tide-harpooner', squad: 'tide', kind: 'trooper', name: 'Harpooner', mix: { clay: 3, seaglass: 2 },
+    poses: [['vault', 'Vault'], ['fire', 'Fire'], ['haul', 'Haul it in']],
+    riddles: [
+      'A sailor in a shark helmet, with a glowing harpoon: something soft to mold, and something from the sea.',
+      'The shark helmet: more of the soft lumps than the sea shards.',
+      'The shark helmet: Clay and Sea Glass, with more of the Clay.',
+    ],
+  },
+  {
+    id: 'tide-captain', squad: 'tide', kind: 'trooper', name: 'Tide Captain', mix: { clay: 2, seaglass: 3 },
+    poses: [['hold', 'Hold the pier'], ['board', 'Board'], ['gale', 'Into the gale']],
+    riddles: [
+      'The one the sea keeps giving back, with a moustache like a walrus: soft to mold, and from the sea.',
+      'The walrus moustache: more sea shards than soft lumps.',
+      'The walrus moustache: Clay and Sea Glass, with more of the Sea Glass.',
+    ],
+  },
+  {
+    id: 'tide-diver', squad: 'tide', kind: 'trooper', name: 'Anchor Diver', mix: { clay: 2, seaglass: 2, stone: 1 },
+    poses: [['trudge', 'Trudge'], ['blast', 'Anchor blast'], ['claw', 'Claw']],
+    riddles: [
+      'A diver with a crab\'s claw who walks along the sea floor: soft, from the sea, and something heavy.',
+      'The sea floor walker: as much soft as sea, and a little of something heavy.',
+      'The sea floor walker: Clay and Sea Glass in equal parts, and a little Stone.',
+    ],
+  },
+  {
+    id: 'tide-lookout', squad: 'tide', kind: 'trooper', name: 'Lookout', mix: { clay: 2, seaglass: 2, wood: 1 },
+    poses: [['nest', 'Crow\'s nest'], ['kneel', 'Kneel'], ['quick', 'Quick shot']],
+    riddles: [
+      'Sharp eyes and a rifle like a narwhal\'s horn: soft, from the sea, and something that once grew.',
+      'The narwhal\'s horn: as much soft as sea, and a little of something that grew.',
+      'The narwhal\'s horn: Clay and Sea Glass in equal parts, and a little Wood.',
+    ],
+  },
+  {
+    id: 'tide-wavewright', squad: 'tide', kind: 'trooper', name: 'Wavewright', mix: { clay: 1, seaglass: 3, stone: 1 },
+    extras: [['tide-wavewright-wave', 'His moving wave']],
+    poses: [['raise', 'Raise the wave'], ['burst', 'Burst'], ['push', 'Push']],
+    riddles: [
+      'He builds things out of water, with a lamp like a deep-sea fish: mostly sea, and a little soft and heavy.',
+      'The water builder: much more sea than anything else, and as much heavy as soft.',
+      'The water builder: lots of Sea Glass, with a little Clay and a little Stone.',
+    ],
+  },
+  {
+    id: 'tide-hero', squad: 'tide', kind: 'hero', name: 'Lighthouse Keeper', mix: { clay: 5, seaglass: 3, prism: 1 },
+    poses: [['ride', 'Ride the kraken']],
+    riddles: [
+      'Something with many arms carries a light up out of the deep. It needs something rare and bright.',
+      'The light from the deep: lots of soft, plenty of sea, and one rare bright crystal.',
+      'The light from the deep: lots of Clay, plenty of Sea Glass, and a Prism.',
     ],
   },
 ];

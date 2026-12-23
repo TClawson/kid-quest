@@ -43,6 +43,23 @@ test('what a die needs to hit and to save', () => {
   assert.equal(save([1, 'sharp'], [0, 'line'], 1, true, true), 5, 'an aimed shot forgets cover');
 });
 
+test('the Tide Watch is one harder to hit, and the lamp dazzles only enemies', () => {
+  const b = R.newBattle('skirmish', [{ name: 'A', squad: 'tide', figs: squad('tide') }, { name: 'B', squad: 'ember', figs: squad('ember') }], 3);
+  R.setMission(b, 'last'); R.startSkirmish(b); R.rollFirst(b);
+  const need = (j, range, moved = false) => R.hitNeed(by(b, 1, j), range, moved, by(b, 0, 'line'));
+  assert.deepEqual([0, 1, 2].map((r) => need('line', r)), [4, 5, 6], 'Sea fog: one worse');
+  assert.equal(need('spec', 2, true), 6, 'a 6 always hits');
+  assert.deepEqual([0, 1, 2].map((r) => R.hitNeed(by(b, 0, 'line'), r, false, by(b, 1, 'line'))), [3, 4, 5], 'its own shots are plain');
+  up(b, 1, 'line');
+  assert.equal(R.fire(b, by(b, 0, 'line').id, 1, false).need, 5, 'the shot knows its target');
+  b.shot = null;
+  const keeper = up(b, 0, 'hero');
+  assert.deepEqual([R.jobAction(keeper).kind, R.jobAction(keeper).enemies], ['burst', true]);
+  R.doJob(b, [by(b, 1, 'heavy').id, by(b, 0, 'line').id]);
+  assert.equal(by(b, 1, 'heavy').rattled, 1);
+  assert.equal(by(b, 0, 'line').rattled, 0, 'never a friend');
+});
+
 test('two actions, three for a hero, one when Rattled twice; one shot a turn', () => {
   const b = battle();
   up(b, 0, 'line'); assert.equal(b.turn.left, 2);
