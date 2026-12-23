@@ -147,7 +147,7 @@ export const PAINT = {
     groups: [
       { title: 'Big parts', words: 'Helmet and gun copper, trousers dark blue, jacket ochre. Thin coats, like milk.' },
       { title: 'Small parts', words: 'Cuffs yellow, wheel and rings brass, skin any tone you like. Small brush.' },
-      { title: 'More small parts', words: 'Ropes bone, straps brown, boots black, iron bits dark grey. Harpoon white.' },
+      { title: 'More small parts', words: 'Ropes and teeth bone, straps brown, boots black, iron bits dark grey. Harpoon white.' },
       { title: 'The base', words: 'Planks grey-brown, posts dark grey. Water blue, unless it is see-through.' },
     ],
   },
