@@ -390,7 +390,7 @@ await shot(page3, 'ocean-alive-rack-tablet');
 await page3.click(`.rack-card[data-id="${SEA.id}"] .guide-go`);
 await until(page3, () => Boolean(document.querySelector('[data-alive-big] canvas')), null, 'the turtle swims on its page');
 await page3.clock.runFor(1500);
-assert.equal(await text(page3, '.rk-soon'), 'It swims here until Coral Cove opens.');
+assert.equal(await text(page3, '.rk-lives'), 'It lives in Coral Cove, out the back door.');
 const fits = () => page3.evaluate(() => {
   const w = document.documentElement.clientWidth; const side = document.querySelector('.rk-side');
   return [...document.querySelectorAll('.rack-page .rk-sheet, .rack-page .rk-side > *, .rack-page .gd-head')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= -1 && r.right <= w + 1; })

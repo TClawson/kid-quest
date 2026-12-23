@@ -11,14 +11,14 @@ import { drawLive } from './craftlive.js';
 import { heldArt } from './craftstore.js';
 import { isAlive, lookFor } from './craftalive.js';
 
-/** The strip: { tiles: [{ id, kind, alive, away }], alive (how many), line }. alive: alive for the kid and its picture held here (here(id)); away: alive, its picture on another tablet. */
-export function stripOf(kid, pages = PAGES, here = () => true) {
-  const tiles = pages.filter((p) => p.zone === 'oak').sort((a, b) => a.n - b.n).map((p) => {
+/** The strip: { tiles: [{ id, kind, alive, away }], alive (how many), line }. alive: alive for the kid and its picture held here (here(id)); away: alive, its picture on another tablet. zone: 'reef' for Coral Cove's (cove.js). */
+export function stripOf(kid, pages = PAGES, here = () => true, zone = 'oak') {
+  const tiles = pages.filter((p) => p.zone === zone).sort((a, b) => a.n - b.n).map((p) => {
     const on = isAlive(kid, p.id); const held = Boolean(here(p.id));
     return { id: p.id, kind: p.kind, alive: on && held, away: on && !held };
   });
   const n = tiles.filter((t) => t.alive).length;
-  return { tiles, alive: n, line: `${n} of ${tiles.length} alive in Oak Hollow` };
+  return { tiles, alive: n, line: `${n} of ${tiles.length} alive in ${zone === 'reef' ? 'Coral Cove' : 'Oak Hollow'}` };
 }
 
 export const HINTS = {
@@ -56,16 +56,16 @@ function cut(f) {
 }
 
 const kept = new Map();   // kid, page, revision (or the silhouette) to a picture
-/** A tile's picture, LIVE_LONG long and cut to its opaque box ({ w, h, data } or null): the living picture when alive (live: the animal's live puppet, craftshow.js livePuppet), else a silhouette. */
-export function tilePicture(kid, id, alive, live = null) {
+/** A tile's picture, `long` pixels long and cut to its opaque box ({ w, h, data } or null): the living picture when alive (live: the animal's live puppet of that size, craftshow.js livePuppet), else a silhouette. */
+export function tilePicture(kid, id, alive, live = null, long = LIVE_LONG) {
   const row = alive ? heldArt(kid.id, id) : null;
-  const key = row ? `${kid.id}|${id}|${row.rev}|${CRAFT_LOOK}` : `pale|${id}`;
+  const key = row ? `${kid.id}|${id}|${row.rev}|${CRAFT_LOOK}|${long}` : `pale|${id}|${long}`;
   if (!kept.has(key)) {
     let f = null;
     try {
       const t = pageFor(id, row?.doc.n);
-      if (row && t.kind === 'home') { const h = homeFrames(lookFor(row.doc, t), t, LIVE_LONG); f = h.back && h.front ? over(h.back, h.front) : h.back || h.front; } else if (row) f = drawLive(live); else {
-        const m = partMasks(t, LIVE_LONG); const data = new Uint8ClampedArray(m.w * m.h * 4); const paper = [1, 3, 5, 7].map((i) => (i < 7 ? parseInt(PAPER.slice(i, i + 2), 16) : 255));
+      if (row && t.kind === 'home') { const h = homeFrames(lookFor(row.doc, t), t, long); f = h.back && h.front ? over(h.back, h.front) : h.back || h.front; } else if (row) f = drawLive(live); else {
+        const m = partMasks(t, long); const data = new Uint8ClampedArray(m.w * m.h * 4); const paper = [1, 3, 5, 7].map((i) => (i < 7 ? parseInt(PAPER.slice(i, i + 2), 16) : 255));
         m.owner.forEach((o, j) => { if (o) data.set(paper, 4 * j); });
         f = { w: m.w, h: m.h, data };
       }

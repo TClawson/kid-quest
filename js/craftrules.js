@@ -72,11 +72,15 @@ export const SIZE_LONG = { s: 44, m: 56, l: 72 };
 
 /**
  * Pages cut smaller than their size in Oak Hollow: a butterfly is far smaller than a rabbit, and the
- * two tall animals (a deer, a heron) stand lower than a home; the bear, long and low, keeps its size.
+ * two tall animals (a deer, a heron) stand lower than a home; the bear, long and low, keeps its size. The
+ * ocean's animals have the sizes they swim at in Coral Cove (cove.js): it has more room, and their patterns need it.
  */
-export const PAGE_LONG = { 'oak-monarch': 34, 'oak-deer': 64, 'oak-heron': 64 };
+export const PAGE_LONG = {
+  'oak-monarch': 34, 'oak-deer': 64, 'oak-heron': 64,
+  'reef-turtle': 80, 'reef-lionfish': 66, 'reef-seahorse': 58, 'reef-jelly': 64, 'reef-manta': 88, 'reef-octopus': 72,
+};
 
-/** How many pixels long a page's animal is in Oak Hollow: PAGE_LONG, else its size's SIZE_LONG, else LIVE_LONG. */
+/** How many pixels long a page's animal is in Oak Hollow or Coral Cove: PAGE_LONG, else its size's SIZE_LONG, else LIVE_LONG. */
 export const hollowLong = (t) => PAGE_LONG[t?.id] ?? SIZE_LONG[t?.size] ?? LIVE_LONG;
 
 /**

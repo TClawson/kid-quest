@@ -102,7 +102,7 @@ export function stripLayout(L, room, o = {}) {
   const half = Math.ceil(sw / 2) + 1; const lo = half; const hi = Math.max(lo, cols - half);
   const start = o.mid || o.stay ? cols >> 1 : lo; const at = { px, cols, rows, start, room: [lo - start, hi - start], sky };
   if (L.moves !== 'swim') return { ...at, ground: sky + tall };
-  const free = Math.round((rows - tall) / 2); const depth = o.stay ? 0 : Math.max(0, Math.round(free * 0.35));
+  const free = Math.round((rows - tall) / 2); const depth = o.stay ? 0 : Math.max(0, Math.round(free * 0.3));
   return { ...at, ground: free + tall, depth: [-depth, depth] };
 }
 

@@ -85,11 +85,11 @@ import { partMasks, spriteFrame, PAPER } from './craftpage.js';
 import { CRAFT_LOOK, HOME_LONG, LIVE_LONG, hollowLong } from './craftrules.js';
 import { homeFrames } from './craftrig.js';
 import { drawLive, fxPixels, LiveBrain, actsFor, actPose } from './craftlive.js';
-import { loadArt, heldArt } from './craftstore.js';
-import { isAlive, lookFor, extrasOf, sinceLine } from './craftalive.js';
-import { livePuppet, playStrip, pixelCanvas, signRgba } from './craftshow.js';
+import { heldArt } from './craftstore.js';
+import { isAlive, lookFor } from './craftalive.js';
+import { livePuppet, pixelCanvas } from './craftshow.js';
 import { spriteRgba } from './pagescan.js';
-import { shownNight, isNightAt } from './nightfx.js';
+import { shownNight } from './nightfx.js';
 import { sounds } from './fx.js';
 import { HOLLOW, paintHollow, hollowPixels, SCENERY, groundShadow, nightTint, NIGHT_BLUE } from './preserveart.js';
 import { stripOf, hintOf, tileLine, tilePicture, opaqueBox } from './preservestrip.js';
@@ -100,7 +100,12 @@ import { startWishes, openWish, grantWish, patSpot, findToday, takeFind, FINDS, 
 import { paintDecor, decorBox, paintDecorSilhouette, VARIANTS, paintFind, paintFindSilhouette, findSize, paintWish, paintWishIcon, paintHearts, paintHeart, paintHeartPop, HEART, paintGift, paintHomeBubble, paintNumber } from './preservedecor.js';
 import { partLook, partAt, rubStart, rubMove, STROKES, GRAVITY, arcAt, aimAt, flickSpeed, NEAR, CATCH, within, bonks, bounceOff, shrinkSprite, hidePlace, hideOut, hideFrame, hideMask, PEEK_MORE, copyTap, tapPick, trickPicture } from './preserveplay.js';
 import { doorFrame, doorPlace, doorOpening, ghostShape, homeOutline, paperLook } from './preservehome.js';
+import { artHere, puppetOf, canvasOf, frameCanvas, spriteCanvas, bedtime, brainSeed, allIcon, paintBackIcon, portraitCard } from './preservekit.js';
+import { viewCove, enterCove, mountCove, leaveCove, dive, coveActions } from './cove.js';
+import { doorTo } from './coverules.js';
 import { GLIDE_MS, leftFor, viewStart, newestOf, sideOf, follow, glideAt } from './preserveview.js';
+
+export { bedtime, brainSeed };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -293,54 +298,12 @@ export function castOf(kid, pages = PAGES, here = () => true, H = HOLLOW) {
   return { animals: alive.map((p) => out.get(p.id)), homes: homes.map(({ id, x, y, look, box, door, perch }) => ({ id, x, y, look, box, door, perch })) };
 }
 
-const denverHour = (date) => {
-  try { return Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', hour: 'numeric', hourCycle: 'h23' }).format(date)); } catch { return date.getHours(); }
-};
-
-/** Bedtime in the preserve: from 8 PM in Denver until sunrise. */
-export function bedtime(date = new Date()) {
-  const h = denverHour(date);
-  return h >= 20 || (h < 12 && isNightAt(date));
-}
-
 /** Is the animal of this page asleep at this moment? At bedtime, all but the night's own (NIGHT_AWAKE: an owl is awake at night). */
 export const sleeps = (id, date = new Date()) => !NIGHT_AWAKE.includes(id) && bedtime(date);
 
-/** A brain's seed for a kid's page: the same for the same salt, so a visit can be replayed. */
-export function brainSeed(kidId, pageId, salt = 0) {
-  let h = 2166136261 ^ salt;
-  for (const ch of `${kidId}|${pageId}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  return 1 + ((h >>> 0) % 99991);
-}
-
 // ---------- the pictures ----------
 
-const asking = new Set();
-const puppets = new Map();   // kid, page, revision and look to { live, extras, t }
 const homeArt = new Map();   // kid, page, revision (or the ghost) to { cv, front, box }
-
-/** Does this device hold the kid's picture of a page? true, null (no) or undefined (being looked for: drawn again once known). */
-function artHere(kid, id) {
-  const row = heldArt(kid.id, id);
-  if (row !== undefined) return row ? true : null;
-  const key = `${kid.id}|${id}`;
-  if (!asking.has(key)) { asking.add(key); loadArt(kid.id, id).finally(() => { asking.delete(key); if (ui.view === 'preserve') render(); }); }
-  return undefined;
-}
-
-function puppetOf(kid, id) {
-  const row = heldArt(kid.id, id); if (!row) return null;
-  const key = `${kid.id}|${id}|${row.rev}|${CRAFT_LOOK}`;
-  if (!puppets.has(key)) {
-    const t = pageFor(id, row.doc.n); let set = null;
-    try { const look = lookFor(row.doc, t); set = { look, live: livePuppet(look, t, hollowLong(t)), extras: extrasOf(row.doc), t }; } catch { set = null; }
-    puppets.set(key, set);
-  }
-  return puppets.get(key);
-}
-
-const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-function frameCanvas(f) { const cv = canvasOf(f.w, f.h); cv.getContext('2d').putImageData(new ImageData(f.data, f.w, f.h), 0, 0); return cv; }
 /** A home's picture for the panel: colored (from the kept picture) or the dashed ghost of its outline. */
 function homeOf(kid, h) {
   const row = h.look === 'color' ? heldArt(kid.id, h.id) : null;
@@ -424,6 +387,7 @@ const FADE = 700;   // ms an animal arriving on a visit takes to fade in
 const hintNow = (animals, homes, now, night, away = false) => hintOf({ animals: animals.length, perch: animals.filter((a) => NIGHT_AWAKE.includes(a.id)).length, den: homes.some((h) => h.id === 'oak-den' && h.look === 'color'), bed: bedtime(now), night, visit: away });
 
 export function viewPreserve() {
+  if (ui.sea && kidById(ui.kidId)) return viewCove(kidById(ui.kidId));
   if (visit.id && !hostOf(visit.id)) endVisit();
   const kid = shownKid();
   if (!kid) { ui.view = 'kid'; return ''; }
@@ -438,7 +402,7 @@ export function viewPreserve() {
       <header class="kid-head">
         <button class="btn ghost round" data-action="preserve-back" aria-label="Back to the Craft House">←</button>
         <div class="kid-title"><b>🌿 ${away ? `${esc(kid.name)}'s Oak Hollow` : 'Oak Hollow'}</b><small>${away ? 'Visiting' : `${esc(kid.name)}'s nature preserve`}</small></div>
-        ${away ? '<button class="btn pv-home" data-action="preserve-home">Back to mine</button>' : ''}
+        ${away ? '<button class="btn pv-home" data-action="preserve-home">Back to mine</button>' : '<button class="btn ghost pv-go" data-action="cove-down">🌊 Coral Cove</button>'}
       </header>
       <div class="pv-wrap"><div id="craft-preserve" class="pv-stage" data-cast="${esc(sign)}" data-visit="${esc(away ? `${kid.id}:${visit.status}` : '')}"></div><button class="pv-all" type="button" aria-label="See everyone in Oak Hollow">Everyone</button></div>
       ${cast.animals.length || away ? '' : `<p class="pv-empty">${esc(EMPTY_LINE)}</p>`}
@@ -452,15 +416,18 @@ export function viewPreserve() {
     </div>`;
 }
 
+const lastPlace = new Map();   // kid to { place, newest }: which of the two places they were in last, this session (coverules.js doorTo)
+const keepPlace = () => { const kid = kidById(ui.kidId); if (kid) lastPlace.set(kid.id, { place: ui.sea ? 'cove' : 'hollow', newest: doorTo(kid, PAGES).newest }); };
 /** The back door opens: a new visit (new dice for the brains). */
 export function enterPreserve() {
-  leave(); endVisit();
+  leave(); endVisit(); const kid = kidById(ui.kidId); ui.sea = Boolean(kid) && doorTo(kid, PAGES, lastPlace.get(kid.id)).place === 'cove'; if (ui.sea) enterCove();
   S.salt = Math.floor(Math.random() * 1e6);
   render();
   win?.scrollTo(0, 0);
 }
 
 export function mountPreserve(root) {
+  mountCove(root);
   const el = root.querySelector('#craft-preserve');
   if (!el) { if (S.on) leave(); return; }
   if (el.dataset.live) return;
@@ -649,25 +616,11 @@ function seeAll(on, x = null) {
 function allButton(wide) {
   const b = S.all; if (!b || b.dataset.wide === String(wide)) return;
   b.dataset.wide = String(wide);
-  b.replaceChildren(spriteCanvas(13, 9, wide ? paintBackIcon : paintAllIcon, 2), wide ? 'Back' : 'Everyone');
+  b.replaceChildren(spriteCanvas(13, 9, wide ? paintBackIcon : allIcon('#bfe3f2', '#7fb35c', ['#e07b28', '#8a5a2b', '#f1f3f5']), 2), wide ? 'Back' : 'Everyone');
   b.setAttribute('aria-label', wide ? 'Back up close' : 'See everyone in Oak Hollow');
 }
 /** A game is under way: hide and seek, a trick, a snack in the air, a pat, or a decoration being placed. */
 const gameOn = () => Boolean(life.hide || life.trick || life.toss || life.rubbing || life.placing);
-/** The "see everyone" button's icon: a little wide picture of the Hollow with three animals in it. */
-function paintAllIcon(put) {
-  const ink = '#4a3d5c';
-  for (let y = 0; y < 9; y += 1) for (let x = 0; x < 13; x += 1) put(x, y, x === 0 || y === 0 || x === 12 || y === 8 ? ink : y < 5 ? '#bfe3f2' : '#7fb35c');
-  for (const [x, y, c] of [[3, 5, '#e07b28'], [6, 4, '#8a5a2b'], [9, 5, '#f1f3f5']]) { put(x, y, c); put(x + 1, y, c); put(x, y + 1, c); put(x + 1, y + 1, c); }
-}
-
-/** The "Back" button's icon: an arrow pointing left, in the button's ink. */
-function paintBackIcon(put) {
-  const ink = '#4a3d5c';
-  for (const [x, y] of [[4, 1], [3, 2], [2, 3], [1, 4], [2, 5], [3, 6], [4, 7]]) { put(x, y, ink); put(x + 1, y, ink); }
-  for (let x = 3; x <= 11; x += 1) { put(x, 4, ink); if (x > 4) { put(x, 3, ink); put(x, 5, ink); } }
-}
-
 // ---------- the edge pointers: a wish or a gift past the view's edge ----------
 
 const POINT_IN = 8;   // a thing this many panel pixels inside the view's edge, or less, is pointed to
@@ -1650,14 +1603,6 @@ function paintRow(now) {
 
 // ---------- under the panel: the tray, the finds and the decoration set ----------
 
-/** A small canvas painted through put at its own pixels, shown `k` CSS px a pixel. */
-function spriteCanvas(w, h, paint, k) {
-  const cv = canvasOf(w, h); const g = cv.getContext('2d');
-  paint((x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); });
-  Object.assign(cv.style, { width: `${w * k}px`, height: `${h * k}px` });
-  return cv;
-}
-
 function fillLife(kid, fresh = null) {
   const box = S.el?.closest('.screen')?.querySelector('.pv-life'); if (!box) return;
   const c = kid.craft || {}; const have = c.finds || {};
@@ -1751,21 +1696,6 @@ function openCard(id) {
   const screen = S.el?.closest('.screen'); if (!set || !screen) return;
   closeCard();
   S.card = id;
-  const page = pageFor(id); const since = sinceLine(kid.craft?.pages?.[id]?.d || heldArt(kid.id, id)?.doc?.day, today());
-  const veil = document.createElement('div'); veil.className = 'pv-veil';
-  veil.innerHTML = `
-    <div class="card pv-card" role="dialog" aria-label="${esc(page.name)}" data-id="${esc(id)}">
-      <button class="btn ghost round pv-x" data-pv="close" aria-label="Close">✕</button>
-      <h2 class="pv-name">${esc(page.name)}</h2>
-      <div class="pv-portrait"></div>
-      ${set.extras.name ? '<div class="cr-px pv-sign"></div>' : ''}
-      ${set.extras.snack ? '<div class="pv-extras"><figure class="pv-snack"><div class="cr-px"></div><figcaption>Snack</figcaption></figure></div>' : ''}
-      ${page.fact ? `<p class="rk-fact pv-fact">${esc(page.fact)}</p>` : ''}
-      ${since ? `<p class="rk-since pv-since">${esc(since)}</p>` : ''}
-    </div>`;
-  veil.addEventListener('click', (e) => { if (e.target === veil || e.target.closest('[data-pv="close"]')) { sounds.tap(); closeCard(); } });
-  screen.append(veil);
-  const phone = win.innerWidth <= 700;
   const a = S.animals.find((b) => b.id === id); const bg = S.bg;
   // the picture box: the painted panel round where the animal stands, its feet on the strip's ground
   const back = (g, cols, rows, ground) => {
@@ -1775,11 +1705,7 @@ function openCard(id) {
     const sx = clamp(Math.round(fx - w / 2), 0, HOLLOW.W - w); const sy = clamp((a ? a.y : HOLLOW.ground[1]) - (ground - 1), 0, HOLLOW.H - h);
     g.drawImage(bg, sx, sy, w, h, (cols - w) >> 1, rows - h, w, h);
   };
-  S.player = playStrip(veil.querySelector('.pv-portrait'), () => set.live, { span: 1.5, stay: true, mid: true, maxH: phone ? 240 : 300, seed: brainSeed(kid.id, id, S.salt + 1), back });
-  const sign = veil.querySelector('.pv-sign');
-  if (sign) { const s = signRgba(set.extras.name); sign.replaceChildren(pixelCanvas(s.rgba, s.w, s.h, phone ? 300 : 360, 4)); }
-  const snack = veil.querySelector('.pv-snack .cr-px'); const sn = set.extras.snack;
-  if (snack && sn) snack.replaceChildren(pixelCanvas(spriteRgba(sn, null), sn.w, sn.h, 96, 3, PAPER));
+  S.player = portraitCard(screen, kid, id, set, { back, seed: brainSeed(kid.id, id, S.salt + 1), close: closeCard });
 }
 
 function closeCard() {
@@ -1790,7 +1716,9 @@ function closeCard() {
 
 /** The buttons of app.js (data-action). */
 export const preserveActions = {
-  'preserve-back': () => { leave(); endVisit(); ui.view = 'kid'; render(); },
+  'preserve-back': () => { keepPlace(); leave(); leaveCove(); endVisit(); ui.view = 'kid'; render(); },
+  'cove-down': () => { closeCard(); dive(() => { if (ui.sea || ui.view !== 'preserve') return; leave(); endVisit(); ui.sea = true; enterCove(); render(); win?.scrollTo(0, 0); }); },
+  ...coveActions,
   'preserve-visit': (el) => {
     const me = kidById(ui.kidId); if (!me) return;
     S.said = '';
