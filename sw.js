@@ -39,6 +39,7 @@ const SHELL = [
   'js/digfinds.js',
   'js/digart.js',
   'js/digbook-ui.js',
+  'js/dinoprints.js',
   'js/logic.js',
   'js/fx.js',
   'js/nfctest.js',

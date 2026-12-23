@@ -5,13 +5,14 @@
 //   each find goes in the kid's dig book (kid.digBones / kid.digTreasures), the map's dry count
 //   is kept, and the best score is kept
 // - in the house: the skeleton stand and the pedestal, their pickers (kid.digShow), the dig book
+// - a finished skeleton's page asks for a 3D print; Parents › Today says Yes, names the file, Printed
 // Run: node test/smoke/dig.mjs   (SHOTS=dir for screenshots)
 import assert from 'node:assert/strict';
 import { chromium, devices } from 'playwright';
 import { serve } from '../helpers/serve.mjs';
-import { emptyState, defaultTasks } from '../../js/logic.js';
+import { emptyState, defaultTasks, fallbackHash } from '../../js/logic.js';
 import { TEST_DAY, useTestDay } from '../helpers/clock.mjs';
-import { openKid, tapInVillage, visitorsHere } from '../helpers/open-kid.mjs';
+import { openKid, openParents, tapInVillage, visitorsHere } from '../helpers/open-kid.mjs';
 import { DINOS, boneKey } from '../../js/digfinds.js';
 
 const site = await serve('.');
@@ -233,10 +234,50 @@ try {
     await page.waitForSelector('#modal .digpage');
     assert.equal(await page.locator('#modal .dig-bone:not(.none)').count(), 1, 'one stego bone found');
     if (shots) await page.locator('#modal .modal-card').screenshot({ path: `${shots}/dig-page.png` });
+    assert.equal(await page.locator('#modal .dig-print').count(), 0, 'no print before every bone is found');
+    await page.click('#modal [data-action="dig-book-back"]');
+    // a finished skeleton asks for a 3D print
+    await page.click('#modal [data-action="dig-dino"][data-id="trex"]');
+    await page.click('#modal [data-action="dino-ask"]');
+    await page.waitForFunction(() => /You asked!/.test(document.querySelector('#modal .dig-print')?.textContent));
+    assert.equal(await page.locator('#modal [data-action="dino-ask"]').count(), 0, 'one ask at a time');
+    assert.deepEqual((await saved(page)).craft.dinos.trex, { d: TEST_DAY, s: 'ask' });
+    await page.waitForFunction(() => document.querySelector('#modal .dig-print img')?.naturalWidth > 0);
+    if (shots) await page.locator('#modal .modal-card').screenshot({ path: `${shots}/dig-print.png` });
     await page.click('#modal [data-action="dig-book-back"]');
     await page.click('#modal [data-action="dig-tab"][data-tab="treasures"]');
     await page.click('#modal [data-action="dig-treasure"]');
     await page.waitForSelector('#modal .digpage .fp-head');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+
+  // 4. the grown-up's side of a 3D print: Yes names the file, Printed, and the kid's page says how to build it
+  {
+    const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    await useTestDay(page);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(site.url);
+    const digBones = Object.fromEntries(DINOS.find((d) => d.id === 'trike').bones.map((b) => [boneKey('trike', b.part), { n: 1, q: 1, date: TEST_DAY }]));
+    const s = family({ digBones, craft: { dinos: { trike: { d: TEST_DAY, s: 'ask' } } } });
+    s.settings.pinHash = fallbackHash('kidquest:1234');
+    await page.evaluate((st) => localStorage.setItem('kidquest.v1', JSON.stringify(st)), s);
+    await page.reload();
+    await openParents(page);
+    await page.waitForSelector('[data-pin="1"], .screen.parent');
+    if (await page.locator('[data-pin="1"]').count()) for (const k of '1234') await page.click(`[data-pin="${k}"]`);
+    const trike = () => page.evaluate(() => JSON.parse(localStorage.getItem('kidquest.v1')).kids[0].craft.dinos.trike);
+    await page.waitForSelector('.dino-asks .mk-row');
+    assert.match(await page.locator('.dino-asks .grow').innerText(), /Sam asks for a 3D print: Triceratops/);
+    await page.click('.dino-asks [data-action="dino-yes"]');
+    assert.equal(await page.locator('.dino-asks code').innerText(), 'dino-trike.zip');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the card fits a phone');
+    if (shots) await page.locator('.dino-asks').screenshot({ path: `${shots}/dig-print-parent.png` });
+    await page.click('.dino-asks [data-action="dino-printed"]');
+    assert.equal(await page.locator('.dino-asks').count(), 0, 'nothing left to print');
+    assert.deepEqual(await trike(), { d: TEST_DAY, s: 'printed', pd: TEST_DAY, n: 1 });
     assert.deepEqual(errors, []);
     await ctx.close();
   }

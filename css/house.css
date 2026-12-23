@@ -299,6 +299,15 @@ button.fb-fish:hover, button.fb-fish:focus-visible { border-color: var(--px-ink)
 .dig-bone small { color: var(--muted); }
 .digpage .fp-head img { height: 72px; width: auto; }
 .digpick .tp-fish img { height: 40px; width: auto; max-width: 100%; }
+.dig-print { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 8px 0; padding: 10px 12px; background: #fffbe6; border: 3px solid #f0c040; border-radius: 8px; }
+.dig-print > div { flex: 1 1 200px; }
+.dig-print h3, .dig-print p { margin: 0 0 6px; }
+.digpage .dig-print img { width: 200px; max-width: 100%; height: auto; image-rendering: auto; }
+.dig-print details { flex: 1 1 100%; }
+.dig-print summary { font-weight: 700; cursor: pointer; }
+.digpage .dig-print details img { display: block; width: 420px; margin: 6px auto; }
+.dig-print ol { margin: 6px 0 0; padding-left: 22px; }
+.dino-pic { width: 88px; height: 66px; flex: none; object-fit: contain; }
 .dig-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 6px 0; }
 .dig-facts dt { font-weight: 700; white-space: nowrap; }
 .dig-facts dd { margin: 0; }
