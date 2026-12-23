@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DAY_FINDS, STARTER_DAY_FINDS, MAP_SHARE, EVERYDAY, PAGE_SHARE, LOOK_BACK, CHORE_FINDS_FROM, ALBUM_PAGES,
+  DAY_FINDS, STARTER_DAY_FINDS, MAP_SHARE, EVERYDAY, PAGE_SHARE, LOOK_BACK, CHORE_FINDS_FROM, ALBUM_PAGES, REEF_START, REEF_PAGES, REEF_WAIT,
   choreKey, dayPlan, rollMaterial, pickPage, claimChoreFinds, choreFindWords,
 } from '../js/chorefinds.js';
 import { jar, jars, jarTotal, startStarter, bagTotal, STARTER_BAGS, STARTER_FIRST, PRISM_SHARE } from '../js/craftmats.js';
@@ -263,6 +263,27 @@ test('a page day hides an animal page the kid doesn\'t have; it goes on the rack
   mark(s2, all, day, [plan.page]);
   assert.deepEqual(claimChoreFinds(s2, all, day).pages, []);
   assert.equal(pickPage(all, day), null);
+});
+
+test('ocean pages: hidden in chores every second time once an older kid has one alive, none while two wait', () => {
+  const reef = PAGES.filter((p) => p.zone === 'reef'); const by = (find) => reef.filter((p) => p.find === find).map((p) => p.id).sort();
+  assert.deepEqual([...REEF_START].sort(), by('older'));
+  assert.deepEqual([...REEF_PAGES].sort(), by('chores'));
+  assert.equal(REEF_WAIT, 2);
+  const days = Array.from({ length: 300 }, (_, i) => addDays(DAY, i)); const picks = (kid) => days.map((d) => pickPage(kid, d));
+  const share = (kid) => picks(kid).filter((id) => id.startsWith('reef-')).length / days.length;
+  assert.equal(share(kidWith(3)), 0, 'the turtle and the octopus still wait for colors: no more ocean pages');
+  const one = (more) => kidWith(3, { craft: { pages: { 'reef-turtle': { f: DAY, p: 1, a: 1 }, ...more } } });
+  assert.ok(Math.abs(share(one()) - 0.5) < 0.1, `the turtle alive: every second page (${share(one())})`);
+  assert.deepEqual([...new Set(picks(one()).filter((id) => id.startsWith('reef-')))].sort(), [...REEF_PAGES].sort(), 'any of the four');
+  assert.equal(share(one({ 'reef-jelly': { f: DAY, p: 0 } })), 0, 'the octopus and the jellyfish wait: none');
+  assert.ok(share(one({ 'reef-jelly': { f: DAY, p: 1, a: 2 } })) > 0.4);
+  assert.ok(!picks(one({ 'reef-jelly': { f: DAY, p: 1, a: 2 } })).includes('reef-jelly'), 'never one they have');
+  assert.equal(share({ ...one(), littleGames: true, little: { since: DAY } }), 0, 'none for a little-games kid');
+  // with every Oak Hollow animal found, only the ocean's are left
+  const oak = Object.fromEntries(ALBUM_PAGES.map(([id]) => [id, { f: DAY, p: 0 }]));
+  assert.equal(share(one(oak)), 1);
+  assert.equal(pickPage(kidWith(3, { craft: { pages: oak } }), DAY), null, 'and none while two wait');
 });
 
 test('a little-games kid gets the pages only', () => {

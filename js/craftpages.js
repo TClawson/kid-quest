@@ -8,15 +8,17 @@
 //   22 letters, kind 'animal' or 'home', and a fact of up to 64 letters. A page drawn again keeps its id
 //   (the kids' pictures are kept under it) and takes its old number plus 200; the old drawing moves,
 //   unchanged, to OLDER at the end, so its printed copies still scan and come alive as they were drawn.
-// home, size, moves (animals only): the id of the home page the animal lives in, its size in the preserve
-//   ('s', 'm' or 'l'), and how it moves: 'walk', 'hop' or 'perch'.
+// home, size, moves (animals only): the id of the home page the animal lives in (none: it has no home page),
+//   its size in the preserve ('s', 'm' or 'l'), and how it moves: 'walk', 'hop', 'perch' or 'swim'. A swimmer
+//   also has swim, its stroke: 'flippers', 'tail', 'fluke', 'wings', 'arms', 'pulse' or 'drift' (craftswim.js).
 // door (homes only): [x, y, width], the middle of the doorway's floor and how wide the doorway is, 30 mm
 //   or more: where an animal that lives there stands. A home has no moves, pivots, eyes or feet.
 // perch (homes only, optional, not printed): [x, y], a point on the top edge of a branch or the bush where
 //   a bird or a butterfly that lives there stands, on the home's picture.
 // find (optional): when the page comes on a kid's rack (craftrack.js rackPages): none, from the start;
 //   { album: critterId } once that critter is in the kid's critter album; 'animals' (a home) once an
-//   animal that lives in it is on the rack.
+//   animal that lives in it is on the rack; 'older' from the start, but not for a kid who plays the little
+//   games; 'chores' only by hiding in a chore (chorefinds.js) or from a brother or sister.
 // parts: [{ id, role, z, d, pivot }], the shapes a kid colors. Each is ONE complete closed shape, drawn
 //   whole also where another part will cover it: parts overlap, they do not meet edge to edge. They print
 //   back to front by z (list order where z is equal). Each is filled paper white and then outlined 1.4 mm
@@ -40,6 +42,13 @@
 //   part to within 1 mm; a fill may stick out by up to 3 mm (a nose).
 // eyes: the centre of each visible eye, inside a part with role 'head'; an eye drawn as a fill blinks.
 // feet: the y of the ground line the feet stand on.
+// fine (true: the ocean's pages, js/reefpages.js): a page for older kids with pencils and thin markers. Its parts
+//   may be narrower (3 mm), their edges print 1.2 mm, and it has cells: [{ d, w, on }], thin black lines (0.7 mm
+//   unless w says) that cut its parts into many small spaces. They print and the scan reads round them, but the
+//   living picture is drawn without them.
+// style: 'patterned' on a page's second drawing (PATTERNED): the same id and parts, its own number and cells.
+
+import { REEF, PATTERNED } from './reefpages.js';
 
 export const PAGES = [
   {
@@ -1292,6 +1301,7 @@ export const PAGES = [
     eyes: [[134.6, 90.6], [160.6, 92.6]],
     feet: 196,
   },
+  ...REEF,
 ];
 
 /**
@@ -1358,8 +1368,12 @@ export const OLDER = [
   },
 ];
 
-/** Every version of every page there is, for the scanner: the pages and their older versions. */
-export const VERSIONS = [...PAGES, ...OLDER];
+/** Every version of every page there is, for the scanner: the pages, their patterned drawings and their older versions. */
+export const VERSIONS = [...PAGES, ...PATTERNED, ...OLDER];
+export { PATTERNED };
+
+/** The drawings of a page a kid can pick from to print: the page, and its patterned drawing when it has one. */
+export const drawingsOf = (page) => [page, ...PATTERNED.filter((p) => p.id === page?.id)];
 
 /** The version of page `id` with page number n (a kept picture's), or the page as it is now. */
 export function pageFor(id, n) {

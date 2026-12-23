@@ -9,12 +9,14 @@
 //   (craftlive.js LiveBrain) picks what to do, 12 poses a second, like the buddies (a fox
 //   trots, sniffs and pounces; a frog hops and catches flies; an owl turns its head and
 //   stretches a wing; all of them breathe, blink and look about), a tap gives it a poke, and a
-//   home just stands. It can start with the reveal: the flattened page shrinks toward the
+//   home just stands. An ocean animal (moves: 'swim') swims there instead, up and down too, in
+//   clear water over sand (craftswim.js SwimBrain). It can start with the reveal: the flattened page shrinks toward the
 //   animal and turns, pixel by pixel, into it.
 // Every canvas is drawn at whole device pixels, its scaling done here, never smoothed by the
 // browser. DOM only inside functions (craftrack.js is also loaded by the unit tests).
 
-import { makeLive, drawLive, fxPixels, LiveBrain, RATE } from './craftlive.js';
+import { makeLive, drawLive, fxPixels, RATE } from './craftlive.js';
+import { brainOf } from './craftswim.js';
 import { SPRITE } from './craftpage.js';
 import { LIVE_LONG } from './craftrules.js';
 
@@ -66,6 +68,8 @@ export const livePuppet = (look, t, long = LIVE_LONG) => makeLive(look, t, long)
 
 const GRASS = ['#3c8d2f', '#4fa83a', '#69c04a', '#2f6f27'];
 const BLUE = '#d7f0ff';
+const WATER = ['#a9e2ea', '#92d6e4', '#7bc9dc', '#66bbd3', '#53acc9', '#429dbd'];   // from the light at the top down
+const SAND = ['#e9d8a6', '#dcc48a', '#f4e8c4', '#c9ae74'];
 const INTRO = 13;         // the reveal's poses: 8 shrinking, 5 turning into the animal
 const SHRINK = 8;
 // Room round the standing animal, in pixels of a puppet SPRITE long (craftlive.js measures moves
@@ -83,7 +87,8 @@ const DEEP = 20;
  * (device pixels a sprite pixel), cols, rows (the strip in sprite pixels), ground (its first
  * row of grass), start (where the animal's middle starts, in sprite pixels from the left), room
  * ([left, right]: how far its middle may go from start), sky (rows over the animal for its
- * jumps) }.
+ * jumps) }. For a swimmer ground is the first row under it as it hangs in the middle of the water, and
+ * depth ([up, down]) how far it may go from there.
  */
 export function stripLayout(L, room, o = {}) {
   const sw = L.w - 2 * L.pad; const tall = L.anchor[1] - L.pad + 1;
@@ -95,8 +100,24 @@ export function stripLayout(L, room, o = {}) {
   if (o.maxH) px = Math.max(1, Math.min(px, Math.floor(o.maxH / rows)));
   const cols = Math.max(sw + 2, Math.floor(wide / px));
   const half = Math.ceil(sw / 2) + 1; const lo = half; const hi = Math.max(lo, cols - half);
-  const start = o.mid || o.stay ? cols >> 1 : lo;
-  return { px, cols, rows, ground: sky + tall, start, room: [lo - start, hi - start], sky };
+  const start = o.mid || o.stay ? cols >> 1 : lo; const at = { px, cols, rows, start, room: [lo - start, hi - start], sky };
+  if (L.moves !== 'swim') return { ...at, ground: sky + tall };
+  const free = Math.round((rows - tall) / 2); const depth = o.stay ? 0 : Math.max(0, Math.round(free * 0.35));
+  return { ...at, ground: free + tall, depth: [-depth, depth] };
+}
+
+/** The water a swimmer's strip is painted with: lighter at the top with slanting light, sand with a few shells and pebbles at the bottom. */
+function water(gx, cols, rows) {
+  const sand = Math.max(4, Math.round(rows * 0.1)); const deep = rows - sand;
+  for (let y = 0; y < rows; y += 1) for (let x = 0; x < cols; x += 1) {
+    const dune = Math.round(1.4 * Math.sin(x / 9) + 0.8 * Math.sin(x / 4 + 1));
+    if (y >= deep + dune) { const d = y - deep - dune; gx.fillStyle = d === 0 ? SAND[2] : (x * 13 + y * 29) % 31 === 0 ? SAND[3] : d < 3 ? SAND[0] : SAND[1]; } else {
+      const band = (y / deep) * (WATER.length - 1); const k = Math.floor(band); const next = band - k > 0.62 && (x + y) % 2 === 0;   // the bands meet in a checker of both
+      const ray = y < deep * 0.75 && (x + Math.round(y * 0.45)) % 34 < 5 && (y < deep * 0.5 || (x + y) % 2 === 0);
+      gx.fillStyle = WATER[Math.max(0, Math.min(WATER.length - 1, k + (next ? 1 : 0) - (ray ? 1 : 0)))];
+    }
+    gx.fillRect(x, y, 1, 1);
+  }
 }
 
 /**
@@ -105,7 +126,7 @@ export function stripLayout(L, room, o = {}) {
  * to draw (livePuppet; so a look can change while it plays: the same page at the same size).
  * o: { span, most, maxH (the strip's most CSS height), min, room (the CSS width to fill: the
  *   box's), mid, stay (as stripLayout), seed (for its brain), poke (false: a tap does not poke it),
- *   back(cx, cols, rows, ground): paints the backdrop (in sprite pixels) in place of the sky and grass,
+ *   back(cx, cols, rows, ground): paints the backdrop (in sprite pixels) in place of the sky and grass, or the water,
  *   intro: { sheet: { w, h, data } the flattened page, q pixels across for each sprite pixel,
  *     at: [x, y] where the sprite's top-left pixel is on it, in sprite pixels }: play the reveal
  *     first (a tap on the strip skips it),
@@ -129,6 +150,7 @@ export function playStrip(box, pick, o = {}) {
   const grass = document.createElement('canvas'); grass.width = cols; grass.height = rows;
   const gx = grass.getContext('2d');
   if (o.back) o.back(gx, cols, rows, ground);
+  else if (L0.moves === 'swim') water(gx, cols, rows);
   else {
     gx.fillStyle = BLUE; gx.fillRect(0, 0, cols, rows);
     for (let x = 0; x < cols; x += 1) {
@@ -137,8 +159,8 @@ export function playStrip(box, pick, o = {}) {
     }
   }
   const tile = document.createElement('canvas');
-  const brain = new LiveBrain(L0, o.seed || 1 + Math.floor(Math.random() * 1000));
-  const inputs = { travels: !o.stay, room: lay.room, asleep: false };
+  const brain = brainOf(L0, o.seed || 1 + Math.floor(Math.random() * 1000));
+  const inputs = { travels: !o.stay, room: lay.room, depth: lay.depth, asleep: false };
   const P = { canvas: cv, intro: Boolean(o.intro), steps: 0, act: 'idle', timer: 0, n: 0, out: null };
   // where a frame goes: its anchor (the middle of the feet) on the ground, lift rows up
   const place = (f, x, lift) => [lay.start + x - f.anchor[0], ground - 1 - lift - f.anchor[1]];
@@ -183,7 +205,7 @@ export function playStrip(box, pick, o = {}) {
     cx.drawImage(grass, 0, 0, cols, rows, 0, 0, W, H);
     if (P.intro && intro) { intro(cx, P.n); return; }
     const L = pick(); const out = P.out; if (!out) return;
-    const f = drawLive(L, out.pose); const [x, y] = place(f, out.x, out.lift);
+    const f = drawLive(L, out.pose); const [x, y] = place(f, out.x, out.lift - (out.y || 0));
     if (tile.width !== f.w || tile.height !== f.h) { tile.width = f.w; tile.height = f.h; }
     tile.getContext('2d').putImageData(new ImageData(f.data, f.w, f.h), 0, 0);
     cx.drawImage(tile, 0, 0, f.w, f.h, x * px, y * px, f.w * px, f.h * px);

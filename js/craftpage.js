@@ -9,7 +9,10 @@
 // { id, n, name, kind, fact, moves, parts: [{ id, role, z, d, pivot }], lines: [{ d, w, on }],
 //   fills: [{ d, on }], guides: [{ d, w, on }], eyes, feet }, every shape inside ART. Parts are
 // complete closed shapes that overlap and are drawn back to front by z; a line, fill or guide
-// belongs to the part its `on` names (js/craftpages.js describes the format in full). No DOM.
+// belongs to the part its `on` names (js/craftpages.js describes the format in full). A fine page
+// (fine: true), for older kids with pencils and thin markers, also has cells: [{ d, w, on }], thin
+// black lines that cut its parts into many small spaces. They print, and the scan reads each
+// space's own color, but the living picture is drawn without them: only the colors show. No DOM.
 import { flattenPath, fillPolys, strokePolys, drawLine, pointInPoly, polyBox, segDist, distTo } from './pathkit.js';
 
 export const SHEET = { w: 215.9, h: 279.4, margin: 12.7 };
@@ -40,7 +43,7 @@ export const WORK = { s: 600 / SHEET.w, w: 600, h: 776 };
 export const SPRITE = 128;
 export const INK = '#1b1430';
 export const PAPER = '#f6efe0';
-export const LINE = { part: 1.4, line: 1.0, guide: 0.5, box: 0.8 };
+export const LINE = { part: 1.4, line: 1.0, guide: 0.5, box: 0.8, fine: 1.2, cell: 0.7 };
 
 // ---------- the page number strip ----------
 
@@ -80,7 +83,7 @@ const roundRect = (x, y, w, h, r) => `M ${x + r} ${y} L ${x + w - r} ${y} Q ${x 
 
 /** The parts' indexes back to front: by z, and in list order where z is the same. */
 export const zOrder = (t) => t.parts.map((p, i) => i).sort((a, b) => t.parts[a].z - t.parts[b].z || a - b);
-/** The lines, fills or guides of `list` that sit on part p. */
+/** The lines, fills, guides or cells of `list` that sit on part p. */
 const onPart = (list, p) => (list || []).filter((q) => q.on === p.id);
 
 /** The boxes a page has: an animal gets a name tag and a snack, a home a name, the patches sheet none. */
@@ -90,7 +93,7 @@ export const boxesFor = (t) => (t.kind === 'animal' ? BOXES : t.kind === 'home' 
  * Everything printed on a page, in painting order. A shape is { d, fill, stroke, w } with
  * fill 0 white or 1 black and stroke 1 black or 2 grey (`part` and `box` say what its inside
  * is); words are { text, x, y, size, anchor, bold, italic }. The parts come back to front,
- * each as its white shape with a black edge and then the guides, lines and fills that sit on
+ * each as its white shape with a black edge and then the guides, cells, lines and fills that sit on
  * it, so whatever a part in front covers is painted over. opts: { kid, set, of } are the
  * kid's first name, the set's name and how many pages the set has.
  */
@@ -113,8 +116,9 @@ export function sheetItems(t, opts = {}) {
   it.push({ d: roundRect(FRAME.x, FRAME.y, FRAME.w, FRAME.h, FRAME.r), stroke: 1, w: FRAME.line });
   for (const i of zOrder(t)) {   // back to front: a part's paper fill hides what is under it, then its own marks go on it
     const p = t.parts[i];
-    it.push({ d: p.d, fill: 0, stroke: 1, w: LINE.part, part: i });
+    it.push({ d: p.d, fill: 0, stroke: 1, w: t.fine ? LINE.fine : LINE.part, part: i });
     for (const g of onPart(t.guides, p)) it.push({ d: g.d, stroke: 2, w: g.w || LINE.guide });
+    for (const c of onPart(t.cells, p)) it.push({ d: c.d, stroke: 1, w: c.w || LINE.cell });
     for (const l of onPart(t.lines, p)) it.push({ d: l.d, stroke: 1, w: l.w || LINE.line });
     for (const f of onPart(t.fills, p)) it.push({ d: f.d, fill: 1 });
   }
@@ -180,17 +184,40 @@ export function rasterSheet(t, s, opts = {}) {
   return { w, h, s, ink, part, box };
 }
 
+/**
+ * The spaces of a rastered sheet (rasterSheet): each run of white joined side to side inside one part, shut in by
+ * the printed lines. { of, n, part, area }: of says for each pixel which space it is in (1 and up; 0 on
+ * a line and outside the picture), n how many there are, part and area each space's part (1 + its
+ * index) and size in square millimetres (index 0 unused).
+ */
+export function spacesOf({ w, h, s, ink, part: top }) {
+  const of = new Uint16Array(w * h); const part = [0]; const area = [0]; const stack = [];
+  for (let i = 0; i < of.length; i += 1) {
+    if (!top[i] || ink[i] === 1 || of[i]) continue;
+    const id = part.length; const p = top[i]; let count = 0; of[i] = id; stack.push(i);
+    while (stack.length) {
+      const j = stack.pop(); const x = j % w; count += 1;
+      for (const q of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) if (q >= 0 && q < of.length && !of[q] && top[q] === p && ink[q] !== 1) { of[q] = id; stack.push(q); }
+    }
+    part.push(p); area.push(count / (s * s));
+  }
+  return { of, n: part.length - 1, part, area };
+}
+
 // ---------- rules for page authors ----------
 
 const RULE = { s: 2, tip: 3, show: 80, line: 1, fill: 3, fillArea: 150, fillShare: 0.2, door: 30 };
+/** On a fine page, for pencils and thin markers: a part may be narrower and show less, and its spaces may be small (square mm), but few of them tiny. */
+const FINE = { ...RULE, tip: 1.5, show: 40, space: 6, speck: 1.5, few: 0.1 };
 /** The ways an animal can move, and the kinds of page with parts to color. */
-export const MOVES = ['walk', 'hop', 'perch'];
+export const MOVES = ['walk', 'hop', 'perch', 'swim'];
 export const KINDS = ['animal', 'home'];
 
 // How many of the pixels of src that hold v, inside the box x0..x1, y0..y1, a 6 mm crayon tip can reach: what is
-// left after shaving 3 mm off the shape's edge and growing it back. Also gives how many pixels the shape has.
-function reach(src, w, x0, y0, x1, y1, v) {
-  const r = RULE.tip * RULE.s; const mw = x1 - x0 + 4; const mh = y1 - y0 + 4; const m = new Uint8Array(mw * mh); let all = 0;
+// left after shaving 3 mm off the shape's edge (tip: half the tip's width) and growing it back. Also gives how many
+// pixels the shape has.
+function reach(src, w, x0, y0, x1, y1, v, tip) {
+  const r = tip * RULE.s; const mw = x1 - x0 + 4; const mh = y1 - y0 + 4; const m = new Uint8Array(mw * mh); let all = 0;
   for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) if (src[y * w + x] === v) { m[(y - y0 + 2) * mw + x - x0 + 2] = 1; all += 1; }
   const deep = distTo(m, mw, mh, false); const core = new Uint8Array(mw * mh); let any = false;
   for (let i = 0; i < m.length; i += 1) if (m[i] && deep[i] >= r) { core[i] = 1; any = true; }
@@ -220,7 +247,7 @@ function strays(subs, pts) {
 
 /**
  * What is wrong with a page template, as a list of plain sentences (empty when it is fine).
- * A page is an animal (which moves by walk, hop or perch) or a home. Parts are single closed
+ * A page is an animal (which moves by walk, hop, perch or swim) or a home. Parts are single closed
  * shapes inside the art area that may overlap; at least 70% of a part is wide enough for a
  * 6 mm crayon tip (so an ear may end in a point), and where no part in front covers it, it
  * keeps at least 80 square millimetres a crayon can reach. An animal's parts have a pivot
@@ -232,6 +259,10 @@ function strays(subs, pts) {
  * its doorway's floor inside the art area and a doorway at least 30 mm wide; each of its
  * parts has role 'back' or 'front'. A home may have a perch, [x, y]: a point inside the art area
  * on the top edge of one of its parts (1 mm under it is inside the part), where a bird stands.
+ * A fine page (fine: true) is for pencils and thin markers: 3 mm is wide enough, 40 square
+ * millimetres of a part must show, and it has cells, thin lines on their part to within 1 mm, that
+ * cut it into spaces. A space is 6 square millimetres or more, save for a tenth of them; a
+ * speck under 1.5, where two lines meet, does not count as one.
  */
 export function checkTemplate(t) {
   const bad = []; const say = (s) => bad.push(s);
@@ -258,7 +289,7 @@ export function checkTemplate(t) {
   }
   const inArt = (subs) => subs.every(({ pts }) => pts.every((v, i) => (i & 1 ? v >= ART.y - eps && v <= y1 + eps : v >= ART.x - eps && v <= x1 + eps)));
   // the art area as pixels: which part is on top where, to see what stays in view
-  const { s } = RULE; const w = Math.ceil(ART.w * s); const h = Math.ceil(ART.h * s); const tf = { s, x: ART.x, y: ART.y };
+  const rule = t.fine ? FINE : RULE; const { s } = rule; const w = Math.ceil(ART.w * s); const h = Math.ceil(ART.h * s); const tf = { s, x: ART.x, y: ART.y };
   const top = new Uint8Array(w * h); const one = new Uint8Array(w * h);
   const count = (m) => { let c = 0; for (let i = 0; i < m.length; i += 1) c += m[i]; return c; };
   const box = (pts) => { const b = polyBox([{ pts }]); return [Math.max(0, Math.floor((b[0] - ART.x) * s)), Math.max(0, Math.floor((b[1] - ART.y) * s)), Math.min(w, Math.ceil((b[2] - ART.x) * s)), Math.min(h, Math.ceil((b[3] - ART.y) * s))]; };
@@ -275,22 +306,22 @@ export function checkTemplate(t) {
     const { pts } = subs[0]; shapes[i] = pts;
     if (!inArt(subs)) say(`${who}: leaves the art area`);
     if (p.pivot !== undefined || animal) { if (!Array.isArray(p.pivot) || !pointInPoly(pts, p.pivot[0], p.pivot[1])) say(`${who}: its pivot is not inside it`); }
-    one.fill(0); fillPolys(one, w, h, subs, 1, tf); const whole = reach(one, w, ...box(pts), 1); areas[i] = whole.all / (s * s);
+    one.fill(0); fillPolys(one, w, h, subs, 1, tf); const whole = reach(one, w, ...box(pts), 1, rule.tip); areas[i] = whole.all / (s * s);
     const share = whole.all ? whole.kept / whole.all : 0;
-    if (share < 0.7) say(`${who}: thinner than 6 mm (${share ? `only ${Math.round(share * 100)}% of it is wide enough for a crayon` : 'a crayon tip fits nowhere'})`);
+    if (share < 0.7) say(`${who}: thinner than ${2 * rule.tip} mm (${share ? `only ${Math.round(share * 100)}% of it is wide enough for a crayon` : 'a crayon tip fits nowhere'})`);
   });
   for (const i of zOrder(t)) if (shapes[i] && Number.isFinite(t.parts[i].z)) fillPolys(top, w, h, [{ pts: shapes[i] }], i + 1, tf);
   shapes.forEach((pts, i) => {
     if (!pts || !inArt([{ pts }])) return;
-    const open = reach(top, w, ...box(pts), i + 1).kept / (s * s);
-    if (open < RULE.show) say(`part "${t.parts[i].id}": too little of it shows to color (${Math.round(open)} of ${RULE.show} square millimetres a crayon can reach)`);
+    const open = reach(top, w, ...box(pts), i + 1, rule.tip).kept / (s * s);
+    if (open < rule.show) say(`part "${t.parts[i].id}": too little of it shows to color (${Math.round(open)} of ${rule.show} square millimetres a crayon can reach)`);
   });
   const inked = new Map();   // how much of each part its fills cover
-  for (const [key, list] of [['line', t.lines || []], ['fill', t.fills || []], ['guide', t.guides || []]]) {
+  for (const [key, list] of [['line', t.lines || []], ['fill', t.fills || []], ['guide', t.guides || []], ['cell', t.cells || []]]) {
     list.forEach((l, i) => {
       const who = `${key} ${i}`; const at = ids.get(l.on);
       if (at === undefined) say(`${who}: "on" must name the part it sits on${l.on === undefined ? '' : ` ("${l.on}" is no part)`}`);
-      if (key !== 'fill' && !(l.w > 0)) say(`${who}: has no width`);
+      if (key !== 'fill' && !(l.w > 0) && !(key === 'cell' && l.w === undefined)) say(`${who}: has no width`);
       let subs;
       try { subs = flattenPath(l.d); } catch (e) { say(`${who}: ${e.message}`); return; }
       if (!subs.length) { say(`${who}: is empty`); return; }
@@ -308,6 +339,11 @@ export function checkTemplate(t) {
     });
   }
   for (const [at, area] of inked) if (areas[at] && area > RULE.fillShare * areas[at]) say(`part "${t.parts[at].id}": its fills cover ${Math.round((100 * area) / areas[at])}% of it, more than a fifth`);
+  if (t.cells?.length && !t.fine) say('cells: only a fine page (fine: true) has them');
+  if (t.fine && !bad.length) {
+    const { n, area } = spacesOf(rasterSheet(t, 5)); const real = area.slice(1).filter((a) => a >= rule.speck); const small = real.filter((a) => a < rule.space).length;
+    if (small > rule.few * real.length) say(`cells: ${small} of its ${n} spaces are under ${rule.space} square millimetres, too small to color`);
+  }
   const heads = shapes.filter((pts, i) => pts && t.parts[i].role === 'head');
   (t.eyes || []).forEach((e, i) => { if (!heads.some((pts) => pointInPoly(pts, e[0], e[1]))) say(`eye ${i}: is not inside the head`); });
   if (t.feet !== undefined && !(t.feet >= ART.y && t.feet <= y1)) say('feet: is not a height inside the art area');

@@ -732,7 +732,7 @@ test('the color test sheet reads each box back as numbers', (t) => {
 
 test('every page in js/craftpages.js scans: found, lined up, colors on the right parts', async (t) => {
   if (!existsSync(new URL('../js/craftpages.js', import.meta.url))) { t.skip('js/craftpages.js is not here yet'); return; }
-  const { PAGES } = await import('../js/craftpages.js');
+  const PAGES = (await import('../js/craftpages.js')).PAGES.filter((p) => !p.fine);   // the ocean's fine pages: finescan.test.js
   const crayons = ['#e07b28', '#3568c9', '#3f9a4c', '#c9403a', '#8a56b8', '#f2d83b', '#7b4a2b'];
   for (const p of PAGES) {
     const colors = {}; p.parts.forEach((q, k) => { colors[q.id] = k % 2 ? { c: crayons[k % 7], kind: 'marker' } : crayons[k % 7]; });
