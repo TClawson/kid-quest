@@ -399,7 +399,7 @@ test('the ocean\'s pages: fine, swimming, each drawn true to nature and patterne
   const { PAGES, PATTERNED, OLDER, VERSIONS, pageFor, drawingsOf } = await import('../js/craftpages.js');
   const { STROKES } = await import('../js/craftswim.js');
   const reef = PAGES.filter((p) => p.zone === 'reef');
-  assert.deepEqual(reef.map((p) => p.id), ['reef-turtle', 'reef-lionfish', 'reef-seahorse', 'reef-jelly', 'reef-manta', 'reef-octopus']);
+  assert.deepEqual(reef.map((p) => p.id), ['reef-turtle', 'reef-lionfish', 'reef-seahorse', 'reef-jelly', 'reef-manta', 'reef-octopus', 'reef-hermit', 'reef-mandarin', 'reef-whale']);
   assert.deepEqual(PATTERNED.map((p) => p.id), reef.map((p) => p.id));
   for (const p of reef) {
     const q = PATTERNED.find((o) => o.id === p.id);

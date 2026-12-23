@@ -16,7 +16,7 @@
 // The panel is one canvas at COVE's size, grown by a CSS transform to whole device pixels, in a stage that
 // scrolls sideways; "Everyone" shows all of it at once. Drawn 12 times a second: the painting, the light, the
 // far fish, the kelp, the stirred water's glow, the animals (each with a pale edge, so a blue one still shows on blue water), the
-// kelp in front and the surface.
+// kelp in front and the surface. The humpback whale is far, behind them all; the hermit crab walks on the sand in front.
 
 import { ui, state, kidById, render, today } from './ctx.js';
 import { PAGES, pageFor } from './craftpages.js';
@@ -36,7 +36,7 @@ import { tapPick } from './preserveplay.js';
 import { artHere, puppetOf, canvasOf, frameCanvas, spriteCanvas, bedtime, brainSeed, allIcon, paintBackIcon, portraitCard } from './preservekit.js';
 import { leftFor, newestOf } from './preserveview.js';
 import { COVE, KELP_STEPS, KELP_BOX, SURF_STEPS, SURF_H, SHAFT_H, NET_STEPS, NET_TOP, NET_H, covePixels, kelpPixels, shaftPixels, netPixels, surfPixels, sandShadow, sandTop, paintSchool, paintBubble, paintSparkle } from './coveart.js';
-import { NIGHT_GLOW, coveCast, watersOf, apart, STIR_MS, HOLD_MS, stirAt, whoFollows, schoolAt, COVE_EMPTY, coveHint, coveTile } from './coverules.js';
+import { NIGHT_GLOW, coveCast, watersOf, bodyIn, sandRow, apart, STIR_MS, HOLD_MS, stirAt, whoFollows, schoolAt, COVE_EMPTY, coveHint, coveTile } from './coverules.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -55,7 +55,7 @@ export function coveState() {
 
 const awake = (id) => NIGHT_GLOW.includes(id);
 /** Where an animal's middle is now, panel pixels. */
-const where = (a) => [a.x + (a.out?.x || 0), a.y + (a.out?.y || 0)];
+const where = (a) => { const x = a.x + (a.out?.x || 0); const y = a.y + (a.out?.y || 0); return [x, a.sand ? sandRow(x, y) - a.tall : y]; };
 const hintNow = (animals) => coveHint({ animals: animals.length, stirred: S.stirred, night: shownNight(), bed: bedtime(), jelly: animals.some((a) => awake(a.id)) });
 
 /** The screen's HTML. */
@@ -99,11 +99,12 @@ function build(el) {
   if (S.raf) cancelAnimationFrame(S.raf);
   const card = S.kidId === kid.id ? S.card : null; closeCard(); const was = new Map(S.kidId === kid.id ? S.animals.map((a) => [a.id, a]) : []);
   Object.assign(S, { on: true, raf: 0, last: 0, kidId: kid.id, el, dirty: true, pending: null, down: null, stir: false, tail: null, bed: bedtime(), seed: 1 + (brainSeed(kid.id, today()) % 50) });
-  S.animals = coveCast(kid, PAGES, (id) => Boolean(heldArt(kid.id, id))).map((p) => {
+  const cast = coveCast(kid, PAGES, (id) => Boolean(heldArt(kid.id, id))); const ids = cast.map((p) => p.id); const seedOf = (id) => brainSeed(kid.id, id, S.salt);
+  S.animals = cast.map((p) => {
     const old = was.get(p.id); const set = puppetOf(kid, p.id); if (!set) return null;
-    if (old && old.set === set) return old;   // drawn again (another picture arrived): it swims on from where it was
-    const L = set.live; const w = Math.round(L.geom.w * L.k); const h = Math.round(L.geom.h * L.k); const seed = brainSeed(kid.id, p.id, S.salt);
-    return { id: p.id, t: set.t, set, live: L, w, h, tall: Math.round((L.anchor[1] - L.pad) / 2), ...watersOf(p.id, w, h, seed), brain: brainOf(L, seed), out: null, asleep: false, poke: false, want: null, box: null, hit: null, tile: canvasOf(1, 1), glow: null };
+    if (old && old.set === set) { const q = watersOf(p.id, old.w, old.h, seedOf(p.id), ids); const d = q.x - old.x; old.room = q.room.map((v) => v + d); return old; }   // drawn again (another picture arrived): it swims on from where it was, and makes room
+    const L = set.live; const [w, h] = bodyIn(p.id, L); const seed = seedOf(p.id);
+    return { id: p.id, t: set.t, set, live: L, w, h, tall: Math.round((L.anchor[1] - L.pad) / 2), ...watersOf(p.id, w, h, seed, ids), brain: brainOf(L, seed), out: null, asleep: false, poke: false, want: null, box: null, hit: null, tile: canvasOf(1, 1), glow: null };
   }).filter(Boolean);
   for (const a of S.animals) a.asleep = S.bed && !awake(a.id);
   const box = document.createElement('div'); box.className = 'pv-box';
@@ -164,7 +165,7 @@ function frame(now) {
   if (!S.checked || now - S.checked > 1000 || now < S.checked) { S.checked = now; if (shownNight() !== S.night) paintLayers(); S.bed = bedtime(); for (const a of S.animals) a.asleep = S.bed && !awake(a.id); showHint(); }
   followTrail(now);
   for (const a of S.animals) {
-    const tail = S.tail?.a === a; const sea = tail ? { room: [-a.x, COVE.W - a.x], depth: [-a.y, COVE.H - a.y], haste: 1.6 + Math.min(2.4, (S.trail.length - 1 - S.tail.i) / 12) } : { room: a.room, depth: a.depth };   // on a trail it leaves its own water, faster the farther behind it is
+    const tail = S.tail?.a === a; const sea = tail ? { room: [-a.x, COVE.W - a.x], depth: a.sand ? a.depth : [-a.y, COVE.H - a.y], haste: 1.6 + Math.min(2.4, (S.trail.length - 1 - S.tail.i) / 12) } : { room: a.room, depth: a.depth };   // on a trail it leaves its own water, faster the farther behind it is
     const out = a.brain.update(dt, { travels: S.card !== a.id, asleep: a.asleep, poke: a.poke, want: a.want, now: Boolean(a.want), ...sea });
     a.poke = false; a.want = null; if (out.ticks) { a.out = out; S.dirty = true; }
   }
@@ -175,10 +176,10 @@ function frame(now) {
   S.raf = requestAnimationFrame(frame);
 }
 
-/** Whoever is in another's way swims elsewhere. */
+/** Whoever is in another's way swims elsewhere. The one that is far behind them all is in nobody's. */
 function makeWay() {
-  const list = S.animals.filter((a) => a.out).map((a) => { const [x, y] = where(a); const to = a.brain.to || [a.out.x, a.out.y]; return { id: a.id, x, y, w: a.w, h: a.h, to: [a.x + to[0], a.y + to[1]], room: a.room.map((v) => v + a.x), depth: a.depth.map((v) => v + a.y), still: a.asleep || S.tail?.a === a || S.card === a.id }; });
-  for (const m of apart(list)) { const a = S.animals.find((b) => b.id === m.id); a.brain.steer(m.to[0] - a.x, m.to[1] - a.y); if (['hang', 'nibble', 'bubbles', 'waggle'].includes(a.out.act)) a.want = 'cruise'; }
+  const list = S.animals.filter((a) => a.out && !a.far).map((a) => { const [x, y] = where(a); const to = a.brain.to || [a.out.x, a.out.y]; return { id: a.id, x, y, w: a.w, h: a.h, to: [a.x + to[0], a.sand ? y : a.y + to[1]], room: a.room.map((v) => v + a.x), depth: a.sand ? [y, y] : a.depth.map((v) => v + a.y), still: a.asleep || S.tail?.a === a || S.card === a.id }; });
+  for (const m of apart(list)) { const a = S.animals.find((b) => b.id === m.id); a.brain.steer(m.to[0] - a.x, a.sand ? a.out.y : m.to[1] - a.y); if (['hang', 'nibble', 'bubbles', 'waggle'].includes(a.out.act)) a.want = 'cruise'; }
 }
 
 /** Loose bubbles rise and a few more start at the reef and by the wall. */
@@ -197,9 +198,9 @@ function draw() {
   Y.shafts.forEach((g, k) => { cx.globalAlpha = 0.55 + 0.45 * Math.sin(t / 3.4 + k * Math.PI); cx.drawImage(g, 0, 0, COVE.W, SHAFT_H, 0, 0, COVE.W, SHAFT_H); }); cx.globalAlpha = 1;
   const f = schoolAt(S.seed, t, S.shoo); paintSchool(put, night, f.x, f.y, t, { face: f.face, wide: f.wide });
   const sway = Math.floor(t * 4) % KELP_STEPS; cx.drawImage(Y.kelp[sway](), 0, 0, KELP_BOX.w, KELP_BOX.h, 0, 0, KELP_BOX.w, KELP_BOX.h);
-  for (const a of S.animals) if (a.out) { const [x, y] = where(a); sandShadow(put, night, x, sandTop(clamp(Math.round(x), 0, COVE.W - 1)) - y - a.h / 2, a.w * 0.36); }
+  for (const a of S.animals) if (a.out) { const [x, y] = where(a); if (a.sand) sandShadow(put, night, x, 0, a.w * 0.5, y + a.tall); else sandShadow(put, night, x, sandTop(clamp(Math.round(x), 0, COVE.W - 1)) - y - a.h / 2, a.w * 0.36); }
   lightTrail(cx);
-  const order = [...S.animals].sort((a, b) => b.w * b.h - a.w * a.h);   // the big ones at the back
+  const order = [...S.animals].sort((a, b) => (a.sand - b.sand) || (b.w * b.h - a.w * a.h));   // the big ones at the back, the one on the sand in front
   for (const a of order) drawAnimal(cx, put, a);
   for (const b of S.bubbles) paintBubble(put, night, b.x + 1.6 * Math.sin(b.a / 5 + b.x), b.y, b.r);
   drawTrail(put);
@@ -312,10 +313,10 @@ function followTrail(now) {
   const [x, y] = where(a); const far = (i) => { const q = watersReach(a, S.trail[i]); return Math.hypot(q[0] - x, q[1] - y); };
   f.i = Math.min(f.i, last); while (f.i < last && far(f.i) < 34) f.i += 1;   // always a little ahead of it, so it does not slow down at each spot
   if (f.i === last && !S.stir && far(last) < 14) { S.tail = null; a.want = 'happy'; return; }
-  const to = watersReach(a, S.trail[f.i]); a.brain.steer(to[0] - a.x, to[1] - a.y); if (!['cruise', 'turn', 'glide', 'dart'].includes(a.out?.act)) a.want = 'cruise';
+  const to = watersReach(a, S.trail[f.i]); a.brain.steer(to[0] - a.x, a.sand ? a.out.y : to[1] - a.y); if (!['cruise', 'turn', 'glide', 'dart'].includes(a.out?.act)) a.want = 'cruise';
 }
-/** The spot nearest to p that the whole animal fits at, over the sand and under the surface. */
-function watersReach(a, p) { const hw = a.w / 2 + 2; const hh = a.h / 2 + 1; const x = clamp(p.x, hw, COVE.W - hw); return [x, clamp(p.y, COVE.top + hh, sandTop(Math.round(x)) + 6 - hh)]; }
+/** The spot nearest to p that the whole animal fits at, over the sand and under the surface; for one on the sand the one under it. */
+function watersReach(a, p) { const hw = a.w / 2 + 2; const hh = a.h / 2 + 1; const x = clamp(p.x, hw, COVE.W - hw); if (a.sand) return [x, where(a)[1]]; return [x, clamp(p.y, COVE.top + hh, sandTop(Math.round(x)) + 6 - hh)]; }
 
 const nameOf = (id) => pageFor(id).name.toLowerCase();
 

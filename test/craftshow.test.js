@@ -72,7 +72,9 @@ test('the room to either side: from the left edge, or from the middle with mid a
         if (o.mid || o.stay) assert.equal(lay.start, lay.cols >> 1, `${what}: it starts in the middle`);
         else { assert.equal(lo, 0, `${what}: it starts at the left`); assert.equal(lay.start, half); }
         const tall = L.anchor[1] - L.pad + 1;
-        if (t.moves === 'swim') {
+        if (t.swim === 'crawl') {
+          assert.ok(lay.ground >= lay.rows * 0.9 && lay.ground + lay.depth[1] < lay.rows, `${what}: it stands on the sand`);
+        } else if (t.moves === 'swim') {
           assert.ok(Math.abs((lay.ground - tall) - (lay.rows - lay.ground)) <= 1, `${what}: as much water under it as over it`);
           assert.deepEqual(lay.depth, o.stay ? [-0, 0] : [-lay.depth[1], lay.depth[1]]); assert.ok(o.stay || lay.depth[1] >= 6, `${what}: room to go up and down`);
           assert.ok(lay.ground - tall + lay.depth[0] >= 0 && lay.ground + lay.depth[1] <= lay.rows, `${what}: and at either end all of it in the water`);

@@ -418,6 +418,14 @@ export function partMasks(t, long = SPRITE) {
     lids[a] = []; const x = Math.floor(e[0]); const y = Math.floor(e[1]);
     for (let v = y - 1; v <= y + 1; v += 1) for (let u = x - 1; u <= x + 1; u += 1) if (u >= 0 && v >= 0 && u < w && v < h) lids[a].push(v * w + u);
   });
+  if (t.fine) eyes.forEach((e, a) => {   // a fine page's eye has white round the pupil: the lid is the whole eyeball, the smallest ring drawn round the eye
+    let best = null;
+    for (const l of t.lines || []) for (const sub of flattenPath(l.d, tol)) {
+      if (!sub.closed) continue; const ball = new Uint8Array(n); fillPolys(ball, w, h, [sub], 1, f); if (!ball[Math.floor(e[1]) * w + Math.floor(e[0])]) continue;
+      const px1 = []; for (let k = 0; k < n; k += 1) if (ball[k]) px1.push(k); if (!best || px1.length < best.length) best = px1;
+    }
+    if (best && best.length > lids[a].length) lids[a] = best;
+  });
   const door = Array.isArray(t.door) ? [(t.door[0] - f.x) * f.s, (t.door[1] - f.y) * f.s, t.door[2] * f.s] : null;
   const perch = Array.isArray(t.perch) ? px(t.perch) : null;
   const out = { ...f, owner, ink, parts, eyes, lids: lids.map((l) => Int32Array.from(l)), feet: t.feet === undefined ? null : (t.feet - f.y) * f.s, door, perch };

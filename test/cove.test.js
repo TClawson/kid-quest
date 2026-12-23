@@ -10,40 +10,64 @@ import { makeLive } from '../js/craftlive.js';
 import { brainOf } from '../js/craftswim.js';
 import { hollowLong } from '../js/craftrules.js';
 import { COVE, KELP_STEPS, KELP_BOX, SURF_STEPS, SURF_H, SHAFT_H, covePixels, kelpPixels, shaftPixels, surfPixels, sandTop } from '../js/coveart.js';
-import { WATERS, NIGHT_GLOW, coveCast, watersOf, doorTo, gap, apart, STIR_MS, NOTICE, stirAt, whoFollows, schoolAt, COVE_HINTS, coveHint, coveTile } from '../js/coverules.js';
+import { WATERS, NIGHT_GLOW, coveCast, watersOf, bodyIn, sandRow, doorTo, gap, apart, STIR_MS, NOTICE, stirAt, whoFollows, schoolAt, COVE_HINTS, coveHint, coveTile } from '../js/coverules.js';
 
 const REEF = PAGES.filter((p) => p.zone === 'reef');
 const HUES = ['#e8590c', '#fcc419', '#12b886', '#4dabf7', '#7048e8'];
 function flatLook(t) { const m = partMasks(t); const px = new Uint8Array(m.w * m.h); for (let j = 0; j < px.length; j += 1) if (m.owner[j]) px[j] = 1 + ((m.owner[j] - 1) % HUES.length); return { w: m.w, h: m.h, pal: HUES, px, ink: m.ink }; }
 const lives = REEF.map((t) => makeLive(flatLook(t), t, hollowLong(t)));
-const sizeOf = (L) => [Math.round(L.geom.w * L.k), Math.round(L.geom.h * L.k)];
 const alive = (...ids) => ({ id: 'kid_ava', craft: { pages: Object.fromEntries(ids.map(([id, d]) => [id, { a: 1, d }])) } });
 
 test('every ocean animal has its own water, and all of it stays in the panel, under the surface and over the sand', () => {
   REEF.forEach((t, i) => {
-    assert.ok(WATERS[t.id], t.id); const [w, h] = sizeOf(lives[i]);
+    assert.ok(WATERS[t.id], t.id); const [w, h] = bodyIn(t.id, lives[i]);
     for (let seed = 1; seed < 20; seed += 1) {
       const q = watersOf(t.id, w, h, seed); const x = q.room.map((v) => q.x + v); const y = q.depth.map((v) => q.y + v);
-      assert.ok(x[0] - w / 2 >= 0 && x[1] + w / 2 <= COVE.W && x[1] - x[0] > 120, `${t.id}: ${x}`);
+      assert.ok(x[0] - w / 2 >= 0 && x[1] + w / 2 <= COVE.W && x[1] - x[0] > 120, `${t.id}: ${x}`); assert.ok(q.room[0] <= 0 && q.room[1] >= 0 && q.depth[0] <= 0 && q.depth[1] >= 0);
+      if (q.sand) { for (let u = x[0]; u <= x[1]; u += 6) for (const v of y) assert.ok(sandRow(u, v) > sandTop(Math.round(u)) + 6 && sandRow(u, v) < COVE.H - 2, `${t.id} at ${u}: its feet are on the sand`); continue; }
       assert.ok(y[0] - h / 2 >= COVE.top && y[1] > y[0] + 8, `${t.id}: ${y}`);
       for (let u = Math.ceil(x[0]); u <= x[1]; u += 6) assert.ok(y[1] + h / 2 <= sandTop(u) + 7, `${t.id} at ${u} is in the sand`);
-      assert.ok(q.room[0] <= 0 && q.room[1] >= 0 && q.depth[0] <= 0 && q.depth[1] >= 0);
     }
   });
   const q = watersOf('reef-somebody', 40, 40); assert.ok(q.room[1] > q.room[0]);
 });
 
-test('six of them for two minutes hardly ever hide one another', () => {
-  let over = 0; let ticks = 0;
+test('two neighbors on a shelf share it when both live here, and each has all of its own water when the other does not', () => {
+  const ends = (id, ids) => { const q = watersOf(id, 60, 40, 1, ids); return q.room.map((v) => q.x + v); };
+  const lion = ends('reef-lionfish', ['reef-lionfish']); const both = ['reef-lionfish', 'reef-mandarin', 'reef-turtle', 'reef-whale', 'reef-hermit'];
+  assert.deepEqual(lion, WATERS['reef-lionfish'].x); assert.deepEqual(ends('reef-lionfish', ['reef-lionfish', 'reef-turtle', 'reef-whale', 'reef-hermit']), lion, 'only its own shelf counts');
+  assert.ok(ends('reef-lionfish', both)[1] < lion[1] - 60); assert.equal(ends('reef-lionfish', both)[1], ends('reef-mandarin', both)[0]);
+  const all = REEF.map((t) => t.id); for (const shelf of [1, 2]) { const row = all.filter((id) => WATERS[id].shelf === shelf).sort((a, b) => WATERS[a].x[0] - WATERS[b].x[0]); row.slice(1).forEach((id, i) => assert.ok(ends(row[i], all)[1] <= ends(id, all)[0], `${row[i]} and ${id}`)); }
+});
+
+test('all of them for two minutes hardly ever hide one another, though each swims as it likes', () => {
+  // the whale is far behind them all, so it hides nobody; as on the screen, twice a second whoever is in the way is steered elsewhere
+  const near = REEF.map((t, i) => [t, lives[i]]).filter(([t]) => !WATERS[t.id].far); const ids = REEF.map((t) => t.id); let over = 0; let ticks = 0;
   for (let seed = 1; seed <= 4; seed += 1) {
-    const all = REEF.map((t, i) => { const [w, h] = sizeOf(lives[i]); return { id: t.id, w, h, ...watersOf(t.id, w, h, seed * 7 + i), brain: brainOf(lives[i], seed * 13 + i), out: null }; });
+    let r = seed * 31; const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
+    const all = near.map(([t, L], i) => { const [w, h] = bodyIn(t.id, L); return { id: t.id, w, h, ...watersOf(t.id, w, h, seed * 7 + i, ids), brain: brainOf(L, seed * 13 + i), out: null, want: null }; });
+    const mid = (a) => { const x = a.x + a.out.x; return [x, a.sand ? sandRow(x, a.y + a.out.y) - a.h / 2 : a.y + a.out.y]; };
     for (let k = 0; k < 12 * 120; k += 1) {
-      for (const a of all) a.out = a.brain.update(1 / 12 + 1e-6, { room: a.room, depth: a.depth });
-      const at = all.map((a) => ({ x: a.x + a.out.x, y: a.y + a.out.y, w: a.w, h: a.h })); ticks += 1;
+      for (const a of all) { a.out = a.brain.update(1 / 12 + 1e-6, { room: a.room, depth: a.depth, want: a.want, now: Boolean(a.want) }); a.want = null; }
+      const at = all.map((a) => { const [x, y] = mid(a); return { id: a.id, x, y, w: a.w, h: a.h }; }); ticks += 1;
       if (at.some((a, i) => at.some((b, j) => j > i && gap(a, b) < 0.7))) over += 1;
+      if (k % 6) continue;
+      const moves = apart(at.map((p, i) => { const a = all[i]; const to = a.brain.to || [a.out.x, a.out.y]; return { ...p, to: [a.x + to[0], a.sand ? p.y : a.y + to[1]], room: a.room.map((v) => v + a.x), depth: a.sand ? [p.y, p.y] : a.depth.map((v) => v + a.y), still: false }; }), rnd);
+      for (const m of moves) { const a = all.find((b) => b.id === m.id); a.brain.steer(m.to[0] - a.x, a.sand ? a.out.y : m.to[1] - a.y); if (['hang', 'nibble', 'bubbles', 'waggle'].includes(a.out.act)) a.want = 'cruise'; }
     }
   }
-  assert.ok(over < 0.06 * ticks, `${((100 * over) / ticks).toFixed(1)}% of the time`);
+  assert.ok(over < 0.1 * ticks, `${((100 * over) / ticks).toFixed(1)}% of the time`);
+});
+
+test('at bedtime each sleeps where it starts, and there no two are on top of each other, the whale too', () => {
+  const ids = REEF.map((t) => t.id);
+  for (let seed = 1; seed <= 40; seed += 1) {
+    const beds = REEF.map((t, i) => { const [w, h] = bodyIn(t.id, lives[i]); const q = watersOf(t.id, w, h, seed * 7 + i, ids); const y = q.sand ? sandRow(q.x, q.y) - h / 2 : q.y; return { id: t.id, w, h, x0: q.x - w / 2, x1: q.x + w / 2, y0: y - h / 2, y1: y + h / 2 }; });
+    beds.forEach((a, i) => beds.slice(i + 1).forEach((b) => {
+      const over = Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+      assert.ok(over < 0.08 * Math.min(a.w * a.h, b.w * b.h), `${a.id} and ${b.id}: ${Math.round((100 * over) / Math.min(a.w * a.h, b.w * b.h))}% of the smaller one`);
+    }));
+  }
 });
 
 test('of two in one place the smaller makes way, never one that sleeps', () => {

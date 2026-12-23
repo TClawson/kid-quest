@@ -21,7 +21,7 @@ test('a swimmer gets a swimmer\'s mind, a walker the walker\'s', () => {
   for (const L of lives.values()) assert.ok(brainOf(L) instanceof SwimBrain);
   const fox = PAGES.find((p) => p.id === 'oak-fox'); assert.ok(brainOf(makeLive(flatLook(fox), fox, 56)) instanceof LiveBrain);
   assert.ok(isAct('cruise') && isAct('pounce') && !isAct('fly-to-the-moon'));
-  assert.equal(new Set(REEF.map((t) => t.swim)).size, REEF.length, 'the first six each have a stroke of their own');
+  assert.equal(new Set(REEF.map((t) => t.swim)).size, REEF.length, 'each has a stroke of its own');
   for (const t of REEF) assert.equal(lives.get(t.id).geom.swim, t.swim);
 });
 
@@ -77,6 +77,19 @@ test('it sleeps hanging still while it is told to, wakes after, and answers a po
     o = b.update(DT, { travels: true, asleep: false }); assert.equal(o.act, 'wake');
     for (let i = 0; i < 60; i += 1) o = b.update(DT, { travels: false });
     o = b.update(DT, { travels: false, poke: true }); assert.ok(['happy', 'startle'].includes(o.act), `${id}: ${o.act}`);
+  }
+});
+
+test('the hermit crab hides whole in its shell and comes out again, on the sand all the while', () => {
+  const L = lives.get('reef-hermit'); const b = brainOf(L, 3); const seen = (f) => { let n = 0; for (let i = 3; i < f.data.length; i += 4) if (f.data[i]) n += 1; return n; };
+  const shell = seen(drawLive(L, { tucked: true })); const out = seen(drawLive(L)); assert.ok(shell > 0.4 * out && shell < 0.8 * out, `${shell} of ${out} pixels are shell`);
+  const sizes = []; let o = b.update(DT, { travels: false, want: 'hide', now: true }); while (o.act === 'hide' && sizes.length < 200) { sizes.push(seen(drawLive(L, o.pose))); o = b.update(DT, { travels: false }); }
+  assert.ok(sizes.filter((n) => Math.abs(n - shell) < 0.02 * shell).length > 8, `only its shell for a while: ${sizes}`); assert.ok(sizes[sizes.length - 1] > 0.85 * out, `and out again: ${sizes}`);
+});
+
+test('an ocean animal shuts its whole eye, not only the pupil', () => {
+  for (const t of REEF.filter((p) => p.eyes?.length)) {
+    const m = partMasks(t); m.eyes.forEach((e, i) => { const [x, y] = e.map(Math.floor); const pupil = m.lids[i].filter((k) => m.ink[k]).length; assert.ok(m.lids[i].includes(y * m.w + x)); assert.ok(m.lids[i].length > 1.4 * pupil, `${t.id}: ${pupil} of ${m.lids[i].length}`); });
   }
 });
 
