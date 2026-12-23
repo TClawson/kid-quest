@@ -14,7 +14,7 @@
 // Nothing that is busy without touches ever sleeps: the piano timer and the piano watch, the
 // listening test, the music studio, the Note-o-Matic, the composing desk, the buddy station,
 // the NFC test page, the Craft House camera test and a how-to guide that is open (craftguides.js),
-// nor a hidden page. While a guide is open the screen is also kept lit (keepAwake), whether
+// nor a hidden page. A tabletop battle (battle.js) sleeps only after 15 minutes without a touch. While a guide is open the screen is also kept lit (keepAwake), whether
 // sleeping when left alone is on or not: a kid follows it with crayons in hand, not touching. This is not bedtime:
 // the station's bedtime (set by the parents, later) is its own thing.
 
@@ -34,6 +34,8 @@ let cfg = load();
 let phase = 'awake'; // 'awake' | 'drowsy' | 'asleep'
 let lastTouch = performance.now();
 let phaseAt = 0;
+let fingerAt = performance.now(); // the last real touch (lastTouch also moves on while something busy is open)
+const BATTLE_MS = 15 * 60_000; // a tabletop battle (battle.js) is played on the table: long waits between touches
 let moveAt = 0;
 let ticker = 0;
 let $veil = null;
@@ -82,7 +84,8 @@ export function sleepCard() {
 const guideUp = () => ui?.view === 'guides' && Boolean(ui.guideId);
 
 function busy() {
-  return document.visibilityState === 'hidden' || BUSY.has(ui.view) || guideUp();
+  return document.visibilityState === 'hidden' || BUSY.has(ui.view) || guideUp()
+    || (ui.view === 'battle' && performance.now() - fingerAt < BATTLE_MS);
 }
 
 /** Whose buddies sleep on screen: the kid whose screen it is, else every kid. */
@@ -163,7 +166,7 @@ function wake(joy = true) {
     const v = $veil;
     setTimeout(() => { if (phase === 'awake' && v.dataset.phase === 'waking') { v.dataset.phase = ''; v.querySelector('.idle-buddies').innerHTML = ''; } }, joy ? 900 : 0);
   }
-  if (was === 'asleep') resync(); // the map song comes back
+  if (was !== 'awake') resync(); // the map song comes back (and a battle's song is soft again)
   schedule();
 }
 
@@ -218,7 +221,9 @@ export function startIdleSleep(onChange) {
     if (q === 'on' || q === '1') setSleep({ on: true });
     else if (q === 'off' || q === '0') setSleep({ on: false });
   } catch { /* no address */ }
-  const touched = () => { if (phase !== 'awake') wake(true); else lastTouch = performance.now(); };
+  const touched = () => {
+    fingerAt = performance.now();
+    if (phase !== 'awake') wake(true); else lastTouch = performance.now(); };
   for (const t of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(t, touched, { capture: true, passive: true });
   document.addEventListener('visibilitychange', () => { lastTouch = performance.now(); holdScreen(); });
   document.addEventListener('change', (e) => {

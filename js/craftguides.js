@@ -18,7 +18,7 @@
 // (guidekit.js shape), pages?(kid, guide) -> extra print pages (inner HTML, one per page),
 // badge: { cloth, pic: five rows of five, pal: { letter: color } }, did?: the last step's button
 // instead of "I did it!" (the games say "We played it!"), cheer?: [first time, again] for the
-// toast when it is done, show?(kid): whether this kid sees it
+// toast when it is done, battle?: the card also opens the game's battle screen (battle.js), show?(kid): whether this kid sees it
 // (the figures' painting guides, paintguides.js, show once the kid has made that figure; they sit
 // on the shelf under their own heading) }.
 
@@ -95,6 +95,7 @@ export const GUIDES = [
     blurb: 'A quick battle for two squads on a chess board, with ray guns. Starboard is only a working name: think of a better one!',
     need: 'A chess or checkers board, two squads (figures or the paper pieces) and two books',
     make: starboardGuide,
+    battle: true,
     pages: starboardPages,
     did: 'We played it!',
     // a gold star on a checkered board, on navy felt
@@ -105,6 +106,7 @@ export const GUIDES = [
     blurb: 'A tabletop battle for your squads, with a range stick and dice. Portal Skirmish is only a working name: think of a better one!',
     need: 'Your figures or the paper ones, the range stick, some dice, and books and boxes for cover',
     make: skirmishGuide,
+    battle: true,
     pages: skirmishPages,
     did: 'We played it!',
     // a glowing portal with a Spark in it, on night-blue felt
@@ -291,7 +293,7 @@ function shelfHtml(kid) {
         <b>${esc(g.icon)} ${esc(g.title)}</b>
         <small>${esc(g.blurb)} ${guide.steps.length - 1} steps.</small>
       </button>
-      <button class="btn ghost guide-print" data-action="guide-print" data-id="${esc(g.id)}" aria-label="Print ${esc(g.title)}">🖨️ Print</button>
+      <div class="guide-btns">${g.battle ? `<button class="btn guide-battle" data-action="battle-open" data-id="${esc(g.id)}">⚔️ Battle screen</button>` : ''}<button class="btn ghost guide-print" data-action="guide-print" data-id="${esc(g.id)}" aria-label="Print ${esc(g.title)}">🖨️ Print</button></div>
       ${d ? `<span class="guide-mark${ui.guideJust === g.id ? ' pop' : ''}" title="Done on ${esc(d)}">✔ ${esc(g.did || 'I did it!')}</span>` : ''}
     </div>`;
   };

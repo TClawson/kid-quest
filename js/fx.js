@@ -297,6 +297,13 @@ export const sounds = {
   bats: () => { for (let i = 0; i < 6; i += 1) setTimeout(() => slide(2600, 3400, 0.05, 'square', 0.02), i * 70); },
   squawk: () => slide(420, 260, 0.2, 'sawtooth', 0.04),
   gallop: () => { for (let i = 0; i < 10; i += 1) setTimeout(() => play([N.C4 / 2], 0, 0.05, 'triangle', 0.06), i * 120 + (i % 2) * 50); },
+  // the tabletop battle screen (js/battle.js): dice, a ray, a lava ball, a save, a hit, beamed home
+  dice: () => { for (let i = 0; i < 5; i += 1) setTimeout(() => play([N.G4 * (1 + (i % 3) * 0.12)], 0, 0.04, 'square', 0.05), i * 85); },
+  ray: () => slide(1900, 320, 0.2, 'square', 0.06),
+  lava: () => { slide(260, 90, 0.4, 'sawtooth', 0.06); hiss(500, 1800, 0.35, 0.06); },
+  block: () => play([N.E6, N.C6 * 2], 0.03, 0.14, 'triangle', 0.09),
+  zap: () => { slide(300, 60, 0.25, 'square', 0.08); hiss(1600, 300, 0.25, 0.1, 'lowpass'); },
+  beam: () => { slide(300, 1800, 1.1, 'sine', 0.08); setTimeout(() => slide(600, 2400, 0.8, 'triangle', 0.04), 250); },
   // a quick rising whoosh for a buddy's sports move; fishing gets a plip
   move: (kind) => (kind === 'rod'
     ? play([N.G5, null, N.C6, N.E6], 0.09, 0.15, 'sine', 0.16)
