@@ -6,8 +6,8 @@
 // Seen from the side, from under the water: a sliver of sky and the moving surface at the top, then
 // open water that gets deeper and bluer on the way down and to the right, then pale rippled sand.
 // Kelp grows from the sand to the light at the left, a low coral garden stands in the middle, and at
-// the right the sand falls away before a hazy arch and a rock wall. Three clear stretches of sand wait
-// for the home pages (COVE.homes). The water where the animals swim is kept almost plain, so the
+// the right the sand falls away before a hazy arch and a rock wall. Three clear stretches of sand are
+// for the kid's home pages (COVE.homes). The water where the animals swim is kept almost plain, so the
 // kids' colors stand out; what is detailed stays at the bottom and the edges.
 //
 // Night is its own palette, not a tint: indigo water, the moon's path on the surface, and small
@@ -21,12 +21,14 @@ const W = 960; const H = 216;
 /**
  * Coral Cove's plan, in panel pixels (one animal pixel each).
  *  view: about how much of the width a tablet shows at once. surface: the water's top row; top: the highest row a
- *  swimmer's back reaches. homes: where the home pages will stand (x their middle). buoy: the rope with the oak-leaf
+ *  swimmer's back reaches. homes: where the kid's home pages stand (x their middle, on the sand), way: how an animal is in it, 'among' (between its back and
+ *  its front: the kelp), 'cave' (behind it, seen in its opening) or 'through' (behind it, seen in its opening and round it: the arch),
+ *  hover: how many rows over the doorway's floor it hangs (in a cave its face is in the middle of the opening, under the arch nearly). buoy: the rope with the oak-leaf
  *  sign that leads back up to Oak Hollow (x, and its sign's box).
  */
 export const COVE = {
   W, H, view: 480, surface: 13, top: 22,
-  homes: [{ id: 'reef-kelp', x: 126 }, { id: 'reef-coral', x: 486 }, { id: 'reef-arch', x: 762 }],
+  homes: [{ id: 'reef-kelp', x: 126, way: 'among', hover: 48 }, { id: 'reef-coral', x: 486, way: 'cave' }, { id: 'reef-arch', x: 762, way: 'through', hover: 36 }],
   buoy: { x: 74, sign: [64, 34, 21, 17] },
 };
 /** The sand's top row at x: a gentle rise at the kelp and the reef, falling away to the right. */

@@ -89,3 +89,6 @@ export const hollowLong = (t) => PAGE_LONG[t?.id] ?? SIZE_LONG[t?.size] ?? LIVE_
  * side: bigger than an animal (LIVE_LONG), so the animal fits its doorway.
  */
 export const HOME_LONG = 96;
+/** In Coral Cove a home stands taller: whole animals swim into it. */
+export const COVE_HOME_LONG = 128;
+export const homeLong = (t) => (t?.zone === 'reef' ? COVE_HOME_LONG : HOME_LONG);

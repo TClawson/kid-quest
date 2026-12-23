@@ -81,12 +81,11 @@
 
 import { ui, state, kidById, render, save, today } from './ctx.js';
 import { PAGES, pageFor } from './craftpages.js';
-import { partMasks, spriteFrame, PAPER } from './craftpage.js';
-import { CRAFT_LOOK, HOME_LONG, LIVE_LONG, hollowLong } from './craftrules.js';
-import { homeFrames } from './craftrig.js';
+import { partMasks, spriteFrame } from './craftpage.js';
+import { HOME_LONG, LIVE_LONG, hollowLong } from './craftrules.js';
 import { drawLive, fxPixels, LiveBrain, actsFor, actPose } from './craftlive.js';
 import { heldArt } from './craftstore.js';
-import { isAlive, lookFor } from './craftalive.js';
+import { isAlive } from './craftalive.js';
 import { livePuppet, pixelCanvas } from './craftshow.js';
 import { spriteRgba } from './pagescan.js';
 import { shownNight } from './nightfx.js';
@@ -99,8 +98,8 @@ import { visit, endVisit, startVisit, hostOf, visitRow, visitLine } from './pres
 import { startWishes, openWish, grantWish, patSpot, findToday, takeFind, FINDS, DECOR, SPOTS, decorById, freeSpots, openGift, rewardsOpen, HEARTS_FOR_GIFT, hideRound, trickSequence, trickLength, tricksOf, trickWord, friendship, visitorToday, meetVisitor } from './preservelife.js';
 import { paintDecor, decorBox, paintDecorSilhouette, VARIANTS, paintFind, paintFindSilhouette, findSize, paintWish, paintWishIcon, paintHearts, paintHeart, paintHeartPop, HEART, paintGift, paintHomeBubble, paintNumber } from './preservedecor.js';
 import { partLook, partAt, rubStart, rubMove, STROKES, GRAVITY, arcAt, aimAt, flickSpeed, NEAR, CATCH, within, bonks, bounceOff, shrinkSprite, hidePlace, hideOut, hideFrame, hideMask, PEEK_MORE, copyTap, tapPick, trickPicture } from './preserveplay.js';
-import { doorFrame, doorPlace, doorOpening, ghostShape, homeOutline, paperLook } from './preservehome.js';
-import { artHere, puppetOf, canvasOf, frameCanvas, spriteCanvas, bedtime, brainSeed, allIcon, paintBackIcon, portraitCard } from './preservekit.js';
+import { doorPlace, homeOutline, paperLook } from './preservehome.js';
+import { artHere, puppetOf, canvasOf, frameCanvas, spriteCanvas, bedtime, brainSeed, allIcon, paintBackIcon, portraitCard, homePicture } from './preservekit.js';
 import { viewCove, enterCove, mountCove, leaveCove, dive, coveActions } from './cove.js';
 import { doorTo } from './coverules.js';
 import { GLIDE_MS, leftFor, viewStart, newestOf, sideOf, follow, glideAt } from './preserveview.js';
@@ -301,49 +300,6 @@ export function castOf(kid, pages = PAGES, here = () => true, H = HOLLOW) {
 /** Is the animal of this page asleep at this moment? At bedtime, all but the night's own (NIGHT_AWAKE: an owl is awake at night). */
 export const sleeps = (id, date = new Date()) => !NIGHT_AWAKE.includes(id) && bedtime(date);
 
-// ---------- the pictures ----------
-
-const homeArt = new Map();   // kid, page, revision (or the ghost) to { cv, front, box }
-/** A home's picture for the panel: colored (from the kept picture) or the dashed ghost of its outline. */
-function homeOf(kid, h) {
-  const row = h.look === 'color' ? heldArt(kid.id, h.id) : null;
-  const key = row ? `${kid.id}|${h.id}|${row.rev}|${CRAFT_LOOK}` : `ghost|${h.id}`;
-  if (homeArt.has(key)) return homeArt.get(key);
-  let art = null;
-  try {
-    if (row) {
-      const t = pageFor(h.id, row.doc.n); const f = homeFrames(lookFor(row.doc, t), t, HOME_LONG);
-      const layers = [f.back, f.front].filter(Boolean);
-      art = { cv: f.back && frameCanvas(f.back), front: f.front && frameCanvas(f.front), box: opaqueBox(layers), door: f.door, open: doorOpening(t, HOME_LONG), solid: solidOf(layers) };
-    } else art = ghostOf(pageFor(h.id));
-  } catch { art = null; }
-  homeArt.set(key, art);
-  return art;
-}
-
-/** Which pixels of a home's picture are opaque: { w, h, on } (1 a pixel), from its layers. */
-function solidOf(layers) {
-  const { w, h } = layers[0]; const on = new Uint8Array(w * h);
-  for (const f of layers) for (let j = 0; j < on.length; j += 1) if (f.data[4 * j + 3]) on[j] = 1;
-  return { w, h, on };
-}
-
-/** The page's shape at HOME_LONG (preservehome.js ghostShape: thin parts close together are one mass): a pale paper-white fill, its outline in dashes of paper white, each with a dark pixel under it so it reads on light and dark ground. */
-function ghostOf(t) {
-  const { w, h, on } = ghostShape(t, HOME_LONG);
-  const data = new Uint8ClampedArray(w * h * 4); const [r, g, b] = [1, 3, 5].map((i) => parseInt(PAPER.slice(i, i + 2), 16));
-  const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h && on[y * w + x] > 0;
-  const dash = (x, y) => inside(x, y) && !((x + y) & 2) && !(inside(x - 1, y) && inside(x + 1, y) && inside(x, y - 1) && inside(x, y + 1));
-  for (let y = 0; y < h; y += 1) {
-    for (let x = 0; x < w; x += 1) {
-      const i = 4 * (y * w + x);
-      if (dash(x, y)) { data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 235; } else if (dash(x - 1, y - 1) || dash(x, y - 1)) { data[i] = 42; data[i + 1] = 32; data[i + 2] = 51; data[i + 3] = 120; } else if (inside(x, y)) { data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 77; }
-    }
-  }
-  const f = { w, h, data }; const box = opaqueBox([{ w, h, data: data.map((v, i) => (i % 4 === 3 ? (on[i >> 2] ? 255 : 0) : v)) }]);
-  return { cv: frameCanvas(f), front: null, box, door: doorFrame(t, HOME_LONG, true), open: null, solid: { w, h, on } };
-}
-
 // ---------- the screen ----------
 
 // on: mounted; cv the panel, bg its painting, front what stands over the animals; animals:
@@ -458,7 +414,7 @@ function build(el) {
   S.card = null;
   Object.assign(S, { on: true, kidId: kid.id, el, dirty: true, pending: null, visitor: visitorOf(kid.id, today()), gone: null, vpos: null, bed: bedtime() });
   const cast = castOf(kid, PAGES, (id) => Boolean(heldArt(kid.id, id)));
-  S.homes = cast.homes.map((h) => ({ ...h, art: homeOf(kid, h) })).filter((h) => h.art);
+  S.homes = cast.homes.map((h) => ({ ...h, art: homePicture(kid, h) })).filter((h) => h.art);
   const now = new Date(); const t0 = performance.now();
   if (S.seen.n !== (visit.id ? visit.n : -1)) S.seen = { n: visit.id ? visit.n : -1, ids: new Set() };
   S.animals = [];
