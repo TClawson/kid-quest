@@ -91,7 +91,7 @@ test('a figure card: its own picture from its squad\'s sheet, its gun, its job a
     for (const job of JOBS) {
       const r = recipeById(SQUAD_JOBS[sq][job]);
       const card = figureCard(sq, job);
-      assert.equal(count(card, /class="tg-box"/g), job === 'hero' ? 5 : 2, `${r.id}: hit boxes`);
+      assert.equal(count(card, /class="tg-box"/g), job === 'hero' ? 4 : 2, `${r.id}: hit boxes`);
       assert.ok(card.includes(SK_JOBS[job].gun.replace(/·/, '·')), `${r.id}: gun`);
       const cell = picCell(r, 0);
       if (cell) {

@@ -10,16 +10,19 @@
 // A squad joins by having its six figures in tablegames.js SQUAD_JOBS (with its trait in TRAIT_FX
 // and SQUAD_TRAITS, its hero and Specialist moves in SK_SQUAD): nothing here names a squad.
 
-import { SQUAD_JOBS, GUNS, TRAIT_FX, SK_SQUAD, perksOf } from './tablegames.js';
+import { SQUAD_JOBS, GUNS, TRAIT_FX, SK_SQUAD, HERO_BOXES, HEAVY_MOVED, perksOf } from './tablegames.js';
 import { recipeById } from './craftrecipes.js';
 
 export const RANGES = ['Short', 'Mid', 'Long'];
 export const ROUNDS = 5;
 export const QUIET_TURNS = 30; // Starboard: this many turns with nothing taken ends it
 /** Missions by id, in die order (tablegames.js MISSIONS has their words). */
-export const MISSION_IDS = ['sparks', 'portal', 'rescue', 'beacons', 'breakout', 'last'];
+export const MISSION_IDS = ['sparks', 'portal', 'rescue', 'beacons', 'breakout', 'runaway'];
+/** The points that win each mission before the last round. */
+export const GOALS = { sparks: 3, portal: 3, rescue: 1, beacons: 7, breakout: 3, runaway: 3 };
 export const SPARKS = 5;
-export const ESCAPES = 3;
+/** Where the runaway portal can jump. */
+export const SPOTS = ['left', 'middle', 'right'];
 
 // ---------- dice ----------
 
@@ -52,7 +55,7 @@ export const mismatch = (a, b) => Math.abs(a.reduce((n, r) => n + weight(r), 0) 
  */
 export function newBattle(game, sides, seed) {
   return {
-    v: 1,
+    v: 2, // 2: the rules of 2026-12-23 (beamed home is back next round)
     game,
     seed: seed | 0,
     phase: game === 'skirmish' ? 'mission' : 'ready',
@@ -62,7 +65,7 @@ export function newBattle(game, sides, seed) {
     sides: sides.map((s) => ({ kid: s.kid || null, name: s.name, squad: s.squad })),
     figs: sides.flatMap((s, side) => s.figs.map((f, i) => {
       const job = jobOf(f.r);
-      return { id: `${side}${i}`, side, r: f.r, p: f.p || 0, job, hits: 0, max: job === 'hero' ? 5 : 2, rattled: 0, hid: false, done: false, out: false, used: {}, landed: 0 };
+      return { id: `${side}${i}`, side, r: f.r, p: f.p || 0, job, hits: 0, max: job === 'hero' ? HERO_BOXES : 2, rattled: 0, done: false, out: false, homes: 0, used: {}, landed: 0 };
     })),
     turn: null, // the figure up now: { f, left, moved, shot, aimed }
     shot: null, // a shot being rolled
@@ -73,7 +76,7 @@ export function newBattle(game, sides, seed) {
 export const figOf = (b, id) => b.figs.find((f) => f.id === id) || null;
 /** A side's figures still on the table. */
 export const standing = (b, side) => b.figs.filter((f) => f.side === side && !f.out && !f.away);
-/** How many of a side's figures were beamed home. */
+/** How many of a side's figures are off the board (Starboard's score). */
 export const beamed = (b, side) => b.figs.filter((f) => f.side === side && f.out).length;
 const other = (side) => 1 - side;
 
@@ -84,9 +87,8 @@ export function rollMission(b) { const n = die(b); setMission(b, MISSION_IDS[n -
 /** Choose the mission. */
 export function setMission(b, id) {
   b.mission = id;
-  delete b.beacons; delete b.breaker; delete b.breakRoll;
+  delete b.beacons; delete b.spot;
   if (id === 'beacons') b.beacons = [null, null, null];
-  if (id === 'breakout') { b.breakRoll = rollOff(b); b.breaker = b.breakRoll[0] > b.breakRoll[1] ? 0 : 1; }
 }
 /** Two dice that differ (ties are rolled again). */
 function rollOff(b) {
@@ -97,10 +99,11 @@ function rollOff(b) {
 /** The table is set: on to the first round's roll. */
 export function startSkirmish(b) { b.phase = 'roll'; }
 
-/** The round's roll for who goes first. Returns the two dice. */
+/** The round's roll for who goes first (and where the runaway portal jumps). Returns the two dice. */
 export function rollFirst(b) {
   b.first = rollOff(b);
   b.side = b.first[0] > b.first[1] ? 0 : 1;
+  if (b.mission === 'runaway') b.spot = Math.floor((die(b) - 1) / 2);
   b.phase = 'turn';
   return b.first;
 }
@@ -108,7 +111,7 @@ export function rollFirst(b) {
 /** The figures that can go now. */
 export const ready = (b, side = b.side) => standing(b, side).filter((f) => !f.done);
 
-/** A figure steps up: it gets its actions, and what it did on its last turn (cover, dome, wall) ends. */
+/** A figure steps up: it gets its actions, and what it kept up since its last turn (dome, wall) ends. */
 export function pick(b, id) {
   const f = figOf(b, id);
   if (b.phase !== 'turn' || !f || f.side !== b.side || f.done || f.out || f.away) return false;
@@ -122,7 +125,7 @@ export const busy = (b) => Boolean(b.turn && (b.turn.acts || b.turn.orders || b.
 
 /** The first thing a figure does ends what it kept up since its last turn. */
 function begin(b, f) {
-  if (!b.turn.acts) { f.hid = false; f.up = null; }
+  if (!b.turn.acts) f.up = null;
   b.turn.acts += 1;
   b.turn.left -= 1;
 }
@@ -148,20 +151,18 @@ export function jobAction(f) {
   return { name: own[0], words: own[1], kind: f.job === 'spec' ? 'raise' : f.job === 'hero' ? (/rolls 1 die/.test(own[1]) ? 'quake' : 'burst') : 'note', once: f.job === 'hero', enemies: /every enemy/.test(own[1]) };
 }
 
-/** Why the figure up now can't do something ('' when it can). act: move, shoot, aim, hide, job, beacon. */
+/** Why the figure up now can't do something ('' when it can). act: move, shoot, aim, job, beacon. */
 export function whyNot(b, act) {
   const t = b.turn;
   const f = t && figOf(b, t.f);
   if (!f) return 'Pick a figure';
   if (t.left < 1) return 'No actions left';
-  if (act === 'move') return f.job === 'heavy' && t.shot ? 'Planted: it shot' : '';
+  if (act === 'move') return '';
   if (act === 'shoot') {
     if (t.shot) return 'One shot a turn';
-    if (f.job === 'heavy' && t.moved) return 'Planted: it moved';
     return standing(b, other(f.side)).length ? '' : 'Nobody to shoot';
   }
-  if (act === 'aim') return t.shot ? 'It shot already' : t.aimed ? 'Aimed already' : t.left < 2 ? 'No action left to shoot' : f.job === 'heavy' && t.moved ? 'Planted: it moved' : '';
-  if (act === 'hide') return f.hid && t.acts ? 'In cover already' : '';
+  if (act === 'aim') return t.shot ? 'It shot already' : t.aimed ? 'Aimed already' : t.left < 2 ? 'No action left to shoot' : '';
   if (act === 'job') {
     const j = jobAction(f);
     if (!j) return 'No job action';
@@ -171,14 +172,13 @@ export function whyNot(b, act) {
   return act === 'beacon' && b.beacons ? '' : 'Not now';
 }
 
-/** The simple actions: move, aim, hide (take cover). */
+/** The simple actions: move, aim. */
 export function act(b, what) {
   if (whyNot(b, what)) return false;
   const f = figOf(b, b.turn.f);
   begin(b, f);
   if (what === 'move') b.turn.moved = true;
   else if (what === 'aim') b.turn.aimed = true;
-  else if (what === 'hide') f.hid = true;
   return true;
 }
 
@@ -200,7 +200,7 @@ export function doJob(b, ids = []) {
     if (x === f || (j.enemies && x.side === f.side)) continue;
     x.rattled += 1;
     if (j.kind !== 'quake') continue;
-    const need = hitNeed(f, 0, false);
+    const need = hitNeed(f, 0);
     const d = die(b);
     const save = d >= need ? die(b) : null;
     const stuck = save !== null && save < saveNeed(f, x, 0, false, false) ? 1 : 0;
@@ -215,33 +215,32 @@ export function turnBeacon(b, i) {
   if (whyNot(b, 'beacon') || !(i in b.beacons)) return false;
   begin(b, figOf(b, b.turn.f));
   b.beacons[i] = b.side;
-  b.score = [0, 1].map((s) => b.beacons.filter((x) => x === s).length);
   return true;
 }
 
 // ---------- shooting ----------
 
 /** The number a die needs to hit (x: the target, whose squad may be hard to hit). */
-export function hitNeed(f, range, moved, x = null) {
+export function hitNeed(f, range, x = null) {
   const squad = recipeById(f.r)?.squad;
   let n = 3 + range;
   if (range === 2 && (f.job === 'sharp' || perkSet(f.r).includes('seaglass'))) n = 4;
   n -= TRAIT_FX[squad]?.hit || 0;
-  if (moved && f.job !== 'line') n += 1;
   if (x) n += TRAIT_FX[recipeById(x.r)?.squad]?.dodge || 0;
   return Math.max(2, Math.min(6, n));
 }
-/** The number the target's die needs to save. */
+/** The number the target's die needs to save. A hero is too big for cover, and a save trait is for troopers. */
 export function saveNeed(f, x, range, cover, aimed) {
-  const fx = TRAIT_FX[recipeById(x.r)?.squad] || {};
-  const inCover = (cover || (range === 2 && perkSet(x.r).includes('vine'))) && !(f.job === 'sharp' && aimed);
-  const n = 5 - (inCover ? 1 : 0) - (x.hid ? 1 : 0) - (fx.save || 0);
+  const hero = x.job === 'hero';
+  const fx = (!hero && TRAIT_FX[recipeById(x.r)?.squad]) || {};
+  const inCover = !hero && (cover || (range === 2 && perkSet(x.r).includes('vine'))) && !(f.job === 'sharp' && aimed);
+  const n = 5 - (inCover ? 1 : 0) - (fx.save || 0);
   return Math.max(fx.saveBest || 2, n);
 }
 /** How far a figure's gun reaches: 0 Short, 1 Mid, 2 Long. */
 export const reachOf = (f) => GUNS[f.job].reach;
-/** How many dice the figure up now shoots with. */
-export const gunDice = (b) => { const f = figOf(b, b.turn.f); return GUNS[f.job].dice + (b.turn.aimed ? 1 : 0); };
+/** How many dice the figure up now shoots with (a Heavy that moved: fewer). */
+export const gunDice = (b) => { const f = figOf(b, b.turn.f); return GUNS[f.job].dice - (f.job === 'heavy' && b.turn.moved ? HEAVY_MOVED : 0) + (b.turn.aimed ? 1 : 0); };
 
 /**
  * Fire at a target the stick reaches: rolls the hit dice. The shot then waits in b.shot, stage 'hit',
@@ -256,7 +255,7 @@ export function fire(b, targetId, range, cover) {
   b.turn.shot = true;
   b.shot = {
     f: f.id, t: x.id, range, cover: Boolean(cover), stage: 'hit',
-    need: hitNeed(f, range, b.turn.moved, x), dice: dice(b, n),
+    need: hitNeed(f, range, x), dice: dice(b, n),
     saveNeed: saveNeed(f, x, range, cover, b.turn.aimed), saves: [],
   };
   return b.shot;
@@ -310,6 +309,7 @@ function land(b, f, x, n) {
 }
 function goHome(b, x) {
   x.out = true;
+  x.homes += 1;
   if (x.sparks) x.dropped = x.sparks;
   x.sparks = 0;
   if (b.buddy === x.id) { b.buddy = null; x.dropped = 'buddy'; }
@@ -339,22 +339,23 @@ export function splash(b, ids) {
 }
 function endShot(b) { b.shot = null; settle(b); }
 
-// ---------- the mission's own moves (they cost no action: the figure only touches something) ----------
+// ---------- the mission's own moves (picking something up is an action; bringing it home is not) ----------
 
 /** What the figure up now can do for the mission: [{ id, name }]. */
 export function missionMoves(b) {
   const f = b.turn && figOf(b, b.turn.f);
   if (!f || b.shot) return [];
   const out = [];
+  const can = b.turn.left > 0;
   if (b.mission === 'sparks') {
-    if (sparksLeft(b)) out.push({ id: 'grab', name: 'Picked up a Spark' });
+    if (can && sparksLeft(b)) out.push({ id: 'grab', name: 'Pick up a Spark' });
     if (f.sparks) out.push({ id: 'home', name: f.sparks > 1 ? `Brought ${f.sparks} Sparks home` : 'Brought the Spark home' });
   }
   if (b.mission === 'rescue') {
-    if (!b.buddy) out.push({ id: 'buddy', name: 'Took the robot buddy along' });
+    if (can && !b.buddy) out.push({ id: 'buddy', name: 'Take the robot buddy along' });
     if (b.buddy === f.id) out.push({ id: 'saved', name: 'Walked the buddy off our edge' });
   }
-  if (b.mission === 'breakout' && b.breaker === f.side) out.push({ id: 'escape', name: 'Got off the far edge' });
+  if (b.mission === 'breakout') out.push({ id: 'escape', name: 'Got off the far edge' });
   return out;
 }
 /** The Sparks still lying on the table. */
@@ -363,15 +364,17 @@ export const sparksLeft = (b) => SPARKS - b.score[0] - b.score[1] - b.figs.reduc
 export function doMission(b, id) {
   if (!missionMoves(b).some((m) => m.id === id)) return false;
   const f = figOf(b, b.turn.f);
-  b.turn.free = true;
+  if (id === 'grab' || id === 'buddy') begin(b, f); else b.turn.free = true;
   if (id === 'grab') f.sparks = (f.sparks || 0) + 1;
-  else if (id === 'home') { b.score[f.side] += f.sparks; f.sparks = 0; if (b.score[0] + b.score[1] >= SPARKS) finish(b); }
+  else if (id === 'home') { b.score[f.side] += f.sparks; f.sparks = 0; if (b.score[f.side] >= GOALS.sparks) finish(b, f.side); }
   else if (id === 'buddy') b.buddy = f.id;
-  else if (id === 'saved') finish(b, f.side);
+  else if (id === 'saved') { b.score[f.side] = 1; finish(b, f.side); }
   else if (id === 'escape') {
     f.away = true; f.done = true;
-    b.score[f.side] += 1;
-    if (b.score[f.side] >= ESCAPES) finish(b, f.side); else { b.turn = null; settle(b); if (b.phase === 'turn') next(b); }
+    f.rattled = 0;
+    b.score[f.side] += 1; // the round is finished before anybody wins
+    b.turn = null;
+    next(b);
   }
   return true;
 }
@@ -382,8 +385,10 @@ export function doMission(b, id) {
 export function endTurn(b) {
   if (b.phase !== 'turn' || !b.turn || b.shot) return false;
   const f = figOf(b, b.turn.f);
-  if (!b.turn.acts) { f.hid = false; f.up = null; }
+  if (!b.turn.acts) f.up = null;
   f.done = true;
+  f.rattled = 0; // it shakes them off
+
   b.turn = null;
   next(b);
   return true;
@@ -391,10 +396,10 @@ export function endTurn(b) {
 function next(b) {
   const o = other(b.side);
   if (ready(b, o).length) b.side = o;
-  else if (!ready(b, b.side).length) b.phase = b.mission === 'portal' && b.round >= 2 ? 'portal' : 'rest';
+  else if (!ready(b, b.side).length) b.phase = b.mission === 'portal' || b.mission === 'runaway' ? 'portal' : 'rest';
   if (b.phase === 'rest') endRound(b);
 }
-/** Hold the portal: which side has more figures within Short of it (0, 1 or null for neither). */
+/** The portal missions: which side has more figures within Short of it, a hero counting as two (0, 1 or null for neither). */
 export function portalHeld(b, side) {
   if (b.phase !== 'portal') return false;
   if (side === 0 || side === 1) b.score[side] += 1;
@@ -402,39 +407,33 @@ export function portalHeld(b, side) {
   return true;
 }
 function endRound(b) {
-  if (b.round >= ROUNDS && decide(b) !== 'tie') { finish(b); return; }
+  if (b.beacons) for (const s of b.beacons) if (s !== null) b.score[s] += 1;
+  const w = decide(b);
+  if (w !== 'tie' && (b.round >= ROUNDS || b.score[w] >= GOALS[b.mission])) { finish(b, w); return; }
   b.round += 1;
   b.orders = [false, false];
-  for (const f of b.figs) f.done = false;
+  b.back = []; // who comes back now, on its own edge and as good as new
+  for (const f of b.figs) {
+    f.done = false;
+    if (!f.out && !f.away) continue;
+    b.back.push(f.id);
+    if (f.out) { f.hits = 0; f.rattled = 0; f.up = null; }
+    f.out = false; f.away = false;
+  }
   b.phase = 'roll';
 }
 
 /** Whoever leads the mission now: 0, 1 or 'tie'. */
-export function decide(b) {
-  if (b.mission === 'breakout') return b.score[b.breaker] >= ESCAPES ? b.breaker : other(b.breaker);
-  const s = b.mission === 'last' || b.mission === 'rescue' ? [beamed(b, 1), beamed(b, 0)] : b.score;
-  return s[0] === s[1] ? 'tie' : s[0] > s[1] ? 0 : 1;
-}
+export const decide = (b) => (b.score[0] === b.score[1] ? 'tie' : b.score[0] > b.score[1] ? 0 : 1);
 function finish(b, winner = null) {
   b.winner = winner ?? decide(b);
   b.phase = 'over';
   b.turn = null;
   b.shot = null;
 }
-/**
- * After figures leave the table: if a side has nobody left the battle is over, and the side still
- * standing gets what is left of the mission (the Sparks on the table, the rounds of the portal).
- */
+/** After figures leave the table. A side with nobody left waits: its figures are back next round. */
 function settle(b) {
-  if (b.phase !== 'turn' || b.shot) return;
-  if (b.turn && figOf(b, b.turn.f).out) b.turn = null;
-  const left = [standing(b, 0).length, standing(b, 1).length];
-  if (left[0] && left[1]) return;
-  if (!left[0] && !left[1]) { finish(b); return; }
-  const w = left[0] ? 0 : 1;
-  if (b.mission === 'sparks') { b.score[w] = SPARKS - b.score[1 - w]; finish(b); return; }
-  if (b.mission === 'portal') { b.score[w] += ROUNDS - Math.max(b.round, 2) + 1; finish(b, b.score[0] === b.score[1] ? w : null); return; }
-  finish(b, w);
+  if (b.phase === 'turn' && !b.shot && b.turn && figOf(b, b.turn.f).out) b.turn = null;
 }
 
 // ---------- Starboard: a clock and a referee for the chess board ----------
@@ -497,7 +496,7 @@ export function keepRecords(b, kids) {
     if (!kid) continue;
     const was = recordOf(kid, f.r).title;
     kid.craft ||= {};
-    for (const [key, n] of [['fgames', 1], ['fwins', b.winner === f.side ? 1 : 0], ['fhits', f.landed], ['fhome', f.out ? 1 : 0]]) {
+    for (const [key, n] of [['fgames', 1], ['fwins', b.winner === f.side ? 1 : 0], ['fhits', f.landed], ['fhome', f.homes || (f.out ? 1 : 0)]]) {
       if (!n) continue;
       kid.craft[key] ||= {};
       kid.craft[key][f.r] = (Number(kid.craft[key][f.r]) || 0) + n;
