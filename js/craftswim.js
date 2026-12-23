@@ -13,7 +13,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /**
  * How each kind of swimmer moves its body, by the page's `swim`. beat: ticks a round of the stroke
  * takes when it swims along; speed: how far it then goes in a tick (pixels of a 128 puppet); climb: how
- * steeply it may go up or down; nose: how much of that its nose follows; run(p, a, e, b): the pose at a
+ * steeply it may go up or down; nose: how much of that its nose follows; round: it has no front, so it never turns; run(p, a, e, b): the pose at a
  * (0 to 1) through the stroke, done with force e (0 hanging still, 1 swimming along).
  */
 export const STROKES = {
@@ -65,7 +65,7 @@ export const STROKES = {
   },
   // a jellyfish: the bell squeezes and lifts it, then it sinks a little while everything under it trails
   pulse: {
-    beat: 22, speed: 0.7, climb: 3, nose: 0.12, push: () => 1, bob: 5,
+    beat: 22, speed: 0.7, climb: 3, nose: 0.12, push: () => 1, bob: 5, round: true,
     run(p, a, e, b) {
       const shut = a < 0.3 ? sm(a / 0.3) : 1 - sm((a - 0.3) / 0.7); const k = 0.55 + 0.45 * e; p.body.sx = 1 - 0.18 * shut * k; p.body.sy = 1 + 0.12 * shut * k; p.root.dy -= 9 * shut * k;
       Object.keys(b.g.leg).forEach((role, i) => { const l = leg(p, role); l.rot += 6 * Math.sin(b.n / 9 - i * 0.8); l.sy = 1 + 0.16 * (a < 0.3 ? -shut : shut) * k; });
@@ -148,7 +148,7 @@ export const SWIMS = {
     w: 0, N: 24, go: 0.2, key: 6, still: true,
     run(b, p, n, N) {
       p.root.mid = true; if (upright(b.g)) { const c = Math.cos(TAU * sm(n / (N - 1))); p.root.sx *= Math.max(0.25, Math.abs(c)); p.turn = c < 0; } else p.root.rot -= 360 * sm(n / (N - 5));
-      p.eyes = n < 18 ? 'shut' : 'open'; const t = b.g.top; for (const o of [0, 0.4]) { const u = n / 24 + o; if (u < 1) p.fx.push({ kind: 'heart', x: t[0] + 4 + 16 * o + 3 * Math.sin(u * 8), y: t[1] - 4 - 26 * u }); }
+      p.eyes = n < 18 ? 'shut' : 'open'; const t = b.g.top; for (const o of [0, 0.4]) { const u = n / 24 + o; if (u < 1) p.fx.push({ kind: 'heart', x: t[0] + 4 + 16 * o + 3 * Math.sin(u * 8), y: t[1] - 2 - 20 * u }); }
     },
   },
   startle: {
@@ -162,7 +162,8 @@ export const swimsFor = (geom = null) => Object.keys(SWIMS).filter((a) => SWIMS[
 
 /**
  * A swimmer's mind. update(dt, inputs) as LiveBrain's, with y as well: where it is up (less) or down from where it
- * began, in frame pixels. inputs also has depth: [up, down], how far from there it may go (as room is along).
+ * began, in frame pixels. inputs also has depth: [up, down], how far from there it may go (as room is along), and
+ * haste (1): how much faster than its own pace it swims.
  * steer(x, y) sends it to a place (in those pixels) at once.
  */
 export class SwimBrain {
@@ -209,14 +210,14 @@ export class SwimBrain {
     const [[x0, x1], [y0, y1]] = this.bounds(inputs);
     if (!this.to || Math.hypot(this.to[0] - this.x, this.to[1] - this.y) < 6 || this.to[0] < x0 - 1 || this.to[0] > x1 + 1) this.to = [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0)];
     let { act } = this; const dx = this.to[0] - this.x; const dy = this.to[1] - this.y; const room = x1 > x0 || y1 > y0;
-    if (act.def.go && room && Math.abs(dx) > 10 * k && Math.sign(dx) !== this.facing && act.name !== 'turn' && act.name !== 'roll' && act.name !== 'happy') { const keep = act; this.begin('turn'); this.next = keep; act = this.act; }
+    if (act.def.go && room && !S.round && Math.abs(dx) > 10 * k && Math.sign(dx) !== this.facing && act.name !== 'turn' && act.name !== 'roll' && act.name !== 'happy') { const keep = act; this.begin('turn'); this.next = keep; act = this.act; }
 
     // how hard it swims, and the stroke
     const want = room ? act.def.go : Math.min(act.def.go, 0.6); this.e += (Math.min(1, want) - this.e) * 0.18; const e = this.e;
     this.a = (this.a + (0.45 + 0.55 * e + (want > 1 ? 0.8 : 0)) / S.beat) % 1; S.run(p, this.a, e, this);
     p.root.mid = true;
-    const pace = S.speed * k * want * S.push(this.a); const far = Math.hypot(dx, dy) || 1; const slow = clamp(far / (20 * k), 0.25, 1);
-    const tx = room && want ? Math.sign(dx) * Math.min(Math.abs(dx), pace * slow) * (Math.sign(dx) === this.facing || Math.abs(dx) < 10 * k ? 1 : 0.1) : 0;
+    const pace = S.speed * k * want * S.push(this.a) * (inputs.haste || 1); const far = Math.hypot(dx, dy) || 1; const slow = clamp(far / (20 * k), 0.25, 1);
+    const tx = room && want ? Math.sign(dx) * Math.min(Math.abs(dx), pace * slow) * (S.round || Math.sign(dx) === this.facing || Math.abs(dx) < 10 * k ? 1 : 0.1) : 0;
     const ty = room && want ? clamp(dy * 0.08, -pace * S.climb * slow, pace * S.climb * slow) : 0;
     this.vx += (tx - this.vx) * 0.22; this.vy += (ty - this.vy) * 0.16; this.x = clamp(this.x + this.vx, Math.min(x0, this.x), Math.max(x1, this.x)); this.y = clamp(this.y + this.vy, Math.min(y0, this.y), Math.max(y1, this.y));
     const nose = Math.abs(this.vx) + Math.abs(this.vy) > 0.05 ? (Math.atan2(this.vy, Math.max(0.6 * k, Math.abs(this.vx))) * 180) / Math.PI : 0;
