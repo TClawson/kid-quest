@@ -90,7 +90,7 @@ try {
     assert.notEqual(chest.kind, 'piece', 'a map piece never replaces the prize');
     assert.equal(await page.locator('#modal .prize-piece').count(), chest.piece ? 1 : 0, 'the map piece shows when the chest has one');
     // the Craft House workbench: a silver chest adds a map material (the meadow has none of its own)
-    assert.ok(['ember', 'starmetal'].includes(chest.mat), `a map material: ${chest.mat}`);
+    assert.ok(['ember', 'seaglass', 'starmetal'].includes(chest.mat), `a map material: ${chest.mat}`);
     assert.equal(saved.kids[0].craft?.got?.[chest.mat], 1, 'in the jar');
     assert.match(await page.locator('#modal .prize-mat').innerText(), /for your jar at the Craft House!/);
     await page.click('#modal [data-action="modal-close"]');

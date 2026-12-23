@@ -7,7 +7,7 @@
 // icons/paint/<recipe>/<stage>.webp, made from the figure's painted Blender model and a few passes
 // of it (white clay for the light, crease shading, edges, one code per paint), so the kids see where
 // each step is going: bare, primer, the base colours a group at a time, wash, dry brush, grime (or
-// rock and ash), the visor and the glow (or the lava), and the finished figure from another side.
+// rock and ash, or green copper), the visor and the glow (or the lava, or the sea glass), and the finished figure from another side.
 // The "What you need" card shows the bare print beside the finished one, with the paints to get.
 // The methods are common miniature painting ones (the workshop plan's "Figure painting guide"),
 // written from general knowledge: try them on a test print first.
@@ -141,11 +141,75 @@ export const PAINT = {
       { title: 'The base', words: 'Paint the base rock dark grey. Leave the lava black for now.' },
     ],
   },
+  'tide-harpooner': {
+    shot: 'Fire', edge: 'bone',
+    paints: [['copper', '#b5683a'], ['dark blue', '#2c3d6b'], ['ochre', '#b98426'], ['yellow', '#f2c511'], ['brass', '#c9a24a'], ['skin tone', '#c08a6a'], ['bone', '#d8cfb8'], ['brown', '#7b5233'], ['black', '#222222'], ['dark grey', '#4b4b4d'], ['grey-brown', '#7a6e66'], ['blue', '#4a9fc0'], ['white', '#f4f2ec'], ['blue-green', '#5fe0d0'], ['green', '#2f6b5a']],
+    groups: [
+      { title: 'Big parts', words: 'Helmet and gun copper, trousers dark blue, jacket ochre. Thin coats, like milk.' },
+      { title: 'Small parts', words: 'Cuffs yellow, wheel and rings brass, skin any tone you like. Small brush.' },
+      { title: 'More small parts', words: 'Ropes bone, straps brown, boots black, iron bits dark grey. Harpoon white.' },
+      { title: 'The base', words: 'Planks grey-brown, posts dark grey. Water blue, unless it is see-through.' },
+    ],
+  },
+  'tide-captain': {
+    shot: 'Hold the pier', edge: 'bone',
+    paints: [['ochre', '#b98426'], ['dark blue', '#2c3d6b'], ['black', '#222222'], ['copper', '#b5683a'], ['yellow', '#f2c511'], ['brass', '#c9a24a'], ['skin tone', '#c08a6a'], ['grey', '#9a95a3'], ['light grey', '#c4c4c0'], ['brown', '#7b5233'], ['bone', '#d8cfb8'], ['dark grey', '#4b4b4d'], ['grey-brown', '#7a6e66'], ['blue', '#4a9fc0'], ['white', '#f4f2ec'], ['blue-green', '#5fe0d0'], ['green', '#2f6b5a']],
+    groups: [
+      { title: 'Big parts', words: 'Coat ochre, trousers and sweater dark blue, boots black. Thin coats, like milk.' },
+      { title: 'Small parts', words: 'Lantern and sword guard copper, hat brim yellow, buckle and rims brass.' },
+      { title: 'Face, beard and hands', words: 'Skin any tone you like, beard grey, moustache light grey. Glass white.' },
+      { title: 'More small parts', words: 'Belt and grip brown, ropes bone, iron bits dark grey. Tiny brush.' },
+      { title: 'The base', words: 'Planks grey-brown, posts dark grey. Water blue, unless it is see-through.' },
+    ],
+  },
+  'tide-diver': {
+    shot: 'Anchor blast', edge: 'bone',
+    paints: [['copper', '#b5683a'], ['light brown', '#a8967a'], ['brass', '#c9a24a'], ['dark grey', '#4b4b4d'], ['brown', '#7b5233'], ['bone', '#d8cfb8'], ['skin tone', '#c08a6a'], ['grey-brown', '#7a6e66'], ['white', '#f4f2ec'], ['blue', '#4a9fc0'], ['blue-green', '#5fe0d0'], ['green', '#2f6b5a']],
+    groups: [
+      { title: 'Big parts', words: 'Diving armour and claw copper, trousers light brown. Thin coats, like milk.' },
+      { title: 'Small parts', words: 'Rings, rivets and buckles brass, chain and anchor dark grey. Small brush.' },
+      { title: 'More small parts', words: 'Straps and boots brown, ropes bone, skin any tone you like. Windows white.' },
+      { title: 'The base and the splash', words: 'Planks grey-brown, barnacles white. Water blue, unless it is see-through.' },
+    ],
+  },
+  'tide-lookout': {
+    shot: 'Kneel', edge: 'bone',
+    paints: [['ochre', '#b98426'], ['dark blue', '#2c3d6b'], ['brown', '#7b5233'], ['brass', '#c9a24a'], ['bone', '#d8cfb8'], ['skin tone', '#c08a6a'], ['cream', '#e6d9b0'], ['dark brown', '#47301f'], ['dark grey', '#4b4b4d'], ['grey-brown', '#7a6e66'], ['blue', '#4a9fc0'], ['white', '#f4f2ec'], ['blue-green', '#5fe0d0'], ['green', '#2f6b5a']],
+    groups: [
+      { title: 'Big parts', words: 'Hood and cape ochre, sweater dark blue, trousers brown. Thin coats, like milk.' },
+      { title: 'Small parts', words: 'Scope and rings brass, rifle barrel bone, skin any tone you like.' },
+      { title: 'More small parts', words: 'Ropes and leg wraps cream, straps and boots dark brown, iron dark grey.' },
+      { title: 'The base', words: 'Planks grey-brown, posts dark grey. Water blue, unless it is see-through.' },
+    ],
+  },
+  'tide-wavewright': {
+    shot: 'Raise the wave', edge: 'bone',
+    paints: [['copper', '#b5683a'], ['dark blue', '#2c3d6b'], ['ochre', '#b98426'], ['brass', '#c9a24a'], ['brown', '#7b5233'], ['red', '#c23a2e'], ['bone', '#d8cfb8'], ['black', '#222222'], ['skin tone', '#c08a6a'], ['grey-brown', '#7a6e66'], ['blue', '#4a9fc0'], ['white', '#f4f2ec'], ['blue-green', '#5fe0d0'], ['green', '#2f6b5a']],
+    groups: [
+      { title: 'Big parts', words: 'Shell helmet and pipes copper, sweater dark blue, apron ochre. Thin coats.' },
+      { title: 'Small parts', words: 'Gauntlet and rings brass, straps brown, valve wheel red. Small brush.' },
+      { title: 'More small parts', words: 'Teeth and ropes bone, boots black, skin any tone. Lamp and tank white.' },
+      { title: 'The base and the wave', words: 'Planks grey-brown. Wave blue with white foam, unless it is see-through.' },
+    ],
+  },
+  'tide-hero': {
+    shot: 'Ride the kraken', edge: 'bone',
+    paints: [['dark purple', '#5a2b46'], ['pink', '#d9a08f'], ['brass', '#c9a24a'], ['copper', '#b5683a'], ['ochre', '#b98426'], ['yellow', '#f2c511'], ['dark blue', '#2c3d6b'], ['grey', '#9a95a3'], ['skin tone', '#c08a6a'], ['bone', '#d8cfb8'], ['brown', '#7b5233'], ['dark grey', '#4b4b4d'], ['grey-brown', '#7a6e66'], ['blue', '#4a9fc0'], ['white', '#f4f2ec'], ['blue-green', '#5fe0d0'], ['green', '#2f6b5a']],
+    groups: [
+      { title: 'The kraken', words: 'Kraken dark purple, suckers and the undersides pink. Thin coats, like milk.' },
+      { title: 'The lighthouse lamp', words: 'Lamp cage and roof brass and copper. Lamp glass and glowing eyes white.' },
+      { title: 'The Keeper', words: 'Coat ochre, collar yellow, trousers dark blue, braid grey, skin any tone.' },
+      { title: 'Ropes and wreckage', words: 'Ropes, beak bone, wood brown, chains, boots dark grey, sea horse blue-green.' },
+      { title: 'The base', words: 'Planks grey-brown, the sea blue, foam and barnacles white. Leave see-through parts.' },
+    ],
+  },
 };
 
-// the steps that are the same for a whole squad
+// the steps that are the same for a whole squad, its guides' last words in the shelf's blurb, and its badge
 const SQUAD = {
   rangers: {
+    end: 'ranger with a glass visor',
+    badge: { cloth: '#2b4a7a', pic: ['...RW', '..RR.', '.SS..', 'SS...', 'S....'], pal: { R: '#e8484f', W: '#ffffff', S: '#c9a66b' } },
     prime: 'A grown-up sprays light grey primer outside, or brush on white gesso.',
     after: (p) => [
       { key: 'grime', title: 'Scuffs and grime', words: 'Sponge dark brown on the corners. Streak grime down. Dust the boots tan.' },
@@ -155,11 +219,24 @@ const SQUAD = {
     ],
   },
   ember: {
+    end: 'clan fighter with glowing lava',
+    badge: { cloth: '#3a2620', pic: ['...OY', '..OO.', '.WW..', 'WW...', 'W....'], pal: { O: '#ff8c32', Y: '#ffd43b', W: '#c9a66b' } },
     prime: 'A grown-up sprays black primer outside, or brush on black gesso.',
     after: () => [
       { key: 'grime', title: 'Rock, soot and ash', words: 'Sponge grey on the rock. Smudge soot near the lava. Dust the base.' },
       { key: 'detail', title: 'Make the lava glow', words: 'Cracks yellow, orange along their edges, then a thin red glaze beside them.' },
       { key: 'done', title: 'Varnish, and done!', words: 'A grown-up sprays matte varnish. A dot of gloss makes the lava shine.' },
+    ],
+  },
+  tide: {
+    end: 'sailor of the Tide Watch with glowing sea glass',
+    badge: { cloth: '#0f4c52', pic: ['...GP', '..GG.', '.WW..', 'WW...', 'W....'], pal: { G: '#38d9a9', P: '#e6fcf5', W: '#c9a66b' } },
+    clean: 'Snap off supports, sand bumps, wash, dry. Keep the see-through parts off until last.',
+    prime: 'A grown-up sprays light grey primer outside, or brush on white gesso.',
+    after: () => [
+      { key: 'grime', title: 'Green copper and salt', words: 'Watery green in the copper\'s creases. Dab a little white salt on the boots.' },
+      { key: 'detail', title: 'Make the sea glass glow', words: 'Glass blue-green, nearly white in the middle. Thin blue-green glaze on parts nearby.' },
+      { key: 'done', title: 'Varnish, and done!', words: 'A grown-up sprays matte varnish. Then gloss on the water and the glass.' },
     ],
   },
 };
@@ -196,7 +273,7 @@ export function paintGuide(recipeId) {
   const name = r.name;
   const steps = [
     { key: 'need', title: 'What you need', words: 'Primer, these paints, a small brush, an old brush, a sponge and varnish.' },
-    { key: 'bare', title: 'Clean up the print', words: 'Snap off the supports, sand any bumps, then wash it and let it dry.' },
+    { key: 'bare', title: 'Clean up the print', words: q.clean || 'Snap off the supports, sand any bumps, then wash it and let it dry.' },
     { key: 'primer', title: 'Prime it', words: q.prime },
     ...p.groups.map((g, i) => ({ key: `base${i + 1}`, title: g.title, words: g.words })),
     { key: 'wash', title: 'Dark wash', words: 'Brush watery dark brown all over. It runs into the creases. Dab puddles.' },
@@ -220,19 +297,16 @@ export function paintGuideEntries() {
   return Object.keys(PAINT).filter((id) => recipeById(id)).map((id) => {
     const r = recipeById(id);
     const p = PAINT[id];
-    const ember = r.squad === 'ember';
     return {
       id: `paint-${id}`, title: `Paint your ${r.name}`, icon: '🎨', paint: id,
-      blurb: `From the bare print to a finished ${ember ? 'clan fighter with glowing lava' : 'ranger with a glass visor'}, one step at a time.`,
+      blurb: `From the bare print to a finished ${SQUAD[r.squad].end}, one step at a time.`,
       need: `primer, craft paints (${paintList(p)}), a small brush, an old brush, a scrap of sponge and matte varnish`,
       make: () => paintGuide(id),
       did: 'I painted it!',
       cheer: ['Great paint job!', 'Another great paint job!'],
       show: (kid) => madeIt(kid, id),
       // a paint brush on the squad's felt
-      badge: ember
-        ? { cloth: '#3a2620', pic: ['...OY', '..OO.', '.WW..', 'WW...', 'W....'], pal: { O: '#ff8c32', Y: '#ffd43b', W: '#c9a66b' } }
-        : { cloth: '#2b4a7a', pic: ['...RW', '..RR.', '.SS..', 'SS...', 'S....'], pal: { R: '#e8484f', W: '#ffffff', S: '#c9a66b' } },
+      badge: SQUAD[r.squad].badge,
     };
   });
 }

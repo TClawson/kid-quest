@@ -1,6 +1,6 @@
 // The battle screen's stage (battle.js): a pixel-art picture 256 x 112, two worlds torn open by the
 // portal between them. Each side's half is its squad's home (the moon for the Star Rangers, the
-// volcano for the Ember Clan), the figure up now stands on the left or right of the rift, and its
+// volcano for the Ember Clan, a pier in the fog for the Tide Watch), the figure up now stands on the left or right of the rift, and its
 // target on the other. What the dice said happens here: rays or lava through the portal, a shield's
 // flash for a save, a burst for a hit that sticks, a beam of light for a figure that goes home.
 //
@@ -98,6 +98,69 @@ const WORLDS = {
       for (let i = 0; i < 5; i += 1) { const x = Math.round(212 + Math.sin(i * 2 + t * 0.7) * 3 + i); const y = Math.round(19 - puff * 6 - i * 3); if (x >= x0 && x < x1 && y >= 0) { put(x, y, '#7a4450'); put(x + 1, y, '#7a4450'); put(x, y + 1, '#5d3342'); } }
     },
   },
+  // the pier at night: fog on a dark sea, a lighthouse on its rock (left) whose beam sweeps, the mast
+  // of a wreck with a lamp on it (right), wet planks with the water glowing between them
+  tide: {
+    rim: '#d5fff4',
+    paint(x, y) {
+      if (y >= FLOOR) {
+        const row = Math.floor((y - FLOOR) / 6); const gap = (y - FLOOR) % 6;
+        const cut = (x + row * 37) % 58;
+        if (gap === 5 || cut === 0) return h2(x >> 1, row, 6) > 0.72 ? '#2bb3a3' : '#0d2b38';
+        if ((cut === 3 || cut === 55) && gap === 2) return '#c9b79a';
+        const grain = vnoise(x, y * 5 + row * 40, 11, 15);
+        return step(['#94836d', '#7a6a59', '#5f5249', '#483f3c'], (y - FLOOR) / 34 + grain * 0.55 - (gap === 0 ? 0.25 : 0), x, y);
+      }
+      // the lighthouse: white and red bands, a lit lamp room, a red cap
+      const lx = x - 22; const wide = 4 + (y - 30) * 0.09;
+      if (y >= 30 && y < 72 && Math.abs(lx) <= wide) {
+        const shade = (lx + wide) / (wide * 2);
+        return Math.floor((y - 30) / 9) % 2 ? step(['#e0605a', '#b83d44', '#7d2838'], shade, x, y) : step(['#f7f3e4', '#cfd3d2', '#8fa0ad'], shade, x, y);
+      }
+      if (y >= 28 && y < 30 && Math.abs(lx) <= 7) return '#26364a';
+      if (y >= 20 && y < 28 && Math.abs(lx) <= 4) return lx % 4 === 0 ? '#26364a' : '#fff3bf';
+      if (y >= 14 && y < 20 && Math.abs(lx) <= (y - 13) * 0.9) return '#b83d44';
+      if (Math.hypot(lx / 22, (y - 78) / 9) < 1 + vnoise(x, y, 5, 3) * 0.2) return step(['#4d5b6b', '#36434f', '#26303c'], (y - 68) / 18, x, y);
+      // the wreck: a broken bow, a leaning mast with a torn sail, a crow's nest and its lamp
+      const mast = 232 - (y - 18) * 0.12;
+      if (y >= 18 && y < 74 && Math.abs(x - mast) < 1.6) return x < mast ? '#6f5a49' : '#46382f';
+      if (y >= 27 && y < 33 && Math.abs(x - mast) < 6 - (y - 27) * 0.5) return y === 27 ? '#a08a70' : '#6f5a49';
+      if (y >= 18 && y < 23 && x > mast && x < mast + 9 - Math.abs(y - 20) * 2) return '#b83d44';
+      const spar = 64 - (252 - x) * 0.12;
+      if (x > mast && x < 252 && Math.abs(y - spar) < 1) return '#5a483b';
+      if (x > mast + 2 && y > 34 + (x - mast) * 1.2 && y < spar - 2 - [0, 4, 1, 6, 2, 3][x % 6]) return step(['#cfc8ae', '#a3a496', '#74808a'], (x - mast) / 20 + (y % 7 === 0 ? 0.3 : 0), x, y);
+      if (y >= 38 && y < 40 && x > 221 && x < mast) return '#46382f';
+      if (y >= 40 && y < 46 && x >= 220 && x < 224) return y === 40 ? '#26364a' : '#fff3bf';
+      const hull = 82 - (x - 204) * 0.32;
+      if (x > 204 && y > Math.max(60, hull) - ((x * 7) % 5) * 0.5 && y < 84) return y > 72 && (y + x) % 9 === 0 ? '#1d2a33' : step(['#6f5a49', '#574539', '#3b302c'], (y - 60) / 26, x, y);
+      // the sea, with a path of light, then the sky
+      if (y > 70) {
+        const w = vnoise(x, y * 4, 13, 52);
+        if (w > 0.73) return y > 80 ? '#5fd6c6' : '#3f9fa5';
+        return step(['#2f6f80', '#1f5266', '#143c50', '#0f2f42'], (y - 70) / 20 + w * 0.3, x, y);
+      }
+      const fogBand = Math.exp(-(((y - 62) / 11) ** 2)) * (0.35 + vnoise(x, y * 2, 28, 71) * 0.7);
+      const s = h2(x, y, 23);
+      if (y < 44 && s > 0.993) return '#e8fbff';
+      const lamp = Math.max(0, 1 - Math.hypot(lx, y - 24) / 34) * 0.5 + Math.max(0, 1 - Math.hypot(x - 222, y - 43) / 22) * 0.4;
+      return step(['#0c1c30', '#12304a', '#1c4a63', '#34707f', '#6aa3a5', '#a9cfca'], y / 150 + fogBand * 0.62 + lamp, x, y);
+    },
+    live(put, t, x0, x1) {
+      // the beam sweeps over the water (it starts at the lamp, so only this half's part is drawn)
+      const a = Math.sin(t * 0.45) * 0.3 + 0.1;
+      for (let x = Math.max(x0, 28); x < Math.min(x1, 150); x += 1) {
+        const mid = 24 + (x - 24) * a; const half = 1 + (x - 24) * 0.09;
+        for (let y = Math.max(0, Math.floor(mid - half)); y <= mid + half && y < FLOOR; y += 1) if (bayer(x, y) < 0.42 * (1 - (x - 24) / 150)) put(x, y, '#fff3bf');
+      }
+      // fog drifts by, and the water glints between the planks
+      for (let i = 0; i < 9; i += 1) {
+        const w = 26 + h2(i, 1, 33) * 34; const y = 56 + Math.floor(h2(i, 2, 33) * 26);
+        const x = ((h2(i, 3, 33) * 320 + t * (3 + h2(i, 4, 33) * 5)) % (SW + 80)) - 60;
+        for (let j = 0; j < w; j += 1) { const X = Math.round(x + j); if (X >= x0 && X < x1 && bayer(X, y) < Math.sin((j / w) * Math.PI) * 0.6) put(X, y, '#a9cfca', 1, 2); }
+      }
+      for (let i = 0; i < 12; i += 1) { const x = Math.floor(h2(i, 5, 33) * SW); const y = 73 + Math.floor(h2(i, 6, 33) * 13); if (x >= x0 && x < x1 && Math.sin(t * 2 + i * 1.7) > 0.4) put(x, y, '#b9fff0', 3); }
+    },
+  },
   // any squad without its own world yet: green hills under a blue sky
   plain: {
     paint(x, y) {
@@ -113,6 +176,7 @@ const worldOf = (squad) => WORLDS[squad] || WORLDS.plain;
 const SHOTS = {
   rangers: { kind: 'ray', core: '#ffffff', mid: '#7df3ff', edge: '#2a8bf2', sound: 'ray' },
   ember: { kind: 'lob', core: '#fff3bf', mid: '#ff9f1c', edge: '#d9480f', sound: 'lava' },
+  tide: { kind: 'lob', core: '#f4fffb', mid: '#5eead4', edge: '#0b7285', sound: 'splash' },
   plain: { kind: 'ray', core: '#ffffff', mid: '#ffe066', edge: '#f08c00', sound: 'ray' },
 };
 export const shotOf = (squad) => SHOTS[squad] || SHOTS.plain;
@@ -134,6 +198,12 @@ const AIM = {
   'ember-stalker': [[55, 18], [62, 28], [57, 36]],
   'ember-shaper': [null, [16, 8, 'left'], [9, 13, 'left']],
   'ember-hero': [[53, 45]],
+  'tide-harpooner': [[9, 2, 'left'], [62, 41], null],
+  'tide-captain': [[2, 61, 'left'], [62, 20], [1, 62, 'left']],
+  'tide-diver': [[46, 64], [61, 41], [57, 48]],
+  'tide-lookout': [[59, 28], [62, 45], [62, 27]],
+  'tide-wavewright': [[62, 27], [60, 27], [62, 46]],
+  'tide-hero': [[55, 8]],
 };
 /** A figure's muzzle, as steps toward the portal from its middle and up from its feet; and whether its picture is turned round. */
 function aimOf(f) {

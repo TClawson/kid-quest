@@ -32,14 +32,16 @@ export const JOB_NAME = { hero: 'Hero', leader: 'Leader', line: 'Line', heavy: '
 export const SQUAD_JOBS = {
   rangers: { hero: 'ranger-hero', leader: 'ranger-veteran', line: 'ranger-rifleman', heavy: 'ranger-heavy', sharp: 'ranger-sharpshooter', spec: 'ranger-engineer' },
   ember: { hero: 'ember-hero', leader: 'ember-flamecaller', line: 'ember-warrior', heavy: 'ember-hauler', sharp: 'ember-stalker', spec: 'ember-shaper' },
+  tide: { hero: 'tide-hero', leader: 'tide-captain', line: 'tide-harpooner', heavy: 'tide-diver', sharp: 'tide-lookout', spec: 'tide-wavewright' },
 };
 /** The squads in the kit, in order. */
 export const KIT_SQUADS = Object.keys(SQUAD_JOBS);
 
-/** A squad's colors on paper: blue for the Star Rangers, orange for the Ember Clan. */
+/** A squad's colors on paper: blue for the Star Rangers, orange for the Ember Clan, green for the Tide Watch. */
 export const LOOK = {
   rangers: { fill: '#3b6fd4', light: '#dfe9ff', dark: '#1f3f86', side: 'blue' },
   ember: { fill: '#e8590c', light: '#ffe4d1', dark: '#8a3208', side: 'orange' },
+  tide: { fill: '#0c8577', light: '#d3f5ee', dark: '#07584f', side: 'sea green' },
 };
 // the two sides in the step pictures
 const SIDE = { a: LOOK.rangers, b: LOOK.ember };
@@ -701,8 +703,8 @@ export const SB_RULES = {
   spec: ['Jumps like a chess knight (rocket boots), even over craters.', 'Lands on an enemy. <b>Shield:</b> friends next to it can\'t be hit by rays.'],
 };
 
-/** The figures that play a job in the kit's squads: "Ranger Rifleman or Ash Warrior". */
-const whoPlays = (job) => KIT_SQUADS.map((sq) => recipeById(SQUAD_JOBS[sq][job])?.name).filter(Boolean).join(' or ');
+/** The figures that play a job in the kit's squads: "Rifleman, Ash Warrior, Harpooner" (short: it has to fit the table). */
+const whoPlays = (job) => KIT_SQUADS.map((sq) => recipeById(SQUAD_JOBS[sq][job])?.name.replace(/^(Ranger|Tide) /, '')).filter(Boolean).join(', ');
 
 function sbRulesPage() {
   const rows = JOBS.map((j) => `<tr><td>${jobSign(j)}</td><th>${JOB_NAME[j]}<small>${esc(whoPlays(j))}</small></th><td>${SB_RULES[j][0]}</td><td>${SB_RULES[j][1]}</td></tr>`).join('');
@@ -798,23 +800,26 @@ function sbCardsPage() {
   return `${top('♟️', 'Starboard: piece cards', 'One for each player. Cut along the dashed line.')}${half()}<div class="tg-cut" aria-hidden="true">✂</div>${half()}`;
 }
 
-function sbPiecesPage() {
+function sbPiecesPages() {
   const craterTile = `<svg class="tg-crater" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Crater tile"><rect x="0.5" y="0.5" width="99" height="99" fill="#e6d8c0" stroke="${INK}" stroke-width="1"/>${crater(50, 44, 78)}<text x="50" y="93" font-size="9" font-family="sans-serif" font-weight="800" text-anchor="middle" fill="${INK}">crater</text></svg>`;
   const badge = `<svg class="tg-badge" viewBox="-1.1 -1.1 2.2 2.2" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Rank-up badge"><circle r="1" fill="${GOLD}" stroke="${INK}" stroke-width="0.08"/>${glyph('hero', '#fff')}</svg>`;
-  const squad = (sq) => {
+  const squad = (sq, tiles) => {
     const look = LOOK[sq];
-    return `<h3 class="tg-sqh" style="--sq:${look.fill}">${esc(squadById(sq).name)} (${look.side}), and two crater tiles</h3>
-      <div class="tg-pieces">${JOBS.map((j) => `<div class="tg-cutout tg-p40">${pieceSvg(sq, j)}</div>`).join('')}${`<div class="tg-cutout tg-p40">${craterTile}</div>`.repeat(2)}</div>`;
+    return `<h3 class="tg-sqh" style="--sq:${look.fill}">${esc(squadById(sq).name)} (${look.side})${tiles ? ', and two crater tiles' : ''}</h3>
+      <div class="tg-pieces">${JOBS.map((j) => `<div class="tg-cutout tg-p40">${pieceSvg(sq, j)}</div>`).join('')}${`<div class="tg-cutout tg-p40">${craterTile}</div>`.repeat(tiles ? 2 : 0)}</div>`;
   };
-  return `${top('♟️', 'Starboard: paper pieces', 'Cut out the pieces you have no figure for, the crater tiles and the badges. Print at 100% (actual size): the pieces fit squares of 2 inches.')}
-    ${KIT_SQUADS.map(squad).join('')}
+  // two squads a page; the first page has the craters, the last one the badges
+  const pages = [];
+  for (let i = 0; i < KIT_SQUADS.length; i += 2) pages.push(KIT_SQUADS.slice(i, i + 2));
+  return pages.map((sqs, i) => `${top('♟️', 'Starboard: paper pieces', 'Cut out the pieces you have no figure for, the crater tiles and the badges. Print at 100% (actual size): the pieces fit squares of 2 inches.')}
+    ${sqs.map((sq) => squad(sq, i === 0)).join('')}${i < pages.length - 1 ? '' : `
     <h3 class="tg-sqh">Rank-up badges</h3>
-    <div class="tg-pieces">${`<div class="tg-cutout tg-p14">${badge}</div>`.repeat(8)}</div>`;
+    <div class="tg-pieces">${`<div class="tg-cutout tg-p14">${badge}</div>`.repeat(8)}</div>`}`);
 }
 
-/** Starboard's extra printed pages: the rules, the piece cards and the paper pieces. */
+/** Starboard's extra printed pages: the rules, the piece cards and the paper pieces (two squads a page). */
 export function starboardPages() {
-  return [sbRulesPage(), sbCardsPage(), sbPiecesPage()];
+  return [sbRulesPage(), sbCardsPage(), ...sbPiecesPages()];
 }
 
 // --- Portal Skirmish ---
@@ -833,17 +838,20 @@ export const GUNS = {
   hero: { dice: 3, reach: 1 }, leader: { dice: 1, reach: 0 }, line: { dice: 2, reach: 2 },
   heavy: { dice: 4, reach: 2 }, sharp: { dice: 2, reach: 2 }, spec: { dice: 1, reach: 1 },
 }; // reach: 0 Short, 1 Mid, 2 Long
-export const TRAIT_FX = { rangers: { hit: 1 }, ember: { save: 1, saveBest: 3 } }; // one easier to hit; to save, never better than 3
+export const TRAIT_FX = { rangers: { hit: 1 }, ember: { save: 1, saveBest: 3 }, tide: { dodge: 1 } }; // one easier to hit; to save, never better than 3; to be hit, one harder
 /**
  * Each squad's one trait (Taylor 2026-12-21: a kid asked for squads that play more differently, kept
  * simple and even). The Rangers' guns hit one easier; the Ember Clan's saves are one easier, never
  * better than 3 (else a Clan figure in cover that takes cover would save on a 2). A dice simulation
  * of five troopers a side, with and without heroes, at close, middle and open tables, put the Rangers
- * at 43 to 51 wins in 100. Printed on every card of the squad and on the missions page.
+ * at 43 to 51 wins in 100. The Tide Watch is one harder to hit (a 6 always hits): the same kind of
+ * simulation with the battle screen's own rules put it at 47 to 53 wins in 100 against the Rangers and
+ * 41 to 57 against the Clan. Printed on every card of the squad and on the missions page.
  */
 export const SQUAD_TRAITS = {
   rangers: ['Ray guns', 'Every shot hits one easier: 3 or more, 2 at Short, 4 at Long. A 1 always misses.'],
   ember: ['Rock armor', 'Every save is one easier: 4 or more, 3 in cover. Never better than 3.'],
+  tide: ['Sea fog', 'Shots at it hit one worse: 5 or more, 4 at Short. A 6 always hits.'],
 };
 
 /** The squads' own Specialist and hero moves. */
@@ -855,6 +863,10 @@ export const SK_SQUAD = {
   ember: {
     spec: [['Raise a wall', 'Job action: stand a wall within Short. It blocks moves and the stick until the Shaper\'s next turn.', true]],
     hero: [['Quake stomp', 'Once a game, job action: every figure within Short gets a Rattled marker, and the hero rolls 1 die at each.', true]],
+  },
+  tide: {
+    spec: [['Moving wave', 'Job action: stand the wave within Short. It blocks moves and the stick until his next turn. Once, a friend who moves may roll it along, up to Short.', true]],
+    hero: [['Light the lamp', 'Once a game, job action: every enemy within Short is dazzled and gets a Rattled marker.', true]],
   },
 };
 
@@ -1007,6 +1019,12 @@ function wallBricks() {
   return out;
 }
 
+/** A paper wave to fold: water rising to a foam crest on each half, the back one upside down. */
+function waveHalves() {
+  const half = '<path d="M0 40V14q10 -13 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0V40Z" fill="#22b8cf"/><path d="M0 14q10 -13 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0" fill="none" stroke="#fff" stroke-width="5"/><path d="M0 30q10 -8 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0" fill="none" stroke="#99e9f2" stroke-width="2"/>';
+  return `<g transform="translate(0 40)">${half}</g><g transform="translate(0 40) scale(1 -1)">${half}</g>`;
+}
+
 function skMarkersPage() {
   const disc = (inner, cls, n, what) => Array.from({ length: n }, () => `<div class="tg-cutout ${cls}"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${what}">${inner}</svg></div>`).join('');
   const ring = (fill) => `<circle cx="50" cy="50" r="48" fill="${fill}" stroke="${INK}" stroke-width="2"/>`;
@@ -1018,12 +1036,13 @@ function skMarkersPage() {
   const portalM = `${portal(50, 50, 44)}`;
   const domeM = `${ring('#d0ebff')}<path d="M18 66a32 32 0 0 1 64 0z" fill="#a5d8ff" stroke="#1c7ed6" stroke-width="4"/><path d="M14 66h72" stroke="${INK}" stroke-width="4"/>${word('dome', 88, 13)}`;
   const wall = `<div class="tg-cutout tg-wall"><svg viewBox="0 0 160 80" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Wall to fold"><rect x="1" y="1" width="158" height="78" fill="#a8a29e" stroke="${INK}" stroke-width="1.5"/>${wallBricks()}<path d="M0 40H160" stroke="${INK}" stroke-width="1.2" stroke-dasharray="4 3"/></svg></div>`;
-  return `${top('🌀', 'Markers', 'Portal Skirmish. Cut them all out. Fold each wall along its dashed line so it stands up.')}
+  const wave = `<div class="tg-cutout tg-wall"><svg viewBox="0 0 160 80" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Wave to fold"><rect width="160" height="80" fill="#0b7285"/>${waveHalves()}<rect x="1" y="1" width="158" height="78" fill="none" stroke="${INK}" stroke-width="1.5"/><path d="M0 40H160" stroke="${INK}" stroke-width="1.2" stroke-dasharray="4 3"/></svg></div>`;
+  return `${top('🌀', 'Markers', 'Portal Skirmish. Cut them all out. Fold the walls and the wave along their dashed lines so they stand up.')}
     <h3 class="tg-sqh">Rattled markers</h3><div class="tg-pieces">${disc(rattledM, 'tg-p20', 12, 'Rattled marker')}</div>
     <h3 class="tg-sqh">For the missions: Sparks, beacons, the robot buddy and the portal</h3>
     <div class="tg-pieces">${disc(sparkM, 'tg-p22', 5, 'Spark')}${disc(beaconM, 'tg-p26', 3, 'Beacon')}${disc(robotM, 'tg-p30', 1, 'Robot buddy')}${disc(portalM, 'tg-p40', 1, 'Portal')}</div>
-    <h3 class="tg-sqh">For the Specialists: the Rangers' shield dome and the Stone Shaper's walls</h3>
-    <div class="tg-pieces">${disc(domeM, 'tg-p26', 1, 'Shield dome')}${wall}${wall}</div>`;
+    <h3 class="tg-sqh">For the Specialists: the Rangers' shield dome, the Stone Shaper's walls and the Wavewright's wave</h3>
+    <div class="tg-pieces">${disc(domeM, 'tg-p26', 1, 'Shield dome')}${wall}${wall}${wave}</div>`;
 }
 
 /** Portal Skirmish's extra printed pages: rules, missions, the squads' cards, sticks and figures, markers. */

@@ -307,6 +307,7 @@ const SHELL = [
   'icons/places/bg-galaxy.png',
   'icons/workshop/rangers.png',
   'icons/workshop/ember.png',
+  'icons/workshop/tide.png',
 ];
 
 self.addEventListener('install', (e) => {

@@ -145,7 +145,7 @@ export function jobAction(f) {
   if (f.job === 'leader') return { name: 'Rally', kind: 'rally' };
   const own = SK_SQUAD[recipeById(f.r)?.squad]?.[f.job]?.[0];
   if (!own) return null;
-  return { name: own[0], words: own[1], kind: f.job === 'spec' ? 'raise' : f.job === 'hero' ? (/rolls 1 die/.test(own[1]) ? 'quake' : 'burst') : 'note', once: f.job === 'hero' };
+  return { name: own[0], words: own[1], kind: f.job === 'spec' ? 'raise' : f.job === 'hero' ? (/rolls 1 die/.test(own[1]) ? 'quake' : 'burst') : 'note', once: f.job === 'hero', enemies: /every enemy/.test(own[1]) };
 }
 
 /** Why the figure up now can't do something ('' when it can). act: move, shoot, aim, hide, job, beacon. */
@@ -197,7 +197,7 @@ export function doJob(b, ids = []) {
   if (j.kind === 'rally') { for (const x of them) if (x.side === f.side) x.rattled = 0; return out; }
   if (j.kind === 'raise') { f.up = j.name; return out; }
   for (const x of them) {
-    if (x === f) continue;
+    if (x === f || (j.enemies && x.side === f.side)) continue;
     x.rattled += 1;
     if (j.kind !== 'quake') continue;
     const need = hitNeed(f, 0, false);
@@ -221,13 +221,14 @@ export function turnBeacon(b, i) {
 
 // ---------- shooting ----------
 
-/** The number a die needs to hit. */
-export function hitNeed(f, range, moved) {
+/** The number a die needs to hit (x: the target, whose squad may be hard to hit). */
+export function hitNeed(f, range, moved, x = null) {
   const squad = recipeById(f.r)?.squad;
   let n = 3 + range;
   if (range === 2 && (f.job === 'sharp' || perkSet(f.r).includes('seaglass'))) n = 4;
   n -= TRAIT_FX[squad]?.hit || 0;
   if (moved && f.job !== 'line') n += 1;
+  if (x) n += TRAIT_FX[recipeById(x.r)?.squad]?.dodge || 0;
   return Math.max(2, Math.min(6, n));
 }
 /** The number the target's die needs to save. */
@@ -255,7 +256,7 @@ export function fire(b, targetId, range, cover) {
   b.turn.shot = true;
   b.shot = {
     f: f.id, t: x.id, range, cover: Boolean(cover), stage: 'hit',
-    need: hitNeed(f, range, b.turn.moved), dice: dice(b, n),
+    need: hitNeed(f, range, b.turn.moved, x), dice: dice(b, n),
     saveNeed: saveNeed(f, x, range, cover, b.turn.aimed), saves: [],
   };
   return b.shot;

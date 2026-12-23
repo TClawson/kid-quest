@@ -35,7 +35,7 @@ test('the shelf has both games, with "We played it!" and their extra pages', () 
     assert.match(info.blurb, /working name/, `${id}: the kids name the game`);
     assert.ok(info.need);
   }
-  assert.equal(printPagesHtml({ name: 'Ava' }, guideInfo('starboard')).length, 1 + 3, 'steps, rules, piece cards, paper pieces');
+  assert.equal(printPagesHtml({ name: 'Ava' }, guideInfo('starboard')).length, 1 + 2 + Math.ceil(KIT_SQUADS.length / 2), 'steps, rules, piece cards, paper pieces two squads a page');
   assert.equal(printPagesHtml({ name: 'Ava' }, guideInfo('portal-skirmish')).length, 1 + 2 + KIT_SQUADS.length + 2, 'steps, rules, missions, a card page per squad, sticks and figures, markers');
   // the other guides keep "I did it!"
   assert.equal(GUIDES.filter((g) => g.did && !g.paint).map((g) => g.id).sort().join(), 'portal-skirmish,starboard');
@@ -72,9 +72,9 @@ test('perks come from the special materials, never the squad\'s own', () => {
   assert.deepEqual(names('ranger-engineer'), ['Tough'], 'Wood gives no perk');
   assert.deepEqual(names('ranger-hero'), ['Veteran']);
   assert.deepEqual(names('ember-hero'), ['Veteran'], 'the Ash King counts its Prism');
-  // both squads come out even: the same perks, figure for figure
+  // the squads come out even: the same perks, figure for figure
   const tally = (sq) => JOBS.map((j) => names(SQUAD_JOBS[sq][j]).join('+')).join('|');
-  assert.equal(tally('rangers'), tally('ember'));
+  for (const sq of KIT_SQUADS) assert.equal(tally(sq), tally('rangers'), sq);
   assert.deepEqual(Object.keys(PERKS).sort(), ['ember', 'prism', 'seaglass', 'stone', 'vine']);
 });
 
@@ -112,6 +112,7 @@ test('each squad has one trait, on every one of its cards and on the missions pa
   assert.deepEqual(Object.keys(SQUAD_TRAITS).sort(), [...KIT_SQUADS].sort());
   assert.deepEqual(SQUAD_TRAITS.rangers[0], 'Ray guns');
   assert.deepEqual(SQUAD_TRAITS.ember[0], 'Rock armor');
+  assert.deepEqual(SQUAD_TRAITS.tide[0], 'Sea fog');
   for (const sq of KIT_SQUADS) {
     const [name, words] = SQUAD_TRAITS[sq];
     assert.ok(words.split(/\s+/).length <= 18, `${sq}: one short line`);
@@ -127,18 +128,20 @@ test('each squad has one trait, on every one of its cards and on the missions pa
   for (const sq of KIT_SQUADS) assert.ok(missions.includes(SQUAD_TRAITS[sq][0]), sq);
   // the Clan's saves stop at 3, so cover and Take cover never make a save of 2
   assert.match(SQUAD_TRAITS.ember[1], /Never better than 3/);
-  // Starboard stays the same for both squads
+  // Starboard stays the same for every squad
   for (const page of starboardPages()) for (const sq of KIT_SQUADS) assert.ok(!page.includes(SQUAD_TRAITS[sq][0]));
 });
 
 test('the printed pages: rules with a name line and "try" marks, a card per figure, real-size pieces', () => {
   const sb = starboardPages();
-  assert.equal(sb.length, 3);
+  const pieces = sb.slice(2);
+  assert.equal(pieces.length, Math.ceil(KIT_SQUADS.length / 2), 'two squads of pieces a page');
   assert.match(sb[0], /Our name for this game/);
   assert.match(sb[0], /tg-try/);
   assert.equal(count(sb[1], /class="tg-diag"/g), 12, 'six pieces on each player\'s half');
-  assert.equal(count(sb[2], /class="tg-piece"/g), 6 * KIT_SQUADS.length, 'a paper piece per figure');
-  assert.equal(count(sb[2], /aria-label="Crater tile"/g), 4);
+  assert.equal(count(pieces.join(''), /class="tg-piece"/g), 6 * KIT_SQUADS.length, 'a paper piece per figure');
+  assert.equal(count(pieces.join(''), /aria-label="Crater tile"/g), 4);
+  assert.equal(count(pieces.join(''), /aria-label="Rank-up badge"/g), 8);
   const sk = skirmishPages();
   assert.equal(sk.length, 2 + KIT_SQUADS.length + 2);
   assert.match(sk[0], /Our name for this game/);

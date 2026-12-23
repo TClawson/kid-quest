@@ -137,7 +137,7 @@ async function checkPrint(id, n, name) {
   await page.waitForSelector('.gp-print[hidden]', { state: 'attached' });
 }
 
-await checkPrint('starboard', 4, 'Starboard');
+await checkPrint('starboard', 1 + 2 + Math.ceil(KIT_SQUADS.length / 2), 'Starboard');
 // the pieces at their real size: a 40 mm piece is 151 CSS pixels at the page's full size
 await page.click('.guide-card[data-id="starboard"] .guide-print');
 await page.waitForSelector('.gp-print:not([hidden]) .tg-piece');
