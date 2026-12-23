@@ -3,13 +3,13 @@
 // which way up it is, reads the page number strip, nudges the flattened picture onto the
 // template's printed lines, evens out the light, takes the middle value of a few frames so a
 // shiny spot drops out, then takes the kid's colors from inside each part, shrinks them to a
-// sprite of up to 15 colors and packs that for storing. A page's parts overlap, and paper holds
+// sprite of up to 15 colors (32 for a fine page) and packs that for storing. A page's parts overlap, and paper holds
 // color only for the part on top: each part is read where it shows, the printed lines and solid
 // black shapes are read past, and what a part in front hides is left for the puppet to paint
 // in from the part's own colors (js/craftrig.js). track() is the quick version for the live
 // camera view; scanPage() is the whole thing. Pure functions on typed arrays, no DOM.
 // Frame pixels are counted from the centre of the top-left pixel; page points are millimetres.
-import { SHEET, FRAME, MARKERS, MOD, STRIP, WORK, INK, PAPER, stripNumber, sheetItems, rasterSheet, partMasks, boxesFor } from './craftpage.js';
+import { SHEET, FRAME, MARKERS, MOD, STRIP, WORK, INK, PAPER, stripNumber, sheetItems, rasterSheet, spacesOf, partMasks, boxesFor } from './craftpage.js';
 import { flattenPath, distTo } from './pathkit.js';
 
 const now = () => performance.now();
@@ -704,7 +704,8 @@ let PREP = null;                // the last page's maps: one page is scanned at 
 // of the lines (`clear`; a grey guide, being faint, counts as a pixel further off than it
 // is), and for lining a photo up: the
 // pixels round the printed lines (`near`, and `wide` a little further out) and for each
-// block of the sheet a sample of points along its lines.
+// block of the sheet a sample of points along its lines. A fine page also has its small
+// spaces numbered (`spaces`, craftpage.js spacesOf).
 function prepare(t, all) {
   if (PREP && PREP.t === t && PREP.all === all) return PREP;
   const { w, h, s } = WORK; const n = w * h; const r = rasterSheet(t, s);
@@ -751,7 +752,7 @@ function prepare(t, all) {
     }
     return { at, wt, x, y };
   });
-  PREP = { t, all, part: r.part, clear, use: Int32Array.from(use), probe: Int32Array.from(cells.flat()), cellAt, inner: Int32Array.from(inner.flat()), innerAt, rim, blocks, near: Int32Array.from(near), wide: Int32Array.from(wide), grey: new Uint8Array(n).fill(255), ridge: new Int16Array(n) };
+  PREP = { t, all, part: r.part, spaces: t.fine ? spacesOf(r) : null, clear, use: Int32Array.from(use), probe: Int32Array.from(cells.flat()), cellAt, inner: Int32Array.from(inner.flat()), innerAt, rim, blocks, near: Int32Array.from(near), wide: Int32Array.from(wide), grey: new Uint8Array(n).fill(255), ridge: new Int16Array(n) };
   return PREP;
 }
 
@@ -1032,6 +1033,8 @@ function labHex(L, a, b) {
   return hex(enc(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), enc(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), enc(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s));
 }
 
+// The most colors an animal is kept in, with paper: a fine page is colored with far more pencils.
+const COLORS = 15; const COLORS_FINE = 32;
 // How far (in Oklab) a whole part's painted color may be from the color it has before the palette makes room for it.
 const PART_OFF = 0.02;
 /** Is an evened-out color blank paper? Nearly as bright as paper, with almost no tint. */
@@ -1125,6 +1128,22 @@ function paint(rgb, on, n, max, paper) {
   return { pal, px };
 }
 
+// Color grown in under the lines of a sprite, from the pixels that have one (have): a pixel a round, a part's own color first.
+function growIn(rgb, have, { w: sw, owner }) {
+  const n = owner.length; const todo = []; for (let j = 0; j < n; j += 1) if (owner[j] && !have[j]) todo.push(j);
+  for (let round = 0; round < 12 && todo.length; round += 1) {
+    const got = [];
+    for (const j of todo) {
+      if (have[j]) continue;
+      const x = j % sw; let r = 0; let g = 0; let b = 0; let m = 0;
+      for (const q of [x > 0 ? j - 1 : -1, x < sw - 1 ? j + 1 : -1, j - sw, j + sw]) if (q >= 0 && q < n && have[q] === 1 && (round > 5 || owner[q] === owner[j])) { r += rgb[3 * q]; g += rgb[3 * q + 1]; b += rgb[3 * q + 2]; m += 1; }
+      if (m) { rgb[3 * j] = r / m; rgb[3 * j + 1] = g / m; rgb[3 * j + 2] = b / m; got.push(j); }
+    }
+    for (const j of got) have[j] = 1;
+  }
+  for (const j of todo) if (!have[j]) { rgb[3 * j] = 1; rgb[3 * j + 1] = 1; rgb[3 * j + 2] = 1; }
+}
+
 // Step 8: the kid's colors at sprite size. Every sprite pixel inside the picture belongs to
 // the part on top there, and averages the working pixels that fall in it, belong to that same
 // part and keep more than `margin` (16ths of a working pixel) clear of printed lines and solid
@@ -1144,19 +1163,56 @@ function takeColors(Mid, P, masks, margin) {
       rgb[3 * j] += Mid[3 * i]; rgb[3 * j + 1] += Mid[3 * i + 1]; rgb[3 * j + 2] += Mid[3 * i + 2]; cnt[j] += 1;
     }
   }
-  const have = new Uint8Array(n); const todo = [];
-  for (let j = 0; j < n; j += 1) { if (cnt[j]) { have[j] = 1; const d = cnt[j] * WHITE; rgb[3 * j] /= d; rgb[3 * j + 1] /= d; rgb[3 * j + 2] /= d; } else if (owner[j]) todo.push(j); }
-  for (let round = 0; round < 12 && todo.length; round += 1) {   // grow color in under the lines, a pixel a round; a part's own color first
-    const got = [];
-    for (const j of todo) {
-      if (have[j]) continue;
-      const x = j % sw; let r = 0; let g = 0; let b = 0; let m = 0;
-      for (const q of [x > 0 ? j - 1 : -1, x < sw - 1 ? j + 1 : -1, j - sw, j + sw]) if (q >= 0 && q < n && have[q] === 1 && (round > 5 || owner[q] === owner[j])) { r += rgb[3 * q]; g += rgb[3 * q + 1]; b += rgb[3 * q + 2]; m += 1; }
-      if (m) { rgb[3 * j] = r / m; rgb[3 * j + 1] = g / m; rgb[3 * j + 2] = b / m; got.push(j); }
-    }
-    for (const j of got) have[j] = 1;
+  const have = new Uint8Array(n);
+  for (let j = 0; j < n; j += 1) if (cnt[j]) { have[j] = 1; const d = cnt[j] * WHITE; rgb[3 * j] /= d; rgb[3 * j + 1] /= d; rgb[3 * j + 2] /= d; }
+  growIn(rgb, have, masks);
+  return { rgb, cnt };
+}
+
+// Step 8 for a fine page (craftpage.js: thin lines cut its parts into many small spaces). A space may
+// be only a few working pixels across, with none of them clear of the lines by `margin`: then the
+// ones furthest from a line are read, and what the line's blur darkened there is taken out again. How much ink the
+// blur mixes in at each distance is measured on the page itself, in the spaces big enough to have clean pixels too.
+// A sprite pixel takes the color of the one space that covers most of it, from that space's pixels in it, or else
+// from the whole space, so two spaces never mix; under lines and black shapes color grows in from
+// the part's neighboring pixels, as in takeColors.
+const BLUR_INK = 0.2 * WHITE;   // printed black in the evened-out picture
+function takeFine(Mid, P, masks, margin) {
+  const { w: sw, h: sh, owner } = masks; const n = sw * sh; const { w, h, s } = WORK; const k = masks.s / s; const { of, n: many } = P.spaces;
+  const most = new Uint8Array(many + 1);   // how clear of the lines each space's clearest pixel is
+  for (let i = 0; i < of.length; i += 1) if (of[i] && P.clear[i] > most[of[i]]) most[of[i]] = P.clear[i];
+  const least = Float32Array.from(most, (c) => Math.min(margin, 0.6 * c));
+  // each space's clean color, from its pixels clear by margin
+  const sum = new Float64Array(4 * (many + 1));
+  for (let i = 0; i < of.length; i += 1) { const q = of[i]; if (q && P.clear[i] > margin && Mid[3 * i] !== 255) { for (let c = 0; c < 3; c += 1) sum[4 * q + c] += Mid[3 * i + c]; sum[4 * q + 3] += 1; } }
+  // the share of ink the blur mixes in, by distance from the lines in quarters of a working pixel
+  const bins = (margin >> 2) + 1; const got = new Float64Array(bins); const full = new Float64Array(bins);
+  for (let i = 0; i < of.length; i += 1) {
+    const q = of[i]; if (!q || P.clear[i] > margin || sum[4 * q + 3] < 8 || Mid[3 * i] === 255) continue;
+    const b = P.clear[i] >> 2; const m = sum[4 * q + 3];
+    for (let c = 0; c < 3; c += 1) { const clean = sum[4 * q + c] / m - BLUR_INK; if (clean > 40) { full[b] += clean; got[b] += clean - (Mid[3 * i + c] - BLUR_INK); } }
   }
-  for (const j of todo) if (!have[j]) { rgb[3 * j] = 1; rgb[3 * j + 1] = 1; rgb[3 * j + 2] = 1; }
+  const mix = new Float32Array(bins); for (let b = bins - 1; b >= 0; b -= 1) mix[b] = full[b] ? clamp(got[b] / full[b], b < bins - 1 ? mix[b + 1] : 0, 0.7) : b < bins - 1 ? mix[b + 1] : 0;
+  const u0 = Math.max(0, Math.floor(masks.x * s)); const u1 = Math.min(w, Math.ceil((masks.x + sw / masks.s) * s)); const v0 = Math.max(0, Math.floor(masks.y * s)); const v1 = Math.min(h, Math.ceil((masks.y + sh / masks.s) * s));
+  const at = (u, v) => { const x = Math.floor((u + 0.5) * k - masks.x * masks.s); const y = Math.floor((v + 0.5) * k - masks.y * masks.s); return x >= 0 && y >= 0 && x < sw && y < sh ? y * sw + x : -1; };
+  // the space that covers most of each sprite pixel
+  const tally = new Map(); const space = new Uint16Array(n);
+  for (let v = v0; v < v1; v += 1) for (let u = u0; u < u1; u += 1) { const i = v * w + u; const q = of[i]; const j = q ? at(u, v) : -1; if (j >= 0 && owner[j] === P.part[i]) { const key = j * 65536 + q; tally.set(key, (tally.get(key) || 0) + 1); } }
+  const best = new Uint16Array(n); for (const [key, c] of tally) { const q = key % 65536; const j = (key - q) / 65536; if (c > best[j]) { best[j] = c; space[j] = q; } }
+  const rgb = new Float32Array(n * 3); const cnt = new Uint16Array(n); const mean = new Float64Array(4 * (many + 1));
+  for (let v = v0; v < v1; v += 1) {
+    for (let u = u0; u < u1; u += 1) {
+      const i = v * w + u; const q = of[i]; if (!q || P.clear[i] <= least[q] || Mid[3 * i] === 255) continue;
+      const a = P.clear[i] > margin ? 0 : mix[P.clear[i] >> 2]; const j = at(u, v); const mine = j >= 0 && space[j] === q;
+      for (let c = 0; c < 3; c += 1) { const x = clamp((Mid[3 * i + c] - a * BLUR_INK) / (1 - a), 0, 254); mean[4 * q + c] += x; if (mine) rgb[3 * j + c] += x; }
+      mean[4 * q + 3] += 1; if (mine) cnt[j] += 1;
+    }
+  }
+  const have = new Uint8Array(n);
+  for (let j = 0; j < n; j += 1) {
+    const q = space[j]; if (cnt[j]) { have[j] = 1; for (let c = 0; c < 3; c += 1) rgb[3 * j + c] /= cnt[j] * WHITE; } else if (q && mean[4 * q + 3]) { have[j] = 1; cnt[j] = 1; for (let c = 0; c < 3; c += 1) rgb[3 * j + c] = mean[4 * q + c] / (mean[4 * q + 3] * WHITE); }
+  }
+  growIn(rgb, have, masks);
   return { rgb, cnt };
 }
 
@@ -1223,10 +1279,11 @@ function unb64(s) {
   return out;
 }
 // Palette numbers, 4 bits a pixel. A run of empty pixels is a 0 followed by its length less one, 3 bits to a nibble, low bits first, the top bit meaning "more".
-function squeeze(px) {
+// wide (a palette of more than 15 colors): a pixel is two nibbles, one more than the number's high half (never 0), then its low half.
+function squeeze(px, wide = false) {
   const nib = [];
   for (let i = 0; i < px.length; i += 1) {
-    if (px[i]) { nib.push(px[i]); continue; }
+    if (px[i]) { if (wide) nib.push(1 + ((px[i] - 1) >> 4), (px[i] - 1) & 15); else nib.push(px[i]); continue; }
     let run = 0; while (i + 1 < px.length && !px[i + 1]) { run += 1; i += 1; }
     nib.push(0);
     do { nib.push((run & 7) | (run > 7 ? 8 : 0)); run >>= 3; } while (run);
@@ -1235,23 +1292,23 @@ function squeeze(px) {
   for (let k = 0; k < nib.length; k += 1) out[k >> 1] |= k & 1 ? nib[k] : nib[k] << 4;
   return out;
 }
-function unsqueeze(bytes, n) {
+function unsqueeze(bytes, n, wide = false) {
   const px = new Uint8Array(n); let k = 0; const nib = () => { const v = k & 1 ? bytes[k >> 1] & 15 : bytes[k >> 1] >> 4; k += 1; return v; };
   for (let i = 0; i < n; i += 1) {
-    const v = nib(); if (v) { px[i] = v; continue; }
+    const v = nib(); if (v) { px[i] = wide ? (v - 1) * 16 + nib() + 1 : v; continue; }
     let run = 0; let shift = 0; let more = 8;
     while (more) { const q = nib(); run |= (q & 7) << shift; shift += 3; more = q & 8; }
     i += run;
   }
   return px;
 }
-const spritePack = (sp) => ({ w: sp.w, h: sp.h, pal: sp.pal.map((c) => c.slice(1)).join(''), px: b64(squeeze(sp.px)) });
-const spriteUnpack = (d) => ({ w: d.w, h: d.h, pal: (d.pal.match(/.{6}/g) || []).map((c) => `#${c}`), px: unsqueeze(unb64(d.px), d.w * d.h) });
+const spritePack = (sp) => ({ w: sp.w, h: sp.h, pal: sp.pal.map((c) => c.slice(1)).join(''), px: b64(squeeze(sp.px, sp.pal.length > 15)) });
+const spriteUnpack = (d) => ({ w: d.w, h: d.h, pal: (d.pal.match(/.{6}/g) || []).map((c) => `#${c}`), px: unsqueeze(unb64(d.px), d.w * d.h, d.pal.length > 90) });
 
 /**
  * The stored form of a scan (the art document's own fields): { v: 1, w, h, pal, px, tag,
- * snack }. pal is the colors' hex run together, px the picture in base64 (4 bits a pixel,
- * empty runs squeezed), tag the 96 x 24 name picture in base64 or null, snack a small
+ * snack }. pal is the colors' hex run together, px the picture in base64 (4 bits a pixel, 8 when pal has
+ * more than 15 colors, empty runs squeezed), tag the 96 x 24 name picture in base64 or null, snack a small
  * { w, h, pal, px } or null. The ink and the parts are not stored: partMasks(template) cuts
  * and re-inks the picture on load, and the puppet paints in again what the parts hide.
  */
@@ -1278,7 +1335,7 @@ export function unpack(doc) {
  * - markers: how many of the five squares every used frame showed (4 or 5).
  * - frames: one per frame given, { ok, found, n, H, bend }; pageToFrame() uses the last two.
  * - lookA: { w, h, pal, px, ink } the kid's real coloring: px holds 0 for empty or 1 + an
- *   index into pal (up to 15 '#rrggbb'), the color of the part on top at that pixel; ink marks
+ *   index into pal (up to 15 '#rrggbb', 32 on a fine page), the color of the part on top at that pixel; ink marks
  *   the template's outlines, lines and solid shapes that show, to draw on top.
  * - lookB: the same shape with every part filled with its main color; colors maps part id
  *   to that color.
@@ -1308,7 +1365,7 @@ export function scanPage(frames, pages, opts = {}) {
   const votes = new Map(); for (const s of good) if (s.lay.n !== null) votes.set(s.lay.n, (votes.get(s.lay.n) || 0) + 1);
   let n = null; for (const [k, v] of votes) if (n === null || v > votes.get(n)) n = k;
   const want = pages.find((p) => p.id === opts.expect); let page = pages.find((p) => p.n === n);
-  if (n === null) { page = want; warn.add('number'); } else if (want && page && page !== want) warn.add('page');
+  if (n === null) { page = want; warn.add('number'); } else if (want && page && page.id !== want.id) warn.add('page');
   if (!page) return done({ ok: false, reason: n === null ? 'no-number' : 'unknown-page', text: n === null ? WARNINGS.number : WARNINGS.page, n, frames: info });
   const P = prepare(page, !!opts.keep); lap('prepare');
   const { w, h, s } = WORK; let paper = 0; let markers = 5; let rough = 0;
@@ -1338,12 +1395,12 @@ export function scanPage(frames, pages, opts = {}) {
     return done({ ...base, kind: 'patches', patches, warnings: warnings(), stats: { paper: Math.round(paper) } });
   }
   // a printed line's blur darkens the paper beside it, further the coarser the frames: keep that far off the lines
-  const masks = partMasks(page); const count = masks.w * masks.h; const { rgb, cnt } = takeColors(Mid, P, masks, Math.round(16 * clamp(0.8 + 1.9 * rough, 2.4, 4.8))); lap('colors');
-  const A = paint(rgb, masks.owner, count, 15, true); lap('reduce');
+  const masks = partMasks(page); const count = masks.w * masks.h; const { rgb, cnt } = (P.spaces ? takeFine : takeColors)(Mid, P, masks, Math.round(16 * clamp(0.8 + 1.9 * rough, 2.4, 4.8))); lap('colors');
+  const A = paint(rgb, masks.owner, count, page.fine ? COLORS_FINE : COLORS, true); lap('reduce');
   // look B: each part's most-used color, counted where the color was really seen
-  const paperAt = A.pal[0] === PAPER ? 1 : 0; const tally = page.parts.map(() => new Uint32Array(17)); let inside = 0; let colored = 0;
+  const paperAt = A.pal[0] === PAPER ? 1 : 0; const tally = page.parts.map(() => new Uint32Array(COLORS_FINE + 2)); let inside = 0; let colored = 0;
   for (let j = 0; j < count; j += 1) if (masks.owner[j] && cnt[j]) { tally[masks.owner[j] - 1][A.px[j]] += 1; inside += 1; if (A.px[j] !== paperAt) colored += 1; }
-  const main = tally.map((tl) => { let best = 0; for (let k = 1; k < 17; k += 1) if (tl[k] > tl[best]) best = k; return best ? A.pal[best - 1] : PAPER; });
+  const main = tally.map((tl) => { let best = 0; for (let k = 1; k < tl.length; k += 1) if (tl[k] > tl[best]) best = k; return best ? A.pal[best - 1] : PAPER; });
   const palB = [...new Set(main)]; const pxB = new Uint8Array(count); const colors = {};
   for (let j = 0; j < count; j += 1) if (masks.owner[j]) pxB[j] = palB.indexOf(main[masks.owner[j] - 1]) + 1;
   page.parts.forEach((p, k) => { colors[p.id] = main[k]; });

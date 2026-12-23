@@ -2,12 +2,14 @@
 // puppet at the game's size, and how the strip is laid out for it: its scale (as large as the
 // room lets it be, never past the cap, never taller than asked), the room the animal has to
 // either side, where it starts, and enough sky and grass that its highest leap, the hearts over
-// its head and a frog's trailing legs stay on the strip.
+// its head and a frog's trailing legs stay on the strip. A swimmer hangs in the middle of its water
+// with room to go up and down.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { VERSIONS } from '../js/craftpages.js';
 import { partMasks, SPRITE } from '../js/craftpage.js';
-import { drawLive, fxPixels, LiveBrain, actsFor, RATE } from '../js/craftlive.js';
+import { drawLive, fxPixels, actsFor, RATE } from '../js/craftlive.js';
+import { brainOf, swimsFor } from '../js/craftswim.js';
 import { LIVE_LONG } from '../js/craftrules.js';
 import { livePuppet, stripLayout } from '../js/craftshow.js';
 
@@ -69,8 +71,13 @@ test('the room to either side: from the left edge, or from the middle with mid a
         assert.ok(lay.start + lo - half >= -1 && lay.start + hi + half <= lay.cols + 1, `${what}: at either end of its room it is still all on the strip`);
         if (o.mid || o.stay) assert.equal(lay.start, lay.cols >> 1, `${what}: it starts in the middle`);
         else { assert.equal(lo, 0, `${what}: it starts at the left`); assert.equal(lay.start, half); }
-        assert.equal(lay.ground, lay.sky + (L.anchor[1] - L.pad + 1), `${what}: the grass starts under its feet`);
-        assert.ok(lay.rows > lay.ground, `${what}: grass under it`);
+        const tall = L.anchor[1] - L.pad + 1;
+        if (t.moves === 'swim') {
+          assert.ok(Math.abs((lay.ground - tall) - (lay.rows - lay.ground)) <= 1, `${what}: as much water under it as over it`);
+          assert.deepEqual(lay.depth, o.stay ? [-0, 0] : [-lay.depth[1], lay.depth[1]]); assert.ok(o.stay || lay.depth[1] >= 6, `${what}: room to go up and down`);
+          assert.ok(lay.ground - tall + lay.depth[0] >= 0 && lay.ground + lay.depth[1] <= lay.rows, `${what}: and at either end all of it in the water`);
+        } else assert.equal(lay.ground, lay.sky + tall, `${what}: the grass starts under its feet`);
+        assert.ok(lay.rows > lay.ground, `${what}: grass or water under it`);
       }
     }
   }
@@ -83,13 +90,13 @@ test('the sky and the grass hold every move: the highest leap, the hearts and z\
     const L = live(t);
     for (const stay of [false, true]) {
       const lay = stripLayout(L, 900, { span: 2, mid: true, stay });
-      const brain = new LiveBrain(L, 3); const names = actsFor(L.moves); let at = 0; const done = new Set();
+      const brain = brainOf(L, 3); const swims = L.moves === 'swim'; const names = swims ? swimsFor(L.geom) : actsFor(L.moves); let at = 0; const done = new Set();
       for (let i = 0; i < 1200; i += 1) {
         const want = names[at % names.length];
-        const out = brain.update(1 / RATE, { travels: !stay, room: lay.room, want, poke: i % 240 === 120, asleep: i >= 1000 && i < 1100 });
+        const out = brain.update(1 / RATE, { travels: !stay, room: lay.room, depth: lay.depth, want, poke: i % 240 === 120, asleep: i >= 1000 && i < 1100 });
         if (out.act === want) at += 1;
         done.add(out.act);
-        const f = drawLive(L, out.pose); const y0 = lay.ground - 1 - out.lift - f.anchor[1];   // where the frame's top row is on the strip
+        const f = drawLive(L, out.pose); const y0 = lay.ground - 1 - out.lift + (out.y || 0) - f.anchor[1];   // where the frame's top row is on the strip
         let top = Infinity; let low = -Infinity;
         for (let j = 0; j < f.w * f.h; j += 1) if (f.data[4 * j + 3]) { const y = y0 + Math.floor(j / f.w); if (y < top) top = y; if (y > low) low = y; }
         const fx = fxPixels(L, out.pose); for (let k = 1; k < fx.length; k += 5) top = Math.min(top, y0 + fx[k]);

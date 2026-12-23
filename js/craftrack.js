@@ -14,9 +14,14 @@
 // after each redraw.
 //
 // Which pages are on the rack (rackPages): starters always; an animal once that critter is in the
-// kid's critter album (album.js); a home once one of its animals is on the rack; and a page once
-// found stays. Opening the rack keeps the day each page was found in
+// kid's critter album (album.js); a home once one of its animals is on the rack; the ocean's
+// starters unless the kid plays the little games (littlerules.js); its other pages by hiding in
+// chores (chorefinds.js); and a page once found stays. Opening the rack keeps the day each page was found in
 // kid.craft.pages[<id>] = { f, p } (f found on, p times printed).
+//
+// An ocean page comes in two drawings, true to nature and patterned (craftpages.js drawingsOf), and
+// the kid picks one on its page: kid.craft.pages[<id>].s = 'patterned', or nothing for the first.
+// The rack, Print and an ask (its s) show and print the picked one; both come alive as one animal.
 //
 // Paper: kid.craft.paper = { d: the day, n: sheets printed that day }. A kid prints on their
 // own up to the family's daily number (craftrules.js pagesPerDay, a parent's setting),
@@ -45,10 +50,11 @@
 
 import { ui, state, kidById, render, save, toast, today, family, cloudCfg } from './ctx.js';
 import { loadCloud } from './sync-ui.js';
-import { PAGES, pageFor } from './craftpages.js';
+import { PAGES, pageFor, drawingsOf } from './craftpages.js';
 import { pageSvg } from './craftpage.js';
 import { pagesPerDay, CRAFT_LOOK } from './craftrules.js';
 import { dayOfWeek } from './logic.js';
+import { playsLittle } from './littlerules.js';
 import { sounds } from './fx.js';
 import { loadArt, heldArt } from './craftstore.js';
 import { isAlive, lookFor, extrasOf, sinceLine } from './craftalive.js';
@@ -56,8 +62,13 @@ import { pixelCanvas, signRgba, livePuppet, playStrip } from './craftshow.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** The set's name, printed at the top of every page. */
-export const SET_NAME = 'Oak Hollow';
+/** The sets' names by a page's zone, printed at the top of its sheet and over its cards on the rack. */
+export const SET_NAMES = { oak: 'Oak Hollow', reef: 'Coral Cove' };
+export const setName = (page) => SET_NAMES[page?.zone] || SET_NAMES.oak;
+/** What the rack says under a set's name. */
+const SET_LINES = { reef: 'Harder pages with lots of small spaces. Pencils or thin markers work best. Pick how each animal looks before you print it.' };
+/** The two ways an ocean animal is drawn, by its drawing's style. */
+export const STYLES = { nature: 'True to nature', patterned: 'Patterned' };
 /** How many asks for a grown-up's print a kid may have open at once. */
 export const MAX_ASKS = 3;
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -70,13 +81,15 @@ const foundOn = (kid, id) => kid?.craft?.pages?.[id]?.f || null;
  * The pages on a kid's rack, in page-number order: a page with no `find` (a starter); one with
  * find: { album: critterId } once that critter is in kid.critterAlbum (any photo); one a sibling
  * shared (kid.craft.shared[id]); a home with find: 'animals' once an animal page whose `home` is
- * its id is on the rack; and any page already found (kid.craft.pages[id].f), whatever else changed.
+ * its id is on the rack; one with find: 'older' unless the kid plays the little games; and any page
+ * already found (kid.craft.pages[id].f: in a chore, say), whatever else changed.
  */
 export function rackPages(kid, pages = PAGES) {
   const sorted = [...pages].sort((a, b) => a.n - b.n);
   const own = (p) => Boolean(foundOn(kid, p.id))
     || !p.find
     || Boolean(kid?.craft?.shared?.[p.id])
+    || (p.find === 'older' && !playsLittle(kid))
     || (typeof p.find === 'object' && Boolean(p.find.album) && Boolean(kid?.critterAlbum?.[p.find.album]));
   const on = new Set(sorted.filter(own).map((p) => p.id));
   for (const p of sorted) {
@@ -101,6 +114,20 @@ export function findPages(kid, day, pages = PAGES) {
 
 /** How often a kid has printed a page (0: never, which shows the "New" tag). */
 export const timesPrinted = (kid, id) => kid?.craft?.pages?.[id]?.p || 0;
+
+// ---------- the two drawings of an ocean page ----------
+
+/** The style a kid picked for a page: 'patterned', or 'nature' (the page itself), as every page starts. */
+export const styleOf = (kid, page) => (kid?.craft?.pages?.[page?.id]?.s === 'patterned' && drawingsOf(page).length > 1 ? 'patterned' : 'nature');
+/** A page in a style: its patterned drawing, or the page. */
+export const inStyle = (page, style) => (style === 'patterned' && drawingsOf(page).find((p) => p.style === 'patterned')) || page;
+/** The kid picks a style for a page they have. Returns whether it changed. */
+export function pickStyle(kid, page, style) {
+  const e = kid?.craft?.pages?.[page?.id];
+  if (!e || !STYLES[style] || drawingsOf(page).length < 2 || styleOf(kid, page) === style) return false;
+  if (style === 'patterned') e.s = style; else delete e.s;
+  return true;
+}
 
 // ---------- sharing with brothers and sisters ----------
 
@@ -204,7 +231,8 @@ export function askPage(kid, id, day, pages = PAGES) {
   if (openAsks(kid).length >= MAX_ASKS) return 'full';
   kid.craft ||= {};
   kid.craft.asks ||= {};
-  kid.craft.asks[askKey(id)] = { t: 'page', page: id, d: day };
+  const patterned = styleOf(kid, pages.find((p) => p.id === id)) === 'patterned';
+  kid.craft.asks[askKey(id)] = { t: 'page', page: id, d: day, ...(patterned ? { s: 'patterned' } : {}) };
   return 'asked';
 }
 
@@ -227,13 +255,13 @@ export function dropAsk(kid, key) {
   return true;
 }
 
-/** Every open ask for a page that exists, kid by kid: [{ kid, key, ask, page }]. */
+/** Every open ask for a page that exists, kid by kid: [{ kid, key, ask, page }], page in the style that was asked for. */
 export function asksToPrint(kids, pages = PAGES) {
   const out = [];
   for (const kid of kids || []) {
     for (const [key, ask] of openAsks(kid)) {
       const page = pages.find((p) => p.id === ask.page);
-      if (page) out.push({ kid, key, ask, page });
+      if (page) out.push({ kid, key, ask, page: inStyle(page, ask.s) });
     }
   }
   return out;
@@ -254,7 +282,7 @@ export function asksCardHtml(kids, settings, day, pages = PAGES) {
       ${list.map(({ kid, key, page }) => `
         <div class="list-row cs-row ca-row" data-kid="${esc(kid.id)}" data-key="${esc(key)}">
           <span class="cs-ic" aria-hidden="true">🖍️</span>
-          <div class="grow"><b>${esc(kid.name)} asks for a coloring page: ${esc(page.name)}</b> <small class="muted">(${paperUsed(kid, day)} of ${per} sheets used today)</small></div>
+          <div class="grow"><b>${esc(kid.name)} asks for a coloring page: ${esc(page.name)}${page.style ? ', patterned' : ''}</b> <small class="muted">(${paperUsed(kid, day)} of ${per} sheets used today)</small></div>
           <button class="btn" data-action="rack-ask-print" data-kid="${esc(kid.id)}" data-key="${esc(key)}" aria-label="Print ${esc(page.name)} for ${esc(kid.name)}">🖨️ Print</button>
           <button class="btn ghost" data-action="rack-ask-no" data-kid="${esc(kid.id)}" data-key="${esc(key)}" aria-label="Not now: ${esc(kid.name)}'s ${esc(page.name)}">Not now</button>
         </div>`).join('')}
@@ -278,7 +306,7 @@ export function paperLine(left) {
 export const askedLine = (ask) => `Asked on ${WEEKDAY[dayOfWeek(ask.d)]}. Waiting for a grown-up.`;
 
 /** The sheet as printed for a kid: their first name on it, the set's name at the top. */
-export const sheetFor = (page, kid) => pageSvg(page, { kid: firstName(kid), set: SET_NAME });
+export const sheetFor = (page, kid) => pageSvg(page, { kid: firstName(kid), set: setName(page) });
 
 // ---------- the print view ----------
 
@@ -301,7 +329,7 @@ function openPrint(kid, page, mode = 'kid', key = null) {
   const already = !view.el.hidden && history.state?.kqRack === 'print';
   Object.assign(view, { kidId: kid.id, page, mode, key, settled: false });
   view.el.innerHTML = `<div class="cr-bar">${barHtml()}</div>
-    <p class="cr-note">Print on Letter paper at full size: scale 100%, not "fit to page". Color, or black and white, both work.</p>
+    <p class="cr-note">Print on Letter paper at full size: scale 100%, not "fit to page". Color, or black and white, both work.${page.fine ? ' Color it with pencils or thin markers.' : ''}</p>
     <div class="cr-pages"><div class="cr-page" data-page="${esc(page.id)}" data-kid="${esc(kid.id)}">${sheetFor(page, kid)}</div></div>`;
   view.el.hidden = false;
   view.el.scrollTop = 0;
@@ -362,15 +390,18 @@ export function viewRack() {
   return page ? pageHtml(kid, page) : rackHtml(kid, pages);
 }
 
+const setIcon = (zone) => (zone === 'reef' ? '🌊' : '🌳');
+
 function rackHtml(kid, pages) {
   const left = paperLeft(kid, state.settings, today());
+  const sets = Object.keys(SET_NAMES).map((zone) => [zone, pages.filter((p) => (p.zone || 'oak') === zone)]).filter(([, list]) => list.length);
   const card = (p) => {
     const n = timesPrinted(kid, p.id);
     const alive = isAlive(kid, p.id); const art = alive && artHere(kid, p.id);
     const tag = alive ? '<span class="guide-mark rack-alive">Alive</span>' : n ? '' : '<span class="guide-mark rack-new">New</span>';
     return `<div class="guide-card rack-card${alive ? ' alive' : n ? '' : ' new'}" data-id="${esc(p.id)}">
         <button class="guide-go" data-action="rack-open" data-id="${esc(p.id)}" aria-label="${esc(p.name)}${alive ? ', alive' : n ? '' : ', new'}">
-          <span class="guide-thumb rack-thumb" aria-hidden="true">${sheetFor(p, kid)}${art ? `<span class="rk-mini" data-alive-mini="${esc(p.id)}"></span>` : ''}</span>
+          <span class="guide-thumb rack-thumb" aria-hidden="true">${sheetFor(inStyle(p, styleOf(kid, p)), kid)}${art ? `<span class="rk-mini" data-alive-mini="${esc(p.id)}"></span>` : ''}</span>
           <b>${esc(p.name)}</b>
           <small>${kindName(p)} · ${n ? printedWords(n) : 'not printed yet'}${pageAsk(kid, p.id) ? ' · asked a grown-up' : ''}</small>
         </button>
@@ -384,7 +415,9 @@ function rackHtml(kid, pages) {
         <div class="kid-title"><b>🖍️ Coloring pages</b><small>${esc(kid.name)}'s page rack · ${pages.length} ${pages.length === 1 ? 'page' : 'pages'}</small></div>
       </header>
       <p class="rack-paper${left ? '' : ' out'}">${esc(paperLine(left))}</p>
-      <div class="guide-grid rack-grid">${pages.map(card).join('')}</div>
+      ${sets.length > 1 ? `<div class="rack-jumps">${sets.map(([zone, list]) => `<button class="btn ghost" data-action="rack-set" data-set="${esc(zone)}">${setIcon(zone)} ${esc(SET_NAMES[zone])}: ${list.length} ${list.length === 1 ? 'page' : 'pages'}</button>`).join('')}</div>` : ''}
+      ${sets.map(([zone, list]) => `${sets.length > 1 || zone !== 'oak' ? `<h2 class="rack-set" data-set="${esc(zone)}">${setIcon(zone)} ${esc(SET_NAMES[zone])}</h2>` : ''}${SET_LINES[zone] ? `<p class="rack-set-line">${esc(SET_LINES[zone])}</p>` : ''}
+      <div class="guide-grid rack-grid">${list.map(card).join('')}</div>`).join('\n      ')}
     </div>`;
 }
 
@@ -402,14 +435,16 @@ function pageHtml(kid, page) {
         <div class="gd-title"><b>${esc(page.name)}</b><small>${kindName(page)} · ${alive ? 'Alive' : n ? printedWords(n) : 'New'}${alive && n ? ` · ${printedWords(n)}` : ''}</small></div>
       </header>
       <div class="rk-body">
-        <figure class="gd-pic rk-sheet">${sheetFor(page, kid)}</figure>
+        <figure class="gd-pic rk-sheet">${sheetFor(inStyle(page, styleOf(kid, page)), kid)}</figure>
         <div class="rk-side">
           ${art ? `<div class="rk-alive">
             <div class="rk-stage" data-alive-big="${esc(page.id)}"></div>
             <div class="rk-alive-row"><div class="cr-px rk-sign" data-alive-sign="${esc(page.id)}"></div><p class="rk-since">${esc(since)}</p></div>
+            ${page.zone === 'reef' ? `<p class="rk-soon">It swims here until ${esc(SET_NAMES.reef)} opens.</p>` : ''}
           </div>` : alive && art === null ? `<p class="rk-since rk-elsewhere">Alive on another tablet</p>` : ''}
           ${page.fact ? `<p class="rk-fact">${esc(page.fact)}</p>` : ''}
           ${from ? `<p class="rk-from">🎁 ${esc(from)} shared this page with you.</p>` : ''}
+          ${stylesHtml(kid, page)}
           <p class="rack-paper${left ? '' : ' out'}">${esc(paperLine(left))}</p>
           <div class="rk-buttons">
             ${left ? `<button class="btn huge rk-go" data-action="rack-print" data-id="${esc(page.id)}">🖨️ Print</button>` : ''}
@@ -419,6 +454,15 @@ function pageHtml(kid, page) {
         </div>
       </div>
     </div>`;
+}
+
+/** On an ocean page: a button for each way it is drawn, the picked one pressed ('' for a page with one drawing). */
+function stylesHtml(kid, page) {
+  if (drawingsOf(page).length < 2) return '';
+  const now = styleOf(kid, page);
+  return `<div class="rk-styles" role="group" aria-label="How the ${esc(page.name)} is drawn">${Object.entries(STYLES).map(([style, words]) => `
+            <button class="btn rk-style${style === now ? ' on' : ''}" data-action="rack-style" data-id="${esc(page.id)}" data-style="${style}" aria-pressed="${style === now}">${style === 'patterned' ? '🌸' : '🌿'} ${esc(words)}</button>`).join('')}
+          </div>`;
 }
 
 // Shares made on this device this session, `<siblingId>:<pageId>`: the row says "has it" at once,
@@ -480,6 +524,8 @@ function liveFor(kid, page) {
   return moving.get(key);
 }
 
+const toSet = (zone) => document.querySelector(`.rack-set[data-set="${zone}"]`)?.scrollIntoView({ block: 'start' });
+
 /** After a redraw: each living picture on the rack or the page starts moving, one at a time so the screen comes up first. */
 export function mountRack(root) {
   const kid = kidById(ui.kidId); if (!kid) return;
@@ -516,13 +562,25 @@ export const pageById = (id) => PAGES.find((p) => p.id === id) || null;
 export const rackActions = {
   'rack-back': () => { ui.view = 'kid'; ui.rackPage = null; render(); },
   'rack-open': (el) => { ui.rackPage = el.dataset.id; sounds.tap(); render(); window.scrollTo(0, 0); },
-  'rack-close': () => { ui.rackPage = null; render(); window.scrollTo(0, 0); },
+  'rack-close': () => {   // back to the top of the rack, or of the set the page is in further down
+    const set = pageById(ui.rackPage)?.zone; ui.rackPage = null; render(); window.scrollTo(0, 0);
+    if (set && set !== 'oak') toSet(set);
+  },
+  'rack-set': (el) => { sounds.tap(); toSet(el.dataset.set); },
   'rack-print': (el) => {
     const kid = kidById(ui.kidId);
     const page = pageById(el.dataset.id);
     if (!kid || !page) return;
     sounds.tap();
-    openPrint(kid, page, 'kid');
+    openPrint(kid, inStyle(page, styleOf(kid, page)), 'kid');
+  },
+  'rack-style': (el) => {
+    const kid = kidById(ui.kidId);
+    const page = pageById(el.dataset.id);
+    if (!page || !pickStyle(kid, page, el.dataset.style)) return;
+    save();
+    sounds.tap();
+    render();
   },
   'rack-ask': (el) => {
     const kid = kidById(ui.kidId);
@@ -556,7 +614,7 @@ export const rackActions = {
     const ask = kid?.craft?.asks?.[el.dataset.key];
     const page = ask && pageById(ask.page);
     if (!page) return;
-    openPrint(kid, page, 'parent', el.dataset.key);
+    openPrint(kid, inStyle(page, ask.s), 'parent', el.dataset.key);
   },
   'rack-ask-no': (el) => {
     const kid = kidById(el.dataset.kid);

@@ -4,9 +4,9 @@
 // The finding rules use made-up pages; one test walks the real ones.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rackPages, findPages, shareTargets, shareEntry, receivePage, timesPrinted, paperUsed, paperLeft, kidPrint, countSheet, askKey, askPage, openAsks, pageAsk, settleAsk, dropAsk, asksToPrint, asksCardHtml, paperLine, askedLine, sheetFor, MAX_ASKS, SET_NAME } from '../js/craftrack.js';
+import { rackPages, findPages, shareTargets, shareEntry, receivePage, timesPrinted, paperUsed, paperLeft, kidPrint, countSheet, askKey, askPage, openAsks, pageAsk, settleAsk, dropAsk, asksToPrint, asksCardHtml, paperLine, askedLine, sheetFor, styleOf, inStyle, pickStyle, setName, MAX_ASKS, SET_NAMES } from '../js/craftrack.js';
 import { pagesPerDay, PAGES_PER_DAY, PAGES_PER_DAY_MIN, PAGES_PER_DAY_MAX } from '../js/craftrules.js';
-import { PAGES } from '../js/craftpages.js';
+import { PAGES, PATTERNED } from '../js/craftpages.js';
 import { splitState, migrate, planWrites, diffDocs, DELETE, AddTo, Increase } from '../js/store.js';
 
 // a Wednesday, the next day, its Monday, and the next Monday
@@ -24,6 +24,7 @@ const HOME = mk('made-up-burrow', 9, { kind: 'home', find: 'animals' });
 const LONELY = mk('made-up-nest', 4, { kind: 'home', find: 'animals' });
 const SET = [STARTER, ALBUM, HOME, STARTER2, LONELY];
 const ids = (list) => list.map((p) => p.id);
+const rackOf = rackPages;
 const kidWith = (more = {}) => ({ id: 'k1', name: 'Ava', color: '#ff6b6b', ...more });
 
 // ---------- which pages are on the rack ----------
@@ -33,10 +34,21 @@ test('starters are always on the rack, in page-number order', () => {
   assert.deepEqual(ids(rackPages(null, SET)), ['made-up-early', 'made-up-starter'], 'even with no kid at all');
 });
 
+test('the ocean\'s pages: the turtle and the octopus are on every rack but a little-games kid\'s; the others come by a chore or a brother or sister', () => {
+  const reef = PAGES.filter((p) => p.zone === 'reef'); const on = (kid) => ids(rackPages(kid)).filter((id) => id.startsWith('reef-'));
+  assert.deepEqual(on(kidWith()), ['reef-turtle', 'reef-octopus']);
+  const little = { littleGames: true, little: { since: MON } };
+  assert.deepEqual(on(kidWith(little)), [], 'a little-games kid starts with none');
+  assert.deepEqual(on(kidWith({ ...little, craft: { shared: { 'reef-manta': { from: 'k2', d: MON } } } })), ['reef-manta'], 'but keeps the ones shared with them');
+  assert.deepEqual(on(kidWith({ ...little, craft: { pages: { 'reef-turtle': { f: MON, p: 1 } } } })), ['reef-turtle'], 'and the ones found before the little games were turned on');
+  assert.deepEqual(on(kidWith({ craft: { pages: { 'reef-jelly': { f: MON, p: 0 } } } })), ['reef-turtle', 'reef-jelly', 'reef-octopus'], 'a chore\'s');
+  for (const p of reef) assert.equal(p.find, ['reef-turtle', 'reef-octopus'].includes(p.id) ? 'older' : 'chores', p.id);
+});
+
 test('the real pages: the den, fox, owl and frog are starters; each other animal comes with its critter in the album, its home with its animals', () => {
-  const real = [...PAGES].sort((a, b) => a.n - b.n);
+  const OAK = PAGES.filter((p) => p.zone === 'oak'); const real = [...OAK].sort((a, b) => a.n - b.n); const rackPages = (kid) => rackOf(kid, OAK);
   assert.deepEqual(ids(rackPages(kidWith())), ['oak-den', 'oak-fox', 'oak-tree', 'oak-owl', 'oak-pond', 'oak-frog'], 'a new kid: the starters and the homes of their animals');
-  for (const p of PAGES) {
+  for (const p of OAK) {
     const f = p.find;
     assert.ok(f === undefined || (f === 'animals' && p.kind === 'home') || (typeof f === 'object' && typeof f.album === 'string' && f.album), `${p.id}: find is none, { album } or 'animals' on a home`);
   }
@@ -122,7 +134,39 @@ test('the printed sheet carries the kid\'s first name and the set\'s name', () =
   const svg = sheetFor(PAGES[0], kidWith({ name: 'Ava Example' }));
   assert.match(svg, />Ava's /);
   assert.ok(!svg.includes('Example'));
-  assert.ok(svg.includes(`>${SET_NAME}<`));
+  assert.ok(svg.includes(`>${SET_NAMES.oak}<`));
+  const sea = PAGES.find((p) => p.zone === 'reef');
+  assert.ok(sheetFor(sea, kidWith()).includes('>Coral Cove<'), 'an ocean page has its own set\'s name');
+  assert.deepEqual([setName(PAGES[0]), setName(sea), setName(STARTER)], ['Oak Hollow', 'Coral Cove', 'Oak Hollow']);
+});
+
+test('an ocean page is true to nature until the kid picks patterned; the sheet and an ask follow the pick, and the kid\'s own print', () => {
+  const page = PAGES.find((p) => p.id === 'reef-turtle'); const other = PATTERNED.find((p) => p.id === 'reef-turtle'); const kid = kidWith();
+  assert.equal(pickStyle(kid, page, 'patterned'), false, 'not on their rack yet');
+  findPages(kid, MON);
+  assert.equal(styleOf(kid, page), 'nature');
+  assert.equal(inStyle(page, styleOf(kid, page)), page);
+  assert.equal(pickStyle(kid, page, 'nature'), false, 'it is that already');
+  assert.equal(pickStyle(kid, page, 'stripes'), false, 'no such style');
+  assert.equal(pickStyle(kid, page, 'patterned'), true);
+  assert.deepEqual(kid.craft.pages[page.id], { f: MON, p: 0, s: 'patterned' });
+  assert.equal(inStyle(page, styleOf(kid, page)), other);
+  kidPrint(kid, page.id, {}, WED);
+  assert.deepEqual(kid.craft.pages[page.id], { f: MON, p: 1, s: 'patterned' }, 'printing keeps the pick');
+  // the ask carries it, and changing it afterwards leaves the ask as it was asked
+  askPage(kid, page.id, WED);
+  assert.deepEqual(kid.craft.asks[askKey(page.id)], { t: 'page', page: page.id, d: WED, s: 'patterned' });
+  assert.equal(pickStyle(kid, page, 'nature'), true);
+  assert.deepEqual(kid.craft.pages[page.id], { f: MON, p: 1 });
+  assert.equal(asksToPrint([kid])[0].page, other, 'the parent prints what was asked for');
+  assert.match(asksCardHtml([kid], {}, WED), /Green sea turtle, patterned/);
+  dropAsk(kid, askKey(page.id)); askPage(kid, page.id, WED);
+  assert.deepEqual(kid.craft.asks[askKey(page.id)], { t: 'page', page: page.id, d: WED });
+  assert.equal(asksToPrint([kid])[0].page, page);
+  // a page with one drawing has no styles
+  const fox = PAGES.find((p) => p.id === 'oak-fox');
+  assert.equal(pickStyle(kid, fox, 'patterned'), false);
+  assert.equal(inStyle(fox, 'patterned'), fox);
 });
 
 // ---------- asking a grown-up ----------

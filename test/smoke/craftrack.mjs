@@ -10,6 +10,7 @@
 // opens the same view with Ava's name, printing settles the ask once however often it is pressed,
 // and the row is gone after Back. A second ask, after a reload (the rack loads on demand for the
 // parent's Today), is answered "Not now" and clears too; after another reload nothing comes back.
+// An ocean page has two styles to pick from, and the picked one prints; alive, it swims in water.
 // Saves screenshots of the rack and the page at 1280 x 800 and 412 x 915, and the print view.
 // Run: node test/smoke/craftrack.mjs [outDir]
 // (needs `ln -s /opt/node-tools/node_modules node_modules` when node_modules is missing)
@@ -20,8 +21,10 @@ import { serve } from '../helpers/serve.mjs';
 import { emptyState, defaultTasks, fallbackHash, dayOfWeek } from '../../js/logic.js';
 import { openKid, openParents } from '../helpers/open-kid.mjs';
 import { TEST_DAY, at } from '../helpers/clock.mjs';
-import { PAGES } from '../../js/craftpages.js';
-import { SET_NAME, askKey } from '../../js/craftrack.js';
+import { PAGES, PATTERNED } from '../../js/craftpages.js';
+import { partMasks } from '../../js/craftpage.js';
+import { pack } from '../../js/pagescan.js';
+import { SET_NAMES, askKey } from '../../js/craftrack.js';
 
 const out = (process.argv[2] || 'previews/craftrack').replace(/\/$/, '');
 fs.mkdirSync(out, { recursive: true });
@@ -30,6 +33,7 @@ const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday
 const FOX = PAGES.find((p) => p.id === 'oak-fox');
 const KEY = askKey(FOX.id);
 const PER_DAY = 2;
+const THERE = PAGES.filter((p) => p.find !== 'chores');   // the ocean's other pages hide in chores
 
 function family() {
   const s = emptyState();
@@ -114,13 +118,14 @@ await page.reload();
 
 // ---- the rack: every page on it, each new, found today ----
 await toRack(page);
-assert.equal(await page.locator('.rack-card').count(), PAGES.length, 'every page there is (each critter of the album pages is in her album)');
-assert.equal(await page.locator('.rack-card .rack-new').count(), PAGES.length, 'each carries "New"');
+assert.equal(await page.locator('.rack-card').count(), THERE.length, 'every page there is (each critter of the album pages is in her album) but those only a chore brings');
+assert.equal(await page.locator('.rack-card .rack-new').count(), THERE.length, 'each carries "New"');
+assert.deepEqual((await page.locator('.rack-set').allTextContents()).map((w) => w.replace(/^\W+/u, '')), Object.values(SET_NAMES), 'Oak Hollow\'s pages, then the ocean\'s');
 assert.equal(await text(page, '.page-rack > .rack-paper'), `You can print ${PER_DAY} more pages today.`);
 assert.match(await text(page, `.rack-card[data-id="${FOX.id}"] .guide-go`), new RegExp(`${FOX.name}.*Animal`));
 assert.ok(await page.locator(`.rack-card[data-id="${FOX.id}"] .rack-thumb svg`).count(), 'the sheet itself, small');
 const found = await saved(page);
-assert.deepEqual(Object.keys(found.pages).sort(), PAGES.map((p) => p.id).sort());
+assert.deepEqual(Object.keys(found.pages).sort(), THERE.map((p) => p.id).sort());
 for (const e of Object.values(found.pages)) assert.deepEqual(e, { f: day, p: 0 });
 await page.clock.runFor(400);
 await shot(page, 'rack-tablet');
@@ -142,7 +147,7 @@ await page.waitForSelector('.rk-print:not([hidden]) .cr-page svg');
 assert.equal(ctx.pages().length, tabs, 'no new window or tab');
 assert.equal(await page.evaluate(() => history.state?.kqRack), 'print');
 const words = await page.evaluate(() => [...document.querySelectorAll('.rk-print .cr-page svg text')].map((t) => t.textContent));
-assert.ok(words.includes(SET_NAME), 'the set name on the sheet');
+assert.ok(words.includes(SET_NAMES.oak), 'the set name on the sheet');
 assert.ok(words.some((w) => w.startsWith("Ava's ")), 'Ava\'s name on the sheet');
 assert.match(await text(page, '.rk-print .cr-note'), /Letter paper at full size: scale 100%/);
 await printsOneLetter(page, 'the fox for Ava', `${out}/fox-for-ava.pdf`);
@@ -301,6 +306,37 @@ await tap(page2, `.rack-card[data-id="${FOX.id}"] .guide-go`);
 await page2.waitForSelector('.rack-page');
 assert.equal(await page2.locator('.rk-share').count(), 0, 'a page Ben has (a starter): no share row');
 await tap(page2, '[data-action="rack-close"]');
+// ---- an ocean page comes in two styles: the kid's pick is kept, and it is what prints ----
+const SEA = PATTERNED.find((p) => p.id === 'reef-turtle');
+assert.equal(await page2.locator('.rk-style').count(), 0, 'a page with one drawing has no styles');
+await tap(page2, `.rack-card[data-id="${SEA.id}"] .guide-go`);
+await page2.waitForSelector('.rk-style');
+const styles = async (sel) => (await page2.locator(sel).allTextContents()).map((w) => w.replace(/^\W+/u, ''));
+assert.deepEqual(await styles('.rk-style'), ['True to nature', 'Patterned']);
+assert.deepEqual(await styles('.rk-style.on'), ['True to nature']);
+const nature = await page2.locator('.rk-sheet').innerHTML();
+await page2.evaluate(() => window.scrollTo(0, 0));
+await shot(page2, 'ocean-nature-tablet');
+await tap(page2, '.rk-style:not(.on)');
+await until(page2, () => /Patterned/.test(document.querySelector('.rk-style.on')?.textContent), null, 'patterned is picked');
+assert.notEqual(await page2.locator('.rk-sheet').innerHTML(), nature, 'the other drawing shows');
+assert.equal((await saved(page2)).pages[SEA.id].s, 'patterned');
+await shot(page2, 'ocean-patterned-tablet');
+await page2.setViewportSize({ width: 412, height: 915 });
+await page2.clock.runFor(300);
+await shot(page2, 'ocean-patterned-phone');
+await page2.setViewportSize({ width: 1280, height: 800 });
+await page2.click('.rk-go');
+await page2.waitForSelector('.rk-print:not([hidden]) .cr-page svg');
+assert.equal(await page2.evaluate(() => document.querySelector('.rk-print .cr-page svg').innerHTML.includes('Coral Cove')), true, 'Coral Cove on the sheet');
+await printsOneLetter(page2, 'the patterned turtle', `${out}/turtle-patterned.pdf`);
+await page2.click('.rk-print [data-action="rack-print-close"]');
+await page2.waitForSelector('.rk-print', { state: 'hidden' });
+await tap(page2, '[data-action="rack-close"]');
+await page2.evaluate(() => document.querySelectorAll('.rack-set')[1].scrollIntoView());
+await page2.clock.runFor(300);
+await shot(page2, 'ocean-rack-tablet');
+
 await tap(page2, `.rack-card[data-id="${TAIL.id}"] .guide-go`);
 await page2.waitForSelector('.rk-share-go[data-to="kid_ben"]');
 assert.equal(await text(page2, '.rk-share-title'), 'Share this page with');
@@ -319,6 +355,58 @@ await page2.waitForSelector('.rk-from');
 assert.equal(await text(page2, '.rk-from'), '🎁 Ava shared this page with you.');
 await shot(page2, 'shared-page');
 await ctx2.close();
+
+// ---- a living ocean animal swims in water on its page and on the rack; the jump buttons lead to its set ----
+const docOf = (t, colors) => {   // a kept picture of the page colored part by part (as craftalive.js artDoc keeps a scan)
+  const m = partMasks(t); const color = (i) => colors[t.parts[i].id] || colors['*']; const pal = [...new Set(t.parts.map((p, i) => color(i)))];
+  const px = new Uint8Array(m.w * m.h); for (let j = 0; j < px.length; j += 1) if (m.owner[j]) px[j] = pal.indexOf(color(m.owner[j] - 1)) + 1;
+  return { ...pack({ lookA: { w: m.w, h: m.h, pal, px }, name: null, snack: null }), n: t.n, b: {} };
+};
+const GREENS = { '*': '#6fae5a', shell: '#8a5a2b', head: '#8fc46a' };
+const ctx3 = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+const page3 = await ctx3.newPage();
+page3.on('pageerror', (e) => errors.push(e.message));
+await page3.clock.install({ time: at(day, '16:00') });
+await page3.goto(site.url);
+const swims = structuredClone(two); swims.kids[0].craft = { pages: { [SEA.id]: { f: day, p: 1, s: 'patterned', a: 1, d: day } } };
+await page3.evaluate(async ([s, d, doc]) => {
+  localStorage.setItem('kidquest.v1', JSON.stringify(s));
+  localStorage.setItem('kidquest.house', JSON.stringify({ kid_ava: { day: d, inside: false, place: 'out' }, kid_ben: { day: d, inside: false, place: 'out' } }));
+  localStorage.setItem('kidquest.night', 'day');
+  await new Promise((done, fail) => {
+    const req = indexedDB.open('kidquest-craft', 1); req.onupgradeneeded = () => req.result.createObjectStore('art'); req.onerror = () => fail(req.error);
+    req.onsuccess = () => { const db = req.result; const tx = db.transaction('art', 'readwrite'); tx.objectStore('art').put({ rev: 1, doc }, 'kid_ava|reef-turtle'); tx.oncomplete = () => { db.close(); done(); }; tx.onerror = () => fail(tx.error); };
+  });
+}, [swims, day, docOf(SEA, GREENS)]);
+await page3.reload();
+await toRack(page3);
+await page3.evaluate(() => window.scrollTo(0, 0));
+assert.deepEqual((await page3.locator('.rack-jumps button').allTextContents()).map((w) => w.replace(/^\W+/u, '')), ['Oak Hollow: 16 pages', 'Coral Cove: 2 pages']);
+await page3.click('.rack-jumps [data-set="reef"]');
+await page3.waitForFunction(() => { const r = document.querySelector('.rack-set[data-set="reef"]').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; });
+await until(page3, () => Boolean(document.querySelector('.rack-card[data-id="reef-turtle"] [data-alive-mini] canvas')), null, 'the turtle is alive on the rack');
+await page3.clock.runFor(600);
+await shot(page3, 'ocean-alive-rack-tablet');
+await page3.click(`.rack-card[data-id="${SEA.id}"] .guide-go`);
+await until(page3, () => Boolean(document.querySelector('[data-alive-big] canvas')), null, 'the turtle swims on its page');
+await page3.clock.runFor(1500);
+assert.equal(await text(page3, '.rk-soon'), 'It swims here until Coral Cove opens.');
+const fits = () => page3.evaluate(() => {
+  const w = document.documentElement.clientWidth; const side = document.querySelector('.rk-side');
+  return [...document.querySelectorAll('.rack-page .rk-sheet, .rack-page .rk-side > *, .rack-page .gd-head')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= -1 && r.right <= w + 1; })
+    && (side.scrollHeight <= side.clientHeight + 1 || getComputedStyle(side).overflowY === 'auto' || w < 900);
+});
+assert.ok(await fits(), 'the water, the styles and the buttons all fit');
+await shot(page3, 'ocean-alive-tablet');
+await page3.setViewportSize({ width: 412, height: 915 });
+await page3.clock.runFor(600);
+await page3.evaluate(() => document.querySelector('.rk-alive').scrollIntoView());
+assert.ok(await fits(), 'and on a phone');
+await shot(page3, 'ocean-alive-phone');
+await page3.setViewportSize({ width: 1280, height: 800 });
+await tap(page3, '[data-action="rack-close"]');
+await page3.waitForFunction(() => { const r = document.querySelector('.rack-set[data-set="reef"]')?.getBoundingClientRect(); return r && r.top >= 0 && r.top < innerHeight; }, null, { timeout: 5000 });
+await ctx3.close();
 await browser.close();
 site.close();
 if (errors.length) { console.log(errors.join('\n')); process.exit(1); }

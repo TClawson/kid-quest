@@ -75,7 +75,7 @@ const kindOf = (role) => (role === 'head' ? 'head' : role === 'ear' ? 'ear' : ro
  * what a brain needs to know of the body, in pixels of a 128 puppet: each leg's length and
  * where the mouth and the top of the head are, from the anchor (x forward, y down); and what
  * kind of body it is: ears, eyes, tail, wing, bushy (a tail as big as the body), holds (its front
- * legs end well above the ground: arms that hold something), flutter (wings behind and in front
+ * legs end well above the ground: arms that hold something), swim (a swimmer's way, craftswim.js STROKES; else null), flutter (wings behind and in front
  * of the body: a butterfly), biped (legs, and none of them back legs), big (a large animal's page,
  * size 'l': on four legs it lies down to sleep), curls (CURLS_UP: a smaller one on four
  * legs that lies down curled up, its head tucked and its tail turned this far; else null), belly (how high the body's lowest row is over the ground).
@@ -140,7 +140,7 @@ export function makeLive(look, t, long = SPRITE) {
     holds: arms.length > 0 && arms.every((p) => p.held),
     flutter: wings.some((p) => p.far) && wings.some((p) => !p.far),
     biped: legs.length > 0 && !legs.some((p) => back(p.role)),
-    big: t.size === 'l', curls: CURLS_UP[t.id] ?? null, belly: body ? Math.max(0, L.ground - 1 - Math.max(...pieces.filter((p) => p.role === 'body').map((p) => p.box[3]))) / k : 0,
+    swim: t.swim || null, big: t.size === 'l', curls: CURLS_UP[t.id] ?? null, belly: body ? Math.max(0, L.ground - 1 - Math.max(...pieces.filter((p) => p.role === 'body').map((p) => p.box[3]))) / k : 0,
   };
   return L;
 }
@@ -178,11 +178,13 @@ const NONE = {};
  * may be left out; shifts are pixels of a 128 puppet and scale with the puppet, turns are degrees):
  *   root: { dx, dy, rot, sx, sy, mid }: the whole animal; it turns and stretches about its feet,
  *     or about its middle with mid (in the air);
- *   body: { dx, dy, rot }; head: { dx, dy, rot } on the body; ears: [rot, rot] on the head;
- *   tail: rot; tip: rot (against the tail); wing: { dx, dy, rot, sx, sy, far }: every wing part
- *     turns and stretches about its pivot (sx 0.5: folded to half its width), a wing behind the
- *     body turned by far more;
- *   legs: { role: { dx, dy, rot, lift } }: a leg hangs from the body at its hip; on the ground it
+ *   body: { dx, dy, rot, sx, sy } (it carries what hangs on it along, but legs keep their own size);
+ *   head: { dx, dy, rot } on the body; ears: [rot, rot] on the head;
+ *   tail: rot; tip: rot (against the tail); tails: [sx, sy], the tail and its tip stretched about the
+ *     tail's pivot (sx 0.5: swung toward you, half as long); wing: { dx, dy, rot, sx, sy, far, fsx, fsy }: every
+ *     wing part turns and stretches about its pivot (sx 0.5: folded to half its width), a wing behind the
+ *     body turned by far more, and stretched by fsx, fsy in place of sx, sy when they are given;
+ *   legs: { role: { dx, dy, rot, lift, sx, sy } }: a leg hangs from the body at its hip; on the ground it
  *     is set down on the ground row whatever the body does (it slides up under the body, or
  *     reaches down a little), then lifted by lift; an arm (a leg that ends well above the ground)
  *     just hangs from the body;
@@ -195,13 +197,13 @@ export function drawLive(L, pose = NONE) {
   const px = (v) => { const a = Math.abs(v || 0); return a < 0.5 ? 0 : Math.sign(v) * Math.max(1, Math.round(a * k)); };
   const rt = pose.root || NONE; const bd = pose.body || NONE; const hd = pose.head || NONE; const wg = pose.wing || NONE; const turn = L.long >= 90 ? 3 : 5;
   const R = mul(T(px(rt.dx), px(rt.dy)), about(rt.mid ? L.mid : [L.anchor[0] + 0.5, L.ground], step(rt.rot, 2), step(rt.sx ?? 1, 0.02) || 1, step(rt.sy ?? 1, 0.02) || 1));
-  const B = mul(T(px(bd.dx), px(bd.dy)), about(L.bodyAt, step(bd.rot, 2)));
+  const B = mul(T(px(bd.dx), px(bd.dy)), about(L.bodyAt, step(bd.rot, 2), step(bd.sx ?? 1, 0.02) || 1, step(bd.sy ?? 1, 0.02) || 1));
   // a leg hung from the body at its hip and turned, and how far its foot then is above its ground row
   const reach = Math.max(1, Math.round(3 * k));
   const hang = (p) => {
     const lg = pose.legs?.[p.role] || NONE; const h = p.pivot;
     const hx = Math.round(B[0] * h[0] + B[2] * h[1] + B[4] - h[0]); const hy = Math.round(B[1] * h[0] + B[3] * h[1] + B[5] - h[1]);
-    const M = mul(R, mul(T(hx + px(lg.dx), hy + px(lg.dy)), about(h, step(lg.rot, 1))));
+    const M = mul(R, mul(T(hx + px(lg.dx), hy + px(lg.dy)), about(h, step(lg.rot, 1), step(lg.sx ?? 1, 0.05) || 1, step(lg.sy ?? 1, 0.05) || 1)));
     let low = -Infinity; const q = p.pts;
     for (let i = 0; i < q.length; i += 2) { const y = M[1] * q[i] + M[3] * q[i + 1] + M[5]; if (y > low) low = y; }
     return [M, Math.round(p.foot - 0.5 - low), lg];
@@ -212,9 +214,9 @@ export function drawLive(L, pose = NONE) {
     let p = pieces[at]; let M;
     if (p.kind === 'head') { M = mul(R, Hd); if (pose.eyes && pose.eyes !== 'open') p = headLook(L, at, pose.eyes); }
     else if (p.kind === 'ear') M = mul(R, mul(Hd, about(p.pivot, step(pose.ears?.[p.n], turn))));
-    else if (p.kind === 'tail') { Tl = mul(B, about(p.pivot, step(pose.tail, turn))); M = mul(R, Tl); }
+    else if (p.kind === 'tail') { Tl = mul(B, about(p.pivot, step(pose.tail, turn), step(pose.tails?.[0] ?? 1, 0.05) || 1, step(pose.tails?.[1] ?? 1, 0.05) || 1)); M = mul(R, Tl); }
     else if (p.kind === 'tip') M = mul(R, mul(Tl, about(p.pivot, step(pose.tip, turn))));
-    else if (p.kind === 'wing') M = mul(R, mul(B, mul(T(px(wg.dx), px(wg.dy)), about(p.pivot, step((wg.rot || 0) + (p.far ? wg.far || 0 : 0), turn), step(wg.sx ?? 1, 0.05) || 1, step(wg.sy ?? 1, 0.05) || 1))));
+    else if (p.kind === 'wing') M = mul(R, mul(B, mul(T(px(wg.dx), px(wg.dy)), about(p.pivot, step((wg.rot || 0) + (p.far ? wg.far || 0 : 0), turn), step((p.far ? wg.fsx : null) ?? wg.sx ?? 1, 0.05) || 1, step((p.far ? wg.fsy : null) ?? wg.sy ?? 1, 0.05) || 1))));
     else if (p.kind === 'leg') {
       const [m, up, lg] = hang(p); M = m;
       if (!pose.air && !p.held) M = mul(T(0, Math.min(up, reach) - px(lg.lift)), M);
@@ -278,8 +280,9 @@ function turned(buf, W, H, p, M) {
 const GLYPH = {
   z: ['###', '.#.', '###'], Z: ['####', '..#.', '.#..', '####'], heart: ['.#.#.', '#####', '#####', '.###.', '..#..'],
   bang: ['##', '##', '##', '..', '##'], note: ['#..', '.#.', '.#.', '#..'], fly: ['#'],
+  bubble: ['.##.', '#..#', '#..#', '.##.'], bub: ['.#.', '#.#', '.#.'],
 };
-const TINT = { z: [255, 255, 255], Z: [255, 255, 255], heart: [232, 82, 122], bang: [255, 196, 46], note: [70, 120, 70], fly: DARK, wing: [120, 140, 176], tongue: [232, 96, 126] };
+const TINT = { z: [255, 255, 255], Z: [255, 255, 255], heart: [232, 82, 122], bang: [255, 196, 46], note: [70, 120, 70], bubble: [214, 240, 250], bub: [214, 240, 250], fly: DARK, wing: [120, 140, 176], tongue: [232, 96, 126] };
 /**
  * The pixels of a pose's effects (pose.fx: [{ kind, x, y }], with x2, y2 for a tongue; pixels of
  * a 128 puppet from the anchor, x forward and y down) as a flat list [x, y, r, g, b, ...] in
@@ -305,23 +308,23 @@ export function fxPixels(L, pose) {
 
 // ---------- the brain ----------
 
-function rand(seed) {
+export function rand(seed) {
   let a = (seed >>> 0) || 1;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-const blank = () => ({ root: { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, mid: false }, body: { dx: 0, dy: 0, rot: 0 }, head: { dx: 0, dy: 0, rot: 0 }, ears: [0, 0], tail: 0, tip: 0, wing: { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, far: 0 }, legs: {}, eyes: 'open', air: false, lift: 0, flip: false, fx: [] });
-const sm = (u) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
+export const blank = () => ({ root: { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, mid: false }, body: { dx: 0, dy: 0, rot: 0 }, head: { dx: 0, dy: 0, rot: 0 }, ears: [0, 0], tail: 0, tip: 0, wing: { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, far: 0 }, legs: {}, eyes: 'open', air: false, lift: 0, flip: false, fx: [] });
+export const sm = (u) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
 /** 0 to 1 over the first `a` ticks of N, back to 0 over the last `r`. */
-const env = (n, N, a, r) => sm(Math.min((n + 1) / a, (N - 1 - n) / r, 1));
-const wave = (n, period) => Math.sin((2 * Math.PI * n) / period);
+export const env = (n, N, a, r) => sm(Math.min((n + 1) / a, (N - 1 - n) / r, 1));
+export const wave = (n, period) => Math.sin((2 * Math.PI * n) / period);
 const front = (role) => /^leg-f/.test(role);
 const smooth = (g) => !g.ears;   // a frog: no ears to flick
 const fourLegs = (g) => !g.biped;   // not a bird that walks: it cannot bow, pounce or sit on its haunches
 /** Does it lie down to sleep: a big animal on four legs, or one that curls up (geom.curls). */
 const lies = (g) => (g.big || g.curls != null) && fourLegs(g);
 const back = (role) => /^leg-b/.test(role);
-const leg = (p, role) => { if (!p.legs[role]) p.legs[role] = { dx: 0, dy: 0, rot: 0, lift: 0 }; return p.legs[role]; };
-const eachLeg = (b, p, fn) => { for (const role of Object.keys(b.g.leg)) fn(leg(p, role), role, b.g.leg[role]); };
+export const leg = (p, role) => { if (!p.legs[role]) p.legs[role] = { dx: 0, dy: 0, rot: 0, lift: 0 }; return p.legs[role]; };
+export const eachLeg = (b, p, fn) => { for (const role of Object.keys(b.g.leg)) fn(leg(p, role), role, b.g.leg[role]); };
 
 // Walking legs: each foot stands for half a round, going back along the ground exactly as fast
 // as the animal goes forward (so it does not skate), then lifts and swings forward. o: { N ticks

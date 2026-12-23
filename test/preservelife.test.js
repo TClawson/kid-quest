@@ -282,7 +282,7 @@ test('gifts with nothing missing are all decorations, then new colors; seeded by
 });
 
 test('the real pages: a new kid\'s visitors are the nine animals not on the rack, each hidden where it fits; a page gift lands on the rack', () => {
-  const missing = PAGES.filter((p) => p.kind === 'animal' && !rackPages(ava()).some((q) => q.id === p.id));
+  const missing = PAGES.filter((p) => p.zone === 'oak' && p.kind === 'animal' && !rackPages(ava()).some((q) => q.id === p.id));
   assert.equal(missing.length, 9);
   const seen = new Set(); const at = {};
   for (const d of days(400)) {
@@ -359,7 +359,7 @@ test('tricks: 2 acts, 3 at friendship 5, 4 at 10; acts of the animal\'s kind, ne
 
 test('tricks of the real pages: each its own three where its kind\'s do not fit (a rabbit thumps, a squirrel nibbles, a heron preens), every act one its body does', () => {
   assert.deepEqual(PAGE_TRICKS, { 'oak-cottontail': ['leap', 'thump', 'earflick'], 'oak-squirrel': ['leap', 'flick', 'nibble'], 'oak-heron': ['preen', 'sniff', 'shake'] });
-  for (const t of PAGES.filter((p) => p.kind === 'animal')) {
+  for (const t of PAGES.filter((p) => p.zone === 'oak' && p.kind === 'animal')) {
     const acts = tricksOf(t.id, t.moves); const m = partMasks(t);
     const look = { w: m.w, h: m.h, pal: ['#e07b28', '#3f9a4c', '#3568c9', '#8a56b8'], px: Uint8Array.from(m.owner, (o) => (o ? ((o - 1) % 4) + 1 : 0)), ink: m.ink };
     const fits = actsFor(t.moves, makeLive(look, t, 56).geom);
@@ -379,7 +379,7 @@ test('pat spots of the real pages: only where the animal has one (no ears on a h
   assert.deepEqual(spots('oak-owl'), ['back', 'tail']);
   assert.deepEqual(spots('oak-frog'), ['back']);
   for (const id of ['oak-fox', 'oak-bear', 'oak-cottontail', 'oak-squirrel']) assert.deepEqual(spots(id), ['back', 'ears', 'tail'], id);
-  for (const t of PAGES.filter((p) => p.kind === 'animal')) {
+  for (const t of PAGES.filter((p) => p.zone === 'oak' && p.kind === 'animal')) {
     for (const d of days(20)) { const s = patSpot('kid_ava', t.id, d, t); assert.ok(t.parts.some((p) => p.role === PAT_ROLES[s.spot][0]), `${t.id}: ${s.spot}`); }
   }
 });

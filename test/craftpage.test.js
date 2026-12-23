@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { PAGES } from '../js/craftpages.js';
-import { SHEET, ART, FRAME, MOD, MARKERS, STRIP, BOXES, WORK, SPRITE, PATCHES, MOVES, stripBits, stripNumber, boxesFor, zOrder, sheetItems, pageSvg, textBox, rasterSheet, checkTemplate, spriteFrame, partMasks } from '../js/craftpage.js';
+import { SHEET, ART, FRAME, MOD, MARKERS, STRIP, BOXES, WORK, SPRITE, PATCHES, MOVES, stripBits, stripNumber, boxesFor, zOrder, sheetItems, pageSvg, textBox, rasterSheet, spacesOf, checkTemplate, spriteFrame, partMasks } from '../js/craftpage.js';
 import { flattenPath, fillPolys, strokePolys } from '../js/pathkit.js';
 import { CRITTER, oval, pill } from './helpers/fakephoto.js';
 
@@ -351,11 +351,11 @@ test('checkTemplate: parts may overlap and end in a point, but each keeps enough
   assert.deepEqual(vary((t) => { part(t, 'leg-bf').d = pill(100, 110, 13, 30, 5); part(t, 'leg-bf').pivot = [106, 120]; part(t, 'leg-bf').z = 5; }), []);
 });
 
-test('checkTemplate: an animal walks, hops or perches, a home has no puppet, and no part is asked for by name', () => {
-  assert.deepEqual(MOVES, ['walk', 'hop', 'perch']);
+test('checkTemplate: an animal walks, hops, perches or swims, a home has no puppet, and no part is asked for by name', () => {
+  assert.deepEqual(MOVES, ['walk', 'hop', 'perch', 'swim']);
   for (const moves of MOVES) assert.deepEqual(vary((t) => { t.moves = moves; }), [], moves);
-  says(vary((t) => { t.moves = 'fly'; }), /moves: "fly" is not walk, hop or perch/);
-  says(vary((t) => { delete t.moves; }), /moves: "undefined" is not walk, hop or perch/);
+  says(vary((t) => { t.moves = 'fly'; }), /moves: "fly" is not walk, hop, perch or swim/);
+  says(vary((t) => { delete t.moves; }), /moves: "undefined" is not walk, hop, perch or swim/);
   says(vary((t) => { t.kind = 'plant'; }), /kind: "plant" is not animal or home/);
   const home = (t) => { t.kind = 'home'; t.door = [108, 190, 45]; delete t.moves; delete t.eyes; delete t.feet; for (const p of t.parts) { delete p.pivot; p.role = p.z > 3 ? 'front' : 'back'; } };
   assert.deepEqual(vary(home), [], 'a home: a door, parts behind and in front of it, and no moves, pivots, eyes or feet');
@@ -373,16 +373,16 @@ test('checkTemplate: an animal walks, hops or perches, a home has no puppet, and
 
 test('every page in js/craftpages.js keeps the rules, and no two share a number or an id', async (t) => {
   if (!existsSync(new URL('../js/craftpages.js', import.meta.url))) { t.skip('js/craftpages.js is not here yet'); return; }
-  const { PAGES, OLDER, VERSIONS } = await import('../js/craftpages.js');
+  const { PAGES, PATTERNED, OLDER, VERSIONS } = await import('../js/craftpages.js');
   assert.ok(Array.isArray(PAGES) && PAGES.length > 0);
-  assert.deepEqual(VERSIONS, [...PAGES, ...OLDER]);
+  assert.deepEqual(VERSIONS, [...PAGES, ...PATTERNED, ...OLDER]);
   for (const p of VERSIONS) {
     assert.deepEqual(checkTemplate(p), [], `${p.id} (page ${p.n}) keeps the rules`);
     assert.ok(pageSvg(p, LONG).includes(`>${p.name}<`));
     const m = partMasks(p);
     for (const [k, q] of m.parts.entries()) assert.ok(m.owner.includes(k + 1), `${p.id}: part ${q.id} shows at sprite size`);
-    for (const key of ['lines', 'fills', 'guides']) for (const q of p[key]) assert.ok(p.parts.some((x) => x.id === q.on), `${p.id}: a mark on "${q.on}"`);
-    for (const key of p.kind === 'animal' ? ['zone', 'fact', 'home', 'size'] : ['zone', 'fact']) assert.equal(typeof p[key], 'string', `${p.id}: ${key}`);
+    for (const key of ['lines', 'fills', 'guides', 'cells']) for (const q of p[key] || []) assert.ok(p.parts.some((x) => x.id === q.on), `${p.id}: a mark on "${q.on}"`);
+    for (const key of p.kind !== 'animal' ? ['zone', 'fact'] : p.zone === 'reef' ? ['zone', 'fact', 'size', 'swim'] : ['zone', 'fact', 'home', 'size']) assert.equal(typeof p[key], 'string', `${p.id}: ${key}`);
   }
   const homes = PAGES.filter((p) => p.kind === 'home');
   for (const p of PAGES) if (p.kind === 'animal' && homes.some((h) => h.id === p.home)) assert.equal(homes.find((h) => h.id === p.home).zone, p.zone, `${p.id} lives in a home of its own zone`);
@@ -393,6 +393,46 @@ test('every page in js/craftpages.js keeps the rules, and no two share a number 
   assert.equal(new Set(VERSIONS.map((p) => p.n)).size, VERSIONS.length, 'no two versions of any page share a number');
   assert.equal(new Set(PAGES.map((p) => p.id)).size, PAGES.length);
   assert.ok(!VERSIONS.some((p) => p.n === PATCHES.n));
+});
+
+test('the ocean\'s pages: fine, swimming, each drawn true to nature and patterned with the same parts', async () => {
+  const { PAGES, PATTERNED, OLDER, VERSIONS, pageFor, drawingsOf } = await import('../js/craftpages.js');
+  const { STROKES } = await import('../js/craftswim.js');
+  const reef = PAGES.filter((p) => p.zone === 'reef');
+  assert.deepEqual(reef.map((p) => p.id), ['reef-turtle', 'reef-lionfish', 'reef-seahorse', 'reef-jelly', 'reef-manta', 'reef-octopus']);
+  assert.deepEqual(PATTERNED.map((p) => p.id), reef.map((p) => p.id));
+  for (const p of reef) {
+    const q = PATTERNED.find((o) => o.id === p.id);
+    assert.ok(p.n > 100 && p.n < 150, `${p.id}: page ${p.n}`);
+    assert.equal(q.n, p.n + 50, 'the patterned one is 50 up');
+    assert.deepEqual([p.style, q.style], [undefined, 'patterned']);
+    for (const key of ['parts', 'lines', 'fills', 'eyes', 'name', 'fact']) assert.equal(q[key], p[key], `${p.id}: the same ${key}`);
+    assert.deepEqual([p.fine, p.moves, Boolean(STROKES[p.swim])], [true, 'swim', true], p.id);
+    assert.deepEqual(drawingsOf(p), [p, q]);
+    assert.equal(pageFor(p.id, q.n), q, 'a picture kept from the patterned print is cut by it');
+    assert.equal(pageFor(p.id), p);
+    for (const t of [p, q]) { const { area } = spacesOf(rasterSheet(t, 5)); const n = area.filter((a) => a >= 6).length; assert.ok(n >= 70 && n <= 250, `${t.id} ${t.n}: ${n} spaces to color`); }
+  }
+  for (const p of PAGES.filter((o) => o.zone !== 'reef')) { assert.deepEqual(drawingsOf(p), [p]); assert.ok(!p.fine && !p.cells, p.id); }
+  assert.ok(!VERSIONS.some((p) => !OLDER.includes(p) && VERSIONS.some((o) => o.n === p.n + 200 && o.id !== p.id)), 'a page drawn again finds its number, 200 up, free');
+});
+
+test('spacesOf: the white spaces of a sheet, shut in by its lines, inside one part each', () => {
+  const square = { id: 'made-up-square', n: 900, name: 'Square', kind: 'animal', moves: 'swim', fine: true, lines: [], fills: [], guides: [], cells: [{ on: 'body', d: 'M 100 90 L 100 130' }, { on: 'body', w: 0.7, d: 'M 80 110 L 100 110' }],
+    parts: [{ id: 'body', role: 'body', z: 0, d: 'M 80 90 L 120 90 L 120 130 L 80 130 Z', pivot: [100, 100] }, { id: 'head', role: 'head', z: 1, d: 'M 110 100 L 150 100 L 150 120 L 110 120 Z', pivot: [115, 110] }] };
+  assert.deepEqual(checkTemplate(square), []);
+  const r = rasterSheet(square, 5); const q = spacesOf(r);
+  assert.equal(q.n, 4, 'two on the left, one on the right, the head');
+  assert.deepEqual(q.part.slice(1).sort(), [1, 1, 1, 2]);
+  const big = [...q.area.slice(1)].sort((a, b) => a - b);
+  assert.ok(Math.abs(big[0] - 19.05 * 19.05) < 8 && Math.abs(big[1] - 19.05 * 19.05) < 8, `a quarter less its lines: ${big}`);
+  assert.equal(q.of[Math.round(100 * 5) * r.w + Math.round(100 * 5)], 0, 'a line is in no space');
+  assert.equal(q.of[0], 0, 'nor is the paper round the picture');
+  // the cells print, thin; a page that is not fine may not have them, and too many tiny spaces are a fault
+  assert.ok(pageSvg(square, LONG).includes('stroke-width="0.7"'));
+  assert.match(checkTemplate({ ...square, fine: false }).join(' '), /only a fine page/);
+  const tiny = { ...square, cells: [{ on: 'body', d: Array.from({ length: 15 }, (_, i) => `M 82 ${92 + 2.4 * i} L 108 ${92 + 2.4 * i}`).join(' ') }, { on: 'body', d: Array.from({ length: 11 }, (_, i) => `M ${82 + 2.4 * i} 92 L ${82 + 2.4 * i} 126`).join(' ') }] };
+  assert.match(checkTemplate(tiny).join(' '), /too small to color/);
 });
 
 test('a page drawn again: the new drawing on the rack under the same id and a new number, the old one kept to scan', async () => {

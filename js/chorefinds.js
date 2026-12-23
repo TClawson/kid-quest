@@ -20,6 +20,9 @@
 //   chores: an animal page the kid doesn't have yet, picked at random (ALBUM_PAGES). A home still
 //   comes once one of its animals is on the rack (craftrack.js rackPages), and a photo on the
 //   train still puts its animal's page on the rack at once.
+// - For a kid who does not play the little games every second one is an ocean page (REEF_PAGES), harder to color;
+//   none while REEF_WAIT ocean pages of theirs are not alive yet, so nobody who would rather not color
+//   them is given more.
 // - A kid who plays the little games (littlerules.js) gets the pages only: no workbench for them.
 //
 // What a chore found is kept on the kid, one entry per chore: kid.craft.chore[`${day}|${taskId}`] =
@@ -35,6 +38,7 @@
 
 import { questTasks, tasksForDay, addDays } from './logic.js';
 import { rng } from './treasure.js';
+import { playsLittle } from './littlerules.js';
 import { mapMaterial, matById, PRISM_SHARE, PRISM_MAP, starterDay, bagTotal, bagPick } from './craftmats.js';
 
 /** Finds a day holds, hidden among its chores. */
@@ -68,6 +72,12 @@ export const ALBUM_PAGES = [
   ['oak-bear', 'meadow-bear'],
   ['oak-monarch', 'meadow-monarch'],
 ];
+
+/** The ocean pages an older kid starts with (find: 'older'), and those that hide in chores (find: 'chores'); the test checks them too. */
+export const REEF_START = ['reef-turtle', 'reef-octopus'];
+export const REEF_PAGES = ['reef-lionfish', 'reef-seahorse', 'reef-jelly', 'reef-manta'];
+/** With this many ocean pages not alive yet, the chores hide no more of them. */
+export const REEF_WAIT = 2;
 
 /** The key of a chore's entry in kid.craft.chore. */
 export const choreKey = (day, taskId) => `${day}|${taskId}`;
@@ -110,13 +120,25 @@ export function rollMaterial(map, rnd = Math.random) {
 }
 
 /** Whether a page is on a kid's rack already: found, shared by a sibling, or its animal photographed. */
-const hasPage = (kid, id, album) => Boolean(kid?.craft?.pages?.[id]?.f || kid?.craft?.shared?.[id] || kid?.critterAlbum?.[album]);
+const hasPage = (kid, id, album) => Boolean(kid?.craft?.pages?.[id]?.f || kid?.craft?.shared?.[id] || (album && kid?.critterAlbum?.[album]));
 
-/** The page a day's chores hide for a kid: one of the animal pages they don't have, at random (null when they have them all). */
+/** The ocean pages that may hide in a kid's chores now: those they lack, none while REEF_WAIT they have are not alive yet. */
+function reefLack(kid) {
+  if (playsLittle(kid)) return [];
+  const has = (id) => REEF_START.includes(id) || hasPage(kid, id);
+  const waiting = [...REEF_START, ...REEF_PAGES].filter((id) => has(id) && !(Number(kid?.craft?.pages?.[id]?.a) > 0));
+  return waiting.length >= REEF_WAIT ? [] : REEF_PAGES.filter((id) => !has(id));
+}
+
+/**
+ * The page a day's chores hide for a kid: one of the animal pages they don't have, at random; an
+ * ocean one every second time (always, once they have the others). null when there is none to give.
+ */
 export function pickPage(kid, day) {
-  const lack = ALBUM_PAGES.filter(([id, album]) => !hasPage(kid, id, album));
-  if (!lack.length) return null;
-  return lack[Math.floor(rng(`${kid?.id}|${day}|which-page`)() * lack.length) % lack.length][0];
+  const lack = ALBUM_PAGES.filter(([id, album]) => !hasPage(kid, id, album)).map(([id]) => id); const reef = reefLack(kid);
+  if (!lack.length && !reef.length) return null;
+  const from = reef.length && (!lack.length || rng(`${kid?.id}|${day}|which-zone`)() < 0.5) ? reef : lack;
+  return from[Math.floor(rng(`${kid?.id}|${day}|which-page`)() * from.length) % from.length];
 }
 
 /**

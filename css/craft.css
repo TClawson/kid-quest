@@ -287,6 +287,15 @@ html.gp-print-open, html.gp-print-open body { overflow: hidden; }
 .rack-paper { margin: 0 0 14px; padding: 8px 12px; font: 700 1.3rem/1.2 var(--px-font); color: var(--px-ink); background: #fff3bf; border: 3px solid var(--px-ink); border-radius: 6px; }
 .rack-paper.out { background: #ffe3e3; }
 .rack-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.rack-set { margin: 18px 0 8px; font: 700 1.6rem/1.2 var(--px-font); color: var(--px-ink); }
+.rack-set { scroll-margin-top: 12px; }
+.rack-jumps { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.rack-jumps + .rack-set { margin-top: 0; }
+.rack-set-line { margin: 0 0 12px; padding: 8px 12px; font: 700 1.1rem/1.3 var(--px-font); color: var(--px-ink); background: #d3f3fb; border: 3px solid var(--px-ink); border-radius: 6px; }
+.rk-styles { display: flex; flex-wrap: wrap; gap: 8px; }
+.rk-style { flex: 1 1 150px; padding: 8px 10px; background: var(--px-paper); color: var(--px-ink); box-shadow: inset 0 -4px 0 var(--px-paper-2), 0 4px 0 var(--px-ink); }
+.rk-style.on { background: #7fdbf0; box-shadow: inset 0 4px 0 rgba(42, 24, 56, .22); transform: translateY(3px); }
+.rk-soon { margin: 0; font: 700 1.05rem/1.3 var(--px-font); color: var(--px-ink); }
 .rack-thumb { background: #e6dcf2; padding: 10px; }
 /* the sheet, small, reads as a sheet of paper */
 .rack-thumb svg { height: 180px; width: auto; box-shadow: 0 2px 6px rgba(42, 24, 56, 0.35); }

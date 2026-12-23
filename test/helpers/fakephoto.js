@@ -5,8 +5,8 @@
 // turned, lit unevenly with a soft shadow edge and a yellow indoor cast, blurred, noisy, with
 // a shiny spot that can sit somewhere else in every frame. Everything is seeded, and shoot()
 // also says where any point of the page truly landed, so the tests can measure the scan.
-import { rasterSheet, SHEET, ART, MARKERS, STRIP, boxesFor } from '../../js/craftpage.js';
-import { distTo } from '../../js/pathkit.js';
+import { rasterSheet, spacesOf, SHEET, ART, MARKERS, STRIP, boxesFor } from '../../js/craftpage.js';
+import { distTo, flattenPath, fillPolys } from '../../js/pathkit.js';
 import { rng, vnoise, h2, hexRgb } from '../../js/pixelkit.js';
 
 const K = 0.5523;
@@ -50,12 +50,14 @@ const LIGHT = [0.75, 0.75, 0.7]; const DARK = [0.04, 0.04, 0.06];
 /**
  * Prints a template and colors it. plan: { seed, over (how far color strays over the lines,
  * 0 for none), colors: { partId: '#hex' | { c, cover, kind } }, patches: { patchId: same },
+ * paint: [{ part, d, fill, kind }], shapes on a part colored in place of its own color, a later one over an earlier,
+ * spaces: [same as a color], every space between a fine page's lines its own color from the list in turn,
  * back (a color for the whole background),
  * name, snack (draw in the boxes), flip: [strip cells to spoil], streaks: { at, pitch, w, gap }
  * (a printer short of ink in one nozzle: light lines across the sheet, w mm thick, every pitch
  * mm from at mm down, each missing gap of the ink, 0..1) }. Returns the page as
  * pictures at three sizes plus what was truly painted: truth[partId] is the part's average
- * color with paper as 255.
+ * color with paper as 255; with plan.spaces, spaces says for each space what color it got.
  */
 export function printPage(t, plan = {}) {
   const hi = rasterSheet(t, PS * 2); const w = hi.w >> 1; const h = hi.h >> 1; const n = w * h;
@@ -97,11 +99,26 @@ export function printPage(t, plan = {}) {
     }
   };
   if (plan.back) coat(plan.back, 60, (i) => !part[i], [ART.x - 1.5, ART.y - 1.5, ART.x + ART.w + 1.5, ART.y + ART.h + 1.5]);   // the whole background, as some kids do
+  // shapes painted on the parts: which one (1 and up) each pixel shows
+  const on = new Uint8Array(n);
+  (plan.paint || []).slice(0, 254).forEach((q, k) => {
+    const one = new Uint8Array(n); const at = t.parts.findIndex((p) => p.id === q.part) + 1; fillPolys(one, w, h, flattenPath(q.d), 1, { s: PS, x: 0, y: 0 });
+    for (let i = 0; i < n; i += 1) if (one[i] && part[i] === at) on[i] = k + 1;
+  });
+  let spaces = null;
+  if (plan.spaces) {
+    const q = spacesOf(hi); const list = plan.spaces; spaces = q.area.map((a, i) => (i ? list[(i * 7) % list.length] : null));
+    list.forEach((spec, c) => { const mine = new Uint8Array(n); for (let y = 0, i = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, i += 1) { const id = q.of[2 * y * hi.w + 2 * x]; if (id && (id * 7) % list.length === c) mine[i] = 1; } coat(spec, 200 + c, (i) => mine[i]); });
+  }
   t.parts.forEach((p, k) => {
     const spec = plan.colors && plan.colors[p.id]; if (!spec) return;
-    const mask = new Uint8Array(n); for (let i = 0; i < n; i += 1) mask[i] = part[i] === k + 1 ? 1 : 0;
+    const mask = new Uint8Array(n); for (let i = 0; i < n; i += 1) mask[i] = part[i] === k + 1 && !on[i] ? 1 : 0;
     const far = over ? distTo(mask, w, h) : null;
     coat(spec, k, (i, x, y) => mask[i] || (over && far[i] / PS < over * Math.max(0, 5 * vnoise(x / PS, y / PS, 10, seed + 90 + k) - 2.4)));
+  });
+  (plan.paint || []).slice(0, 254).forEach((q, k) => {
+    const [x0, y0, x1, y1] = (() => { const pts = flattenPath(q.d).flatMap((f) => f.pts); const xs = pts.filter((v, i) => !(i & 1)); const ys = pts.filter((v, i) => i & 1); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; })();
+    coat({ c: q.fill, kind: q.kind || 'marker' }, 100 + k, (i) => on[i] === k + 1, [Math.max(0, x0 - 1), Math.max(0, y0 - 1), x1 + 1, y1 + 1]);
   });
   (t.patches || []).forEach((p, k) => { const spec = plan.patches && plan.patches[p.id]; if (spec) coat(spec, k, (i) => box[i] === 10 + k); });
   const boxes = boxesFor(t);
@@ -146,7 +163,7 @@ export function printPage(t, plan = {}) {
     for (let y = 0; y < b.h; y += 1) for (let x = 0; x < b.w; x += 1) for (let c = 0; c < 3; c += 1) { const j = (2 * y * a.w + 2 * x) * 3 + c; b.px[(y * b.w + x) * 3 + c] = (a.px[j] + a.px[j + 3] + a.px[j + a.w * 3] + a.px[j + a.w * 3 + 3]) / 4; }
     levels.push(b);
   }
-  return { template: t, levels, truth, patches };
+  return { template: t, levels, truth, patches, spaces };
 }
 
 // The camera: where each point of the page lands for a pose. Returns the 3 x 3 map from page millimetres to frame pixels.

@@ -13,6 +13,7 @@ import { loadArt, heldArt } from './craftstore.js';
 import { removeArt } from './craftsync.js';
 import { livePuppet, pixelCanvas } from './craftshow.js';
 import { tilePicture } from './preservestrip.js';
+import { setName } from './craftrack.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -36,7 +37,7 @@ export function livingCard(kid) {
     <div class="card living-pictures">
       <div class="block">🌿 Living pictures
         ${list.map(row).join('')}
-        <small class="muted">The colored pages that came to life in ${esc(kid.name)}'s Oak Hollow. Remove takes one away on every device; ${esc(kid.name)} can color the page again and bring it back.</small>
+        <small class="muted">${esc(kid.name)}'s colored pages that came to life. Remove takes one away on every device; ${esc(kid.name)} can color the page again and bring it back.</small>
       </div>
     </div>`;
 }
@@ -71,7 +72,7 @@ export const livingActions = {
     const name = pageFor(id).name;
     confirmModal({
       title: `Remove ${kid.name}'s ${name}?`,
-      text: `It leaves Oak Hollow on every device. ${kid.name} can color the page again and bring it back to life.`,
+      text: `It leaves ${setName(pageFor(id))} on every device. ${kid.name} can color the page again and bring it back to life.`,
       yes: 'Remove',
       danger: true,
       onYes: () => {
