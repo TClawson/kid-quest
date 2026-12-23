@@ -40,7 +40,7 @@ let run = 0; // a number per opening, so an effect that ends late does nothing t
 function load() {
   try {
     const b = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (b?.v === 1 && b.figs?.every((f) => recipeById(f.r) && f.job)) return b;
+    if ((b?.v === 2 || (b?.v === 1 && b.game === 'starboard')) && b.figs?.every((f) => recipeById(f.r) && f.job)) return b;
   } catch { /* none */ }
   return null;
 }
@@ -125,8 +125,8 @@ function notMatched() {
   const [a, b] = S.sides.map((s) => s.picks);
   if (a.length < 1 || b.length < 1) return 'Each side needs a figure.';
   const d = R.mismatch(a, b);
-  if (d > 1) return 'Match the sides: the same number of figures. A hero counts as two.';
-  return d === 1 ? 'One side has one extra. Fine for a younger player!' : '';
+  if (d > 1) return 'Match the sides: a hero counts as two troopers.';
+  return d === 1 ? `One side has one extra${[...a, ...b].some((r) => R.weight(r) > 1) ? ' (a hero counts as two)' : ''}. Fine for a younger player!` : '';
 }
 
 function startBattle() {
@@ -191,12 +191,12 @@ function topHtml() {
   const m = B.mission && MISSIONS[R.MISSION_IDS.indexOf(B.mission)];
   const rounds = Math.max(R.ROUNDS, B.round);
   const mid = sb ? `<b class="bt-round">Turn ${(B.moves || 0) + 1}</b>${B.quiet >= 10 ? `<span class="bt-chip">Nothing taken for ${B.quiet} of ${R.QUIET_TURNS} turns</span>` : ''}`
-    : `<b class="bt-round">Round ${B.round}</b><span class="bt-dots" aria-label="Round ${B.round} of ${rounds}">${Array.from({ length: rounds }, (_, i) => `<i class="${i + 1 < B.round ? 'past' : i + 1 === B.round ? 'on' : ''}"></i>`).join('')}</span>${m ? `<button class="bt-chip bt-mis" data-b="mission:">${missionPic(R.MISSION_IDS.indexOf(B.mission))}${esc(m[0])}</button>` : ''}`;
+    : `<b class="bt-round">Round ${B.round}</b><span class="bt-dots" aria-label="Round ${B.round} of ${rounds}">${Array.from({ length: rounds }, (_, i) => `<i class="${i + 1 < B.round ? 'past' : i + 1 === B.round ? 'on' : ''}"></i>`).join('')}</span>${m ? `<button class="bt-chip bt-mis" data-b="mission:">${missionPic(R.MISSION_IDS.indexOf(B.mission))}${esc(m[0])}: first to ${R.GOALS[B.mission]}</button>` : ''}`;
   return `<button class="bt-btn plain" data-b="menu:" aria-label="Menu">☰</button>${mid}<span class="bt-sp"></span>
     ${B.phase === 'mission' ? '' : `<span class="bt-score">${scoreHtml(0)}<i>:</i>${scoreHtml(1)}</span>`}
     <span class="bt-sp"></span><button class="bt-btn plain" data-b="undo:" ${past.length && !M.busy ? '' : 'disabled'}>↶ Undo</button>`;
 }
-const points = (s) => (B.game === 'starboard' || B.mission === 'last' || B.mission === 'rescue' ? R.beamed(B, 1 - s) : B.score[s]);
+const points = (s) => (B.game === 'starboard' ? R.beamed(B, 1 - s) : B.score[s]);
 const scoreHtml = (s) => `<b class="s${s}" style="${sideVars(s)}"><small>${who(s)}</small>${points(s)}</b>`;
 
 function colHtml(s) {
@@ -220,15 +220,17 @@ function figHtml(f) {
   const hits = B.game === 'starboard' ? '' : `<span class="bt-hearts" aria-label="${f.max - f.hits} hits left">${Array.from({ length: f.max }, (_, i) => `<i class="${i < f.max - f.hits ? 'full' : ''}"></i>`).join('')}</span>`;
   const marks = [
     f.rattled ? `<i class="bt-rat${f.rattled >= 2 ? ' two' : ''}" title="Rattled">⚡${f.rattled > 1 ? f.rattled : ''}</i>` : '',
-    f.hid ? '<i title="Took cover">🛡️</i>' : '', f.up ? '<i title="Up now">🧱</i>' : '',
+    f.up ? '<i title="Up now">🧱</i>' : '',
     f.sparks ? `<i class="bt-spk">✦${f.sparks > 1 ? f.sparks : ''}</i>` : '', B.buddy === f.id ? '<i>🤖</i>' : '', f.rank ? '<i title="Ranked up">⭐</i>' : '',
   ].join('');
-  return `<button class="bt-fig ${cls}" data-b="tap:${f.id}" data-id="${f.id}" ${can ? '' : 'disabled'}><i class="bt-pic" style="${spriteCss(f.r, f.p, 1.5)}"></i><span class="bt-marks">${marks}</span><b${short(f.r).split(' ').some((w) => w.length > 9) ? ' class="long"' : ''}>${nameOf(f)}</b>${f.out ? '<small>beamed home</small>' : f.away ? '<small>got away!</small>' : hits}</button>`;
+  return `<button class="bt-fig ${cls}" data-b="tap:${f.id}" data-id="${f.id}" ${can ? '' : 'disabled'}><i class="bt-pic" style="${spriteCss(f.r, f.p, 1.5)}"></i><span class="bt-marks">${marks}</span><b${short(f.r).split(' ').some((w) => w.length > 9) ? ' class="long"' : ''}>${nameOf(f)}</b>${f.out ? `<small>${B.game === 'starboard' ? 'beamed home' : 'back next round'}</small>` : f.away ? '<small>got away!</small>' : hits}</button>`;
 }
 
 // ---------- the panel under the stage: what the screen asks now ----------
 
 const leads = () => { const [a, b] = [points(0), points(1)]; return a === b ? `It's ${a} all.` : `${who(a > b ? 0 : 1)} leads ${Math.max(a, b)} to ${Math.min(a, b)}.`; };
+/** Who comes back this round. */
+const backWords = () => (B.back?.length ? `Back on their own edge: ${B.back.map((id) => nameOf(R.figOf(B, id))).join(', ')}.` : '');
 const ask = (words, inner = '', small = '') => `<p class="bt-ask">${words}</p>${small ? `<p class="bt-small">${small}</p>` : ''}${inner}`;
 
 function panelHtml() {
@@ -237,12 +239,12 @@ function panelHtml() {
   if (B.phase === 'over') return overHtml();
   if (B.phase === 'mission') return missionHtml();
   if (B.phase === 'ready') return sbReadyHtml();
-  if (B.phase === 'roll') return ask(B.round === 1 ? 'Everybody on their own edge of the table?' : `Round ${B.round}! ${leads()}`, `<div class="bt-row">${btn('first:', '🎲 Roll for who goes first', 'go')}</div>`, B.round > R.ROUNDS ? 'It was a tie, so one more round.' : '');
-  if (B.phase === 'portal') return ask('Who has more figures close to the portal?', `<div class="bt-row">${[0, 1].map((s) => `<button class="bt-btn side" style="${sideVars(s)}" data-b="held:${s}">${who(s)}</button>`).join('')}${btn('held:', 'Nobody')}</div>`, 'Close means within Short on the range stick.');
+  if (B.phase === 'roll') return ask(B.round === 1 ? 'Everybody on their own edge of the table?' : `Round ${B.round}! ${leads()} ${backWords()}`, `<div class="bt-row">${btn('first:', '🎲 Roll for who goes first', 'go')}</div>`, B.round > R.ROUNDS ? 'It was a tie, so one more round.' : '');
+  if (B.phase === 'portal') return ask('Who has more figures close to the portal?', `<div class="bt-row">${[0, 1].map((s) => `<button class="bt-btn side" style="${sideVars(s)}" data-b="held:${s}">${who(s)}</button>`).join('')}${btn('held:', 'Nobody')}</div>`, 'Close means within Short on the range stick. A hero counts as two.');
   if (M.mode === 'many') return ask(M.words, `<div class="bt-row">${btn('manyok:', M.picks.length ? `That's all: ${M.picks.length}` : M.none || 'Nobody', 'go')}</div>`, M.small || '');
   if (B.game === 'starboard') return sbTurnHtml();
   const f = B.turn && R.figOf(B, B.turn.f);
-  if (!f) return ask(`${who(B.side)}, tap the figure that goes now.`);
+  if (!f) return ask(`${who(B.side)}, tap the figure that goes now.`, '', B.spot == null ? '' : `The portal is on the ${R.SPOTS[B.spot]} this round.`.replace('on the middle', 'in the middle'));
   if (M.mode === 'range') return rangeHtml(f);
   if (M.mode === 'target') return ask('Tap who it shoots at.', `<div class="bt-row">${btn('back:', '← Back')}</div>`, 'Range stick from the gun to the target. Through a wall? No shot.');
   if (M.mode === 'beacon') return ask('Which beacon is it touching?', `<div class="bt-row">${B.beacons.map((s, i) => `<button class="bt-btn" data-b="beacon:${i}" ${s === null ? '' : `style="${sideVars(s)};background:var(--sql)"`}>${['Left', 'Middle', 'Right'][i]}</button>`).join('')}${btn('back:', '← Back')}</div>`);
@@ -262,7 +264,7 @@ function turnHtml(f) {
     ...R.missionMoves(B).map((m) => btn(`mis:${m.id}`, `✦ ${esc(m.name)}`)),
   ];
   const note = f.up && !t.acts ? `${esc(f.up)}: take it off the table now.` : f.rattled >= 2 && !t.acts ? 'Rattled twice: only one action.' : `${t.left} ${t.left === 1 ? 'action' : 'actions'} left`;
-  return `<div class="bt-acts">${one('move', 0, 'Move')}${one('target', 1, 'Shoot')}${one('aim', 2, 'Aim')}${one('hide', 3, 'Take cover')}${j ? one('job', 4, j.name) : ''}</div>
+  return `<div class="bt-acts">${one('move', 0, 'Move')}${one('target', 1, 'Shoot')}${one('aim', 2, 'Aim')}${j ? one('job', 3, j.name) : ''}</div>
     <div class="bt-row bt-under"><span class="bt-left" aria-label="${t.left} actions left">${Array.from({ length: Math.max(t.left + t.acts, 1) }, (_, i) => `<i class="${i < t.left ? 'on' : ''}"></i>`).join('')}</span>${note ? `<span class="bt-note">${note}</span>` : ''}${free.join('')}<span class="bt-sp"></span>${btn('end:', 'Done', t.left < 1 ? 'go glow' : 'go')}</div>`;
 }
 
@@ -270,12 +272,12 @@ function rangeHtml(f) {
   const reach = R.reachOf(f);
   const x = R.figOf(B, M.target);
   const n = R.gunDice(B);
-  const row = R.RANGES.map((name, i) => `<button class="bt-rng r${i}${M.range === i ? ' on' : ''}" data-b="range:${i}" ${i > reach ? 'disabled' : ''}><b>${name}</b><small>${i > reach ? 'too far' : `hits on ${orMore(R.hitNeed(f, i, B.turn.moved, x))}`}</small></button>`).join('');
+  const row = R.RANGES.map((name, i) => `<button class="bt-rng r${i}${M.range === i ? ' on' : ''}" data-b="range:${i}" ${i > reach ? 'disabled' : ''}><b>${name}</b><small>${i > reach ? 'too far' : `hits on ${orMore(R.hitNeed(f, i, x))}`}</small></button>`).join('');
   const need = (c) => R.saveNeed(f, x, M.range, c, B.turn.aimed);
   const save = (c) => `it saves on ${orMore(need(c))}`;
   return `<div class="bt-rngs">${row}</div>
     ${M.range == null ? '<p class="bt-ask">What does the stick say?</p>' : need(false) === need(true) ? `<div class="bt-row"><button class="bt-btn go tall" data-b="fire:0">🎲 Shoot!<small>${save(false)}, cover or not</small></button></div>` : `<div class="bt-row"><button class="bt-btn go tall" data-b="fire:0">🎲 Clear shot<small>${save(false)}</small></button><button class="bt-btn go tall" data-b="fire:1">🎲 It's in cover<small>${save(true)}</small></button></div>`}
-    <div class="bt-row bt-under"><span class="bt-note">${n} ${n === 1 ? 'die' : 'dice'}${B.turn.aimed ? ', one for aiming' : ''}${B.turn.moved && f.job !== 'line' ? ' · it moved: one worse' : ''}</span><span class="bt-sp"></span>${btn('back:', '← Back')}</div>`;
+    <div class="bt-row bt-under"><span class="bt-note">${n} ${n === 1 ? 'die' : 'dice'}${B.turn.aimed ? ', one for aiming' : ''}${B.turn.moved && f.job === 'heavy' ? ' · it moved: two fewer' : ''}</span><span class="bt-sp"></span>${btn('back:', '← Back')}</div>`;
 }
 
 /** Dice on the table: M.dice = { words, list: [n], need, roll: still tumbling, after (words), choice }. */
@@ -296,8 +298,7 @@ function missionHtml() {
   }
   const i = R.MISSION_IDS.indexOf(B.mission);
   const [name, set, win] = MISSIONS[i];
-  const breaker = B.breakRoll ? `<p class="bt-small"><b>${who(B.breaker)}</b> rolled ${Math.max(...B.breakRoll)} against ${Math.min(...B.breakRoll)} and breaks out!</p>` : '';
-  return `<div class="bt-mission">${missionPic(i)}<div><p class="bt-ask">${esc(name)}</p><p class="bt-small">${B.breakRoll ? '' : esc(set)} ${esc(win)}</p>${breaker}</div></div>
+  return `<div class="bt-mission">${missionPic(i)}<div><p class="bt-ask">${esc(name)}</p><p class="bt-small">${esc(set)} ${esc(win)}</p></div></div>
     <div class="bt-row">${btn('mpick:', 'Another one')}${btn('mgo:', 'The table is ready!', 'go')}</div>`;
 }
 function overHtml() {
@@ -396,7 +397,7 @@ async function goOn(fresh = false, again = null) {
     M.hurt = res.stuck ? x.id : null;
     M.big = res.home ? 'Beamed home!' : res.stuck ? count(res.stuck, 'hit sticks!', 'hits stick!') : s.saves.length ? (res.tough ? 'Tough! It shrugs it off' : "Can't touch me!") : 'Missed!';
     M.dice = null;
-    M.tell = res.home ? `${nameOf(x)} is beamed home. Back next game!` : res.stuck ? `${nameOf(x)} has ${count(x.max - x.hits, 'hit', 'hits')} left, and is Rattled.` : `${nameOf(x)} is fine, but Rattled.`;
+    M.tell = res.home ? `${nameOf(x)} is beamed home. Back next round!` : res.stuck ? `${nameOf(x)} has ${count(x.max - x.hits, 'hit', 'hits')} left, and is Rattled.` : `${nameOf(x)} is fine, but Rattled.`;
     draw();
     if (!res.stuck && s.saves.length) { stage.hop(x.side); sounds.catch(); }
     if (res.home) await stage.home(x.side); else await pause(s.saves.length ? 1100 : 700);
@@ -499,7 +500,7 @@ const does = {
     const [a, b] = R.rollFirst(B);
     keep();
     B.phase = 'roll'; // the picture waits for the dice
-    const ok = await tumble(me, { words: `${who(0)} and ${who(1)} roll`, list: [a, b], after: `${who(B.side)} goes first!` }, 900);
+    const ok = await tumble(me, { words: `${who(0)} and ${who(1)} roll`, list: [a, b], after: `${who(B.side)} goes first!${B.spot == null ? '' : ` The portal jumps to the ${R.SPOTS[B.spot]}!`}` }, 900);
     B.phase = 'turn';
     if (!ok) return;
     await pause(1100); if (me !== run) return;
@@ -524,7 +525,6 @@ const does = {
     mark(); R.act(B, what); M = {};
     if (what === 'move') sounds.whoosh();
     if (what === 'aim') { sounds.lock(); stage.glow(f.side, '#ff6b6b'); }
-    if (what === 'hide') { sounds.block(); stage.glow(f.side, '#74c0fc'); }
     draw();
   },
   order: () => { mark(); R.giveOrder(B); stage.glow(B.side, '#ffd43b'); sounds.chime(); draw(); },

@@ -6,7 +6,7 @@ import * as R from '../js/battlerules.js';
 import { SQUAD_JOBS, SK_JOBS, GUNS, SQUAD_TRAITS, TRAIT_FX, KIT_SQUADS, JOBS } from '../js/tablegames.js';
 
 const squad = (sq, jobs = JOBS) => jobs.map((j) => ({ r: SQUAD_JOBS[sq][j], p: 0 }));
-const battle = (mission = 'last', seed = 7, jobs) => {
+const battle = (mission = 'portal', seed = 7, jobs) => {
   const b = R.newBattle('skirmish', [{ kid: 'a', name: 'Ava', squad: 'rangers', figs: squad('rangers', jobs) }, { kid: 'b', name: 'Ben', squad: 'ember', figs: squad('ember', jobs) }], seed);
   R.setMission(b, mission); R.startSkirmish(b); R.rollFirst(b);
   return b;
@@ -17,7 +17,7 @@ const up = (b, side, job) => { b.side = side; b.turn = null; b.phase = 'turn'; a
 
 test('the guns and traits as numbers say what the printed cards say', () => {
   for (const j of JOBS) {
-    const [, n, reach] = SK_JOBS[j].gun.match(/^(\d) dic?es? ·(?: up to)? (\w+)$/) || SK_JOBS[j].gun.match(/^(\d) die ·(?: up to)? (\w+)$/);
+    const [, n, reach] = SK_JOBS[j].gun.match(/^(\d) dice · up to (\w+)$/);
     assert.equal(GUNS[j].dice, Number(n), j);
     assert.equal(R.RANGES[GUNS[j].reach], reach, j);
   }
@@ -26,30 +26,26 @@ test('the guns and traits as numbers say what the printed cards say', () => {
 
 test('what a die needs to hit and to save', () => {
   const b = battle();
-  const need = (s, j, range, moved = false) => R.hitNeed(by(b, s, j), range, moved);
+  const need = (s, j, range) => R.hitNeed(by(b, s, j), range);
   assert.deepEqual([0, 1, 2].map((r) => need(0, 'line', r)), [2, 3, 4], 'Ray guns: one easier');
   assert.deepEqual([0, 1, 2].map((r) => need(1, 'line', r)), [3, 4, 5]);
   assert.equal(need(1, 'sharp', 2), 4, 'Long eye');
   assert.equal(need(0, 'sharp', 2), 3, 'Long eye with Ray guns');
-  assert.equal(need(1, 'leader', 0, true), 4, 'moving first: one worse');
-  assert.equal(need(1, 'line', 1, true), 4, 'Steady');
   const save = (f, x, ...a) => R.saveNeed(by(b, ...f), by(b, ...x), ...a);
   assert.equal(save([1, 'line'], [0, 'line'], 1, false, false), 5);
   assert.equal(save([1, 'line'], [0, 'line'], 1, true, false), 4);
   assert.equal(save([0, 'line'], [1, 'line'], 1, false, false), 4, 'Rock armor');
   assert.equal(save([0, 'line'], [1, 'line'], 1, true, false), 3);
-  by(b, 1, 'line').hid = true;
-  assert.equal(save([0, 'line'], [1, 'line'], 1, true, false), 3, 'never better than 3');
+  assert.equal(save([0, 'line'], [1, 'hero'], 1, true, false), 5, 'a hero: no cover, and no Rock armor');
   assert.equal(save([1, 'sharp'], [0, 'line'], 1, true, true), 5, 'an aimed shot forgets cover');
 });
 
 test('the Tide Watch is one harder to hit, and the lamp dazzles only enemies', () => {
   const b = R.newBattle('skirmish', [{ name: 'A', squad: 'tide', figs: squad('tide') }, { name: 'B', squad: 'ember', figs: squad('ember') }], 3);
-  R.setMission(b, 'last'); R.startSkirmish(b); R.rollFirst(b);
-  const need = (j, range, moved = false) => R.hitNeed(by(b, 1, j), range, moved, by(b, 0, 'line'));
+  R.setMission(b, 'portal'); R.startSkirmish(b); R.rollFirst(b);
+  const need = (j, range) => R.hitNeed(by(b, 1, j), range, by(b, 0, 'line'));
   assert.deepEqual([0, 1, 2].map((r) => need('line', r)), [4, 5, 6], 'Sea fog: one worse');
-  assert.equal(need('spec', 2, true), 6, 'a 6 always hits');
-  assert.deepEqual([0, 1, 2].map((r) => R.hitNeed(by(b, 0, 'line'), r, false, by(b, 1, 'line'))), [3, 4, 5], 'its own shots are plain');
+  assert.deepEqual([0, 1, 2].map((r) => R.hitNeed(by(b, 0, 'line'), r, by(b, 1, 'line'))), [3, 4, 5], 'its own shots are plain');
   up(b, 1, 'line');
   assert.equal(R.fire(b, by(b, 0, 'line').id, 1, false).need, 5, 'the shot knows its target');
   b.shot = null;
@@ -69,12 +65,13 @@ test('two actions, three for a hero, one when Rattled twice; one shot a turn', (
   assert.ok(R.giveOrder(b), 'the Leader gives one more'); assert.equal(b.turn.left, 2);
   assert.ok(!R.canOrder(b), 'once a round');
   up(b, 0, 'heavy');
+  assert.equal(R.gunDice(b), 5);
   assert.ok(R.act(b, 'move'));
-  assert.match(R.whyNot(b, 'shoot'), /Planted/);
+  assert.deepEqual([R.whyNot(b, 'shoot'), R.gunDice(b)], ['', 3], 'it may shoot, with two dice fewer');
   assert.ok(!R.pick(b, by(b, 0, 'line').id), 'no swapping after an action');
   up(b, 1, 'leader');
-  assert.equal(R.fire(b, by(b, 0, 'line').id, 1, false), null, 'the Leader only reaches Short');
-  assert.ok(R.fire(b, by(b, 0, 'line').id, 0, false));
+  assert.equal(R.fire(b, by(b, 0, 'line').id, 2, false), null, 'the Leader only reaches Mid');
+  assert.ok(R.fire(b, by(b, 0, 'line').id, 1, false));
 });
 
 test('a shot from the dice to the hits, with a Rattled marker either way', () => {
@@ -83,8 +80,8 @@ test('a shot from the dice to the hits, with a Rattled marker either way', () =>
   R.act(b, 'aim');
   const x = by(b, 1, 'line');
   const s = R.fire(b, x.id, 1, false);
-  assert.equal(s.dice.length, 3, 'two dice and one for aiming');
-  s.dice = [6, 6, 1];
+  assert.equal(s.dice.length, 4, 'three dice and one for aiming');
+  s.dice = [6, 6, 1, 1];
   R.rollSaves(b); assert.equal(b.shot.saves.length, 2);
   b.shot.saves = [1, 1];
   const res = R.finishShot(b);
@@ -98,7 +95,7 @@ test('a shot from the dice to the hits, with a Rattled marker either way', () =>
 });
 
 test('Undo cannot buy a better roll: the same battle rolls the same dice', () => {
-  const b = battle('last', 99);
+  const b = battle('portal', 99);
   up(b, 0, 'line');
   const copy = JSON.parse(JSON.stringify(b));
   const t = by(b, 1, 'line').id;
@@ -121,21 +118,84 @@ test('missions: Sparks are carried, dropped and brought home', () => {
   const f = up(b, 0, 'line');
   R.doMission(b, 'grab'); R.doMission(b, 'grab');
   assert.equal(R.sparksLeft(b), 3);
+  assert.ok(!R.doMission(b, 'grab'), 'picking up is an action, and it had two');
   R.doMission(b, 'home');
   assert.deepEqual(b.score, [2, 0]);
-  R.doMission(b, 'grab');
+  up(b, 0, 'line'); R.doMission(b, 'grab');
   up(b, 1, 'line');
   f.hits = 1;
   R.fire(b, f.id, 0, false); b.shot.dice = [6, 6]; R.rollSaves(b); b.shot.saves = [1, 1]; R.finishShot(b);
   assert.equal(f.dropped, 1);
   assert.equal(R.sparksLeft(b), 3);
+  up(b, 0, 'leader'); R.doMission(b, 'grab'); R.doMission(b, 'home');
+  assert.deepEqual([b.phase, b.winner, b.score], ['over', 0, [3, 0]], 'the third one wins');
 });
 
-test('missions: a breakout of three wins, else the stoppers do', () => {
+/** Everybody left this round has gone; who holds the portal when the mission asks. */
+const endRound = (b, held = null) => {
+  for (const f of b.figs) if (!f.out && !f.away) f.done = true;
+  const f = R.standing(b, b.side)[0] || R.standing(b, 1 - b.side)[0];
+  b.side = f.side; f.done = false; b.turn = null; R.pick(b, f.id); R.endTurn(b);
+  if (b.phase === 'portal') R.portalHeld(b, held);
+};
+
+test('beamed home: back next round, as good as new, on both sides', () => {
+  const b = battle('portal');
+  const x = by(b, 1, 'line');
+  up(b, 0, 'line');
+  R.fire(b, x.id, 1, false); b.shot.dice = [6, 6, 6]; R.rollSaves(b); b.shot.saves = [1, 1, 1]; R.finishShot(b);
+  assert.deepEqual([x.out, x.homes, R.standing(b, 1).length], [true, 1, 5]);
+  for (const f of b.figs) if (f.side === 1) f.out = true; // a side with nobody left does not lose: it comes back
+  assert.equal(b.phase, 'turn');
+  endRound(b, 0);
+  assert.deepEqual([b.phase, b.round, b.score], ['roll', 2, [1, 0]]);
+  assert.ok(b.back.includes(x.id));
+  assert.deepEqual([x.out, x.hits, x.rattled, x.homes], [false, 0, 0, 1]);
+  assert.equal(R.standing(b, 1).length, 6);
+});
+
+test('a figure shakes off its Rattled markers after its turn', () => {
+  const b = battle();
+  const f = by(b, 0, 'line'); f.rattled = 3;
+  up(b, 0, 'line'); assert.equal(b.turn.left, 1);
+  R.endTurn(b);
+  assert.equal(f.rattled, 0);
+});
+
+test('missions score every round, and the first to the goal wins', () => {
+  const b = battle('portal');
+  for (const r of [1, 2]) { endRound(b, 1); assert.equal(b.round, r + 1); R.rollFirst(b); }
+  endRound(b, 1);
+  assert.deepEqual([b.phase, b.winner, b.score], ['over', 1, [0, 3]]);
+  const c = battle('beacons');
+  up(c, 0, 'line'); R.turnBeacon(c, 0); R.turnBeacon(c, 1);
+  assert.deepEqual(c.score, [0, 0], 'not before the round ends');
+  endRound(c); assert.deepEqual(c.score, [2, 0]);
+  R.rollFirst(c); endRound(c); assert.deepEqual(c.score, [4, 0], 'they keep scoring');
+  const d = battle('portal'); // nobody reaches the goal: more points after round 5; a tie plays on
+  for (let r = 1; r <= 5; r += 1) { endRound(d); if (d.phase === 'roll') R.rollFirst(d); }
+  assert.deepEqual([d.phase, d.round], ['turn', 6]);
+  endRound(d, 0);
+  assert.deepEqual([d.phase, d.winner], ['over', 0]);
+});
+
+test('Breakout: both sides run, runners come back, and the round is finished first', () => {
   const b = battle('breakout');
-  for (const j of ['line', 'leader', 'sharp']) { up(b, b.breaker, j); assert.ok(R.doMission(b, 'escape'), j); }
-  assert.deepEqual([b.phase, b.winner], ['over', b.breaker]);
-  const c = battle('breakout'); c.round = 5; assert.equal(R.decide(c), 1 - c.breaker);
+  for (const j of ['line', 'leader', 'sharp']) { up(b, 0, j); assert.ok(R.doMission(b, 'escape'), j); }
+  assert.deepEqual([b.phase, b.score], ['turn', [3, 0]], 'the other side still has its turns');
+  up(b, 1, 'line'); R.doMission(b, 'escape');
+  endRound(b);
+  assert.deepEqual([b.phase, b.winner], ['over', 0]);
+  const c = battle('breakout');
+  up(c, 1, 'line'); R.doMission(c, 'escape'); endRound(c);
+  assert.ok(!by(c, 1, 'line').away && c.back.includes(by(c, 1, 'line').id));
+});
+
+test('the runaway portal jumps to one of three places each round', () => {
+  const seen = new Set();
+  for (let n = 0; n < 40; n += 1) seen.add(battle('runaway', n * 31).spot);
+  assert.deepEqual([...seen].sort(), [0, 1, 2]);
+  assert.equal(battle('portal').spot, undefined);
 });
 
 test('Starboard: takes, ranks, the quiet turns and the two ways to win', () => {
@@ -151,12 +211,12 @@ test('Starboard: takes, ranks, the quiet turns and the two ways to win', () => {
 });
 
 test('records grow on the kids, once, and give a title', () => {
-  const b = battle(); b.phase = 'over'; b.winner = 0; by(b, 0, 'line').landed = 3; by(b, 1, 'line').out = true;
+  const b = battle(); b.phase = 'over'; b.winner = 0; by(b, 0, 'line').landed = 3; by(b, 1, 'line').homes = 2;
   const kids = [{ id: 'a' }, { id: 'b' }];
   const t = R.keepRecords(b, kids);
   assert.equal(t.length, 12);
   assert.deepEqual(R.recordOf(kids[0], 'ranger-rifleman'), { games: 1, wins: 1, hits: 3, home: 0, title: 'Recruit' });
-  assert.deepEqual(R.recordOf(kids[1], 'ember-warrior'), { games: 1, wins: 0, hits: 0, home: 1, title: 'Recruit' });
+  assert.deepEqual(R.recordOf(kids[1], 'ember-warrior'), { games: 1, wins: 0, hits: 0, home: 2, title: 'Recruit' });
   assert.deepEqual(R.keepRecords(b, kids), []);
   assert.equal(R.recordOf(kids[0], 'ranger-rifleman').games, 1);
 });
@@ -184,8 +244,8 @@ test('random battles always end, with counts that add up', () => {
       const f = R.figOf(b, b.turn.f);
       const k = rnd(9);
       const foes = R.standing(b, 1 - f.side);
-      if (k < 3) R.fire(b, foes[rnd(foes.length)].id, rnd(R.reachOf(f) + 1), rnd(2));
-      else if (k === 3) R.act(b, ['move', 'aim', 'hide'][rnd(3)]);
+      if (k < 3) R.fire(b, foes[rnd(foes.length)]?.id, rnd(R.reachOf(f) + 1), rnd(2));
+      else if (k === 3) R.act(b, ['move', 'aim'][rnd(2)]);
       else if (k === 4) R.doJob(b, b.figs.filter(() => !rnd(3)).map((x) => x.id));
       else if (k === 5) R.giveOrder(b);
       else if (k === 6 && b.beacons) R.turnBeacon(b, rnd(3));
