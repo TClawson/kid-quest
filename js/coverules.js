@@ -1,5 +1,5 @@
-// The rules of Coral Cove (cove.js draws it): which water each ocean animal keeps to, how the
-// swimmers stay out of one another's way, which of the two places the back door opens on, the trail a finger stirs and who follows it, the
+// The rules of Coral Cove (cove.js draws it): which water each ocean animal keeps to, the homes and how an animal
+// swims into its own, how the swimmers stay out of one another's way, which of the two places the back door opens on, the trail a finger stirs and who follows it, the
 // school of little fish, and what the lines under the panel say. Pure, no DOM.
 
 import { COVE, sandTop } from './coveart.js';
@@ -48,6 +48,8 @@ function stretch(id, ids) {
 }
 /** How big a live puppet (craftlive.js makeLive) counts there: [w, h] in panel pixels. The crab with its shell, which stands higher than its head. */
 export const bodyIn = (id, L) => [Math.round(L.geom.w * L.k), WATERS[id]?.sand ? L.anchor[1] - L.pad + 1 : Math.round(L.geom.h * L.k)];
+/** Where a live puppet's eye is from its middle, facing right, and how far the middle is over its feet's row: { tall, face: [x, y] }. */
+export function faceOf(L) { const tall = Math.round((L.anchor[1] - L.pad) / 2); const eye = L.eyes[0]; return { tall, face: eye ? [Math.round((eye.x0 + eye.x1) / 2 - L.anchor[0]), eye.row - L.anchor[1] + tall] : [0, 0] }; }
 /** Where the feet of one on the sand are at x, when it is y rows down the sand. */
 export const sandRow = (x, y) => Math.min(COVE.H - 4, sandTop(clamp(Math.round(x), 0, COVE.W - 1)) + Math.round(y));
 
@@ -74,6 +76,41 @@ export function doorTo(kid, pages, last = null) {
   const newest = newestOf(kid, [...pages].sort((a, b) => a.n - b.n).filter((p) => p.kind === 'animal' && isAlive(kid, p.id)))?.id || null;
   if (last && last.newest === newest) return { place: last.place, newest };
   return { place: pages.find((p) => p.id === newest)?.zone === 'reef' ? 'cove' : 'hollow', newest };
+}
+
+// ---------- the homes ----------
+
+/** The kid's ocean homes: [{ id, x, y (its foot, on the sand), way, hover, look }], look 'color' for one alive here, 'ghost' for one that is only on the rack (onRack(id)), so there is something to color. */
+export const coveHomes = (kid, pages, here = () => true, onRack = () => false) => COVE.homes.filter((h) => pages.some((p) => p.id === h.id && p.kind === 'home')).map((h) => ({ ...h, y: sandTop(h.x) + 9, look: isAlive(kid, h.id) && here(h.id) ? 'color' : 'ghost' })).filter((h) => h.look === 'color' || onRack(h.id));
+
+/** A home's picture (preservekit.js homePicture: { box, door, open }) stood on the sand at its place h { x, y }: { org (where the picture's corner is), box, door [x, y], open [x0, y0, x1, y1] or null }, panel pixels. */
+export function standAt(h, art) {
+  const [x0, y0, x1, y1] = art.box; const ox = h.x - Math.round((x0 + x1) / 2); const oy = h.y - y1; const o = art.open;
+  return { org: [ox, oy], box: [x0 + ox, y0 + oy, x1 + ox, y1 + oy], door: art.door ? [art.door[0] + ox, art.door[1] + oy] : [h.x, h.y], open: o ? [o.x0 + ox, o.y0 + oy, o.x0 + o.w - 1 + ox, o.y0 + o.h - 1 + oy] : null };
+}
+/**
+ * The way into its home for an animal a { x (where it is), w, h, face: [x, y] (its eye from its middle, facing right) }: { gate, at, exit, turn }, places
+ * for its middle. It swims to the gate, just clear of the home on the nearer side where it fits, then level to at, and later on to the exit: out the
+ * far side of an arch, back out of the gate elsewhere. turn: 1 when it goes in facing right, -1 left. h { x, way, hover, box [x0, y0, x1, y1], door [x, y], open [x0, y0, x1, y1] or null }, panel pixels.
+ */
+export function wayIn(h, a) {
+  const hw = Math.ceil(a.w / 2); const sides = [h.box[0] - hw - 5, h.box[2] + hw + 5]; const fits = sides.filter((x) => x >= hw + 2 && x <= COVE.W - hw - 2);
+  const gx = (fits.length ? fits : [clamp(sides[1], hw + 2, COVE.W - hw - 2)]).reduce((p, x) => (Math.abs(x - a.x) < Math.abs(p - a.x) ? x : p)); const turn = gx < h.x ? 1 : -1;
+  const cave = h.way === 'cave' && h.open; const low = sandTop(h.x) + 4 - a.h / 2;
+  const x = cave ? (h.open[0] + h.open[2]) / 2 - turn * a.face[0] : h.door[0] - (h.way === 'through' ? 0.7 * turn * a.face[0] : 0); const y = Math.max(COVE.top + a.h / 2, Math.min(low, cave ? (h.open[1] + h.open[3]) / 2 - a.face[1] : h.door[1] - h.hover));
+  const exit = h.way === 'through' && fits.length === 2 ? fits.find((v) => v !== gx) : gx;
+  return { gate: [Math.round(gx), Math.round(y)], at: [Math.round(x), Math.round(y)], exit: [Math.round(exit), Math.round(y)], turn };
+}
+/** Who goes in and out of a home: all that live there but the whale, which is far too big, and the crab, which carries its own. list: { id, home, far, sand }. */
+export const guests = (list, homeId) => list.filter((a) => a.home === homeId && !a.far && !a.sand);
+/** Who sleeps in a home at bedtime: the smallest of them that sleeps, or null. */
+export const sleeperOf = (list, homeId) => guests(list, homeId).filter((a) => !NIGHT_GLOW.includes(a.id)).sort((a, b) => a.w * a.h - b.w * b.h)[0] || null;
+/** What a tap on a home says when nobody goes in: h { id, look }, list as guests', asleep: all at home here sleep. */
+export function homeLine(h, name, list, asleep = false) {
+  const low = name.toLowerCase(); if (h.look !== 'color') return `Color the ${low} page, then bring it to life at the camera.`;
+  if (guests(list, h.id).length) return asleep ? 'Shh, they are asleep.' : '';
+  const mine = list.filter((a) => a.home === h.id); if (mine.some((a) => a.far)) return `The whale is much too big for the ${low}!`;
+  return mine.some((a) => a.sand) ? 'The hermit crab carries its own home.' : `Nobody lives in the ${low} yet.`;
 }
 
 // ---------- out of one another's way ----------
@@ -139,15 +176,16 @@ export function schoolAt(seed, t, shoo = null) {
 export const COVE_EMPTY = 'Nobody lives here yet. Color an ocean page, bring it to life at the camera, and it will swim here!';
 export const COVE_HINTS = {
   tap: 'Tap an animal to see its card.',
+  home: 'Tap a home and someone swims into it.',
   stir: 'Hold a finger on the water, then draw. It leaves bubbles!',
   glow: 'Hold a finger on the water, then draw. At night it glows!',
   bed: 'Shh, they are asleep. Hold a finger down and draw!',
   dark: 'Come back after dark: the jellyfish glows.',
 };
-/** The hint line. o: animals (how many live here), stirred (the kid has stirred the water since they came), night, bed (bedtime), jelly (a jellyfish lives here). */
-export function coveHint({ animals = 0, stirred = false, night = false, bed = false, jelly = false } = {}) {
+/** The hint line. o: animals (how many live here), stirred (the kid has stirred the water since they came), night, bed (bedtime), jelly (a jellyfish lives here), homes (how many of their homes someone goes into). */
+export function coveHint({ animals = 0, stirred = false, night = false, bed = false, jelly = false, homes = 0 } = {}) {
   if (!stirred) return bed && animals ? COVE_HINTS.bed : night ? COVE_HINTS.glow : COVE_HINTS.stir;
-  return !animals ? '' : jelly && !night ? COVE_HINTS.dark : COVE_HINTS.tap;
+  return !animals ? '' : homes && !bed ? COVE_HINTS.home : jelly && !night ? COVE_HINTS.dark : COVE_HINTS.tap;
 }
 /** What a tap on a tile not alive here says: where its page is, or how to bring it here. rack: the page is on the kid's rack. */
 export function coveTile(kid, page, { away = false, rack = false } = {}) {

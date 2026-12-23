@@ -382,10 +382,10 @@ test('every page in js/craftpages.js keeps the rules, and no two share a number 
     const m = partMasks(p);
     for (const [k, q] of m.parts.entries()) assert.ok(m.owner.includes(k + 1), `${p.id}: part ${q.id} shows at sprite size`);
     for (const key of ['lines', 'fills', 'guides', 'cells']) for (const q of p[key] || []) assert.ok(p.parts.some((x) => x.id === q.on), `${p.id}: a mark on "${q.on}"`);
-    for (const key of p.kind !== 'animal' ? ['zone', 'fact'] : p.zone === 'reef' ? ['zone', 'fact', 'size', 'swim'] : ['zone', 'fact', 'home', 'size']) assert.equal(typeof p[key], 'string', `${p.id}: ${key}`);
+    for (const key of p.kind !== 'animal' ? ['zone', 'fact'] : p.zone === 'reef' ? ['zone', 'fact', 'home', 'size', 'swim'] : ['zone', 'fact', 'home', 'size']) assert.equal(typeof p[key], 'string', `${p.id}: ${key}`);
   }
   const homes = PAGES.filter((p) => p.kind === 'home');
-  for (const p of PAGES) if (p.kind === 'animal' && homes.some((h) => h.id === p.home)) assert.equal(homes.find((h) => h.id === p.home).zone, p.zone, `${p.id} lives in a home of its own zone`);
+  for (const p of PAGES) if (p.kind === 'animal') assert.equal(homes.find((h) => h.id === p.home)?.zone, p.zone, `${p.id} lives in a home of its own zone`);
   const fox = PAGES.find((p) => p.id === 'oak-fox');
   assert.deepEqual([fox.n, fox.kind, fox.moves, fox.zone, fox.home, fox.size], [3, 'animal', 'walk', 'oak', 'oak-den', 'm']);
   assert.deepEqual(fox.parts.map((p) => p.id), ['tail', 'leg-bf', 'leg-ff', 'body', 'leg-bn', 'leg-fn', 'ear-far', 'ear', 'head']);
@@ -395,11 +395,11 @@ test('every page in js/craftpages.js keeps the rules, and no two share a number 
   assert.ok(!VERSIONS.some((p) => p.n === PATCHES.n));
 });
 
-test('the ocean\'s pages: fine, swimming, each drawn true to nature and patterned with the same parts', async () => {
+test('the ocean\'s pages: fine, the animals swimming, each drawn true to nature and patterned with the same parts', async () => {
   const { PAGES, PATTERNED, OLDER, VERSIONS, pageFor, drawingsOf } = await import('../js/craftpages.js');
   const { STROKES } = await import('../js/craftswim.js');
   const reef = PAGES.filter((p) => p.zone === 'reef');
-  assert.deepEqual(reef.map((p) => p.id), ['reef-turtle', 'reef-lionfish', 'reef-seahorse', 'reef-jelly', 'reef-manta', 'reef-octopus', 'reef-hermit', 'reef-mandarin', 'reef-whale']);
+  assert.deepEqual(reef.map((p) => p.id), ['reef-turtle', 'reef-lionfish', 'reef-seahorse', 'reef-jelly', 'reef-manta', 'reef-octopus', 'reef-hermit', 'reef-mandarin', 'reef-whale', 'reef-kelp', 'reef-coral', 'reef-arch']);
   assert.deepEqual(PATTERNED.map((p) => p.id), reef.map((p) => p.id));
   for (const p of reef) {
     const q = PATTERNED.find((o) => o.id === p.id);
@@ -407,7 +407,8 @@ test('the ocean\'s pages: fine, swimming, each drawn true to nature and patterne
     assert.equal(q.n, p.n + 50, 'the patterned one is 50 up');
     assert.deepEqual([p.style, q.style], [undefined, 'patterned']);
     for (const key of ['parts', 'lines', 'fills', 'eyes', 'name', 'fact']) assert.equal(q[key], p[key], `${p.id}: the same ${key}`);
-    assert.deepEqual([p.fine, p.moves, Boolean(STROKES[p.swim])], [true, 'swim', true], p.id);
+    if (p.kind === 'animal') assert.deepEqual([p.fine, p.moves, Boolean(STROKES[p.swim])], [true, 'swim', true], p.id);
+    else { assert.equal(p.fine, true); assert.deepEqual([p.moves, p.eyes, p.swim, q.door], [undefined, undefined, undefined, p.door], p.id); }
     assert.deepEqual(drawingsOf(p), [p, q]);
     assert.equal(pageFor(p.id, q.n), q, 'a picture kept from the patterned print is cut by it');
     assert.equal(pageFor(p.id), p);

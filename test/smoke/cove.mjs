@@ -1,13 +1,14 @@
 // Coral Cove, the preserve's ocean (js/cove.js), in the real app. Ava's turtle, jellyfish, manta ray and
-// lionfish are alive, their pictures in the device's store (made here from the pages' own shapes, one of them
-// from the patterned drawing), and her newest animal is an ocean one, so the back door opens on the Cove: one
-// canvas drawn at whole device pixels, her four animals in it and moving, the strip "4 of 9 alive in Coral
-// Cove". A tap on the turtle opens its card with the page's fact, ✕ closes it; a tile not alive says where its
-// page is. "Everyone" shows the whole panel and a tap in it goes there. A finger held on the water and drawn
+// lionfish are alive and so is her kelp forest, their pictures in the device's store (made here from the pages'
+// own shapes, two of them from the patterned drawing), and her newest animal is an ocean one, so the back door
+// opens on the Cove: one canvas drawn at whole device pixels, her four animals in it and moving, the strip "5 of
+// 12 alive in Coral Cove". A tap on the turtle opens its card with the page's fact, ✕ closes it; a tile not alive
+// says where its page is. A tap on the kelp forest sends someone who lives there home, they stay in it a while,
+// and another tap has them out again; the sea arch, a page on her rack, stands there in dashes and says so. "Everyone" shows the whole panel and a tap in it goes there. A finger held on the water and drawn
 // leaves a trail and does not pan the view; a finger that moves at once pans it and leaves none. Before her
 // chores nobody follows and a line says why; with them done the nearest animal follows the trail and gets to its
 // end. "Oak Hollow" and the sign on the buoy go up, "Coral Cove" goes down, and the back door opens again where
-// she was. At bedtime (5:30 AM in Denver) all sleep but the jellyfish, which glows. Ben has no ocean animal:
+// she was. At bedtime (5:30 AM in Denver) all sleep but the jellyfish, which glows, the turtle in the kelp. Ben has no ocean animal:
 // his back door opens on Oak Hollow, and his Cove is empty water with a line. On a phone it all fits.
 // Saves screenshots at 1280 x 800 and 412 x 915 (device scale 2) to the folder given.
 // Run: node test/smoke/cove.mjs [outDir]
@@ -31,6 +32,7 @@ const COLORS = {   // two of them blue: they must still show on blue water
   'reef-lionfish': [152, ['#e4572e', '#f7d154', '#7a5ba6', '#f08fa0', '#1f8a9c']],
   'reef-jelly': [104, ['#8fb8ea', '#c58bc4', '#b9d3f2', '#e3c6e2', '#9cc4ee']],
   'reef-manta': [105, ['#2f6db5', '#4d8fd0', '#2a5f9e', '#e9eef4', '#3b7cc4']],
+  'reef-kelp': [160, ['#6f8f3a', '#a9b84a', '#4f7a45', '#c98d4a', '#8a6a9a']],
 };
 /** A kept picture of a page colored part by part (as craftalive.js artDoc keeps a scan). */
 function docOf(id, [n, pal]) {
@@ -64,6 +66,8 @@ const onScreen = (page, x, y) => page.evaluate(([u, v, W, H]) => {
   if (px < s.left + 40 || px > s.right - 40) { st.scrollLeft += px - (s.left + s.right) / 2; r = cv.getBoundingClientRect(); }
   return [r.left + ((u + 0.5) * r.width) / W, r.top + ((v + 0.5) * r.height) / H];
 }, [x, y, COVE.W, COVE.H]);
+/** A spot at a home's foot, panel pixels: a tap there is the home's, not somebody's who swims by. */
+const spotOn = async (page, id) => { const [x0, , , y1] = (await cove(page)).homes.find((h) => h.id === id).box; return [x0 + 16, y1 - 6]; };
 const scrollOf = (page) => page.evaluate(() => document.querySelector('#craft-cove').scrollLeft);
 
 async function open(viewport, { time = at(day, '16:00'), night = 'day', done = false } = {}) {
@@ -97,18 +101,27 @@ async function stir(page, x, y, dx, dy, { hold = 500, steps = 24 } = {}) {
 // ---------- a tablet ----------
 {
   const { ctx, page } = await open(TABLET); await toCove(page);
-  assert.equal(await text(page, '.screen.cove .kid-title b'), '🌊 Coral Cove'); assert.equal(await text(page, '.pv-count'), '4 of 9 alive in Coral Cove'); assert.equal(await text(page, '.pv-hint'), COVE_HINTS.stir);
+  assert.equal(await text(page, '.screen.cove .kid-title b'), '🌊 Coral Cove'); assert.equal(await text(page, '.pv-count'), '5 of 12 alive in Coral Cove'); assert.equal(await text(page, '.pv-hint'), COVE_HINTS.stir);
   const r = await page.evaluate(() => { const cv = document.querySelector('.pv-canvas'); const b = cv.getBoundingClientRect(); return { w: b.width, h: b.height, cw: cv.width, ch: cv.height, dpr: devicePixelRatio, ir: getComputedStyle(cv).imageRendering }; });
   assert.deepEqual([r.cw, r.ch, r.ir], [COVE.W, COVE.H, 'pixelated']); const q = (r.w * r.dpr) / r.cw; assert.ok(Math.abs(q - Math.round(q)) < 0.01 && Math.abs((r.h * r.dpr) / r.ch - q) < 0.01, `whole device pixels a panel pixel (${q})`);
   // every animal is drawn (its box differs from the water a while later) and moves
   let s = await cove(page); const before = await Promise.all(s.animals.map((a) => pixels(page, a.box))); await page.clock.runFor(700); for (const [i, a] of s.animals.entries()) assert.notEqual(await pixels(page, a.box), before[i], `${a.id} moves`);
-  assert.equal(new Set(await page.evaluate(() => [...document.querySelectorAll('.pv-tile.on')].map((b) => b.querySelector('canvas').toDataURL()))).size, 4, 'a picture on each tile');
+  assert.equal(new Set(await page.evaluate(() => [...document.querySelectorAll('.pv-tile.on')].map((b) => b.querySelector('canvas').toDataURL()))).size, 5, 'a picture on each tile');
   await shot(page, 'cove-tablet-day');
   // the turtle's card
   s = await cove(page); const turtle = s.animals.find((a) => a.id === 'reef-turtle'); await page.mouse.click(...await onScreen(page, turtle.x, turtle.y)); await until(page, () => Boolean(document.querySelector('.pv-veil .pv-card .pv-portrait canvas')), null, "the turtle's card opens");
   assert.equal((await cove(page)).card, 'reef-turtle'); assert.ok((await text(page, '.pv-card')).includes(pageFor('reef-turtle').fact)); await page.clock.runFor(600); await shot(page, 'cove-card');
   await tap(page, '.pv-card [aria-label="Close"], .pv-card button'); await until(page, () => !document.querySelector('.pv-veil'), null, 'the card closes'); assert.equal((await cove(page)).card, null);
   await tap(page, '[data-pv-tile="reef-seahorse"]'); assert.equal(await text(page, '.pv-hint'), 'The seahorse page is hiding in one of your chores.');
+  // the homes: the kelp forest is hers, the other two are on her rack; a tap sends someone home, and out again
+  assert.deepEqual((await cove(page)).homes.map((h) => [h.id, h.look]), [['reef-kelp', 'color'], ['reef-coral', 'ghost'], ['reef-arch', 'ghost']]);
+  await tap(page, '[data-pv-tile="reef-kelp"]'); assert.equal(await text(page, '.pv-hint'), pageFor('reef-kelp').fact);
+  const homeTap = async (id) => { const at = await spotOn(page, id); await page.mouse.click(...await onScreen(page, ...at)); await page.clock.runFor(60); }; const inKelp = async () => (await cove(page)).homes[0].in;
+  await until(page, () => !window.kqCove().homes[0].in.length && !window.kqCove().animals.some((a) => a.visit), null, 'the kelp forest is empty', 60000); await homeTap('reef-kelp');
+  const guest = (await cove(page)).animals.find((a) => a.visit); assert.ok(['reef-turtle', 'reef-jelly'].includes(guest?.id), `${guest?.id} goes home`); assert.equal(await text(page, '.pv-hint'), `The ${pageFor(guest.id).name.toLowerCase()} is swimming home.`);
+  await until(page, (id) => window.kqCove().animals.find((a) => a.id === id).visit === 'stay', guest.id, `the ${guest.id} is home`, 40000); assert.deepEqual(await inKelp(), [guest.id]); await page.clock.runFor(700); await shot(page, 'cove-home');
+  await homeTap('reef-kelp'); if ((await cove(page)).card) { await tap(page, '.pv-card [aria-label="Close"], .pv-card button'); await until(page, () => !document.querySelector('.pv-veil'), null, 'the card closes'); } await until(page, () => window.kqCove().homes[0].in.length === 0, null, 'out again', 60000);
+  await homeTap('reef-arch'); assert.equal(await text(page, '.pv-hint'), 'Color the sea arch page, then bring it to life at the camera.');
   // everyone at once, and back to a place in it
   await tap(page, '.pv-all'); await page.clock.runFor(500); const w = await page.evaluate(() => { const st = document.querySelector('#craft-cove'); return st.scrollWidth - st.clientWidth; }); assert.ok(w <= 1, `the whole panel shows (${w})`); await shot(page, 'cove-everyone');
   { const b = await page.locator('.cove .pv-canvas').boundingBox(); await page.mouse.click(b.x + b.width * 0.92, b.y + b.height * 0.7); await page.clock.runFor(400); assert.equal((await cove(page)).view.wide, false); assert.ok((await cove(page)).view.x > 380, 'it goes to the tapped side'); }
@@ -129,7 +142,7 @@ async function stir(page, x, y, dx, dy, { hold = 500, steps = 24 } = {}) {
 }
 {
   const { ctx, page } = await open(TABLET); await toDoor(page, 'kid_ben'); await inHollow(page); await tap(page, '[data-action="cove-down"]'); await inCove(page); await page.clock.runFor(500);
-  assert.equal(await text(page, '.pv-empty'), COVE_EMPTY); assert.equal(await text(page, '.pv-count'), '0 of 9 alive in Coral Cove'); await shot(page, 'cove-empty'); await ctx.close();
+  assert.equal(await text(page, '.pv-empty'), COVE_EMPTY); assert.equal(await text(page, '.pv-count'), '0 of 12 alive in Coral Cove'); await shot(page, 'cove-empty'); await ctx.close();
 }
 // ---------- the evening, chores done: someone follows the glowing trail to its end ----------
 {

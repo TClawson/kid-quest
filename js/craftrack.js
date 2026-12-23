@@ -66,8 +66,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 export const SET_NAMES = { oak: 'Oak Hollow', reef: 'Coral Cove' };
 export const setName = (page) => SET_NAMES[page?.zone] || SET_NAMES.oak;
 /** What the rack says under a set's name. */
-const SET_LINES = { reef: 'Harder pages with lots of small spaces. Pencils or thin markers work best. Pick how each animal looks before you print it.' };
-/** The two ways an ocean animal is drawn, by its drawing's style. */
+const SET_LINES = { reef: 'Harder pages with lots of small spaces. Pencils or thin markers work best. Pick how each page looks before you print it.' };
+/** The two ways an ocean page is drawn, by its drawing's style. */
 export const STYLES = { nature: 'True to nature', patterned: 'Patterned' };
 /** How many asks for a grown-up's print a kid may have open at once. */
 export const MAX_ASKS = 3;

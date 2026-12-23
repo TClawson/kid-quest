@@ -1,21 +1,28 @@
 // Coral Cove's rules (js/coverules.js) and its painting (js/coveart.js): every animal keeps inside the
-// panel in its own water, they stay out of one another's way, a stirred trail and who follows it, the
-// school of little fish, which place the back door opens on, the lines under the panel, and the painted
-// panel by day and by night.
+// panel in its own water, they stay out of one another's way, the homes and the way into each, who sleeps
+// in them, a stirred trail and who follows it, the school of little fish, which place the back door opens
+// on, the lines under the panel, and the painted panel by day and by night.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PAGES } from '../js/craftpages.js';
+import { PAGES, PATTERNED } from '../js/craftpages.js';
 import { partMasks } from '../js/craftpage.js';
 import { makeLive } from '../js/craftlive.js';
 import { brainOf } from '../js/craftswim.js';
-import { hollowLong } from '../js/craftrules.js';
+import { homeFrames } from '../js/craftrig.js';
+import { doorOpening } from '../js/preservehome.js';
+import { opaqueBox } from '../js/preservestrip.js';
+import { hollowLong, homeLong } from '../js/craftrules.js';
 import { COVE, KELP_STEPS, KELP_BOX, SURF_STEPS, SURF_H, SHAFT_H, covePixels, kelpPixels, shaftPixels, surfPixels, sandTop } from '../js/coveart.js';
-import { WATERS, NIGHT_GLOW, coveCast, watersOf, bodyIn, sandRow, doorTo, gap, apart, STIR_MS, NOTICE, stirAt, whoFollows, schoolAt, COVE_HINTS, coveHint, coveTile } from '../js/coverules.js';
+import { WATERS, NIGHT_GLOW, coveCast, coveHomes, standAt, wayIn, guests, sleeperOf, homeLine, faceOf, watersOf, bodyIn, sandRow, doorTo, gap, apart, STIR_MS, NOTICE, stirAt, whoFollows, schoolAt, COVE_HINTS, coveHint, coveTile } from '../js/coverules.js';
 
-const REEF = PAGES.filter((p) => p.zone === 'reef');
+const REEF = PAGES.filter((p) => p.zone === 'reef' && p.kind === 'animal'); const HOMES = PAGES.filter((p) => p.zone === 'reef' && p.kind === 'home');
 const HUES = ['#e8590c', '#fcc419', '#12b886', '#4dabf7', '#7048e8'];
-function flatLook(t) { const m = partMasks(t); const px = new Uint8Array(m.w * m.h); for (let j = 0; j < px.length; j += 1) if (m.owner[j]) px[j] = 1 + ((m.owner[j] - 1) % HUES.length); return { w: m.w, h: m.h, pal: HUES, px, ink: m.ink }; }
+function flatLook(t, long) { const m = partMasks(t, long); const px = new Uint8Array(m.w * m.h); for (let j = 0; j < px.length; j += 1) if (m.owner[j]) px[j] = 1 + ((m.owner[j] - 1) % HUES.length); return { w: m.w, h: m.h, pal: HUES, px, ink: m.ink }; }
 const lives = REEF.map((t) => makeLive(flatLook(t), t, hollowLong(t)));
+/** Who lives here as cove.js holds them: { id, home, far, sand, w, h, x, y, face (its eye from its middle) }. */
+const folk = REEF.map((t, i) => { const L = lives[i]; const [w, h] = bodyIn(t.id, L); const ids = REEF.map((p) => p.id); return { id: t.id, home: t.home, w, h, face: faceOf(L).face, ...watersOf(t.id, w, h, 5 + i, ids) }; });
+/** A home page stood in the Cove, colored flat. */
+function standing(t) { const h = coveHomes(alive([t.id, '2026-12-23']), PAGES).find((q) => q.id === t.id); const f = homeFrames(flatLook(t, homeLong(t)), t, homeLong(t)); return { ...h, ...standAt(h, { box: opaqueBox([f.back, f.front].filter(Boolean)), door: f.door, open: doorOpening(t, homeLong(t)) }) }; }
 const alive = (...ids) => ({ id: 'kid_ava', craft: { pages: Object.fromEntries(ids.map(([id, d]) => [id, { a: 1, d }])) } });
 
 test('every ocean animal has its own water, and all of it stays in the panel, under the surface and over the sand', () => {
@@ -59,15 +66,47 @@ test('all of them for two minutes hardly ever hide one another, though each swim
   assert.ok(over < 0.1 * ticks, `${((100 * over) / ticks).toFixed(1)}% of the time`);
 });
 
-test('at bedtime each sleeps where it starts, and there no two are on top of each other, the whale too', () => {
-  const ids = REEF.map((t) => t.id);
-  for (let seed = 1; seed <= 40; seed += 1) {
-    const beds = REEF.map((t, i) => { const [w, h] = bodyIn(t.id, lives[i]); const q = watersOf(t.id, w, h, seed * 7 + i, ids); const y = q.sand ? sandRow(q.x, q.y) - h / 2 : q.y; return { id: t.id, w, h, x0: q.x - w / 2, x1: q.x + w / 2, y0: y - h / 2, y1: y + h / 2 }; });
+test('at bedtime each sleeps where it starts, or in its home, and no two are on top of each other, the whale too', () => {
+  const ids = REEF.map((t) => t.id); const homes = HOMES.map(standing);
+  for (let seed = 1; seed <= 80; seed += 1) {
+    const inBed = seed % 2 ? {} : Object.fromEntries(homes.map((h) => { const a = sleeperOf(folk, h.id); return [a.id, wayIn(h, a).at]; }));
+    const beds = REEF.map((t, i) => { const [w, h] = bodyIn(t.id, lives[i]); const q = watersOf(t.id, w, h, seed * 7 + i, ids); const [x, y] = inBed[t.id] || [q.x, q.sand ? sandRow(q.x, q.y) - h / 2 : q.y]; return { id: t.id, w, h, x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 }; });
     beds.forEach((a, i) => beds.slice(i + 1).forEach((b) => {
       const over = Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
       assert.ok(over < 0.08 * Math.min(a.w * a.h, b.w * b.h), `${a.id} and ${b.id}: ${Math.round((100 * over) / Math.min(a.w * a.h, b.w * b.h))}% of the smaller one`);
     }));
   }
+});
+
+test('the homes: a colored one, a dashed one for a page on the rack, none for the others, each on the sand in the panel and clear of the next', () => {
+  const kid = alive(['reef-kelp', '2026-12-23']); const rack = (id) => id === 'reef-arch';
+  assert.deepEqual(coveHomes(kid, PAGES, () => true, rack).map((h) => [h.id, h.look]), [['reef-kelp', 'color'], ['reef-arch', 'ghost']]);
+  assert.deepEqual(coveHomes(kid, PAGES, () => false, rack).map((h) => h.id), ['reef-arch'], 'its picture is on another tablet'); assert.deepEqual(coveHomes(kid, []), []);
+  assert.deepEqual(COVE.homes.map((h) => h.id).sort(), HOMES.map((t) => t.id).sort()); for (const t of REEF) assert.ok(HOMES.some((h) => h.id === t.home), `${t.id} has a home`);
+  const boxes = HOMES.map(standing).sort((a, b) => a.x - b.x).map((h) => { const [x0, y0, x1, y1] = h.box; assert.ok(x0 >= 4 && x1 < COVE.W - 4 && y0 > COVE.top && Math.abs(y1 - sandTop(h.x)) < 12, `${h.id}: ${h.box}`); assert.ok(x1 - x0 > 90 || y1 - y0 > 90, `${h.id} is big`); return h.box; });
+  boxes.slice(1).forEach((b, i) => assert.ok(b[0] > boxes[i][2] + 60, 'room to swim between them'));
+});
+
+test('the way in: clear of the home first, then level to its place; an eye looks out of the cave; out of the far side of the arch', () => {
+  for (const t of [...HOMES, ...PATTERNED.filter((p) => p.kind === 'home')]) {
+    const h = standing(t); const list = guests(folk, t.id); assert.ok(list.length >= 1, `${t.id}: somebody goes in`); if (h.way === 'cave') assert.ok(h.open, 'a cave has an opening');
+    for (const a of list) for (const from of [40, h.x - 5, h.x + 5, 920]) {
+      const v = wayIn(h, { ...a, x: from }); const [x0, , x1] = h.box; const what = `${a.id} into ${t.id} (${t.n}) from ${from}: ${JSON.stringify(v)}`;
+      assert.ok(v.gate[0] + a.w / 2 < x0 || v.gate[0] - a.w / 2 > x1, what); for (const [x, y] of [v.gate, v.at, v.exit]) assert.ok(x - a.w / 2 >= 0 && x + a.w / 2 <= COVE.W && y - a.h / 2 >= COVE.top && y + a.h / 2 <= sandTop(h.x) + 6, what);
+      assert.equal(v.turn, v.gate[0] < h.x ? 1 : -1); assert.ok(v.at[0] > x0 && v.at[0] < x1, what); assert.equal(v.gate[1], v.at[1]);
+      if (h.way === 'through') assert.ok((v.exit[0] - h.x) * (v.gate[0] - h.x) < 0, what); else assert.deepEqual(v.exit, v.gate);
+      if (h.way === 'cave') { const e = [v.at[0] + v.turn * a.face[0], v.at[1] + a.face[1]]; assert.ok(e[0] > h.open[0] + 2 && e[0] < h.open[2] - 2 && e[1] > h.open[1] + 1 && e[1] < h.open[3] - 1, `its eye in the opening: ${e} in ${h.open}, ${what}`); }
+    }
+  }
+});
+
+test('who goes home: not the whale and not the crab; the smallest that sleeps has the bed; and what a tap on a home says', () => {
+  const names = (id) => guests(folk, id).map((a) => a.id).sort(); const all = HOMES.flatMap((h) => names(h.id)); assert.ok(!all.includes('reef-whale') && !all.includes('reef-hermit')); assert.equal(all.length, REEF.length - 2);
+  for (const h of HOMES) { const a = sleeperOf(folk, h.id); assert.ok(a && !NIGHT_GLOW.includes(a.id)); assert.ok(guests(folk, h.id).every((b) => NIGHT_GLOW.includes(b.id) || b.w * b.h >= a.w * a.h)); assert.equal(sleeperOf([], h.id), null); }
+  const h = (id, look = 'color') => ({ id, look }); const only = (...ids) => folk.filter((a) => ids.includes(a.id));
+  assert.equal(homeLine(h('reef-kelp', 'ghost'), 'Kelp forest', []), 'Color the kelp forest page, then bring it to life at the camera.'); assert.match(homeLine(h('reef-arch'), 'Sea arch', only('reef-whale')), /much too big for the sea arch/);
+  assert.match(homeLine(h('reef-kelp'), 'Kelp forest', only('reef-hermit')), /carries its own home/); assert.match(homeLine(h('reef-coral'), 'Coral reef', only('reef-turtle')), /^Nobody lives in the coral reef yet/); assert.equal(homeLine(h('reef-kelp'), 'Kelp forest', only('reef-turtle')), ''); assert.match(homeLine(h('reef-kelp'), 'Kelp forest', only('reef-turtle'), true), /asleep/);
+  for (const t of HOMES) for (const look of ['color', 'ghost']) for (const list of [[], folk, only('reef-whale'), only('reef-hermit')]) assert.ok(homeLine(h(t.id, look), t.name, list, true).length < 80);
 });
 
 test('of two in one place the smaller makes way, never one that sleeps', () => {
@@ -110,6 +149,7 @@ test('who lives here, and the lines under the panel', () => {
   assert.deepEqual(coveCast(kid, PAGES).map((p) => p.id), ['reef-turtle', 'reef-octopus']); assert.deepEqual(coveCast(kid, PAGES, (id) => id !== 'reef-turtle').map((p) => p.id), ['reef-octopus']);
   assert.equal(coveHint(), COVE_HINTS.stir); assert.equal(coveHint({ animals: 2, night: true }), COVE_HINTS.glow); assert.equal(coveHint({ animals: 2, night: true, bed: true }), COVE_HINTS.bed);
   assert.equal(coveHint({ animals: 2, stirred: true }), COVE_HINTS.tap); assert.equal(coveHint({ animals: 2, stirred: true, jelly: true }), COVE_HINTS.dark); assert.equal(coveHint({ stirred: true }), '');
+  assert.equal(coveHint({ animals: 2, stirred: true, homes: 1, jelly: true }), COVE_HINTS.home); assert.equal(coveHint({ animals: 2, stirred: true, homes: 1, bed: true, night: true }), COVE_HINTS.tap); assert.equal(coveHint({ animals: 2, homes: 1 }), COVE_HINTS.stir);
   const t = PAGES.find((p) => p.id === 'reef-manta'); assert.match(coveTile(kid, t), /hiding in one of your chores/); assert.match(coveTile(kid, t, { rack: true }), /^Color the manta ray page/); assert.match(coveTile(kid, t, { away: true }), /another tablet/);
   assert.match(coveTile({ ...kid, littleGames: true, little: { since: '2026-01-01' } }, t), /brother or sister can share/);
   for (const line of [...Object.values(COVE_HINTS), ...REEF.map((p) => coveTile(kid, p))]) assert.ok(line.length < 80, line);

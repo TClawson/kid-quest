@@ -33,7 +33,8 @@ const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday
 const FOX = PAGES.find((p) => p.id === 'oak-fox');
 const KEY = askKey(FOX.id);
 const PER_DAY = 2;
-const THERE = PAGES.filter((p) => p.find !== 'chores');   // the ocean's other pages hide in chores
+const CHORES = (p) => p.find === 'chores' || (p.kind === 'home' && PAGES.every((a) => a.home !== p.id || a.find === 'chores'));   // the ocean's other pages hide in chores, and the coral reef comes with the first animal that lives in it
+const THERE = PAGES.filter((p) => !CHORES(p));
 
 function family() {
   const s = emptyState();
@@ -381,7 +382,7 @@ await page3.evaluate(async ([s, d, doc]) => {
 await page3.reload();
 await toRack(page3);
 await page3.evaluate(() => window.scrollTo(0, 0));
-assert.deepEqual((await page3.locator('.rack-jumps button').allTextContents()).map((w) => w.replace(/^\W+/u, '')), ['Oak Hollow: 16 pages', 'Coral Cove: 2 pages']);
+assert.deepEqual((await page3.locator('.rack-jumps button').allTextContents()).map((w) => w.replace(/^\W+/u, '')), ['Oak Hollow: 16 pages', 'Coral Cove: 4 pages']);
 await page3.click('.rack-jumps [data-set="reef"]');
 await page3.waitForFunction(() => { const r = document.querySelector('.rack-set[data-set="reef"]').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; });
 await until(page3, () => Boolean(document.querySelector('.rack-card[data-id="reef-turtle"] [data-alive-mini] canvas')), null, 'the turtle is alive on the rack');

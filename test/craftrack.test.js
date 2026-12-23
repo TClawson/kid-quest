@@ -34,14 +34,15 @@ test('starters are always on the rack, in page-number order', () => {
   assert.deepEqual(ids(rackPages(null, SET)), ['made-up-early', 'made-up-starter'], 'even with no kid at all');
 });
 
-test('the ocean\'s pages: the turtle and the octopus are on every rack but a little-games kid\'s; the others come by a chore or a brother or sister', () => {
-  const reef = PAGES.filter((p) => p.zone === 'reef'); const on = (kid) => ids(rackPages(kid)).filter((id) => id.startsWith('reef-'));
-  assert.deepEqual(on(kidWith()), ['reef-turtle', 'reef-octopus']);
+test('the ocean\'s pages: the turtle and the octopus are on every rack but a little-games kid\'s; the others come by a chore or a brother or sister, and a home with the first animal that lives in it', () => {
+  const reef = PAGES.filter((p) => p.zone === 'reef' && p.kind === 'animal'); const homes = PAGES.filter((p) => p.zone === 'reef' && p.kind === 'home'); const on = (kid) => ids(rackPages(kid)).filter((id) => id.startsWith('reef-'));
+  assert.deepEqual(on(kidWith()), ['reef-turtle', 'reef-octopus', 'reef-kelp', 'reef-arch']);
   const little = { littleGames: true, little: { since: MON } };
   assert.deepEqual(on(kidWith(little)), [], 'a little-games kid starts with none');
-  assert.deepEqual(on(kidWith({ ...little, craft: { shared: { 'reef-manta': { from: 'k2', d: MON } } } })), ['reef-manta'], 'but keeps the ones shared with them');
-  assert.deepEqual(on(kidWith({ ...little, craft: { pages: { 'reef-turtle': { f: MON, p: 1 } } } })), ['reef-turtle'], 'and the ones found before the little games were turned on');
-  assert.deepEqual(on(kidWith({ craft: { pages: { 'reef-jelly': { f: MON, p: 0 } } } })), ['reef-turtle', 'reef-jelly', 'reef-octopus'], 'a chore\'s');
+  assert.deepEqual(on(kidWith({ ...little, craft: { shared: { 'reef-manta': { from: 'k2', d: MON } } } })), ['reef-manta', 'reef-arch'], 'but keeps the ones shared with them');
+  assert.deepEqual(on(kidWith({ ...little, craft: { pages: { 'reef-turtle': { f: MON, p: 1 } } } })), ['reef-turtle', 'reef-kelp'], 'and the ones found before the little games were turned on');
+  assert.deepEqual(on(kidWith({ craft: { pages: { 'reef-jelly': { f: MON, p: 0 } } } })), ['reef-turtle', 'reef-jelly', 'reef-octopus', 'reef-kelp', 'reef-arch'], 'a chore\'s');
+  assert.ok(on(kidWith({ craft: { pages: { 'reef-lionfish': { f: MON, p: 0 } } } })).includes('reef-coral')); for (const h of homes) { assert.equal(h.find, 'animals'); assert.ok(reef.some((p) => p.home === h.id), h.id); }
   for (const p of reef) assert.equal(p.find, ['reef-turtle', 'reef-octopus'].includes(p.id) ? 'older' : 'chores', p.id);
 });
 
