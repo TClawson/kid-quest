@@ -1,7 +1,7 @@
 // Coral Cove, the preserve's ocean (js/cove.js), in the real app. Ava's turtle, jellyfish, manta ray and
 // lionfish are alive, their pictures in the device's store (made here from the pages' own shapes, one of them
 // from the patterned drawing), and her newest animal is an ocean one, so the back door opens on the Cove: one
-// canvas drawn at whole device pixels, her four animals in it and moving, the strip "4 of 6 alive in Coral
+// canvas drawn at whole device pixels, her four animals in it and moving, the strip "4 of 9 alive in Coral
 // Cove". A tap on the turtle opens its card with the page's fact, ✕ closes it; a tile not alive says where its
 // page is. "Everyone" shows the whole panel and a tap in it goes there. A finger held on the water and drawn
 // leaves a trail and does not pan the view; a finger that moves at once pans it and leaves none. Before her
@@ -97,7 +97,7 @@ async function stir(page, x, y, dx, dy, { hold = 500, steps = 24 } = {}) {
 // ---------- a tablet ----------
 {
   const { ctx, page } = await open(TABLET); await toCove(page);
-  assert.equal(await text(page, '.screen.cove .kid-title b'), '🌊 Coral Cove'); assert.equal(await text(page, '.pv-count'), '4 of 6 alive in Coral Cove'); assert.equal(await text(page, '.pv-hint'), COVE_HINTS.stir);
+  assert.equal(await text(page, '.screen.cove .kid-title b'), '🌊 Coral Cove'); assert.equal(await text(page, '.pv-count'), '4 of 9 alive in Coral Cove'); assert.equal(await text(page, '.pv-hint'), COVE_HINTS.stir);
   const r = await page.evaluate(() => { const cv = document.querySelector('.pv-canvas'); const b = cv.getBoundingClientRect(); return { w: b.width, h: b.height, cw: cv.width, ch: cv.height, dpr: devicePixelRatio, ir: getComputedStyle(cv).imageRendering }; });
   assert.deepEqual([r.cw, r.ch, r.ir], [COVE.W, COVE.H, 'pixelated']); const q = (r.w * r.dpr) / r.cw; assert.ok(Math.abs(q - Math.round(q)) < 0.01 && Math.abs((r.h * r.dpr) / r.ch - q) < 0.01, `whole device pixels a panel pixel (${q})`);
   // every animal is drawn (its box differs from the water a while later) and moves
@@ -129,7 +129,7 @@ async function stir(page, x, y, dx, dy, { hold = 500, steps = 24 } = {}) {
 }
 {
   const { ctx, page } = await open(TABLET); await toDoor(page, 'kid_ben'); await inHollow(page); await tap(page, '[data-action="cove-down"]'); await inCove(page); await page.clock.runFor(500);
-  assert.equal(await text(page, '.pv-empty'), COVE_EMPTY); assert.equal(await text(page, '.pv-count'), '0 of 6 alive in Coral Cove'); await shot(page, 'cove-empty'); await ctx.close();
+  assert.equal(await text(page, '.pv-empty'), COVE_EMPTY); assert.equal(await text(page, '.pv-count'), '0 of 9 alive in Coral Cove'); await shot(page, 'cove-empty'); await ctx.close();
 }
 // ---------- the evening, chores done: someone follows the glowing trail to its end ----------
 {

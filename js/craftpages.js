@@ -10,7 +10,8 @@
 //   unchanged, to OLDER at the end, so its printed copies still scan and come alive as they were drawn.
 // home, size, moves (animals only): the id of the home page the animal lives in (none: it has no home page),
 //   its size in the preserve ('s', 'm' or 'l'), and how it moves: 'walk', 'hop', 'perch' or 'swim'. A swimmer
-//   also has swim, its stroke: 'flippers', 'tail', 'fluke', 'wings', 'arms', 'pulse' or 'drift' (craftswim.js).
+//   also has swim, its stroke: 'flippers', 'tail', 'fluke', 'wings', 'arms', 'pulse', 'drift',
+//   'hover' or 'crawl' (craftswim.js; a crab that crawls walks on the sand).
 // door (homes only): [x, y, width], the middle of the doorway's floor and how wide the doorway is, 30 mm
 //   or more: where an animal that lives there stands. A home has no moves, pivots, eyes or feet.
 // perch (homes only, optional, not printed): [x, y], a point on the top edge of a branch or the bush where

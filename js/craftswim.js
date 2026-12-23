@@ -10,10 +10,14 @@ import { RATE, LiveBrain, ACTS, actPose, rand, blank, sm, env, wave, eachLeg, le
 const TAU = 2 * Math.PI;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+const CLAW = /^leg-f/;   // a crab's claws are its front legs
+const eachClaw = (b, p, fn) => eachLeg(b, p, (l, role) => { if (CLAW.test(role)) fn(l, role.endsWith('f') ? -1 : 1); });
+
 /**
  * How each kind of swimmer moves its body, by the page's `swim`. beat: ticks a round of the stroke
  * takes when it swims along; speed: how far it then goes in a tick (pixels of a 128 puppet); climb: how
- * steeply it may go up or down; nose: how much of that its nose follows; round: it has no front, so it never turns; run(p, a, e, b): the pose at a
+ * steeply it may go up or down; nose: how much of that its nose follows; round: it has no front, so it never turns; floor:
+ * it walks on the sand, with no bobbing or tilting (its depth is then how far up or down the sand); run(p, a, e, b): the pose at a
  * (0 to 1) through the stroke, done with force e (0 hanging still, 1 swimming along).
  */
 export const STROKES = {
@@ -71,6 +75,24 @@ export const STROKES = {
       Object.keys(b.g.leg).forEach((role, i) => { const l = leg(p, role); l.rot += 6 * Math.sin(b.n / 9 - i * 0.8); l.sy = 1 + 0.16 * (a < 0.3 ? -shut : shut) * k; });
     },
   },
+  // a mandarinfish: it hovers, its side fin a blur, paddling with the two wide fins under it by turns, the tail only following
+  hover: {
+    beat: 15, speed: 1.7, climb: 0.9, nose: 0.45, push: (a) => 1 + 0.5 * Math.sin(2 * TAU * a),
+    run(p, a, e, b) {
+      const f = b.n % 2 ? 1 : -1; p.wing.sx = 0.86 + 0.14 * f; p.wing.rot += 9 * f; const s = Math.sin(TAU * a);
+      eachLeg(b, p, (l, role) => { const far = role.endsWith('f') ? -1 : 1; l.rot += 15 * s * far * (0.45 + 0.55 * e); l.sx = 1 - 0.12 * Math.max(0, s * far); });
+      p.tails = [1 - 0.14 * (0.5 + 0.5 * Math.sin(b.n / 5)), 1]; p.root.dy -= 2 * Math.sin(b.n / 6); p.head.rot += 2 * Math.sin(b.n / 9);
+    },
+  },
+  // a hermit crab: it walks along the sand, its legs stepping by turns, the shell rocking, claws and feelers testing the way
+  crawl: {
+    beat: 9, speed: 1.7, climb: 0.35, nose: 0, floor: true, push: () => 1,
+    run(p, a, e, b) {
+      Object.keys(b.g.leg).filter((role) => !CLAW.test(role)).forEach((role, i) => { const u = TAU * (a + (i % 2) * 0.5 + (role.endsWith('f') ? 0.25 : 0)); const l = leg(p, role); l.rot += 13 * Math.sin(u) * e; l.lift = 5 * Math.max(0, Math.cos(u)) * e; });
+      eachClaw(b, p, (l, far) => { l.rot += far * (3 * Math.sin(b.n / 7) + 3 * Math.sin(TAU * a) * e); });
+      p.body.rot += 2 * Math.sin(TAU * a) * e; p.body.dy -= 1.5 * Math.abs(Math.sin(TAU * a)) * e; p.ears = [6 * Math.sin(b.n / 6), 7 * Math.sin(b.n / 8 + 1)];
+    },
+  },
   // a seahorse: upright, hardly moving, the little fin on its back a blur, the tail curling and uncurling
   drift: {
     beat: 24, speed: 0.9, climb: 1.4, nose: 0.15, push: () => 1, bob: 4,
@@ -78,7 +100,10 @@ export const STROKES = {
   },
 };
 const upright = (g) => g.swim === 'pulse' || g.swim === 'drift';
-const lying = (g) => !upright(g);
+/** Does this puppet (its geom) walk on the sand, not swim? */
+export const walks = (g) => Boolean(STROKES[g.swim]?.floor);
+const afloat = (g) => !walks(g);
+const lying = (g) => !upright(g) && afloat(g);
 const is = (...kinds) => (g) => kinds.includes(g.swim);
 
 /** Bubbles going up from the mouth: how many, over the act's ticks. */
@@ -86,10 +111,16 @@ function bubbles(b, p, n, many = 3, from = 0) {
   const [x, y] = b.g.mouth; for (let i = 0; i < many; i += 1) { const u = (n - from - 3 * i) / 16; if (u >= 0 && u < 1) p.fx.push({ kind: i % 2 ? 'bub' : 'bubble', x: x + 8 + 5 * Math.sin(u * 9 + i * 2), y: y - 34 * u }); }
 }
 
+/** A hermit crab drawn back into its shell: e 0 out, 1 all the way in. The shell sinks onto the sand as the legs go. */
+function tuck(b, p, e) {
+  p.tucked = e > 0.9; p.head.dx -= 42 * e; p.head.dy += 14 * e; p.ears = [-38 * e, -62 * e]; p.root.dy += 13 * e;
+  eachLeg(b, p, (l, role) => { const claw = CLAW.test(role); l.rot *= 1 - e; l.lift = 0; l.dx -= (claw ? 30 : 8) * e; l.dy -= (claw ? 8 : 16) * e; l.sx = 1 - (claw ? 0.55 : 0.65) * e; l.sy = 1 - (claw ? 0.5 : 0.65) * e; });
+}
+
 /**
  * What a swimmer can do. As craftlive.js ACTS: w how often it is picked, N ticks, cool, key (the tick that
  * shows it best), needs (a test of the puppet's geom); go: how hard it swims along while it does it (0 to 1.6 of its
- * speed; toward the place it is steering for), run(b, p, n, N).
+ * speed; toward the place it is steering for), stays (a test of its geom: whoever fits it does this on the spot), run(b, p, n, N).
  */
 export const SWIMS = {
   cruise: { w: 6, N: (r) => 40 + Math.floor(r() * 50), cool: 0, key: 6, go: 1, run() {} },
@@ -108,18 +139,18 @@ export const SWIMS = {
     run(b, p, n, N) { p.root.mid = true; p.root.rot -= 360 * sm(n / (N - 1)); },
   },
   waggle: {
-    w: 1.5, N: 20, cool: 120, key: 5, go: 0,
+    w: 1.5, N: 20, cool: 120, key: 5, go: 0, needs: afloat,
     run(b, p, n, N) { const e = env(n, N, 2, 4); const s = n % 4 < 2 ? 1 : -1; p.root.mid = true; p.root.rot += 9 * s * e; p.tail -= 10 * s * e; p.head.rot -= 5 * s * e; },
   },
   bubbles: { w: 1.6, N: 34, cool: 120, key: 12, go: 0, run(b, p, n) { p.head.rot -= 6 * sm(n / 5); bubbles(b, p, n, 5, 3); } },
   twirl: {
-    w: 1, N: 20, cool: 200, key: 6, go: 0,
+    w: 1, N: 20, cool: 200, key: 6, go: 0, needs: afloat,
     run(b, p, n, N) { const t = n / (N - 1); const c = Math.cos(TAU * 2 * sm(t)); p.root.mid = true; p.root.sx *= Math.max(0.25, Math.abs(c)); p.turn = c < 0; },
   },
   // its own kind's
   fan: {
-    w: 2, N: 34, cool: 130, key: 14, go: 0, needs: is('tail'),
-    run(b, p, n, N) { const e = env(n, N, 6, 8); p.wing.sx = 1 + 0.3 * e; p.wing.sy = 1 + 0.3 * e; p.wing.rot += (n % 4 < 2 ? 5 : -5) * e; p.tails = [1 + 0.12 * e, 1 + 0.18 * e]; p.root.sy *= 1 + 0.05 * e; },
+    w: 2, N: 34, cool: 130, key: 14, go: 0, needs: is('tail', 'hover'),
+    run(b, p, n, N) { const e = env(n, N, 6, 8); eachLeg(b, p, (l, role) => { l.rot += (role.endsWith('f') ? -1 : 1) * 16 * e; l.sx = 1 + 0.2 * e; l.sy = 1 + 0.15 * e; }); p.wing.sx = 1 + 0.3 * e; p.wing.sy = 1 + 0.3 * e; p.wing.rot += (n % 4 < 2 ? 5 : -5) * e; p.tails = [1 + 0.12 * e, 1 + 0.18 * e]; p.root.sy *= 1 + 0.05 * e; },
   },
   stretch: {
     w: 1.6, N: 34, cool: 130, key: 14, go: 0.15, needs: is('flippers', 'fluke'),
@@ -133,27 +164,46 @@ export const SWIMS = {
     w: 2, N: 40, cool: 110, key: 16, go: 0, needs: is('drift'),
     run(b, p, n, N) { const e = env(n, N, 7, 8); p.tail += 22 * e; p.tip += 34 * e; p.head.rot += 12 * e; p.root.rot = 6 * Math.sin(n / 5) * e; },
   },
+  net: {   // a humpback's ring of bubbles, blown round it from below: what it fishes with
+    w: 1.8, N: 54, cool: 170, key: 26, go: 0.2, needs: is('fluke'),
+    run(b, p, n, N) {
+      const e = env(n, N, 8, 8); p.root.rot -= 12 * e; p.head.rot -= 5 * e; const far = b.g.w * 0.62;
+      for (let i = 0; i < 16; i += 1) { const u = (n - 2 * i) / 26; if (u <= 0 || u >= 1) continue; const a = (TAU * i) / 16; p.fx.push({ kind: i % 3 ? 'bubble' : 'bub', x: far * Math.cos(a) * (1 - 0.35 * u) + 3 * Math.sin(u * 9 + i), y: 10 + 12 * Math.sin(a) - b.g.h * 1.25 * u }); }
+    },
+  },
+  hide: {   // a hermit crab pulls itself into its shell, waits, looks out with its eyes first and comes out
+    w: 2.2, N: 52, cool: 150, key: 18, go: 0, needs: walks,
+    run(b, p, n, N) { const e = n < 24 ? sm(n / 5) : n < 36 ? 1 - 0.32 * sm((n - 24) / 5) : 0.68 * (1 - sm((n - 38) / 10)); tuck(b, p, e); if (n > 8 && n < 24 && n % 7 < 2) p.body.rot += n % 14 < 7 ? 2 : -2; },
+  },
+  snap: {   // both claws up, open and shut
+    w: 2.2, N: 32, cool: 110, key: 9, go: 0, needs: walks,
+    run(b, p, n, N) { const e = env(n, N, 5, 6); const s = n % 6 < 3 ? 1 : 0; eachClaw(b, p, (l) => { l.rot -= (30 + 9 * s) * e; l.dy -= 3 * e; l.sy = 1 - 0.1 * s * e; }); p.body.rot -= 5 * e; p.head.dy -= 2 * e; },
+  },
+  scuttle: { w: 1.6, N: 26, cool: 100, key: 6, go: 2.2, needs: walks, run(b, p) { p.ears = [-14, -10]; } },
   // asked for by the screen
   turn: { w: 0, N: 7, go: 0.3, quiet: true, key: 3, run(b, p, n) { p.root.sx *= [0.82, 0.55, 0.28, 0.28, 0.55, 0.82, 0.95][n]; if (n === 3) b.facing = -b.facing; } },
   sleep: {
     w: 0, N: Infinity, go: 0, key: 30, still: true,
     run(b, p, n) {
-      const e = sm((n + 1) / 12); p.eyes = n < 5 ? 'half' : 'shut'; p.root.mid = true; p.root.rot += (upright(b.g) ? 4 : 7) * e; p.root.dy += 2 * wave(n, 60); p.head.rot += 6 * e; p.tail += 6 * e;
+      const e = sm((n + 1) / 12); p.eyes = n < 5 ? 'half' : 'shut'; if (walks(b.g)) { tuck(b, p, 0.62 * e); p.ears = [-90 * e, -110 * e]; p.body.dy -= 0.6 + 0.6 * wave(n, 50); } else { p.root.mid = true; p.root.rot += (upright(b.g) ? 4 : 7) * e; p.root.dy += 2 * wave(n, 60); p.head.rot += 6 * e; p.tail += 6 * e; }
       if (n > 14) { const t = b.g.top; for (const [kind, o] of [['z', 0], ['Z', 0.5]]) { const u = (n / 34 + o) % 1; p.fx.push({ kind, x: t[0] + 8 + 10 * u + 2 * Math.sin(u * 9), y: t[1] + 4 - 22 * u }); } }
     },
   },
   wake: { w: 0, N: 16, go: 0, key: 5, still: true, run(b, p, n, N) { const e = env(n, N, 3, 5); p.eyes = n < 5 ? 'shut' : n < 10 ? 'half' : 'open'; p.root.sy *= 1 + 0.06 * e; p.head.rot -= 12 * e; bubbles(b, p, n, 2, 4); } },
-  no: { w: 0, N: 10, go: 0, key: 3, still: true, run(b, p, n, N) { const e = env(n, N, 1, 2); const s = n % 4 < 2 ? 1 : -1; p.head.rot += 14 * s * e; p.root.mid = true; p.root.rot += 5 * s * e; } },
+  no: { w: 0, N: 10, go: 0, key: 3, still: true, run(b, p, n, N) { const e = env(n, N, 1, 2); const s = n % 4 < 2 ? 1 : -1; p.head.rot += (walks(b.g) ? 6 : 14) * s * e; if (walks(b.g)) eachClaw(b, p, (l) => { l.rot += 10 * s * e; }); else { p.root.mid = true; p.root.rot += 5 * s * e; } } },
   happy: {
     w: 0, N: 24, go: 0.2, key: 6, still: true,
     run(b, p, n, N) {
-      p.root.mid = true; if (upright(b.g)) { const c = Math.cos(TAU * sm(n / (N - 1))); p.root.sx *= Math.max(0.25, Math.abs(c)); p.turn = c < 0; } else p.root.rot -= 360 * sm(n / (N - 5));
+      if (walks(b.g)) {   // two hops with its claws up
+        const u = (n % 8) / 7; if (n < 16) p.root.dy -= 34 * u * (1 - u); eachClaw(b, p, (l) => { l.rot -= (28 + (n % 4 < 2 ? 8 : 0)) * env(n, N, 3, 6); });
+      } else p.root.mid = true;
+      if (upright(b.g)) { const c = Math.cos(TAU * sm(n / (N - 1))); p.root.sx *= Math.max(0.25, Math.abs(c)); p.turn = c < 0; } else if (lying(b.g)) p.root.rot -= 360 * sm(n / (N - 5));
       p.eyes = n < 18 ? 'shut' : 'open'; const t = b.g.top; for (const o of [0, 0.4]) { const u = n / 24 + o; if (u < 1) p.fx.push({ kind: 'heart', x: t[0] + 4 + 16 * o + 3 * Math.sin(u * 8), y: t[1] - 2 - 20 * u }); }
     },
   },
   startle: {
-    w: 0, N: 18, go: 2.2, key: 2, still: true,
-    run(b, p, n, N) { const e = env(n, N, 1, 8); p.root.sx *= 1 + 0.08 * e; p.root.sy *= 1 - 0.06 * e; bubbles(b, p, n, 4); if (n < 8) p.fx.push({ kind: 'bang', x: b.g.top[0] + 12, y: b.g.top[1] - 4 }); },
+    w: 0, N: 18, go: 2.2, key: 2, still: true, stays: walks,
+    run(b, p, n, N) { const e = env(n, N, 1, 8); if (walks(b.g)) tuck(b, p, env(n, N, 2, 5)); else { p.root.sx *= 1 + 0.08 * e; p.root.sy *= 1 - 0.06 * e; } bubbles(b, p, n, 4); if (n < 8) p.fx.push({ kind: 'bang', x: b.g.top[0] + 12, y: b.g.top[1] - 4 }); },
   },
 };
 
@@ -199,7 +249,7 @@ export class SwimBrain {
   }
 
   tick(inputs) {
-    const p = blank(); p.air = true; this.n += 1; const n = this.n; const now = this.act?.name; const { r, S } = this; const k = this.L.k;
+    const p = blank(); p.air = !this.S.floor; this.n += 1; const n = this.n; const now = this.act?.name; const { r, S } = this; const k = this.L.k;
     if (this.poked && now !== 'happy' && now !== 'startle') { this.poked = false; this.begin(now === 'sleep' || r() < 0.4 ? 'startle' : 'happy'); }
     else if (inputs.asleep && now !== 'sleep' && now !== 'startle' && now !== 'happy') this.begin('sleep');
     else if (!inputs.asleep && now === 'sleep') this.begin('wake');
@@ -213,16 +263,16 @@ export class SwimBrain {
     if (act.def.go && room && !S.round && Math.abs(dx) > 10 * k && Math.sign(dx) !== this.facing && act.name !== 'turn' && act.name !== 'roll' && act.name !== 'happy') { const keep = act; this.begin('turn'); this.next = keep; act = this.act; }
 
     // how hard it swims, and the stroke
-    const want = room ? act.def.go : Math.min(act.def.go, 0.6); this.e += (Math.min(1, want) - this.e) * 0.18; const e = this.e;
+    const go = act.def.stays?.(this.g) ? 0 : act.def.go; const want = room ? go : Math.min(go, 0.6); this.e += (Math.min(1, want) - this.e) * 0.18; const e = this.e;
     this.a = (this.a + (0.45 + 0.55 * e + (want > 1 ? 0.8 : 0)) / S.beat) % 1; S.run(p, this.a, e, this);
-    p.root.mid = true;
+    p.root.mid = !S.floor;
     const pace = S.speed * k * want * S.push(this.a) * (inputs.haste || 1); const far = Math.hypot(dx, dy) || 1; const slow = clamp(far / (20 * k), 0.25, 1);
     const tx = room && want ? Math.sign(dx) * Math.min(Math.abs(dx), pace * slow) * (S.round || Math.sign(dx) === this.facing || Math.abs(dx) < 10 * k ? 1 : 0.1) : 0;
     const ty = room && want ? clamp(dy * 0.08, -pace * S.climb * slow, pace * S.climb * slow) : 0;
     this.vx += (tx - this.vx) * 0.22; this.vy += (ty - this.vy) * 0.16; this.x = clamp(this.x + this.vx, Math.min(x0, this.x), Math.max(x1, this.x)); this.y = clamp(this.y + this.vy, Math.min(y0, this.y), Math.max(y1, this.y));
     const nose = Math.abs(this.vx) + Math.abs(this.vy) > 0.05 ? (Math.atan2(this.vy, Math.max(0.6 * k, Math.abs(this.vx))) * 180) / Math.PI : 0;
     this.tilt += (clamp(nose * S.nose, -26, 26) - this.tilt) * 0.2; p.root.rot += act.name === 'turn' ? this.tilt * [0.7, 0.35, 0, 0, 0.35, 0.7, 1][act.n] : this.tilt;   // it levels out as it swings past you
-    p.root.dy += (S.bob ? 0 : 2) * Math.sin((TAU * n) / 46);   // it hangs in the water, never quite still
+    p.root.dy += (S.bob || S.floor ? 0 : 2) * Math.sin((TAU * n) / 46);   // it hangs in the water, never quite still
 
     if (!act.def.still) this.ambient(p, n);
     act.def.run(this, p, act.n, act.N, act.v); act.n += 1;

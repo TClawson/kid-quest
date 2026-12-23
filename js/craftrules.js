@@ -78,6 +78,7 @@ export const SIZE_LONG = { s: 44, m: 56, l: 72 };
 export const PAGE_LONG = {
   'oak-monarch': 34, 'oak-deer': 64, 'oak-heron': 64,
   'reef-turtle': 80, 'reef-lionfish': 66, 'reef-seahorse': 58, 'reef-jelly': 64, 'reef-manta': 88, 'reef-octopus': 72,
+  'reef-hermit': 52, 'reef-mandarin': 48, 'reef-whale': 116,
 };
 
 /** How many pixels long a page's animal is in Oak Hollow or Coral Cove: PAGE_LONG, else its size's SIZE_LONG, else LIVE_LONG. */

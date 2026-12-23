@@ -161,9 +161,9 @@ function shadow(px, P, cx, cy, rx, ry, a = 0.26) {
   for (let y = Math.floor(cy - ry); y <= cy + ry; y += 1) for (let x = Math.floor(cx - rx); x <= cx + rx; x += 1) { const d = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2; if (d <= 1) px(x, y, shade(P, d < 0.45 ? a : a * 0.55)); }
 }
 /** The faint shadow of something swimming over the sand: put(x, y, css); up: how far over the sand it is. */
-export function sandShadow(put, night, x, up, rx) {
+export function sandShadow(put, night, x, up, rx, row = null) {
   const a = 0.2 * clamp(1 - up / 120, 0, 1); if (a < 0.03) return;
-  shadow(put, night ? NIGHT : DAY, x, Math.min(H - 5, sandTop(clamp(x, 0, W - 1)) + 9), rx * (0.7 + 0.3 * (1 - up / 160)), 2.6, a);
+  shadow(put, night ? NIGHT : DAY, x, Math.min(H - 5, row ?? sandTop(clamp(x, 0, W - 1)) + 9), rx * (0.7 + 0.3 * (1 - up / 160)), 2.6, a);
 }
 
 // ---------- rocks, corals and small things ----------

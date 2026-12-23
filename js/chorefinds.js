@@ -75,7 +75,7 @@ export const ALBUM_PAGES = [
 
 /** The ocean pages an older kid starts with (find: 'older'), and those that hide in chores (find: 'chores'); the test checks them too. */
 export const REEF_START = ['reef-turtle', 'reef-octopus'];
-export const REEF_PAGES = ['reef-lionfish', 'reef-seahorse', 'reef-jelly', 'reef-manta'];
+export const REEF_PAGES = ['reef-lionfish', 'reef-seahorse', 'reef-jelly', 'reef-manta', 'reef-hermit', 'reef-mandarin', 'reef-whale'];
 /** With this many ocean pages not alive yet, the chores hide no more of them. */
 export const REEF_WAIT = 2;
 

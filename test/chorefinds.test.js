@@ -275,7 +275,7 @@ test('ocean pages: hidden in chores every second time once an older kid has one 
   assert.equal(share(kidWith(3)), 0, 'the turtle and the octopus still wait for colors: no more ocean pages');
   const one = (more) => kidWith(3, { craft: { pages: { 'reef-turtle': { f: DAY, p: 1, a: 1 }, ...more } } });
   assert.ok(Math.abs(share(one()) - 0.5) < 0.1, `the turtle alive: every second page (${share(one())})`);
-  assert.deepEqual([...new Set(picks(one()).filter((id) => id.startsWith('reef-')))].sort(), [...REEF_PAGES].sort(), 'any of the four');
+  assert.deepEqual([...new Set(picks(one()).filter((id) => id.startsWith('reef-')))].sort(), [...REEF_PAGES].sort(), 'any of the seven');
   assert.equal(share(one({ 'reef-jelly': { f: DAY, p: 0 } })), 0, 'the octopus and the jellyfish wait: none');
   assert.ok(share(one({ 'reef-jelly': { f: DAY, p: 1, a: 2 } })) > 0.4);
   assert.ok(!picks(one({ 'reef-jelly': { f: DAY, p: 1, a: 2 } })).includes('reef-jelly'), 'never one they have');

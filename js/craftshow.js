@@ -16,7 +16,7 @@
 // browser. DOM only inside functions (craftrack.js is also loaded by the unit tests).
 
 import { makeLive, drawLive, fxPixels, RATE } from './craftlive.js';
-import { brainOf } from './craftswim.js';
+import { brainOf, walks } from './craftswim.js';
 import { SPRITE } from './craftpage.js';
 import { LIVE_LONG } from './craftrules.js';
 
@@ -88,7 +88,7 @@ const DEEP = 20;
  * row of grass), start (where the animal's middle starts, in sprite pixels from the left), room
  * ([left, right]: how far its middle may go from start), sky (rows over the animal for its
  * jumps) }. For a swimmer ground is the first row under it as it hangs in the middle of the water, and
- * depth ([up, down]) how far it may go from there.
+ * depth ([up, down]) how far it may go from there; one that walks on the sand stands on it.
  */
 export function stripLayout(L, room, o = {}) {
   const sw = L.w - 2 * L.pad; const tall = L.anchor[1] - L.pad + 1;
@@ -102,13 +102,16 @@ export function stripLayout(L, room, o = {}) {
   const half = Math.ceil(sw / 2) + 1; const lo = half; const hi = Math.max(lo, cols - half);
   const start = o.mid || o.stay ? cols >> 1 : lo; const at = { px, cols, rows, start, room: [lo - start, hi - start], sky };
   if (L.moves !== 'swim') return { ...at, ground: sky + tall };
+  if (walks(L.geom)) { const sand = sandRows(rows); return { ...at, ground: rows - Math.max(1, sand - 3), depth: o.stay ? [0, 0] : [-1, 1] }; }
   const free = Math.round((rows - tall) / 2); const depth = o.stay ? 0 : Math.max(0, Math.round(free * 0.3));
   return { ...at, ground: free + tall, depth: [-depth, depth] };
 }
 
+/** How many rows of a swimmer's strip are sand. */
+const sandRows = (rows) => Math.max(4, Math.round(rows * 0.1));
 /** The water a swimmer's strip is painted with: lighter at the top with slanting light, sand with a few shells and pebbles at the bottom. */
 function water(gx, cols, rows) {
-  const sand = Math.max(4, Math.round(rows * 0.1)); const deep = rows - sand;
+  const deep = rows - sandRows(rows);
   for (let y = 0; y < rows; y += 1) for (let x = 0; x < cols; x += 1) {
     const dune = Math.round(1.4 * Math.sin(x / 9) + 0.8 * Math.sin(x / 4 + 1));
     if (y >= deep + dune) { const d = y - deep - dune; gx.fillStyle = d === 0 ? SAND[2] : (x * 13 + y * 29) % 31 === 0 ? SAND[3] : d < 3 ? SAND[0] : SAND[1]; } else {

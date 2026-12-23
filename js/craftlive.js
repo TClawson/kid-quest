@@ -188,6 +188,7 @@ const NONE = {};
  *     is set down on the ground row whatever the body does (it slides up under the body, or
  *     reaches down a little), then lifted by lift; an arm (a leg that ends well above the ground)
  *     just hangs from the body;
+ *   tucked: true when all but the body is out of sight (a hermit crab in its shell);
  *   air: true when the animal is off the ground (legs hang as posed); eyes: 'open', 'half' or
  *   'shut', or one of those for each eye; flip: true to face the other way.
  * The same puppet and pose always give the same bytes.
@@ -211,7 +212,7 @@ export function drawLive(L, pose = NONE) {
   const Hd = mul(B, mul(T(px(hd.dx), px(hd.dy)), about(L.headAt, step(hd.rot, turn))));
   let Tl = B;
   for (let at = 0; at < pieces.length; at += 1) {
-    let p = pieces[at]; let M;
+    let p = pieces[at]; let M; if (pose.tucked && p.kind !== 'body') continue;
     if (p.kind === 'head') { M = mul(R, Hd); if (pose.eyes && pose.eyes !== 'open') p = headLook(L, at, pose.eyes); }
     else if (p.kind === 'ear') M = mul(R, mul(Hd, about(p.pivot, step(pose.ears?.[p.n], turn))));
     else if (p.kind === 'tail') { Tl = mul(B, about(p.pivot, step(pose.tail, turn), step(pose.tails?.[0] ?? 1, 0.05) || 1, step(pose.tails?.[1] ?? 1, 0.05) || 1)); M = mul(R, Tl); }
