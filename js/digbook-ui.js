@@ -2,6 +2,8 @@
 // book in the house, beside the fish book) has every skeleton, bone by bone, with real facts,
 // and every treasure map by map. The skeleton stand shows one finished skeleton and the
 // pedestal one treasure: the kid picks which (kid.digShow = { skeleton, pedestal }).
+// A finished skeleton's page also asks a grown-up for a 3D print of it (dinoprints.js), and
+// Parents › Today lists those asks (dinoAsksCardHtml).
 //
 // The kid's finds: kid.digBones and kid.digTreasures, { key: { n, q, date } } (digfinds.js
 // recordDig, kept by the game in play-ui.js).
@@ -11,7 +13,12 @@ import {
 import { findPic, skeletonPic } from './digart.js';
 import { itemById } from './items.js';
 import { bookTabs } from './findsbook-ui.js';
-import { esc, openModal, $modal } from './ctx.js';
+import { esc, openModal, $modal, kidById, ui, save, render, toast, today } from './ctx.js';
+import { PRINT_FOLDER } from './craftrecipes.js';
+import { sounds } from './fx.js';
+import {
+  dinoPrint, canAskDino, askDino, waitingDinos, yesDino, notNowDino, printedDino, dinoPrintFile, dinoPrintPic,
+} from './dinoprints.js';
 
 const mapName = (map) => itemById(map)?.name || map;
 const imgCache = new Map();
@@ -57,7 +64,7 @@ export function openDigBook(kid, tab = 'skeletons', scrollTo = 0) {
       return `<button class="fb-fish dig-dino ${p.have ? '' : 'none'} ${p.have === p.total ? 'done' : ''}" data-action="dig-dino" data-id="${esc(d.id)}">
           <img src="${img(`s:${d.id}:${progressKey(bones, d)}`, () => skeletonPic(d.id, bones), 1)}" alt="">
           <b>${esc(d.short || d.name)}</b>
-          <small>${p.have === p.total ? '✓ Finished!' : `${p.have} of ${p.total} bones`}${d.common ? '' : ` · skull: ${esc(mapName(d.skullMap))}`}</small>
+          <small>${p.have === p.total ? '✓ Finished!' : `${p.have} of ${p.total} bones`}${canAskDino(kid, d.id) && !dinoPrint(kid, d.id) ? ' 🖨️ Print it!' : ''}${d.common ? '' : ` · skull: ${esc(mapName(d.skullMap))}`}</small>
         </button>`;
     }).join('')}</div></div>`;
   } else {
@@ -111,6 +118,7 @@ export function openDinoPage(kid, id) {
       <h2>${esc(d.name)}</h2>
       <p class="muted small">Say it: ${esc(d.say)}${d.notDino ? ' · Not a dinosaur: a giant sea lizard!' : ''}</p>
       <div class="dig-sk"><img src="${img(`s:${d.id}:${progressKey(bones, d)}`, () => skeletonPic(d.id, bones), 3)}" alt=""></div>
+      ${printHtml(kid, d)}
       <dl class="dig-facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       <h3>The bones</h3>
       <div class="dig-bones">${d.bones.map((b) => {
@@ -122,6 +130,84 @@ export function openDinoPage(kid, id) {
   }).join('')}</div>
     </div>`);
 }
+
+/** The 3D print part of a finished skeleton's page: ask, wait, or how to put it together. */
+function printHtml(kid, d) {
+  const m = dinoPrint(kid, d.id); const can = canAskDino(kid, d.id);
+  if (!m && !can) return '';
+  const name = esc(d.short || d.name);
+  const say = m?.s === 'ask' ? 'You asked! A grown-up will take a look.'
+    : m?.s === 'yes' ? 'A grown-up said yes! It is waiting for the printer.'
+      : m ? 'Yours is printed!' : `You found every bone, so you can have a real ${name} skeleton, as long as a grown-up's hand!`;
+  return `<section class="dig-print">
+        <img src="${dinoPrintPic(d.id)}" alt="A 3D printed ${name} skeleton on its stand" loading="lazy">
+        <div>
+          <h3>🖨️ ${m?.s === 'printed' ? 'Your 3D print' : '3D print it'}</h3>
+          <p role="status">${say}</p>
+          ${can ? `<button class="btn ${m ? 'ghost' : ''}" data-action="dino-ask" data-id="${esc(d.id)}">${m ? 'Ask for another one' : 'Ask a grown-up to print it'}</button>` : ''}
+        </div>
+        ${m?.s === 'printed' ? `<details><summary>How to put it together</summary>
+          <img src="${dinoPrintPic(d.id, true)}" alt="The ${name} kit's pieces, pulled apart" loading="lazy">
+          <ol>
+            <li>Try the pieces together with no glue first.</li>
+            <li>With a grown-up, glue the two halves of the body together.</li>
+            <li>Slide the long square pins through the holes, side to side.</li>
+            <li>${d.id === 'mosa' ? 'Glue on the flippers: the big pair goes in front. Then set it on its post.' : 'Glue the legs and arms onto the pins, and stand the feet in the base before the glue dries.'}</li>
+            ${d.id === 'trike' ? '<li>Glue in the two brow horns, tips pointing up.</li>' : ''}
+          </ol></details>` : ''}
+      </section>`;
+}
+
+/** Parents › Today: every kid's ask for a dinosaur print, with Yes / Not now, then the file and Printed. */
+export function dinoAsksCardHtml(kids) {
+  const rows = (kids || []).flatMap((kid) => waitingDinos(kid).map((m) => ({ kid, ...m })));
+  if (!rows.length) return '';
+  return `<section class="card craft-seen dino-asks">
+      <h2>🦴 Dinosaurs to 3D print</h2>
+      <p class="muted small">A kid dug up every bone of a dinosaur and asks for its skeleton, about 17 cm long. It comes as a kit of flat pieces to glue together: supports off, about 3 to 6 hours and 19 to 44 g. Once you say yes, the card names its print file: a zip in the project files (${esc(PRINT_FOLDER)}) with a README.</p>
+      ${rows.map(({ kid, dino, s: st }) => {
+    const what = `${esc(kid.name)}'s ${esc(dino.name)}`; const at = `data-kid="${esc(kid.id)}" data-id="${esc(dino.id)}"`; const file = esc(dinoPrintFile(dino.id));
+    return `
+        <div class="list-row cs-row mk-row" ${at}>
+          <img class="dino-pic" src="${dinoPrintPic(dino.id)}" alt="">
+          <div class="grow"><b>${esc(kid.name)} asks for a 3D print: ${esc(dino.name)}</b>${st === 'yes' ? ' <small class="muted">You said yes. Ready to print.</small>' : ''}</div>
+          <span class="mk-acts">${st === 'ask' ? `<button class="btn" data-action="dino-yes" ${at} aria-label="Yes: ${what}">Yes</button>`
+    : `<span class="mk-file">📁 Print file: <code>${file}</code> <button class="btn ghost small-btn" data-action="dino-copy" data-file="${file}" aria-label="Copy the name ${file}">Copy</button></span>
+          <button class="btn" data-action="dino-printed" ${at} aria-label="Printed: ${what}">✓ Printed</button>`}
+          <button class="btn ghost" data-action="dino-no" ${at} aria-label="Not now: ${what}">Not now</button></span>
+        </div>`;
+  }).join('')}
+    </section>`;
+}
+
+export const dinoPrintActions = {
+  'dino-ask': (el) => {
+    const kid = kidById(ui.kidId);
+    if (!kid || !askDino(kid, el.dataset.id, today())) return;
+    save();
+    sounds.find();
+    openDinoPage(kid, el.dataset.id);
+  },
+  'dino-yes': (el) => { if (yesDino(kidById(el.dataset.kid), el.dataset.id)) { save(); render(); } },
+  'dino-no': (el) => {
+    const kid = kidById(el.dataset.kid);
+    if (!notNowDino(kid, el.dataset.id)) return;
+    save();
+    toast(`Not now. ${kid.name} can ask again any time.`);
+    render();
+  },
+  'dino-printed': (el) => {
+    const kid = kidById(el.dataset.kid);
+    if (!printedDino(kid, el.dataset.id, today())) return;
+    save();
+    toast(`Printed! ${kid.name}'s dig book shows how to put it together.`);
+    render();
+  },
+  'dino-copy': (el) => {
+    const done = () => toast(`Copied ${el.dataset.file}. Find it in the project files: ${PRINT_FOLDER}.`);
+    navigator.clipboard?.writeText(el.dataset.file).then(done, done) ?? done();
+  },
+};
 
 /** A treasure's page: its picture, a true fact, and the kid's best one. */
 export function openTreasurePage(kid, key) {
