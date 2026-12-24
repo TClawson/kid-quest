@@ -276,8 +276,8 @@ export function startBuoy(canvas, host) {
       const line = POOL.y + 6;
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, line); ctx.clip();
       const X = 12 + (k > 5.6 ? 1 : 0);
-      rowsOn(ctx, SHARK, X, line - Math.round(11 * up), SHARK_PAL);
-      if (k > 5.7 && k < 6.1) { ctx.fillStyle = SHARK_PAL.c; ctx.fillRect(X + 11, line - Math.round(11 * up) + 5, 2, 2); ctx.fillStyle = SHARK_PAL.K; ctx.fillRect(X + 11, line - Math.round(11 * up) + 6, 2, 1); } // a wink
+      rowsOn(ctx, SHARK, X, line - Math.round(14 * up), SHARK_PAL);
+      if (k > 5.7 && k < 6.1) { ctx.fillStyle = SHARK_PAL.c; ctx.fillRect(X + 11, line - Math.round(14 * up) + 5, 2, 2); ctx.fillStyle = SHARK_PAL.K; ctx.fillRect(X + 11, line - Math.round(14 * up) + 6, 2, 1); } // a wink
       ctx.restore();
       ctx.fillStyle = '#ffffff'; for (let x = 12; x < 32; x += 1) if ((x + f) % 4) ctx.fillRect(x, line, 1, 1);
     }

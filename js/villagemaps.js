@@ -760,11 +760,11 @@ export const VILLAGE_MAPS = {
       p('limetree', 296, 176), p('limetree', 328, 168), p('limetree', 360, 176), p('limetree', 312, 206), p('limetree', 344, 208), p('limetree', 376, 204),
       p('palm', 136, 60), p('palm', 248, 34), p('palm', 292, 60), p('palm', 14, 90), p('palm', 392, 96), p('palm', 18, 206), p('palm', 392, 224), 
       p('hibiscus', 24, 128, { c: '#ff5a8a' }), p('hibiscus', 140, 118, { c: '#ff8a4a' }), p('bougain', 300, 112), p('hibiscus', 104, 158, { c: '#ffc83a' }),
-      p('keylamp', 196, 158), p('keylamp', 246, 158), p('keybike', 118, 172), p('traps', 316, 246), p('cooler', 306, 262), p('umbrella', 16, 236, { c: '#ff7a6a' }),
+      p('keylamp', 196, 158), p('keylamp', 246, 158), p('keybike', 118, 172), p('traps', 316, 246), p('cooler', 306, 262), p('umbrella', 28, 226, { c: '#ff7a6a' }),
       // the south key: Hemingway's house, its sign and pool
       p('hemingway', 276, 456), p('history', 268, 540), p('pool', 318, 592), p('bougain', 384, 530), p('hibiscus', 252, 520, { c: '#ff5a8a' }), p('palm', 246, 438), p('palm', 362, 432), p('palm', 372, 556),
       p('palm', 134, 446), p('palm', 12, 520), p('palm', 160, 510), p('milezero', 184, 540), p('conchshell', 240, 668), p('laundry', 118, 604, { w: 70 }), p('keylamp', 196, 576), p('keylamp', 250, 576),
-      p('surfboard', 364, 640, { c: '#ff922b' }), p('surfboard', 374, 646, { c: '#4dabf7' }), p('hibiscus', 150, 540, { c: '#ff8a4a' }), p('umbrella', 290, 694, { c: '#4dabf7' }), p('traps', 144, 690),
+      p('surfboard', 364, 640, { c: '#ff922b' }), p('surfboard', 374, 646, { c: '#4dabf7' }), p('hibiscus', 150, 540, { c: '#ff8a4a' }), p('traps', 144, 690),
       // the mangrove key
       p('mangrove', 14, 336), p('mangrove', 40, 322), p('mangrove', 74, 320), p('mangrove', 22, 362), p('mangrove', 52, 374), p('mangrove', 88, 372),
       // the flamingos' key
