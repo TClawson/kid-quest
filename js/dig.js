@@ -1040,10 +1040,11 @@ export class Dig {
     text(this.vis.name, X(this.vis.x), Y(this.vis.y) + u * 1.2, u * 0.95, '#ffffff');
     // top bar
     const secs = Math.ceil(Math.max(0, this.left));
-    text(`${this.points.kid}`, u * 1.5, u * 1.8, u * 2.2, '#ffd43b', 'left');
+    const top = (this.barH || 0) * S; // clear of the title bar and the Done button
+    text(`${this.points.kid}`, u * 1.5, top + u * 1.8, u * 2.2, '#ffd43b', 'left');
     text(this.overtime ? 'Finish it!' : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, W / 2, u * 1.8, u * 2, (secs <= GOLDEN && this.phase === 'play') ? '#ffd43b' : '#ffffff');
-    text(this.site.name, W - u * 1.5, u * 1.25, u * 1.25, '#ffffff', 'right');
-    text(`${this.today.name} day!`, W - u * 1.5, u * 2.65, u * 1.0, '#ffe066', 'right');
+    text(this.site.name, W - u * 1.5, top + u * 1.25, u * 1.25, '#ffffff', 'right');
+    text(`${this.today.name} day!`, W - u * 1.5, top + u * 2.65, u * 1.0, '#ffe066', 'right');
     if (this.twist === 'stars') for (let s = 0; s < STAR_CHAIN; s += 1) text('★', W / 2 + u * 5 + s * u * 1.4, u * 1.8, u * 1.4, s < this.stars ? '#ffd43b' : 'rgba(255,255,255,0.3)');
     // the dig button, and the clean-lift ring closing on it
     const b = this.button;
@@ -1103,8 +1104,12 @@ export class Dig {
   drawCard(ctx, S, u, text) {
     const W = this.vW * S; const H = this.vH * S;
     const c = this.card; const a = Math.min(1, (this.t - c.at) / 0.18);
-    const cw = Math.min(W * 0.5, u * 26); const ch = u * 4.6;
-    const x0 = W / 2 - cw / 2; const y0 = H - ch - u * 0.7 + (1 - a) * u * 4;
+    // along the bottom between the find tray and the dig button; on a narrow screen there is no
+    // room there, so it comes in at the top, under the scores
+    const ch = u * 4.6; const b = this.button;
+    const low = W / 2 + Math.min(W * 0.5, u * 26) / 2 < (b.x - b.r - 13) * S;
+    const cw = Math.min(low ? W * 0.5 : W - u * 2, u * 26);
+    const x0 = W / 2 - cw / 2; const y0 = low ? H - ch - u * 0.7 + (1 - a) * u * 4 : ((this.barH || 0) * S) + u * 3.7 - (1 - a) * u * 4;
     const col = RARITY[c.info.rarity].color;
     ctx.fillStyle = INK; ctx.fillRect(x0 - S, y0 - S, cw + 2 * S, ch + 2 * S);
     ctx.fillStyle = '#2b2146'; ctx.fillRect(x0, y0, cw, ch);
@@ -1115,10 +1120,12 @@ export class Dig {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(pic, x0 + u * 0.6 + (box - pic.width * ps) / 2, y0 + u * 0.4 + (box - pic.height * ps) / 2, pic.width * ps, pic.height * ps);
     const tx = x0 + u * 5;
-    text(c.info.name, tx, y0 + u * 1.25, u * 1.35, '#ffffff', 'left');
+    // long words shrink to fit the card (beside "NEW!")
+    const fit = (s, px, max) => { ctx.font = `${Math.round(px)}px "Jersey 10", monospace`; return px * Math.min(1, max / ctx.measureText(s).width); };
+    text(c.info.name, tx, y0 + u * 1.25, fit(c.info.name, u * 1.35, cw - u * (c.fresh ? 8.5 : 5.6)), '#ffffff', 'left');
     const cond = CONDITIONS[c.q || 1];
     const tag = c.gift ? `A gift from ${c.gift}!` : `${RARITY[c.info.rarity].name} · ${cond.stars} ${cond.name} · +${c.pts}`;
-    text(tag, tx, y0 + u * 2.4, u * 0.95, col, 'left');
+    text(tag, tx, y0 + u * 2.4, fit(tag, u * 0.95, cw - u * 5.6), col, 'left');
     if (c.prog) {
       const label = c.done ? 'Skeleton complete! +200' : `${c.prog.have} of ${c.prog.total} bones`;
       ctx.font = `${Math.round(u * 0.95)}px "Jersey 10", monospace`;
