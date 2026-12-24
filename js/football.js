@@ -30,7 +30,7 @@
 // Same interface as Play in play.js (tap, drag, step, draw, drawHud, score, phase).
 import { Player, playLook, rng, canvas, cellsCanvas, clamp, HAPPY } from './play.js';
 import { drawPool, footballFrames, footHeading, conePic, paintGoalPost } from './propart.js';
-import { lostCanvas } from './pixelkit.js';
+import { lostCanvas, keptCanvas } from './pixelkit.js';
 import { ZONE_COLORS, needle, zoneAt as zoneOf, pickZone, drawMeter, addPop } from './meter.js';
 import { fieldLook, shadeFor, sprite } from './fieldlooks.js';
 import { FZ, paintBack, drawSky, drawFront, paintGround } from './fieldart.js';
@@ -557,7 +557,7 @@ export class Football {
    * stands the map's backdrop (this.back: its sky moves, so it is drawn each frame under this).
    */
   paintField() {
-    const Z = this.Z; const W = this.W; const H = this.H; const c = canvas(W * Z, H * Z); const x = c.getContext('2d');
+    const Z = this.Z; const W = this.W; const H = this.H; const c = keptCanvas(W * Z, H * Z); const x = c.getContext('2d');
     const f = this.f; const look = this.look;
     this.back = paintBack(this.map, { W, h: f.y0 });
     // a football field is mown in darker stripes than the village green

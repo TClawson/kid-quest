@@ -139,7 +139,8 @@ export function playWith(kid, v, kind) {
     treasures: kid.digTreasures || {},
     maps: [...new Set([kidTheme(kid), 'bg-meadow', ...(kid.owned || []).filter((id) => id.startsWith('bg-'))])],
     // rounds on this map without its key piece (dig) or since its super rare (treasure hill)
-    dry: (kind === 'dig' ? kid.digDry : kid.sledDry)?.[kidTheme(kid)] || 0,
+    // (the hill asks at the start of each run; the dig counts on by itself)
+    dry: kind === 'dig' ? kid.digDry?.[map0] || 0 : () => currentKid(kid0).sledDry?.[map0] || 0,
     // the trick book (trick jumps) or the shortcut book (the ski race)
     book: kind === 'race' ? (kid.skiBook || {}) : (kid.trickBook || {}),
     // a bike bought in the last day guarantees a golden ramp on its first ride

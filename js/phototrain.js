@@ -50,7 +50,7 @@ import {
   slotsOf, photoPoints, NEW_BONUS, WEATHERS,
 } from './critters.js';
 import { addPop } from './meter.js';
-import { mix, ramp, h2, rgbHex } from './pixelkit.js';
+import { mix, ramp, h2, rgbHex, keptCanvas } from './pixelkit.js';
 import { C } from './lakekit.js';
 import { skyTone, trainClouds, paintFarCell, paintTrainGround, paintTrainWater, FAR } from './trainart.js';
 import { seasonOf } from './seasons.js';
@@ -1381,7 +1381,7 @@ export class PhotoTrain {
     const W = this.W * Z; const H = this.H * Z; const th = this.theme;
     // the sun, moon and planets sit where the train's own view sees them (T: its top)
     const T = this.oy * Z; const V = this.VH * Z; const L = this.ox * Z; const U = this.VW * Z;
-    const c = canvas(W, H); const x = c.getContext('2d');
+    const c = keptCanvas(W, H); const x = c.getContext('2d');
     // the sky's two colors run into each other in fine dither (a strip 4 wide, laid side by side)
     const tone = skyTone(th.sky[0], th.sky[1], this.horizon * Z + 10);
     const strip = canvas(4, H); const sx4 = strip.getContext('2d');
@@ -1686,7 +1686,7 @@ export class PhotoTrain {
       const key = `${cell}|${th.hills.join()}`;
       let c = this.mesaCells.get(key);
       if (!c) {
-        c = canvas(per, up + down); const x = c.getContext('2d');
+        c = keptCanvas(per, up + down); const x = c.getContext('2d');
         for (let u = 0; u < per; u += 1) {
           const wx = cell * per + u; const m = mesaAt(wx); const top = up - Math.round(m.hgt);
           const plain = up - 8 - Math.round(Math.sin(wx / 31) * 3 + Math.sin(wx / 9));

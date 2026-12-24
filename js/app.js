@@ -919,15 +919,23 @@ function openTrophies(kid) {
 
 // ---------- task actions ----------
 
+/**
+ * Keeps today's chore list and pay for the history of these kids, the ones with something ticked
+ * today. The kid's own page does it as long as it is open (reconcile); a day when chores were only
+ * ticked from the parents' screens or at the buddy station had none, and a day without one follows
+ * whatever chores the kid has later: a chore added the next week turned it into a missed day and
+ * changed its coins. (As in reconcile, not before the family's copy has come.)
+ */
+function keepTodaysLists(kids) {
+  const t = today();
+  if (cloudCfg && !cloud.gotState) return;
+  for (const k of kids) if (Object.keys(entryFor(state, k.id, t)?.tasks || {}).length) snapshotToday(state, k, t);
+}
+
 // Returns what undoTaskChanges needs to put it back (a parent's tick, approval or send-back).
 function setTask(kid, key, task, value) {
   const change = applyTaskChange(state, kid.id, key, task.id, value);
-  // Today's list and pay are kept for the history while the kid's own page is open (reconcile). A
-  // day when chores were only ticked from the parents' screens had none, and a day without one
-  // follows whatever chores the kid has later: a chore added the next week turned it into a
-  // missed day and changed its coins. So a tick keeps the list too (as in reconcile, not before
-  // the family's copy has come). The buddy station's own taps don't come through here (station.js).
-  if (key === today() && (!cloudCfg || cloud.gotState)) snapshotToday(state, currentKid(kid), key);
+  if (key === today()) keepTodaysLists([currentKid(kid)]);
   save();
   return change;
 }
@@ -4629,6 +4637,7 @@ actions['game-test'] = (el) => {
     day: today(),
     season: shownSeason(today()),
     sounds,
+    onClose: () => render(), // a family update may have come during the game
   });
 };
 
@@ -4734,7 +4743,7 @@ navigator.storage?.persist?.().catch(() => {});
 // what the modules split out of app.js share (see ctx.js)
 provide({
   ui, $modal, today, esc, kidById, taskById, liveKey, dressed,
-  save, render, viewKid, markDone, askParentNowOrLater,
+  save, render, viewKid, markDone, askParentNowOrLater, keepTodaysLists,
   toast, actions, openModal, closeModal, confirmModal,
   cloud, cloudCfg, family, store, CLOUD_KEY, CLOUD_CACHE_KEY, BUDDIES_KEY,
   currentKid, buddyHtml, progressFor, mover, doMove, exerciseInfo, kidTheme,

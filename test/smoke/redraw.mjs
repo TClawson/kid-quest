@@ -83,6 +83,24 @@ try {
   assert.equal(await spots(), stood, 'and stand where they stood');
   assert.ok(seen.fish > 5, `fish keep swimming through redraws (seen in ${seen.fish} checks)`);
 
+  // a family update during a game is taken in at once, but the village under the game is drawn
+  // again only when the game closes (drawing it made the game stutter on a slow tablet)
+  const under = await page.evaluate(async () => {
+    const { applyRemote } = await import('./js/sync-ui.js');
+    const { openPlay } = await import('./js/playground.js');
+    const { render } = await import('./js/ctx.js');
+    const who = (species, name) => ({ buddy: { species, outfit: {} }, name, gear: {}, moves: [] });
+    openPlay({ kind: 'tag', best: 0, kid: who('panda', 'Ben'), visitor: who('fox', 'Ava'), map: 'bg-meadow', day: '2026-12-24', season: 'winter', sounds: {}, onClose: () => render() });
+    const village = document.querySelector('.village');
+    const next = structuredClone(window.kidQuest.state);
+    next.kids[0].name = 'Samantha';
+    applyRemote(next);
+    return { same: document.querySelector('.village') === village, name: window.kidQuest.state.kids[0].name };
+  });
+  assert.deepEqual(under, { same: true, name: 'Samantha' });
+  await page.click('.play-close');
+  await page.waitForFunction(() => document.querySelector('#app').innerText.includes('Samantha'), null, { timeout: 5000 });
+
   // side scrollers keep their scroll place when the screen is redrawn. The slot tabs now
   // wrap onto two lines on a phone, so make them a side scroller here to test it.
   await page.click('.k-hud [data-action="wardrobe"]');

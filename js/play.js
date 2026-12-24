@@ -27,7 +27,7 @@
 // that the page scales up (draw); words go on a second, sharp canvas (drawHud).
 import { buildRig, render, Brain, CALM } from './rig.js';
 import { SPRITE_Y } from './avatar.js';
-import { clamp } from './pixelkit.js';
+import { clamp, keptCanvas } from './pixelkit.js';
 import { addPop } from './meter.js';
 import { TagFun, personalityFor, MAP_TRICKS, trickFor } from './tagfun.js';
 import { fieldLook, shadeFor } from './fieldlooks.js';
@@ -775,7 +775,7 @@ export class Play {
    */
   paintField() {
     if (this.kind === 'soccer') return this.paintPitch();
-    const Z = this.Z; const c = canvas(this.W * Z, this.H * Z); const x = c.getContext('2d');
+    const Z = this.Z; const c = keptCanvas(this.W * Z, this.H * Z); const x = c.getContext('2d');
     const back = this.top + 4;
     this.back = paintBack(this.map, { W: this.W, wide: this.W * TAG_SCREENS, h: back, loop: true });
     x.drawImage(paintGround(this.map, this.W, this.H - back, { loop: true, calm: true }), 0, back * Z);
@@ -789,7 +789,7 @@ export class Play {
    * stands behind it (this.back: its sky moves, so it is drawn each frame under the field).
    */
   paintPitch() {
-    const Z = this.Z; const c = canvas(this.W * Z, this.H * Z); const x = c.getContext('2d');
+    const Z = this.Z; const c = keptCanvas(this.W * Z, this.H * Z); const x = c.getContext('2d');
     const look = fieldLook(this.map);
     const back = this.top + 4;
     this.back = paintBack(this.map, { W: this.W, h: back });

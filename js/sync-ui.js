@@ -71,6 +71,13 @@ export async function startCloud() {
 }
 
 /**
+ * A game covers the village: a family update is taken in, but the village under the game isn't drawn
+ * again until the game closes. Drawing it takes a slow tablet a quarter of a second, and a sibling's
+ * piano timer alone saves every 15 seconds: the game stuttered each time.
+ */
+const gameUp = () => Boolean(document.querySelector('.playground, .little'));
+
+/**
  * The other kids' buddies changed (a kid's device: who visits, what they wear, their news).
  * Under a pop-up the village waits, and is drawn again when the pop-up closes (closeModal).
  */
@@ -78,7 +85,7 @@ export function buddiesChanged(list) {
   if (stableJson(list) === stableJson(family.buddies)) return;
   family.buddies = list;
   try { localStorage.setItem(BUDDIES_KEY, JSON.stringify(list)); } catch { /* only a cache */ }
-  if (ui.view === 'kid') { if ($modal.hidden) render(); else family.held = true; }
+  if (ui.view === 'kid') { if ($modal.hidden && !gameUp()) render(); else family.held = true; }
 }
 
 // A newer state from the family (another device, or this one's writes coming back).
@@ -102,7 +109,8 @@ export function applyRemote(next, { fromServer = true } = {}) {
   setState(next);
   store.replace(state);
   if (ui.view === 'setup' && state.settings.pinHash) ui.view = 'home';
-  if (!timerOnScreen()) render();
+  if (gameUp()) family.held = true; // drawn when the game closes
+  else if (!timerOnScreen()) render();
 }
 
 export function familyCard() {
