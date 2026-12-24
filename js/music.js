@@ -1039,7 +1039,7 @@ function scheduleShow(a, out, theme, { music = true, sfx = [], t0 = 0 }) {
 }
 
 /** Render a show's sound to an AudioBuffer (used to make preview videos). */
-export async function renderShow(theme, sfx = [], seconds = 9, sampleRate = 44100) {
+export async function renderShow(theme, sfx = [], seconds = Math.max(9, ...sfx.map(([t]) => t + 1.5)), sampleRate = 44100) {
   const off = new OfflineAudioContext(1, Math.ceil(seconds * sampleRate), sampleRate);
   scheduleShow(off, off.destination, theme, { sfx, t0: 0.05 });
   return off.startRendering();
