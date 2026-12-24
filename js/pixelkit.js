@@ -428,8 +428,9 @@ export function keptCanvas(w = 0, h = 0) {
  * to the front) they are read again; all gone means the canvas was wiped, and paint() puts it back.
  * Reading a pixel is cheap on a canvas kept in memory (getContext('2d', { willReadFrequently: true })).
  * Returns { note(), check(), stop() }: note() after painting, check() to look now.
+ * gone(): called once the watch has stopped, because the screen is gone.
  */
-export function watchPainted(canvases, paint, { every = 2000, alive = () => true } = {}) {
+export function watchPainted(canvases, paint, { every = 2000, alive = () => true, gone = null } = {}) {
   const spots = new Map();
   const at = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]];
   const px = (c, x, y) => { try { return c.getContext('2d').getImageData(x, y, 1, 1).data[3]; } catch { return -1; } };
@@ -446,6 +447,7 @@ export function watchPainted(canvases, paint, { every = 2000, alive = () => true
     document.removeEventListener('visibilitychange', onFront);
     globalThis.removeEventListener?.('pageshow', onFront);
     globalThis.removeEventListener?.('focus', onFront);
+    gone?.();
   };
   const check = () => {
     if (!alive()) { stop(); return false; }
@@ -503,11 +505,14 @@ export function keepShown(items, paint, { alive = () => true, every = 2000 } = {
     return { c, img };
   });
   const snap = () => { for (const s of shots) photoOf(s.c, s.img); };
-  const watch = watchPainted(() => shots.map((s) => s.c), () => { paint(); snap(); }, { alive, every });
+  // the listener below goes with the watch: left on the page, each one kept its whole old screen in
+  // memory (the village: 11 MB of canvases for every redraw) until the app next went to the back
+  const gone = () => document.removeEventListener('visibilitychange', onFront);
+  const watch = watchPainted(() => shots.map((s) => s.c), () => { paint(); snap(); }, { alive, every, gone });
   const again = () => { if (!alive()) return; paint(); watch.note(); snap(); };
   for (const s of shots) s.c.addEventListener('contextrestored', again);
   const onFront = () => {
-    if (!alive()) document.removeEventListener('visibilitychange', onFront);
+    if (!alive()) gone();
     else if (document.visibilityState === 'visible') { paint(); watch.note(); }
   };
   document.addEventListener('visibilitychange', onFront);
