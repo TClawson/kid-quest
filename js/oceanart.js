@@ -779,7 +779,7 @@ export function paintOcean(canvas, L, opts = {}, lib = {}) {
     // beyond the top edge: the kelp forest and the coral go on into the deep, dimmer row by row
     ...(up ? L.beyond : []).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => { const q = deepPx(px, '#143258', Math.min(0.6, 0.08 + p.row * 0.1)); if (p.kind === 'kelp') kelpB(q, p.x, p.y); else coralB(q, p.x, p.y, p.c); } })),
   ].sort((a, b) => a.y - b.y);
-  things.forEach((t) => t.draw());
+  things.forEach((t) => out.at(t.y, t.draw)); // (each with its foot's row, for who walks behind it: behind.js)
   out.put(ctx);
   return canvas;
 }

@@ -970,7 +970,7 @@ export function paintSunset(canvas, L, opts = {}, lib = {}) {
     ...(up ? L.beyond : []).filter((p) => depth(upstream, p.x + 18, p.y + 42) < -9 && h2(p.x, p.y, 3) < 0.82)
       .map((p) => ({ y: p.y + 42, draw: () => palmB(deepPx(px, '#4a5a4c', Math.min(0.3, p.row * 0.07)), p) })),
   ].sort((a, b) => a.y - b.y);
-  things.forEach((t) => t.draw());
+  things.forEach((t) => out.at(t.y, t.draw)); // (each with its foot's row, for who walks behind it: behind.js)
   out.put(ctx);
   return canvas;
 }

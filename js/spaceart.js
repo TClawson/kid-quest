@@ -875,7 +875,7 @@ export function paintSpace(canvas, L, opts = {}, lib = {}) {
     ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => { habitatS(px, hs.x, hs.y, hs.w, hs.h, { glass: hs.roof, sign: hs.sign, door: doors[i % doors.length] }); if (hs.craft) craftSign(px, hs); }) })),
     ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
   ].sort((a, b) => a.y - b.y);
-  things.forEach((t) => t.draw());
+  things.forEach((t) => out.at(t.y, t.draw)); // (each with its foot's row, for who walks behind it: behind.js)
   out.put(ctx);
   return canvas;
 }

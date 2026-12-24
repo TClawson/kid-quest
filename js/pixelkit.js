@@ -268,6 +268,8 @@ export function pixelBuffer(W, H) {
   const data = new Uint8ClampedArray(W * H * 4);
   let marks = null; // what stands where, once something is painted through mark(): one byte a pixel (MARKS)
   let marking = 0;
+  let feet = null; // how far down the picture the thing on each pixel stands, once something is painted through at(): its foot's row (0: the ground)
+  let foot = 0; let footAt = null;
   const px = (x, y, c, w = 1, h = 1) => {
     if (!c) return;
     x = Math.round(x); y = Math.round(y);
@@ -275,7 +277,10 @@ export function pixelBuffer(W, H) {
     const x0 = Math.max(0, x); const y0 = Math.max(0, y); const x1 = Math.min(W, x + Math.round(w)); const y1 = Math.min(H, y + Math.round(h));
     for (let yy = y0; yy < y1; yy += 1) {
       let i = (yy * W + x0) * 4;
-      if (marks && a >= 0.5 && x1 > x0) marks.fill(marking, i >> 2, (i >> 2) + x1 - x0); // what is painted over a thing later stands in front of it
+      if (a >= 0.5 && x1 > x0) { // what is painted over a thing later stands in front of it
+        if (marks) marks.fill(marking, i >> 2, (i >> 2) + x1 - x0);
+        if (feet) feet.fill(footAt ? footAt(yy) : foot, i >> 2, (i >> 2) + x1 - x0);
+      }
       for (let xx = x0; xx < x1; xx += 1, i += 4) {
         if (a >= 1) { data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 255; continue; }
         const da = data[i + 3] / 255; const oa = a + da * (1 - a);
@@ -298,10 +303,24 @@ export function pixelBuffer(W, H) {
     marking = MARKS[kind] || 0;
     try { draw(); } finally { marking = was; }
   };
+  /**
+   * Paints something that stands up with its foot on row y of the village (draw() does the
+   * painting), and notes that row on every pixel it covers, so the village can hide the part of a
+   * buddy that is behind it (behind.js). put() leaves the notes on the canvas as kqFeet (one
+   * number a pixel, 0 for the ground, whatever was painted without this or with y 0); like the
+   * marks, soft shadows don't count. For many things painted in one go y may be a function: the
+   * foot's row for a pixel on row r (wallFoot()).
+   */
+  const at = (y, draw) => {
+    if (!feet) feet = new Uint16Array(W * H);
+    const was = [foot, footAt];
+    if (typeof y === 'function') footAt = y; else { foot = Math.max(0, Math.round(y)); footAt = null; }
+    try { draw(); } finally { [foot, footAt] = was; }
+  };
   // a house, and a thing that stands in the village (kind: its prop kind)
   const house = (draw) => mark('house', draw);
   const stand = (kind, draw) => mark(LEAFY.has(kind) ? 'trees' : 'built', draw);
-  return { px, data, mark, house, stand, put: (ctx) => { ctx.putImageData(new ImageData(data, W, H), 0, 0); if (marks) ctx.canvas.kqMarks = marks; } };
+  return { px, data, mark, at, house, stand, put: (ctx) => { ctx.putImageData(new ImageData(data, W, H), 0, 0); if (marks) ctx.canvas.kqMarks = marks; if (feet) ctx.canvas.kqFeet = feet; } };
 }
 
 /**
@@ -314,8 +333,14 @@ export function landBuffer(W, H, above = 0) {
   const out = pixelBuffer(W, H + above);
   if (!above) return out;
   // (data is the village's own rows, so a painter that reads its pixels back finds them where it put them)
-  return { ...out, px: (x, y, c, w, h) => out.px(x, Math.round(y) + above, c, w, h), data: out.data.subarray(above * W * 4) };
+  return { ...out, px: (x, y, c, w, h) => out.px(x, Math.round(y) + above, c, w, h), at: (y, draw) => out.at(typeof y === 'function' ? (r) => y(r - above) : y, draw), data: out.data.subarray(above * W * 4) };
 }
+
+/**
+ * The feet of a village's border of trees or crystals that is painted in one go: along the bottom edge
+ * they stand past it (in front of whoever comes near); up the sides and along the top nobody is behind them.
+ */
+export const wallFoot = (H) => (r) => (r > H - 48 ? H : 0);
 
 /**
  * A px() that paints deeper in shade: every solid color it is given goes a share `t` of the way to

@@ -1349,7 +1349,7 @@ export function paintMeadow(canvas, L, opts = {}, lib = {}) {
     // beyond the top edge the forest goes on, row behind row, each one deeper in shade
     ...(up ? L.beyond : []).map((p) => ({ y: p.y + 36, draw: () => treeB(deepPx(px, '#1c4640', Math.min(0.42, 0.06 + p.row * 0.09)), p, L) })),
   ].sort((a, b) => a.y - b.y);
-  things.forEach((t) => t.draw());
+  things.forEach((t) => out.at(t.y, t.draw)); // (each with its foot's row, for who walks behind it: behind.js)
   out.put(ctx);
   return canvas;
 }

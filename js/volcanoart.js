@@ -9,7 +9,7 @@
 // One canvas pixel per village pixel, painted into one ImageData and shown with a single
 // putImageData. villageprops.js calls paintVolcano() for 'bg-volcano' only.
 
-import { ramp, mix, rng, h2, vnoise, bayer, grid, inEll, pathField, landBuffer, clamp, line, bbox, cobble } from './pixelkit.js';
+import { ramp, mix, rng, h2, vnoise, bayer, grid, inEll, pathField, landBuffer, wallFoot, clamp, line, bbox, cobble } from './pixelkit.js';
 import { PB, propB, groundShadow, flowerB, laundryB } from './meadowart.js';
 import { sel, tg } from './castleart.js';
 import { craftSign } from './craftart.js';
@@ -1034,7 +1034,7 @@ export function paintVolcano(canvas, L, opts = {}, lib = {}) {
   });
   L.crossings.forEach((c) => bridgeV(px, c));
   for (let y = -up; y < 0; y += 1) for (let x = 0; x < L.W; x += 1) px(x, y, bayer(x, y) < 0.5 ? '#1c4a3a' : '#16402f'); // the jungle floor beyond the top edge
-  jungleV(px, L, seed + 100, lavaF, up);
+  out.at(wallFoot(L.H), () => jungleV(px, L, seed + 100, lavaF, up));
 
   const border = (p) => (p.kind === 'tree' || p.kind === 'boulder') && (p.x < 12 || p.x + PROPS[p.kind].w > L.W - 12 || p.y < 14 || p.y + PROPS[p.kind].h > L.H - 8);
   const DRAW = {
@@ -1058,7 +1058,7 @@ export function paintVolcano(canvas, L, opts = {}, lib = {}) {
     ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => out.house(() => { hutV(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, sign: hs.sign }); if (hs.craft) craftSign(px, hs); }) })),
     ...props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
   ].sort((a, b) => a.y - b.y);
-  things.forEach((t) => t.draw());
+  things.forEach((t) => out.at(t.y, t.draw)); // (each with its foot's row, for who walks behind it: behind.js)
   out.put(ctx);
   return canvas;
 }
