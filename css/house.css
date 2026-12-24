@@ -8,6 +8,12 @@
 .h-piece { position: absolute; image-rendering: pixelated; image-rendering: crisp-edges; pointer-events: none; }
 .h-spot { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; z-index: 2; }
 .h-spot:focus-visible { outline: 1px dashed #fff8e7; }
+/* in the three houses a spot has no layer of its own, so its tag can float over the furniture and the
+   buddy (they are layered by their feet, 184 at most), under the chores' bubbles (400) */
+.house .h-spot { z-index: auto; }
+.house .h-tag { z-index: 390; }
+.house .h-puzzle { z-index: 2; }
+.h-spot[data-spot="pedestal"] .h-tag { left: calc(50% + 13px); } /* beside the buddy, who wakes up right there */
 /* little signs over the shelf and the chart, shown when the buddy is near */
 .h-tag {
   position: absolute; left: 50%; top: -3px; transform: translate(-50%, -100%) scale(0.6); opacity: 0;

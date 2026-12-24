@@ -9,7 +9,7 @@
 /* station signs float over the art; they show when the buddy is near */
 .m-station { z-index: 2; }
 .m-station .h-tag { top: 1px; }
-.m-station[data-spot="lab"] { z-index: 160; }
+.m-station[data-spot="lab"] { z-index: 180; }
 .music-house.tier-3 .h-sign { background: rgba(255, 79, 216, 0.28); box-shadow: 0 0 0 2px rgba(63, 240, 255, 0.35); }
 
 /* the music hall in the village: tap it to walk in (or to hear that it's locked) */
