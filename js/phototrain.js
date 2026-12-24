@@ -50,7 +50,7 @@ import {
   slotsOf, photoPoints, NEW_BONUS, WEATHERS,
 } from './critters.js';
 import { addPop } from './meter.js';
-import { mix, ramp, h2, rgbHex, keptCanvas } from './pixelkit.js';
+import { mix, ramp, h2, rgbHex, keptCanvas, lostCanvas } from './pixelkit.js';
 import { C } from './lakekit.js';
 import { skyTone, trainClouds, paintFarCell, paintTrainGround, paintTrainWater, FAR } from './trainart.js';
 import { seasonOf } from './seasons.js';
@@ -88,6 +88,10 @@ export const SPEED = 60;
 export const LAYER = { far: 0.1, mid: 0.35, track: 1, fore: 1.6 };
 /** Seconds an animal holds its pose (longer than before: it has to be found first). */
 const POSE = 1.6;
+/** An animal that poses behind its cover comes up till this much of it shows. */
+const SHOWS = 0.6;
+/** The patch of a cover that is looked at (fine pixels, from its foot line up). */
+const CW = 160; const CH = 110;
 /** Shy animals hold it for less (the Super camera's quiet shutter helps most with them). */
 const SHY_POSE = 0.9;
 /** No photo for this long: the next animal comes out right where the kid is looking. */
@@ -650,10 +654,9 @@ export class PhotoTrain {
     for (const k of this.critters) {
       if (k.gone) continue;
       const g = this.geom(k);
-      const shown = k.state !== 'sign' && k.state !== 'inbound' && g.show > 0.3 ? 1 : 0;
-      const vis = g.h * g.show;
+      const shown = k.state !== 'sign' && k.state !== 'inbound' && g.show > 0.3 && !this.walled(k) ? 1 : 0;
       // a sign's box: where the animal will come out
-      const box = shown ? { x: (g.sx) / Z, y: (g.top + g.h - vis) / Z, w: g.w / Z, h: vis / Z } : { x: g.cx - g.w / Z / 2, y: g.top / Z, w: g.w / Z, h: g.h / Z };
+      const box = shown ? { x: (g.sx) / Z, y: g.top / Z, w: g.w / Z, h: g.vis / Z } : { x: g.cx - g.w / Z / 2, y: k.y - (k.lift || 0) - (g.h + g.rise) / Z, w: g.w / Z, h: g.h / Z };
       out.push({ k, box, shown, sign: !shown, far: k.far });
     }
     for (const p of this.props) {
@@ -1200,7 +1203,7 @@ export class PhotoTrain {
       const iy = Math.max(0, Math.min(b.y + b.h, fr.y + fr.h) - Math.max(b.y, fr.y));
       return (ix * iy) / Math.max(1, b.w * b.h);
     };
-    const cands = this.subjects().filter((o) => o.shown || (o.k && this.tunnel && this.dark() > 0.5)).map((o) => {
+    const cands = this.subjects().filter((o) => o.shown).map((o) => {
       const inF = inside(o.box);
       const dx = (o.box.x + o.box.w / 2 - v.x) / (w / 2); const dy = (o.box.y + o.box.h / 2 - v.y) / (h / 2);
       return { o, inF, off: Math.hypot(dx, dy), dx, dy };
@@ -1229,7 +1232,7 @@ export class PhotoTrain {
     // a panning shot: the camera kept pace with this moving animal (follow focus)
     const panned = moving && v.followed === o.k && (v.rel ?? 99) < 30;
     let sharp = v.focus >= 1 && (locked || !moving || panned || (v.speed > 8 && v.speed < 80)) && (!o.k || o.k.state !== 'sign');
-    const posed = Boolean(o.k && (o.k.state === 'pose' || panned));
+    const posed = Boolean(o.k && (o.k.state === 'pose' || panned) && this.seen(o.k) >= 0.4); // mostly behind something: no Perfect of a bush
     const centred = best.off < 0.45 && best.inF >= 0.8;
     // the Volcano: a puff of steam in front spoils the photo
     let steamy = false;
@@ -1299,7 +1302,7 @@ export class PhotoTrain {
     const near = (p) => { const x = this.sx(p.layer, p.x); return x > fr.x - 50 && x < fr.x + fr.w + 50; };
     const props = this.props.filter((p) => !p.clue && (p.layer === 'mid' || p.layer === 'fore') && near(p)).slice(0, 8)
       .map((p) => ({ l: p.layer === 'fore' ? 'f' : 'm', k: p.kind, x: r1(p.x), y: r1(p.y), s: p.seed, ...(p.perch ? { pe: 1 } : {}), ...(p.hides === k ? { h: 1 } : {}) }));
-    const one = (q) => ({ id: q.c.id, how: q.how, l: q.layer, x: r1(q.x), y: r1(q.y), f: q.face, pic: this.look(q), ...(q.state === 'pose' ? { pose: 1 } : {}), ...(q.state === 'pose' && q.special ? { sp: q.special } : {}), ...(q.flyX != null ? { fx: r1(q.flyX) } : {}), ...(q.lift ? { lift: q.lift } : {}), ...(q.big ? { big: 1 } : {}), ...(q.far ? { far: 1 } : {}) });
+    const one = (q) => ({ id: q.c.id, how: q.how, l: q.layer, x: r1(q.x), y: r1(q.y), f: q.face, pic: this.look(q), ...(q.state === 'pose' ? { pose: 1 } : {}), ...(q.state === 'pose' && q.special ? { sp: q.special } : {}), ...(q.flyX != null ? { fx: r1(q.flyX) } : {}), ...(q.lift ? { lift: q.lift } : {}), ...(q !== k && q.rise ? { up: q.rise } : {}), ...(q.big ? { big: 1 } : {}), ...(q.far ? { far: 1 } : {}) });
     const inFrame = (b) => b.x + b.w > fr.x && b.x < fr.x + fr.w && b.y + b.h > fr.y && b.y < fr.y + fr.h;
     const others = this.subjects().filter((o) => o.k && o.k !== k && o.shown && inFrame(o.box)).map((o) => o.k).slice(0, 3);
     const cov = k.cover && !this.props.includes(k.cover) ? { k: k.cover.kind, x: r1(k.cover.x), y: r1(k.cover.y), s: k.cover.seed } : null;
@@ -1503,7 +1506,7 @@ export class PhotoTrain {
     this.drawZoomerGround(ctx);
     // props and animals on the middle ground, back to front
     const mids = [...this.props.filter((p) => p.layer === 'mid'), ...this.critters.filter((k) => !k.gone && !k.far && !(k.c.sea && k.layer !== 'screen') && k.layer === 'mid')];
-    mids.sort((a, b) => (a.y - b.y) || ((a.hides ? 1 : 0) - (b.hides ? 1 : 0)));
+    mids.sort((a, b) => (this.depth(a) - this.depth(b)) || ((a.hides ? 1 : 0) - (b.hides ? 1 : 0)));
     for (const o of mids) {
       if (o.c) this.drawCritter(ctx, o);
       else this.drawProp(ctx, o);
@@ -1862,6 +1865,7 @@ export class PhotoTrain {
     const top = y * Z - h - (k.lift || 0) * Z;
     let show = 1;
     const up = k.how === 'rise' || k.how === 'surface' || k.how === 'hop';
+    const rise = this.riseOf(k);
     if (k.state === 'sign') show = 0;
     else if (k.state === 'emerge' && up) show = clamp((this.t - (k.st || k.t0)) / 0.35, 0, 1);
     else if (k.state === 'leave' && up) show = 1 - clamp((this.t - k.st) / 0.4, 0, 1);
@@ -1870,26 +1874,130 @@ export class PhotoTrain {
       const out = k.state === 'emerge' ? clamp((this.t - k.st) / 0.7, 0, 1) : k.state === 'leave' ? 1 - clamp((this.t - k.st) / 0.8, 0, 1) : k.state === 'sign' ? 0 : 1;
       dx = -Math.round(out * (w * 0.55));
     }
-    return { pic, s, w, h, top, show, dx, cx: x, sx: Math.round(x * Z - w / 2 + dx) };
+    // coming up from behind its cover: how much of the picture is over the ground so far, and where it starts
+    const all = (h + rise) * show; const vis = up ? Math.min(h, all) : h * show;
+    return { pic, s, w, h, rise, top: up ? y * Z - all - (k.lift || 0) * Z : top, vis, show, dx, cx: x, sx: Math.round(x * Z - w / 2 + dx) };
+  }
+
+  /** Where an animal's cover covers, near the ground: for each row up from its foot line, the pixels (over CW wide, its middle at CW / 2). */
+  coverMask(cov) {
+    const c = canvas(CW, CH + 4); const x = c.getContext('2d', { willReadFrequently: true });
+    x.translate(CW / 2 - Math.round(this.sx(cov.layer, cov.x) * Z), CH - Math.round(cov.y * Z));
+    this.drawProp(x, { ...cov, hides: null });
+    const d = x.getImageData(0, 0, CW, CH).data;
+    return (cx, up) => { const i = cx + CW / 2; const j = CH - up; return i >= 0 && i < CW && j >= 0 && j < CH && d[(j * CW + i) * 4 + 3] > 40; };
+  }
+
+  /**
+   * How far up (fine pixels) an animal behind a cover comes so that it really shows: a snail
+   * behind a gumdrop as tall as itself has to come right up over it. Worked out once an animal.
+   */
+  riseOf(k) {
+    if (k.rise != null) return k.rise;
+    k.rise = 0;
+    if (!k.cover || (k.how !== 'rise' && (k.how !== 'hop' || this.theme.lowG))) return 0; // (a hop on the moon goes higher than any cover)
+    const pic = k.pics('pose'); const { width: w, height: h } = pic; const at = this.coverMask(k.cover);
+    const d = pic.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+    const px = []; for (let i = 0; i < w * h; i += 1) if (d[i * 4 + 3] > 40) px.push([(i % w) - Math.round(w / 2), h - Math.floor(i / w)]);
+    for (let up = 0; up <= 40; up += 1) {
+      const seen = px.reduce((n, [a, b]) => n + (at(a, b + up) ? 0 : 1), 0) / Math.max(1, px.length);
+      if (seen >= SHOWS) { k.rise = up; break; }
+    }
+    return k.rise;
+  }
+
+  /**
+   * A hiding (or sleeping) "step" animal: its tail end, lying low beside its cover. Only what
+   * sticks out past the cover is painted, row by row from inside the cover's own edge, and it
+   * lies no higher than the cover, so there is never a cut edge in the open. { pic, seen, x, y }: x, y from the
+   * cover's middle and foot line. Painted once an animal.
+   */
+  peekOf(k) {
+    if (k.peek && !lostCanvas(k.peek.pic)) return k.peek;
+    const src = k.pics('stand'); const { width: w, height: h } = src; const at = this.coverMask(k.cover);
+    // each row of the cover: its right edge, and a point well inside that edge
+    const rows = [];
+    for (let up = 1; up <= CH; up += 1) {
+      let r = CW / 2 - 1; while (r > -8 && !at(r, up)) r -= 1;
+      if (r <= -8) break; // over the top of the cover
+      let l = r; while (l > -CW / 2 && at(l - 1, up)) l -= 1;
+      rows.push([r, Math.ceil((l + r) / 2)]);
+    }
+    const tall = rows.length; const edge = Math.max(0, ...rows.slice(0, 24).map((q) => q[0]));
+    const d = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+    // it sticks out a little way, and lies down (sinks) until no part that is left out would leave a cut edge in the open
+    let best = { seen: -1 };
+    for (let out = clamp(Math.round(w * 0.3), 7, 16); out < w * 0.7 && best.seen < 30; out += 3) {
+      const x0 = edge + out - w; // the picture's left, from the cover's middle
+      const on = (x, up, sink) => { const i = x - x0; const j = h - up - sink; return i >= 0 && i < w && j >= 0 && d[(j * w + i) * 4 + 3] > 40; };
+      for (let sink = 0; sink < h; sink += 1) {
+        let seen = 0; let cut = false;
+        for (let i = 0; i < tall && !cut; i += 1) for (let x = rows[i][0] + 1; x < x0 + w; x += 1) {
+          if (!on(x, i + 1, sink)) continue;
+          if (i || !sink) seen += 1;
+          if (on(x, i + 2, sink) && (i + 1 === tall || x < rows[i + 1][1])) { cut = true; break; }
+        }
+        if (cut) continue;
+        if (seen > best.seen) best = { seen, x0, sink };
+        break;
+      }
+    }
+    const { x0 = 0, sink = 0 } = best;
+    const pic = canvas(w, h); const x = pic.getContext('2d', { willReadFrequently: true });
+    const seen = best.seen >= 12;
+    if (seen) rows.forEach(([, from], i) => {
+      const b = h - 1 - i - sink; const a0 = Math.max(0, from - x0);
+      if (b >= 0 && a0 < w) x.drawImage(src, a0, b, w - a0, 1, a0, h - 1 - i, w - a0, 1);
+    });
+    if (sink) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = INK; x.fillRect(0, h - 1, w, 1); } // its belly on the ground
+    k.peek = { pic, seen, x: x0, y: -h };
+    return k.peek;
+  }
+
+  /** The tunnel's hill (or its inside) is painted over the map: is an animal of the map behind it now? */
+  walled(k) {
+    if (!this.tunnel || k.layer === 'screen') return false;
+    if (this.dark() > 0.3) return true;
+    if (this.theme.tunnelStyle === 'wormhole') return false;
+    const x = this.where(k)[0];
+    return x > this.tunnel.x0 - this.dist - 12 && x < this.tunnel.x1 - this.dist + 12;
+  }
+
+  /** The line a thing of the middle ground stands on, for what is in front: a zoomer stops for its treat in front of any cover there. */
+  depth(o) { return o.c?.rarity === 'zoomer' && ['skid', 'pose', 'sniff'].includes(o.state) ? o.y + 4 : o.y; }
+
+  /** The share of an animal that shows past the things in front of it (its cover, a bush by the track). */
+  seen(k) {
+    const g = this.geom(k); const w = Math.ceil(g.w); const h = Math.ceil(g.vis); if (w < 1 || h < 1) return 0;
+    const c = canvas(w, h); const x = c.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingEnabled = false;
+    if (k.face > 0) { x.translate(w, 0); x.scale(-1, 1); }
+    x.drawImage(g.pic, 0, 0, g.pic.width, g.pic.height * (g.vis / g.h), 0, 0, w, h);
+    const left = k.face > 0 ? Math.round(g.cx * Z * 2 + g.dx * 2) - g.sx - w : g.sx;
+    const count = () => { const d = x.getImageData(0, 0, w, h).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n += 1; return n; };
+    const all = count(); if (!all) return 0;
+    x.setTransform(1, 0, 0, 1, -left, -Math.round(g.top));
+    x.globalCompositeOperation = 'destination-out';
+    for (const p of this.props) {
+      const front = p.layer === 'fore' ? !k.far : p.layer === 'mid' && k.layer === 'mid' && (p.hides === k || p.y > this.depth(k) || (p.hides && p.y === this.depth(k)));
+      if (front && Math.abs(this.sx(p.layer, p.x) * Z - (left + w / 2)) < w / 2 + 60) this.drawProp(x, p, p.hides === k);
+    }
+    return count() / all;
   }
 
   drawCritter(ctx, k) {
     if (k.zoom && this.drawZoomer(ctx, k)) return;
-    const { pic, s, w, h, top, dx } = this.geom(k);
-    let { show } = this.geom(k);
-    const [x0] = this.where(k);
+    const { pic, s, w, h, top, dx, vis } = this.geom(k);
+    const [x0, y0] = this.where(k);
     const x = k.flyX ?? x0;
     const far = k.far;
-    if (k.how === 'step' && k.state === 'sign') show = 0.25; // its tail end, poking out from behind the trunk
-    if (k.how === 'perch' && k.state === 'inbound') { show = 1; }
-    if (k.c.camo && (k.state === 'sign' || k.state === 'emerge')) show = 1;
-    else if (k.state === 'sign' && k.how !== 'step') { this.drawSign(ctx, k); return; }
-    const vis = Math.round(h * show);
-    if (vis <= 0) return;
+    const camo = k.c.camo && (k.state === 'sign' || k.state === 'emerge');
+    const peek = k.how === 'step' && k.state === 'sign'; // its tail end, poking out from behind its cover
+    if (k.state === 'sign' && !camo && !peek) { this.drawSign(ctx, k); return; }
+    if (vis < 0.5 && !camo && !peek) return;
     const sx = Math.round(x * Z - w / 2 + dx);
     ctx.save();
     if (k.face > 0) { ctx.translate(Math.round(x * Z * 2 + dx * 2), 0); ctx.scale(-1, 1); }
-    const camo = k.c.camo && (k.state === 'sign' || k.state === 'emerge');
     if (far && !this.cam.zoom) {
       ctx.globalAlpha = 0.9; ctx.filter = 'brightness(0.35)';
     } else if (camo) { // the octopus, still pretending to be a rock: it blinks before it changes color
@@ -1900,10 +2008,12 @@ export class PhotoTrain {
     // a little perk hop as it turns to look
     const perk = k.state === 'pose' && this.t - k.st < 0.12 ? -Z : 0;
     ctx.translate(0, perk);
-    if (k.how === 'step' && k.state === 'sign') {
-      // just the back end, beside the trunk
-      ctx.drawImage(pic, pic.width * 0.6, 0, pic.width * 0.4, pic.height, Math.round(x * Z + 2), Math.round(top), w * 0.4, h);
-    } else ctx.drawImage(pic, 0, 0, pic.width, Math.round(pic.height * show), sx, Math.round(top + (h - vis) * (k.how === 'rise' || k.how === 'surface' || k.how === 'hop' ? 1 : 0)), w, vis);
+    if (peek) {
+      const q = k.cover && this.peekOf(k);
+      if (q && !q.seen) this.drawSign(ctx, k); // too low a cover to lie behind: leaves jumping off it instead
+      else if (q) ctx.drawImage(q.pic, Math.round(this.sx(k.cover.layer, k.cover.x) * Z) + q.x, Math.round(k.cover.y * Z) + q.y);
+    } else if (camo) ctx.drawImage(pic, sx, Math.round(y0 * Z - h), w, h);
+    else ctx.drawImage(pic, 0, 0, pic.width, Math.round(pic.height * (vis / h)), sx, Math.round(top), w, Math.round(vis));
     ctx.restore();
     // special poses: a snack at its mouth, lines under a jump, a splash
     if (k.state === 'pose' && k.special && pic.eye) {

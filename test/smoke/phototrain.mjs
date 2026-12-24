@@ -122,6 +122,17 @@ try {
         const ps = pg.roll[pg.roll.length - 1];
         early.pan = { moving, quality: ps?.quality, panned: ps?.panned };
       }
+      // small animals come up over their cover when they pose; in a tunnel there is only the wall to photograph
+      {
+        const ride = (map) => { const g = new PhotoTrain({ W: 213, H: 133, map, day: '2026-07-15', seed: 5, onPhoto: () => 'new', kid: { name: 'S', buddy: { species: 'fox', outfit: {} }, gear: { camera: 2 } }, visitor: { name: 'B', buddy: { species: 'bear', outfit: {} } } }); g.tap(100, 60); g.nextAt = 1e9; for (let i = 0; i < 30; i += 1) g.step(1 / 30); return g; };
+        const pose = (g, id, how) => { const k = g.spawn(critterById(id), how); k.asleep = false; k.state = 'pose'; k.st = g.t; const dx = g.rest().x - g.where(k)[0]; k.x += dx; k.cover.x += dx; return k; };
+        const shows = {};
+        for (const [map, id] of [['bg-rainbow', 'rainbow-ladybug'], ['bg-rainbow', 'rainbow-snail'], ['bg-castle', 'castle-hedgehog'], ['bg-rainforest', 'jungle-treefrog']]) { const c = critterById(id); const g = ride(map); shows[id] = c ? Math.round(g.seen(pose(g, id, 'rise')) * 100) : -1; }
+        const T = ride('bg-meadow'); const deer = pose(T, 'meadow-deer', 'step');
+        const shown = () => Boolean(T.subjects().find((o) => o.k === deer).shown); const out = shown();
+        T.tunnel = { x0: T.dist + T.carX - 110, x1: T.dist + T.carX + 110, bats: true };
+        early.hid = { shows, out, dark: shown() };
+      }
       // a kept animal picture the tablet wiped (its canvas lost) is drawn again, not shown blank
       const { critterPic } = await import('./js/critterart.js');
       const look = critterById('meadow-deer').look; const kept = critterPic(look, 'pose');
@@ -137,6 +148,8 @@ try {
     assert.ok(early.view, 'the viewfinder stays up after the finger lifts');
     assert.deepEqual(early.down, { vf: 0, back: true }, 'then the camera goes down, back to the train view');
     assert.deepEqual(early.edge, { viewAtEdge: true, frameLeft: 0, frameBottom: 120 }, 'the frame reaches the screen\'s corner once the view is at the scene\'s edge');
+    for (const [id, pc] of Object.entries(early.hid.shows)) assert.ok(pc >= 55, `${id} shows when it poses, not just its cover: ${pc}%`);
+    assert.deepEqual([early.hid.out, early.hid.dark], [true, false], 'an animal of the map cannot be photographed through the tunnel wall');
     assert.deepEqual(early.redrawn, { fresh: true, same: true, kept: true }, 'a wiped animal picture is drawn again');
     assert.deepEqual(early.pan, { moving: true, quality: 'perfect', panned: true }, 'following a flier keeps the focus: a perfect panning shot');
     assert.deepEqual(early.lenses, [1, 1.6, 2.5, 1]);
