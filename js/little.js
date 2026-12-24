@@ -337,7 +337,7 @@ export function openLittle(opts) {
     };
     if (!hold) { b.onclick = leave; return b; }
     let t = null;
-    b.addEventListener('pointerdown', () => { b.classList.add('holding'); t = setTimeout(leave, 900); });
+    b.addEventListener('pointerdown', () => { b.classList.add('holding'); clearTimeout(t); t = setTimeout(leave, 900); }); // (two fingers: one hold)
     const stop = () => { b.classList.remove('holding'); clearTimeout(t); };
     b.addEventListener('pointerup', stop); b.addEventListener('pointerleave', stop); b.addEventListener('pointercancel', stop);
     b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') leave(); });

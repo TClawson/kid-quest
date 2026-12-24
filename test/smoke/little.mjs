@@ -174,6 +174,10 @@ try {
     for (let i = 0; i < 20 && !(await page.locator('.little').count()); i += 1) await page.clock.runFor(300);
     await page.clock.runFor(2200);
     assert.equal(await page.locator('.lt-counter').count(), 1, 'the bakery opens with no star on a vacation day');
+    // a hand on the house button (two fingers at once, up again right away) doesn't leave the game
+    await page.evaluate(() => { const b = document.querySelector('.lt-home'); for (const [type, id] of [['pointerdown', 5], ['pointerdown', 6], ['pointerup', 5], ['pointerup', 6]]) b.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id })); });
+    await page.clock.runFor(1200);
+    assert.equal(await page.locator('.lt-counter').count(), 1, 'a quick tap with two fingers stays in the bakery');
     const home = await page.locator('.lt-home').boundingBox();
     await page.mouse.move(home.x + 10, home.y + 10); await page.mouse.down(); await page.clock.runFor(1000); await page.mouse.up();
     assert.equal(await page.locator('.lt-door.free').count(), 2, 'free doors at the hub');
