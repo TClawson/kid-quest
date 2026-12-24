@@ -667,10 +667,11 @@ function frame(t) {
   S.raf = requestAnimationFrame(frame);
 }
 
+const HOME_NIGHT = 0.34;   // how far a colored home leans toward the night's blue, as Coral Cove's do (cove.js drawHome): it sits in the dark scene and still shows its colors
 /** A home's canvases as drawn now: at night leaned toward the night's blue (made once). */
 function looks(art) {
   if (!S.night) return art;
-  const dim = (cv) => cv && frameCanvas({ w: cv.width, h: cv.height, data: nightTint(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data) });
+  const dim = (cv) => cv && frameCanvas({ w: cv.width, h: cv.height, data: nightTint(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, HOME_NIGHT) });
   art.dark ||= { cv: dim(art.cv), front: dim(art.front) };
   return art.dark;
 }
