@@ -9,7 +9,7 @@
 //
 // What is played on (lines, nets, boards) and who plays is drawn by the games, on top.
 import { vnoise, h2, bayer, rng } from './pixelkit.js';
-import { C, mixc, lit, pal, fade, Pic, art, skyFill, cloudPic, ridge, stoneAt, palmTree, pineTree } from './lakekit.js';
+import { C, mixc, lit, pal, fade, Pic, art, skyFill, cloudPic, ridge, stoneAt, palmTree, pineTree, crownTree } from './lakekit.js';
 import { LOOKS, glow, coralAt, PALM, SPRUCE, seedOf, HUT, SANDCASTLE, STARFISH, DISH, SIGN, SKULL, BOATHOUSE, RACK } from './lakelooks.js';
 import { PAR, skyLife, fieldLife } from './lakeart.js';
 import { fieldLook } from './fieldlooks.js';
@@ -23,7 +23,7 @@ const WHITE = [255, 255, 255];
 const INK = [27, 20, 48];
 
 /** Which of the lakes' looks stands behind a map's fields. */
-const KIND = { 'bg-meadow': 'trees', 'bg-castle': 'castle', 'bg-sunset': 'palms', 'bg-ocean': 'sea', 'bg-space': 'moon', 'bg-volcano': 'volcano', 'bg-rainforest': 'jungle', 'bg-fjord': 'fjord', 'bg-west': 'canyon', 'bg-rainbow': 'rainbow', 'bg-galaxy': 'spires' };
+const KIND = { 'bg-meadow': 'trees', 'bg-castle': 'castle', 'bg-sunset': 'palms', 'bg-ocean': 'sea', 'bg-space': 'moon', 'bg-volcano': 'volcano', 'bg-rainforest': 'jungle', 'bg-fjord': 'fjord', 'bg-west': 'canyon', 'bg-zion': 'zion', 'bg-rainbow': 'rainbow', 'bg-galaxy': 'spires' };
 
 // ---------- little pictures drawn by hand ----------
 const PARASOL = art([
@@ -86,6 +86,90 @@ const BANNER = (a, b) => art([
   '.aa..aa.',
   '.a....a.',
 ], { p: '#6a4a2e', a, A: b, g: '#fcc419', G: '#fff3bf' });
+
+// Zion Canyon: the park's brown sign (an arrow and a raft on it), a sandstone goblin who peeks, a tent
+const PARKSIGN = art([
+  '.kkkkkkkkkkkkkkk.',
+  'kBBBBBBBBBBBBBBBk',
+  'kbbbbbwbbbbbbbbbk',
+  'kbbbbwwwbbbwwbbbk',
+  'kbbwwwwwbbwwwwbbk',
+  'kbwwwwwwwwwwwwwbk',
+  'kbbbbbbbbbbbbbbbk',
+  '.kkkkkkkkkkkkkkk.',
+  '..kDk.......kDk..',
+  '..kDk.......kDk..',
+  '..kDk.......kDk..',
+  '..kDk.......kDk..',
+], { k: '#382430', B: '#9e7050', b: '#6e4634', w: '#f7e9ce', D: '#8a5e44' });
+const GOBLINS = [art([
+  '...ccccc...',
+  '..cCCcccc..',
+  '.lLllmmmmd.',
+  'lLllmmmmmdd',
+  'lLewmmewmdd',
+  'lLlmmmmmmdd',
+  '.dddmmmddd.',
+  '...rmmmd...',
+  '...Rmmmd...',
+  '..Rrrmmmd..',
+  '..Rrrrmmd..',
+  '.Rrrrrmmdd.',
+  '.RrrrrmmmdD',
+], { c: '#f7e9ce', C: '#fffaea', l: '#ecb088', L: '#f8d2ae', m: '#db8f68', d: '#b05745', D: '#8f403c', r: '#c87152', R: '#db8f68', e: '#fff3bf', w: '#2c1a28' }), art([
+  '..ccccc..',
+  '.lLlmmmd.',
+  'lLllmmmdd',
+  'lkkmmkkdd',
+  '.dddmddd.',
+  '..rrmmd..',
+  '..Rrmmd..',
+  '.Rrrrmmd.',
+  '.RrrrmmdD',
+], { c: '#f7e9ce', l: '#ecb088', L: '#f8d2ae', m: '#db8f68', d: '#b05745', D: '#8f403c', r: '#c87152', R: '#db8f68', k: '#692c36' })];
+const TENT = art([
+  '........kk........',
+  '.......koOk.......',
+  '......koOOok......',
+  '.....koOOooOk.....',
+  '....koOOookoOk....',
+  '...koOOookkkoOk...',
+  '..koOOookkkkkoOk..',
+  '.koOOookkkkkkkoOk.',
+  'koOOookkkkkkkkkoOk',
+], { k: '#43202e', o: '#e0803a', O: '#f6ac5e' });
+
+/** Zion's great walls behind the fields: sheer sandstone, cream on top and red below, streaked where rain ran down, green ledges. hgt(x): the wall's height; k: how far off (0 to 1, hazed). */
+function zionWall(p, FS, hgt, seed, haze, k) {
+  const R = fade(pal('#692c36', '#8f403c', '#b05745', '#c87152', '#db8f68', '#ecb088'), haze, k); const W = fade(pal('#bf9c86', '#d8bc9c', '#ebd6b6', '#f7e9ce', '#fffaea'), haze, k); const G = fade(pal('#3a6e42', '#548c48', '#76ac50'), haze, k);
+  for (let x = 0; x < p.w; x += 1) {
+    const h = Math.round(hgt(x)); if (h <= 0) continue;
+    const slope = clampN((hgt(x + 3) - hgt(x - 3)) / 9, -1, 1); // which way the corner turns: 1 toward the light
+    const col = vnoise(x, 0, 9, seed + 1) * 0.6 + vnoise(x, 0, 3, seed + 2) * 0.4; // the wall's own upright folds
+    for (let y = Math.max(0, FS - h); y < FS; y += 1) {
+      const d = (y - (FS - h)) / h; const j = y - (FS - h);
+      const crown = 0.36 + 0.1 * (vnoise(x, 0, 14, seed + 3) - 0.5) + 0.22 * (vnoise(x, 7, 4, seed + 4) - 0.5); // the cream runs down into the red in tongues
+      let v = 2.4 + slope * 1.6 + (0.5 - col) * -3 + (j < 2 ? 1.2 : 0);
+      const streak = vnoise(x, 20, 5, seed + 5) > 0.68 && d < 0.4 + 0.5 * h2(x, 1, seed); // dark desert varnish
+      if (streak) v -= 1.2;
+      if ((j + Math.round(vnoise(x, 0, 30, seed + 6) * 5)) % 13 === 0) v -= 0.8; // a bedding line
+      const tones = d < crown ? W : R; const n = tones.length - 1; const vv = clampN(d < crown ? v : v + 0.2, 0, n);
+      let c = tones[Math.min(n, Math.floor(vv) + (vv % 1 > bayer(x, y) ? 1 : 0))];
+      if (d >= crown - 0.06 && d < crown && bayer(x, y) < 0.5) c = R[5];
+      if (j === 0 && vnoise(x, 0, 5, seed + 8) > 0.6) c = G[1]; // pines along the rim
+      if (d > 0.86 && vnoise(x, y * 1.5, 5, seed + 9) > 0.5) c = G[h2(x, y, seed) < 0.4 ? 2 : h2(x, y, seed) < 0.75 ? 1 : 0];
+      p.set(x, y, c);
+    }
+  }
+}
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+/** Flat-topped blocks with sheer sides, `cell` wide, lo to hi tall, with a gap of `gap` between some of them. */
+const blocks = (cell, lo, hi, gap, seed) => (x) => {
+  const at = (i) => { const w = cell * (0.75 + 0.5 * h2(i, 1, seed)); return [i * cell - w / 2 + cell / 2, w, lo + (hi - lo) * h2(i, 2, seed), h2(i, 3, seed) < gap]; };
+  const i0 = Math.floor(x / cell); let best = 0;
+  for (let i = i0 - 1; i <= i0 + 1; i += 1) { const [a, w, h, no] = at(i); if (no) continue; const e = Math.min(x - a, a + w - x); if (e < -8) continue; const hh = e < 0 ? h * 0.2 * (1 + e / 8) : h * Math.min(1, 0.62 + e * 0.12) + 2.5 * (vnoise(x, 0, 8, seed + i) - 0.5); if (hh > best) best = hh; }
+  return best;
+};
 
 // ---------- what stands behind each map's fields ----------
 // A map's lake look paints most of it (its sky, back(A) and far(A), with A.dry set: no water).
@@ -251,6 +335,55 @@ const OWN = {
       A.along(0.88, (x) => fld.stamp(SKULL, x, FS - 5));
     },
   },
+  // Zion Canyon: the great walls over a green valley, the river going by, cottonwoods, a goblin or two
+  zion: {
+    sky: ['#5aa4dc', '#7cbcea', '#a4d4f0', '#cce8f4', '#eef4ea'],
+    clouds: { tones: ['#ffffff', '#f2f6fa', '#d8e4f0', '#b4c8dc'], n: 4, flat: 0.4 },
+    back(A) {
+      const { sky, FS } = A; const air = '#c4d4ea';
+      zionWall(sky, FS, blocks(66, FS * 0.42, FS * 0.7, 0.1, 21), 21, air, 0.5);
+      zionWall(sky, FS, blocks(112, FS * 0.5, FS * 0.9, 0.34, 33), 33, air, 0.08);
+      if (A.snowy) for (let x = 0; x < sky.w; x += 1) for (let y = 1; y < FS; y += 1) if (vnoise(x, y * 2, 6, 5) > 0.6 && bayer(x, y) < 0.7 && sky.get(x, y)[0] > 236) sky.set(x, y, WHITE);
+    },
+    far(A) {
+      const { fld, FW, FS, r } = A; const snow = A.snowy;
+      const G = snow ? pal('#ffffff', '#e4edf8', '#c4d2e4', '#8898b4') : A.autumn ? pal('#cfd07a', '#a8b45a', '#8c9c4e', '#5e7440') : pal('#b0c86a', '#94b45a', '#7c9e50', '#4e6e40'); const W = pal('#b4e6da', '#4cacaa', '#2f8e98', '#237084');
+      const leaf = snow ? pal('#ffffff', '#e4edf8', '#b4c4da', '#8898b4', '#5c6a8a') : A.autumn ? pal('#fff2a8', '#fadc74', '#eebe48', '#d09a34', '#a8702a') : pal('#cde886', '#9ecb62', '#76ac50', '#548c48', '#3a6e42');
+      const wood = { leaf, trunk: pal('#c8a888', '#8c6852') }; const pine = { leaf: snow ? leaf : pal('#a2c670', '#76a85a', '#528c50', '#387048', '#28523e'), trunk: pal('#c4785a', '#7a4438') };
+      // the far bank, then the river between its stones, then the near bank along the field
+      const bank = (x) => 13 + Math.round(2.4 * vnoise(x, 0, 30, 2) + vnoise(x, 0, 6, 3));
+      for (let x = 0; x < FW; x += 1) {
+        const h = bank(x); const w1 = 9 + Math.round(1.5 * vnoise(x, 0, 22, 8)); const w0 = 4 + Math.round(1.6 * vnoise(x, 0, 26, 9));
+        for (let k = 0; k < h; k += 1) {
+          const y = FS - 1 - k; let c;
+          if (k < w0) c = k === w0 - 1 ? G[0] : bayer(x, y) < 0.4 ? G[2] : G[1];
+          else if (k < w1) c = k === w1 - 1 ? W[3] : h2((x + k * 5) >> 2, k, 7) < 0.3 ? W[1] : h2((x + k * 9) >> 1, k, 9) < 0.07 ? C('#f0fcf6') : W[2];
+          else c = k === h - 1 ? G[0] : vnoise(x, k * 2, 6, 4) > 0.55 ? G[1] : G[2];
+          fld.set(x, y, c);
+        }
+      }
+      for (let x = 6; x < FW; x += 9 + Math.floor(r() * 22)) stoneAt(fld, x, FS - 5 - Math.floor(r() * 2), 1.6 + r() * 1.6, 1.3, pal('#f2d6b8', '#c69474', '#84584e'), x);
+      // cottonwoods and ponderosas on the far bank, in stands, the walls showing between
+      for (let x = -6 + Math.floor(r() * 16); x < FW;) {
+        const n = 1 + Math.floor(r() * 3);
+        for (let i = 0; i < n; i += 1) {
+          if (r() < 0.62) { const w = 18 + Math.floor(r() * 10); const h = 20 + Math.floor(r() * 9); fld.stamp(crownTree(w, h, seedOf(r), wood, { crown: 0.8 }), x, FS - 10 - h); x += w - 5; } else { const w = 11 + Math.floor(r() * 4); const h = 28 + Math.floor(r() * 11); fld.stamp(pineTree(w, h, seedOf(r), pine, { snow }), x, FS - 10 - h); x += w - 2; }
+        }
+        x += 28 + Math.floor(r() * 50);
+      }
+    },
+    edge(A) {
+      const { fld, FS, FW, r } = A;
+      A.along(0.12, (x) => fld.stamp(PARKSIGN, x, FS - 12));
+      A.along(0.34, (x) => { fld.stamp(GOBLINS[0], x, FS - 13); fld.stamp(GOBLINS[1], x + 14, FS - 9); });
+      A.along(0.6, (x) => fld.stamp(TENT, x, FS - 10));
+      A.along(0.86, (x) => { fld.stamp(GOBLINS[1], x, FS - 9, true); fld.stamp(GOBLINS[0], x + 11, FS - 13, true); });
+      // prickly pears and columbines at the field's edge
+      for (let x = 4 + Math.floor(r() * 14); x < FW - 6; x += 12 + Math.floor(r() * 26)) {
+        if (r() < 0.35) { for (const [dx, dy] of [[0, 0], [3, -2], [-2, -3]]) { fld.rect(x + dx, FS - 3 + dy, 3, 3, C('#548c5a')); fld.set(x + dx, FS - 3 + dy, C('#8cc07a')); fld.set(x + dx + 2, FS - 1 + dy, C('#2a5a42')); } fld.set(x - 1, FS - 7, C('#f06a9a')); } else { const c = pal('#ff8a5c', '#ffd43b', '#f4f4ff', '#e8604c')[Math.floor(r() * 4)]; fld.set(x, FS - 1, C('#4e6e40')); fld.set(x, FS - 2, C('#4e6e40')); fld.set(x, FS - 3, c); fld.set(x - 1, FS - 3, c); fld.set(x + 1, FS - 4, c); }
+      }
+    },
+  },
   rainbow: {},
   spires: {},
 };
@@ -283,7 +416,7 @@ export function paintBack(map, o) {
  * land and each cloud). The ski race paints its sky this way, a slice a frame (js/skiview.js).
  */
 export function* backSteps(map, o) {
-  const Z = FZ; const kind = KIND[map] || 'trees'; const look = LOOKS[kind]; const own = OWN[kind] || {};
+  const Z = FZ; const kind = KIND[map] || 'trees'; const look = LOOKS[kind] || LOOKS.trees; const own = OWN[kind] || {};
   const VW = o.W * Z; const FW = (o.wide || o.W) * Z; const FS = o.h * Z;
   const SW = VW + Math.ceil((FW - VW) * PAR) + 2;
   const row = o.front !== false;
