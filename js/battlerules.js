@@ -80,7 +80,8 @@ export function newBattle(game, sides, seed) {
 /** Another map, from the battle's own dice. */
 export function newMap(b) { b.map = dealMap(() => { die(b); return ((b.seed >>> 8) % 65536) / 65536; }); }
 /** The map worked out (hexmap.js layout). */
-export const board = (b) => layout(b.map);
+export const board = (b) => { let L = boards.get(b.map); if (!L) boards.set(b.map, L = layout(b.map)); return L; };
+const boards = new WeakMap(); // a dealt map never changes: newMap() deals another object
 const cellOf = (b, f) => (f.at ? board(b).cells[f.at] : null);
 /** Who stands on a hex, or undefined. */
 export const standsOn = (b, id) => b.figs.find((f) => f.at === id && !f.out && !f.away);

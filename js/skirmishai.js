@@ -13,7 +13,7 @@ import { distance, walk, homeRim, MIDDLE } from './hexmap.js';
 export const LEVELS = {
   easy: { goal: 0.8, hurt: 0.5, home: 0.5, safe: 0, slip: 1.9 },
   normal: { goal: 1.2, hurt: 0.5, home: 0.8, safe: 0.3, slip: 1 },
-  hard: { goal: 1.6, hurt: 0.6, home: 0.9, safe: 0.3, slip: 0.01 },
+  hard: { goal: 1.6, hurt: 0.6, home: 0.9, safe: 0.3, slip: 0.01, beacons: { safe: 0 } }, // in Beacons a bold player does better
 };
 
 // ---------- the map as steps to walk ----------
@@ -178,7 +178,8 @@ function freeJob(b, f) {
  * 'mission' (id), 'order' (the Leader's extra action) or 'end' }. When nobody is up it also chooses the figure (R.pick it first).
  */
 export function nextStep(b, level = 'normal', rnd = Math.random) {
-  const w = LEVELS[level] || level;
+  const how = LEVELS[level] || level;
+  const w = { ...how, ...how[b.mission] };
   if (b.phase !== 'turn' || b.shot) return null;
   if (b.turn) {
     const f = R.figOf(b, b.turn.f);
