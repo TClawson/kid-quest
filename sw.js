@@ -1,7 +1,20 @@
-// Offline support: serve the app shell from cache, refresh it in the background.
-// The deploy replaces this name with one made from the commit, so every
-// release gets a fresh cache and PRs never need to bump it.
-const CACHE = 'kid-quest-dev';
+// Offline support, and one whole version of the app at a time.
+//
+// The deploy (scripts/stamp-sw.mjs) names the cache after the commit and lists every file's
+// checksum in SUMS. So a published version:
+// - is kept whole before it is used: every file is fetched and checked while the open page plays on
+//   (files that didn't change are taken from the version before). If the network drops, or the
+//   site hands out a mix of two versions while it is being updated, it isn't used, and the next
+//   look for a new version carries on where this one stopped.
+// - is then served from the tablet, not the network. Until 2026-12-24 every opening asked the
+//   network for each of the app's 300 files: a white screen on slow Wi-Fi, and a page that could
+//   not start at all if it got half of an old version and half of a new one.
+// - waits until the open page says it may take over (js/newversion.js), so a page that is open
+//   always gets its own version's files.
+// Without the deploy (local development, tests) files come from the network first, as they are.
+const CACHE = 'kidquest-dev';
+const SUMS = {};
+const PUBLISHED = CACHE !== 'kidquest-dev';
 // One file per line, so PRs that add files don't clash. test/shell.test.js
 // checks every file here exists and every app file is here.
 const SHELL = [
@@ -21,6 +34,8 @@ const SHELL = [
   'fonts/jersey-10-latin-400-normal.woff2',
   'js/onecopy.js',
   'js/newversion.js',
+  'js/diary.js',
+  'js/backkey.js',
   'js/app.js',
   'js/ctx.js',
   'js/timer-ui.js',
@@ -322,14 +337,49 @@ const SHELL = [
   'icons/workshop/tide.png',
 ];
 
-self.addEventListener('install', (e) => {
-  // cache: 'reload' skips the browser's HTTP cache, so a new version never stores old files
-  e.waitUntil(
-    caches.open(CACHE)
-      .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
-      .then(() => self.skipWaiting()),
-  );
-});
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const sumOf = async (body) => hex(await crypto.subtle.digest('SHA-256', body));
+
+/** One file into this version's cache: kept from before if it hasn't changed, else fetched. */
+async function keep(cache, before, file) {
+  const sum = SUMS[file];
+  if (sum) {
+    for (const c of [cache, ...before]) {
+      const had = await c.match(file);
+      if (had && await sumOf(await had.clone().arrayBuffer()) === sum) {
+        if (c !== cache) await cache.put(file, had);
+        return;
+      }
+    }
+  }
+  // cache: 'reload' skips the browser's HTTP cache, so a new version never stores old files. A
+  // file that isn't this version's may be an old copy on the way here: a new address gets past it.
+  const tries = sum ? [file, `${file}?v=${sum.slice(0, 12)}`] : [file];
+  for (const url of tries) {
+    const res = await fetch(new Request(url, { cache: 'reload' }));
+    if (!res.ok) continue;
+    const body = await res.arrayBuffer();
+    if (sum && await sumOf(body) !== sum) continue;
+    await cache.put(file, new Response(body, { headers: { 'content-type': res.headers.get('content-type') || 'application/octet-stream' } }));
+    return;
+  }
+  throw new Error(`${file} did not come whole`);
+}
+
+async function install() {
+  const names = await caches.keys();
+  const cache = await caches.open(CACHE);
+  const before = await Promise.all(names.filter((k) => k !== CACHE).map((k) => caches.open(k)));
+  const todo = [...SHELL];
+  await Promise.all(Array.from({ length: 8 }, async () => { while (todo.length) await keep(cache, before, todo.shift()); }));
+  // a page from before this (its caches were named kid-quest-...) doesn't know to let it in
+  if (names.some((k) => k.startsWith('kid-quest-'))) await self.skipWaiting();
+}
+
+self.addEventListener('install', (e) => e.waitUntil(install()));
+
+// the open page (js/newversion.js, or index.html when the app can't start) lets this version in
+self.addEventListener('message', (e) => { if (e.data === 'take over') self.skipWaiting(); });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
@@ -339,23 +389,29 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Network first: when online, always show the latest version (checked with the server,
-// not the browser's HTTP cache) and keep a copy. When offline, use the copy.
+const pageFile = (req) => (req.mode === 'navigate' && ['', 'index.html'].includes(new URL(req.url).href.split(/[?#]/)[0].slice(self.registration.scope.length)) ? 'index.html' : null);
+
+/** The network's copy (checked with the server, not the browser's HTTP cache), else the kept one. */
+async function newest(req) {
+  const cache = await caches.open(CACHE);
+  try {
+    const res = await fetch(req, { cache: 'no-cache' });
+    if (res.status === 200) cache.put(req, res.clone()).catch(() => {});
+    return res;
+  } catch {
+    return await cache.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' && await cache.match('index.html')) || Response.error();
+  }
+}
+
+/** This version's own copy; what isn't part of the app (the printed sheets) comes from the network. */
+async function own(req) {
+  const cache = await caches.open(CACHE);
+  return await cache.match(pageFile(req) || req, { ignoreSearch: true }) || newest(req);
+}
+
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(
-    fetch(e.request, { cache: 'no-cache' })
-      .then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(e.request, { ignoreSearch: true })
-        .then((hit) => hit || (e.request.mode === 'navigate' ? caches.match('index.html') : undefined))
-        .then((hit) => hit || Response.error())),
-  );
+  e.respondWith(PUBLISHED ? own(e.request) : newest(e.request));
 });
 
 self.addEventListener('notificationclick', (e) => {

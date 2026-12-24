@@ -22,11 +22,67 @@
   <link rel="stylesheet" href="css/craft.css">
   <link rel="stylesheet" href="css/battle.css">
   <link rel="preload" href="fonts/jersey-10-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    /* what shows until the game has loaded, instead of a white page (app.js draws over it) */
+    .boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: #f4f1ff; color: #2a1838; font: 700 22px system-ui, sans-serif; text-align: center; }
+    .boot img { border-radius: 24px; animation: boot 1.6s ease-in-out infinite alternate; }
+    .boot button { font: inherit; padding: 14px 28px; border: 3px solid #2a1838; border-radius: 6px; background: #ffd94a; color: inherit; }
+    .boot small { font-weight: 400; font-size: 13px; opacity: .7; max-width: 90vw; }
+    @keyframes boot { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+  </style>
 </head>
 <body>
-  <main id="app"></main>
+  <main id="app"><div class="boot"><img src="icons/icon-192.png" alt="" width="112" height="112"><span id="boot-says">Kid Quest</span></div></main>
   <div id="modal" class="modal" hidden></div>
   <noscript>Kid Quest needs JavaScript turned on.</noscript>
+  <script>
+    // If the game can't start, it doesn't stay on this page for good: it looks for a newer version
+    // and tries again once by itself, then says so and shows a button. (Plain script, so it runs
+    // even when the app's own files don't. kidQuest is set at the end of app.js, kqLoaded once every
+    // file of the app has come.) Nothing saved is ever touched here.
+    (function () {
+      var failed = false;
+      var ok = function () { return window.kidQuest || document.querySelector('.other-copy'); };
+      function store(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { return '1'; } }
+      function again() {
+        var go = function () { location.reload(); };
+        if (!navigator.serviceWorker) { go(); return; }
+        setTimeout(go, 8000);
+        navigator.serviceWorker.addEventListener('controllerchange', go);
+        navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (!reg) { go(); return; }
+          var letIn = function () { if (reg.waiting) reg.waiting.postMessage('take over'); else if (!reg.installing) go(); };
+          reg.update().catch(function () {}).then(function () {
+            if (reg.installing) reg.installing.addEventListener('statechange', function () { setTimeout(letIn, 50); });
+            letIn();
+          });
+        }).catch(go);
+      }
+      function fail(why, waitOnly) {
+        if (failed || ok()) return;
+        failed = true;
+        var says = document.getElementById('boot-says');
+        try {
+          var d = JSON.parse(localStorage.getItem('kidquest.diary') || '[]');
+          d.push({ at: Date.now(), kind: 'boot', from: String(why).slice(0, 200) });
+          localStorage.setItem('kidquest.diary', JSON.stringify(d.slice(-40)));
+        } catch (e) { /* it just isn't written down */ }
+        if (!waitOnly && !store('kq.boot')) { store('kq.boot', '1'); again(); return; }
+        if (!says) return;
+        says.innerHTML = '<p></p><button type="button">Try again</button><p><small></small></p>';
+        says.querySelector('p').textContent = waitOnly ? 'Still loading…' : 'Kid Quest couldn’t start.';
+        says.querySelector('small').textContent = waitOnly ? 'The internet may be slow right now.' : String(why);
+        says.querySelector('button').addEventListener('click', function () { this.disabled = true; again(); });
+        if (waitOnly) failed = false;
+      }
+      window.addEventListener('error', function (e) {
+        if (e.target && e.target !== window && e.target.tagName !== 'SCRIPT') return;
+        fail(e.message || 'a file did not load');
+      }, true);
+      window.addEventListener('load', function () { setTimeout(function () { if (ok()) try { sessionStorage.removeItem('kq.boot'); } catch (e) { /* none */ } }, 3000); });
+      setTimeout(function () { if (!window.kqLoaded) fail('still loading after 20 seconds', true); }, 20000);
+    }());
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
