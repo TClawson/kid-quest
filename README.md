@@ -61,4 +61,4 @@ To try sync locally against the emulators, run `npx firebase emulators:start --p
 - `js/store.js` is the storage layer: every save and load goes through it. It splits the data into family, kid and day documents and works out which fields changed.
 - `js/cloud.js` is family sync: sign-in, join codes, upload and check, live listeners, and field-level writes (so two devices changing the same day don't overwrite each other). `firestore.rules` keeps each family's data to its members.
 - `js/app.js` is the UI, `js/avatar.js` draws the 16-bit pixel buddies, outfits and backgrounds (letter grids rendered to SVG), `js/items.js` the unlock catalog, `js/fx.js` the sounds and confetti, `sw.js` the offline cache.
-- When you change a cached file, bump `CACHE` in `sw.js` so installed tablets pick up the update.
+- Installed tablets pick up each deploy by themselves (the deploy names the cache in `sw.js` after the commit). `js/newversion.js` decides when the open page may restart into it: never during a game.
