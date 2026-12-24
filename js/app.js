@@ -1,6 +1,6 @@
 import {
   DAY_NAMES, defaultTasks, dateKey, addDays, parseKey, newId, entryFor,
-  tasksForDay, snapshotToday, dayStatus, weeklyRewardInfo, rewardsToGive, markRewardGiven, storeOpen, storeLockText, questDone, streakInfo, totalXp, totalCoins, levelFor, taskCoins,
+  tasksForDay, snapshotToday, summaryAhead, dayStatus, weeklyRewardInfo, rewardsToGive, markRewardGiven, storeOpen, storeLockText, questDone, streakInfo, totalXp, totalCoins, levelFor, taskCoins,
   defaultReward, parseReward, MAX_REWARD, isEvening,
   pendingApprovals, fallbackHash, pianoStreakInfo, kidToday, todayQuests, applyTaskChange, undoTaskChanges,
   isExercise, taskGems, totalGems, exerciseStreakInfo, DEFAULT_GEMS, EXERCISE_DAYS, EXERCISE_KEEP_DAYS,
@@ -922,6 +922,12 @@ function openTrophies(kid) {
 // Returns what undoTaskChanges needs to put it back (a parent's tick, approval or send-back).
 function setTask(kid, key, task, value) {
   const change = applyTaskChange(state, kid.id, key, task.id, value);
+  // Today's list and pay are kept for the history while the kid's own page is open (reconcile). A
+  // day when chores were only ticked from the parents' screens had none, and a day without one
+  // follows whatever chores the kid has later: a chore added the next week turned it into a
+  // missed day and changed its coins. So a tick keeps the list too (as in reconcile, not before
+  // the family's copy has come). The buddy station's own taps don't come through here (station.js).
+  if (key === today() && (!cloudCfg || cloud.gotState)) snapshotToday(state, currentKid(kid), key);
   save();
   return change;
 }
@@ -1123,6 +1129,9 @@ function shareToday() {
     // the best exercise run, for this buddy's moves when it visits other kids' devices
     const exBest = exerciseInfo(k).best;
     if ((k.exBest || 0) < exBest) { k.exBest = exBest; changed = true; }
+    // another device is already on tomorrow (another time zone): what follows is worked out from
+    // "today", so it is left to that device, or the two would write over each other for ever
+    if (cloudCfg && summaryAhead(k, today())) continue;
     // the kid's newest milestone, for visiting buddies to mention on other maps
     const m = milestoneFor(state, k, today());
     if (stableJson(m) !== stableJson(k.milestone)) { k.milestone = m; changed = true; }
@@ -4126,7 +4135,8 @@ const actions = {
   'delete-task': (el) => {
     const kid = kidById(ui.editKidId);
     const task = kid.tasks.find((t) => t.id === el.dataset.task);
-    confirmModal({ title: 'Delete chore?', text: `Remove "${task.name}" for ${kid.name}?`, yes: 'Delete', danger: true, onYes: () => { kid.tasks = kid.tasks.filter((t) => t.id !== task.id); save(); render(); } });
+    // (the kid is looked up again on Yes: a family update that came while the box was open has replaced it)
+    confirmModal({ title: 'Delete chore?', text: `Remove "${task.name}" for ${kid.name}?`, yes: 'Delete', danger: true, onYes: () => { const k = currentKid(kid); k.tasks = k.tasks.filter((t) => t.id !== task.id); save(); render(); } });
   },
   'add-task': (el) => {
     const ex = el.dataset.period === 'exercise';
@@ -4148,7 +4158,7 @@ const actions = {
       remove.length ? `Takes off: ${list(remove.map((t) => t.name))}.` : '',
     ].filter(Boolean).join(' ');
     if (!what) { kid.choreSet = set.id; save(); render(); toast(`${kid.name} already has every ${set.name} chore`); return; }
-    confirmModal({ title: `Use the ${set.name} set for ${kid.name}?`, text: `${what} Past days keep the chores they had.`, yes: 'Use it', onYes: () => { applySet(kid, set.id, newId); save(); render(); } });
+    confirmModal({ title: `Use the ${set.name} set for ${kid.name}?`, text: `${what} Past days keep the chores they had.`, yes: 'Use it', onYes: () => { applySet(currentKid(kid), set.id, newId); save(); render(); } });
   },
   'add-house-task': (el) => {
     const kid = kidById(ui.editKidId);
@@ -4211,7 +4221,7 @@ const actions = {
     const entry = entryFor(state, el.dataset.kid, el.dataset.key);
     const b = entry?.bonus?.[el.dataset.id];
     if (!kid || !b) return;
-    confirmModal({ title: 'Take back this bonus?', text: `${kid.name}: +${b.coins} for “${b.reason}”`, yes: 'Take back', danger: true, onYes: () => { delete entry.bonus[el.dataset.id]; save(); render(); } });
+    confirmModal({ title: 'Take back this bonus?', text: `${kid.name}: +${b.coins} for “${b.reason}”`, yes: 'Take back', danger: true, onYes: () => { const now = entryFor(state, kid.id, el.dataset.key); if (now?.bonus) delete now.bonus[el.dataset.id]; save(); render(); } });
   },
   'modal-close': () => closeModal(),
   'modal-yes': () => { const cb = modalYes; modalYes = null; closeModal(); cb?.(); },
