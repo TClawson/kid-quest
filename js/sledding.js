@@ -10,7 +10,7 @@
 //
 // Every hill has its own twist (TWISTS): leaf piles to burst, moats to clear, dunes to pump,
 // bubbles to ride, steam vents, vines, a glacier that keeps speeding up, moon craters,
-// gumdrop trampolines and shooting stars.
+// gumdrop trampolines, shooting stars, and goblin rocks that wake up and give you a boost.
 //
 // A better sled sees more of the hill (it zooms out, like a better fishing rod), a good sled
 // pulls finds in from farther and shrugs off the first bump each run, and a super sled can
@@ -94,7 +94,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 /** Which twist a hill has (by map id). */
 export const TWISTS = {
   'bg-meadow': 'piles', 'bg-castle': 'moats', 'bg-sunset': 'dunes', 'bg-ocean': 'bubbles', 'bg-volcano': 'vents',
-  'bg-rainforest': 'vines', 'bg-fjord': 'glide', 'bg-west': 'tumbleweeds', 'bg-space': 'craters', 'bg-rainbow': 'gumdrops', 'bg-galaxy': 'stars',
+  'bg-rainforest': 'vines', 'bg-fjord': 'glide', 'bg-west': 'tumbleweeds', 'bg-zion': 'goblins', 'bg-space': 'craters', 'bg-rainbow': 'gumdrops', 'bg-galaxy': 'stars',
 };
 /** What the hill's twist says at the start. */
 export const TWIST_TIPS = {
@@ -106,6 +106,7 @@ export const TWIST_TIPS = {
   vines: 'Jump into a vine to swing over the gully!',
   glide: 'The glacier gets faster and faster. Watch for cracks!',
   tumbleweeds: 'Tumbleweeds blow up the dunes. Bounce off them!',
+  goblins: 'Goblin rocks! Bounce on their hats. They HATE that.',
   craters: 'Moon jumps are floaty. Little taps go a long way!',
   gumdrops: 'Bounce on the gumdrops! Keep bouncing for a streak!',
   stars: 'Catch the shooting stars while you are in the air!',
@@ -226,6 +227,8 @@ export class Sledding {
     if (tw === 'craters') twistAt((x) => this.craters.push({ x, w: 64, d: 13 }), 300, 300);
     // the west: tumbleweeds blown up the dune toward you (they start rolling once they're in sight)
     if (tw === 'tumbleweeds') twistAt((x) => this.hazards.push({ x, w: 12, h: 9, type: 'tumbleweed', bounce: true, surf: null, roll: -(18 + Math.round(r() * 14)), ph: r() * 6 }), 210, 300);
+    // Zion: goblin rocks asleep by the trail: they open their eyes as you come, and their hats are bouncy
+    if (tw === 'goblins') twistAt((x) => this.hazards.push({ x, w: 13, h: 11, type: 'goblin', bounce: true, up: 200, say: Math.floor(r() * GOBLIN_SAYS.length), surf: null }), 200, 300);
     if (tw === 'gumdrops') twistAt((x) => this.hazards.push({ x, w: 10, h: 7, type: 'gumdrop', bounce: true, surf: null }), 170, 300);
     // things in the way: on the ground, more in the middle, some on the high line
     const types = this.hill.hazards;
@@ -560,6 +563,7 @@ export class Sledding {
     for (const z of this.hazards) {
       if (z.vx) z.x += z.vx * dt;
       if (z.roll && z.x - R.x < this.fieldW && !z.hit) z.x += z.roll * dt;
+      if (z.type === 'goblin' && !z.awake && z.x - R.x < 70) z.awake = true;
       if (z.hit) continue;
       const sy = z.surf ? this.surfY(z.surf, z.x) : this.groundAt(z.x);
       if (sy == null) continue;
@@ -568,7 +572,7 @@ export class Sledding {
       const onSame = R.on ? R.on === (z.surf || 'g') : true;
       if (!onSame || R.y < sy - z.h) continue;
       if (z.bounce) {
-        if (R.vy >= 0) { R.on = null; R.vy = -175 * Math.sqrt(this.hill.gravity); R.jumps = 1; z.squish = this.t; this.sound = 'plop'; this.bumpStreak(z.type === 'tumbleweed' ? 'Bounce!' : 'Boing!'); }
+        if (R.vy >= 0) { R.on = null; R.vy = -(z.up || 175) * Math.sqrt(this.hill.gravity); R.jumps = 1; z.squish = this.t; this.sound = 'plop'; this.bumpStreak(z.type === 'tumbleweed' ? 'Bounce!' : z.type === 'goblin' ? GOBLIN_SAYS[z.say] : 'Boing!'); }
         continue;
       }
       z.hit = true;
@@ -1050,6 +1054,8 @@ export class Sledding {
     }
     // the west: wisps of sand blowing up the dunes
     if (this.hill.id === 'bg-west') for (let i = 0; i < 10; i += 1) { const x = Math.round(((i * 89 - this.t * (50 + (i % 3) * 14) - this.camX * 0.8) % W + W) % W); const y = Math.round(H * 0.45 + ((i * 47) % Math.round(H * 0.5))); P('rgba(248,220,180,0.5)', x, y, 3 + (i % 3) * 2, 1); }
+    // Zion: the cottonwoods' white fluff drifts down the canyon (gold leaves in autumn)
+    if (this.hill.id === 'bg-zion' && this.season !== 'winter') for (let i = 0; i < 12; i += 1) { const x = Math.round(((i * 71 - this.t * (9 + (i % 4) * 3) - this.camX * 0.7) % W + W) % W); const y = Math.round(((i * 41 + this.t * (5 + (i % 3) * 2) + Math.sin(this.t * 1.4 + i) * 5) % (H * 0.8) + H * 0.8) % (H * 0.8)); const gold = this.season === 'autumn'; P(gold ? (i % 2 ? '#fadc74' : '#eebe48') : 'rgba(255,255,255,0.85)', x, y, i % 3 ? 1 : 2, 1); if (gold && i % 3 === 0) P('#d09a34', x + 1, y + 1); }
     if (this.hill.id === 'bg-ocean') for (let i = 0; i < 14; i += 1) P('rgba(165,216,255,0.5)', Math.round(((i * 71 - this.camX * 0.4) % W + W) % W), Math.round(((i * 29 - this.t * 16) % H + H) % H), 1, 1);
   }
 
@@ -1216,11 +1222,13 @@ export class Sledding {
   }
 }
 
+/** What a goblin rock says when a sled lands on its hat. */
+const GOBLIN_SAYS = ['My hat!', 'Excuse me?!', 'I was asleep!', 'Rude!', 'Ow! Again!', 'Hey!!'];
 const SNOWGRIP = { icy: 0.6, powder: 1, slushy: 1.3 };
 const LEDGE = {
   'bg-meadow': ['#c98a4b', '#8b5a2b', '#5c3a1e'], 'bg-castle': ['#ced4da', '#868e96', '#495057'], 'bg-sunset': ['#e9d2b4', '#c9a27a', '#8d6e63'],
   'bg-ocean': ['#ff8787', '#f06595', '#a61e4d'], 'bg-volcano': ['#495057', '#343a40', '#212529'], 'bg-rainforest': ['#8ce99a', '#6e4b2a', '#4a3220'],
-  'bg-fjord': ['#e7f5ff', '#a5d8ff', '#4dabf7'], 'bg-west': ['#f8cc96', '#c4644a', '#82343a'], 'bg-space': ['#e9ecef', '#adb5bd', '#495057'], 'bg-rainbow': ['#ffffff', '#f1f3f5', '#d0bfff'], 'bg-galaxy': ['#fff3bf', '#ffd43b', '#b8860b'],
+  'bg-fjord': ['#e7f5ff', '#a5d8ff', '#4dabf7'], 'bg-west': ['#f8cc96', '#c4644a', '#82343a'], 'bg-zion': ['#f8d2ae', '#8c6852', '#4a3236'], 'bg-space': ['#e9ecef', '#adb5bd', '#495057'], 'bg-rainbow': ['#ffffff', '#f1f3f5', '#d0bfff'], 'bg-galaxy': ['#fff3bf', '#ffd43b', '#b8860b'],
 };
 
 // ---------- art helpers ----------
@@ -1323,6 +1331,29 @@ function drawHazard(P, z, x, y, t, hill) {
       P(gap || tw < 0.25 ? '#6e4c2e' : tw > 0.8 ? '#f0d8a4' : j < -2 ? '#cfa86c' : '#a9814e', x + i, cy + j);
     }
     for (let k = 0; k < 5; k += 1) { const a = rot + k * 1.26; P('#a9814e', x + Math.round(Math.cos(a) * 7.5), cy + Math.round(Math.sin(a) * 6)); }
+    return;
+  }
+  if (ty === 'goblin') {
+    // a goblin rock: a round hat of red stone on a stubby neck. It sleeps till you are near, stares, and after a bounce it is cross
+    const K = '#2c1a28'; const mad = z.squish; const awake = mad || z.awake; const w = [3, 5, 6, 6, 6, 5]; const top = y - 13 + squish;
+    for (let j = 0; j < 7; j += 1) { const half = 3 + (j > 4 ? 1 : 0); P(j === 0 ? '#8f403c' : j % 3 === 2 ? '#c06a50' : '#cc7c5c', x - half, y - 7 + j, half * 2 + 1, 1); P('#ecb088', x - half, y - 7 + j, 1, 1); P('#a8584a', x + half - 1, y - 7 + j, 2, 1); }
+    w.forEach((half, j) => { P(j === 0 ? '#fce6cc' : j === 3 ? '#cc7c5c' : '#dc9a78', x - half, top + j, half * 2 + 1, 1); P('#f5d0b0', x - half, top + j, 2, 1); P('#b86450', x + half - 1, top + j, 2, 1); });
+    const ey = top + 2;
+    if (!awake) { P(K, x - 4, ey + 1, 3, 1); P(K, x + 2, ey + 1, 3, 1); return; } // fast asleep
+    for (const dx of [-4, 1]) { P(K, x + dx, ey - 1, 4, 4); P('#fff6d8', x + dx + 1, ey + (mad ? 1 : 0), 2, mad ? 1 : 2); P(K, x + dx + 1, ey + 1); }
+    P(K, x - 1, y - 5, 3, mad ? 3 : 1); if (mad) P('#ff7a9a', x - 1, y - 3, 3, 1); // (a word is on its way out)
+    return;
+  }
+  if (ty === 'cairn') {
+    // a hikers' cairn: flat stones stacked up to show the way
+    for (const [dy, half, c, hi] of [[3, 5, '#c87152', '#ecb088'], [6, 4, '#a8765e', '#deb494'], [8, 3, '#d8bc9c', '#fffaea'], [11, 2, '#b05745', '#ecb088']]) { const h = dy === 8 ? 2 : 3; P(c, x - half, y - dy, half * 2 + 1, h); P(hi, x - half + 1, y - dy, half, 1); P('#692c36', x - half, y - dy + h - 1, half * 2 + 1, 1); }
+    return;
+  }
+  if (ty === 'redrock') { blob('#fce6cc', '#d08464', '#8f403c', 11, 8); P('#b05745', x - 4, y - 4, 7, 1); P('#ecb088', x - 3, y - 6, 3, 1); P('#b05745', x + 2, y - 6, 2, 1); return; }
+  if (ty === 'dinobone') {
+    // a big leg bone worn out of the rock
+    P('#ead9ba', x - 5, y - 5, 11, 3); P('#fffaea', x - 5, y - 5, 11, 1); P('#c4ac90', x - 4, y - 3, 9, 1);
+    for (const d of [-1, 1]) { const e = x + d * 6 - 1; P('#ead9ba', e - 1, y - 8, 4, 4); P('#fffaea', e - 1, y - 8, 3, 1); P('#ead9ba', e - 1, y - 3, 4, 3); P('#c4ac90', e, y - 1, 3, 1); }
     return;
   }
   if (ty === 'cactus') {

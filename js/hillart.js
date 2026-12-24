@@ -167,6 +167,18 @@ const NEAR = {
     };
     return ridges(K, 'soft', pal('#f4b890', '#dc8c64', '#c06c4c', '#9a503e'), { pale: 0.36, on: [grows(190, 11, 0.32, 2), grows(170, 14, 0.14, 3), grows(210, 18, 0, 4)] });
   },
+  // Slickrock Slide: Zion's walls, cream over red, standing over a green valley of cottonwoods and ponderosas
+  'bg-zion'(K) {
+    const wood = K.season === 'autumn' ? pal('#f0dc80', '#ccb452', '#96944c', '#647844') : woodsOf(K, pal('#b4d06a', '#84b054', '#5e8c4a', '#456e44')); const trunk = pal('#b8704e', '#7a4438');
+    canyonWalls(K);
+    const cotton = (gap, size, k, seed) => () => along(K, gap, (x, r) => { const w = size + Math.floor(r() * size * 0.5); const leaf = K.winter ? FROST : K.season === 'autumn' ? COTTONGOLD : COTTON; stand(K, crownTree(w, Math.round(w * 1.15), seedOf(r), { leaf: fade(leaf, K.low, k), trunk: fade(pal('#d0b490', '#6a4a42'), K.low, k) }, { crown: 0.72, trunk: 0.09 }), x, 3); }, seed);
+    const pines = (gap, n, size, k, seed) => firStands(K, gap, n, size, k, seed, PONDER, trunk);
+    return ridges(K, 'woods', wood, { pale: 0.26, scale: 150, on: [
+      () => { pines(190, [1, 3], [7, 14, 8], 0.26, 2)(); cotton(170, 10, 0.26, 12)(); },
+      () => { pines(260, [1, 2], [9, 18, 10], 0.12, 3)(); cotton(210, 14, 0.12, 13)(); along(K, 330, (x, r) => boulder(K, x, 5 + r() * 5, fade(pal('#f0b890', '#cc7c5c', '#8f403c'), K.low, 0.12)), 23); },
+      () => { pines(330, [1, 2], [11, 24, 12], 0, 4)(); cotton(270, 19, 0, 14)(); along(K, 380, (x, r) => boulder(K, x, 6 + r() * 6, pal('#f0b890', '#cc7c5c', '#8f403c')), 24); },
+    ] });
+  },
   // Crater Rim: gray dust, craters in it, boulders the rims threw out
   'bg-space'(K) {
     const marks = (gap, size, seed) => (cols) => {
@@ -194,6 +206,33 @@ const NEAR = {
     return ridges(K, 'soft', pal('#ffd43b', '#8466e0', '#5e40c4', '#3c268a'), { pale: 0.36, scale: 140, on: [grows(140, 8, 0.3, 2), grows(120, 10, 0.12, 3), grows(150, 13, 0, 4)], each: (i) => specks(K, pal('#ffe066', '#fff3bf', '#ffd43b'), 0.02 + i * 0.015, 5 + i, 22) }); // (gold dust)
   },
 };
+/** Zion's walls behind the woods: towers of sandstone, red at the foot and cream on top, dark streaks down them, a slot between two here and there. */
+function canyonWalls(K) {
+  const { p } = K; const r = rng(K.seed * 17 + 5); const haze = 0.24; const s0 = K.seed + 40;
+  const RED = fade(pal('#f0b48c', '#d98a68', '#c06a50', '#9c4e44', '#7a3a3c'), K.low, haze); const CREAM = fade(pal('#fffaea', '#f4e4c8', '#e0c4a4', '#c49c88', '#a87c74'), K.low, haze); const GREEN = fade(pal('#76a85a', '#4c7a4c'), K.low, haze);
+  for (let x0 = 0; x0 < NP - 40;) {
+    const w = Math.min(NP - x0, 70 + Math.floor(r() * 130)); const top = 20 + Math.floor(r() * 15); const dome = 3 + r() * 7; const cream = 0.3 + r() * 0.2; const slot = r() < 0.3 ? Math.floor(w * (0.35 + r() * 0.3)) : -99;
+    for (let i = 0; i < w; i += 1) {
+      const x = x0 + i; const u = (i + 0.5) / w; const e = Math.abs(u - 0.5) * 2; const step = Math.round((h2(i >> 3, 7, s0 + x0) - 0.5) * 5); // (its top is broken into blocks)
+      const y0 = top + Math.round(dome * e ** 4 * 3) + step; if (slot > 0 && Math.abs(i - slot) < 3) { for (let y = y0 + 6; y < NH; y += 1) p.set(x, y, i === slot - 2 ? RED[3] : i === slot + 2 ? RED[1] : lit(RED[4], -0.3)); continue; }
+      const face = h2(i >> 2, 3, s0 + x0) * 0.55 + h2(i >> 4, 5, s0 + x0) * 0.45; // flutes down the wall, some in the sun, some not
+      const line = y0 + (56 - y0) * cream + (K.N(x, 0, 26, 71) - 0.5) * 12;
+      for (let y = y0; y < NH; y += 1) {
+        const inCream = y < line + (bayer(x, y) - 0.5) * 9 || (y < line + 22 * h2(i >> 1, 9, s0) && h2(i >> 1, 11, s0) < 0.25); // the cream runs down over the red in streaks
+        const T = inCream ? CREAM : RED; let k = face < 0.3 ? 1 : face < 0.68 ? 2 : 3;
+        if (u < 0.1) k = Math.max(0, k - 1); else if (u > 0.86) k = Math.min(4, k + 1);
+        if ((y + Math.round(K.N(x, y, 30, 73) * 6)) % 17 < 1 && h2(i >> 2, y, s0) < 0.7) k = Math.min(4, k + 1); // a ledge's shade
+        if (y - y0 < 2) k = 0;
+        p.set(x, y, T[k]);
+      }
+      if (K.winter ? e < 0.9 : h2(i >> 1, 13, s0) < 0.35) for (let k = 0; k < 2 + Math.floor(h2(i, 15, s0) * 3); k += 1) p.set(x, y0 - k + 1, K.winter ? WHITE : GREEN[k ? 0 : 1]); // little trees along the rim (or snow)
+    }
+    x0 += w + (r() < 0.45 ? Math.floor(r() * 26) : 0);
+  }
+}
+const COTTON = pal('#d8ec94', '#a8d068', '#7cb054', '#548c48', '#3a6e42');
+const COTTONGOLD = pal('#fff2a8', '#fadc74', '#eebe48', '#d09a34', '#a8702a');
+const PONDER = pal('#a2c670', '#6c9c54', '#46804a', '#2c5e42', '#1c3c36');
 const JUNGLE4 = pal('#86d060', '#46a84e', '#2e8842', '#1f6a38');
 
 /** The next hill over, as { pic, foot, tint }: foot is the haze its lower slopes are lost in. */
@@ -387,6 +426,9 @@ const PROPS = {
   vine: (K, v, s) => dots(crownTree(22 + v * 3, 14 + v, s, { leaf: JUNGLE, trunk: BARK }, { crown: 1, trunk: 0 }), ['#ff6b6b', '#f783ac', '#ffd43b'], s, 0.09), // a bush in flower
   saguaro: (K, v, s) => saguaro(38 + v * 8, s, pal('#8cc078', '#4c9458', '#2e6c44'), v ? C('#fff3bf') : null),
   sagebrush: (K, v, s) => crownTree(18 + v * 3, 10 + v, s, { leaf: pal('#e0dcb4', '#bcbc90', '#989c70', '#747c54', '#545c3c'), trunk: BARK }, { crown: 1, trunk: 0 }),
+  ponderosa: (K, v, s) => pineTree(21 + v * 3, 58 + v * 11, s, { leaf: PONDER, trunk: pal('#c87c58', '#7a4438') }, { snow: K.snowy }), // (its bark is orange, and smells of vanilla)
+  cottonwood: (K, v, s) => (K.winter ? bareTree(40, 48 + v * 5, s, pal('#c8b094', '#8c6852'), { snow: true, depth: 4 }) : crownTree(38 + v * 5, 48 + v * 6, s, { leaf: K.season === 'autumn' ? COTTONGOLD : COTTON, trunk: pal('#d0b490', '#8c6852') })),
+  juniper: (K, v, s) => dots(crownTree(25 + v * 4, 21 + v * 3, s, { leaf: pal('#b8d0a0', '#86a87c', '#5e8a68', '#426c58', '#2c4e46'), trunk: pal('#9c7a62', '#5a3e38') }, { crown: 0.84, trunk: 0.12 }), K.winter ? ['#ffffff'] : ['#8a9cd0', '#b4c0e8'], s, K.winter ? 0.2 : 0.07), // blue berries, or a little snow
   crystal(K, v) { const p = new Pic(26, 30); const t = pal('#ffffff', '#c8f4ff', '#3bc9db', '#1c7c94'); p.stamp(crystal(4, 16 + v * 2, t, -0.25), 2, 14 - v * 2); p.stamp(crystal(5, 13, t, 0.3), 15, 17); p.stamp(crystal(6, 27 - v * 3, t), 9, 3 + v * 3); return p; },
   flag: () => MOONFLAG,
   dish: () => DISH,
@@ -476,6 +518,16 @@ const SLOPES = {
   sand(S) {
     const { N, fill, deep, edge } = S;
     for (let x = 0; x < SP; x += 1) for (const d of [6, 12, 19, 27]) { const y = d + Math.round(2.4 * N(x, d, 34, 31)); if (N(x, d, 22, 32) > 0.4) S.set(x, y, mixc(fill, deep, 0.35)); else if (N(x, d, 22, 32) < 0.2) S.set(x, y - 1, mixc(fill, edge, 0.5)); }
+  },
+  // slickrock: old sand dunes turned to stone, their slanted layers still showing; a weed in a crack
+  slickrock(S) {
+    const { N, r, fill, deep, edge } = S;
+    for (let x = 0; x < SP; x += 1) for (let d = 5; d < 44; d += 1) {
+      const set0 = Math.floor((d + 5 * N(x, 0, 90, 33)) / 13); const lean = set0 % 2 ? 0.42 : -0.3; // each old dune slants its own way
+      const v = (((d - x * lean + set0 * 5) % 6) + 6) % 6; const cut = (d + 5 * N(x, 0, 90, 33)) % 13 < 1;
+      if (cut) S.set(x, d, mixc(fill, deep, 0.55)); else if (v < 1 && N(x, d, 26, 34) > 0.28) S.set(x, d, mixc(fill, d < 24 ? edge : deep, d < 24 ? 0.6 : 0.3));
+    }
+    for (let x = 16; x < SP - 16; x += 50 + Math.floor(r() * 110)) { const n = 3 + Math.floor(r() * 3); for (let i = 0; i < n; i += 1) for (let k = 0; k < 2 + (i % 2) * 2; k += 1) S.set(x + i * 2 + (k > 1 ? 1 : 0), -k, k % 2 ? C('#b0c86a') : C('#648648')); if (r() < 0.4) { S.set(x + 2, -5, C('#f06aa0')); S.set(x + 3, -5, C('#ffc9de')); } }
   },
   seafloor(S) {
     SLOPES.sand(S);

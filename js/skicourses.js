@@ -21,7 +21,7 @@ export const RARITY = { common: 1, uncommon: 0.45, legendary: 0.08 };
  *   width     x the trail's width           ramps  jumps per 1000 px of trail
  *   air       x airtime off a jump          drift  sideways push (px/s), it flips every section
  *   tide      a fast wet strip that wanders across the trail
- *   walls     narrow walled alleys          vents  steam vents that throw you up (a free jump)
+ *   walls     narrow walled alleys (Castle Hill's stone walls, Zion's Narrows)          vents  steam vents that throw you up (a free jump)
  *   lava      hot patches that make you tumble   gaps  crevasses: take the snow bridge or jump
  *   pads      boost pads                    wells  gravity wells that bend your line
  * (the west's drift is the desert wind)
@@ -134,6 +134,18 @@ export const COURSES = {
       { id: 'salt-flat', name: 'Salt flat', kind: 'ice', rarity: 'common', clue: 'sparkle', fact: 'A salt flat is a dried-up lake bed, flat and hard as a road. Race cars have set speed records on the Bonneville Salt Flats in Utah.' },
       { id: 'stone-arch', name: 'Stone arch jump', kind: 'jump', rarity: 'uncommon', clue: 'sign', fact: 'Arches National Park in Utah has over 2,000 natural stone arches, carved by water, ice and wind.' },
       { id: 'golden-spike', name: 'Golden spike express', kind: 'ride', rarity: 'legendary', snow: 'icy', clue: 'sparkle', fact: 'In 1869 a golden spike in Utah joined two railroads into the first train line across America.' },
+    ],
+  },
+  'bg-zion': {
+    twist: 'Squeeze through the Narrows! Tall red walls on both sides.',
+    mech: { walls: 1, ramps: 1.3, width: 0.95 },
+    shortcuts: [
+      { id: 'narrows', name: 'The Narrows', kind: 'tunnel', rarity: 'common', clue: 'gap', fact: 'In the Narrows the canyon walls are 1,000 feet tall, and in places only 20 to 30 feet apart. The trail is the river, so hikers get wet feet!' },
+      { id: 'slickrock', name: 'Slickrock chute', kind: 'ice', rarity: 'common', clue: 'sparkle', fact: 'Settlers named slickrock because their horses slipped on it in metal shoes. Rubber bike tires and sneakers grip it very well when it is dry.' },
+      { id: 'river-bridge', name: 'Virgin River bridge', kind: 'bridge', rarity: 'common', clue: 'gap', fact: 'The Virgin River looks small, but it carved Zion Canyon. It still carries away about a million tons of sand and rock every year.' },
+      { id: 'emerald-pools', name: 'Emerald Pools stream', kind: 'ride', rarity: 'common', clue: 'tracks', fact: 'The Emerald Pools in Zion get their green color from tiny water plants called algae.' },
+      { id: 'angels-landing', name: 'Angels Landing leap', kind: 'jump', rarity: 'uncommon', clue: 'sign', fact: 'Angels Landing is a tall, thin fin of rock in Zion. Near the top, hikers hold on to chains bolted into the stone.' },
+      { id: 'dino-tracks', name: 'Dinosaur trackway', kind: 'ride', rarity: 'legendary', snow: 'powder', clue: 'sparkle', fact: 'Zion has real dinosaur footprints! Three-toed dinosaurs walked in soft mud there more than 180 million years ago, and the mud turned to stone.' },
     ],
   },
   'bg-rainbow': {

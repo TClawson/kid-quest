@@ -14,7 +14,7 @@
 // silver saddle and crest, hunched on its knuckles; the gummy bear's round ears, its shine and its
 // wobble; the dragons' wings beating over their backs, spikes down the spine, a spade on the tail; the
 // shark a fin and a back cutting through, its tail swishing; the bison a rump, a hump and horns, and
-// dust for the herd; the saucer by its underside, its lights and its beam (every other fine pixel);
+// dust for the herd; the turkey the back of its great fan, its cross head looking round it; the saucer by its underside, its lights and its beam (every other fine pixel);
 // the Lava flow a glowing mound with a crest of dark crust, cracks of yellow fire, embers popping off
 // it and smoke; the wave, the comet and the avalanche each a moving front with a crest as it is (foam
 // and spray; a glowing crest, streaks and stars; billows of snow with rocks and sticks in them).
@@ -41,11 +41,11 @@ const span = (a, b) => BACK_KS.filter((k) => k >= a && k <= b);
  */
 export const BACK_USE = { run0: span(LIFE - 1, TOP - 1), run1: span(LIFE - 1, TOP - 1), lunge: span(LIFE - 1, TOP - 2), rise: span(TOP - 1, TOP), tired: [TOP - 2] };
 /** The chasers drawn from behind: every one. */
-export const BACK_IDS = ['yeti', 'bigfoot', 'gorilla', 'gummy', 'dragon', 'icedragon', 'wave', 'lava', 'comet', 'snowball', 'shark', 'bison', 'ufo'];
+export const BACK_IDS = ['yeti', 'bigfoot', 'gorilla', 'gummy', 'dragon', 'icedragon', 'wave', 'lava', 'comet', 'snowball', 'shark', 'bison', 'turkey', 'ufo'];
 /** The lane its tell marks on the snow: its own colour (the edge is dark). */
 export const LANE = {
   yeti: '#4c6ef5', bigfoot: '#b5651d', lava: '#ff6a00', gorilla: '#7950f2', gummy: '#40c057', dragon: '#e8590c', icedragon: '#4263eb',
-  wave: '#1c7ed6', comet: '#9775fa', snowball: '#3b8fd9', shark: '#5c7389', bison: '#8f4b25', ufo: '#fab005',
+  wave: '#1c7ed6', comet: '#9775fa', snowball: '#3b8fd9', shark: '#5c7389', bison: '#8f4b25', turkey: '#c2255c', ufo: '#fab005',
 };
 /**
  * What the tell marked is what comes: a lunge (its frame, sparks, spray and ink included) reaches at most
@@ -733,6 +733,72 @@ function bison(frame, f) {
   return P.pic(cols);
 }
 
+// ---------- the very cross turkey (Slickrock Slide): its fan from behind, a fluffy rump, a cross head looking round ----------
+function turkey(frame, f) {
+  const pal = CHASERS.turkey.pal;
+  const P = new Paint(f, 72, 76, 36, 66);
+  const cols = { rust: pal.silver, bar: pal.dark, tip: pal.horn, quill: mix(pal.silver, pal.dark, 0.55), down: pal.fur, fluff: mix(pal.fur, pal.horn, 0.35), wing: mix(pal.fur, pal.dark, 0.5), leg: pal.hoof, face: pal.face, red: pal.fire, beak: pal.beak, white: flat('#ffffff'), ink: flat(INK) };
+  const st = frame === 'run1' ? -1 : 1; const ph = frame === 'run1' ? 1 : 0;
+  // the fan: n feathers side by side from angle a0 to a1 (0 straight up), each with its bars and a pale round tip
+  const fan = (cy, R, a, n, lean = 0) => {
+    for (let k = 0; k < n; k += 1) {
+      const i = k % 2 ? n - 1 - (k >> 1) : k >> 1; // (from the outside in: the middle one lies on top)
+      const t = -a + (2 * a * i) / (n - 1) + lean; const s = Math.sin(t); const c = -Math.cos(t); const w = (R * a * 1.12) / n;
+      const at = (d) => [s * d, cy + c * d];
+      P.group(); P.limb(...at(R * 0.2), ...at(R - w), w * 0.35, w, 'tip'); P.rblob(...at(R * 0.42), w * 1.3, R * 0.47, t, 'bar', ['tip']); P.rblob(...at(R * 0.36), w * 1.3, R * 0.41, t, 'rust', ['bar']);
+      P.rblob(...at(R * 0.56), w * 1.3, R * 0.05, t, 'bar', ['rust']); P.stroke(...at(R * 0.2), ...at(R * 0.76), 0.5, 'quill', ['rust']);
+    }
+  };
+  const legs = (y, L) => { for (const [hx, fx, fy] of L) { P.group(); P.limb(hx, y, (hx + fx) / 2 + hx * 0.15, (y + fy) / 2, 2.1, 1.1, 'down'); P.group(); P.limb((hx + fx) / 2 + hx * 0.15, (y + fy) / 2, fx, fy - 1, 0.95, 0.85, 'leg'); for (const q of [-2.4, 0, 2.4]) P.limb(fx, fy - 1, fx + q, fy - (q ? 0.7 : 0.2), 0.8, 0.6, 'leg'); } };
+  // its rump: a ball of down, pale at the tail's root
+  const rump = (cy, rx, ry) => { P.group(); P.ell(0, cy, rx, ry, 'down'); for (let k = 0; k < 6; k += 1) P.ell((k - 2.5) * rx * 0.34, cy + ry * (0.72 - Math.abs(k - 2.5) * 0.1), 1.9, 1.9, 'down'); P.blob(0, cy - ry * 0.25, rx * 0.62, ry * 0.55, 'fluff', ['down']); for (let k = 0; k < 4; k += 1) P.stroke((k - 1.5) * rx * 0.36, cy + ry * 0.05, (k - 1.5) * rx * 0.42, cy + ry * 0.4, 0.5, 'wing', ['down', 'fluff']); };
+  // its head, looking round the fan at the buddy: blue, the red crown and wattles, a beak to the side sd
+  const head = (x, y, sd, mode = 'cross', s = 1) => {
+    P.group(); P.limb(x - sd * 1.5, y + 9 * s, x, y + 2, 2.4 * s, 2.6 * s, 'face');
+    P.group(); P.ell(x + sd * 4 * s, y + 5.4 * s, 1.6 * s, 2.7 * s, 'red');
+    P.group(); P.ell(x, y, 5 * s, 4.7 * s, 'face'); P.blob(x, y - 4.4 * s, 4.4 * s, 1.7 * s, 'red', ['face']);
+    P.group(); P.poly([[x + sd * 3.6 * s, y - 1.2 * s], [x + sd * 9.6 * s, y + 1.4 * s], [x + sd * 3.6 * s, y + 3 * s]], 'beak');
+    P.group(); P.limb(x + sd * 4.6 * s, y - 1.4 * s, x + sd * 6 * s, y + 4 * s, 0.9 * s, 1.1 * s, 'red');
+    for (const ex of [-1.6, 1.9]) {
+      if (mode === 'nap') { P.stroke(x + (ex - 1.2) * s, y + 0.2, x + (ex + 1.2) * s, y + 0.2, 0.7, 'ink', ['face']); continue; }
+      P.blob(x + ex * s, y - 0.4 * s, 1.5 * s, 1.6 * s, 'white', ['face']); P.blob(x + (ex + sd * 0.5) * s, y + 0.1 * s, 0.75 * s, 0.85 * s, 'ink', ['white']);
+      P.stroke(x + (ex - 1.6) * s, y - (ex < 0 ? 2.6 : 1.2) * s, x + (ex + 1.6) * s, y - (ex < 0 ? 1.2 : 2.6) * s, 0.8, 'ink', ['face', 'white', 'red']);
+    }
+  };
+  const feather = (x, y, a, s = 1) => { const c = Math.cos(a) * s; const q = Math.sin(a) * s; P.float(x - c * 1.2, y - q * 1.2, 0.55 * s, pal.silver).float(x, y, 0.7 * s, pal.silver).float(x + c * 1.2, y + q * 1.2, 0.6 * s, pal.horn); };
+  if (frame === 'run0' || frame === 'run1') {
+    head(st * 9, -44 - ph, st);
+    fan(-15, 26 + ph, 1.5, 11, st * 0.07);
+    legs(-10, [[-4 * st, -5 * st, 0], [4 * st, 7 * st, -5]]);
+    rump(-15 - ph, 8.5, 7.5);
+    feather(-23 + ph * 2, -9, 0.6); feather(22 - ph, -13 - ph * 2, 2.4, 0.9);
+  } else if (frame === 'lunge') {
+    // the peck: stretched out low, its fan folded to a wedge over its back; within LUNGE_HW of its middle
+    head(0, -27, 1, 'cross', 0.9);
+    for (const sd of [-1, 1]) { P.group(); P.poly([[sd * 5, -13], [sd * 11.6, -9.5], [sd * 10.8, -5], [sd * 5, -6]], 'wing'); for (const q of [0.3, 0.6]) P.stroke(sd * 5.5, -12.5 + q * 6, sd * 11, -9.5 + q * 5, 0.5, 'tip', ['wing']); }
+    fan(-7, 17, 0.62, 5);
+    legs(-6, [[-3.6, -5, -1], [3.6, 5, -1]]);
+    rump(-8, 7.4, 5.4);
+  } else if (frame === 'rise') {
+    // it puffs itself up: the fan as wide as it goes, wings out, its head high over it
+    head(3, -53, 1, 'cross', 1.15);
+    for (const sd of [-1, 1]) { P.group(); P.poly([[sd * 7, -24], [sd * 24, -31], [sd * 25, -21], [sd * 20, -14], [sd * 8, -10]], 'wing'); for (const q of [0.25, 0.5, 0.75]) P.stroke(sd * 9, -23 + q * 12, sd * 24, -30 + q * 14, 0.6, 'tip', ['wing']); }
+    fan(-18, 29, 1.62, 13);
+    legs(-11, [[-5, -7, 0], [5, 7, 0]]);
+    rump(-17, 10, 9);
+    feather(-25, -38, 0.8, 1.1); feather(25, -39, 2.2, 1.1); feather(-14, -51, 1.2);
+  } else {
+    // a nap, please: the fan hanging, its head low beside it, eyes shut
+    P.group(); P.limb(6, -13, 15, -8.5, 3, 2.4, 'face');
+    fan(-13, 21, 1.25, 9, -0.28);
+    legs(-9, [[-4, -5, 0], [4, 5, 0]]);
+    rump(-12, 9, 7.5);
+    head(16, -17, 1, 'nap', 0.95);
+    puffs(P, 4);
+  }
+  return P.pic(cols);
+}
+
 // ---------- the flying saucer (Crater Rim): its underside and its beam ----------
 function ufo(frame, f) {
   const pal = CHASERS.ufo.pal;
@@ -934,7 +1000,7 @@ function avalanche(frame, f) {
 const PAINT = {
   yeti: (fr, f) => biped('yeti', fr, f), bigfoot: (fr, f) => biped('bigfoot', fr, f), gorilla, gummy,
   dragon: (fr, f) => dragon('dragon', fr, f), icedragon: (fr, f) => dragon('icedragon', fr, f),
-  wave, lava, comet, snowball: avalanche, shark, bison, ufo,
+  wave, lava, comet, snowball: avalanche, shark, bison, turkey, ufo,
 };
 
 /** One frame of a chaser from behind at the ladder's size k: { pic, ax, ay, top } (ax, ay: its foot; top: where its body begins under what floats over it). */

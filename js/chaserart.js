@@ -1,6 +1,6 @@
 // Pictures of the map chasers (chasers.js) for the sled and ski games: a yeti, Bigfoot, a
 // gorilla, a giant gummy bear, two dragons, a big wave, a lava flow, a comet, a shark, a
-// flying saucer and a stampeding bison. Game pixels (the size of the buddies, a head taller), shaded from the top with
+// flying saucer, a stampeding bison and a very cross turkey. Game pixels (the size of the buddies, a head taller), shaded from the top with
 // a dark outline, like the rest of the 16-bit art. Every chaser faces RIGHT (it runs after the
 // buddy, down the hill).
 //
@@ -446,15 +446,71 @@ BODIES.bison = function bison(b, pal, frame) {
   return { feet: G, mid: Math.round(mid) };
 };
 
+/**
+ * The very cross turkey (Zion): a plump bronze wild turkey, its tail a great fan with pale tips, a
+ * bare blue head, red wattles and a snood that wobbles over its beak. It runs like a small
+ * dinosaur, draws its head back and rattles its fan for the tell, folds up flat and stretches out
+ * beak first to peck, and flaps on the spot, gobbling, when it gets you.
+ */
+BODIES.turkey = function turkey(b, pal, frame) {
+  const cheer = frame.startsWith('cheer'); const tell = frame === 'tell'; const dash = frame === 'dash';
+  const ph = frame === 'run1' || frame === 'cheer1' ? 1 : 0;
+  const bx = dash ? 24 : 23; const by = dash ? G - 11 : cheer ? G - 14 - ph * 3 : tell ? G - 12 : G - 15 - ph;
+  // the tail: a fan of feathers, each dark, then rust, a dark bar and a pale tip; folded out behind when it pecks
+  const fan = (cx, cy, R, a0, a1, n) => {
+    for (let y = Math.floor(cy - R - 1); y <= cy + R + 1; y += 1) for (let x = Math.floor(cx - R - 1); x <= cx + R + 1; x += 1) {
+      const dx = x + 0.5 - cx; const dy = y + 0.5 - cy; let a = Math.atan2(-dy, dx); if (a < a0 - 0.01) a += Math.PI * 2; if (a < a0 || a > a1) continue;
+      const u = ((a - a0) / (a1 - a0)) * n; const f = u - Math.floor(u); const d = Math.hypot(dx, dy); const r = R * (1 - 0.09 * (Math.abs(f - 0.5) * 2) ** 3);
+      if (d > r) continue; const q = d / R;
+      const t = f < 0.1 && q > 0.35 ? 'dark' : q > 0.88 ? 'horn' : q > 0.78 ? 'dark' : q > 0.56 ? 'silver' : q > 0.48 ? 'dark' : 'silver';
+      b.set(x, y, t, t);
+    }
+  };
+  if (dash) fan(bx - 5, by - 1, 22, Math.PI * 0.86, Math.PI * 1.1, 4);
+  else fan(bx - 6, by - 3, tell ? 23 : cheer ? 22 : 20 + ph, tell ? 0.12 : 0.3 + ph * 0.05, tell ? 3.5 : 3.36, 9);
+  // legs: long, pink, three toes; running, leaping (the peck), dancing (the cheer)
+  const leg = (hx, kx, ky, fx, fy) => { thick(b, hx, by + 6, kx, ky, 3, 'fur'); thick(b, kx, ky, fx, fy - 1, 2, 'hoof'); for (const t of [-2, 0, 1, 2, 3]) b.set(Math.round(fx + t), Math.round(fy - (t === -2 ? 1 : 0)), 'hoof', 'hoof'); };
+  if (dash) { leg(bx - 5, bx - 9, by + 8, bx - 15, by + 6); leg(bx - 1, bx - 4, by + 9, bx - 10, by + 9); }
+  else if (tell) { leg(bx - 4, bx - 6, G - 5, bx - 5, G - 1); leg(bx + 4, bx + 3, G - 5, bx + 6, G - 1); }
+  else if (cheer) { leg(bx - 4, bx - 5, by + 9, bx - 7 - ph * 2, ph ? by + 12 : G - 1); leg(bx + 4, bx + 5, by + 9, bx + 6 + ph * 2, ph ? by + 12 : G - 1); }
+  else if (ph) { leg(bx - 3, bx - 6, by + 10, bx - 11, G - 5); leg(bx + 3, bx + 2, by + 10, bx + 1, G - 1); }
+  else { leg(bx - 3, bx - 5, by + 9, bx - 9, G - 1); leg(bx + 3, bx + 8, by + 8, bx + 12, G - 2); }
+  // the neck and the plump body, a sheen of green on the breast, the scruffy beard
+  const hx = dash ? bx + 22 : tell ? bx + 5 : cheer ? bx + 9 : bx + 14; const hy = dash ? by - 3 : tell ? by - 19 : cheer ? by - 18 : by - 14;
+  if (cheer) for (const [sx, k] of [[-1, 0], [1, 1]]) { const up = (ph + k) % 2; tri(b, [[bx + sx * 4, by - 5], [bx + sx * 19, by - (up ? 17 : 7)], [bx + sx * 9, by + 4]], 'dark'); }
+  thick(b, bx + 7, by - 3, hx - 1, hy + 3, 5, 'face');
+  ell(b, bx, by, dash ? 12 : 11, dash ? 7 : 8.5, 'fur'); ell(b, bx + 6, by - 1, 5.5, dash ? 5 : 6.5, 'fur');
+  for (const [dx, dy] of [[8, -3], [9, 0], [8, 3], [5, -4], [6, 1], [5, 4]]) b.rect(Math.round(bx + dx), Math.round(by + dy), 2, 1, 'light', 'light');
+  if (!dash) thick(b, bx + 11, by + 2, bx + 12 + ph, by + 8, 1, INK);
+  // the near wing: tucked in, its long feathers barred; flapping when it gobbles
+  if (cheer) { const wy = by + (ph ? 7 : -13); tri(b, [[bx + 3, by - 4], [bx - 17, wy], [bx - 2, by + 5]], 'dark'); for (const q of [0.35, 0.6, 0.85]) thick(b, bx - 17 * q, by + (wy - by) * q - 1, bx - 13 * q - 1, by + (wy - by) * q + 3, 1, 'horn'); }
+  if (!cheer) { ell(b, bx - 2, by + (dash ? -1 : 1), 7.5, 4.5, 'dark'); for (let i = 0; i < 4; i += 1) thick(b, bx - 7 + i * 3, by + (dash ? 0 : 2), bx - 8 + i * 3, by + (dash ? 2 : 4), 1, i % 2 ? 'horn' : 'silver'); }
+  // the head: blue, a red crown, wattles under the beak, the snood over it
+  ell(b, hx, hy, 5, 4.8, 'face');
+  for (let x = -3; x <= 3; x += 1) b.set(Math.round(hx + x), Math.round(hy - 4 - (Math.abs(x) < 2 ? 1 : 0)), 'fire', 'fire');
+  const open = tell || cheer; const jaw = open ? 3 : dash ? 1 : 0;
+  if (open) b.fill(Math.round(hx + 3), Math.round(hy), 5, 4, () => pal.mouth, 'fx');
+  tri(b, [[hx + 3, hy - 2.5], [hx + 11, hy + 1 - (open ? 1.5 : 0)], [hx + 3, hy + 1.5]], 'beak');
+  tri(b, [[hx + 3, hy + 1 + jaw], [hx + 9, hy + 2 + jaw * 1.2], [hx + 3, hy + 3.5 + jaw]], 'beak');
+  thick(b, hx + 4, hy - 3, hx + 5 - (ph ? 1 : 0), hy + 2 + ph, 2, 'fire'); // the snood
+  ell(b, hx + 2, hy + 6 + jaw * 0.6, 2.2, 3 + ph * 0.5, 'fire'); // the wattles
+  eyes(b, Math.round(hx - 3), Math.round(hy - 2), cheer ? 'shut' : 'cross', 4, '#ffffff', true);
+  // feathers shaken loose, a rattle round the fan (tell), speed lines (the peck)
+  if (tell) for (const [dx, dy] of [[-30, -10], [-27, -20], [-17, -27], [-4, -28]]) { dot(b, bx + dx, by + dy, '#ffe066'); dot(b, bx + dx + 1, by + dy, '#ffe066'); }
+  if (dash) for (let i = 0; i < 3; i += 1) for (let j = 0; j < 5 + i; j += 1) dot(b, 4 - j * 2, by - 6 + i * 8, j % 2 ? '#ffffff' : '#f0c8a8');
+  if (cheer) for (const [dx, dy] of [[-22, -20], [16, -24], [22, -14]]) { const y = by + dy - 4 + ph * 4; for (let k = 0; k < 3; k += 1) dot(b, bx + dx + k, y + k * 0.7, k ? '#b8642e' : '#f8e6c0'); }
+  return { feet: G, mid: bx };
+};
+
 // ---------- shading ----------
-const SHADED = ['hoof', 'tummy', 'bellyb', 'crust', 'stick', 'bone', 'antenna', 'fur', 'dark', 'face', 'sole', 'silver', 'scale', 'scaleb', 'belly', 'wing', 'wingb', 'horn', 'main', 'fin', 'hull', 'rim', 'dome', 'alien', 'smoke'];
+const SHADED = ['hoof', 'tummy', 'bellyb', 'crust', 'stick', 'bone', 'antenna', 'fur', 'dark', 'face', 'sole', 'silver', 'scale', 'scaleb', 'belly', 'wing', 'wingb', 'horn', 'main', 'fin', 'hull', 'rim', 'dome', 'alien', 'smoke', 'beak'];
 function finish(b, pal) {
   const base = {
     hoof: pal.hoof, fur: pal.fur, dark: pal.dark, face: pal.face, sole: pal.face && mix(pal.face, '#1b1430', 0.25), silver: pal.silver,
     tummy: pal.face, bellyb: pal.belly && mix(pal.belly, '#1b1430', 0.18), crust: pal.top, stick: '#6e4520', bone: pal.wing && mix(pal.wing, '#1b1430', 0.45), antenna: '#ffe066',
     scale: pal.scale, scaleb: pal.scale && mix(pal.scale, '#1b1430', 0.3), belly: pal.belly, wing: pal.wing, wingb: pal.wing && mix(pal.wing, '#1b1430', 0.35), horn: pal.horn,
     main: pal.main, light: pal.light, top: pal.top, fire: pal.fire, fin: pal.fin, hull: pal.hull, rim: pal.rim, dome: pal.dome, alien: pal.alien,
-    smoke: '#e9ecef', beam: pal.beam && `${pal.beam}99`, beamb: pal.beam && `${pal.beam}55`,
+    beak: pal.beak, smoke: '#e9ecef', beam: pal.beam && `${pal.beam}99`, beamb: pal.beam && `${pal.beam}55`,
   };
   const ramps = {};
   const top = (x, y) => !b.get(x, y - 1);

@@ -51,7 +51,7 @@ export const CRITTER_CHANCE = 0.33;
 export const TWISTS = {
   'bg-meadow': 'molehills', 'bg-castle': 'cellar', 'bg-sunset': 'tide', 'bg-ocean': 'current', 'bg-volcano': 'hot',
   'bg-rainforest': 'rain', 'bg-fjord': 'ice', 'bg-space': 'meteor', 'bg-rainbow': 'bands', 'bg-galaxy': 'stars',
-  'bg-west': 'dust',
+  'bg-west': 'dust', 'bg-zion': 'falls',
 };
 const TIDE_OUT = 16; // pixels the sea goes out over a round
 const HOT_STROKES = 3; const HOT_COOL = 2;
@@ -60,6 +60,8 @@ const CURRENT_EVERY = 25;
 const STEP = 4;
 const BUCKET = 8;
 const STAR_CHAIN = 5;
+const FALLS_AT = 40; // seconds in, the rain comes and waterfalls pour off Zion's cliffs
+const GOBLIN_SAYS = ['Boo! Just kidding.', 'That tickles.', 'Five more minutes...', 'Nice shovel!', 'I was here first.'];
 
 const tierOf = (gear) => clamp(gear?.shovel || 1, 1, 3);
 // what a find's flecks look like in the first stroke's dirt
@@ -119,7 +121,7 @@ export class Dig {
     this.items = items; this.keyHere = key;
     this.twistSeed(start);
     this.field = paintSite(this.look, this.layout, this.W, this.H, this.Z, this.seed + this.rounds);
-    this.props = this.layout.props.map((p) => ({ ...p, art: propPic(this.look, p, this.Z) }));
+    this.props = this.layout.props.map((p) => ({ ...p, art: propPic(this.look, p, this.Z), ...(p.type === 'goblin' ? { awake: propPic(this.look, { ...p, awake: true }, this.Z) } : {}) }));
     if (!this.kid) {
       const hold = (b) => ({ species: b?.species, outfit: { ...(b?.outfit || {}), sport: undefined, music: undefined, hand: undefined } });
       this.kid = new Player(hold(this.opts.kid.buddy), this.opts.kid.name, 11, start[0], start[1]);
@@ -138,7 +140,7 @@ export class Dig {
     this.ai = { next: 1.2, cell: -1 };
     this.camX = clamp(start[0] - this.fieldW / 2, 0, this.W - this.fieldW); this.camY = clamp(start[1] - this.fieldH / 2, 0, this.H - this.fieldH);
     this.phase = 'ready'; this.left = GAME_SECONDS; this.overtime = 0;
-    this.heat = 0; this.hotUntil = 0; this.nextCurrent = CURRENT_EVERY; this.rained = false; this.meteor = null; this.stars = 0; this.starLine = null;
+    this.heat = 0; this.hotUntil = 0; this.nextCurrent = CURRENT_EVERY; this.rained = false; this.falls = null; this.meteor = null; this.stars = 0; this.starLine = null;
     this.moved = 0; this.wasMoving = false; this.critters = [];
   }
 
@@ -538,7 +540,7 @@ export class Dig {
       if (kid) this.lift = null;
       this.critter(h, c, who);
     } else if (before === h.d || h.d - before < 1) {
-      if (kid) this.pop(this.twist === 'ice' ? 'Crack!' : this.twist === 'dust' ? 'Caliche! Rock-hard!' : 'Hard ground!', c.x, c.y - 16, '#a5d8ff');
+      if (kid) this.pop(this.twist === 'ice' ? 'Crack!' : this.twist === 'dust' ? 'Caliche! Rock-hard!' : this.twist === 'falls' ? 'Slickrock! Rock-hard!' : 'Hard ground!', c.x, c.y - 16, '#a5d8ff');
     }
   }
 
@@ -696,6 +698,7 @@ export class Dig {
         this.sound = 'meteor';
       }
     }
+    if (this.twist === 'falls') this.stepFalls(done);
     if (this.twist === 'dust' && !this.dusted && done >= 40) {
       // a dust devil whirls in from the side of the screen
       this.dusted = { at: this.t, x: this.kid.x + (this.r() < 0.5 ? -1 : 1) * this.fieldW * 0.5, y: this.kid.y };
@@ -708,6 +711,34 @@ export class Dig {
       const cands = this.items.filter((it) => !it.taken && !this.holes.get(it.cell));
       cands.sort((a, b) => this.dist(a) - this.dist(b));
       for (const it of cands.slice(0, 3)) { it.depth = 1; it.blown = true; }
+    }
+  }
+
+  /**
+   * Zion. The rain comes, and waterfalls pour off the cliff (as they really do there, only while it
+   * rains): where three of them land, the dirt washes off a find. And goblin rocks open their eyes
+   * when the kid's buddy comes close.
+   */
+  stepFalls(done) {
+    for (const p of this.props) {
+      if (p.type !== 'goblin') continue;
+      const near = Math.hypot(p.x - this.kid.x, (p.y - this.kid.y) * 1.3) < 30;
+      if (near && !p.up && !p.said) { p.said = true; this.pop(GOBLIN_SAYS[Math.floor(this.r() * GOBLIN_SAYS.length)], p.x, p.y - 32, '#ffd8b8'); }
+      p.up = near;
+    }
+    if (!this.falls && done >= FALLS_AT) {
+      const deep = (it) => { const c = this.cells[it.cell]; return c.y - this.layout.top(c.x) + Math.max(0, Math.abs(c.x - this.kid.x) - this.fieldW * 0.45) * 2; };
+      const picks = [];
+      for (const it of this.items.filter((q) => !q.taken && !this.holes.get(q.cell)).sort((a, b) => deep(a) - deep(b))) {
+        if (picks.length < 3 && picks.every((q) => Math.abs(this.cells[q.cell].x - this.cells[it.cell].x) > 20)) picks.push(it);
+      }
+      this.falls = { at: this.t, picks, xs: picks.map((it) => this.cells[it.cell].x) };
+      this.pop('Rain! Look, waterfalls!', this.kid.x, this.kid.y - 32, '#b4e6da', true);
+      this.sound = 'rain';
+    }
+    if (this.falls && !this.falls.washed && this.t - this.falls.at > 3.5) {
+      this.falls.washed = true;
+      for (const it of this.falls.picks) if (!it.taken && !this.holes.get(it.cell)) { it.depth = 1; it.blown = true; }
     }
   }
 
@@ -909,7 +940,7 @@ export class Dig {
       }
     }
     // things standing up and the buddies, in y order
-    const things = this.props.map((p) => ({ y: p.y, draw: () => ctx.drawImage(p.art.pic, p.x - p.art.fx / Z, p.y - p.art.fy / Z, p.art.pic.width / Z, p.art.pic.height / Z) }));
+    const things = this.props.map((p) => { const A = p.up ? p.awake : p.art; return { y: p.y, draw: () => ctx.drawImage(A.pic, p.x - A.fx / Z, p.y - A.fy / Z, A.pic.width / Z, A.pic.height / Z) }; });
     for (const p of [this.vis, this.kid]) {
       things.push({ y: p.y + 0.5, draw: () => {
         p.paint(this.t);
@@ -961,7 +992,7 @@ export class Dig {
     }
     ctx.globalAlpha = 1;
     // rain on the rainforest
-    if (this.twist === 'rain' && this.rained && this.t - this.rained < 3.5) {
+    if ((this.twist === 'rain' && this.rained && this.t - this.rained < 3.5) || (this.falls && this.t - this.falls.at < 4.5)) {
       ctx.fillStyle = 'rgba(165,216,255,0.75)';
       for (let k = 0; k < 140; k += 1) {
         const x = this.camX + ((k * 37.3 + this.t * 30) % this.fieldW); const y = this.camY + ((k * 23.7 + this.t * 220) % this.fieldH);
