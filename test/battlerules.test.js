@@ -301,16 +301,23 @@ test('the runaway portal jumps to one of the three middle gates each round', () 
   assert.equal(battle('portal').spot, 1, 'the other portal stays in the center');
 });
 
-test('Starboard: takes, ranks, the quiet turns and the two ways to win', () => {
+test('Starboard: takes, troopers across, the quiet turns and the ways to win', () => {
   const sb = () => { const b = R.newBattle('starboard', [{ name: 'A', squad: 'rangers', figs: squad('rangers') }, { name: 'B', squad: 'ember', figs: squad('ember') }], 1); R.startStarboard(b); return b; };
   let b = sb();
   R.sbPick(b, by(b, 0, 'line').id); R.sbTake(b, by(b, 1, 'line').id); R.sbDone(b);
   assert.deepEqual([b.side, b.quiet, b.moves], [1, 0, 1]);
-  R.sbPick(b, by(b, 1, 'sharp').id); assert.ok(R.sbFarRow(b)); assert.ok(by(b, 1, 'sharp').rank); R.sbDone(b);
+  R.sbPick(b, by(b, 1, 'sharp').id); assert.ok(R.sbAcross(b)); assert.ok(by(b, 1, 'sharp').away); assert.equal(b.phase, 'turn', 'one across is not enough'); R.sbDone(b); assert.equal(b.quiet, 0);
   R.sbPick(b, by(b, 0, 'line').id); R.sbTake(b, by(b, 1, 'hero').id);
   assert.deepEqual([b.phase, b.winner], ['over', 0]);
-  b = sb(); R.sbPick(b, by(b, 0, 'hero').id); R.sbFarRow(b); assert.equal(b.winner, 0);
-  b = sb(); for (let i = 0; i < R.QUIET_TURNS; i += 1) R.sbDone(b); assert.equal(b.winner, 'tie');
+  b = sb(); R.sbPick(b, by(b, 0, 'hero').id); R.sbAcross(b); assert.equal(b.winner, 0, 'a hero across wins');
+  b = sb();
+  for (const job of ['line', 'heavy']) { R.sbPick(b, by(b, 0, job).id); R.sbAcross(b); if (job === 'line') { R.sbDone(b); R.sbDone(b); } }
+  assert.deepEqual([b.phase, b.winner], ['over', 0], 'and so do two troopers');
+  b = sb(); for (let i = 0; i < R.QUIET_TURNS; i += 1) R.sbDone(b);
+  assert.equal(b.phase, 'ahead', 'even: the kids say whose hero is farther ahead'); R.sbAhead(b, 1); assert.equal(b.winner, 1);
+  b = sb(); R.sbPick(b, by(b, 0, 'line').id); R.sbTake(b, by(b, 1, 'line').id); R.sbDone(b);
+  for (let i = 0; i < R.QUIET_TURNS; i += 1) R.sbDone(b);
+  assert.equal(b.winner, 0, 'the one who lost fewer pieces wins');
 });
 
 test('records grow on the kids, once, and give a title', () => {

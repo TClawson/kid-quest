@@ -3,7 +3,7 @@
 // of hexes: a figure steps on, a shot hits (the defender rolls their own saves), Undo gives back the
 // battle as it was, a reload finds the battle where it stopped, and it can be ended without a
 // record. Then some turns against the robot, and a whole Starboard game: a piece is taken, the hero falls, Undo takes the win back,
-// and only "All done" writes the records, once. At the end the setup on an upright phone.
+// and only "All done" writes the records, once. Then Starboard against the robot, on the screen's board. At the end the setup on an upright phone.
 // Nothing here waits a fixed time: the dice decide what comes next, so the test looks and answers.
 // Run: node test/smoke/battle.mjs [outDir]
 // (needs `ln -s /opt/node-tools/node_modules node_modules` when node_modules is missing)
@@ -189,6 +189,49 @@ const total = (c, k) => (typeof c[k] === 'object' ? Object.values(c[k]).reduce((
 assert.ok(total(ava, 'fgames') > 0 && total(ava, 'fwins') > 0, 'the winner\'s figures have a win');
 assert.ok(total(ben, 'fgames') > 0 && total(ben, 'fwins') === 0, 'the other side\'s figures have a game');
 assert.ok(Object.values(ava.fgames).every((n) => n === 1), 'each figure counts one game, also after Undo');
+
+// ---- Starboard against the robot: the kid shows where the pieces stand, the robot says its moves ----
+await shelf('starboard');
+await press('who:0:kid_ava');
+await press('robot:1');
+await press('level:1:easy');
+await press('start:');
+await page.waitForSelector('.sb-map');
+assert.equal(await page.locator('.bt-col.s1 .bt-at').count(), 0, 'the robot does not show its setup before the kid is ready');
+await press('sq:0');
+assert.equal((await battle()).figs[0].sq, 0, 'the hero stands where the kid tapped');
+await press('deal:');
+await press('placed:');
+await shot('6-robot-setup');
+await press('placed:');
+await press('sq:27');
+await press('sq:28').catch(() => press('sq:35')); // the robot's crater may lie there
+assert.equal((await battle()).craters.length, 4);
+await press('sbgo:0');
+let told = 0;
+for (let i = 0; i < 400 && told < 4 && (await battle())?.phase === 'turn'; i += 1) {
+  if (await has('obey:')) {
+    assert.match(await page.textContent('.bt-panel .bt-ask'), /[A-H][1-8]/, 'it names the squares');
+    if (!told) await shot('6-robot-move');
+    const n = (await battle()).moves;
+    await press('obey:');
+    assert.equal((await battle()).moves, n + 1);
+    told += 1;
+  } else if (await has('stop:')) await press('stop:');
+  else if (await page.locator('.sb-map .hx-go').count()) await page.locator('.sb-map .hx-tap:has(.hx-go)').first().click();
+  else if (await page.locator('.bt-fig.to-up').count()) await page.locator('.bt-fig.to-up').nth(i % (await page.locator('.bt-fig.to-up').count())).click();
+  else await page.waitForTimeout(100);
+}
+assert.ok(told >= 2, 'the robot keeps playing');
+await page.waitForFunction(() => !/thinking/.test(document.querySelector('.bt-panel')?.textContent || ''));
+if ((await battle())?.phase === 'turn') {
+  const n = (await battle()).moves;
+  await press('undo:');
+  assert.equal((await battle()).moves, n - 1, 'Undo takes the last move back');
+  await press('menu:'); await press('quit:'); await press('quit2:');
+  await page.waitForSelector('.bt-setup');
+}
+await press('leave:');
 
 // ---- the setup on an upright phone: everything can be reached ----
 await page.setViewportSize({ width: 390, height: 844 });

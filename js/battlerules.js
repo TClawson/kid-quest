@@ -8,17 +8,18 @@
 // - Portal Skirmish lies on a map of hexes (hexmap.js) that the screen knows, so it also knows who
 //   stands where: range, cover and who holds a portal are worked out here, never asked.
 //   A figure that is not on the map yet (or was beamed home) has at: null.
-// - In Starboard the kids tell the screen what was taken.
+// - In Starboard two kids only tell the screen what was taken. Against the robot the screen knows the
+//   whole board (starboard.js): each figure's square is in sq.
 //
 // A squad joins by having its six figures in tablegames.js SQUAD_JOBS (with its trait in TRAIT_FX
 // and SQUAD_TRAITS, its hero and Specialist moves in SK_SQUAD): nothing here names a squad.
 
-import { SQUAD_JOBS, GUNS, TRAIT_FX, SK_SQUAD, HERO_BOXES, HERO_GUNS, HEAVY_MOVED, LINE_MOVED, SKIES, perksOf } from './tablegames.js';
+import { SQUAD_JOBS, GUNS, TRAIT_FX, SK_SQUAD, HERO_BOXES, HERO_GUNS, HEAVY_MOVED, LINE_MOVED, SKIES, SB_ACROSS, perksOf } from './tablegames.js';
 import { recipeById } from './craftrecipes.js';
 import { layout, dealMap, distance, blocked, walk, homeRim, MIDDLE } from './hexmap.js';
 
 export const ROUNDS = 5;
-export const QUIET_TURNS = 30; // Starboard: this many turns with nothing taken ends it
+export const QUIET_TURNS = 30; // Starboard: this many turns in a row with nothing taken and nobody across end it
 /** Missions by id, in die order (tablegames.js MISSIONS has their words). */
 export const MISSION_IDS = ['sparks', 'portal', 'rescue', 'beacons', 'breakout', 'runaway'];
 /** The points that win each mission before the last round. */
@@ -485,7 +486,7 @@ export function startStarboard(b, first = 0) { b.phase = 'turn'; b.side = first;
 /** The piece that moves or fires this turn. */
 export function sbPick(b, id) {
   const f = figOf(b, id);
-  if (b.phase !== 'turn' || !f || f.out || f.side !== b.side || b.turn?.took) return false;
+  if (b.phase !== 'turn' || !f || f.out || f.away || f.side !== b.side || b.turn?.took) return false;
   b.turn = { f: id, took: 0 };
   return true;
 }
@@ -493,32 +494,43 @@ export function sbPick(b, id) {
 export function sbTake(b, id) {
   const x = figOf(b, id);
   const f = b.turn && figOf(b, b.turn.f);
-  if (b.phase !== 'turn' || !f || !x || x.out || x.side === b.side) return false;
+  if (b.phase !== 'turn' || !f || !x || x.out || x.away || x.side === b.side) return false;
   x.out = true;
   f.landed += 1;
   b.turn.took += 1;
-  if (x.job === 'hero' || !standing(b, x.side).length) finish(b, f.side);
+  if (x.job === 'hero') finish(b, f.side);
   return true;
 }
-/** The piece up now stands on the far row: a trooper ranks up, a hero is picked up and wins. */
-export function sbFarRow(b) {
+/** The piece up now got to the far row: the rescue ship picks it up. A hero wins there, and so do SB_ACROSS troopers. */
+export function sbAcross(b) {
   const f = b.turn && figOf(b, b.turn.f);
-  if (b.phase !== 'turn' || !f || f.rank) return false;
-  if (f.job === 'hero') finish(b, f.side); else f.rank = true;
+  if (b.phase !== 'turn' || !f || f.away) return false;
+  b.turn.took += 1; // something happened: the quiet turns start again
+  if (f.job === 'hero') { finish(b, f.side); return true; }
+  f.away = true;
+  if (acrossOf(b, f.side) >= SB_ACROSS) finish(b, f.side);
   return true;
 }
-/** The turn is over (it counts toward the quiet turns when nothing was taken). */
+/** How many of a side's troopers got across. */
+export const acrossOf = (b, side) => b.figs.filter((f) => f.side === side && f.away).length;
+/** The turn is over (it counts toward the quiet turns when nothing was taken and nobody got across). */
 export function sbDone(b) {
   if (b.phase !== 'turn') return false;
   b.quiet = b.turn?.took ? 0 : b.quiet + 1;
   b.moves += 1;
   b.turn = null;
-  if (b.quiet >= QUIET_TURNS) {
-    const n = [standing(b, 0).length, standing(b, 1).length];
-    finish(b, n[0] === n[1] ? 'tie' : n[0] > n[1] ? 0 : 1);
-  } else b.side = other(b.side);
+  b.side = other(b.side);
+  if (b.quiet < QUIET_TURNS) return true;
+  const d = beamed(b, 1) - beamed(b, 0);
+  if (d) finish(b, d > 0 ? 0 : 1);
+  else if (b.craters) { // the screen knows the board
+    const [x, y] = [0, 1].map((s) => { const q = b.figs.find((f) => f.side === s && f.job === 'hero').sq >> 3; return s ? 7 - q : q; });
+    finish(b, x === y ? 'tie' : x > y ? 0 : 1);
+  } else b.phase = 'ahead'; // it has to ask whose hero is farther ahead
   return true;
 }
+/** The kids' answer: the side whose hero is farther ahead wins, or 'tie'. */
+export function sbAhead(b, who) { if (b.phase !== 'ahead') return false; finish(b, who); return true; }
 
 // ---------- the figures' records (synced on the kid: kid.craft.fgames[<recipe>] and so on) ----------
 
