@@ -190,7 +190,8 @@ label { color: var(--ink); }
 .setup .logo { font-size: 6rem; animation: bounce 1.6s infinite; }
 .setup p { max-width: 460px; }
 
-.toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 20px; border-radius: 999px; z-index: 40; font-weight: 700; max-width: calc(100% - 32px); text-align: center; animation: rise 0.25s; }
+/* centred by its margins, not by a transform: rise's transform would replace a translateX(-50%) */
+.toast { position: fixed; left: 0; right: 0; bottom: 90px; width: fit-content; margin-inline: auto; background: var(--ink); color: #fff; padding: 12px 20px; border-radius: 999px; z-index: 40; font-weight: 700; max-width: calc(100% - 32px); text-align: center; animation: rise 0.25s; }
 .float-xp { position: fixed; z-index: 30; transform: translate(-50%, 0); font-weight: 900; font-size: 1.5rem; color: #f08c00; text-shadow: 0 2px 0 #fff; pointer-events: none; animation: floatup 1.2s ease-out forwards; }
 .confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
 
