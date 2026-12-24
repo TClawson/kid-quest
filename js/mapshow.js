@@ -978,33 +978,48 @@ SHOWS['bg-west'] = {
 };
 
 // The Florida Keys: the sun goes down behind the giant buoy, as everybody in Key West comes out to
-// watch every evening. Hemingway's cats leap through a burning hoop, the last bit of sun goes in
+// watch every evening. Hemingway's cats leap through a burning hoop and sit down to watch, the last bit of sun goes in
 // with a green flash, the sky fills with key lime fireworks, and the dolphins leap across with the
 // buddy on the biggest one's back.
 const KEYS_DUSK = [[255, 214, 120], [255, 150, 90], [240, 90, 110], [150, 60, 150], [50, 40, 110]];
-const twice = (img, flip = false) => { // a sprite's canvas at two map pixels a pixel (kept)
-  const k = flip ? 'kqTwiceF' : 'kqTwice';
-  if (img[k]) return img[k];
+const twice = (img) => { // a sprite's canvas at two map pixels a pixel (kept)
+  if (img.kqTwice) return img.kqTwice;
   const c = document.createElement('canvas'); c.width = img.width * 2; c.height = img.height * 2;
-  const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-  if (flip) { x.translate(c.width, 0); x.scale(-1, 1); }
-  x.drawImage(img, 0, 0, c.width, c.height);
-  img[k] = c;
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, c.width, c.height);
+  img.kqTwice = c;
   return c;
 };
+const slices = new Map();
+/** A slice of key lime `r` map pixels round, juicy and a little see-through: rind, white pith, eight wedges. */
+function limeSlice(r) {
+  if (slices.has(r)) return slices.get(r);
+  const c = document.createElement('canvas'); c.width = r * 2 + 3; c.height = c.width; const x = c.getContext('2d');
+  for (let j = -r - 1; j <= r + 1; j += 1) for (let i = -r - 1; i <= r + 1; i += 1) {
+    const d = Math.hypot(i, j) / r; if (d > 1.02) continue;
+    const a = ((Math.atan2(j, i) / Math.PI) * 4 + 8.5) % 1; const side = Math.min(a, 1 - a) * d * r * 0.78; // how far from the line between two wedges
+    const lit = (i + j) / r < -0.35;
+    x.fillStyle = d > 0.9 ? '#3e8a2c' : d > 0.82 ? '#8ed24a' : d > 0.72 || side < 0.8 || d < 0.1 ? 'rgba(248, 255, 224, 0.95)'
+      : side < 1.7 || d > 0.66 ? 'rgba(214, 248, 120, 0.9)' : lit ? 'rgba(196, 240, 92, 0.86)' : 'rgba(158, 220, 66, 0.84)';
+    x.fillRect(i + r + 1, j + r + 1, 1, 1);
+  }
+  slices.set(r, c);
+  return c;
+}
+const BUOY_AT = { x: 70, y: 634 }; // the middle of the buoy's picture on the map (villagemaps.js)
 SHOWS['bg-keys'] = {
-  dur: 9,
+  dur: 9.4,
   lights: true, // a sun and fireworks: they shine at night too, not in the night's colors
   sfx: [[0, 'whoosh'], [1.1, 'whee'], [1.7, 'whee'], [2.3, 'whee'], [2.9, 'whee'], [3.9, 'sparkle'], [4.6, 'boing'], [5.0, 'whee'], [5.4, 'sparkle'], [5.9, 'whee'], [6.6, 'sparkle'], [7.6, 'sparkle']],
   init(S) {
-    S.cats = [0, 1, 2, 3].map((c) => KEYS.cat(c, 'walk1'));
+    S.cats = [0, 1, 2, 3].map((c) => Object.fromEntries(['walk0', 'walk1', 'sit'].map((p) => [p, KEYS.cat(c, p)])));
     S.dolphin = KEYS.dolphin();
     S.booms = [[4.5, 0.2, 0.2], [5.1, 0.78, 0.16], [5.7, 0.48, 0.12], [6.3, 0.14, 0.32], [6.8, 0.84, 0.36], [7.2, 0.5, 0.26]];
   },
   step(ctx, t, V, S, frame) {
     const spot = V.now();
-    const dusk = span(t, 0, 1.8) - span(t, 7.8, 8.9);
-    const night = span(t, 3.9, 5) - span(t, 7.4, 8.6);
+    const X = (x) => Math.round(spot.x + x - BUOY_AT.x); const Y = (y) => Math.round(spot.y + y - BUOY_AT.y); // a spot of the map, on screen
+    const dusk = span(t, 0, 1.8) - span(t, 8.1, 9.2);
+    const night = span(t, 3.9, 5) - span(t, 7.7, 8.9);
     for (let y = Math.floor(V.top); y < V.bottom; y += 2) {
       const c = mix(KEYS_DUSK, Math.max(0, Math.min(1, (spot.y - y) / (V.h * 0.95) + 0.3 + night * 0.4)));
       ctx.fillStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${(dusk * (0.3 + night * 0.26)).toFixed(3)})`;
@@ -1013,7 +1028,7 @@ SHOWS['bg-keys'] = {
     // the sun goes down behind the buoy
     const set = spot.y - 34;
     if (t < 4) {
-      const y = V.top + 14 + (set + 14 - V.top - 14) * span(t, 0, 3.8);
+      const from = Math.max(V.top + 14, set - 52); const y = from + (set + 16 - from) * span(t, 0.4, 3.8);
       ctx.save(); ctx.beginPath(); ctx.rect(0, V.top, V.aw, Math.max(0, set - V.top)); ctx.clip();
       ctx.globalCompositeOperation = 'lighter';
       for (let k = 0; k < 14; k += 1) {
@@ -1027,20 +1042,23 @@ SHOWS['bg-keys'] = {
       for (let k = 3; k < 17; k += 4) ctx.fillRect(Math.round(spot.x - 17), Math.round(y + k), 34, 1 + (k > 10 ? 1 : 0));
       ctx.restore();
     }
-    // the cats and the burning hoop
-    if (t > 0.5 && t < 4.2) {
-      const up = Math.min(span(t, 0.5, 0.9), 1 - span(t, 3.8, 4.2));
-      const hx = Math.round(V.aw * 0.5); const floor = Math.round(V.bottom - 22); const hy = floor - 30 * up; const R = 19 * up;
-      ctx.fillStyle = '#6e5050'; ctx.fillRect(hx - 1, Math.round(hy + R), 3, Math.max(0, floor - Math.round(hy + R))); ctx.fillRect(hx - 6, floor, 13, 2);
-      const ring = (from, to) => { for (let a = from; a < to; a += 0.12) { ctx.fillStyle = Math.round(a * 8 + frame) % 3 ? '#ffb03a' : '#fff0a0'; ctx.fillRect(Math.round(hx + Math.cos(a) * R * 0.45), Math.round(hy + Math.sin(a) * R), 2, 2); if (a > Math.PI && Math.random() < 0.25) S.parts.add({ x: hx + Math.cos(a) * R * 0.45, y: hy + Math.sin(a) * R, vy: -0.8, max: 9, c: pick(['#ff7a3a', '#ffd05a']) }); } };
-      ring(Math.PI / 2, Math.PI * 1.5); // the far side of the hoop, then the cats, then the near side
-      S.cats.forEach((im, i) => {
-        const u = (t - 1 - i * 0.6) / 1.1;
-        if (u <= 0 || u >= 1) return;
-        const c = twice(im); const x = hx - V.aw * 0.36 + u * V.aw * 0.72;
-        blit(ctx, c, x - c.width / 2, floor - c.height - Math.sin(u * Math.PI) * 24);
+    // Hemingway's cats come out from behind the buoy, leap through the burning hoop the buddy holds
+    // up, and sit down in a row to watch; before the lights go they are off again the same way
+    if (t > 0.4 && t < 9.1) {
+      const up = Math.min(span(t, 0.4, 0.8), 1 - span(t, 3.4, 3.8)); const H = [122, 640]; const R = 15 * up;
+      const ring = (from, to) => { for (let a = from; a < to; a += 0.12) { ctx.fillStyle = Math.round(a * 8 + frame) % 3 ? '#ffb03a' : '#fff0a0'; ctx.fillRect(Math.round(X(H[0]) + Math.cos(a) * R * 0.45), Math.round(Y(H[1]) + Math.sin(a) * R), 2, 2); if (a > Math.PI && Math.random() < 0.2) S.parts.add({ x: X(H[0]) + Math.cos(a) * R * 0.45, y: Y(H[1]) + Math.sin(a) * R, vy: -0.8, max: 9, c: pick(['#ff7a3a', '#ffd05a']) }); } };
+      if (up > 0) { ctx.fillStyle = '#6e5050'; ctx.fillRect(X(H[0]), Math.round(Y(H[1]) + R), 2, 8); ring(Math.PI / 2, Math.PI * 1.5); }
+      S.cats.forEach((set4, i) => {
+        const seat = 197 - i * 15; const go = (t - 1 - i * 0.6) / 1.2; const home = (t - 7 - (3 - i) * 0.25) / 1.1;
+        if (go <= 0 || home >= 1) return;
+        const u = home > 0 ? 1 - home : Math.min(1, go); // 0 behind the buoy, 0.6 down on the grass, 1 on its spot
+        const x = u < 0.6 ? 86 + (u / 0.6) * 66 : 152 + ((u - 0.6) / 0.4) * (seat - 152);
+        const y = u < 0.6 ? 668 + (u / 0.6) * 24 - Math.sin((u / 0.6) * Math.PI) * 38 : 692;
+        const im = set4[u >= 1 ? 'sit' : u < 0.6 ? 'walk1' : `walk${Math.floor(t * 10) % 2}`];
+        ctx.save(); ctx.beginPath(); ctx.rect(X(99), V.top, V.aw, V.h); ctx.clip();
+        ctx.translate(X(x), Y(y)); if (home > 0) ctx.scale(-1, 1); ctx.drawImage(im, -Math.round(im.width / 2), -im.height); ctx.restore();
       });
-      ring(-Math.PI / 2, Math.PI / 2);
+      if (up > 0) ring(-Math.PI / 2, Math.PI / 2);
     }
     // the green flash!
     const flash = t > 3.7 && t < 5 ? 1 - Math.abs(t - 4) / (t < 4 ? 0.3 : 1) : 0;
@@ -1049,27 +1067,30 @@ SHOWS['bg-keys'] = {
       const r = (t - 3.7) * 260;
       for (let a = 0; a < Math.PI * 2; a += 4 / Math.max(8, r)) { ctx.fillStyle = `rgba(230, 255, 200, ${flash.toFixed(3)})`; ctx.fillRect(Math.round(spot.x + Math.cos(a) * r), Math.round(set + Math.sin(a) * r), 2, 2); }
     }
-    // key lime fireworks: each opens into a slice
+    // key lime fireworks: each bursts open into a slice, and drips
     S.booms.forEach(([t0, fx, fy]) => {
-      const u = (t - t0) / 1.3;
+      const u = (t - t0) / 1.5; const x = Math.round(fx * V.aw); const y = V.top + fy * V.h;
+      if (u > -0.3 && u <= 0) { ctx.fillStyle = '#f4ffd0'; ctx.fillRect(x, Math.round(y - u * V.h), 2, 5); ctx.fillStyle = 'rgba(190, 240, 90, 0.6)'; ctx.fillRect(x, Math.round(y - u * V.h) + 5, 2, 7); }
       if (u <= 0 || u >= 1) return;
-      const x = fx * V.aw; const y = V.top + fy * V.h + u * u * 8; const r = ease(u * 2.2) * 24; const a = 1 - u ** 3;
-      for (let k = 0; k < 52; k += 1) { const q = (k / 52) * Math.PI * 2; ctx.fillStyle = `rgba(110, 210, 60, ${a.toFixed(3)})`; ctx.fillRect(Math.round(x + Math.cos(q) * r), Math.round(y + Math.sin(q) * r), 2, 2); if (k % 2) { ctx.fillStyle = `rgba(244, 255, 200, ${a.toFixed(3)})`; ctx.fillRect(Math.round(x + Math.cos(q) * r * 0.86), Math.round(y + Math.sin(q) * r * 0.86), 1, 1); } }
-      for (let s = 0; s < 8; s += 1) for (let k = 2; k < 8; k += 1) { const q = (s / 8) * Math.PI * 2; ctx.fillStyle = `rgba(${k % 2 ? '200, 245, 100' : '244, 255, 210'}, ${a.toFixed(3)})`; ctx.fillRect(Math.round(x + (Math.cos(q) * r * k) / 10), Math.round(y + (Math.sin(q) * r * k) / 10), 2, 2); }
+      const im = limeSlice(Math.max(2, Math.round(ease(u * 3) * 22))); const at = y + u * u * 10;
+      ctx.globalAlpha = 1 - u ** 4; ctx.drawImage(im, Math.round(x - im.width / 2), Math.round(at - im.height / 2)); ctx.globalAlpha = 1;
+      if (u < 0.1) for (let k = 0; k < 14; k += 1) { const q = Math.random() * Math.PI * 2; const v = rand(1.5, 3.4); S.parts.add({ x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, g: 0.05, max: 18, size: k % 3 ? 1 : 2, c: pick(['#f4ffd0', '#b8ec50', '#ffe89a']) }); }
+      if (u > 0.4 && Math.random() < 0.6) S.parts.add({ x: x + rand(-18, 18), y: at + rand(6, 20), vy: 0.6, g: 0.06, max: 20, c: pick(['#d8f88a', '#9ee04a', '#ffffff']) });
     });
-    // three dolphins leap across, the buddy on the last and biggest
-    [[4.6, 0.72, false], [5.2, 0.86, false], [5.9, 0.8, true]].forEach(([t0, fy, ride], i) => {
-      const u = (t - t0) / 1.7;
+    // three dolphins leap up out of the channel, the buddy on the last one: from water to water, in
+    // front of the beach (on a narrow screen all of them west of the dock)
+    const wide = X(430) < V.aw + 6; const base = Math.min(Y(775), V.bottom - 6);
+    [[4.6, 44, 152, 70], [5.2, wide ? 226 : 52, wide ? 336 : 158, 84], [5.9, wide ? 262 : 46, wide ? 388 : 156, 100]].forEach(([t0, x0, x1, high], i) => {
+      const u = (t - t0) / 1.6;
       if (u < 0 || u > 1) return;
-      const img = twice(S.dolphin); const base = V.top + V.h * fy;
-      const run = V.aw * 0.62; const x = V.aw * (0.12 + i * 0.05) + u * run; const y = base - Math.sin(u * Math.PI) * V.h * 0.36;
+      const img = twice(S.dolphin); const x = X(x0 + (x1 - x0) * u); const y = base + 14 - Math.sin(u * Math.PI) * (high + 14);
       ctx.save();
       ctx.beginPath(); ctx.rect(0, V.top, V.aw, base - V.top); ctx.clip();
-      ctx.translate(Math.round(x), Math.round(y)); ctx.rotate((u - 0.5) * 1.6);
+      ctx.translate(x, Math.round(y)); ctx.rotate((u - 0.5) * 2.2);
       ctx.drawImage(img, -img.width / 2, -img.height / 2);
-      if (ride) buddyAt(ctx, S, -14, -img.height / 2 - 12, 20);
+      if (i === 2) buddyAt(ctx, S, -14, -img.height / 2 - 12, 20);
       ctx.restore();
-      if ((u < 0.12 || u > 0.88) && frame % 2 === 0) for (let k = 0; k < 6; k += 1) S.parts.add({ x: x + rand(-12, 12), y: base, vx: rand(-1.4, 1.4), vy: rand(-3, -1), g: 0.18, max: 20, size: k % 2 ? 1 : 2, c: k % 2 ? '#aceeda' : '#ffffff' });
+      if ((u < 0.14 || u > 0.86) && frame % 2 === 0) for (let k = 0; k < 6; k += 1) S.parts.add({ x: x + rand(-12, 12), y: base, vx: rand(-1.4, 1.4), vy: rand(-3, -1), g: 0.18, max: 20, size: k % 2 ? 1 : 2, c: k % 2 ? '#aceeda' : '#ffffff' });
       else if (frame % 2 === 0) S.parts.add({ x: x - 26, y: y + 8, vy: 0.5, g: 0.08, max: 14, c: '#dcfaea' });
     });
   },

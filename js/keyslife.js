@@ -31,7 +31,7 @@ export const DOCKS = {
   town: { key: 'main', x: 292, y: 322, step: { x: 292, y: 296 }, off: { x: 292, y: 272 } },
   south: { key: 'main', x: 188, y: 760, step: { x: 188, y: 734 }, off: { x: 188, y: 706 } },
   croc: { key: 'croc', x: 184, y: 366, step: { x: 152, y: 357 }, off: { x: 128, y: 357 } },
-  flamingo: { key: 'flamingo', x: 262, y: 372, step: { x: 292, y: 363 }, off: { x: 318, y: 363 } },
+  flamingo: { key: 'flamingo', x: 262, y: 372, step: { x: 292, y: 363 }, off: { x: 312, y: 363 } },
   deer: { key: 'deer', x: 234, y: 818, step: { x: 204, y: 809 }, off: { x: 178, y: 809 } },
 };
 const REEF = { x: 296, y: 838 }; // where the boat drops its anchor
@@ -119,7 +119,7 @@ export function keysLife(m) {
     push: 0, // the manatee behind the empty boat
     trail: [], sailed: 0, nextFin: rand(3, 6), fin: null, spout: null,
     croc: { x: LOG.x, y: LOG.y, pose: 'log', flip: false, wet: false, rest: 0 },
-    flam: [[334, 361], [348, 365], [362, 369], [376, 373], [390, 377]].map(([x, y], i) => ({ x, y, pose: 'sleep', flip: i % 2 === 1, fall: 0 })),
+    flam: [[337, 369], [353, 378], [369, 383], [384, 381], [398, 373]].map(([x, y], i) => ({ x, y, pose: 'sleep', flip: i % 2 === 1, fall: 0 })),
     deer: [[82, 800], [112, 806], [98, 822]].map(([x, y], i) => ({ x, y, tx: x, ty: y, buck: i === 1, pose: 'stand', flip: i === 1, wait: 1 + i, hop: 0 })),
     swimmer: null, snorkel: null, nurse: null, turtle: { a: 0 },
     school: Array.from({ length: 11 }, (_, i) => ({ k: i % 4, a: rand(0, 6), r: rand(6, 16), s: rand(0.7, 1.2) })), heart: 0,
@@ -204,11 +204,11 @@ export function keysLife(m) {
   const aboard = () => s.ride?.stage === 'aboard';
   const seat = () => {
     if (!aboard() || s.snorkel) return;
-    act()?.put?.(B.x - (B.view === 'side' ? (B.flip ? -2 : 2) : 0), B.y - (B.view === 'side' ? 1 : 4) - B.lift, B.flip ? -1 : 1);
-    look('v-riding', true);
+    act()?.put?.(B.x - (B.view === 'side' ? (B.flip ? -2 : 2) : 0), B.y - (B.view === 'side' ? 7 : 10) - B.lift, B.flip ? -1 : 1);
+    look('v-riding', true); look('v-boating', true);
     look('v-gone', Math.abs(B.x - (BRIDGE.x0 + BRIDGE.x1) / 2) < 24 && B.y > BRIDGE.y0 && B.y < BRIDGE.y1);
   };
-  const plain = () => { look('v-riding', false); look('v-gone', false); look('scared', false); };
+  const plain = () => { look('v-riding', false); look('v-boating', false); look('v-gone', false); look('scared', false); };
   /** Where a trip's boat goes: a key's dock, the reef, or nowhere yet (dest.free). */
   const goalOf = (dest) => (dest.reef ? REEF : dest.free ? dest.at || null : bestDock(dest.key, dest.to, null));
   const landing = (dest) => (dest.key === 'main' ? (() => { const names = ['town', 'south']; const c = (n) => far(findPath(sea, B, DOCKS[n]), B) + Math.hypot(dest.to.x - DOCKS[n].step.x, dest.to.y - DOCKS[n].step.y) * 1.3 + ((dest.to.y < 360) !== (DOCKS[n].y < 360) ? 80 : 0); return names.sort((a, b) => c(a) - c(b))[0]; })() : goalOf(dest));
@@ -370,13 +370,13 @@ export function keysLife(m) {
   const C = s.croc;
   function* crocGag() {
     act()?.stop?.();
-    mine('What a nice log.', 2);
-    yield 1;
-    let sat = true; const sit = () => { if (sat) { act()?.put?.(LOG.x - 2, LOG.y - 2, 1); look('v-riding', true); } return true; };
+    mine('What a nice log.', 1.6);
+    yield 0.6;
+    let sat = true; const sit = () => { if (sat) { act()?.put?.(LOG.x - 2, LOG.y - 4, 1); look('v-riding', true); look('v-boating', true); } return true; };
     sit();
-    yield 1.6; C.pose = 'peek'; yield 0.9; C.pose = 'log'; yield 0.9; C.pose = 'peek'; say('tok', C.y); yield 1;
-    mine('...', 1); yield 0.9;
-    C.pose = 'up'; C.y -= 3; sat = false; look('v-riding', false); look('scared', true);
+    yield 0.9; C.pose = 'peek'; yield 0.5; C.pose = 'log'; yield 0.4; C.pose = 'peek'; say('tok', C.y); yield 0.4;
+    mine('...', 0.7); yield 0.6;
+    C.pose = 'up'; C.y -= 3; sat = false; look('v-riding', false); look('v-boating', false); look('scared', true);
     act()?.put?.(LOG.x + 8, LOG.y - 12, -1);
     mine('AAAAH!', 1.4); talk('AAAAH!', C.x + 26, C.y + 20, 1.4, 'croc'); say('eep', C.y);
     yield 0.9; C.y += 3;
@@ -399,10 +399,11 @@ export function keysLife(m) {
   // ---------- the flamingos ----------
   function* dominoes() {
     const F = s.flam;
+    if (Math.abs(buddyAt().x - F[0].x) < 34) act()?.stop?.(); // the buddy watches from the first one's side
     F[0].pose = 'look'; F[0].flip = true; say('squawk', F[0].y); talk('HONK?!', F[0].x, F[0].y - 40, 1.2, 'flam');
     yield 0.7;
-    for (const f of F) { f.flip = false; yield over(0.2, (u) => { f.fall = u; }); f.fall = 0; f.pose = 'flat'; f.flip = true; say('thud', f.y); for (let i = 0; i < 4; i += 1) puff(f.x + rand(4, 26), f.y - rand(2, 8), { c: '255,166,184', vy: rand(-18, -6), vx: rand(-8, 12), g: 14, r: 0.8, gr: 0, life: 1.2 }); }
-    yield 1.1;
+    for (const f of F) { f.flip = false; yield over(0.2, (u) => { f.fall = u; }); f.fall = 0; f.pose = 'flat'; f.flip = true; say('thud', f.y); yield 0.08; for (let i = 0; i < 4; i += 1) puff(f.x + rand(4, 26), f.y - rand(2, 8), { c: '255,166,184', vy: rand(-18, -6), vx: rand(-8, 12), g: 14, r: 0.8, gr: 0, life: 1.2 }); }
+    yield 1.7;
     const b = buddyAt();
     for (const f of F) { f.pose = 'look'; f.flip = f.x > b.x; say('squeak', f.y); yield 0.22; }
     talk('Hmph!', F[2].x, F[2].y - 40, 1.6, 'flam');
@@ -430,13 +431,20 @@ export function keysLife(m) {
   const deerLand = (x, y) => depth(x, y) < -5 && x > 66;
   const stepDeer = (dt) => {
     const b = buddyAt(); const guest = keyOf(b.x, b.y) === 'deer' && !aboard();
+    // never all in one heap: a deer too near another steps aside
+    for (const d of s.deer) for (const e of s.deer) {
+      const dx = d.x - e.x; const dy = (d.y - e.y) * 1.6; const l = Math.hypot(dx, dy);
+      if (d === e || l > 20 || (d === s.deer[2] && running('swimmer'))) continue;
+      const nx = d.x + (l ? dx / l : 1) * 16 * dt; const ny = d.y + (l ? dy / l : 0) * 10 * dt;
+      if (deerLand(nx, ny)) { d.x = nx; d.y = ny; }
+    }
     s.deer.forEach((d, i) => {
       if (i === 2 && running('swimmer')) return;
       d.wait -= dt; d.hop = Math.max(0, d.hop - dt);
       if (guest) { // after the buddy they go, one behind the other
         const lead = i ? s.deer[i - 1] : b;
         const l = Math.hypot(lead.x - d.x, lead.y - d.y);
-        if (l > (i ? 20 : 24)) { d.tx = lead.x; d.ty = lead.y + (i ? 0 : 3); } else { d.tx = d.x; d.ty = d.y; d.flip = b.x < d.x; }
+        if (l > (i ? 22 : 24)) { d.tx = lead.x; d.ty = lead.y + (i ? 0 : 3); } else { d.tx = d.x; d.ty = d.y; d.flip = b.x < d.x; }
       } else if (d.wait < 0) {
         d.wait = rand(3, 8);
         for (let n = 0; n < 8; n += 1) { const x = rand(74, 160); const y = rand(790, 834); if (deerLand(x, y)) { d.tx = x; d.ty = y; break; } }
@@ -584,7 +592,7 @@ export function keysLife(m) {
     const b = buddyAt();
     if (!s.ride && act()) {
       if (C.pose === 'log' && !C.rest && !running('croc') && Math.abs(b.x - LOG.x) < 34 && Math.abs(b.y - LOG.y + 6) < 22) run('croc', crocGag);
-      if (!running('flam') && Math.abs(b.x - s.flam[0].x) < 20 && Math.abs(b.y - s.flam[0].y) < 20) run('flam', dominoes);
+      if (!running('flam') && Math.abs(b.x - s.flam[0].x) < 28 && Math.abs(b.y - s.flam[0].y) < 20) run('flam', dominoes);
     }
     // the odd stretch and a snack
     if (!running('flam') && Math.random() < dt * 0.12) { const f = pick(s.flam); f.pose = f.pose === 'sleep' ? 'eat' : 'sleep'; }
@@ -694,7 +702,7 @@ export function keysLife(m) {
         ctx.save(); ctx.translate(Math.round(f.x), Math.round(f.y)); ctx.rotate(f.fall * f.fall * 1.45); ctx.drawImage(A.flam.look, -11, -31); ctx.restore();
       });
       for (const d of s.deer) add(d.y, () => {
-        if (d.swim) { ripple(ctx, d.x, d.y, 9); img(ctx, A.deerSwim, d.x - 6, d.y - 8, d.flip); return; }
+        if (d.swim) { ripple(ctx, d.x, d.y, 9); img(ctx, A.deerSwim, d.x - 5, d.y - 7, d.flip); return; }
         const k = Math.floor(now / (d.pose === 'trot' ? 110 : 240)) % 2; const set = A.deer[d.buck ? 1 : 0];
         const pose = d.pose === 'trot' ? (k ? 'hop' : 'stand') : d.pose === 'walk' ? `walk${k}` : d.pose === 'graze' && Math.floor(now / 2600 + d.x) % 3 ? 'graze' : 'stand';
         foot(ctx, set[pose], d.x, d.y + 1 - (d.pose === 'trot' && k ? 3 : 0) - (d.hop ? Math.abs(Math.sin(d.hop * 9)) * 6 : 0), d.flip);

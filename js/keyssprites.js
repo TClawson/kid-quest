@@ -11,6 +11,7 @@ import { KY } from './keysart.js';
 
 const INK = KY.ink;
 const CROC = ['#26382e', '#3c5440', '#587050', '#7a8e60', '#a4b07a', '#ccd09c'];
+const BARK = ['#4a3036', '#6a4440', '#8c5e4c', '#ae7e5c', '#cea070', '#e8c690']; // as the driftwood on the beach (keysart.js)
 const BELLY = ['#8a8460', '#b8b084', '#dcd4a8', '#f4ecc8'];
 const PINK = ['#a83a64', '#d85a84', '#f47e9e', '#ffa6b8', '#ffccd2', '#ffe6e6'];
 const FAWN = ['#5e3a34', '#8a5a44', '#b07a54', '#cc9a6c', '#e4bc8e', '#f6dcb4'];
@@ -82,55 +83,67 @@ export const boatSide = (f = 0) => sheet(46, 26, (b) => {
   b.rect(39, 0, 1, 9, WHITE[3], 'hull');
   for (let x = 0; x < 6; x += 1) for (let y = 0; y < 4; y += 1) b.set(38 - x, y + ((x + f) % 4 < 2 ? 0 : 1), y < 2 ? '#ff7a6a' : '#fff6d8', 'hull');
 }, { hull: ['#4a6a4a', '#2c4038'], dark: INK });
-/** The boat coming (n false) or going away (n true): 26 x 32, the water line at row 27. */
+/** The boat coming (n false) or going away (n true), a pointed bow and curved sides: 26 x 32, the water line at row 27. */
 export const boatEnd = (n = false) => sheet(26, 32, (b) => {
-  if (n) { // from behind: her flat back, the motor in the middle
-    for (let y = 4; y < 27; y += 1) { const hw = y < 12 ? 4 + (y - 4) * 0.8 : 10.4; for (let x = Math.ceil(12 - hw); x < 12 + hw; x += 1) { const e = Math.min(x - (12 - hw), 12 + hw - 1 - x); b.set(x, y, e < 1.5 ? WHITE[4] : y < 17 ? (y % 4 === 0 ? WOOD[2] : WOOD[3 + (e < 3 ? -1 : 0)]) : y === 17 ? WHITE[4] : y === 22 ? '#fff6d8' : HULL[clamp(Math.round(3.4 - (y - 18) * 0.35 - (x - 12) * 0.08), 0, 4)], 'hull'); } }
-    b.rect(4, 13, 17, 2, WOOD[5], 'hull'); b.rect(4, 15, 17, 1, WOOD[1], 'hull');
-    b.rect(9, 15, 7, 6, '#4a4a66', 'dark'); b.rect(9, 15, 7, 1, '#9a9ab8', 'dark'); b.rect(9, 16, 1, 5, '#6e6e8e', 'dark'); b.rect(10, 18, 5, 1, '#ff7a5a', 'dark'); b.rect(11, 21, 3, 7, '#34344c', 'dark');
-  } else { // her bow coming at you
-    for (let y = 4; y < 28; y += 1) { const hw = y < 6 ? 9.5 : y < 17 ? 10.6 : 10.6 - ((y - 17) / 11) ** 1.4 * 7; for (let x = Math.ceil(12 - hw); x < 12 + hw; x += 1) { const e = Math.min(x - (12 - hw), 12 + hw - 1 - x); b.set(x, y, y < 16 ? (e < 1.5 || y < 6 ? WHITE[4] : y % 4 === 0 ? WOOD[2] : WOOD[3 + (e < 3 ? -1 : 0)]) : y === 16 ? WHITE[4] : y === 17 ? WHITE[2] : x === 12 ? HULL[4] : HULL[clamp(Math.round(3.2 - (y - 18) * 0.25 - (x > 12 ? 1.2 : 0)), 0, 4)], 'hull'); } }
-    b.rect(3, 11, 18, 2, WOOD[5], 'hull'); b.rect(3, 13, 18, 1, WOOD[1], 'hull');
+  // her rail seen from a little above: half as wide as `hw` at row y, from the far end to the near one
+  const y0 = n ? 1 : 5; const y1 = n ? 18 : 22;
+  const hw = (y) => { const u = (y - y0) / (y1 - y0); const v = n ? 1 - u : u; return v < 0.45 ? 9.4 + v * 2.6 : 10.6 * Math.sqrt(Math.max(0, 1 - ((v - 0.45) / 0.56) ** 2.2)); };
+  if (!n) { b.rect(9, 0, 7, 5, '#4a4a66', 'dark'); b.rect(9, 0, 7, 1, '#9a9ab8', 'dark'); b.rect(10, 2, 5, 1, '#ff7a5a', 'dark'); }
+  // the hull under the rail: it hangs down from the rail's near edge
+  for (let x = 1; x < 24; x += 1) {
+    let e = -1; for (let y = y0; y <= y1; y += 1) if (Math.abs(x - 12) <= hw(y)) e = y;
+    if (e < 0) continue;
+    const foot = n ? 27 - Math.round((Math.abs(x - 12) / 11) ** 4 * 3) : Math.min(28, e + 7 - Math.round((Math.abs(x - 12) / 11) ** 2 * 2));
+    for (let y = e; y < foot; y += 1) { const d = y - e; b.set(x, y, d === 3 ? '#fff6d8' : !n && x === 12 ? HULL[4] : HULL[clamp(Math.round(3.5 - d * 0.32 - (x > 12 ? 1.1 : 0) + (bayer(x, y) - 0.5) * 0.6), 0, 4)], 'hull'); }
   }
+  // inside: boards, a bench, and the white rail all round
+  for (let y = y0; y <= y1; y += 1) for (let x = 1; x < 24; x += 1) {
+    const dx = Math.abs(x - 12); if (dx > hw(y)) continue;
+    const rim = dx > hw(y) - 1.6 || dx > hw(y - 1.4) || dx > hw(y + 1.4) || y < y0 + 1 || (n && y > y1 - 2);
+    b.set(x, y, rim ? (dx > hw(y) - 0.7 || x < 12 ? WHITE[4] : WHITE[2]) : x < 12 - hw(y) + 3.4 ? WOOD[1] : (x + 40) % 4 === 0 ? WOOD[2] : WOOD[4], 'hull');
+  }
+  b.rect(4, n ? 11 : 12, 17, 2, WOOD[5], 'hull'); b.rect(4, n ? 13 : 14, 17, 1, WOOD[1], 'hull');
+  if (n) { b.rect(9, 14, 7, 7, '#4a4a66', 'dark'); b.rect(9, 14, 7, 1, '#9a9ab8', 'dark'); b.rect(9, 15, 1, 6, '#6e6e8e', 'dark'); b.rect(10, 17, 5, 1, '#ff7a5a', 'dark'); b.rect(11, 21, 3, 7, '#34344c', 'dark'); }
 }, { hull: ['#4a6a4a', '#2c4038'], dark: INK });
 
 // ---------- the crocodile ----------
 
 /**
- * The crocodile, 60 x 20, its feet on row 18. pose: 'log' (flat out, eyes shut, twigs and a leaf on its
- * back), 'peek' (one eye open), 'up' (on its feet, eyes wide, mouth a little open), 'run0', 'run1'.
+ * The crocodile, 60 x 20, its feet on row 18. pose: 'log' (flat out, and just like a log: bark,
+ * a knot, a broken branch), 'peek' (the log has an eye!), 'up' (on its feet, eyes wide, mouth a little open), 'run0', 'run1'.
  */
 export const croc = (pose) => sheet(62, 22, (b) => {
-  const low = pose === 'log' || pose === 'peek';
+  const low = pose === 'log' || pose === 'peek'; const skin = low ? BARK : CROC;
   const y = low ? 14 : 10; const step = pose === 'run1' ? 1 : 0;
   // the far legs
-  if (!low) { limb(b, 21, y + 3, 2, 18 + step * 5, 18, 1.4, CROC, 'croc', 1); limb(b, 38, y + 3, 2, 41 - step * 5, 18, 1.4, CROC, 'croc', 1); }
+  if (!low) { limb(b, 21, y + 3, 2, 18 + step * 5, 18, 1.4, skin, 'croc', 1); limb(b, 38, y + 3, 2, 41 - step * 5, 18, 1.4, skin, 'croc', 1); }
   // tail, body, neck, head
-  chain(b, [[1, low ? 17 : 9 + step * 4, 0.7], [8, low ? 16.5 : 11 + step * 2, 1.7], [16, y + 1.6, 3], [22, y + 0.6, 4.2]], CROC, 'croc', 2.6);
-  limb(b, 22, y + 0.6, 4.4, 36, y + 0.6, 4.6, CROC, 'croc', 2.6);
-  chain(b, [[36, y + 0.6, 4.4], [43, y + 0.8, 3.4]], CROC, 'croc', 2.8);
+  chain(b, [[1, low ? 17 : 9 + step * 4, 0.7], [8, low ? 16.5 : 11 + step * 2, 1.7], [16, y + 1.6, 3], [22, y + 0.6, 4.2]], skin, 'croc', 2.6);
+  limb(b, 22, y + 0.6, 4.4, 36, y + 0.6, 4.6, skin, 'croc', 2.6);
+  chain(b, [[36, y + 0.6, 4.4], [43, y + 0.8, 3.4]], skin, 'croc', 2.8);
   const hy = low ? y + 1 : y - 0.5;
-  if (low) limb(b, 45, hy, 3.2, 57, hy + 1, 1.8, CROC, 'croc', 2.8);
+  if (low) limb(b, 45, hy, 3.2, 57, hy + 1, 1.8, skin, 'croc', 2.8);
   else { // the jaw hanging open
-    limb(b, 45, hy + 2.6, 2, 56, hy + 5, 1, CROC, 'croc', 2); limb(b, 45, hy - 0.4, 3, 57, hy - 1.6, 1.6, CROC, 'croc', 3);
+    limb(b, 45, hy + 2.6, 2, 56, hy + 5, 1, skin, 'croc', 2); limb(b, 45, hy - 0.4, 3, 57, hy - 1.6, 1.6, skin, 'croc', 3);
     for (let x = 48; x < 58; x += 1) { b.set(x, Math.round(hy + 1.8 + (x - 48) * 0.12), '#c0485a', 'croc'); if (x % 2) { b.set(x, Math.round(hy + 1.2 - (x - 48) * 0.06), '#fffbe8', 'croc'); b.set(x, Math.round(hy + 2.8 + (x - 48) * 0.18), '#fffbe8', 'croc'); } }
   }
   // the pale belly line and the bumps down its back
-  for (let x = 14; x < 44; x += 1) { const yy = Math.round(y + 4.2); if (b.get(x, yy)) b.set(x, yy, BELLY[x % 3 ? 1 : 2], 'croc'); }
-  for (let x = 5; x < 43; x += 3) { for (let yy = 0; yy < 20; yy += 1) if (b.get(x, yy)) { b.set(x, yy - 1, CROC[1], 'croc'); b.set(x + 1, yy, CROC[4], 'croc'); break; } }
+  if (!low) for (let x = 14; x < 44; x += 1) { const yy = Math.round(y + 4.2); if (b.get(x, yy)) b.set(x, yy, BELLY[x % 3 ? 1 : 2], 'croc'); }
+  if (!low) for (let x = 5; x < 43; x += 3) { for (let yy = 0; yy < 20; yy += 1) if (b.get(x, yy)) { b.set(x, yy - 1, skin[1], 'croc'); b.set(x + 1, yy, skin[4], 'croc'); break; } }
   // its eye, on a bump
   const ex = 45; const ey = Math.round(hy - 3.6);
-  b.rect(ex - 1, ey, 4, 2, CROC[3], 'croc'); b.rect(ex - 1, ey, 4, 1, CROC[4], 'croc');
-  if (pose === 'log') b.rect(ex, ey + 1, 2, 1, CROC[0], 'croc');
-  else if (pose === 'peek') { b.set(ex, ey + 1, '#ffe27a', 'croc'); b.set(ex + 1, ey + 1, INK, 'croc'); } else { b.rect(ex - 1, ey - 2, 4, 4, '#fffef0', 'croc'); b.rect(ex + 1, ey - 1, 1, 2, INK, 'croc'); }
-  b.set(56, Math.round(hy - (low ? 0 : 2.6)), CROC[0], 'croc');
+  if (pose !== 'log') { b.rect(ex - 1, ey, 4, 2, skin[3], 'croc'); b.rect(ex - 1, ey, 4, 1, skin[4], 'croc'); }
+  if (pose === 'log') { /* no eye to be seen */ } else if (pose === 'peek') { b.rect(ex - 1, ey, 4, 3, '#ffe27a', 'croc'); b.rect(ex + 1, ey, 1, 3, INK, 'croc'); b.rect(ex - 1, ey - 1, 4, 1, BARK[1], 'croc'); } else { b.rect(ex - 1, ey - 2, 4, 4, '#fffef0', 'croc'); b.rect(ex + 1, ey - 1, 1, 2, INK, 'croc'); }
+  if (!low) b.set(56, Math.round(hy - (low ? 0 : 2.6)), skin[0], 'croc');
   // the near legs
-  if (low) { limb(b, 22, y + 3, 1.8, 25, 18, 1.3, CROC, 'croc', 2.4); limb(b, 37, y + 3, 1.8, 40, 18, 1.3, CROC, 'croc', 2.4); } else { limb(b, 24, y + 3, 2.2, 27 - step * 6, 18, 1.5, CROC, 'croc', 2.6); limb(b, 36, y + 3, 2.2, 33 + step * 6, 18, 1.5, CROC, 'croc', 2.6); }
-  if (low) { // the disguise: a leaf, and a twig with one leaf on it
-    b.rect(28, y - 5, 1, 2, '#6a3c3a', 'croc'); b.set(29, y - 6, '#6a3c3a', 'croc'); b.rect(30, y - 8, 3, 2, KY.leaf[4], 'croc'); b.set(32, y - 8, KY.leaf[5], 'croc');
-    b.rect(18, y - 3, 3, 1, KY.leaf[3], 'croc');
+  if (!low) { limb(b, 24, y + 3, 2.2, 27 - step * 6, 18, 1.5, skin, 'croc', 2.6); limb(b, 36, y + 3, 2.2, 33 + step * 6, 18, 1.5, skin, 'croc', 2.6); }
+  if (low) { // the disguise: long cracks in the bark, a knot, a broken branch and a twig with one leaf
+    for (const [x, yy, w] of [[8, 1, 7], [19, -1, 9], [24, 2, 12], [33, 0, 7], [43, 1, 9], [14, 3, 6], [38, 3, 5]]) b.rect(x, y + yy, w, 1, BARK[1], 'croc');
+    b.rect(29, y - 2, 5, 3, BARK[1], 'croc'); b.rect(30, y - 1, 3, 1, BARK[4], 'croc'); b.set(31, y - 1, BARK[0], 'croc');
+    limb(b, 20, y - 2, 1.8, 17, y - 7, 1.4, BARK, 'croc', 3); b.rect(16, y - 8, 3, 1, BARK[5], 'croc');
+    b.rect(38, y - 6, 1, 3, BARK[1], 'croc'); b.rect(39, y - 8, 3, 2, KY.leaf[4], 'croc'); b.set(41, y - 8, KY.leaf[5], 'croc');
   }
-}, { croc: ['#33483a', '#1c2a26'] });
+}, { croc: pose === 'log' || pose === 'peek' ? ['#4a3036', '#2e1e2a'] : ['#33483a', '#1c2a26'] });
 /** Swimming: only its eyes, its nose and the bumps show. 40 x 7. */
 export const crocSwim = () => rows([
   '............................YK........',
@@ -177,35 +190,31 @@ export const flamingo = (pose) => {
 
 // ---------- the tiny deer ----------
 
-/** A Key deer, no bigger than a big dog: 22 x 24, hooves on row 22. pose: 'stand', 'graze', 'walk0', 'walk1', 'hop'; buck: little antlers. */
-export const deer = (pose, buck = false) => sheet(24, 25, (b) => {
-  const s = pose === 'walk1' ? 1 : pose === 'walk0' ? -1 : 0; const hop = pose === 'hop';
-  const leg = (x, dx, P, k) => { limb(b, x, 15, 1.4, x + dx, hop ? 19 : 21.4, 0.8, P, 'deer', k); b.set(Math.round(x + dx - 0.5), hop ? 19 : 22, INK, 'deer'); };
-  leg(7, hop ? -4 : s * 1.6, FAWN, 1); leg(14.5, hop ? 4 : -s * 1.6, FAWN, 1);
-  limb(b, 6, 13, 3.1, 14.5, 12.5, 3.3, FAWN, 'deer', 3);
-  leg(5.6, hop ? -3 : -s * 1.8, FAWN, 3); leg(15.4, hop ? 5 : s * 1.8, FAWN, 3);
-  // a white tail, up
-  b.rect(2, 9, 2, 3, '#fffaf0', 'deer'); b.set(3, 12, FAWN[2], 'deer');
-  // white underneath, a few spots
-  for (let x = 6; x < 15; x += 1) b.set(x, 15, FAWN[5], 'deer');
-  for (const [x, y] of [[6, 11], [9, 10], [11, 12], [8, 13], [13, 11]]) b.set(x, y, FAWN[5], 'deer');
-  const hx = 18; const hy = pose === 'graze' ? 18 : 5.6;
-  if (pose === 'graze') chain(b, [[15, 11.5, 2.2], [17.4, 15, 1.7]], FAWN, 'deer', 3); else chain(b, [[15, 11.5, 2.3], [17, 7.5, 1.7]], FAWN, 'deer', 3);
-  // big ears, a round head, a black nose, big dark eyes
-  if (pose === 'graze') { b.rect(14, 15, 3, 2, FAWN[2], 'deer'); b.rect(15, 16, 2, 1, '#ffc0b8', 'deer'); } else { b.rect(12, 3, 4, 2, FAWN[2], 'deer'); b.rect(13, 4, 2, 1, '#ffc0b8', 'deer'); b.rect(17, 1, 2, 3, FAWN[3], 'deer'); }
-  limb(b, hx - 0.6, hy, 2.7, hx + 2, hy + 1.4, 1.7, FAWN, 'deer', 3.4);
-  b.rect(hx, Math.round(hy - 1), 1, 2, INK, 'deer'); b.set(hx, Math.round(hy - 1), '#ffffff', 'deer'); b.set(hx + 3, Math.round(hy + 1), INK, 'deer'); b.set(hx + 1, Math.round(hy + 2), '#fffaf0', 'deer');
-  if (buck && pose !== 'graze') { b.rect(16, -1, 1, 3, '#e8d4a8', 'deer'); b.set(15, -1, '#e8d4a8', 'deer'); b.rect(19, -1, 1, 2, '#e8d4a8', 'deer'); b.set(20, -1, '#e8d4a8', 'deer'); }
-}, { deer: ['#7a4c3e', '#4e2e30'] });
-/** Its head as it swims. 13 x 10. */
+/** A Key deer, tiny (they really are): its back is no higher than the buddy's chin. 17 x 18, hooves on the last row. pose: 'stand', 'graze', 'walk0', 'walk1', 'hop'; buck: little antlers. */
+export const deer = (pose, buck = false) => {
+  const head = pose === 'graze' ? [] : [
+    buck ? '.........h..h..' : '...............', buck ? '.........hh.h..' : '...............',
+    '........F..F...', '.......FpFFF...', '........FfefF..', '........FfkfFn.', '........FfffwF.', '........fffF...'];
+  const body = pose === 'graze'
+    ? ['.w.............', 'wwfffffffff....', 'wFfsffsffsff...', '.FffsffsffFff..', '.FFfffffffFFff.', '..FwwwwwwF.Fff.']
+    : ['.w.....fffF....', 'wwfffffffff....', 'wFfsffsffsF....', '.FffsffsffF....', '.FFfffffffF....', '..FwwwwwwF.....'];
+  const legs = {
+    stand: ['.fF.....fF.....', '.f.F....f.F....', '.f.F....f.F....', '.k.k....k.k....'],
+    graze: ['.fF.....fF.FefF', '.f.F....f.FFkfF', '.f.F....f.F.Ffn', '.k.k....k.k.wF.'],
+    walk0: ['.fF.....fF.....', 'f..F...f..F....', 'f...F..f...F...', 'k...k..k...k...'],
+    walk1: ['..fF.....fF....', '..Ff.....Ff....', '..F.f....F.f...', '..k.k....k.k...'],
+    hop: ['.fF.......fF...', 'fF.........fF..', 'k...........k..', '...............'],
+  }[pose];
+  return rows([...head, ...body, ...legs], { F: FAWN[2], f: FAWN[3], s: FAWN[5], w: '#fffaf0', p: '#ffc0b8', e: '#ffffff', k: INK, n: INK, h: '#e8d4a8' }, '#5e3a34');
+};
+/** Its head as it swims. 10 x 8. */
 export const deerSwim = () => rows([
-  '.F..F......',
-  'FpF.Fp.....',
-  '.FFFFF.....',
-  '..FfefF....',
-  '..FfkffFn..',
-  '..FfffwwF..',
-  '.FFFfFFF...',
+  '.F..F....',
+  'FpFFF....',
+  '.FfefF...',
+  '.FfkfFn..',
+  '.FfffwF..',
+  'FFffFF...',
 ], { F: FAWN[2], f: FAWN[3], p: '#ffc0b8', e: '#ffffff', k: INK, n: INK, w: '#fffaf0' }, '#5e3a34');
 
 // ---------- the water's own ----------

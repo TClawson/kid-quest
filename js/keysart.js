@@ -229,25 +229,40 @@ function squareF(px, cx, cy, r, seed) {
 
 // ---------- the long bridge and the docks ----------
 
-/** The long bridge, north to south: a pale concrete roadway on arches that stand in the sea. */
+/** The long bridge, north to south: an old, sun-bleached roadway that bends a little, on piers that stand in the sea. */
 function bridgeF(px, c) {
-  const { x: X, y: Y, w, h } = c;
-  // its shadow on the water, and the piers' feet showing at each side
-  for (let y = Y + 10; y < Y + h - 6; y += 1) px(X + w - 3, y, 'rgba(18,36,92,0.26)', 9, 1);
-  for (let y = Y + 20; y < Y + h - 8; y += 26) {
-    for (const sx of [X - 3, X + w - 5]) spr(px, sx, y, 8, 11, (b) => { b.fill(0, 0, 8, 11, (i, j) => (i < 2 ? CO[4] : i > 5 ? CO[1] : j > 8 ? CO[1] : CO[3]), 'concrete'); });
-    px(X - 5, y + 11, '#ffffff', 11, 1); px(X + w - 6, y + 11, '#ffffff', 11, 1); px(X - 4, y + 12, Q[6], 9, 1); px(X + w - 5, y + 12, Q[6], 9, 1);
+  const { x: X0, y: Y, w, h } = c;
+  const bend = (y) => -Math.round(3.4 * Math.sin(Math.max(0, Math.min(1, (y - Y) / h)) * Math.PI) ** 1.4);
+  // its shadow on the water: soft at the edge, broken by the light between the rail's posts
+  for (let y = Y + 12; y < Y + h - 6; y += 1) { const x = X0 + bend(y) + w; px(x - 3, y, 'rgba(18,36,92,0.34)', 8, 1); for (let i = 0; i < 6; i += 1) if (bayer(x + 5 + i, y) > i / 6) px(x + 5 + i, y, 'rgba(18,36,92,0.24)'); }
+  // the piers: a wide foot of old stone in the water at each side, its crossbeam under the road, sea grass at the tide line
+  for (let y = Y + 20; y < Y + h - 10; y += 26) {
+    const X = X0 + bend(y);
+    for (const [sx, side] of [[X - 6, 0], [X + w - 3, 1]]) {
+      spr(px, sx, y, 9, 15, (b) => { b.fill(0, 0, 9, 15, (i, j) => (j < 4 && (side ? i > 6 : i < 2) ? null : j < 4 ? CO[side ? 2 : 4] : j > 11 ? (h2(i, j, y) < 0.5 ? '#4e7a5e' : CO[0]) : i < 2 ? CO[side ? 3 : 5] : i > 6 ? CO[0] : h2(i, j, 9) < 0.16 ? CO[1] : CO[side ? 2 : 3]), 'concrete'); });
+      px(sx - 2, y + 15, '#ffffff', 13, 1); px(sx - 1, y + 16, Q[6], 11, 1); px(sx + 1, y + 18, Q[5], 7, 1);
+    }
   }
-  for (let y = Y; y < Y + h; y += 1) for (let x = X; x < X + w; x += 1) {
-    const i = x - X; const n = h2(x >> 1, y >> 1, 5); const joint = (y - Y) % 13 === 0;
-    let v;
-    if (i < 1 || i > w - 2) v = i < 1 ? CO[1] : CO[0];
-    else if (i < 4 || i > w - 5) v = (i === 1 || i === w - 4) ? CO[5] : (i === 3 || i === w - 2) ? CO[1] : CO[4]; // the rails
-    else { v = n < 0.12 ? '#b8b4ba' : n > 0.9 ? '#d4d0ce' : '#c6c2c4'; if (i === 4) v = '#a29eaa'; if (joint) v = '#aaa6b0'; if ((i === w / 2 - 1 || i === w / 2) && (y - Y) % 12 < 7) v = '#ffd75a'; }
-    px(x, y, v);
+  for (let y = Y; y < Y + h; y += 1) {
+    const X = X0 + bend(y);
+    for (let i = 0; i < w; i += 1) {
+      const x = X + i; const n = h2(i >> 1, y >> 1, 5); const joint = (y - Y) % 26 === 7;
+      let v;
+      if (i < 1 || i > w - 2) v = i < 1 ? CO[1] : CO[0];
+      else if (i < 4 || i > w - 5) v = (i === 1 || i === w - 4) ? CO[5] : (i === 3 || i === w - 2) ? CO[1] : CO[4]; // the rails
+      else {
+        const wear = vnoise(i, y, 11, 77); // patches the sun and the salt have paled, and darker tyre tracks
+        v = wear > 0.62 ? '#dcd4c8' : wear < 0.36 ? '#b6b0b6' : n < 0.1 ? '#bcb6b8' : n > 0.9 ? '#d8d2cc' : '#cac4c2';
+        if ((i === 9 || i === w - 10) && wear < 0.62) v = '#bab4b8';
+        if (i === 4) v = '#9e98a6'; if (joint) v = '#a49eaa';
+        if ((i === w / 2 - 1 || i === w / 2) && (y - Y) % 12 < 7 && n > 0.14) v = '#ffd75a';
+        if ((i < 8 || i > w - 9) && vnoise(i, y, 6, 31) > 0.76) v = S[3]; // sand blown up against the rail
+      }
+      px(x, y, v);
+    }
   }
   // rail posts, with a little cap
-  for (let y = Y + 2; y < Y + h - 2; y += 13) for (const x of [X, X + w - 5]) { px(x, y, CO[5], 5, 2); px(x, y + 2, CO[2], 5, 2); px(x, y + 4, CO[0], 5, 1); }
+  for (let y = Y + 2; y < Y + h - 2; y += 13) for (const x of [X0 + bend(y), X0 + bend(y) + w - 5]) { px(x, y, CO[5], 5, 2); px(x, y + 2, CO[2], 5, 2); px(x, y + 4, CO[0], 5, 1); }
 }
 
 /** A plank dock on pilings: out into the water from the shore. dir 'v' or 'h'. */
