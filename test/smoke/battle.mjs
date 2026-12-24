@@ -274,7 +274,9 @@ for (let i = 0; i < 400 && told < 4 && (await battle())?.phase === 'turn'; i += 
     if (!told) await shot('6-robot-move');
     const n = (await battle()).moves;
     await press('obey:');
-    assert.equal((await battle()).moves, n + 1);
+    const b = await battle();
+    // (now and then, 1 or 2 battles in 100, the robot takes the hero this early: a winning move ends the battle, and no next turn is counted)
+    assert.equal(b.moves, b.phase === 'over' ? n : n + 1);
     told += 1;
   } else if (await has('stop:')) await press('stop:');
   else if (await page.locator('.sb-map .hx-go').count()) await page.locator('.sb-map .hx-tap:has(.hx-go)').first().click();
