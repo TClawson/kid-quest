@@ -155,10 +155,13 @@ async function stir(page, x, y, dx, dy, { hold = 500, steps = 24 } = {}) {
   const { ctx, page } = await open(PHONE, { night: 'night', time: at(day, '05:30') }); await toCove(page); await page.clock.runFor(1500); const s = await cove(page);
   assert.equal(s.bed, true); for (const a of s.animals) assert.equal(a.act === 'sleep', a.id !== 'reef-jelly', `${a.id}: ${a.act}`); assert.equal(await text(page, '.pv-hint'), COVE_HINTS.bed);
   const j = s.animals.find((a) => a.id === 'reef-jelly');
-  // the middle brightness of a small patch, on both sides of it: one pixel can be a speck of light in the water
+  // the middle brightness of a small patch on both sides of it, with its light and then without: beside other water it depends on where
+  // the jellyfish happens to be, as the water has brighter and darker bands
   const lit = async (x) => { const p = (await pixels(page, [x - 4, Math.round(j.y) - 12, 9, 25])).split(',').map(Number); return Array.from({ length: p.length / 4 }, (_, i) => p[4 * i] + p[4 * i + 1] + p[4 * i + 2]).sort((q, r) => q - r)[p.length >> 3]; };
-  const beside = async (d) => await lit(Math.round(j.x - d)) + await lit(Math.round(j.x + d));
-  assert.ok(await beside(j.box[2] / 2 + 6) > 1.1 * await beside(110), 'the water round it is lit');
+  const beside = async () => { const d = j.box[2] / 2 + 6; return await lit(Math.round(j.x - d)) + await lit(Math.round(j.x + d)); };
+  const lights = (on) => page.evaluate((o) => { const P = CanvasRenderingContext2D.prototype; const draw = window.kqDraw ||= P.drawImage; P.drawImage = o ? draw : function (...a) { if (this.globalCompositeOperation !== 'lighter') draw.apply(this, a); }; }, on);
+  const glowing = await beside(); await lights(false); await page.clock.runFor(100); const dark = await beside(); await lights(true); await page.clock.runFor(100);
+  assert.ok(glowing > 1.04 * dark, `the water round it is lit: ${glowing}, without its light ${dark}`);
   await page.evaluate((x) => { const st = document.querySelector('#craft-cove'); st.scrollLeft = x * (document.querySelector('.pv-canvas').getBoundingClientRect().width / 960) - st.clientWidth / 2; }, j.x); await page.clock.runFor(300); await shot(page, 'cove-phone-bedtime'); await ctx.close();
 }
 // ---------- a phone by day ----------
