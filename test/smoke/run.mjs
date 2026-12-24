@@ -53,10 +53,15 @@ if (at > 0) {
   console.log(`share ${k} of ${n}: ${mine.length} of ${scripts.length} scripts, about ${Math.round(shares[k - 1].total / 60)} min`);
 }
 
+/** Seconds before a script counts as hanging: far more than any of them takes. */
+const LIMIT = (script) => Math.max(600, 3 * cost(script));
+
 function run(script) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [script], { stdio: 'inherit' });
-    child.on('exit', (code, signal) => resolve(code === 0 ? 0 : code ?? signal));
+    // a script that hangs fails, or it holds up the deploy for hours (notolab.mjs did on 2026-12-24)
+    const late = setTimeout(() => { console.log(`${script} hangs: stopped after ${LIMIT(script) / 60} min`); child.kill('SIGKILL'); }, LIMIT(script) * 1000);
+    child.on('exit', (code, signal) => { clearTimeout(late); resolve(code === 0 ? 0 : code ?? signal); });
   });
 }
 
