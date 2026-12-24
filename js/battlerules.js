@@ -1,12 +1,15 @@
 // The battle screen's referee (battle.js): the rules of the two tabletop games (tablegames.js) as
-// plain state and pure functions, no DOM. The kids move the real figures on the real table; the
-// screen rolls the dice, counts the hits and knows whose turn it is.
+// plain state and pure functions, no DOM. The kids move the real figures on the real table and roll
+// real dice; the screen counts the hits and knows whose turn it is.
 //
 // - One battle is one plain object (it is kept in localStorage as JSON, and Undo is an older copy).
-// - The dice come from the battle's own seed, which is part of that object. So Undo and then the
-//   same shot rolls the same dice: Undo fixes a wrong tap, it never buys a better roll.
+// - The kids tell how many of their dice were good enough (told): fire, useReroll, rollSaves, doJob
+//   and rollFirst take that. Without it they roll from the battle's own seed: that is for the
+//   computer playing itself (scripts/skirmish-sim.mjs) and the tests.
 // - Portal Skirmish lies on a map of hexes (hexmap.js) that the screen knows, so it also knows who
-//   stands where: range, cover and who holds a portal are worked out here, never asked.
+//   stands where: range, cover and who holds a portal are worked out here, never asked. It never
+//   shows it: the table is the game. How a move gets here (moveTo, putAt) is not this file's business:
+//   taps today, a board that feels its figures one day.
 //   A figure that is not on the map yet (or was beamed home) has at: null.
 // - In Starboard two kids only tell the screen what was taken. Against the robot the screen knows the
 //   whole board (starboard.js): each figure's square is in sq.
@@ -38,6 +41,9 @@ export function die(b) {
   return 1 + Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * 6);
 }
 const dice = (b, n) => Array.from({ length: n }, () => die(b));
+/** n dice on the table, of which so many were good enough: sixes and ones say as much. */
+const asTold = (n, good) => Array.from({ length: n }, (_, i) => (i < good ? 6 : 1));
+const cast = (b, n, good = null) => (good === null ? dice(b, n) : asTold(n, good));
 
 // ---------- a battle ----------
 
@@ -55,7 +61,7 @@ export const weight = (recipeId) => (perkSet(recipeId).includes('prism') ? 2 : 1
 export const mismatch = (a, b) => Math.abs(a.reduce((n, r) => n + weight(r), 0) - b.reduce((n, r) => n + weight(r), 0));
 
 /**
- * A new battle. sides: two of { kid: id or null, name, squad, ai: '' or a level (skirmishai.js), figs: [{ r: recipe id, p: pose number }] }.
+ * A new battle. sides: two of { kid: id or null, name, squad, ai: '' or a level (skirmishai.js), figs: [{ r: recipe id, p: pose number, plain: a checker stands in for it (Starboard) }] }.
  */
 export function newBattle(game, sides, seed) {
   const b = {
@@ -69,7 +75,7 @@ export function newBattle(game, sides, seed) {
     sides: sides.map((s) => ({ kid: s.kid || null, name: s.name, squad: s.squad, ...(s.ai ? { ai: s.ai } : {}) })), // ai: the computer player's level
     figs: sides.flatMap((s, side) => s.figs.map((f, i) => {
       const job = jobOf(f.r);
-      return { id: `${side}${i}`, side, r: f.r, p: f.p || 0, job, hits: 0, max: job === 'hero' ? HERO_BOXES : 2, done: false, out: false, homes: 0, used: {}, landed: 0 };
+      return { id: `${side}${i}`, side, r: f.r, p: f.p || 0, job, hits: 0, max: job === 'hero' ? HERO_BOXES : 2, done: false, out: false, homes: 0, used: {}, landed: 0, ...(f.plain ? { plain: true } : {}) };
     })),
     turn: null, // the figure up now: { f, left, moved, shot, acts, orders }
     shot: null, // a shot being rolled
@@ -121,17 +127,24 @@ function rollOff(b) {
 /** The table is set: on to the first round's roll. */
 export function startSkirmish(b) { b.phase = 'roll'; }
 
-/** The round's roll for who goes first (and where the runaway portal jumps). Returns the two dice. */
-export function rollFirst(b) {
-  b.first = rollOff(b);
+/** The dice a round starts with, in order: 'first' (each side one), 'spot' and 'next' (the runaway portal's gate now and next round), 'sky' (the portal weather). */
+export function roundDice(b) {
+  const away = b.mission === 'runaway';
+  return ['first', ...(away && b.nextSpot == null ? ['spot'] : []), ...(away && b.round < ROUNDS ? ['next'] : []), ...(b.round > 1 ? ['sky'] : [])];
+}
+/** The gate a die says for the runaway portal: 0 top, 1 center, 2 bottom. */
+export const gateOf = (n) => Math.floor((n - 1) / 2);
+/** The round's roll for who goes first (and where the runaway portal jumps). told: what roundDice() asks for, first as the side that rolled higher. Returns the two dice. */
+export function rollFirst(b, told = null) {
+  b.first = told ? [told.first ? 1 : 2, told.first ? 2 : 1] : rollOff(b);
   b.side = b.first[0] > b.first[1] ? 0 : 1;
   if (b.mission === 'runaway') { // its gate now (0 top, 1 center, 2 bottom), and the one it jumps to next round
-    const gate = () => Math.floor((die(b) - 1) / 2);
-    b.spot = b.nextSpot ?? gate();
-    if (b.round < ROUNDS) b.nextSpot = gate(); else delete b.nextSpot;
+    const gate = (k) => gateOf(told?.[k] ?? die(b));
+    b.spot = b.nextSpot ?? gate('spot');
+    if (b.round < ROUNDS) b.nextSpot = gate('next'); else delete b.nextSpot;
   }
   if (b.round > 1) {
-    b.skyDie = die(b);
+    b.skyDie = told?.sky ?? die(b);
     b.sky = SKIES[b.skyDie - 1][0];
     if (b.sky === 'mend') for (const f of b.figs) if (f.at && f.hits) f.hits -= 1;
   }
@@ -255,6 +268,28 @@ export function stepsFrom(b, f, steps) {
 }
 /** Where the figure up now can move with one action. */
 export const reach = (b) => stepsFrom(b, figOf(b, b.turn.f), canSlip(b) ? 1 : stepOf(b, figOf(b, b.turn.f)));
+/** Why the figure up now can't be on a hex after one move: '' when it can, 'here', 'rock', 'wall', 'taken', 'edge' (it steps on at its own edge) or 'far'. */
+export function whyNotThere(b, id) {
+  const f = figOf(b, b.turn.f); const c = board(b).cells[id];
+  if (f.at === id) return 'here';
+  if (c.kind === 'rock') return 'rock';
+  if (solid(b, c)) return 'wall';
+  if (standsOn(b, id)) return 'taken';
+  return reach(b).some((x) => x.id === id) ? '' : f.at ? 'far' : 'edge';
+}
+/**
+ * Puts a figure where it really stands (a hex, or null for beside the map), whatever the screen thought:
+ * no move, no action. Whoever the screen thought was there changes places with it. Returns that figure's id, '' for nobody, or null when nobody can stand there.
+ */
+export function putAt(b, id, at) {
+  const f = figOf(b, id);
+  if (!f || f.out || f.away || (at && solid(b, board(b).cells[at]))) return null;
+  const x = at && standsOn(b, at);
+  if (x === f) return '';
+  if (x) x.at = f.at;
+  f.at = at;
+  return x ? x.id : '';
+}
 /** Move the figure up now to a hex. */
 export function moveTo(b, id) {
   if (whyNot(b, 'move') || !reach(b).some((x) => x.id === id)) return false;
@@ -267,13 +302,22 @@ export function moveTo(b, id) {
   arrive(b, f);
   return true;
 }
-/** The job action (on a hex, when it needs one). Returns what happened: { kind, name, hits: [{ id, dice, need, saves, saveNeed, stuck, home }] }, or null. */
-export function doJob(b, hex = null) {
+/** The dice a hero's big move needs (on or toward a hex): [{ id, dice, need, saveNeed }], one for each enemy it reaches. */
+export function blastOf(b, hex = null) {
+  const f = figOf(b, b.turn.f);
+  const { kind } = jobAction(f) || {};
+  if (!BLAST[kind]) return [];
+  return (kind === 'fire' ? burned(b, f, hex) : blasted(b, kind === 'tunnel' ? { ...f, at: hex } : f))
+    .map((x) => ({ id: x.id, dice: BLAST[kind].dice, need: hitNeed(f, 0, x), saveNeed: saveNeed(f, x, 0, false) }));
+}
+/** The job action (on a hex, when it needs one). told: for each of blastOf() { hits, saved }. Returns what happened: { kind, name, hits: [{ id, dice, need, saves, saveNeed, stuck, home }] }, or null. */
+export function doJob(b, hex = null, told = null) {
   if (whyNot(b, 'job')) return null;
   const f = figOf(b, b.turn.f);
   const j = jobAction(f);
   if (j.hex && !jobHexes(b).some((c) => c.id === hex)) return null;
   const out = { kind: j.kind, name: j.name, hits: [] };
+  const blast = blastOf(b, hex);
   begin(b, f, j.free ? 0 : 1);
   b.turn.job = true;
   if (j.once) f.used.job = true;
@@ -281,13 +325,11 @@ export function doJob(b, hex = null) {
   if (j.kind === 'lift' || j.kind === 'door') { f.up = j.name; f[j.kind] = hex; return out; }
   if (j.kind === 'run') { b.turn.left += 1; return out; }
   if (j.kind === 'tunnel') { f.at = hex; b.turn.moved = true; }
-  for (const x of j.kind === 'fire' ? burned(b, f, hex) : blasted(b, f)) {
-    const need = hitNeed(f, 0, x);
-    const d = dice(b, BLAST[j.kind].dice);
-    const sn = saveNeed(f, x, 0, false);
-    const saves = dice(b, d.filter((n) => n >= need).length);
-    out.hits.push({ id: x.id, dice: d, need, saves, saveNeed: sn, ...land(b, f, x, saves.filter((n) => n < sn).length) });
-  }
+  blast.forEach(({ id, dice: n, need, saveNeed: sn }, i) => {
+    const d = cast(b, n, told && told[i].hits);
+    const saves = cast(b, d.filter((v) => v >= need).length, told && told[i].saved);
+    out.hits.push({ id, dice: d, need, saves, saveNeed: sn, ...land(b, f, figOf(b, id), saves.filter((v) => v < sn).length) });
+  });
   if (j.kind === 'tunnel') arrive(b, f);
   settle(b);
   return out;
@@ -340,8 +382,18 @@ export const reachOf = (f, b = null) => Math.min(gunOf(f).reach, b?.sky === 'fog
 /** How many dice the figure up now shoots with (a Heavy that moved: fewer, a Line figure that moved: more). */
 export const gunDice = (b, f = figOf(b, b.turn.f), moved = b.turn.moved) => gunOf(f).dice - (f.job === 'heavy' && moved ? HEAVY_MOVED : 0) + (f.job === 'line' && moved ? LINE_MOVED : 0) + (b.sky === 'surge' ? 1 : 0) + (lifted(b, f) && !(b.turn?.f === f.id && moved && !b.turn.moved) ? 1 : 0);
 
-/** Fire at a target: rolls the hit dice. The shot then waits in b.shot, stage 'hit', for a reroll or goes on (rollSaves). */
-export function fire(b, targetId) {
+/** Why the figure up now can't shoot a target: '' when it can, 'off' (it is not on the map), 'far' or 'rock'. */
+export function whyNoShot(b, id) {
+  const f = figOf(b, b.turn.f); const x = figOf(b, id);
+  if (!x.at) return 'off';
+  if (sight(b, f, x)) return '';
+  return distance(cellOf(b, f), cellOf(b, x)) - 1 > reachOf(f, b) ? 'far' : 'rock';
+}
+/** How many hexes away a figure is from the one up now. */
+export const hexesTo = (b, id) => distance(cellOf(b, figOf(b, b.turn.f)), cellOf(b, figOf(b, id)));
+
+/** Fire at a target: rolls the hit dice (hits: how many of them hit, when they were real). The shot then waits in b.shot, stage 'hit', for a reroll or goes on (rollSaves). */
+export function fire(b, targetId, hits = null) {
   const x = figOf(b, targetId);
   const s = !whyNot(b, 'shoot') && targets(b).find((t) => t.id === targetId);
   if (!s) return null;
@@ -351,7 +403,7 @@ export function fire(b, targetId) {
   b.turn.shot = true;
   b.shot = {
     f: f.id, t: x.id, range: s.range, cover: s.cover, stage: 'hit',
-    need: hitNeed(f, s.range, x), dice: dice(b, n),
+    need: hitNeed(f, s.range, x), dice: cast(b, n, hits),
     saveNeed: saveNeed(f, x, s.range, s.cover, s.wall), saves: [],
   };
   return b.shot;
@@ -371,23 +423,23 @@ export function reroll(b) {
   if (s.stage === 'save' && missedSaves(s) && perkSet(x.r).includes('prism') && x.used.vet !== b.round) return { kind: 'vet', side: x.side, id: x.id };
   return null;
 }
-/** Use it: Hot shot rolls every miss again, Veteran one die. Returns the dice places rolled again. */
-export function useReroll(b) {
+/** Use it: Hot shot rolls every miss again, Veteran one die. good: how many of those were good this time. Returns the dice places rolled again. */
+export function useReroll(b, good = null) {
   const r = reroll(b);
   if (!r) return [];
   const s = b.shot;
   const [list, need] = s.stage === 'hit' ? [s.dice, s.need] : [s.saves, s.saveNeed];
   let again = list.map((d, i) => (d < need ? i : -1)).filter((i) => i >= 0);
   if (r.kind === 'vet') again = again.slice(0, 1);
-  for (const i of again) list[i] = die(b);
+  cast(b, again.length, good).forEach((n, k) => { list[again[k]] = n; });
   figOf(b, r.id).used[r.kind] = r.kind === 'vet' ? b.round : true;
   return again;
 }
-/** The target rolls a save for each hit. */
-export function rollSaves(b) {
+/** The target rolls a save for each hit. saved: how many it saved, when the dice were real. */
+export function rollSaves(b, saved = null) {
   if (b.shot?.stage !== 'hit') return [];
   b.shot.stage = 'save';
-  b.shot.saves = dice(b, hitsOf(b.shot));
+  b.shot.saves = cast(b, hitsOf(b.shot), saved);
   return b.shot.saves;
 }
 
@@ -591,7 +643,7 @@ export function keepRecords(b, kids) {
   const titles = [];
   for (const f of b.figs) {
     const kid = kids.find((k) => k.id === b.sides[f.side].kid);
-    if (!kid) continue;
+    if (!kid || f.plain) continue;
     const was = recordOf(kid, f.r).title;
     kid.craft ||= {};
     for (const [key, n] of [['fgames', 1], ['fwins', b.winner === f.side ? 1 : 0], ['fhits', f.landed], ['fhome', f.homes || (f.out ? 1 : 0)]]) {
@@ -606,5 +658,5 @@ export function keepRecords(b, kids) {
 }
 /** The battle's star: the figure with the most hits that stuck, the winners' first. */
 export function starOf(b) {
-  return [...b.figs].sort((x, y) => y.landed - x.landed || (y.side === b.winner) - (x.side === b.winner) || x.out - y.out)[0] || null;
+  return b.figs.filter((f) => !f.plain).sort((x, y) => y.landed - x.landed || (y.side === b.winner) - (x.side === b.winner) || x.out - y.out)[0] || null;
 }

@@ -104,7 +104,7 @@ export const GUIDES = [
   {
     id: 'portal-skirmish', title: 'Portal Skirmish', icon: '🌀',
     blurb: 'A tabletop battle for your squads, on a map of hexagons that is new every game. Portal Skirmish is only a working name: think of a better one!',
-    need: 'Your figures or the paper ones, the seven printed map tiles, some dice and a piece of string',
+    need: 'Figures you made (paper ones until they are printed), the seven printed map tiles, some dice and a piece of string',
     make: skirmishGuide,
     battle: true,
     pages: skirmishPages,

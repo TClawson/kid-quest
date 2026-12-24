@@ -463,3 +463,57 @@ test('random battles always end, with counts that add up', () => {
   }
   for (const m of R.MISSION_IDS) assert.ok(wins[`${m}:0`] && wins[`${m}:1`], `${m} can go either way`);
 });
+
+test('real dice: the kids tell how many were good, and that is what happens', () => {
+  const b = battle('runaway', 3);
+  b.round = 2; b.phase = 'roll';
+  assert.deepEqual(R.roundDice(b), ['first', 'next', 'sky'], 'the gate for this round is known already');
+  R.rollFirst(b, { first: 1, next: 5, sky: 3 });
+  assert.deepEqual([b.side, b.nextSpot, b.sky], [1, 2, SKIES[2][0]]);
+  delete b.sky;
+  up(b, 0, 'line', 'D1');
+  const x = put(b, 1, 'line', 'D4');
+  R.fire(b, x.id, 2);
+  assert.deepEqual([b.shot.dice.length, R.hitsOf(b.shot)], [3, 2]);
+  R.rollSaves(b, 1);
+  assert.deepEqual([R.missedSaves(b.shot), R.finishShot(b).stuck, x.hits], [1, 1, 1]);
+  // a reroll: Hot shot on the misses
+  const c = battle('portal', 3, JOBS, ['rangers', 'ember']);
+  up(c, 0, 'line', 'D1'); const y = put(c, 1, 'line', 'D4');
+  R.fire(c, y.id, 1);
+  if (R.reroll(c)) { const n = R.useReroll(c, 1).length; assert.equal(R.hitsOf(c.shot), 2, `${n} rolled again, one more hit`); }
+  // a hero's big move: the dice for each enemy it reaches
+  const d = battle();
+  up(d, 1, 'hero', 'D1'); const z = put(d, 0, 'line', 'D2');
+  assert.deepEqual(R.blastOf(d).map((e) => [e.id, e.dice]), [[z.id, 2]]);
+  assert.equal(R.doJob(d, null, [{ hits: 2, saved: 0 }]).hits[0].home, true);
+});
+
+test('why a figure cannot be where the kid says, and why it cannot shoot', () => {
+  const b = battle();
+  up(b, 0, 'line');
+  const L = R.board(b);
+  for (const c of L.list) assert.equal(R.whyNotThere(b, c.id) === '', R.reach(b).some((x) => x.id === c.id), c.id);
+  assert.equal(R.whyNotThere(b, 'D1'), 'edge');
+  up(b, 0, 'line', 'D1');
+  put(b, 1, 'line', 'D4');
+  assert.equal(R.whyNotThere(b, 'D1'), 'here');
+  assert.equal(R.whyNotThere(b, 'D4'), 'taken');
+  assert.equal(R.whyNotThere(b, L.list.find((c) => c.kind === 'rock').id), 'rock');
+  assert.equal(R.whyNotThere(b, L.list.find((c) => c.kind !== 'rock' && distance(c, L.cells.D1) > 3).id), 'far');
+  assert.equal(R.whyNoShot(b, by(b, 1, 'line').id), '');
+  assert.equal(R.whyNoShot(b, by(b, 1, 'heavy').id), 'off');
+  put(b, 1, 'heavy', L.list.find((c) => c.kind !== 'rock' && distance(c, L.cells.D1) > 3).id);
+  assert.equal(R.whyNoShot(b, by(b, 1, 'heavy').id), 'far');
+});
+
+test('a figure is put where it really stands; whoever was thought to be there changes places', () => {
+  const b = battle();
+  const f = put(b, 0, 'line', 'D1'); const x = put(b, 1, 'line', 'D4');
+  assert.equal(R.putAt(b, f.id, 'D4'), x.id);
+  assert.deepEqual([f.at, x.at], ['D4', 'D1']);
+  assert.equal(R.putAt(b, x.id, null), '');
+  assert.equal(x.at, null);
+  assert.equal(R.putAt(b, f.id, R.board(b).list.find((c) => c.kind === 'rock').id), null);
+  assert.equal(f.at, 'D4');
+});
