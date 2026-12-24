@@ -10,7 +10,7 @@
 //
 // Every hill has its own twist (TWISTS): leaf piles to burst, moats to clear, dunes to pump,
 // bubbles to ride, steam vents, vines, a glacier that keeps speeding up, moon craters,
-// gumdrop trampolines and shooting stars.
+// gumdrop trampolines, shooting stars, and goblin rocks that wake up and give you a boost.
 //
 // A better sled sees more of the hill (it zooms out, like a better fishing rod), a good sled
 // pulls finds in from farther and shrugs off the first bump each run, and a super sled can

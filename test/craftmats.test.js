@@ -44,6 +44,7 @@ test('each map gives its own material', () => {
   assert.equal(mapMaterial('bg-rainforest'), 'vine');
   assert.equal(mapMaterial('bg-castle'), 'iron');
   assert.equal(mapMaterial('bg-west'), 'iron');
+  assert.equal(mapMaterial('bg-zion'), 'iron', 'iron is what paints the cliffs red');
   for (const map of ['bg-rainbow', 'bg-nowhere']) {
     assert.equal(mapMaterial(map), null, `${map}: no material of its own`);
   }

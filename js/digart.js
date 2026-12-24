@@ -60,6 +60,11 @@ export const SITE_LOOKS = {
     dirt: ['#82343a', '#a84a42'], layers: ['#b0704e', '#a84a42', '#c4644a', '#82343a', '#5c2634'], rock: '#b8745a', creek: ['#ecd0a2', '#dcb888', '#b08a66'],
     bits: ['#9aac80', '#f4d6a4', '#7a9068', '#82343a'],
   },
+  'bg-zion': {
+    ground: ['#7c9e50', '#94b45a', '#b0c86a'], lip: ['#548c48', '#76ac50'], cliff: ['#f7e9ce', '#ebd6b6', '#e2a880', '#d07a58', '#b05745', '#8f403c'],
+    dirt: ['#692c36', '#b05745'], layers: ['#c87152', '#b05745', '#dc9a78', '#8f403c', '#5c2634'], rock: '#cf9478', creek: ['#2f8e98', '#4cacaa', '#b4e6da'],
+    bits: ['#fff2a8', '#e5484d', '#3a6e42', '#dc9a78'], soft: true, streaks: true,
+  },
   'bg-space': {
     ground: ['#8a8e94', '#9ea3a8', '#b6babe'], lip: ['#9ea3a8', '#c6cacd'], cliff: ['#7a7e84', '#6a6e74', '#8e9298', '#5a5e64', '#80848a', '#4e5258'],
     dirt: ['#5a5e64', '#74787e'], layers: ['#74787e', '#686c72', '#5c6066', '#50545a', '#44484e'], rock: '#7a7e84', creek: ['#7a7e84', '#6a6e74', '#8e9298'],
@@ -127,6 +132,8 @@ export function paintSite(look, L, W, H, Z, seed = 1) {
         }
         // cracks and lit tops of ledges
         if (vnoise(x, y, 5, seed + 7) > 0.82) c = mix(c, INK, 0.3);
+        // Zion: dark streaks of desert varnish down the wall, and joints that split it
+        if (look.streaks) { const v = vnoise(x, 0, 5, seed + 15); if (v > 0.7 && depth < 0.35 + v * 0.5) c = mix(c, '#5c3040', 0.28); if (vnoise(x, 3, 26, seed + 16) > 0.5 !== vnoise(x + 1, 3, 26, seed + 16) > 0.5) c = mix(c, '#43202e', 0.6); }
         if (depth > 0.86) c = mix(c, INK, 0.25 + (depth - 0.86) * 2);
         px(x, y, c);
       }
@@ -288,6 +295,15 @@ function paintDecal(px, look, L, d, Z, seed, W) {
       const crack = Math.abs(vnoise(X, Y, 7, seed + 8) - 0.5) < 0.03;
       px(X, Y, crack ? '#a8805e' : e > 0.82 ? '#dcc0a0' : vnoise(X, Y, 3, seed + 5) > 0.66 ? '#fff4e0' : '#f0dcbc');
     }
+  } else if (d.type === 'slick') {
+    // a bare slab of slickrock: an old dune's layers sweeping across it, a lit upper edge
+    const rx = (d.w / 2) * Z; const ry = (d.h / 2) * Z; const S = ['#a45a4c', '#c47a60', '#dc9a78', '#ebb692', '#fce6cc'];
+    for (let y = -ry; y <= ry; y += 1) for (let x = -rx; x <= rx; x += 1) {
+      const e = (x / rx) ** 2 + (y / ry) ** 2 + (vnoise(x, y, 9, seed + 3) - 0.5) * 0.3; if (e > 1) continue;
+      const X = Math.round(d.x * Z + x); const Y = Math.round(d.y * Z + y);
+      const q = (((y + x * 0.28 + 5 * vnoise(x, y, 24, seed + d.v)) % (3 * Z)) + 3 * Z) % (3 * Z);
+      px(X, Y, e > 0.86 ? (y < 0 ? S[4] : S[0]) : q < 1 ? S[1] : q < Z + 1 ? S[3] : S[2]);
+    }
   } else if (d.type === 'hot') {
     // hot ground: dark crusted rock with glowing cracks
     const rx = (d.w / 2) * Z; const ry = (d.h / 2) * Z;
@@ -314,7 +330,7 @@ function paintDecal(px, look, L, d, Z, seed, W) {
 const propCache = new Map();
 /** A prop's picture (fine pixels) and where its foot is in it: { pic, fx, fy }. */
 export function propPic(look, p, Z = 2) {
-  const key = `${look.cliff[0]}|${p.type}|${p.v}|${p.s.toFixed(2)}|${p.crystal ? 1 : 0}`;
+  const key = `${look.cliff[0]}|${p.type}|${p.v}|${p.s.toFixed(2)}|${p.crystal ? 1 : 0}${p.awake ? 'a' : ''}`;
   if (propCache.has(key)) return propCache.get(key);
   const out = drawProp(look, p, Z);
   propCache.set(key, out);
@@ -345,7 +361,7 @@ function drawProp(look, p, Z) {
       }
     }
     b.outline((t) => (t === 'gem' ? '#5f3dc4' : INK));
-  } else if (p.type === 'oak' || p.type === 'pine' || p.type === 'spruce' || p.type === 'palm' || p.type === 'kapok' || p.type === 'lolly' || p.type === 'crystal' || p.type === 'kelp' || p.type === 'saguaro') {
+  } else if (p.type === 'oak' || p.type === 'pine' || p.type === 'spruce' || p.type === 'palm' || p.type === 'kapok' || p.type === 'lolly' || p.type === 'crystal' || p.type === 'kelp' || p.type === 'saguaro' || p.type === 'cottonwood') {
     drawTree(b, look, p, fx, fy, s, Z, ell);
   } else if (p.type === 'ruin') {
     // broken pillars and a bit of wall
@@ -399,6 +415,17 @@ function drawProp(look, p, Z) {
     // tailings heap to one side
     ell(fx + 17 * Z, fy - 3 * Z, 7 * Z, 4 * Z, (x, y) => (y < fy - 5 * Z ? '#c0a080' : (x + y) % 3 ? '#a8846a' : '#8a6a56'), 'heap');
     b.outline((t) => (t === 'hole' ? null : INK));
+  } else if (p.type === 'goblin') {
+    // a goblin rock: a fat cap on a thin waist; asleep, or (awake) two round eyes and a grin
+    const R = ['#692c36', '#a44e42', '#c4644a', '#db8f68', '#ecb088', '#f8d2ae']; const h = [17, 20, 15][p.v] * Z; const cr = [8, 7, 9][p.v] * Z;
+    for (let y = 0; y < h; y += 1) { const t = y / h; const hw = (3.2 + 2.6 * (1 - t) ** 2 + 0.5 * Math.sin(y / Z + p.v)) * Z; for (let x = Math.round(-hw); x < hw; x += 1) b.set(fx + x, fy - y, Math.floor(y / Z) % 5 === 0 ? R[2] : x < -hw * 0.3 ? R[4] : x > hw * 0.45 ? R[2] : R[3], 'rock'); }
+    ell(fx, fy - h, cr, 5.4 * Z, (x, y) => { const l = 1 - Math.hypot((x - (fx - cr * 0.35)) / cr, (y - (fy - h - 2.4 * Z)) / (5.4 * Z)); return l > 0.6 ? R[5] : l > 0.3 ? R[4] : l > -0.05 ? R[3] : l > -0.35 ? R[2] : R[1]; }, 'rock');
+    for (const sx of [-1, 1]) {
+      const ex = fx + sx * 3 * Z; const ey = fy - h + 0.5 * Z;
+      if (p.awake) { ell(ex, ey, 2.2 * Z, 2.2 * Z, () => '#fffaea', 'eye'); b.rect(ex - Z / 2, ey - Z / 2, 1.5 * Z, 1.5 * Z, INK, 'eye'); } else b.rect(ex - 1.5 * Z, ey, 3 * Z, Math.max(1, Z / 2), '#692c36', 'eye');
+    }
+    if (p.awake) { b.rect(fx - 2 * Z, fy - h + 6.5 * Z, 4 * Z, Z, '#43202e', 'eye'); b.rect(fx - 2.5 * Z, fy - h + 6 * Z, Z / 2, Z / 2, '#43202e', 'eye'); b.rect(fx + 2 * Z, fy - h + 6 * Z, Z / 2, Z / 2, '#43202e', 'eye'); } else b.rect(fx - Z, fy - h + 7 * Z, 2 * Z, Z / 2, '#692c36', 'eye');
+    b.outline(() => INK);
   } else if (p.type === 'glacier') {
     // the snout of a glacier spilling over the cliff: a blocky blue-white ice wall with cracks
     const R = ['#3a6a9a', '#5a90c0', '#8ec4ea', '#c4e4fa', '#f4fbff'];
@@ -437,6 +464,15 @@ function drawTree(b, look, p, fx, fy, s, Z, ell) {
     blob(fx, fy - 17 * s, 11 * s, 9 * s, ['#3e8a35', '#4a9a3a', '#2f7a2e'][p.v], 'leaf');
     blob(fx - 6 * s, fy - 13 * s, 6 * s, 5 * s, ['#3e8a35', '#4a9a3a', '#2f7a2e'][p.v], 'leaf');
     blob(fx + 6 * s, fy - 13 * s, 6 * s, 5 * s, ['#3e8a35', '#4a9a3a', '#2f7a2e'][p.v], 'leaf');
+  } else if (t === 'cottonwood') {
+    if (p.v === 2) { // a juniper: low and round, blue-green, a twisty trunk, dusty blue berries
+      trunk(3 * s, 5 * s, '#8c6852');
+      blob(fx - 4 * s, fy - 8 * s, 6 * s, 5.5 * s, '#46785e', 'leaf'); blob(fx + 4 * s, fy - 9 * s, 6 * s, 6 * s, '#4e8464', 'leaf'); blob(fx, fy - 12 * s, 6 * s, 5 * s, '#5a906c', 'leaf');
+      for (let q = 0; q < 6; q += 1) b.rect(fx + ((q * 5) % 15 - 7) * s, fy - (6 + ((q * 7) % 9)) * s, Z / 2, Z / 2, '#b4c0e8', 'leaf');
+    } else { // a cottonwood: a pale trunk that forks, a tall airy crown
+      trunk(3.6 * s, 13 * s, '#ae8c6c'); const c = ['#6aa24c', '#7cb054'][p.v];
+      blob(fx, fy - 24 * s, 9 * s, 8 * s, c, 'leaf'); blob(fx - 7 * s, fy - 17 * s, 7 * s, 6 * s, c, 'leaf'); blob(fx + 7 * s, fy - 18 * s, 7 * s, 6 * s, c, 'leaf'); blob(fx, fy - 16 * s, 6 * s, 4.5 * s, c, 'leaf');
+    }
   } else if (t === 'pine' || t === 'spruce') {
     trunk(3 * s, 6 * s, '#6a4024');
     const base = t === 'pine' ? '#2b6a3a' : '#2a5a48';
@@ -598,6 +634,20 @@ export function drawTwistDecals(ctx, g, Z, layer = 'ground') {
     }
     ctx.globalAlpha = 1;
   }
+  if (g.twist === 'falls' && g.falls) {
+    // after the rain: waterfalls pouring off the cliff, as they do in Zion (thinner as the round goes on)
+    const T = g.t - g.falls.at; const thin = Math.max(0.45, 1 - Math.max(0, T - 9) / 14);
+    for (const [n, x] of g.falls.xs.entries()) {
+      const foot = g.layout.top(x); const y0 = foot - 25; const y1 = Math.min(foot + 1, y0 + Math.max(0, T - 0.4 - n * 0.35) * 46); const hw = 3.4 * thin;
+      if (y1 <= y0) continue;
+      for (let y = y0; y < y1; y += f) { const w = hw * (0.7 + 0.45 * ((y - y0) / 26)); for (let k = -w; k < w; k += f) { const q = Math.sin(k * 5.1 + n) * 3 + y * 0.42 - g.t * 9; const v = ((q % 3) + 3) % 3; ctx.fillStyle = v < 0.9 ? '#ffffff' : v < 1.8 ? '#d8f4f0' : '#8fd4d4'; ctx.fillRect(Math.round((x + k) * Z) / Z, y, f, f); } }
+      if (y1 < foot) continue;
+      // the wet ground at its foot, spray bouncing up
+      for (let yy = 0; yy < 7; yy += f) for (let xx = -9; xx <= 9; xx += f) if ((xx / 9) ** 2 + ((yy - 2) / 5) ** 2 < 1) { ctx.fillStyle = Math.sin(xx * 1.3 + yy * 2 - g.t * 4) > 0.75 ? '#d8f4f0' : 'rgba(47,142,152,0.62)'; ctx.fillRect(x + xx, foot + yy, f, f); }
+      for (let k = 0; k < 9; k += 1) { const a = (g.t * 1.7 + k * 0.29 + n * 0.4) % 1; ctx.globalAlpha = 1 - a; ctx.fillStyle = '#ffffff'; ctx.fillRect(x + Math.sin(k * 2.4) * (3 + a * 8), foot + 1 - Math.sin(a * Math.PI) * 6, 1, 1); }
+      ctx.globalAlpha = 1;
+    }
+  }
   if (g.twist === 'current') {
     // bubbles rising from the sea floor
     for (let k = 0; k < 18; k += 1) {
@@ -729,6 +779,7 @@ const SKULLS = {
   raptor: ['..BBBB.......', '.BBBBBBB..BB.', 'BBKKBBBBBBBBB', 'BBKKBBKBBBBBB', 'BbWbWbWbWbWbB', '.bbbbbbbbbbb.'],
   spino: ['....BB................', '..BBBBBBB.........BB..', '.BKKBBBBBBBBBBBBB.BBBB', 'BBKKBBBBBBBBBBBBBBBBBB', 'BbWbWbWbWbWbWbWbW.WbWb', '.bbbbbbbbbbbbbbbbbbbb.'],
   pachy: ['.B...B..............', '.BB.BB..............', 'BBBBBBB.....bBBb....', 'BBKKBBBB...BBBBBB...', 'BBKKBBBBBBBBbBbBBB..', 'BBBBBBBBKKBBBBBBBBB.', '.BbBBBBBKKBBBBBKBBBB', '..bbBBBBBBBBBBBBBBBd', '....bbbBBBBBbbbb.Bd.', '.......bbbbbb.......'],
+  kosmo: ['BB.BB.BB.BB.........', '.BbBBbBBbBB.........', '.BBBBBBBBBB.........', 'BBdKdBBdKdB.........', 'BBdKdBBdKdBB...B....', '.BBBBBBBBBBBB.BB....', '.bBBBBBBBKKBBBBB....', '..bbBBBWWKKBBBBBBB..', '...bWWWWBBBBBBKBBBB.', '..WWW.bBBBBBBBBBBBBd', '.......bbWbWbbbb.Bd.', '.........bbbbbb.....'],
   mosa: ['..BBBBBB............', '.BBBBBBBBBBBB.......', 'BBKKBBBBBBBBBBBBB...', 'BBKKBBBBBBBBBBBBBBBB', 'BbWbWbWbWbWbWbWbWb..', '....................', '.bbbbbbbbbbbbbbbb...'],
   psitta: ['..BBBBBBB....', '.BBBBBBBBBB..', 'BBBBKKBBBBBB.', 'BBBBKKBBKBBBB', 'BBBBBBBBBBBBB', '.BBbBBBBBbBBd', 'BBbbbbbbb.bBd', 'Bb.bbbbb...bd'],
   compy: ['.BBBBB...', 'BKKKBBBB.', 'BKKKBBBBB', 'BKKKBBBBB', 'bWbWbWbW.', '.bbbbbb..'],
@@ -768,6 +819,9 @@ const T_SHAPES = {
   rock: ['..DLLD...', '.DAAADa..', 'DAaAAAAD.', 'DAAAaAAaD', '.DAAAAaD.', '..DDDDD..'],
   bone: ['LL...LL', 'LAAAAAa', '.aaaaa.', 'LL...La', 'aa...aa'],
   spike: ['LLLLLLA', 'aAAAAAD', '...LA..', '...LA..', '...LA..', '...LA..', '...Aa..', '....a..'],
+  dune: ['...LLL....', '..LAAALL..', '.LAaaAAAL.', 'LAAAAaaAAa', 'LaaAAAAaaa', 'AAAaaAAAAa', '.aaaaaaaa.'],
+  chain: ['.LLA.......', 'LA.Aa......', 'LA..aLLA...', '.AaaLA.Aa..', '...aLA..LLA', '....AaaLA.A', '.......LA.a', '........Aaa'],
+  scale: ['...L...', '..LAa..', '.LALAa.', 'LAAAAaa', '.AAAaa.', '..Aaa..', '...a...'],
   shoe: ['..LLLL..', '.LAAAAa.', 'LAa..aAa', 'LA....Aa', 'LA....Aa', 'LD....Da', 'aA....Aa', 'aa....aa'],
 };
 
@@ -814,9 +868,10 @@ const REGIONS = {
   spino: { skull: ['skull', 'neck'], tooth: ['teeth'], sail: ['sail', 'back', 'ribs'], claw: ['arm'], leg: ['leg'], tail: ['tail'] },
   pachy: { skull: ['skull', 'neck'], horn: ['horns'], jaw: ['jaw'], ribs: ['ribs', 'back'], leg: ['leg', 'arm'], tail: ['tail'] },
   allo: { skull: ['skull', 'neck'], tooth: ['teeth'], claw: ['arm'], wish: ['ribs', 'back'], leg: ['leg'], tail: ['tail'] },
+  kosmo: { skull: ['skull', 'neck'], horn: ['horns'], frill: ['frill'], arm: ['arm', 'leg'], ribs: ['ribs', 'back'], tail: ['tail'] },
   mosa: { skull: ['skull', 'neck'], jaw: ['jaw'], teeth: ['teeth'], flipper: ['arm', 'leg'], back: ['ribs', 'back'], tail: ['tail'] },
 };
-const SCALE = { psitta: 0.8, compy: 0.65, raptor: 0.75, edmonto: 1, trike: 1, trex: 1, stego: 1, spino: 1, pachy: 0.9, mosa: 1, allo: 0.95 };
+const SCALE = { psitta: 0.8, compy: 0.65, raptor: 0.75, edmonto: 1, trike: 1, trex: 1, stego: 1, spino: 1, pachy: 0.9, mosa: 1, allo: 0.95, kosmo: 0.85 };
 
 /** A skeleton picture (96 x 56): bones = the kid's bones ({ key: ... }); all: draw it complete. */
 export function skeletonPic(dinoId, bones = {}, all = false, small = false) {
@@ -894,9 +949,10 @@ export function skeletonPic(dinoId, bones = {}, all = false, small = false) {
   }
   // horns and frills on the head
   const H0 = P.skull;
-  if (dinoId === 'trike' || dinoId === 'pachy') {
-    const fon = lit.has(dinoId === 'trike' ? 'frill' : 'horns');
+  if (dinoId === 'trike' || dinoId === 'pachy' || dinoId === 'kosmo') {
+    const fon = lit.has(dinoId === 'pachy' ? 'horns' : 'frill');
     for (let q = 0; q < 9; q += 1) { const [px, py] = T([H0[0] - 3 + q * 0.25, H0[1] - 6 + q * 1.1]); b.rect(Math.round(px) - 2, Math.round(py), 3, 1, fon ? ON[q % 3 ? 0 : 1] : OFF[0], fon ? 'on' : 'off'); }
+    if (dinoId === 'kosmo') for (let q = 0; q < 4; q += 1) bone([H0[0] - 6 + q * 1.8, H0[1] - 7.5], [H0[0] - 4.8 + q * 1.8, H0[1] - 5.6], fon, 1); // the little horns folded over it, like bangs
     if (dinoId === 'pachy') for (let q = 0; q < 3; q += 1) bone([H0[0] - 4 + q * 1.5, H0[1] - 6], [H0[0] - 6 + q * 1.5, H0[1] - 10], lit.has('horns'), 1);
   }
   b.outline((tag) => (String(tag).startsWith('on') ? INK : String(tag).startsWith('off') ? '#9aa7b8' : null));

@@ -1418,6 +1418,7 @@ export class Bike {
       // the stone bridge, thickest at its feet; ferns hang from it where it drips (icicles in the snow)
       const u = Math.abs(i / f.w - 0.5) * 2; const th = 4 + Math.round(u * u * u * 12);
       fill(INK, sx, deck - 1, 1, 1); fill(S ? '#ffffff' : '#fce6cc', sx, deck, 1, 1); fill(S ? '#e8eef6' : '#ebb692', sx, deck + 1, 1, 1); fill('#dc9a78', sx, deck + 2, 1, Math.max(1, th - 3)); fill('#a45a4c', sx, deck + th - 1, 1, 1); fill('#692c36', sx, deck + th, 1, 1);
+      if (S) { const e = Math.min(i, f.w - i); const n = Math.round(17 - e * 0.9 + Math.sin(i * 1.7) * 1.5); for (let d = 2; d < n; d += 1) if (d < n - 4 || (i + d) % 2) fill(d < 5 ? '#ffffff' : '#e8eef6', sx, deck + d, 1, 1); } // the hill's snow thins out onto the bridge
       const fern = (i * 7) % 23; if (u < 0.85 && fern < 9) { const n = 2 + ((i * 5) % 4) + (fern === 4 ? 3 : 0); fill(S ? (i % 2 ? '#ffffff' : '#bfe0f4') : i % 2 ? '#76ac50' : '#3a6e42', sx, deck + th + 1, 1, n); if (fern === 4 && !S) fill(i % 3 ? '#e8483a' : '#fadc74', sx, deck + th + n + 1, 1, 1); }
       if (u < 0.6 && i % 19 === 6) { const q = ((this.t * 1.1 + i * 0.37) % 1.4) / 1.4; const y = deck + th + 8 + q * q * (river - th - 9); if (y < H) fill('#d8f4f0', sx, y, 1, 2); } // drips
     }

@@ -211,7 +211,7 @@ function canyonWalls(K) {
   const { p } = K; const r = rng(K.seed * 17 + 5); const haze = 0.24; const s0 = K.seed + 40;
   const RED = fade(pal('#f0b48c', '#d98a68', '#c06a50', '#9c4e44', '#7a3a3c'), K.low, haze); const CREAM = fade(pal('#fffaea', '#f4e4c8', '#e0c4a4', '#c49c88', '#a87c74'), K.low, haze); const GREEN = fade(pal('#76a85a', '#4c7a4c'), K.low, haze);
   for (let x0 = 0; x0 < NP - 40;) {
-    const w = Math.min(NP - x0, 70 + Math.floor(r() * 130)); const top = 2 + Math.floor(r() * 24); const dome = 3 + r() * 7; const cream = 0.3 + r() * 0.2; const slot = r() < 0.3 ? Math.floor(w * (0.35 + r() * 0.3)) : -99;
+    const w = Math.min(NP - x0, 70 + Math.floor(r() * 130)); const top = 20 + Math.floor(r() * 15); const dome = 3 + r() * 7; const cream = 0.3 + r() * 0.2; const slot = r() < 0.3 ? Math.floor(w * (0.35 + r() * 0.3)) : -99;
     for (let i = 0; i < w; i += 1) {
       const x = x0 + i; const u = (i + 0.5) / w; const e = Math.abs(u - 0.5) * 2; const step = Math.round((h2(i >> 3, 7, s0 + x0) - 0.5) * 5); // (its top is broken into blocks)
       const y0 = top + Math.round(dome * e ** 4 * 3) + step; if (slot > 0 && Math.abs(i - slot) < 3) { for (let y = y0 + 6; y < NH; y += 1) p.set(x, y, i === slot - 2 ? RED[3] : i === slot + 2 ? RED[1] : lit(RED[4], -0.3)); continue; }

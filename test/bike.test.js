@@ -107,6 +107,30 @@ test('the west: red rock ramps over gorges, with the train trestle to roll over 
   assert.ok(jump(m.gorge.x + m.gorge.w + 8).includes('gorgejump'), 'clear across: Gorge jumper');
 });
 
+test('Zion: slickrock fins leap over the Narrows; clear it for the card, and the canyon echoes back', async () => {
+  const { Bike } = await import('../js/bike.js');
+  assert.equal(TWISTS['bg-zion'].feature, 'narrows');
+  assert.equal(TRICK.narrowsleap.map, 'bg-zion');
+  const g = new Bike({ W: 213, H: 120, map: 'bg-zion', tier: 2, seed: 5, day: '2026-11-21', kid: { name: 'A', buddy: { species: 'fox', outfit: {} }, gear: { bike: 2 } }, visitor: { name: 'B', buddy: { species: 'bear', outfit: {} }, gear: { bike: 2 } } });
+  const fins = g.kickers.filter((k) => k.kind === 'fin');
+  assert.ok(fins.length >= 4, `slickrock fins (${fins.length})`);
+  for (const m of fins) {
+    assert.ok(m.gorge?.kind === 'narrows' && m.gorge.x > m.lip, 'the Narrows just past the lip');
+    assert.ok(!g.features.some((f) => f.kind === 'rail' && f.x < m.gorge.x + m.gorge.w && f.x + f.w > m.gorge.x), 'no rail over it');
+    for (let x = m.gorge.x; x < m.gorge.x + m.gorge.w; x += 1) assert.ok(Math.abs(g.ground(x + 1) - g.ground(x)) < 2, 'the stone bridge carries the ground across');
+  }
+  const k = g.kid; const m = fins[0]; const flat = () => Math.atan(g.slope(k.x)) * (180 / Math.PI);
+  const jump = (to) => { k.state = 'ground'; k.x = m.lip; k.y = g.ground(m.lip); k.v = 120; g.launch(k, m); k.air.t = 1.2; k.x = to; k.angle = flat(); g.land(k, g.ground(k.x), flat(), null); return g.got.map((c) => c.id); };
+  assert.ok(!jump(m.gorge.x + m.gorge.w / 2).includes('narrowsleap'), 'landing on the bridge: no card');
+  assert.equal(g.echoes, null);
+  assert.ok(jump(m.gorge.x + m.gorge.w + 8).includes('narrowsleap'), 'clear across: the card');
+  const word = g.echoes.word; g.pops.length = 0;
+  for (let i = 0; i < 70; i += 1) { g.t += 1 / 30; g.echo(); }
+  assert.equal(g.pops.length, 3);
+  assert.equal(g.echoes, null, 'three echoes, then quiet');
+  assert.ok(word.length > 3);
+});
+
 test('tailwhips and barspins: their own cards, combos with the old moves, and the secret Kitchen sink', () => {
   assert.deepEqual(comboCards(0, 0, 0, 1, 0), ['tailwhip']);
   assert.deepEqual(comboCards(0, 0, 0, 0, 2), ['doublebar']);
@@ -119,7 +143,7 @@ test('tailwhips and barspins: their own cards, combos with the old moves, and th
   assert.equal(trickName(0, 1, 0, 1, 0), '360 + tailwhip');
   assert.equal(trickName(0, 0, 0, 0, 2), 'Double barspin');
   assert.equal(trickName(0, 0, 1, 0, 1), 'Barspin + no-hander');
-  assert.equal(TRICKS.length, 47);
+  assert.equal(TRICKS.length, 48);
 });
 
 test('every card but the secret ones has a riddle and the thumbs that do it; try next needs the parts', () => {
