@@ -16,7 +16,8 @@ import { ORCA_LEAP, FJORD_PAL } from './fjordlife.js';
 import { outlined, CHEST_CLOSED, CHEST_PALS } from './treasure-art.js';
 import { owlFrames, parrotFrames, ghostShipPic, octoFrames, paintArms, paintWorm, phoenixFrames, showTikis, whaleFrames } from './showart.js';
 
-import { wokenGoblin } from './zionsprites.js';
+import * as BONES from './zionbones.js';
+import { nightColor, nightSprite } from './nightfx.js';
 import { VILLAGE_MAPS } from './villagemaps.js';
 
 import * as KEYS from './keyssprites.js';
@@ -980,70 +981,174 @@ SHOWS['bg-west'] = {
   },
 };
 
-// Zion Canyon: a summer storm. Clouds roll over the rim, thunder wakes the Stone Giant, and the rain
-// pours off its back in waterfalls. Then the sun is out, there is a rainbow from rim to rim, and
-// the goblin rocks, who thought nobody was looking, come through in a conga line with the buddy.
-let zionGoblins = null;
+// Zion Canyon: the monsoon comes. Rain pours off the Stone Giant and a flash flood runs over the
+// ground, washing the dirt off a row of old bones and picking the buddy up in a raft. The sun comes
+// out, the dinosaurs' skeletons climb out of the ground, and they have the best day in 66 million
+// years: a backflip on a mountain bike, sandboarding off the giant's back, a hang glider, a climbing
+// rope, a kayak and the raft, with the goblin rocks holding up the scores. They end with a dance, and lie
+// down in their beds again.
+// (S.crew: where each one's bones lie, across the screen; the ground they are in is by the giant's feet.)
 SHOWS['bg-zion'] = {
-  dur: 10,
-  sfx: [[0, 'whoosh'], [0.9, 'thunder'], [1.4, 'rain'], [2.2, 'thunder'], [2.6, 'rain'], [3.4, 'rain'], [4.4, 'sparkle'], [5.0, 'boing'], [5.4, 'bikeBonk'], [5.8, 'boing'], [6.2, 'bikeBonk'], [6.6, 'boing'], [7.0, 'bikeBonk'], [7.4, 'whee'], [7.8, 'boing'], [8.8, 'sparkle']],
-  quake: [[0.9, 1.4], [2.2, 2.6]],
+  dur: 15,
+  lights: true,
+  sfx: [[0, 'whoosh'], [0.7, 'thunder'], [1.1, 'rain'], [1.7, 'rumble'], [2.1, 'thunder'], [2.2, 'splash'], [2.6, 'rain'], [3.3, 'splash'], [3.7, 'sparkle'], [4.6, 'rumble'], [4.8, 'pop'], [4.96, 'pop'], [5.12, 'pop'], [5.28, 'pop'], [5.44, 'pop'],
+    [6.0, 'boing'], [6.3, 'boing'], [6.6, 'splash'], [7.1, 'whee'], [8.6, 'sparkle'], [8.8, 'whee'], [9.5, 'splash'], [10.1, 'whee'], [11.5, 'splash'], [12.4, 'boing'], [12.9, 'boing'], [13.4, 'boing'], [13.9, 'sparkle']],
+  quake: [[0.7, 1.1], [1.7, 2.5], [4.6, 5]],
   init(S, V) {
-    const Z = VILLAGE_MAPS['bg-zion']; S.rocks = Z.props.filter((p) => p.kind === 'goblin').map((p) => ({ x: p.x, y: p.y, h: p.h })); S.giant = { x: Z.landmark.x + Z.landmark.w / 2, y: Z.landmark.y + Z.landmark.h / 2 };
-    zionGoblins ||= [22, 17, 26, 19, 24, 18].map((h, k) => [wokenGoblin(h, k + 3, 0), wokenGoblin(h, k + 3, 2)]);
-    S.drops = Array.from({ length: 170 }, () => [Math.random(), Math.random(), rand(0.7, 1.3)]);
+    const Z = VILLAGE_MAPS['bg-zion']; S.giant = { x: Z.landmark.x + Z.landmark.w / 2, y: Z.landmark.y + Z.landmark.h / 2 };
+    S.rocks = Z.props.filter((p) => p.kind === 'goblin').map((p) => ({ x: p.x - S.giant.x, y: p.y - S.giant.y, h: p.h }));
+    S.drops = Array.from({ length: 220 }, () => [Math.random(), Math.random(), rand(0.7, 1.3)]);
     S.puffs = Array.from({ length: 34 }, (_, k) => [(k / 34) + rand(-0.03, 0.03), rand(0, 1), rand(11, 20) * (V.big > 2 ? 1.25 : 1)]);
+    // where they lie: a line across the ground, with room left for the buddy's raft (and the river)
+    const home = V.now().x - 85; const a = V.aw > 300 ? 62 : 0; const left = Math.max(0, home - 40 - a); const right = Math.max(0, V.aw - home - 40);
+    const n = Math.round((5 * left) / (left + right)); const up = V.aw > 300 ? 9 : 30;
+    S.crew = BONES.CREW.map((skull, k) => ({ skull, x: k < n ? a + (left * (k + 0.5)) / n : home + 40 + (right * (k - n + 0.5)) / (5 - n), up: (k % 2) * up })).map((c, k) => ({ ...c, x: Math.min(c.x, V.aw - 36), to: V.aw > 300 ? Math.min(c.x, V.aw - 36) : 30 + ((V.aw - 64) * k) / 4, lift: ((k + (V.aw > 300 ? 0 : 1)) % 2) * up })); // (to, lift: its place in the dance)
+    // (at night the bones and their gear glow in the dark: only the land's things take the night's colors)
+    S.at = V.night ? (img) => nightSprite(img, 'bg-zion') : (img) => img; S.col = V.night ? (c) => nightColor(c, 'bg-zion') : (c) => c;
   },
   step(ctx, t, V, S, frame) {
-    const spot = V.now();
-    const storm = span(t, 0, 1.3) - span(t, 4, 5);
-    ctx.fillStyle = `rgba(40, 34, 78, ${(storm * 0.5).toFixed(3)})`; ctx.fillRect(0, V.top, V.aw, V.h);
-    const bolt = (t > 0.9 && t < 1.0) || (t > 1.1 && t < 1.18) || (t > 2.2 && t < 2.32);
-    if (bolt) { ctx.fillStyle = 'rgba(255, 250, 220, 0.55)'; ctx.fillRect(0, V.top, V.aw, V.h); let x = V.aw * (t < 2 ? 0.24 : 0.78); ctx.fillStyle = '#fffbe0'; for (let y = V.top; y < V.top + V.h * 0.5; y += 4) { x += (((y * 7) % 11) - 5) * 1.1; ctx.fillRect(Math.round(x), y, 3, 5); } }
-    // the rain, and the falls off the giant's back
+    const spot = V.now(); const ground = Math.min(spot.y + 92, V.bottom - 32); // where the bones lie and the skeletons dance
+    const lift = 1.75 + Math.max(0, spot.x - 85 + 30) / (V.aw * 0.85); // when the flood reaches the buddy
+    const at = (img, x, y, turn = 0, flip = 1, foot = img.height) => { ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(turn); ctx.scale(flip, 1); ctx.drawImage(img, -Math.round(img.width / 2), -foot); ctx.restore(); };
+    const spray = (x, y, n, wide = 14, c = ['#e4ac84', '#f8e0c0', '#c67e5e']) => { for (let k = 0; k < n; k += 1) S.parts.add({ x: x + rand(-wide, wide), y, vx: rand(-1.6, 1.6), vy: rand(-3.2, -1), g: 0.2, max: 16, size: k % 3 ? 1 : 2, c: S.col(pick(c)) }); };
+    const dust = (x, y, n) => spray(x, y, n, 10, ['#eab088', '#bc6c50', '#f4deb8']);
+    ctx.canvas.classList.toggle('buddy-away', t > lift && t < 14.8); // (it is in the raft: village.css)
+    ctx.imageSmoothingEnabled = false;
+
+    // ---- the sky ----
+    const storm = span(t, 0, 1) - span(t, 3.5, 4.4);
+    ctx.fillStyle = `rgba(48, 32, 66, ${(storm * 0.48).toFixed(3)})`; ctx.fillRect(0, V.top, V.aw, V.h);
+    const bow = span(t, 3.8, 5) - span(t, 13.6, 14.5);
+    if (bow > 0) ['224, 60, 60', '255, 150, 50', '255, 216, 70', '90, 206, 110', '60, 160, 240', '140, 100, 246'].forEach((c, i) => {
+      ctx.strokeStyle = `rgba(${c}, ${(bow * (V.night ? 0.28 : 0.5)).toFixed(3)})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(V.aw / 2, V.top + V.h * 0.72, V.aw * 0.47 - i * 4, V.h * 0.6 - i * 4, 0, Math.PI, Math.PI + Math.PI * span(t, 3.8, 5.2)); ctx.stroke();
+    });
+
+    // ---- the ground: the rain washes the dirt off the bones ----
+    const front = -30 + (t - 1.7) * V.aw * 0.85; // the head of the flood
+    S.crew.forEach((c, k) => {
+      const y = ground - c.up; const born = 4.8 + k * 0.16;
+      const show = span(t, 0.2, 0.9) - span(t, 13.4, 14.4); if (show <= 0) return;
+      const wash = Math.max(0, Math.min(8, Math.floor(((t - 1.1) / 0.8) * 2) + Math.floor((front - c.x) / (V.aw * 0.11)))); // (a little by the rain, the rest by the flood)
+      ctx.globalAlpha = show; ctx.drawImage(S.at(BONES.boneBed(k, t < born ? wash : 'empty')), Math.round(c.x - 29), Math.round(y - 14)); ctx.globalAlpha = 1;
+      if (wash > 0 && wash < 8 && frame % 2 === 0) S.parts.add({ x: c.x + rand(-26, 26), y: y + rand(-6, 4), vx: rand(1, 2.4), vy: rand(0, 0.5), g: 0.02, max: 14, size: 2, c: S.col(pick(['#9c5442', '#bc6c50', '#7e3e38'])) });
+    });
+
+    // ---- the flash flood: a wall of red water from the west, and then a river along the bottom ----
+    const low = V.bottom - 21; const high = Math.max(spot.y + 34, low - 34);
+    const sink = span(t, 2.9, 3.8); const gone = span(t, 12.2, 13.3); const river = high + (low - high) * sink + (V.bottom + 6 - low) * gone;
+    const level = (x) => river + Math.sin(x * 0.07 + t * 5) * 1.6 + Math.sin(x * 0.19 - t * 7) - (x > front - 60 ? Math.sin(Math.min(1, (front - x) / 60) * Math.PI) * 11 : 0) + (x > front - 14 ? ((x - front + 14) / 14) ** 2 * 30 : 0);
+    const water = (x0, x1) => { // (in strips, so its top can wave)
+      if (t < 1.7 || gone >= 1) return;
+      const tex = S.at(BONES.flood(Math.floor(t * 8) % 4)); const foam = S.col('#fff2dc'); const run = Math.floor(t * 90);
+      for (let x = x0; x < Math.min(x1, front); x += 3) {
+        const y = Math.round(level(x)); const h = Math.ceil(V.bottom - y); if (h <= 0) continue;
+        const sx = (((x - run) % 126) + 126) % 126;
+        ctx.globalAlpha = 0.95; ctx.drawImage(tex, sx, 0, 3, Math.min(48, h), x, y, 3, Math.min(48, h)); if (h > 48) ctx.drawImage(tex, sx, 0, 3, Math.min(48, h - 48), x, y + 48, 3, Math.min(48, h - 48)); ctx.globalAlpha = 1;
+        ctx.fillStyle = foam; ctx.fillRect(x, y - 1, 3, 2); if ((x + run) % 5 < 2) ctx.fillRect(x, y + 2, 2, 1);
+      }
+    };
+    if (t > 1.7 && front < V.aw + 20) spray(front - 4, level(front - 22) + 4, 5, 8);
+
+    // the buddy's raft: the flood lifts it off the ground by the giant, and after that it rides
+    const home = spot.x - 85; let rx = home;
+    if (t > 6.6) { const u = (t - 6.6) / 5.4; const wide = V.aw + 90; rx = u < 1 ? -45 + (((home + 45 + u * wide * 2) % wide) + wide) % wide : home; }
+    const afloat = Math.max(0, Math.min(1, (t - lift) / 0.3)); const ry = Math.min(level(rx) + 5, V.bottom - 6); const turn = Math.sin(t * 6) * 0.1 + (t > 6.6 && t < 12 ? Math.cos(t * 4) * 0.1 : 0);
+    const inRaft = t > 6.4 && t < 12.6;
+    const raftNow = () => {
+      if (t < lift || t > 14.8) return;
+      const bob = Math.sin(t * 7) * 2; const f = Math.floor(t * 5) % 2;
+      ctx.save(); ctx.translate(Math.round(rx), Math.round(ry + bob + (1 - afloat) * 10)); ctx.rotate(gone > 0.6 ? 0 : turn);
+      ctx.drawImage(BONES.bigRaft('back'), -37, -26);
+      if (inRaft) { ctx.drawImage(BONES.rafter('trike', f), -46, -52); ctx.drawImage(BONES.rafter('raptor', 1 - f), 4, -50); }
+      buddyAt(ctx, S, -13, -34 - (inRaft && f ? 3 : 0), 26);
+      ctx.drawImage(BONES.bigRaft('front'), -37, -26); ctx.restore();
+      if (t > 6.6 && t < 12 && frame % 2 === 0) spray(rx + 34, ry - 2, 3, 5);
+    };
+
+    // ---- up they come ----
+    const cheer = Math.floor(t * 4) % 4;
+    if (t < 6.8) S.crew.forEach((c, k) => {
+      const born = 4.8 + k * 0.16; if (t < born) return; const y = ground - c.up; const rise = span(t, born, born + 0.6); const go = 6.0 + k * 0.12; const u = Math.max(0, t - go);
+      const img = BONES.dancer(c.skull, rise < 1 ? 0 : (cheer + k) % 4); const h = Math.round(img.height * rise);
+      if (rise < 1) { ctx.drawImage(img, 0, 0, img.width, Math.max(1, h), Math.round(c.x - 34 + (frame % 2 ? 1 : -1)), Math.round(y - h + 4), img.width, Math.max(1, h)); if (frame % 2) dust(c.x, y, 3); return; }
+      if (u > 0 && u < 0.06) dust(c.x, y, 10);
+      at(img, c.x, y + 4 - u * 330 + u * u * 130, u * 5 * (k % 2 ? 1 : -1)); // off they go
+    });
+
+    // ---- the extreme sports ----
+    const on = t > 6.4 && t < 12.5; const f2 = Math.floor(t * 9) % 2;
+    // a hang glider, for one who has wings: across, round a loop, and back
+    if (on) for (const [t0, dir] of [[6.5, 1], [9.7, -1]]) {
+      const u = (t - t0) / 2.9; if (u < 0 || u > 1) continue;
+      const x = -60 + u * (V.aw + 120); const l = Math.max(0, Math.min(1, (u - 0.4) / 0.24)); const a = l * Math.PI * 2; const y = V.top + 74 + Math.sin(u * 7) * 6;
+      ctx.save(); ctx.translate(Math.round((dir > 0 ? x : V.aw - x) + Math.sin(a) * 24 * dir), Math.round(y - (1 - Math.cos(a)) * -16)); ctx.scale(dir, 1); ctx.rotate(-a + Math.sin(u * 9) * 0.08); ctx.drawImage(BONES.glider(f2), -48, -32); ctx.restore();
+      if (frame % 2 === 0) S.parts.add({ x: (dir > 0 ? x : V.aw - x) - dir * 40, y: y + 6, max: 12, star: true, c: '#ffffff' });
+    }
+    // down a rope: kick off, swing out, slide, and again (on a phone at the right, clear of the chores' bubbles)
+    if (on) {
+      const u = (t - 6.5) / 5.6; const x = V.aw > 300 ? Math.max(34, Math.min(V.aw * 0.1, spot.x - 150)) : V.aw - 26; const kick = (u * 6) % 1; const out = Math.sin(kick * Math.PI);
+      const y = V.top - 30 + (Math.floor(u * 6) + ease(kick)) / 6 * (Math.min(ground - 26, spot.y + 40) - V.top + 40); const img = BONES.climber(out > 0.35 ? 1 : 0); const lean = out * (V.aw > 300 ? 0.24 : 0.07);
+      ctx.save(); ctx.translate(Math.round(x), V.top - 20); ctx.rotate(lean); const L = y - V.top + 20;
+      for (let q = 0; q < L; q += 2) { ctx.fillStyle = q % 4 ? '#ffe05a' : '#ff6ab0'; ctx.fillRect(-1, q, 2, 2); }
+      ctx.drawImage(img, -38, Math.round(L) - 20); ctx.restore();
+    }
+    // the mountain bike: down the rocks, off the ramp, a double backflip over the giant, and the judges
+    const r0 = Math.max(22, spot.x - 112); const r1 = Math.min(V.aw - 26, spot.x + 104); const flat = spot.y + 50;
+    if (on) for (const [t0, spins] of [[6.7, 1], [9.6, 2]]) {
+      const u = (t - t0) / 2.6; if (u < -0.1 || u > 1.1) continue;
+      const rampUp = Math.min(1, span(u, -0.1, 0.05), 1 - span(u, 0.95, 1.1)); ctx.globalAlpha = rampUp; ctx.drawImage(S.at(BONES.ramp()), Math.round(r0 - 40), Math.round(flat - 24)); ctx.globalAlpha = 1;
+      let x; let y; let a = 0;
+      if (u < 0.2) { const q = u / 0.2; x = -36 + (r0 + 36) * q; const on2 = Math.max(0, (x - r0 + 40) / 44); y = flat - on2 ** 1.7 * 22; a = -on2 * 0.55; } else if (u < 0.76) { const q = (u - 0.2) / 0.56; x = r0 + (r1 - r0) * q; y = flat - 22 * (1 - q) - Math.sin(q * Math.PI) * Math.min(124, spot.y - V.top + 30); a = -0.55 * (1 - q) - q * Math.PI * 2 * spins; if (frame % 2 === 0) S.parts.add({ x, y: y - 24, max: 14, star: true, c: pick(['#fff4c0', '#c8f0ff', '#ffd0c0']) }); } else { const q = (u - 0.76) / 0.24; x = r1 + (V.aw + 50 - r1) * q; y = flat - Math.abs(Math.sin(q * 6)) * 5 * (1 - q); if (q < 0.12) dust(x, flat, 6); }
+      if (u < 0) continue;
+      ctx.save(); ctx.translate(Math.round(x), Math.round(y - 27)); ctx.rotate(a); ctx.drawImage(BONES.biker(Math.floor(t * 12) % 2), -33, -30); ctx.restore();
+      // the goblin rocks give it scores
+      if (u > 0.8) S.rocks.slice(1, 5).forEach((g, k) => { const pop2 = Math.min(1, (u - 0.8 - k * 0.03) * 14); if (pop2 > 0) ctx.drawImage(BONES.scoreCard(k === 2 && spins === 1 ? '9.5' : '10'), Math.round(spot.x + g.x - 3), Math.round(spot.y + g.y - 26 * pop2)); });
+    }
+    // a sandboard down the giant's back, off the end of its tail, all the way round, and away
+    if (on) for (const t0 of [7.6, 10.3]) {
+      const u = (t - t0) / 1.9; if (u < 0 || u > 1) continue; let x; let y; let a; const [x0, y0, x2, y2] = [spot.x - 12, spot.y - 34, spot.x - 66, spot.y + 26];
+      if (u < 0.42) { const q = (u / 0.42) ** 1.5; x = x0 + (x2 - x0) * q; y = y0 + (y2 - y0) * q * q; a = -0.15 - q * 0.6; if (frame % 2 === 0) dust(x + 18, y, 2); } else { const q = (u - 0.42) / 0.58; x = x2 + (-60 - x2) * q; y = y2 - Math.sin(q * 2.6) * 62 + q * 8; a = -0.5 - q * Math.PI * 2; }
+      ctx.save(); ctx.translate(Math.round(x), Math.round(y - 26)); ctx.scale(-1, 1); ctx.rotate(-a); ctx.drawImage(BONES.boarder(f2), -35, -31); ctx.restore();
+    }
+    // on the river: the raft, then the kayak, which does a roll, towing the hatchling in its tube
+    if (on) {
+      const wide = V.aw + 150; const u = (t - 6.6) / 5.4; const x = ((home + 45 + wide * 0.5 + u * wide * 2) % wide) - 50; const y = Math.min(level(x) + 2, V.bottom - 8); const roll = Math.max(0, Math.min(1, (((t - 6.6) % 2.7) - 1.1) / 0.6)); const leap = Math.sin(roll * Math.PI) * 34;
+      ctx.fillStyle = '#fff2dc'; const bx = x - 74; const by = Math.min(level(bx) + 6, V.bottom - 6) - Math.abs(Math.sin(t * 5)) * 9;
+      for (let q = 0; q <= 1; q += 0.05) ctx.fillRect(Math.round(x - 36 + (bx + 14 - x + 36) * q), Math.round((y - leap - 6) * (1 - q) + (by - 6) * q + Math.sin(q * Math.PI) * 5), 2, 1);
+      at(BONES.tuber(f2), bx, by, Math.sin(t * 8) * 0.2, 1, 24);
+      ctx.save(); ctx.translate(Math.round(x), Math.round(y - leap - 16)); ctx.rotate(roll * Math.PI * 2 + Math.sin(t * 6) * 0.1); ctx.drawImage(BONES.kayaker(Math.floor(t * 8) % 4), -42, -34); ctx.restore();
+      if ((roll > 0 && roll < 0.14) || roll > 0.88 && roll < 1) spray(x, y - 4, 8, 26);
+    }
+    raftNow();
+    water(0, V.aw + 3);
+
+    // ---- everybody dances ----
+    if (t > 12.3) S.crew.forEach((c, k) => {
+      const y = ground - c.lift; const u = (t - 12.3 - k * 0.08) / 0.5; if (u < 0) return; const bed = 13.9 + k * 0.1; if (t >= bed) { if (t < bed + 0.06) dust(c.to, y, 18); return; } const beat = Math.floor((t - 12.3) * 5) % 4;
+      const fall = Math.min(1, u); const hop = u > 1 ? Math.abs(Math.sin((t - 12.3) * 5 * Math.PI / 2)) * 7 : 0;
+      ctx.fillStyle = 'rgba(40, 20, 50, 0.3)'; ctx.fillRect(Math.round(c.to - 14), Math.round(y + 2), 28, 2);
+      at(BONES.dancer(c.skull, beat, true), c.to, y + 4 - (1 - fall * fall) * (y - V.top + 60) - hop);
+      if (u > 0.95 && u < 1.1) dust(c.to, y, 6);
+    });
+    if (t > 12.6 && frame % 2 === 0) S.parts.add({ x: rand(0, V.aw), y: V.top + rand(0, V.h * 0.7), vy: 0.6, max: 20, size: 2, c: pick(['#f0503e', '#ffd84a', '#5ad080', '#4aa8f0', '#ff6ab0']) });
+
+    // ---- the storm, over everything ----
     if (storm > 0.05) {
-      ctx.fillStyle = `rgba(200, 232, 255, ${(storm * 0.75).toFixed(3)})`;
-      for (const [x, y, v] of S.drops) { const yy = (y + t * v * 1.9) % 1; ctx.fillRect(Math.round(((x - yy * 0.12 + 1) % 1) * V.aw), Math.round(V.top + yy * V.h), 1, 5); }
+      ctx.fillStyle = `rgba(206, 226, 250, ${(storm * 0.7).toFixed(3)})`;
+      for (const [x, y, v] of S.drops) { const yy = (y + t * v * 2.4) % 1; ctx.fillRect(Math.round(((x - yy * 0.22 + 1) % 1) * V.aw), Math.round(V.top + yy * V.h), 1, 7); }
     }
-    const pour = span(t, 1.6, 2.6) - span(t, 4.4, 5.2);
+    const pour = span(t, 0.9, 1.7) - span(t, 3.6, 4.4);
     if (pour > 0) for (const [dx, y0, w, h] of [[-54, 2, 4, 38], [-34, -14, 3, 52], [-8, -16, 4, 54], [12, -8, 3, 46]]) {
-      const len = h * span(t, 1.6, 2.4);
+      const len = h * span(t, 0.9, 1.7);
       for (let y = 0; y < len; y += 1) for (let x = 0; x < w; x += 1) { const n = (((x * 13 + Math.floor(y - t * 60) * 7) % 11) + 11) % 11; ctx.fillStyle = `rgba(${n < 4 ? '255, 255, 255' : n < 8 ? '190, 228, 240' : '110, 180, 204'}, ${(pour * 0.55).toFixed(2)})`; ctx.fillRect(Math.round(spot.x + dx + x + Math.sin(y * 0.2) * 2), Math.round(spot.y + y0 + y), 1, 1); }
-      if (len >= h - 1 && frame % 2 === 0) S.parts.add({ x: spot.x + dx + rand(0, w), y: spot.y + y0 + h, vx: rand(-1.4, 1.4), vy: rand(-1.8, -0.6), g: 0.14, max: 12, c: '#f0fcff' });
     }
-    // the clouds over the rim
-    const slide = 1 - span(t, 0, 1.2) + span(t, 4, 5.4);
+    const slide = 1 - span(t, 0, 0.9) + span(t, 3.5, 4.7);
     if (slide < 1) for (const [u, d, r] of S.puffs) {
       const x = u * V.aw * 1.1 + (u < 0.5 ? -1 : 1) * slide * V.aw * 0.7; const y = V.top + 4 + d * 16;
-      for (const [k, c] of [[0, '#4a4668'], [-3, '#6e6a8c'], [-6, '#9490b0']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(Math.round(x + k * 0.6), Math.round(y + k), Math.round(r + k * 0.8), 0, Math.PI * 2); ctx.fill(); }
+      for (const [k, c] of [[0, '#4a4668'], [-3, '#6e6a8c'], [-6, '#9490b0']]) { ctx.fillStyle = S.col(c); ctx.beginPath(); ctx.arc(Math.round(x + k * 0.6), Math.round(y + k), Math.round(r + k * 0.8), 0, Math.PI * 2); ctx.fill(); }
     }
-    // the goblins are off their pitch while they dance (a patch of the ground from below each), and
-    // the buddy is at the head of the line, not standing by (.goblins-out, village.css)
-    const out = t > 4.6 && t < 9.6; ctx.canvas.classList.toggle('goblins-out', out);
-    const village = ctx.canvas.closest('.village')?.querySelector('.village-land');
-    if (village && S.rocks) for (const g of S.rocks) {
-      const x = Math.round(spot.x + g.x - S.giant.x); const y = Math.round(spot.y + g.y - S.giant.y);
-      if (out) { ctx.save(); ctx.beginPath(); ctx.ellipse(x + 9, y + g.h * 0.3, 10, g.h * 0.36 + 2, 0, 0, Math.PI * 2); ctx.ellipse(x + 9, y + g.h * 0.75, 10, g.h * 0.32 + 1, 0, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(village, g.x - 3, g.y + 35, 24, g.h + 7, x - 3, y - 3, 24, g.h + 7); ctx.restore(); }
-      if ((t > 4.55 && t < 4.75) || (t > 9.5 && t < 9.7)) for (let k = 0; k < 3; k += 1) S.parts.add({ x: x + rand(0, 16), y: y + g.h, vx: rand(-1, 1), vy: rand(-1, -0.2), g: 0.03, max: 14, size: 2, c: k % 2 ? '#e8a884' : '#f4dcc0' });
-    }
-    // the rainbow
-    const bow = span(t, 4.4, 5.6) - span(t, 9, 9.8);
-    if (bow > 0) ['224, 60, 60', '255, 150, 50', '255, 216, 70', '90, 206, 110', '60, 160, 240', '140, 100, 246'].forEach((c, i) => {
-      ctx.strokeStyle = `rgba(${c}, ${(bow * 0.62).toFixed(3)})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(V.aw / 2, V.top + V.h * 0.72, V.aw * 0.47 - i * 4, V.h * 0.6 - i * 4, 0, Math.PI, Math.PI + Math.PI * span(t, 4.4, 5.8)); ctx.stroke();
-    });
-    // the conga line: hop, hop, hop, STOMP
-    if (t > 4.8 && t < 9.6) {
-      const u = (t - 4.8) / 4.8; const gap = 27; const run = V.aw + gap * 8; const foot = V.bottom - 26;
-      for (let k = 6; k >= 0; k -= 1) {
-        const x = -20 + u * run - k * gap; const beat = (t * 2.5 - k * 0.12); const hop = Math.abs(Math.sin(beat * Math.PI)); const big3 = Math.floor(beat) % 4 === 3 ? 20 : 9;
-        ctx.fillStyle = 'rgba(40, 20, 50, 0.3)'; ctx.fillRect(Math.round(x - 8 + hop * 2), Math.round(foot), Math.round(16 - hop * 4), 2);
-        if (k === 0) { buddyAt(ctx, S, x - 12, foot - 24 - hop * big3, 24); continue; }
-        const g = zionGoblins[k - 1][Math.floor(beat) % 2]; const tilt = Math.floor(beat) % 2 ? 0.14 : -0.14;
-        ctx.save(); ctx.translate(Math.round(x), Math.round(foot - hop * big3)); ctx.rotate(tilt); ctx.drawImage(g, -10, -g.height + 3); ctx.restore();
-        if (hop < 0.2 && frame % 2 === 0) S.parts.add({ x: x + rand(-7, 7), y: foot, vx: rand(-1, 1), vy: rand(-1.2, -0.3), g: 0.06, max: 12, c: k % 2 ? '#e8a884' : '#f4dcc0' });
-      }
-    }
-    if (t > 8.4 && frame % 3 === 0) S.parts.add({ x: rand(0, V.aw), y: V.top + rand(0, V.h * 0.7), vy: 0.5, max: 16, star: true, c: pick(['#fff4c0', '#c8f0ff', '#ffd0c0']) });
+    const bolt = (t > 0.7 && t < 0.8) || (t > 0.9 && t < 0.98) || (t > 2.1 && t < 2.22);
+    if (bolt) { ctx.fillStyle = 'rgba(255, 250, 220, 0.5)'; ctx.fillRect(0, V.top, V.aw, V.h); let x = V.aw * (t < 2 ? 0.24 : 0.78); ctx.fillStyle = '#fffbe0'; for (let y = V.top; y < V.top + V.h * 0.5; y += 4) { x += (((y * 7) % 11) - 5) * 1.1; ctx.fillRect(Math.round(x), y, 3, 5); } }
   },
 };
 
@@ -1200,7 +1305,7 @@ export function playShow(section, theme, { buddy = null, spot = null, spotNow = 
   let bottom = Math.min(r.height, (window.innerHeight || r.height) - r.top) / scale;
   if (bottom < top + 60) { top = 0; bottom = ah; }
   // sprites are drawn bigger on a wide screen
-  const V = { aw, top, bottom, h: bottom - top, mid: (top + bottom) / 2, cx: aw / 2, big: aw > 160 ? 3 : 2 };
+  const V = { aw, top, bottom, h: bottom - top, mid: (top + bottom) / 2, cx: aw / 2, big: aw > 160 ? 3 : 2, night: Boolean(section.closest('.village.night')) };
   const sp = spot ? { x: spot.x / scale, y: spot.y / scale } : null;
   V.spot = sp && sp.y > top && sp.y < bottom ? sp : { x: aw / 2, y: bottom - 8 };
   // where the landmark is this frame (the view may still be moving), or where it was at the start

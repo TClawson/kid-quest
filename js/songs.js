@@ -380,3 +380,22 @@ export const SHOW_SONGS = {
     drumVol: 0.8,
   },
 };
+
+/**
+ * Show tunes that are not in the songbook: they only play in their map's show.
+ * Zion Canyon: thunder low down while the storm is on, then River Runner (maploops.js) at double
+ * speed on a surf guitar, for skeletons on mountain bikes.
+ */
+const SURF = { harm: [1, 0.85, 0.7, 0.5, 0.42, 0.3, 0.2, 0.14, 0.1], env: 'pluck', ring: 0.6, attack: 0.003, soft: 10 };
+export const SHOW_TUNES = {
+  'bg-zion': {
+    name: 'Bones on Bikes', key: 'G',
+    bpm: 208, echo: 0.22, leadWave: SURF, leadVol: 0.6,
+    lead: ['G3 - - - F3 - - -', 'G3 - - - Bb3 - - -', 'G3 - A3 - Bb3 - B3 -', 'D4 D4 E4 E4 F#4 F#4 A4 A4', 'E5 - G5 - C6 - A5 G5', 'B5 - G5 - D5 - - -', 'E5 - G5 - C6 - E6 -', 'D6 - - A5 D5 - E5 F#5',
+      'F5 - A5 - C6 - A5 F5', 'G5 - E5 - C5 - E5 -', 'D5 - G5 - B5 - A5 -', 'G5 G5 . G5 G5 . D6 -', 'G5 - - - . . . .'],
+    chords: ['G', 'G', 'G', 'D', 'C', 'G', 'C', 'D', 'F', 'C', 'G D', 'G', 'G'],
+    bass: [[R, 2], [R, 2], [F, 2], [R, 2], [R, 3], [R, 2], [F, 2], [R, 2]],
+    drums: [['k..kk...', '..s...s.', 'hhhhhhhh']],
+    fill: ['k.k.k.k.', 's.ssssss', '........'],
+  },
+};

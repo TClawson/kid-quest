@@ -75,9 +75,10 @@ const HUM = {
 const STOMP = { kick: [105, 38, 0.3], tom: [150, 62, 0.26], snare: { len: 0.13, hp: 1000, vol: 0.4 }, hat: { len: 0.05, hp: 7500, vol: 0.1 }, open: { len: 0.2, hp: 6500, vol: 0.1 } };
 // Zion Canyon's: the same hum from across the canyon (slower to speak, darker, no vibrato), a
 // fingerpicked steel-string guitar (one string a note), and brushes with a soft foot.
-const FAR_HUM = { harm: HUM.harm, env: 'hold', attack: 0.11, fade: 0.6, breath: 0.05, body: [['lowpass', 1500, 0, 0.6], ['peaking', 480, 9, 2.2], ['peaking', 820, 5, 2.6]] };
 const PICKED = { harm: [1, 0.7, 0.46, 0.3, 0.2, 0.13, 0.09, 0.06], env: 'pluck', ring: 0.9, attack: 0.004, soft: 8 };
 const BRUSH = { kick: [92, 46, 0.2], tom: [165, 85, 0.2], snare: { len: 0.07, hp: 2400, vol: 0.2 }, hat: { len: 0.035, hp: 8200, vol: 0.09 }, open: { len: 0.14, hp: 7000, vol: 0.08 } };
+// a bass that rolls along like a river
+const ROLL = [[R, 2, 5], null, null, null, null, null, [R, 2, 1.6], null, [F, 2, 3.5], null, null, null, [R, 2, 1.8], null, [F, 2, 1.6], null];
 const WEST_RIFF_E = 'E2 - - - G2>G#2 - B2 - D3 - - - B2 - - -';
 
 export const LOOPS = {
@@ -426,31 +427,46 @@ export const LOOPS = {
       },
     ],
   },
-  // Zion Canyon: a hum calls across the canyon and the canyon hums it back, then a hiking tune over
-  // a fingerpicked guitar. F major, in eighths, 30 seconds round.
+  // Zion Canyon: an easy river groove. A picked guitar has the tune, a hum is the canyon answering
+  // it. G with an F chord in it, in sixteenths, 30 seconds round (Taylor picked it of three).
   'bg-zion': {
-    name: 'Good Morning, Canyon', bpm: 96, beat: 8, gain: 1.2, kit: BRUSH, drumVol: 0.7,
-    leadWave: HUM, leadVol: 0.4, lead2Wave: FAR_HUM, lead2Vol: 0.42, bassVol: 0.34,
-    bass: [[R, 2, 3.6], null, null, null, [F, 2, 3], null, null, null],
-    flow: { pattern: [[R, 3], [F, 3], [R, 4], [F, 3], [T, 3], [F, 3], [R, 4], [F, 3]], wave: PICKED, vol: 0.28, len: 2 },
+    name: 'River Runner', bpm: 112, beat: 16, echo: 0.15, gain: 1.2, kit: BRUSH, drumVol: 0.8,
+    leadWave: PICKED, leadVol: 0.6, lead2Wave: HUM, lead2Vol: 0.42, bassVol: 0.42,
+    bass: ROLL,
+    comp: { steps: [4, 12], wave: PICKED, vol: 0.15, lo: 55, len: 1.5, strum: 0.012 },
     sections: [
-      { // the hum calls, the canyon answers; only the guitar under it
-        name: 'The call',
-        lead: ['C4 - F4 - D4 - - -', '. . . . . . . .', 'G4 - A4 - C5 - - -', '. . . . . . . .'],
-        lead2: [null, 'C4 - F4 - D4 - - -', null, 'G4 - A4 - C5 - - -'],
-        chords: ['F', 'Bb', 'C', 'Dm'],
-        inv: [R, R, [R, 1], [R, 1]],
-        drums: [['........']],
+      { // the guitar calls, the hum answers
+        name: 'Put in',
+        barEighths: 8,
+        lead: ['D4 - - - G4 - - - A4 - - - G4 - E4 -', '. . . . . . . . . . . . . . . .', 'Bb3>B3 - - - D4 - - - G4 - - - A4 - - -', '. . . . . . . . . . . . . . . .'],
+        lead2: [null, 'D4 - - - G4 - - - A4 - - - G4 - E4 -', null, 'B3 - - - D4 - - - G4 - - - A4 - - -'],
+        chords: ['G', 'C', 'G', 'Em'],
+        inv: [R, [R, 1], R, R],
+        drums: [['k.....k...k.....', '....s.......s...']],
       },
-      { // the hiking tune
-        name: 'The trail',
+      { // the tune, the hum holding long notes under its second half
+        name: 'Downriver',
+        barEighths: 8,
         lead: [
-          'C4 - F4 - A4 - G4 F4', 'D4 - F4 - Bb4 - - -', 'A4 - C5 - A4 - F4 -', 'G4 - - - - - C4 -',
-          'D4 - F4 - A4 - G4 F4', 'Bb4 - C#5>D5 - - - C5 Bb4', 'A4 - F4 - G4 - E4 -', 'F4 - - - - - . .',
+          'E4 - - - G4 - - - C5 - - - A4 - G4 -', 'B4 - - - G4 - - - D4 - - - - - - -',
+          'E4 - - - G4 - - - C5 - - - E5 - - -', 'D5 - - - - - - - A4 - - - D4 - - -',
+          'F4 - - - A4 - - - C5 - - - A4 - F4 -', 'G4 - - - E4 - - - C4 - - - E4 - - -',
+          'D4 - - - G4 - - - Bb4>B4 - - - A4 - - -', 'G4 - - - - - - - - - - - . . . .',
         ],
-        chords: ['F', 'Bb', 'F', 'C', 'Dm', 'Bb', 'F C', 'F'],
-        inv: [R, R, R, [R, 1], [R, 1], R, F, R],
-        drums: [['k.......', '..h...h.'], ['k...k...', '..h...h.']],
+        lead2: [null, null, null, null, 'C4 - - - - - - - - - - - - - - -', 'C4 - - - - - - - - - - - - - - -', 'B3 - - - - - - - A3 - - - - - - -', 'B3 - - - - - - - - - - - . . . .'],
+        lead2Vol: 0.3,
+        chords: ['C', 'G', 'C', 'D', 'F', 'C', 'G D', 'G'],
+        inv: [[R, 1], R, [R, 1], [R, 1], R, [R, 1], R, R],
+        drums: [['k.....k...k.....', '....s.......s...', 'h.h.h.h.h.h.h.h.']],
+      },
+      { // the canyon hums the last line back, and the guitar walks up to the start
+        name: 'The echo',
+        barEighths: 8,
+        lead: ['. . . . . . . . . . . . . . . .', '. . . . . . . . D4 - E4 - F#4 - A4 -'],
+        lead2: ['D4 - - - G4 - - - B4 - - - A4 - - -', 'F#4 - - - - - - - - - - - . . . .'],
+        chords: ['G', 'D'],
+        inv: [R, [R, 1]],
+        drums: [['k.....k...k.....', '....s.......s...'], ['k.....k...k.....', '....s.......s.s.']],
       },
     ],
   },

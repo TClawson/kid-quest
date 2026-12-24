@@ -20,6 +20,7 @@ import { sprite as inked, CRAB, draw as drawRows } from './maplife.js';
 import { nightColor, nightSprite } from './nightfx.js';
 import { isleDepth } from './isles.js';
 import { dolphin } from './keyssprites.js';
+import { boneBed } from './zionbones.js';
 
 const FPS = 15;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -298,6 +299,7 @@ function nightPal(pal, mapId) {
   return p;
 }
 /** A picture (a canvas) as it looks at night on this map, or as it is by day. */
+const ZION_BEDS = [[88, 708], [139, 699], [190, 708], [328, 699], [390, 708]];
 const byNight = (env, pic) => (env.night ? nightSprite(pic, env.theme) : pic);
 
 // a 4 x 4 ordered dither, for pools of light that fade out in pixels the way the night's lamps do
@@ -803,8 +805,8 @@ Object.assign(LINGER, {
     },
   },
 
-  // The Stone Giant's storm: after rain, waterfalls run off every cliff in the canyon, with mist and
-  // a scrap of rainbow at the foot of each, and the little canyon tree frogs sing in the wet
+  // The Stone Giant's monsoon: after rain, waterfalls run off every cliff in the canyon, with mist and
+  // a scrap of rainbow at the foot of each, and the dinosaurs lie in their beds again, washed clean
   'bg-zion': {
     tint: [60, 90, 130, 0.1],
     init(env) {
@@ -817,6 +819,7 @@ Object.assign(LINGER, {
     low(ctx, t, env, st) {
       const on = env.fade * ease((t - 6) / 3); if (on <= 0.01) return;
       const v = env.view(); const dim = env.night ? 0.45 : 1;
+      ctx.globalAlpha = env.fade * ease((t - 13.8) / 0.8); ZION_BEDS.forEach(([x, y], k) => ctx.drawImage(byNight(env, boneBed(k, 8)), x - 29, y - 14)); ctx.globalAlpha = 1;
       for (const f of st.falls) {
         if (f.x < v.left - 20 || f.x > v.right + 20 || f.foot < v.top || f.top > v.bottom) continue;
         const len = (f.foot - f.top) * Math.min(1, on * 1.4);
@@ -827,8 +830,6 @@ Object.assign(LINGER, {
     },
   },
 
-  // The red rock arch: the sunset stays as a warm dusk, coyotes sit on the rocks and answer each
-  // other's howls across the map, and a tumbleweed rolls by now and then
   // The striped buoy: the glow of the sunset stays on the islands, the sea twinkles with little
   // glowing things that light up round the boat (and the buddy at the water's edge), and dolphins
   // come leaping by in a shower of light
@@ -873,6 +874,8 @@ Object.assign(LINGER, {
       for (let k = 0; k < 16; k += 1) { const w = u - k * 0.03; if (w <= 0 || w >= 1) continue; ctx.fillStyle = `rgba(${GLOWS[k % 3]}, ${(on * (1 - k / 16)).toFixed(3)})`; ctx.fillRect(Math.round(px(w) + Math.sin(k * 9) * 5), Math.round(py(w) + 6 + Math.cos(k * 7) * 5), 1 + (k % 3 === 0), 1); }
     },
   },
+  // The red rock arch: the sunset stays as a warm dusk, coyotes sit on the rocks and answer each
+  // other's howls across the map, and a tumbleweed rolls by now and then
   'bg-west': {
     tint: [80, 30, 70, 0.3],
     init(env) {
