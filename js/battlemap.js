@@ -23,13 +23,21 @@ const wall = (x, y, wave) => (wave
   : `<rect x="${f1(x - 34)}" y="${f1(y - 20)}" width="68" height="36" fill="#8d7768" stroke="${INK}" stroke-width="3"/><path d="M${f1(x - 34)} ${f1(y - 8)}h68M${f1(x - 34)} ${f1(y + 4)}h68M${f1(x - 12)} ${f1(y - 20)}v12M${f1(x + 14)} ${f1(y - 20)}v12M${f1(x)} ${f1(y - 8)}v12M${f1(x - 24)} ${f1(y - 8)}v12M${f1(x + 24)} ${f1(y - 8)}v12M${f1(x - 12)} ${f1(y + 4)}v12M${f1(x + 14)} ${f1(y + 4)}v12" stroke="${INK}" stroke-width="1.8"/>`);
 const heart = (x, y, on) => `<path d="M${f1(x)} ${f1(y + 5)}l-6 -6a3.4 3.4 0 0 1 6 -4a3.4 3.4 0 0 1 6 4z" fill="${on ? '#e03131' : '#8a819c'}" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>`;
 
+const door = (x, y) => `<path d="M${f1(x - 19)} ${f1(y + 22)}V${f1(y - 14)}a19 19 0 0 1 38 0V${f1(y + 22)}Z" fill="#7048c8" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M${f1(x - 13)} ${f1(y + 17)}V${f1(y - 13)}a13 13 0 0 1 13 -13V${f1(y + 17)}Z" fill="#4dabf7"/><path d="M${f1(x + 13)} ${f1(y + 17)}V${f1(y - 13)}a13 13 0 0 0 -13 -13V${f1(y + 17)}Z" fill="#ffd43b"/><path d="M${f1(x - 13)} ${f1(y - 4)}l13 -8l13 8M${f1(x - 13)} ${f1(y + 10)}l13 -8l13 8M${f1(x)} ${f1(y - 26)}V${f1(y + 17)}" fill="none" stroke="${INK}" stroke-width="2"/>`;
+// the Seedkeeper's tree: leaves around the feet of the friend it lifts
+const tree = (x, y) => `<path d="M${f1(x - 44)} ${f1(y + 16)}q4 -20 20 -14q6 -14 24 -14t24 14q16 -6 20 14q-6 16 -20 12q-8 10 -24 10t-24 -10q-14 4 -20 -12z" fill="#74a312" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M${f1(x - 32)} ${f1(y + 16)}q8 -8 14 0M${f1(x + 18)} ${f1(y + 16)}q8 -8 14 0" fill="none" stroke="#c0eb75" stroke-width="3" stroke-linecap="round"/>`;
+/** What a Specialist has put up, in a word: its marker on the table. */
+export const upName = (f) => ({ wall: 'wall', wave: 'wave', lift: 'tree', door: 'doors' }[R.jobAction(f)?.kind] || 'dome');
+
 /** A figure on its hex: a base in its side's color, its own picture, its hearts and what it carries. */
 function figure(b, f, x, y, look, up) {
   const pic = figurePic(recipeById(f.r)).replace('<svg ', `<svg x="${f1(x - 38)}" y="${f1(y - 68)}" width="76" height="95" `);
-  let out = `<ellipse cx="${f1(x)}" cy="${f1(y + 14)}" rx="34" ry="14" fill="${look.fill}" stroke="${up ? '#ffd43b' : INK}" stroke-width="${up ? 6 : 3}"/>`;
-  if (f.up && !f.wall) out += `<ellipse cx="${f1(x)}" cy="${f1(y - 8)}" rx="41" ry="40" fill="#74c0fc" fill-opacity="0.35" stroke="#1c7ed6" stroke-width="3"/>`;
+  let out = R.lifted(b, f) ? tree(x, y + 6) : '';
+  out += `<ellipse cx="${f1(x)}" cy="${f1(y + 14)}" rx="34" ry="14" fill="${look.fill}" stroke="${up ? '#ffd43b' : INK}" stroke-width="${up ? 6 : 3}"/>`;
+  if (f.up && !f.wall && !f.lift && !f.door) out += `<ellipse cx="${f1(x)}" cy="${f1(y - 8)}" rx="41" ry="40" fill="#74c0fc" fill-opacity="0.35" stroke="#1c7ed6" stroke-width="3"/>`;
   out += `<g${f.done ? ' opacity="0.7"' : ''}>${pic}</g>`;
   for (let i = 0; i < f.max; i += 1) out += heart(x + (i - (f.max - 1) / 2) * 13, y + 20, i < f.max - f.hits);
+  if (f.door) out += `<g transform="translate(${f1(x - 30)} ${f1(y - 14)}) scale(0.62)">${door(0, 0)}</g>`;
   if (f.sparks) out += star(x + 27, y - 30, 14);
   if (b.buddy === f.id) out += robot(x + 27, y - 26, 12);
   return out;
@@ -73,6 +81,7 @@ export function battleMap(b, looks, o = {}) {
     if (b.buddyAt === c.id) out += robot(...lift, f ? 11 : 17);
     const w = b.figs.find((y2) => y2.wall === c.id);
     if (w) out += wall(x, y - 4, R.jobAction(w).kind === 'wave');
+    if (b.figs.some((y2) => y2.door === c.id && !y2.out)) out += f ? `<g transform="translate(${f1(x - 30)} ${f1(y - 8)}) scale(0.62)">${door(0, 0)}</g>` : door(x, y - 2);
     return out;
   };
   // the figures stand over the hexes, the lower ones in front; taps go through to the hex
@@ -94,7 +103,7 @@ export function battleMap(b, looks, o = {}) {
 export function orderWords(b, s, name) {
   const f = R.figOf(b, s.f);
   const me = name(f);
-  const off = f.up && !(b.turn?.f === f.id && b.turn.acts) ? `Take its ${f.wall ? (R.jobAction(f).kind === 'wave' ? 'wave' : 'wall') : 'dome'} away first.` : '';
+  const off = f.up && !(b.turn?.f === f.id && b.turn.acts) ? `Take its ${upName(f)} away first.` : '';
   const say = (words, go, small = '') => ({ words, go, small: [off, small].filter(Boolean).join(' ') });
   if (s.do === 'move') return f.at ? say(`Move the ${me} from ${f.at} to ${s.to}.`, 'Moved!') : say(`Put the ${me} on ${s.to}.`, 'Done!', 'It comes from beside the map.');
   if (s.do === 'fire') return say(`The ${me} shoots the ${name(R.figOf(b, s.at))}!`, '🎲 Roll its dice');
@@ -112,6 +121,10 @@ export function orderWords(b, s, name) {
       dome: say(`The ${me} puts up its shield dome.`, 'Done!', 'Put the dome marker next to it.'),
       wall: say(`The ${me} raises a wall on ${s.hex}.`, 'Done!', 'Put a wall marker there.'),
       wave: say(`The ${me} sends a wave to ${s.hex}.`, 'Done!', 'Put the wave marker there.'),
+      lift: say(`The ${me}'s tree lifts the ${name(R.standsOn(b, s.hex) || f)} on ${s.hex}.`, 'Done!', 'Put the tree marker next to it.'),
+      door: say(`The ${me} opens two doors.`, 'Done!', `Put one next to it and the other on ${s.hex}.`),
+      run: say(`Wild run! The ${me} gets 2 more actions.`, 'Go!'),
+      fire: say(`The ${me} breathes fire across ${s.hex}!`, '🎲 Roll its dice', 'It reaches 3 hexes in a straight line.'),
       tunnel: say(`Tunnel! Move the ${me} from ${f.at} to ${s.hex}.`, 'Moved!'),
     }[j.kind] || say(`The ${me}: ${j.name}!`, '🎲 Roll its dice');
   }

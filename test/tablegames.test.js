@@ -38,7 +38,7 @@ test('the shelf has both games, with "We played it!" and their extra pages', () 
     assert.ok(info.need);
   }
   assert.equal(printPagesHtml({ name: 'Ava' }, guideInfo('starboard')).length, 1 + 2 + Math.ceil(KIT_SQUADS.length / 2), 'steps, rules, piece cards, paper pieces two squads a page');
-  assert.equal(printPagesHtml({ name: 'Ava' }, guideInfo('portal-skirmish')).length, 1 + 2 + KIT_SQUADS.length + 2 + 7, 'steps, rules, missions, a card page per squad, paper figures, markers, seven map tiles');
+  assert.equal(printPagesHtml({ name: 'Ava' }, guideInfo('portal-skirmish')).length, 1 + 2 + KIT_SQUADS.length + Math.ceil(KIT_SQUADS.length / 3) + 1 + 7, 'steps, rules, missions, a card page per squad, paper figures three squads a page, markers, seven map tiles');
   // the other guides keep "I did it!"
   assert.equal(GUIDES.filter((g) => g.did && !g.paint).map((g) => g.id).sort().join(), 'portal-skirmish,starboard');
   // playing a game is kept like doing a guide
@@ -115,6 +115,8 @@ test('each squad has one trait, on every one of its cards and on the missions pa
   assert.deepEqual(SQUAD_TRAITS.rangers[0], 'Ray guns');
   assert.deepEqual(SQUAD_TRAITS.ember[0], 'Rock armor');
   assert.deepEqual(SQUAD_TRAITS.tide[0], 'Sea fog');
+  assert.deepEqual(SQUAD_TRAITS.wild[0], 'Slip away');
+  assert.deepEqual(SQUAD_TRAITS.castle[0], 'Shield wall');
   for (const sq of KIT_SQUADS) {
     const [name, words] = SQUAD_TRAITS[sq];
     assert.ok(words.split(/\s+/).length <= 18, `${sq}: one short line`);
@@ -143,14 +145,14 @@ test('the printed pages: rules with a name line and "try" marks, a card per figu
   assert.equal(count(pieces.join(''), /aria-label="Crater tile"/g), 4);
   assert.equal(count(pieces.join(''), /aria-label="Edge sign [A-H1-8]"/g), 16, 'letters and numbers for the robot game');
   const sk = skirmishPages();
-  assert.equal(sk.length, 2 + KIT_SQUADS.length + 2 + 7);
+  assert.equal(sk.length, 2 + KIT_SQUADS.length + Math.ceil(KIT_SQUADS.length / 3) + 1 + 7);
   assert.match(sk[0], /Our name for this game/);
   assert.equal(count(sk[1].split('Squad traits')[0], /class="tg-die"/g), 6, 'a mission for each number');
   assert.equal(count(sk[1].split('Portal weather')[1], /class="tg-die"/g), 5, 'the weather for each number, 1 and 2 together');
   assert.equal(MISSIONS.length, 6);
   KIT_SQUADS.forEach((sq, i) => assert.equal(count(sk[2 + i], /class="tg-card"/g), 6, `${sq}: six cards`));
-  const [figures, markers] = sk.slice(-9);
-  assert.equal(count(figures, /class="tg-piece"/g), 6 * KIT_SQUADS.length);
+  const [figures1, figures2, markers] = sk.slice(-10);
+  assert.equal(count(figures1 + figures2, /class="tg-piece"/g), 6 * KIT_SQUADS.length);
   assert.equal(count(markers, /aria-label="Spark"/g), 3, 'a Spark for each middle gate');
   assert.equal(count(markers, /aria-label="Beacon"/g), 3);
   // one set of rules: nothing is left of the range stick version

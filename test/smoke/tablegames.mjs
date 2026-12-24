@@ -151,7 +151,7 @@ assert.ok(Math.abs(sizes.piece - (40 / 25.4) * 96) < 2, `a piece is 40 mm (${siz
 await page.click('.gp-bar [data-action="guide-print-close"]');
 await page.waitForSelector('.gp-print[hidden]', { state: 'attached' });
 
-await checkPrint('portal-skirmish', 1 + 2 + KIT_SQUADS.length + 2 + 7, 'Portal Skirmish');
+await checkPrint('portal-skirmish', 1 + 2 + KIT_SQUADS.length + Math.ceil(KIT_SQUADS.length / 3) + 1 + 7, 'Portal Skirmish');
 // the map tiles at their real size: three hexes of 60 mm down, and a millimeter of line around them
 await page.click('.guide-card[data-id="portal-skirmish"] .guide-print');
 await page.waitForSelector('.gp-print:not([hidden]) .tg-bigtile');

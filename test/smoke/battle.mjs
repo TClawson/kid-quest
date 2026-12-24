@@ -14,6 +14,8 @@ import { serve } from '../helpers/serve.mjs';
 import { emptyState, defaultTasks, fallbackHash } from '../../js/logic.js';
 import { openKid } from '../helpers/open-kid.mjs';
 import * as R from '../../js/battlerules.js';
+import { distance } from '../../js/hexmap.js';
+import { JOBS, SQUAD_JOBS } from '../../js/tablegames.js';
 
 const out = (process.argv[2] || 'previews/battle').replace(/\/$/, '');
 fs.mkdirSync(out, { recursive: true });
@@ -126,6 +128,63 @@ await press('quit2:');
 await page.waitForSelector('.bt-setup');
 assert.equal(await battle(), null);
 assert.equal((await craft('kid_ava')).fgames || 0, 0, 'a battle that was ended counts for nobody');
+
+// ---- the Wild Runners against the Castle Guard: their own moves, tapped on the map ----
+const men = (sq) => JOBS.map((j) => ({ r: SQUAD_JOBS[sq][j], p: 0 }));
+b = R.newBattle('skirmish', [{ kid: 'kid_ava', name: 'Ava', squad: 'wild', figs: men('wild') }, { kid: 'kid_ben', name: 'Ben', squad: 'castle', figs: men('castle') }], 11);
+b.map = { t: ['A', 'B', 'C', 'D', 'E', 'F', 'G'], r: [0, 0, 0, 0, 0, 0, 0] };
+b.built = true;
+R.setMission(b, 'portal'); R.startSkirmish(b); R.rollFirst(b); b.side = 0;
+const man = (job, at, s1 = 0) => Object.assign(b.figs.find((x) => x.side === s1 && x.job === job), { at });
+const L = R.board(b);
+man('line', 'D2'); man('spec', 'D3');
+man('hero', 'E1', 1);
+man('leader', L.cells.D2.near.find((c) => c.kind !== 'rock' && !R.standsOn(b, c.id)).id, 1);
+const boss = b.figs.find((x) => x.id === '11');
+man('line', L.list.find((c) => c.kind !== 'rock' && !R.standsOn(b, c.id) && distance(c, L.cells[boss.at]) === 2 && distance(c, L.cells.D2) === 3).id, 1); // a friend, so a shield wall
+await restart(b);
+await press('tap:05');
+await press('job:');
+assert.match(await page.textContent('.bt-panel'), /Tap the friend the tree lifts/);
+await hex('D2');
+await shot('4-lifting-tree');
+await press('end:');
+b = await battle();
+assert.equal(b.figs.find((x) => x.id === '05').lift, 'D2');
+// a shot from up in the tree; when both actions are spent it may still slip one hex away
+b.side = 0; b.turn = null; b.figs.find((x) => x.id === '02').done = false;
+await restart(b);
+await press('tap:02');
+await hex(boss.at);
+await page.waitForSelector('[data-b="fire:"]');
+assert.match(await page.textContent('.bt-panel'), /4 dice \(up in the tree: 1 more\)/);
+assert.match(await page.textContent('.bt-panel'), /shield wall/);
+await press('fire:');
+await afterShot();
+await hex((await page.locator('.hx-tap[data-b^="hex:"]').evaluateAll((els) => els.map((e) => e.dataset.b.slice(4)))).find((id) => !b.figs.some((x) => x.at === id)));
+assert.match(await page.textContent('.bt-panel'), /slip away/);
+await shot('4-slip-away');
+// the Glassbinder's doors, then the dragon's fire
+b.side = 1; b.turn = null; man('spec', 'F1', 1); for (const x of b.figs) x.done = false;
+await restart(b);
+await press('tap:15');
+await press('job:');
+await page.locator('.hx-tap[data-b^="hex:"] > polygon').first().click();
+await shot('4-two-doors');
+b.figs.find((x) => x.side === 1 && x.job === 'spec').at = null;
+const way = L.cells.E1.near.find((c) => c.kind !== 'rock' && !R.standsOn(b, c.id));
+man('heavy', way.id);
+await restart(b);
+await press('tap:10');
+await press('job:');
+await hex(way.id);
+await page.waitForFunction(() => /Dragon fire/i.test(document.querySelector('.battle').textContent));
+await page.waitForSelector('.bt-play[data-view="map"]');
+assert.ok((await battle()).figs.find((x) => x.id === '10').used.job, 'once a game');
+await press('menu:');
+await press('quit:');
+await press('quit2:');
+await page.waitForSelector('.bt-setup');
 
 // ---- against the robot: it says what to move, the kid only confirms ----
 await press('who:0:kid_ava');

@@ -323,6 +323,8 @@ const SHELL = [
   'icons/workshop/rangers.png',
   'icons/workshop/ember.png',
   'icons/workshop/tide.png',
+  'icons/workshop/wild.png',
+  'icons/workshop/castle.png',
 ];
 
 self.addEventListener('install', (e) => {

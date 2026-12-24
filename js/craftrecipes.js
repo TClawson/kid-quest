@@ -13,8 +13,8 @@
 //   clearer after a few tries toward it (riddleFor). It never lists amounts.
 // - A squad's hero wakes once three of its troopers are made (heroAwake).
 //
-// The Star Rangers, the Ember Clan and the Tide Watch have print files now (the Tide Watch since
-// 2026-12-23). The other squads and the wood-and-print kits are in the book as things to come.
+// All five squads have print files now (the Tide Watch since 2026-12-23, the Wild Runners and the
+// Castle Guard since 2026-12-24). The wood-and-print kits are in the book as things to come.
 // Every trooper costs five materials, so a squad of five is 25: what the starter week's bag holds.
 //
 // What a kid has found is synced on the kid (kid.craft.found[<id>] = { d: the day }), and so are the
@@ -34,8 +34,8 @@ export const SQUADS = [
   { id: 'rangers', name: 'Star Rangers', mat: 'starmetal', about: 'Suited explorers of the moon and the stars, with ray guns, packs and scanners.' },
   { id: 'ember', name: 'Ember Clan', mat: 'ember', about: 'Rock-armored volcano folk, with lava running in the cracks.' },
   { id: 'tide', name: 'Tide Watch', mat: 'seaglass', about: 'Storm-worn sailors and divers in oilskin and copper, with glowing sea glass.' },
-  { id: 'castle', name: 'Castle Guard', mat: 'iron', later: true },
-  { id: 'wild', name: 'Wild Runners', mat: 'vine', later: true },
+  { id: 'wild', name: 'Wild Runners', mat: 'vine', about: 'Fast forest folk with a wild animal each, in bark, leaves and glowing seeds.' },
+  { id: 'castle', name: 'Castle Guard', mat: 'iron', about: 'Knights in black iron, each with a beast of bright broken glass.' },
 ];
 export const squadById = (id) => SQUADS.find((s) => s.id === id);
 
@@ -211,6 +211,118 @@ export const RECIPES = [
       'Something with many arms carries a light up out of the deep. It needs something rare and bright.',
       'The light from the deep: lots of soft, plenty of sea, and one rare bright crystal.',
       'The light from the deep: lots of Clay, plenty of Sea Glass, and a Prism.',
+    ],
+  },
+  // ---- the Wild Runners (Vine) ----
+  {
+    id: 'wild-outrunner', squad: 'wild', kind: 'trooper', name: 'Outrunner', mix: { clay: 3, vine: 2 },
+    poses: [['run', 'Flat out'], ['slide', 'Slide'], ['tree', 'Round the tree']],
+    riddles: [
+      'He has never once walked anywhere, and his gun is alive: something soft to mold, and something that climbs.',
+      'The one who never walks: more of the soft lumps than the green coils.',
+      'The one who never walks: Clay and Vine, with more of the Clay.',
+    ],
+  },
+  {
+    id: 'wild-trailbreaker', squad: 'wild', kind: 'trooper', name: 'Trailbreaker', mix: { clay: 2, vine: 3 },
+    poses: [['way', 'This way'], ['fly', 'Fly'], ['cut', 'Cut through']],
+    riddles: [
+      'She has wings of leaves, an eagle on her arm, and has never been lost: soft to mold, and green.',
+      'The leaf wings: more green coils than soft lumps.',
+      'The leaf wings: Clay and Vine, with more of the Vine.',
+    ],
+  },
+  {
+    id: 'wild-deadfall', squad: 'wild', kind: 'trooper', name: 'Deadfall', mix: { clay: 2, vine: 2, stone: 1 },
+    poses: [['letgo', 'Let go'], ['carry', 'Carry'], ['wind', 'Wind up']],
+    riddles: [
+      'She throws the boulder that blocks the path, and her sloth sleeps through it: soft, green, and something heavy.',
+      'The boulder thrower: as much soft as green, and a little of something heavy.',
+      'The boulder thrower: Clay and Vine in equal parts, and a little Stone.',
+    ],
+  },
+  {
+    id: 'wild-hush', squad: 'wild', kind: 'trooper', name: 'Hush', mix: { clay: 2, vine: 2, wood: 1 },
+    poses: [['shoot', 'Turn and shoot'], ['trunk', 'Up the trunk'], ['draw', 'Draw']],
+    riddles: [
+      'The forest goes quiet just before he shoots, and so does his snake: soft, green, and something from a tree.',
+      'The quiet one: as much soft as green, and a little of something from a tree.',
+      'The quiet one: Clay and Vine in equal parts, and a little Wood.',
+    ],
+  },
+  {
+    id: 'wild-seedkeeper', squad: 'wild', kind: 'trooper', name: 'Seedkeeper', mix: { clay: 1, vine: 2, wood: 1, stone: 1 },
+    extras: [['wild-seedkeeper-tree', 'Her lifting tree']],
+    poses: [['step', 'Not one step'], ['wake', 'Wake up'], ['rise', 'Rise']],
+    riddles: [
+      'She knows what every seed wants to be, and her frog is as big as she is: a bit of everything goes in.',
+      'The seed knower: soft, green, heavy and from a tree, and the green one most of all.',
+      'The seed knower: Clay, Vine, Wood and Stone, with the most Vine.',
+    ],
+  },
+  {
+    id: 'wild-hero', squad: 'wild', kind: 'hero', name: 'First Runner', mix: { clay: 5, vine: 3, prism: 1 },
+    poses: [['ride', 'Ride the jaguar']],
+    riddles: [
+      'The oldest runner of all comes down out of the trees on something with spots. It needs something rare and bright.',
+      'The rider on the spotted one: lots of soft, plenty of green, and one rare bright crystal.',
+      'The rider on the spotted one: lots of Clay, plenty of Vine, and a Prism.',
+    ],
+  },
+  // ---- the Castle Guard (Iron) ----
+  {
+    id: 'castle-shieldbearer', squad: 'castle', kind: 'trooper', name: 'Shieldbearer', mix: { clay: 3, iron: 2 },
+    poses: [['bite', 'Bite'], ['hold', 'Hold'], ['leap', 'Leap']],
+    riddles: [
+      'Glass serpents burst out of her shield: something soft to mold, and something from the forge.',
+      'The serpent shield: more of the soft lumps than the dark bars.',
+      'The serpent shield: Clay and Iron, with more of the Clay.',
+    ],
+  },
+  {
+    id: 'castle-gatewarden', squad: 'castle', kind: 'trooper', name: 'Gatewarden', mix: { clay: 2, iron: 3 },
+    poses: [['nofurther', 'No further'], ['unleash', 'Unleash'], ['pounce', 'Pounce']],
+    riddles: [
+      'He says "no further", and a glass lion agrees: soft to mold, and from the forge.',
+      'The lion\'s friend: more dark bars than soft lumps.',
+      'The lion\'s friend: Clay and Iron, with more of the Iron.',
+    ],
+  },
+  {
+    id: 'castle-bellringer', squad: 'castle', kind: 'trooper', name: 'Bellringer', mix: { clay: 2, iron: 2, stone: 1 },
+    poses: [['windup', 'Wind up'], ['toll', 'Toll'], ['bringdown', 'Bring it down']],
+    riddles: [
+      'He rings the castle bell on people, and a glass bull charges out of the sound: soft, forged, and something heavy.',
+      'The bell swinger: as much soft as forged, and a little of something heavy.',
+      'The bell swinger: Clay and Iron in equal parts, and a little Stone.',
+    ],
+  },
+  {
+    id: 'castle-wingbow', squad: 'castle', kind: 'trooper', name: 'Wingbow', mix: { clay: 2, iron: 2, wood: 1 },
+    poses: [['loosed', 'Loosed'], ['tower', 'From the tower'], ['pluck', 'Pluck']],
+    riddles: [
+      'Her bow is a pair of glass wings, and every arrow is a feather: soft, forged, and something that once grew.',
+      'The bow of wings: as much soft as forged, and a little of something that grew.',
+      'The bow of wings: Clay and Iron in equal parts, and a little Wood.',
+    ],
+  },
+  {
+    id: 'castle-glassbinder', squad: 'castle', kind: 'trooper', name: 'Glassbinder', mix: { clay: 1, iron: 3, stone: 1 },
+    extras: [['castle-glassbinder-doors', 'His two doors']],
+    poses: [['fly', 'Fly'], ['storm', 'Shatterstorm'], ['tear', 'Tear it open']],
+    riddles: [
+      'He made the great window, and a burning bird flies out of his book: mostly forged, and a little soft and heavy.',
+      'The window maker: much more forged than anything else, and as much heavy as soft.',
+      'The window maker: lots of Iron, with a little Clay and a little Stone.',
+    ],
+  },
+  {
+    id: 'castle-hero', squad: 'castle', kind: 'hero', name: 'Glass Queen', mix: { clay: 5, iron: 3, prism: 1 },
+    poses: [['ride', 'Ride the dragon']],
+    riddles: [
+      'The last beast of the great window waited years for the right person. It needs something rare and bright.',
+      'The crown and the dragon: lots of soft, plenty of the forge, and one rare bright crystal.',
+      'The crown and the dragon: lots of Clay, plenty of Iron, and a Prism.',
     ],
   },
 ];
