@@ -1519,10 +1519,10 @@ function drawLife(cx, put) {
     life.bubble = [inn.x - 3, inn.y - 3, 15, 22];
   }
   if (life.placing && !wide) {
-    const glow = (0.75 + 0.25 * Math.sin(now / 160)).toFixed(2); const dashes = outlineOf(life.placing.id).filter(([x, y]) => !((x + y) & 2));
-    for (const s of life.placing.spots) {   // dashes of light, each with a dark pixel under it so it reads on any ground
-      for (const [x, y] of dashes) put(s.x + x, s.y + y + 1, 'rgba(42,32,51,0.45)');
-      for (const [x, y] of dashes) put(s.x + x, s.y + y, `rgba(255,248,206,${glow})`);
+    const glow = (0.75 + 0.25 * Math.sin(now / 160)).toFixed(2); const line = outlineOf(life.placing.id);
+    for (const s of life.placing.spots) {   // its whole outline in light (dashes broke small shapes up into scribbles), a dark pixel under each so it reads on any ground
+      for (const [x, y] of line) put(s.x + x, s.y + y + 1, 'rgba(42,32,51,0.45)');
+      for (const [x, y] of line) put(s.x + x, s.y + y, `rgba(255,248,206,${glow})`);
     }
   }
   const toss = life.toss;
