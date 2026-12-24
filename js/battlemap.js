@@ -123,7 +123,7 @@ export function orderWords(b, s, name) {
       wave: say(`The ${me} sends a wave to ${s.hex}.`, 'Done!', 'Put the wave marker there.'),
       lift: say(`The ${me}'s tree lifts the ${name(R.standsOn(b, s.hex) || f)} on ${s.hex}.`, 'Done!', 'Put the tree marker next to it.'),
       door: say(`The ${me} opens two doors.`, 'Done!', `Put one next to it and the other on ${s.hex}.`),
-      run: say(`Wild run! The ${me} gets 2 more actions.`, 'Go!'),
+      run: say(`Wild run! The ${me} gets 1 more action.`, 'Go!'),
       fire: say(`The ${me} breathes fire across ${s.hex}!`, '🎲 Roll its dice', 'It reaches 3 hexes in a straight line.'),
       tunnel: say(`Tunnel! Move the ${me} from ${f.at} to ${s.hex}.`, 'Moved!'),
     }[j.kind] || say(`The ${me}: ${j.name}!`, '🎲 Roll its dice');

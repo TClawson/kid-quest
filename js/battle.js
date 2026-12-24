@@ -646,7 +646,7 @@ async function jobDone(hex = null, marked = false) {
   keep();
   if (!res.hits.length) {
     sounds.whoosh();
-    if (!B.sides[f.side].ai) toast({ tunnel: `Move it to ${hex}.`, dome: 'Put the dome marker next to it.', lift: `Put the tree marker next to the figure on ${hex}.`, door: `Put one door next to it and the other on ${hex}.`, run: 'Two more actions!' }[j.kind] || `Put its marker on ${hex}.`);
+    if (!B.sides[f.side].ai) toast({ tunnel: `Move it to ${hex}.`, dome: 'Put the dome marker next to it.', lift: `Put the tree marker next to the figure on ${hex}.`, door: `Put one door next to it and the other on ${hex}.`, run: 'One more action!' }[j.kind] || `Put its marker on ${hex}.`);
     M = {};
     came(before, f.side);
     ended(); keep(); draw();
