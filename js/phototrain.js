@@ -2552,7 +2552,9 @@ export class PhotoTrain {
   /** End of the line: the roll of photos, judged one at a time with their bonuses (tap to skip). */
   drawRoll(ctx, S, text) {
     const W = this.VW * S; const H = this.VH * S; const u = S * 4;
-    const bw = Math.min(W * 0.94, u * 46); const bh = Math.min(H * 0.92, u * 30); const bx = W / 2 - bw / 2; const by = Math.max(u * 1, (H - bh) / 2);
+    const bh = Math.min(H * 0.92, u * 30);
+    // on a wide screen the card reaches the top, so it stays clear of the Done button in the corner
+    const bw = Math.min(W * 0.94, u * (W > H ? 38 : 46)); const bx = W / 2 - bw / 2; const by = Math.max(u * 1, (H - bh) / 2);
     ctx.fillStyle = 'rgba(27,20,48,0.92)'; ctx.fillRect(bx, by, bw, bh);
     ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = S; ctx.strokeRect(bx, by, bw, bh);
     const shots = this.judgedShots();
@@ -2560,7 +2562,21 @@ export class PhotoTrain {
     const sum = shots.slice(0, show).reduce((n, s) => n + (s.points || 0), 0);
     text(show >= shots.length ? `End of the line! ${this.points} points` : `Judging... ${sum} points`, W / 2, by + u * 1.8, u * 2, '#ffd43b');
     const n = Math.max(1, Math.min(4, shots.length)); const gap = u * 0.8;
-    const tw = Math.min((bw - gap * (n + 1)) / n, u * 10); const thh = tw * 0.75;
+    const rows = Math.max(1, Math.ceil(shots.length / 4));
+    // the photos leave room for their points and the last two lines
+    const tw = Math.min((bw - gap * (n + 1)) / n, u * 10, ((bh - u * (11.2 + (rows - 1) * 4.2)) / rows) / 0.75); const thh = tw * 0.75;
+    // a name on the photo's white paper: plain dark letters, in two lines when it is long
+    const label = (s, x, y, w) => {
+      ctx.fillStyle = '#343a40';
+      const size = (px) => { ctx.font = `${Math.round(px)}px "Jersey 10", monospace`; };
+      size(u * 0.8);
+      const wide = (lines) => Math.max(...lines.map((l) => ctx.measureText(l).width));
+      const words = s.split(' ');
+      const ways = words.map((_, i) => (i ? [words.slice(0, i).join(' '), words.slice(i).join(' ')] : [s]));
+      const lines = wide(ways[0]) <= w ? ways[0] : ways.sort((a, b) => wide(a) - wide(b))[0];
+      size(u * 0.8 * Math.min(1, w / wide(lines)));
+      lines.forEach((l, i) => ctx.fillText(l, x, y + u * (lines.length > 1 ? 0.45 + i * 0.65 : 0.7)));
+    };
     shots.forEach((s, i) => {
       if (i >= show) return;
       const col = i % 4; const row = Math.floor(i / 4);
@@ -2571,7 +2587,7 @@ export class PhotoTrain {
       ctx.imageSmoothingEnabled = false; ctx.drawImage(s.pic, 0, 0, tw, thh);
       ctx.restore();
       const q = s.clue ? { short: 'Clue', color: '#2f9e44' } : QUALITY[s.quality];
-      text(s.clue ? 'Clue!' : s.name || '', x + tw / 2, y + thh + u * 0.5, u * 0.75, '#343a40');
+      label(s.clue ? 'Clue!' : s.name || '', x + tw / 2, y + thh, tw);
       if (s.quality !== 'blurry' || s.clue) text(q.short, x + tw - u * 1.6, y + u * 0.7, u * 0.85, q.color);
       if (s.record === 'new') text('NEW!', x + u * 1.4, y + u * 0.7, u * 0.85, '#b2f2bb');
       // the bonuses, then the points
