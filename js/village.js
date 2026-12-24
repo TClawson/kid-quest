@@ -41,6 +41,7 @@ import { readMs } from './logic.js';
 import { nightProbe, folkSprite, nightPixels, nightSpec } from './nightfx.js';
 import { dressLand } from './xmasvillage.js';
 import { icon } from './iconart.js';
+import { behind } from './behind.js';
 
 // landmarks drawn for their village (one village pixel per art pixel), and how each one comes alive
 // seasons: its picture follows the map's seasons (seasonlife.js seasonArt); the lighthouse paints its own, and under the sea and in space there are none to show
@@ -248,7 +249,7 @@ function placeVisitor(el, at, face) {
   el.style.left = `${at.x.toFixed(1)}px`;
   el.style.top = `${at.y.toFixed(1)}px`;
   el.style.zIndex = Math.round(at.y);
-  const b = el.firstElementChild;
+  const b = el.querySelector('.v-vbuddy');
   const sc = face < 0 ? '-1 1' : '';
   if (b && b.style.scale !== sc) b.style.scale = sc;
 }
@@ -280,7 +281,7 @@ function visitorsMarkup(visit, L) {
     // one facing left is flipped with scale, not transform: the party's hop animates transform, and
     // halfway between a flip and a hop the buddy would be squashed to nothing
     return `<div class="v-visitor role-${sp.role} ${v.news || ''} ${i === 0 || v.news ? 'talking' : ''} ${sp.role === 'fish' ? 'fishing' : ''}" data-id="${esc(v.id)}" data-rod="${v.rod || 1}" style="left:${sp.x}px;top:${sp.y}px;z-index:${sp.y};--kid:${esc(v.color || '#4dabf7')}">
-        <div class="v-vbuddy" style="${sp.face < 0 ? 'scale:-1 1' : ''}">${v.html}</div>
+        <div class="v-behind"><div class="v-vbuddy" style="${sp.face < 0 ? 'scale:-1 1' : ''}">${v.html}</div></div>
         ${line}
         <div class="visitor-name">${esc(v.name)}</div>
         <div class="visitor-bubble">${esc(v.line)}${v.news === 'news' ? `<button class="cheer-btn" data-action="send-cheer" data-id="${esc(v.id)}">${icon('party-t')} Cheer</button>` : ''}</div>
@@ -473,7 +474,7 @@ export function villageHtml(v) {
     const badge = st === 'done' ? '<span class="v-badge">✓</span>' : st === 'pending' ? `<span class="v-badge wait">${icon('hourglass-t')}</span>` : more > 1 ? `<span class="v-badge more">×${more}</span>` : '';
     return `<button class="villager st-${st}" data-vid="${esc(p.id)}" data-kind="${p.kind}" style="left:${p.x}px;top:${p.y}px;z-index:${p.y}" aria-label="${esc(villagerName(p.kind))}: ${esc(p.tasks.map((t) => t.name).join(', '))}">
         <span class="v-bubble">${a.step && st !== 'done' && st !== 'pending' ? `<span class="v-step">${a.step}</span>` : ''}<span class="v-icon">${esc(a.icon)}</span>${badge}</span>
-        <canvas class="v-sprite" width="16" height="${villagerGrid(p.kind).length}"></canvas>
+        <span class="v-behind"><canvas class="v-sprite" width="16" height="${villagerGrid(p.kind).length}"></canvas></span>
         <span class="v-hearts" aria-hidden="true"></span>
         ${v.asks?.[p.kind] ? `<span class="v-ask" aria-hidden="true">${icon('camera-t')}</span>` : ''}
         ${v.given?.[p.kind] ? `<span class="v-given" aria-hidden="true"><img src="${esc(v.given[p.kind])}" alt=""></span>` : ''}
@@ -481,7 +482,7 @@ export function villageHtml(v) {
   }).join('');
   const keeper = L.shop ? `<button class="villager keeper st-${shop.open ? 'done' : 'todo'}" data-kind="badger" data-shop="1" style="left:${L.shop.x}px;top:${L.shop.y}px;z-index:${L.shop.y}" aria-label="${esc(villagerName('badger'))}: the shop">
         <span class="v-bubble"><span class="v-icon">${icon(shop.open ? 'shirt' : 'lock')}</span></span>
-        <canvas class="v-sprite" width="16" height="${villagerGrid('badger').length}"></canvas>
+        <span class="v-behind"><canvas class="v-sprite" width="16" height="${villagerGrid('badger').length}"></canvas></span>
       </button>` : '';
   // chores waiting inside the house: a bubble over the door, like a villager's
   const home = v.home && v.home.left > 0 ? v.home : null;
@@ -510,7 +511,7 @@ export function villageHtml(v) {
           ${lm ? `<button class="v-landmark${lm.art ? ` art-${lm.art}` : ''}" style="left:${lm.x}px;top:${lm.y}px;width:${lm.w}px;z-index:${lm.y + lm.h}" aria-label="${esc(v.landmark.name)}">${LANDMARK_ART[lm.art] ? `<canvas class="v-art" width="${LANDMARK_ART[lm.art].size.w}" height="${LANDMARK_ART[lm.art].size.h}" aria-hidden="true"></canvas>` : v.landmark.html}<span class="v-lm-bubble" hidden></span></button>` : ''}
           <span class="v-critter b1" aria-hidden="true"></span><span class="v-critter b2" aria-hidden="true"></span>
           <button class="v-chest ${v.chest.ready ? 'ready' : ''} ${v.chest.opened ? 'opened' : ''}" style="left:${L.chest.x}px;top:${L.chest.y}px;z-index:${L.chest.y}" aria-label="Treasure">${v.chest.html}</button>
-          <div class="v-buddy" data-kid="${esc(v.kidId)}" style="z-index:500"><div class="v-flip">${v.buddy}</div></div>
+          <div class="v-buddy" data-kid="${esc(v.kidId)}" style="z-index:500"><div class="v-behind"><div class="v-flip">${v.buddy}</div></div></div>
           <span class="v-target" hidden></span>
         </div>
         <div class="v-show"><canvas class="map-land" data-z="1" width="1" height="1"></canvas></div>
@@ -950,7 +951,7 @@ function land(L, color, areas = [], se = null) {
     const cut = (src, y, h) => { const c = keptCanvas(L.W, h); c.getContext('2d').drawImage(src, 0, -y); return c; };
     const shown = se && !own ? tintLand(tall, se, L.id, FRINGE) : tall;
     const base = cut(tall, FRINGE, L.H);
-    landCache = { key, canvas: shown === tall ? base : cut(shown, FRINGE, L.H), base, beyond: cut(shown, 0, FRINGE), probe: { cells, marks: tall.kqMarks ? tall.kqMarks.subarray(FRINGE * L.W) : null }, smoke };
+    landCache = { key, canvas: shown === tall ? base : cut(shown, FRINGE, L.H), base, beyond: cut(shown, 0, FRINGE), probe: { cells, marks: tall.kqMarks ? tall.kqMarks.subarray(FRINGE * L.W) : null }, smoke, feet: tall.kqFeet ? tall.kqFeet.subarray(FRINGE * L.W) : null };
   }
   return landCache.canvas;
 }
@@ -1065,7 +1066,7 @@ function mount(section, handlers) {
     };
     bowl(flip, 20, 20, 'left:2px;top:0');
     section.querySelectorAll('.v-vbuddy').forEach((el) => bowl(el, 20, 20, 'left:2px;top:0'));
-    const folkBowl = (el, kind) => bowl(el, 20, headRows(kind) + 4, `left:-2px;bottom:${villagerGrid(kind).length - headRows(kind) - 2}px`);
+    const folkBowl = (el, kind) => bowl(el.querySelector('.v-behind'), 20, headRows(kind) + 4, `left:-2px;bottom:${villagerGrid(kind).length - headRows(kind) - 2}px`);
     for (const p of people) folkBowl(els.get(p.id), p.kind);
     if (keeperEl) folkBowl(keeperEl, 'badger');
   }
@@ -1220,12 +1221,18 @@ function mount(section, handlers) {
   measure();
   cam = mem.cam && mem.S === S ? { ...mem.cam } : camTarget();
 
+  // everybody is out of sight where they stand behind a house, a tree, a sign... (behind.js)
+  const standing = { feet: landCache.feet, W, H };
+  const hideMe = behind(buddyEl, standing, { w: 24, h: 24, under: 1 });
+  for (const el of section.querySelectorAll('.villager')) behind(el, standing, { w: 16, h: 22 })(parseFloat(el.style.left), parseFloat(el.style.top));
+
   const place = () => {
     world.style.transform = `translate(${Math.round(-cam.x * S)}px, ${Math.round(-cam.y * S)}px) scale(${S})`;
     buddyEl.style.left = `${me.x}px`;
     buddyEl.style.top = `${me.y}px`;
     buddyEl.style.zIndex = Math.round(me.y);
     flip.style.transform = me.face < 0 ? 'scaleX(-1)' : '';
+    hideMe(me.x, me.y, buddyEl.classList.contains('v-riding'));
   };
 
   // ---- talking ----
@@ -1548,6 +1555,8 @@ function mount(section, handlers) {
     });
     for (const w of walkers) placeVisitor(w.el, w.at, w.face);
   }
+  const hideVisitor = new Map(visitors.map((el) => [el, behind(el, standing, { w: 24, h: 24, under: 1 })]));
+  for (const [el, hide] of hideVisitor) hide(vpos.get(el).x, vpos.get(el).y);
   if (visitors.length) markArrived(data.kid, data.today);
   section.dataset.arrive = walkers.length ? 'walking' : 'no';
   const stepArrivals = (dt) => {
@@ -1573,6 +1582,7 @@ function mount(section, handlers) {
       }
       vpos.set(w.el, { x: w.at.x, y: w.at.y });
       placeVisitor(w.el, w.at, w.face);
+      hideVisitor.get(w.el)(Number(w.at.x.toFixed(1)), Number(w.at.y.toFixed(1))); // (as placeVisitor puts it)
       if (w.path.length) { const o = String(Math.min(1, w.walked / 12).toFixed(2)); if (w.el.style.opacity !== o) w.el.style.opacity = o; }
     }
   };
