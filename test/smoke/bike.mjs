@@ -191,7 +191,7 @@ try {
     assert.match(await page.locator('.play-top').innerText(), /Trick jumps with Ben/);
     const field = page.locator('.play-field');
     const box = await field.boundingBox();
-    assert.ok(box.width <= device.viewport.width + 1 && box.height <= device.viewport.height + 1, 'the hill fits the screen');
+    assert.ok(box.width >= device.viewport.width && box.width < device.viewport.width + 6 && box.height < device.viewport.height + 6, 'the hill fills the screen from side to side, less than a game pixel over');
     assert.equal(await page.locator('.playground').getAttribute('data-phase'), 'ready');
     await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.6);
     assert.equal(await page.locator('.playground').getAttribute('data-phase'), 'play', 'the first tap starts the clock');
