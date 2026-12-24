@@ -1407,7 +1407,7 @@ export class PhotoTrain {
       disc(Math.round(L + U * 0.2), Math.round(T + V * 0.09), 5, (i, j) => (i + j < -3 ? '#d0ebff' : '#4dabf7'));
       const gx = L + U * 0.46; const gy = T + V * 0.22;
       for (let k = 0; k < 2; k += 1) for (let t = 0; t < 1; t += 0.02) { const a = t * 9 + k * Math.PI; const rr = t * 16; x.fillStyle = t < 0.3 ? '#ffffff' : t < 0.6 ? '#e5dbff' : '#9775fa'; x.fillRect(Math.round(gx + Math.cos(a) * rr), Math.round(gy + Math.sin(a) * rr * 0.45), 1, 1); }
-    } else if (body === 'rainbow') { // a rainbow arching over Rainbow land
+    } else if (body === 'rainbow' && !this.night) { // (not at night) a rainbow arching over Rainbow land
       const cx = W * 0.5; const cy = this.horizon * Z + 30; const R0 = W * 0.32;
       x.globalAlpha = 0.55;
       for (let j = 0; j < this.horizon * Z; j += 1) for (let i = 0; i < W; i += 1) {
@@ -1417,7 +1417,7 @@ export class PhotoTrain {
       x.globalAlpha = 1;
     } else if (body === 'rays') { // under the sea: sun rays slanting down, and the shimmering surface far above
       x.globalAlpha = 0.1; x.fillStyle = '#ffffff';
-      for (let k = 0; k < 6; k += 1) { const x0 = W * (0.05 + k * 0.19); x.beginPath(); x.moveTo(x0, 0); x.lineTo(x0 + 14, 0); x.lineTo(x0 + 70, H * 0.8); x.lineTo(x0 + 40, H * 0.8); x.closePath(); x.fill(); }
+      if (!this.night) for (let k = 0; k < 6; k += 1) { const x0 = W * (0.05 + k * 0.19); x.beginPath(); x.moveTo(x0, 0); x.lineTo(x0 + 14, 0); x.lineTo(x0 + 70, H * 0.8); x.lineTo(x0 + 40, H * 0.8); x.closePath(); x.fill(); }
       x.globalAlpha = 1;
       for (let i = 0; i < W; i += 1) { const y = 2 + Math.round(Math.sin(i / 7) * 1.5 + Math.sin(i / 3) * 0.6); x.fillStyle = '#d0ebff'; x.fillRect(i, y, 1, 1); }
     }
@@ -1451,8 +1451,8 @@ export class PhotoTrain {
     const shake = this.speed > 1 ? Math.round(Math.sin(this.t * 31) * 0.6) : 0;
     // clouds, drifting
     // the sunset: the sun sinks into the sea during the ride
-    const dusk = th.dusk ? clamp((GAME_SECONDS - this.left) / GAME_SECONDS, 0, 1) : 0;
-    if (th.dusk) {
+    const dusk = th.dusk && !this.night ? clamp((GAME_SECONDS - this.left) / GAME_SECONDS, 0, 1) : 0;
+    if (th.dusk && !this.night) {
       ctx.fillStyle = `rgba(214,51,108,${0.32 * dusk})`; ctx.fillRect(0, 0, W, this.horizon * Z);
       const sy00 = this.oy * Z + this.VH * Z * 0.12; const sx0 = Math.round((this.ox + this.VW * 0.66) * Z); const sy0 = Math.round(sy00 + (this.horizon * Z - sy00 + 4) * dusk); const R = 15;
       for (let j = -R; j <= R; j += 1) for (let i = -R; i <= R; i += 1) { const d = i * i + j * j; if (d <= R * R) P(d < (R - 5) ** 2 ? '#fff3bf' : mix('#ffd43b', '#ff6b6b', dusk), sx0 + i, sy0 + j); }
