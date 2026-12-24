@@ -322,3 +322,45 @@ export const duck = () => rows(['.yy...', 'ykyo..', '.yy..y', 'yyyyyy', '.yyyy.'
 /** A reef fish, in one of four coats. */
 export const fish = (k) => rows([['..aab..', 'b.abaa.', 'bbabaka', 'b.abaa.', '..aab..'], ['c.aaa..', 'cabbbka', 'c.aaa..'], ['...a...', 'a.aba..', 'aabbbk.', 'a.aba..', '...a...'], ['b..aaaa.', 'bbaaaaka', 'b..aaaa.']][k % 4], [{ a: '#ffd23f', b: '#3a3a6a', k: INK }, { a: '#4a8af0', b: '#ffe066', c: '#ffe066', k: INK }, { a: '#b45ae0', b: '#ffd84a', k: INK }, { a: '#ff7a5a', b: '#fff0d8', k: INK }][k % 4], ['#6a4a2a', '#2a3a7a', '#5a2a7a', '#8a3030'][k % 4]);
 export const penny = () => rows(['.cC.', 'cCcd', '.dd.'], { c: '#d88a4a', C: '#ffd0a0', d: '#a05a30' }, '#6a3a24');
+
+// ---------- what the wreck holds (wreck.js) ----------
+
+const SILVER = { s: '#a8b4cc', S: '#dce6f4', w: '#ffffff', d: '#6a7694' };
+const GOLD = { g: '#f0b03a', G: '#ffe28a', w: '#fffbe0', d: '#b06a24' };
+const FINDS = {
+  coin: [['..SSS...', '.SwSSs..', 'SwSdSss.', 'SSdddss.', 'SSSdSsd.', '.Ssssd..', '..sdd...'], SILVER, '#4a5474'],
+  bell: [['...gg...', '..GGgg..', '..GGgg..', '.GwGggd.', '.GGgggd.', 'GGGggggd', 'dddddddd', '...kk...'], { ...GOLD, k: INK }, '#6a3a24'],
+  jar: [['..aaa...', '...b....', '.AAaab..', 'AwAaaab.', 'AAAaaab.', '.AAaab..', '..Aab...', '...b....'], { a: '#cc7a50', A: '#eca478', b: '#94503c', w: '#ffd8b4' }, '#5e2e2e'],
+  duck: [['...yyy..', '..yykyo.', '..yyyyO.', 'y..yyy..', 'yyyyyyy.', 'yYYyyyy.', '.yyyyy..'], { y: '#ffd84a', Y: '#fff0a0', k: INK, o: '#ff8a3a', O: '#e0602a' }, '#a8642a'],
+  chain: [['.gGg....', 'G...g...', 'g...Gg..', '.Gg..gG.', '...g...g', 'gG..g..G', 'G..gG.g.', '.gG..g..'], GOLD, '#7a4420'],
+  emerald: [['..ttt...', '.tTwee..', 'tTweeed.', 'tTeeeed.', 'tTeeedd.', '.teedd..', '..ddd...'], { t: '#8af4b4', T: '#d8ffe4', w: '#ffffff', e: '#2ec478', d: '#12805a' }, '#0c4a40'],
+  bottle: [['...cc...', '...bb...', '..bBbb..', '.bBppbb.', '.bBprbb.', '.bBppbb.', '.bBprbb.', '..bbbb..'], { c: '#b07a4a', b: '#6ac8b0', B: '#d4fff0', p: '#fff4d0', r: '#d0584a' }, '#1e6a64'],
+  astrolabe: [['...gg...', '..GGgg..', '.G.g..d.', 'G..gg..d', 'GgggGggd', 'G..gg..d', '.g..g.d.', '..gddd..'], GOLD, '#6a3a24'],
+  anchor: [['...dd...', '..d..d..', '...dd...', '.ssSsss.', '...Ss...', 's..Ss..s', 'Ss.Ss.sd', '.SsSssd.', '...sd...'], { s: '#7a88a4', S: '#b8c4d8', d: '#525e7c' }, '#2a2f4e'],
+  crown: [['G..G..g.', 'Gg.Gg.gd', 'GGgGggGd', 'GrGbGrgd', 'GGGggggd', 'dddddddd'], { ...GOLD, r: '#e84a5a', b: '#4a8af0' }, '#7a4420'],
+};
+/** One of the wreck's finds, 10 x 8 to 11 or so, standing on its last row. */
+export const wreckFindPic = (id) => rows(...FINDS[id]);
+/** What came up instead: an old boot with weed on its toe, its mouth full of water. */
+export const boot = () => rows([
+  'ccccc.....', 'cBBbbd....', '.bBbbd....', '.bBbbd....', '.bBbbbd...', '.bBbbbbbg.', '.bBbbBBbbg', 'bbbbbbbbbb', 'eeeeeeeeee', 'ee....eee.',
+], { b: '#94604a', B: '#d49a74', c: '#e0b088', d: '#6a4038', e: '#4a3844', g: '#6ac860' }, '#2e1c2c');
+/** The buddy in the water with a swim cap on (room for the ears), a mask and a snorkel. Its last row is the water. */
+export const diver = () => rows([
+  '.oo............', '.ww............', '.rr............', '.rr..aa....aa..', '.rr.aAaa..aaab.', '.rr.aAaaaaaaab.', '.rraAAawwwaaabb',
+  '.rraAaawwwaaabb', '.rryyyyyyyyyyyb', '.rrygGwgyygGwgy', '.rrygggGyygggGy', '..rryyyy..yyyyY', '...aaaabbbbbbb.',
+], { o: '#ff8a3a', w: '#ffffff', r: '#ff6a5a', a: '#ff5a7a', A: '#ff9aac', b: '#c83a62', y: '#ffd23f', Y: '#d89a28', g: '#5ac4e4', G: '#c8f6ff' }, '#2c2140');
+/** The octopus that lives in the wreck, out of the water to its arms: 40 x 31. hat: the captain's. */
+export const octopus = (hat = false, blink = false) => sheet(40, 31, (b) => {
+  const P = ['#8a2e5e', '#b84472', '#e0688a', '#f890a0', '#ffc0b8'];
+  // arms: one held up on each side, two more lying curled on the water
+  chain(b, [[12, 27, 2.6], [5, 26, 2.3], [2.6, 19, 1.9], [5, 14, 1.5], [7.6, 15.4, 1.1]], P, 'octo', 2.4);
+  chain(b, [[26, 27, 2.6], [33, 26, 2.3], [35.4, 20, 1.9], [33, 16, 1.5], [30.6, 17.6, 1.1]], P, 'octo', 2.1);
+  for (const [x, y] of [[4, 22], [3, 18], [34, 22], [34, 19]]) b.set(x, y, P[4], 'octo');
+  limb(b, 19, 11, 7.4, 19, 17, 6.6, P, 'octo', 2.7, { k: 1.8 }); limb(b, 19, 18, 6, 19, 26, 7.4, P, 'octo', 2, { k: 1.2 });
+  chain(b, [[16, 24, 2.2], [11, 28, 2]], P, 'octo', 3); chain(b, [[22, 24, 2.2], [27, 28, 2]], P, 'octo', 2.6);
+  for (const [x, y] of [[14, 8], [22, 6], [24, 10]]) b.rect(x, y, 2, 1, P[4], 'octo');
+  for (const x of [13, 21]) { if (blink) b.rect(x, 17, 4, 1, P[0], 'octo'); else { b.rect(x, 14, 4, 5, '#ffffff', 'octo'); b.rect(x + 1, 15, 2, 3, INK, 'octo'); b.set(x + 1, 15, '#ffffff', 'octo'); } }
+  b.rect(17, 21, 4, 1, P[0], 'octo'); b.set(16, 20, P[0], 'octo'); b.set(21, 20, P[0], 'octo');
+  if (hat) { b.rect(9, 6, 21, 2, '#2c2a4e', 'hat'); b.rect(12, 1, 15, 5, '#3c3a68', 'hat'); b.rect(10, 5, 19, 1, '#ffd25a', 'hat'); b.rect(18, 2, 3, 3, '#ffe9a0', 'hat'); b.rect(13, 1, 13, 1, '#5a5890', 'hat'); }
+}, { octo: ['#6a2450', '#48183e'], hat: INK });

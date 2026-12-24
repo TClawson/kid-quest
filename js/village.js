@@ -1278,11 +1278,11 @@ function mount(section, handlers) {
     const text = `Ribbit! This is the music house, ${data.name}. It opens when you earn your first piano with ${data.music.need} piano days. They don't have to be in a row!${n ? ` Just ${n} more piano ${n === 1 ? 'day' : 'days'} to go!` : ''} Keep practicing!`;
     open(card(villagerName('frog'), text, '', '<button class="btn" data-v="bye">OK!</button>'), 'frog', false, 'music', text);
   };
-  // a sign to read: { name, pic (a canvas), pages: [text] }, a page at a time
+  // a sign to read: { name, pic (a canvas), pages: [text], pics: [a page's own canvas] }, a page at a time
   const read = (sign, n = 0) => {
     mem.sign = { sign, n };
     const more = n < sign.pages.length - 1;
-    open(card(sign.name, sign.pages[n], '', more ? '<button class="btn" data-v="more">Read on</button><button class="btn ghost" data-v="bye">Bye!</button>' : '<button class="btn" data-v="bye">Bye!</button>'), sign.pic, false, 'sign', sign.pages[n]);
+    open(card(sign.name, sign.pages[n], '', more ? '<button class="btn" data-v="more">Read on</button><button class="btn ghost" data-v="bye">Bye!</button>' : '<button class="btn" data-v="bye">Bye!</button>'), sign.pics?.[n] || sign.pic, false, 'sign', sign.pages[n]);
   };
   dialog.addEventListener('click', (e) => {
     const b = e.target.closest('[data-v]');
@@ -1729,6 +1729,7 @@ function mount(section, handlers) {
       go: (x, y, goal) => { const g = goalNow(goal); if (g || !goal) walkTo(x, y, g); },
       stop: () => { me.path = []; me.goal = null; targetEl.hidden = true; buddyEl.classList.remove('walking'); },
       read,
+      wreck: () => handlers.wreck?.(), // the Florida Keys' shipwreck (wreck.js)
       put: (x, y, face) => { me.path = []; me.goal = null; me.x = x; me.y = y; if (face) me.face = face; buddyEl.classList.remove('walking'); },
       run: (x, y) => {
         me.path = findPath(grid, me, { x, y });

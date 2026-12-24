@@ -9,7 +9,8 @@
 // - The mangrove key: a nice log to sit on. It is not a log.
 // - The flamingos asleep on one leg: wake one and they all go down like dominoes.
 // - The tiny deer trot after the buddy, and one swims after the boat when it leaves.
-// - The reef: the buddy goes in with a snorkel. Somebody lives in that hole.
+// - The reef: the buddy goes in with a snorkel. Somebody lives in that hole. The first dive of a day is
+//   down to the old shipwreck, for one more find for the Hemingway House's porch (wreck.js).
 // - On the big keys: a pelican that eats the bakery's pie whole, key limes to try (SOUR), Hemingway's
 //   six-toed cats (high six!), his pool (CANNONBALL!) and his sign to read, a conch shell to blow,
 //   the chickens crossing the bridge, and an iguana that drops out of its palm when it gets cold.
@@ -22,6 +23,7 @@ import * as S from './keyssprites.js';
 import { isleDepth, isleAt } from './isles.js';
 import { findPath, CELL } from './walkgrid.js';
 import { sounds } from './fx.js';
+import { WRECK, WRECK_FINDS, wreckFind, porchPages } from './wreck.js';
 
 const FPS = 12.5;
 const SAIL = 58; // the boat, village pixels a second
@@ -63,11 +65,15 @@ function art() {
     cats: Array.from({ length: S.CAT_COATS }, (_, c) => all((p) => S.cat(c, p), 'sit', 'walk0', 'walk1', 'loaf', 'five')),
     hen: all(S.chicken, 'r0', 'r1', 'crow', 'h0', 'h1', 'c0', 'c1'), ig: all(S.iguana, 'hang', 'stiff', 'walk0', 'walk1'),
     lime: S.lime(), duck: S.duck(), fish: [0, 1, 2, 3].map(S.fish), penny: S.penny(),
+    finds: Object.fromEntries(WRECK_FINDS.map((f) => [f.id, S.wreckFindPic(f.id)])), boot: S.boot(), diver: S.diver(), octo: [S.octopus(), S.octopus(false, true), S.octopus(true), S.octopus(true, true)],
   };
   return ART;
 }
 
 // Checked against en.wikipedia.org/wiki/Ernest_Hemingway_House and .../Polydactyl_cat (2026-12-24).
+/** The Hemingway House's porch: its floor's row, and where each find stands, either side of the door. */
+const SHELF = 530; // (the porch's upper row is a shelf along the wall)
+const PORCH = { y: 543, at: [[297, 1], [308, 1], [337, 1], [350, 1], [363, 1], [297, 0], [308, 0], [337, 0], [350, 0], [363, 0]].map(([x, up]) => ({ x, y: up ? SHELF : 543 })), walk: { x: 322, y: 564 } };
 const HISTORY = [
   'Ernest Hemingway lived here! He was a famous writer. He came to Key West with his wife Pauline, and in 1931 they moved into this house.',
   'The house was built in 1851 by Asa Tift. He was a salvager: when ships were wrecked on the reef, he went out to save what was on them.',
@@ -86,6 +92,7 @@ export function waterGrid(L) {
     const x = c * CELL + CELL / 2; const y = r * CELL + CELL / 2;
     const near = x < 20 || x > L.W - 20 || y < 34 || y > L.H - 14 || isleDepth(wa, x, y) < 9 || isleDepth(wa, x, y - 9) < 4
       || (x > BRIDGE.x0 - 6 && x < BRIDGE.x1 + 6 && y > BRIDGE.y0 && y < BRIDGE.y1 && (y < BRIDGE.gapTop || y > BRIDGE.gapBottom))
+      || (x > WRECK.x - 40 && x < WRECK.x + 40 && y > WRECK.y - 54 && y < WRECK.y + 18) // the wreck, and her mast
       || docks.some(([bx, by, bw, bh]) => x > bx - 10 && x < bx + bw + 10 && y > by - 2 && y < by + bh + 8);
     if (near) grid[r * cols + c] = 1;
   }
@@ -459,26 +466,84 @@ export function keysLife(m) {
   };
 
   // ---------- the reef ----------
-  const reefSpot = (a, k = 0.7) => ({ x: L.reef.x + Math.cos(a) * L.reef.rx * k, y: L.reef.y + Math.sin(a) * L.reef.ry * k });
+  const reefSpot = (a) => ({ x: L.reef.x - 34 + Math.cos(a) * L.reef.rx * 0.46, y: L.reef.y - 2 + Math.sin(a) * L.reef.ry * 0.74 }); // (west of the wreck)
+  // the wreck: act().wreck() says what is found and what today's dive would bring up (app.js)
+  let hold = { found: [], next: null }; let holdAt = -1e9;
+  const wreck = (fresh = false) => { if (fresh || s.t - holdAt > 4000) { holdAt = s.t; hold = act()?.wreck?.() || { found: [], next: null }; } return hold; };
+  const H = WRECK.hole;
+  const octopusUp = function* octopusUp(hat) { s.octo = { x: H.x + 32, y: H.y + 1, up: 0, hat }; splash(s.octo.x, s.octo.y, 10, 24); say('plop', H.y); yield over(0.5, (u) => { s.octo.up = u; }); };
+  const octopusDown = function* octopusDown() { yield over(0.5, (u) => { if (s.octo) s.octo.up = 1 - u; }); if (s.octo) splash(s.octo.x, s.octo.y, 6, 16); s.octo = null; };
+  const readPorch = () => {
+    const b = buddyAt(); if (!s.porch || aboard() || Math.abs(b.x - PORCH.walk.x) > 50 || b.y < PORCH.y - 6 || b.y > PORCH.walk.y + 6) return;
+    if (Math.hypot(b.x - s.porchAt?.x, b.y - s.porchAt?.y) !== 0) { s.porchAt = { x: b.x, y: b.y }; return; } // still walking
+    s.porch = false;
+    const pages = porchPages(wreck(true).found);
+    act()?.read?.({ name: 'Treasures from the wreck', pic: A.octo[0], pics: pages.map((q) => (q.id ? A.finds[q.id] : null)), pages: pages.map((q) => q.text) });
+  };
+  /** Down into the hole and up again: only bubbles to see. */
+  const under = function* under(N, d) {
+    N.under = true; splash(N.x, N.y, 12, 26); say('plop', N.y);
+    let t = 0; yield (dt) => { t += dt; if (Math.random() < 0.5) puff(H.x + rand(-6, 6), H.y - rand(-2, 4), { vy: rand(-26, -10), vx: rand(-4, 4), r: 0.6, gr: 1.4, life: 0.9 }); return t > d; };
+    N.under = false; splash(N.x, N.y, 14, 30); say('splash', N.y);
+  };
+  function* wreckDive(N, swim, id) {
+    const f = wreckFind(id);
+    yield swim(312, 834); yield swim(340, 826);
+    mine('An old ship!', 1.4); yield 1;
+    yield swim(H.x, H.y + 6); N.flip = false;
+    mine('Down I go!', 1); yield 0.9;
+    const kind = pick(['boot', 'octo', 'plain'].filter((k) => k !== s.lastDive)); s.lastDive = kind;
+    if (kind === 'boot') { // not that
+      yield* under(N, 1.8); N.item = 'boot'; mine('Treas... oh. A boot.', 1.6); yield 1.7;
+      const b = { x: N.x, y: N.y - 20, k: 'boot' }; N.item = null; s.toss = b; say('whee', N.y);
+      yield over(0.8, (u) => { b.x = N.x + u * 34; b.y = N.y - 20 - Math.sin(u * Math.PI) * 22 + u * 20; b.a = u * 9; }); s.toss = null; splash(b.x, b.y, 8, 20); say('plop', b.y);
+      yield 0.5; mine('One more try!', 1); yield 0.9; yield* under(N, 1.6);
+    } else if (kind === 'octo') { // somebody has found it already
+      yield* under(N, 1.4); mine('Nothing down there...', 1.6); yield 1.5;
+      yield* octopusUp(false); s.octo.item = id; look('scared', true); yield 0.7;
+      talk('You dropped this.', s.octo.x, s.octo.y - 32, 1.8, 'octo'); yield 1.7; look('scared', false); s.octo.item = null;
+    } else yield* under(N, 2.4);
+    // here it is, held up high
+    N.item = id; hold.take?.(id); holdAt = -1e9; const all = wreck(true).found.length >= WRECK_FINDS.length;
+    say('chime', N.y);
+    for (let i = 0; i < 14; i += 1) { const a = (i / 14) * Math.PI * 2; puff(N.x + Math.cos(a) * 6, N.y - 22 + Math.sin(a) * 5, { c: i % 2 ? '255,236,150' : '255,255,255', vx: Math.cos(a) * 26, vy: Math.sin(a) * 22, r: 0.8, gr: 0, life: 0.8 }); }
+    mine(f.shout, 2); yield 1.9;
+    if (s.octo) { talk('Bye bye!', s.octo.x, s.octo.y - 32, 1.2, 'octo'); yield 1; yield* octopusDown(); }
+    if (all) { mine('That is ALL of the treasure!', 2.2); say('chime', N.y); yield 2; }
+    yield swim(340, 830, 42); yield swim(B.x + 16, B.y - 2, 46);
+    return all;
+  }
+  /** Everything is found: the octopus is the captain of the empty ship now, and says so. */
+  function* captain(N, swim) {
+    yield swim(312, 834); yield swim(340, 826); yield swim(H.x, H.y + 6); N.flip = false;
+    yield* octopusUp(true); yield 0.4;
+    talk('I am the captain now.', s.octo.x, s.octo.y - 34, 2.2, 'octo'); yield 2.2;
+    mine('Aye aye!', 1.2); yield 1.1; talk('Swab the deck.', s.octo.x, s.octo.y - 34, 1.6, 'octo'); yield 1.6;
+    yield* octopusDown();
+    yield swim(B.x + 16, B.y - 2, 60);
+  }
   function* snorkel() {
-    const kind = pick(['shark', 'turtle', 'heart'].filter((k) => k !== s.lastReef)); s.lastReef = kind;
+    const { found, next } = wreck(true);
+    const kind = next ? 'wreck' : pick(['shark', 'turtle', 'heart', ...(found.length >= WRECK_FINDS.length ? ['captain'] : [])].filter((k) => k !== s.lastReef)); s.lastReef = kind;
     mine('Going in!', 1.2); yield 1;
     s.snorkel = { x: B.x + 4, y: B.y - 6, flip: false };
     look('v-gone', true); splash(B.x + 16, B.y, 20, 40); say('splash', B.y);
     const N = s.snorkel; N.x = B.x + 16; N.y = B.y - 2;
     const swim = (x, y, v = 34) => moveTo(N, x, y, v, () => { act()?.put?.(N.x, N.y); look('v-gone', true); if (Math.random() < 0.3) puff(N.x + (N.flip ? 3 : -3), N.y - 8, { vy: -10, r: 0.5, gr: 1, life: 0.7 }); });
-    yield swim(300, 806); yield swim(332, 792); s.near = N; yield swim(360, 812);
-    if (kind === 'shark') {
+    if (kind === 'wreck') yield* wreckDive(N, swim, next);
+    else if (kind === 'captain') yield* captain(N, swim);
+    else { yield swim(300, 806); yield swim(324, 786); s.near = N; yield swim(330, 818); }
+    if (kind === 'wreck' || kind === 'captain') { /* told already */ } else if (kind === 'shark') {
       yield 0.6; mine('What lives in there?', 1.8); yield 1.6;
-      s.nurse = { x: 392, y: 818, flip: true, up: 0 };
-      yield over(0.25, (u) => { s.nurse.up = u; s.nurse.x = 392 - u * 14; });
-      talk('Boo.', 384, 796, 1.6, 'nurse'); say('eep', N.y); for (let i = 0; i < 22; i += 1) puff(N.x + rand(-6, 6), N.y - rand(0, 8), { vy: rand(-40, -14), vx: rand(-16, 16), r: 0.6, gr: 1.6, life: 0.9 });
+      s.nurse = { x: H.x + 24, y: 820, flip: true, up: 0 };
+      yield over(0.25, (u) => { s.nurse.up = u; s.nurse.x = H.x + 24 - u * 26; });
+      talk('Boo.', H.x, 796, 1.6, 'nurse'); say('eep', N.y); for (let i = 0; i < 22; i += 1) puff(N.x + rand(-6, 6), N.y - rand(0, 8), { vy: rand(-40, -14), vx: rand(-16, 16), r: 0.6, gr: 1.6, life: 0.9 });
       yield 0.7;
       yield swim(B.x + 16, B.y - 2, 120);
     } else if (kind === 'turtle') {
       s.turtle.ride = N; mine('A turtle! Hop on!', 1.8);
       yield 0.8;
-      for (const [x, y] of [[388, 800], [368, 776], [326, 776], [290, 796], [300, 826], [350, 836]]) yield swim(x, y, 62);
+      for (const [x, y] of [[334, 790], [330, 772], [300, 772], [274, 794], [286, 820], [330, 838], [336, 812], [300, 800]]) yield swim(x, y, 62);
       s.turtle.ride = null; yield swim(B.x + 16, B.y - 2, 40);
     } else {
       mine('Hello, fish!', 1.4);
@@ -489,8 +554,8 @@ export function keysLife(m) {
     splash(B.x + 14, B.y, 10, 26); say('plop', B.y);
     s.snorkel = null; s.near = null; look('v-gone', false);
     if (s.ride) { s.ride.dest = { free: true }; seat(); }
-    mine(kind === 'shark' ? 'It said boo!' : kind === 'turtle' ? 'Best ride ever!' : 'They like me!', 2);
-    if (s.nurse) { yield 1.6; talk('Come back soon!', 380, 796, 1.6, 'nurse'); yield 1.8; yield over(0.5, (u) => { if (s.nurse) { s.nurse.up = 1 - u; s.nurse.x = 378 + u * 14; } }); s.nurse = null; }
+    mine(kind === 'wreck' ? 'This goes on the porch!' : kind === 'captain' ? 'Yes, captain!' : kind === 'shark' ? 'It said boo!' : kind === 'turtle' ? 'Best ride ever!' : 'They like me!', 2);
+    if (s.nurse) { yield 1.6; talk('Come back soon!', H.x, 796, 1.6, 'nurse'); yield 1.8; yield over(0.5, (u) => { if (s.nurse) { s.nurse.up = 1 - u; s.nurse.x = H.x - 2 + u * 26; } }); s.nurse = null; }
     if (after) { const a = after; after = null; act()?.go?.(a.to.x, a.to.y, a.goal); }
   }
 
@@ -630,7 +695,7 @@ export function keysLife(m) {
   const heartAt = (i, n) => { const a = (i / n) * Math.PI * 2; return { x: 16 * Math.sin(a) ** 3 * 1.5, y: -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * 1.3 }; };
   const drawBubble = (ctx, b) => {
     let { x, y } = b;
-    if (b.who === 'buddy') { const q = s.snorkel || buddyAt(); x = q.x; y = q.y - (s.snorkel ? 16 : 30); }
+    if (b.who === 'buddy') { const q = s.snorkel || buddyAt(); x = q.x; y = q.y - (s.snorkel ? (s.snorkel.item ? 34 : 20) : 30); }
     ctx.font = '10px "Jersey 10", monospace';
     const w = Math.ceil(ctx.measureText(b.text).width) + 8;
     const bx = Math.max(2, Math.min(m.aw - 2 - w, Math.round(x - w / 2))); const by = Math.round(y - 12);
@@ -652,7 +717,7 @@ export function keysLife(m) {
       const dt = s.t ? clamp((t - s.t) / 1000, 0, 0.2) : 1 / FPS;
       s.t = t;
       if (view) s.view = view;
-      moveBoat(dt); stepScripts(dt); stepRide(dt); stepSea(dt); stepDeer(dt); stepBig(dt);
+      moveBoat(dt); stepScripts(dt); stepRide(dt); stepSea(dt); stepDeer(dt); stepBig(dt); readPorch();
       s.turtle.a += dt * 0.22;
       for (let i = s.parts.length - 1; i >= 0; i -= 1) { const q = s.parts[i]; q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += q.g * dt; if (q.t > q.life) s.parts.splice(i, 1); }
       for (const b of s.bubbles) b.t -= dt;
@@ -668,20 +733,31 @@ export function keysLife(m) {
         const x = c0.x + Math.cos(a) * f.r * 1.8 * (1 - s.heart) + h.x * s.heart; const y = c0.y + Math.sin(a) * f.r * (1 - s.heart) + (h.y - 4) * s.heart;
         img(ctx, A.fish[f.k], x - 4, y - 3, s.heart > 0.5 ? h.x > 0 : Math.sin(a) > 0);
       });
-      if (!s.turtle.ride) { const q = reefSpot(s.turtle.a, 0.8); img(ctx, A.turtle[Math.floor(now / 420) % 2], q.x - 13, q.y - 10, Math.sin(s.turtle.a) > 0); }
-      if (s.nurse) { ctx.globalAlpha = 1; ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 396, m.ah); ctx.clip(); img(ctx, A.nurse, s.nurse.x - 18, s.nurse.y - 10, s.nurse.flip); ctx.restore(); }
+      if (!s.turtle.ride) { const q = reefSpot(s.turtle.a); img(ctx, A.turtle[Math.floor(now / 420) % 2], q.x - 13, q.y - 10, Math.sin(s.turtle.a) > 0); }
+      if (s.nurse) { ctx.globalAlpha = 1; ctx.save(); ctx.beginPath(); ctx.rect(0, 0, H.x + 4, m.ah); ctx.clip(); img(ctx, A.nurse, s.nurse.x - 18, s.nurse.y - 10, s.nurse.flip); ctx.restore(); }
       ctx.globalAlpha = 1;
       // everything else, further things first
       const list = [];
       const add = (y, fn) => list.push([y, fn]);
       if (s.turtle.ride) add(s.turtle.ride.y - 1, () => img(ctx, A.turtle[Math.floor(now / 200) % 2], s.turtle.ride.x - 13, s.turtle.ride.y - 8, s.turtle.ride.flip));
       if (s.snorkel) add(s.snorkel.y, () => { // the top of its head, a mask and the snorkel's tube
-        const { x, y, flip } = s.snorkel; const X = Math.round(x); const Y = Math.round(y);
-        ripple(ctx, x, y, 8);
-        ctx.fillStyle = '#2c2140'; ctx.fillRect(X - 5, Y - 5, 10, 5); ctx.fillRect(X + (flip ? 4 : -6), Y - 11, 3, 9);
-        ctx.fillStyle = '#ffc83a'; ctx.fillRect(X - 4, Y - 4, 8, 4); ctx.fillStyle = '#8ee4f4'; ctx.fillRect(X - 3, Y - 3, 6, 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(X - 2, Y - 3, 2, 1);
-        ctx.fillStyle = '#ff6a5a'; ctx.fillRect(X + (flip ? 5 : -5), Y - 10, 1, 8);
+        const { x, y, flip, item } = s.snorkel;
+        if (s.snorkel.under) { ripple(ctx, x, y, 6); return; } const X = Math.round(x); const Y = Math.round(y);
+        ripple(ctx, x, y, 11);
+        img(ctx, A.diver, X - 8, Y - 13 + (Math.floor(now / 700) % 2), flip);
+        if (item && item !== 'boot') { const k = Math.floor(now / 260) % 2; for (const [a, b] of k ? [[-10, -26], [9, -17]] : [[10, -27], [-10, -17]]) { ctx.fillStyle = '#fff6b0'; ctx.fillRect(X + a - 1, Y + b, 3, 1); ctx.fillRect(X + a, Y + b - 1, 1, 3); } }
+        if (item) { const im = item === 'boot' ? A.boot : A.finds[item]; img(ctx, im, X - Math.round(im.width / 2), Y - 13 - im.height - (Math.floor(now / 240) % 2)); }
       });
+      if (s.octo) add(s.octo.y, () => { const O = s.octo; const im = A.octo[(O.hat ? 2 : 0) + (Math.floor(now / 1300) % 4 === 3 ? 1 : 0)]; rising(ctx, im, O.x, O.y, O.up, true); if (O.item && O.up > 0.9) img(ctx, A.finds[O.item], O.x - 19, O.y - 27); });
+      if (s.toss) add(9000, () => { ctx.save(); ctx.translate(Math.round(s.toss.x), Math.round(s.toss.y)); ctx.rotate(Math.round((s.toss.a || 0) * 2) * (Math.PI / 4)); ctx.drawImage(A.boot, -6, -6); ctx.restore(); });
+      { // something in the wreck catches the light until today's dive, and the finds stand on the porch
+        const W = wreck();
+        if (W.next && !s.snorkel) { const k = (now / 2400) % 1; if (k < 0.3) { const r = Math.round(Math.sin((k / 0.3) * Math.PI) * 4); ctx.fillStyle = '#fff6b0'; ctx.fillRect(H.x - r, H.y - 2, r * 2 + 1, 1); ctx.fillRect(H.x, H.y - 2 - r, 1, r * 2 + 1); ctx.fillStyle = '#ffffff'; ctx.fillRect(H.x - 1, H.y - 3, 3, 3); } }
+        if (W.found.length) add(PORCH.y, () => {
+          for (const [x, w] of [[291, 24], [331, 39]]) { ctx.fillStyle = '#6a3e3a'; ctx.fillRect(x, SHELF, w, 3); ctx.fillStyle = '#cc9a68'; ctx.fillRect(x, SHELF, w, 1); ctx.fillStyle = '#94603f'; ctx.fillRect(x, SHELF + 1, w, 1); ctx.fillStyle = '#6a3e3a'; ctx.fillRect(x + 1, SHELF + 3, 2, 10); ctx.fillRect(x + w - 3, SHELF + 3, 2, 10); }
+          WRECK_FINDS.forEach((f, i) => { if (W.found.includes(f.id)) foot(ctx, A.finds[f.id], PORCH.at[i].x, PORCH.at[i].y); });
+        });
+      }
       add(B.y, () => drawBoat(ctx, now));
       if (s.fin) add(s.fin.y, () => {
         const F = s.fin;
@@ -742,10 +818,12 @@ export function keysLife(m) {
     /** A tap (map coords). */
     poke(x, y) {
       if (running('snorkel') || running('pool')) return true;
+      s.porch = false;
       const hit = (X, Y, rx, ry = rx) => Math.abs(x - X) < rx && Math.abs(y - Y) < ry;
       if (s.fin && hit(s.fin.x, s.fin.y - 8, 18)) { say('dundun', y); return true; }
       if (hit(B.x, B.y - 10, 24, 16)) { if (aboard()) { mine('Toot toot!', 1); say('conch', y); } else setOut({ free: true }); return true; }
       if (L.reef && ((x - L.reef.x) / L.reef.rx) ** 2 + ((y - L.reef.y) / L.reef.ry) ** 2 < 1) { if (aboard()) { if (Math.hypot(B.x - REEF.x, B.y - REEF.y) < 12) run('snorkel', snorkel); else depart({ reef: true }); } else setOut({ reef: true }); return true; }
+      if (hit(328, 532, 50, 14)) { s.porch = true; if (!aboard()) act()?.walk?.(PORCH.walk.x, PORCH.walk.y, () => {}); return !aboard(); } // (readPorch, once the buddy is there)
       if (aboard()) return false; // (a tap on a key or the water is the village's: ferry())
       if (C.wet && hit(C.x, C.y, 24, 10)) { talk('...', C.x, C.y - 10, 1, 'croc'); return true; }
       if (hit(P.x, P.y - 9, 13) || (s.pie && hit(PIE.x, PIE.y - 2, 11, 9))) { if (!run('pie', pieGag)) say('squawk', y); return true; }
