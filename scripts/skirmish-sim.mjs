@@ -12,7 +12,7 @@ const STAND = { goal: 0.4, hurt: 0.6, home: 0.8, safe: 0, slip: 0.05, stand: tru
 
 export function play(a, b, mission, seed, st = {}) {
   const side = (s) => ({ name: s.sq, squad: s.sq, figs: s.jobs.map((j) => ({ r: SQUAD_JOBS[s.sq][j], p: 0 })) });
-  const B = R.newBattle('skirmish', [side(a), side(b)], seed);
+  const B = R.newBattle('skirmish', [side(a), side(b)], Math.imul(seed, 0x9E3779B1) ^ (seed << 7)); // far apart, or neighbouring games roll alike
   let n = seed; const rnd = () => { n = (Math.imul(n, 1664525) + 1013904223) >>> 0; return ((n >>> 7) % 1e6) / 1e6; };
   R.setMission(B, mission); R.startSkirmish(B);
   const lv = [a.lv || 'hard', b.lv || 'hard'];

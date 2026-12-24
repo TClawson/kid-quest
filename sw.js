@@ -284,6 +284,9 @@ const SHELL = [
   'js/hexart.js',
   'js/battlemap.js',
   'js/skirmishai.js',
+  'js/starboard.js',
+  'js/starboardai.js',
+  'js/starboardview.js',
   'js/battleart.js',
   'js/battle.js',
   'js/paintguides.js',
@@ -335,6 +338,8 @@ const SHELL = [
   'icons/workshop/rangers.png',
   'icons/workshop/ember.png',
   'icons/workshop/tide.png',
+  'icons/workshop/wild.png',
+  'icons/workshop/castle.png',
 ];
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');

@@ -9,8 +9,9 @@
 //
 // Only the squads with print files can be made (Taylor, 2026-12-20: "We will add the other squads in
 // (and the material on their corresponding maps) over time"): the Star Rangers and the Ember Clan
-// first, the Tide Watch and its Sea Glass on 2026-12-23. The other map materials are marked later:
-// their maps give everyday materials until their squad arrives.
+// first, the Tide Watch and its Sea Glass on 2026-12-23, the Wild Runners (Vine) and the Castle Guard
+// (Iron) on 2026-12-24: all nine are here. A material marked later has no squad yet, and its maps
+// give everyday materials until that squad arrives.
 //
 // The jars (synced, kid.craft): got[id] counts every material that ever went into a jar, used[id]
 // every one that left it; both only grow, so two devices adding at once both count (store.js sends
@@ -39,11 +40,11 @@ export const MATERIALS = [
   { id: 'wood', name: 'Wood', kind: 'everyday', what: 'a stack of planks' },
   { id: 'stone', name: 'Stone', kind: 'everyday', what: 'a grey block' },
   { id: 'clay', name: 'Clay', kind: 'everyday', what: 'a soft orange lump' },
-  { id: 'iron', name: 'Iron', kind: 'map', maps: ['bg-castle', 'bg-west'], what: 'a dark bar with rivets', later: true },
+  { id: 'iron', name: 'Iron', kind: 'map', maps: ['bg-castle', 'bg-west'], what: 'a dark bar with rivets' },
   { id: 'ember', name: 'Ember', kind: 'map', maps: ['bg-volcano', 'bg-sunset'], what: 'a black rock with glowing cracks' },
   { id: 'seaglass', name: 'Sea Glass', kind: 'map', maps: ['bg-ocean', 'bg-fjord'], what: 'a smooth blue-green shard' },
   { id: 'starmetal', name: 'Star Metal', kind: 'map', maps: ['bg-space', 'bg-galaxy'], what: 'a silver hexagon' },
-  { id: 'vine', name: 'Vine', kind: 'map', maps: ['bg-meadow', 'bg-rainforest'], what: 'a coil of green vine', later: true },
+  { id: 'vine', name: 'Vine', kind: 'map', maps: ['bg-meadow', 'bg-rainforest'], what: 'a coil of green vine' },
   { id: 'prism', name: 'Prism', kind: 'rare', what: 'a small rainbow crystal' },
 ];
 
@@ -120,12 +121,16 @@ export const STARTER_BAGS = {
   rangers: { clay: 10, starmetal: 11, stone: 2, wood: 2 },
   ember: { clay: 10, ember: 11, stone: 3, wood: 1 },
   tide: { clay: 10, seaglass: 12, stone: 2, wood: 1 },
+  wild: { clay: 10, vine: 11, stone: 2, wood: 2 },
+  castle: { clay: 10, iron: 12, stone: 2, wood: 1 },
 };
 /** The first draws from a bag: the squad's first trooper (3 Clay and 2 of its map material). */
 export const STARTER_FIRST = {
   rangers: ['clay', 'starmetal', 'clay', 'starmetal', 'clay'],
   ember: ['clay', 'ember', 'clay', 'ember', 'clay'],
   tide: ['clay', 'seaglass', 'clay', 'seaglass', 'clay'],
+  wild: ['clay', 'vine', 'clay', 'vine', 'clay'],
+  castle: ['clay', 'iron', 'clay', 'iron', 'clay'],
 };
 
 const dayPlus = (key, n) => { const d = new Date(`${key}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };

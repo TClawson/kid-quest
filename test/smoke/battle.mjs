@@ -3,7 +3,7 @@
 // of hexes: a figure steps on, a shot hits (the defender rolls their own saves), Undo gives back the
 // battle as it was, a reload finds the battle where it stopped, and it can be ended without a
 // record. Then some turns against the robot, and a whole Starboard game: a piece is taken, the hero falls, Undo takes the win back,
-// and only "All done" writes the records, once. At the end the setup on an upright phone.
+// and only "All done" writes the records, once. Then Starboard against the robot, on the screen's board. At the end the setup on an upright phone.
 // Nothing here waits a fixed time: the dice decide what comes next, so the test looks and answers.
 // Run: node test/smoke/battle.mjs [outDir]
 // (needs `ln -s /opt/node-tools/node_modules node_modules` when node_modules is missing)
@@ -14,6 +14,8 @@ import { serve } from '../helpers/serve.mjs';
 import { emptyState, defaultTasks, fallbackHash } from '../../js/logic.js';
 import { openKid } from '../helpers/open-kid.mjs';
 import * as R from '../../js/battlerules.js';
+import { distance } from '../../js/hexmap.js';
+import { JOBS, SQUAD_JOBS } from '../../js/tablegames.js';
 
 const out = (process.argv[2] || 'previews/battle').replace(/\/$/, '');
 fs.mkdirSync(out, { recursive: true });
@@ -127,6 +129,63 @@ await page.waitForSelector('.bt-setup');
 assert.equal(await battle(), null);
 assert.equal((await craft('kid_ava')).fgames || 0, 0, 'a battle that was ended counts for nobody');
 
+// ---- the Wild Runners against the Castle Guard: their own moves, tapped on the map ----
+const men = (sq) => JOBS.map((j) => ({ r: SQUAD_JOBS[sq][j], p: 0 }));
+b = R.newBattle('skirmish', [{ kid: 'kid_ava', name: 'Ava', squad: 'wild', figs: men('wild') }, { kid: 'kid_ben', name: 'Ben', squad: 'castle', figs: men('castle') }], 11);
+b.map = { t: ['A', 'B', 'C', 'D', 'E', 'F', 'G'], r: [0, 0, 0, 0, 0, 0, 0] };
+b.built = true;
+R.setMission(b, 'portal'); R.startSkirmish(b); R.rollFirst(b); b.side = 0;
+const man = (job, at, s1 = 0) => Object.assign(b.figs.find((x) => x.side === s1 && x.job === job), { at });
+const L = R.board(b);
+man('line', 'D2'); man('spec', 'D3');
+man('hero', 'E1', 1);
+man('leader', L.cells.D2.near.find((c) => c.kind !== 'rock' && !R.standsOn(b, c.id)).id, 1);
+const boss = b.figs.find((x) => x.id === '11');
+man('line', L.list.find((c) => c.kind !== 'rock' && !R.standsOn(b, c.id) && distance(c, L.cells[boss.at]) === 2 && distance(c, L.cells.D2) === 3).id, 1); // a friend, so a shield wall
+await restart(b);
+await press('tap:05');
+await press('job:');
+assert.match(await page.textContent('.bt-panel'), /Tap the friend the tree lifts/);
+await hex('D2');
+await shot('4-lifting-tree');
+await press('end:');
+b = await battle();
+assert.equal(b.figs.find((x) => x.id === '05').lift, 'D2');
+// a shot from up in the tree; when both actions are spent it may still slip one hex away
+b.side = 0; b.turn = null; b.figs.find((x) => x.id === '02').done = false;
+await restart(b);
+await press('tap:02');
+await hex(boss.at);
+await page.waitForSelector('[data-b="fire:"]');
+assert.match(await page.textContent('.bt-panel'), /4 dice \(up in the tree: 1 more\)/);
+assert.match(await page.textContent('.bt-panel'), /shield wall/);
+await press('fire:');
+await afterShot();
+await hex((await page.locator('.hx-tap[data-b^="hex:"]').evaluateAll((els) => els.map((e) => e.dataset.b.slice(4)))).find((id) => !b.figs.some((x) => x.at === id)));
+assert.match(await page.textContent('.bt-panel'), /slip away/);
+await shot('4-slip-away');
+// the Glassbinder's doors, then the dragon's fire
+b.side = 1; b.turn = null; man('spec', 'F1', 1); for (const x of b.figs) x.done = false;
+await restart(b);
+await press('tap:15');
+await press('job:');
+await page.locator('.hx-tap[data-b^="hex:"] > polygon').first().click();
+await shot('4-two-doors');
+b.figs.find((x) => x.side === 1 && x.job === 'spec').at = null;
+const way = L.cells.E1.near.find((c) => c.kind !== 'rock' && !R.standsOn(b, c.id));
+man('heavy', way.id);
+await restart(b);
+await press('tap:10');
+await press('job:');
+await hex(way.id);
+await page.waitForFunction(() => /Dragon fire/i.test(document.querySelector('.battle').textContent));
+await page.waitForSelector('.bt-play[data-view="map"]');
+assert.ok((await battle()).figs.find((x) => x.id === '10').used.job, 'once a game');
+await press('menu:');
+await press('quit:');
+await press('quit2:');
+await page.waitForSelector('.bt-setup');
+
 // ---- against the robot: it says what to move, the kid only confirms ----
 await press('who:0:kid_ava');
 await press('robot:1');
@@ -189,6 +248,49 @@ const total = (c, k) => (typeof c[k] === 'object' ? Object.values(c[k]).reduce((
 assert.ok(total(ava, 'fgames') > 0 && total(ava, 'fwins') > 0, 'the winner\'s figures have a win');
 assert.ok(total(ben, 'fgames') > 0 && total(ben, 'fwins') === 0, 'the other side\'s figures have a game');
 assert.ok(Object.values(ava.fgames).every((n) => n === 1), 'each figure counts one game, also after Undo');
+
+// ---- Starboard against the robot: the kid shows where the pieces stand, the robot says its moves ----
+await shelf('starboard');
+await press('who:0:kid_ava');
+await press('robot:1');
+await press('level:1:easy');
+await press('start:');
+await page.waitForSelector('.sb-map');
+assert.equal(await page.locator('.bt-col.s1 .bt-at').count(), 0, 'the robot does not show its setup before the kid is ready');
+await press('sq:0');
+assert.equal((await battle()).figs[0].sq, 0, 'the hero stands where the kid tapped');
+await press('deal:');
+await press('placed:');
+await shot('6-robot-setup');
+await press('placed:');
+await press('sq:27');
+await press('sq:28').catch(() => press('sq:35')); // the robot's crater may lie there
+assert.equal((await battle()).craters.length, 4);
+await press('sbgo:0');
+let told = 0;
+for (let i = 0; i < 400 && told < 4 && (await battle())?.phase === 'turn'; i += 1) {
+  if (await has('obey:')) {
+    assert.match(await page.textContent('.bt-panel .bt-ask'), /[A-H][1-8]/, 'it names the squares');
+    if (!told) await shot('6-robot-move');
+    const n = (await battle()).moves;
+    await press('obey:');
+    assert.equal((await battle()).moves, n + 1);
+    told += 1;
+  } else if (await has('stop:')) await press('stop:');
+  else if (await page.locator('.sb-map .hx-go').count()) await page.locator('.sb-map .hx-tap:has(.hx-go)').first().click();
+  else if (await page.locator('.bt-fig.to-up').count()) await page.locator('.bt-fig.to-up').nth(i % (await page.locator('.bt-fig.to-up').count())).click();
+  else await page.waitForTimeout(100);
+}
+assert.ok(told >= 2, 'the robot keeps playing');
+await page.waitForFunction(() => !/thinking/.test(document.querySelector('.bt-panel')?.textContent || ''));
+if ((await battle())?.phase === 'turn') {
+  const n = (await battle()).moves;
+  await press('undo:');
+  assert.equal((await battle()).moves, n - 1, 'Undo takes the last move back');
+  await press('menu:'); await press('quit:'); await press('quit2:');
+  await page.waitForSelector('.bt-setup');
+}
+await press('leave:');
 
 // ---- the setup on an upright phone: everything can be reached ----
 await page.setViewportSize({ width: 390, height: 844 });

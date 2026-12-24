@@ -25,23 +25,27 @@ function seeded(seed) {
 /** A random source that answers the given numbers in turn. */
 const seq = (...xs) => { let i = 0; return () => xs[i++ % xs.length]; };
 
-test('nine materials; only the three squads here now have map materials', () => {
+test('nine materials, and every squad\'s map material can be found', () => {
   assert.equal(MATERIALS.length, 9);
   assert.deepEqual(MATERIALS.map((m) => m.id), ['wood', 'stone', 'clay', 'iron', 'ember', 'seaglass', 'starmetal', 'vine', 'prism']);
-  assert.deepEqual(openMaterials().map((m) => m.id), ['wood', 'stone', 'clay', 'ember', 'seaglass', 'starmetal', 'prism']);
+  assert.deepEqual(openMaterials().map((m) => m.id), MATERIALS.map((m) => m.id));
   assert.equal(matById('starmetal').name, 'Star Metal');
   for (const m of MATERIALS) assert.ok(ICON_NAMES.includes(matIcon(m.id)), `${m.id} has an icon`);
 });
 
-test('each map gives its own material now only when its squad is here', () => {
+test('each map gives its own material', () => {
   assert.equal(mapMaterial('bg-space'), 'starmetal');
   assert.equal(mapMaterial('bg-galaxy'), 'starmetal');
   assert.equal(mapMaterial('bg-volcano'), 'ember');
   assert.equal(mapMaterial('bg-sunset'), 'ember');
   assert.equal(mapMaterial('bg-ocean'), 'seaglass');
   assert.equal(mapMaterial('bg-fjord'), 'seaglass');
-  for (const map of ['bg-meadow', 'bg-castle', 'bg-rainforest', 'bg-west', 'bg-rainbow', 'bg-nowhere']) {
-    assert.equal(mapMaterial(map), null, `${map}: its squad comes later`);
+  assert.equal(mapMaterial('bg-meadow'), 'vine');
+  assert.equal(mapMaterial('bg-rainforest'), 'vine');
+  assert.equal(mapMaterial('bg-castle'), 'iron');
+  assert.equal(mapMaterial('bg-west'), 'iron');
+  for (const map of ['bg-rainbow', 'bg-nowhere']) {
+    assert.equal(mapMaterial(map), null, `${map}: no material of its own`);
   }
 });
 
@@ -128,8 +132,8 @@ test('two devices claiming the same chore count it once; two chores on two devic
 
 test('a swap: three of one kind for one of another, never for a Prism', () => {
   assert.equal(SWAP_GIVE, 3);
-  assert.deepEqual(swapTargets('clay'), ['wood', 'stone', 'ember', 'seaglass', 'starmetal']);
-  assert.deepEqual(swapTargets('prism'), ['wood', 'stone', 'clay', 'ember', 'seaglass', 'starmetal']);
+  assert.deepEqual(swapTargets('clay'), ['wood', 'stone', 'iron', 'ember', 'seaglass', 'starmetal', 'vine']);
+  assert.deepEqual(swapTargets('prism'), ['wood', 'stone', 'clay', 'iron', 'ember', 'seaglass', 'starmetal', 'vine']);
   const kid = { craft: { got: { clay: 4 } } };
   assert.equal(useMaterial(kid, 'clay', SWAP_GIVE), 1);
   addMaterial(kid, 'ember', 1);
@@ -190,11 +194,12 @@ test('a chest\'s material, and a chore week\'s pick once a week', () => {
   assert.equal(chestMaterial('wood', 'bg-space'), null);
   assert.equal(chestMaterial('silver', 'bg-space'), 'starmetal');
   assert.equal(chestMaterial('gold', 'bg-sunset'), 'ember');
-  assert.deepEqual(mapMaterials(), ['ember', 'seaglass', 'starmetal']);
+  assert.deepEqual(mapMaterials(), ['iron', 'ember', 'seaglass', 'starmetal', 'vine']);
   assert.equal(chestMaterial('silver', 'bg-fjord'), 'seaglass');
-  assert.equal(chestMaterial('gold', 'bg-meadow', () => 0.1), 'ember');
-  assert.equal(chestMaterial('gold', 'bg-meadow', () => 0.5), 'seaglass');
-  assert.equal(chestMaterial('gold', 'bg-meadow', () => 0.9), 'starmetal');
+  assert.equal(chestMaterial('gold', 'bg-meadow', () => 0.1), 'vine');
+  assert.equal(chestMaterial('gold', 'bg-rainbow', () => 0.1), 'iron', 'a map without its own: any of them');
+  assert.equal(chestMaterial('gold', 'bg-rainbow', () => 0.5), 'seaglass');
+  assert.equal(chestMaterial('gold', 'bg-rainbow', () => 0.9), 'vine');
   const kid = { craft: {} };
   assert.ok(!claimWeek(kid, '2026-12-14', 'prism'), 'never a Prism');
   assert.ok(!claimWeek(kid, '2026-12-14', 'clay'), 'a map material');

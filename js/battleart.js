@@ -1,7 +1,8 @@
 // The battle screen's stage (battle.js): a pixel-art picture 256 x 112, two worlds torn open by the
 // portal between them. Each side's half is its squad's home (the moon for the Star Rangers, the
-// volcano for the Ember Clan, a pier in the fog for the Tide Watch), the figure up now stands on the left or right of the rift, and its
-// target on the other. What the dice said happens here: rays or lava through the portal, a shield's
+// volcano for the Ember Clan, a pier in the fog for the Tide Watch, the deep forest for the Wild Runners, a hall of
+// stained glass for the Castle Guard), the figure up now stands on the left or right of the rift, and
+// its target on the other. What the dice said happens here: rays or lava through the portal, a shield's
 // flash for a save, a burst for a hit that sticks, a beam of light for a figure that goes home.
 //
 // The figures' pictures are the workshop's (icons/workshop/<squad>.png, 64 x 80 each). A new squad
@@ -161,6 +162,135 @@ const WORLDS = {
       for (let i = 0; i < 12; i += 1) { const x = Math.floor(h2(i, 5, 33) * SW); const y = 73 + Math.floor(h2(i, 6, 33) * 13); if (x >= x0 && x < x1 && Math.sin(t * 2 + i * 1.7) > 0.4) put(x, y, '#b9fff0', 3); }
     },
   },
+  // the deep forest: giant trunks in green mist with shafts of light, a waterfall (right), leaves
+  // hanging in from above, and the great fallen tree to stand on, with moss and glowing seeds
+  wild: {
+    rim: '#e9ffb0',
+    paint(x, y) {
+      if (y >= FLOOR) {
+        const moss = vnoise(x, 7, 15, 61);
+        if (y < FLOOR + 2 + moss * 7 && bayer(x, y) < 1.5 - (y - FLOOR) / (1 + moss * 7)) return step(['#b4d455', '#7fae3c', '#4d7f33', '#2f5a2c'], (y - FLOOR) / 9 + vnoise(x, y, 4, 8) * 0.35, x, y);
+        const g = vnoise(x + y * 0.7, y * 5.5, 21, 44); // ridges of bark, running along the log
+        const crack = Math.abs(g - 0.5);
+        if (crack < 0.035) return '#24150f';
+        if (h2(x >> 1, y >> 1, 9) > 0.994) return '#d6f55a';
+        return step(['#a3714a', '#7d5236', '#5c3a28', '#3f2720'], (y - FLOOR) / 34 + (g > 0.5 ? 0.05 : 0.3) + vnoise(x, y, 5, 3) * 0.2, x, y);
+      }
+      // leaves hanging in from above
+      const top = 7 + vnoise(x, 2, 19, 12) * 17 + vnoise(x, 5, 5, 13) * 5 - Math.max(0, 14 - Math.abs(x - 62) * 0.5) - Math.max(0, 12 - Math.abs(x - 188) * 0.5);
+      if (y < top) return step(['#5f9e3a', '#2f6b34', '#1d4a2d', '#123324'], 1 - y / (top + 1) + vnoise(x, y, 4, 71) * 0.5 - 0.25, x, y);
+      for (const [vx, len, s] of [[20, 42, 1], [96, 30, 2], [158, 36, 3], [236, 48, 4]]) {
+        const at = vx + Math.round(Math.sin(y / 9 + s) * 2);
+        if (y < len && x === at) return '#3f7d35';
+        if (y < len && (y + s) % 7 < 2 && Math.abs(x - at) === 1 + ((y + s) % 7) && (x > at) === ((Math.floor((y + s) / 7) % 2) === 0)) return '#7fbf45';
+      }
+      // the near trunks, wide at the root, with a lit edge; the far ones pale in the mist
+      for (const [tx, w, s] of [[4, 11, 1], [118, 9, 2], [150, 8, 3], [250, 12, 4]]) {
+        const half = w + Math.max(0, y - 66) ** 1.5 * 0.13; const d = x - tx - Math.sin(y / 23 + s) * 2;
+        if (Math.abs(d) < half) {
+          const g = vnoise(x * 2.4 + Math.sin(y / 8) * 2, y * 0.5, 7, 30 + s);
+          if (vnoise(x, y, 8, 50 + s) > 0.69) return d < 0 ? '#6f9e3a' : '#3f6b30';
+          return step(['#7a5a3c', '#553b2b', '#3a2822', '#241a1b'], (d + half) / (half * 2) * 0.75 + (g < 0.42 ? 0.35 : 0), x, y);
+        }
+      }
+      const fern = 80 - vnoise(x, 9, 13, 21) * 12 - (((x * 5) % 7) * 0.6);
+      if (y > fern) return step(['#5c9a3c', '#357337', '#1f5231', '#143a28'], (y - fern) / 15 + vnoise(x, y, 3, 22) * 0.35, x, y);
+      // the waterfall, down a mossy rock
+      const fx = x - 210 - Math.sin(y / 15) * 1.5;
+      if (y > 24 && Math.abs(fx) < 5 + (y - 24) * 0.03) return step(['#ffffff', '#d8f6ee', '#9fdccf', '#6bb5ae'], Math.abs(fx) / 8 + vnoise(x * 3, y * 0.4, 5, 91) * 0.5, x, y);
+      if (y > 22 + vnoise(x, 3, 8, 17) * 6 && Math.abs(fx) < 17 + vnoise(y, 1, 7, 19) * 7) return step(['#6f9a5a', '#4c7850', '#365c48', '#284a40'], (fx + 20) / 44 + vnoise(x, y, 6, 18) * 0.35, x, y);
+      for (const [tx, w, s] of [[36, 5, 5], [84, 4, 6], [174, 4, 7], [232, 4, 8]]) if (Math.abs(x - tx - Math.sin(y / 30 + s) * 1.5) < w + Math.max(0, y - 62) * 0.12) return step(['#6f9d6c', '#56855f', '#437155'], (x - tx + w) / (w * 2) + y / 300, x, y);
+      const shaft = ((x + y * 0.62) % 74) / 74; // the light comes down slanting
+      const light = shaft > 0.35 && shaft < 0.62 ? 0.3 * (1 - y / 120) : 0;
+      return step(['#2f6650', '#4a8a5f', '#7fb573', '#b9d98c', '#edf5b5'], 0.72 - y / 150 + light - Math.abs(x - 128) / 700 - (vnoise(x, y, 17, 25) - 0.5) * 0.2, x, y);
+    },
+    live(put, t, x0, x1) {
+      // the waterfall falls, seeds of light drift up
+      for (let i = 0; i < 16; i += 1) {
+        const y = 26 + ((h2(i, 1, 41) * 50 + t * (26 + h2(i, 2, 41) * 14)) % 46);
+        const x = Math.round(210 + Math.sin(y / 15) * 1.5 + (h2(i, 3, 41) - 0.5) * 8);
+        if (x >= x0 && x < x1) put(x, y, '#ffffff', 1, 3);
+      }
+      for (let i = 0; i < 15; i += 1) {
+        const p = (t * (0.035 + h2(i, 4, 41) * 0.04) + h2(i, 5, 41)) % 1;
+        const x = Math.round(h2(i, 6, 41) * SW + Math.sin(t * 0.8 + i * 2) * 6); const y = Math.round(FLOOR + 6 - p * 74);
+        if (x < x0 || x >= x1) continue;
+        const on = Math.sin(t * 2.2 + i * 1.9);
+        put(x, y, on > 0 ? '#f4ffb8' : '#b4e61e');
+        if (on > 0.5) { put(x - 1, y, '#b4e61e'); put(x + 1, y, '#b4e61e'); put(x, y - 1, '#b4e61e'); put(x, y + 1, '#b4e61e'); }
+      }
+    },
+  },
+  // the great hall by night: two tall stained glass windows, one with its middle knocked out and the
+  // stars behind it, pillars and torches, colored light lying on the worn flagstones
+  castle: {
+    rim: '#f1e6ff',
+    paint(x, y) {
+      const PANE = ['#8a4fe0', '#f5a623', '#e03a4e', '#36a9e1', '#5b3fc4', '#ffd166', '#c92a6b', '#2f7fd0'];
+      const pane = (a, b, s) => { // the shard a spot lies in, and how near its edge it is
+        let d1 = 1e9; let d2 = 1e9; let id = 0;
+        const gx = Math.floor(a / 8); const gy = Math.floor(b / 9);
+        for (let j = gy - 1; j <= gy + 1; j += 1) for (let i = gx - 1; i <= gx + 1; i += 1) {
+          const d = Math.hypot((i + 0.15 + h2(i, j, s) * 0.7) * 8 - a, (j + 0.15 + h2(i, j, s + 1) * 0.7) * 9 - b);
+          if (d < d1) { d2 = d1; d1 = d; id = Math.floor(h2(i, j, s + 2) * 97); } else if (d < d2) d2 = d;
+        }
+        return { c: PANE[id % PANE.length], edge: d2 - d1 };
+      };
+      if (y >= FLOOR) {
+        const row = y < 93 ? 0 : y < 101 ? 1 : 2; const from = [FLOOR, 93, 101][row]; const wide = [22, 30, 40][row];
+        const cut = (x + row * 13) % wide;
+        if (y === from || cut === 0) return '#1b1a26';
+        const pool = Math.min(Math.hypot((x - 54) / 27, (y - 99) / 9), Math.hypot((x - 204) / 27, (y - 99) / 9)); // light through the windows
+        if (pool < 1 && bayer(x, y) < (1 - pool) * 0.8) return pane(x * 0.8, y * 1.7, 7).c;
+        if (h2(x, y, 14) > 0.996) return PANE[(x * 7 + y) % 8];
+        return step(['#8b899d', '#6d6b82', '#535169', '#3d3b52'], (y - FLOOR) / 40 + h2(Math.floor((x + row * 13) / wide), row, 5) * 0.4 + vnoise(x, y, 4, 6) * 0.2 - (y === from + 1 || cut === 1 ? 0.2 : 0), x, y);
+      }
+      for (const [cx, hole] of [[44, 1], [212, 0]]) {
+        const d = Math.abs(x - cx);
+        const top = 6 + (d / 19) ** 2 * 19; // a pointed arch
+        const topOut = 1 + (d / 24) ** 2 * 21;
+        if (d < 19 && y > top && y < 72) {
+          const rx = x - cx - 3; const ry = y - 35;
+          const gone = hole && Math.hypot(rx, ry * 0.75) < 9 + vnoise(Math.atan2(ry, rx) * 9 + 40, 1, 3, 31) * 9;
+          if (gone) return h2(x, y, 33) > 0.975 ? '#ffffff' : step(['#0b1030', '#1a1f52', '#33357a'], (y - 14) / 55, x, y);
+          if (d < 1 || Math.abs(y - 50) < 1) return '#15131f';
+          const p = pane(x, y, 21);
+          if (p.edge < 1.1) return '#15131f';
+          return p.edge > 5.4 && bayer(x, y) > 0.6 ? '#fff0c9' : p.c;
+        }
+        if (d < 24 && y > topOut && y < 77) return y > 72 ? step(['#a3a0b8', '#7d7a94'], (y - 72) / 5, x, y) : step(['#8f8ca6', '#69667f', '#4a4860'], (x - cx + 24) / 48 + ((y % 8) === 0 ? 0.35 : 0), x, y);
+      }
+      for (const px of [6, 88, 168, 250]) {
+        const d = x - px; const half = y < 10 || y > 80 ? 9 : 6;
+        if (Math.abs(d) <= half) return y === 10 || y === 80 ? '#2a283a' : step(['#a19eb5', '#77748c', '#525066', '#363448'], (d + half) / (half * 2) + (Math.abs(d) % 4 === 0 && half === 6 ? 0.18 : 0), x, y);
+      }
+      // torches on the pillars' far sides, and an old banner
+      for (const tx of [106, 150]) {
+        if (Math.abs(x - tx) < 2 && y >= 46 && y < 56) return y === 46 ? '#8a5a2a' : '#3b2a22';
+        if (Math.abs(x - tx) < 3 - (45 - y) * 0.3 && y > 37 && y < 46) return y > 42 ? '#ffe08a' : '#ff9a3c';
+      }
+      const row = Math.floor(y / 9); const joint = (x + (row % 2) * 9) % 18;
+      const warm = Math.max(0, 1 - Math.hypot(x - 106, y - 42) / 26, 1 - Math.hypot(x - 150, y - 42) / 26);
+      if (y % 9 === 0 || joint === 0) return warm > 0.35 ? '#3a2630' : '#1a1828';
+      if (warm > 0.1 && bayer(x, y) < warm * 0.8) return warm > 0.55 ? '#b5734a' : '#7a4f4a';
+      return step(['#565370', '#43405a', '#322f47', '#252338'], y / 130 + h2(Math.floor((x + (row % 2) * 9) / 18), row, 3) * 0.4, x, y);
+    },
+    live(put, t, x0, x1) {
+      // the torches flicker; panes of the windows light up one after another; dust hangs in the light
+      for (const tx of [106, 150]) for (let i = 0; i < 5; i += 1) {
+        const x = Math.round(tx + Math.sin(t * 7 + i * 2 + tx) * 1.6); const y = 44 - i * 2 - Math.round((Math.sin(t * 9 + i) + 1) * 0.8);
+        if (x >= x0 && x < x1) put(x, y, i < 2 ? '#fff3bf' : i < 4 ? '#ffb347' : '#e8590c', i < 3 ? 2 : 1, 2);
+      }
+      for (let i = 0; i < 12; i += 1) {
+        const x = Math.round((i % 2 ? 212 : 44) + (h2(i, 1, 51) - 0.5) * 30); const y = Math.round(40 + h2(i, 2, 51) * 28);
+        if (x >= x0 && x < x1 && Math.sin(t * 1.3 + i * 2.4) > 0.75) { put(x, y, '#ffffff'); put(x + 1, y - 1, '#ffffff'); }
+      }
+      for (let i = 0; i < 12; i += 1) {
+        const x = Math.round((i % 2 ? 206 : 52) + (h2(i, 3, 51) - 0.5) * 44 + Math.sin(t * 0.4 + i) * 5); const y = Math.round(58 + h2(i, 4, 51) * 30 + Math.sin(t * 0.3 + i * 2) * 5);
+        if (x >= x0 && x < x1) put(x, y, ['#c4a5ff', '#ffd98a', '#8fd6ff'][i % 3]);
+      }
+    },
+  },
   // any squad without its own world yet: green hills under a blue sky
   plain: {
     paint(x, y) {
@@ -177,6 +307,8 @@ const SHOTS = {
   rangers: { kind: 'ray', core: '#ffffff', mid: '#7df3ff', edge: '#2a8bf2', sound: 'ray' },
   ember: { kind: 'lob', core: '#fff3bf', mid: '#ff9f1c', edge: '#d9480f', sound: 'lava' },
   tide: { kind: 'lob', core: '#f4fffb', mid: '#5eead4', edge: '#0b7285', sound: 'splash' },
+  wild: { kind: 'lob', core: '#fbffe0', mid: '#c0eb3a', edge: '#5c940d', sound: 'lava' },
+  castle: { kind: 'ray', core: '#ffffff', mid: '#ffc34d', edge: '#7a3fd0', sound: 'ray' },
   plain: { kind: 'ray', core: '#ffffff', mid: '#ffe066', edge: '#f08c00', sound: 'ray' },
 };
 export const shotOf = (squad) => SHOTS[squad] || SHOTS.plain;
@@ -204,6 +336,18 @@ const AIM = {
   'tide-lookout': [[59, 28], [62, 45], [62, 27]],
   'tide-wavewright': [[62, 27], [60, 27], [62, 46]],
   'tide-hero': [[55, 8]],
+  'wild-outrunner': [[62, 39], [62, 33], [2, 35, 'left']],
+  'wild-trailbreaker': [[20, 4], [3, 27, 'left'], [4, 28, 'left']],
+  'wild-deadfall': [[50, 24], [9, 26, 'left'], [8, 47, 'left']],
+  'wild-hush': [[62, 32], [62, 28], [15, 55, 'left']],
+  'wild-seedkeeper': [[36, 30], [11, 16, 'left'], [42, 34]],
+  'castle-shieldbearer': [[62, 36], [1, 28, 'left'], [60, 14]],
+  'castle-gatewarden': [[50, 13], [1, 17, 'left'], [13, 58, 'left']],
+  'castle-bellringer': [[26, 62, 'left'], [59, 52], [50, 10]],
+  'castle-wingbow': [[60, 33], [2, 43, 'left'], [44, 47]],
+  'castle-glassbinder': [[43, 32], [62, 24], [2, 48, 'left']],
+  'wild-hero': [[14, 42, 'left']],
+  'castle-hero': [[58, 52]],
 };
 /** A figure's muzzle, as steps toward the portal from its middle and up from its feet; and whether its picture is turned round. */
 function aimOf(f) {

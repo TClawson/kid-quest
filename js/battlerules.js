@@ -8,17 +8,18 @@
 // - Portal Skirmish lies on a map of hexes (hexmap.js) that the screen knows, so it also knows who
 //   stands where: range, cover and who holds a portal are worked out here, never asked.
 //   A figure that is not on the map yet (or was beamed home) has at: null.
-// - In Starboard the kids tell the screen what was taken.
+// - In Starboard two kids only tell the screen what was taken. Against the robot the screen knows the
+//   whole board (starboard.js): each figure's square is in sq.
 //
 // A squad joins by having its six figures in tablegames.js SQUAD_JOBS (with its trait in TRAIT_FX
 // and SQUAD_TRAITS, its hero and Specialist moves in SK_SQUAD): nothing here names a squad.
 
-import { SQUAD_JOBS, GUNS, TRAIT_FX, SK_SQUAD, HERO_BOXES, HERO_GUNS, HEAVY_MOVED, LINE_MOVED, SKIES, perksOf } from './tablegames.js';
+import { SQUAD_JOBS, GUNS, TRAIT_FX, SK_SQUAD, HERO_BOXES, HERO_GUNS, OWN_GUNS, HEAVY_MOVED, LINE_MOVED, SKIES, SB_ACROSS, perksOf } from './tablegames.js';
 import { recipeById } from './craftrecipes.js';
 import { layout, dealMap, distance, blocked, walk, homeRim, MIDDLE } from './hexmap.js';
 
 export const ROUNDS = 5;
-export const QUIET_TURNS = 30; // Starboard: this many turns with nothing taken ends it
+export const QUIET_TURNS = 30; // Starboard: this many turns in a row with nothing taken and nobody across end it
 /** Missions by id, in die order (tablegames.js MISSIONS has their words). */
 export const MISSION_IDS = ['sparks', 'portal', 'rescue', 'beacons', 'breakout', 'runaway'];
 /** The points that win each mission before the last round. */
@@ -45,6 +46,7 @@ export function jobOf(recipeId) {
   const r = recipeById(recipeId);
   return Object.entries(SQUAD_JOBS[r?.squad] || {}).find(([, id]) => id === recipeId)?.[0] || null;
 }
+const squadOf = (f) => recipeById(f.r)?.squad;
 const perkSet = (recipeId) => perksOf(recipeById(recipeId)).map((p) => p.mat);
 
 /** What a figure counts for when the sides are matched: a Prism figure counts as two. */
@@ -80,7 +82,8 @@ export function newBattle(game, sides, seed) {
 /** Another map, from the battle's own dice. */
 export function newMap(b) { b.map = dealMap(() => { die(b); return ((b.seed >>> 8) % 65536) / 65536; }); }
 /** The map worked out (hexmap.js layout). */
-export const board = (b) => layout(b.map);
+export const board = (b) => { let L = boards.get(b.map); if (!L) boards.set(b.map, L = layout(b.map)); return L; };
+const boards = new WeakMap(); // a dealt map never changes: newMap() deals another object
 const cellOf = (b, f) => (f.at ? board(b).cells[f.at] : null);
 /** Who stands on a hex, or undefined. */
 export const standsOn = (b, id) => b.figs.find((f) => f.at === id && !f.out && !f.away);
@@ -100,7 +103,7 @@ export function rollMission(b) { const n = die(b); setMission(b, MISSION_IDS[n -
 /** Choose the mission. */
 export function setMission(b, id) {
   b.mission = id;
-  delete b.beacons; delete b.spot; delete b.sparks; delete b.buddyAt;
+  delete b.beacons; delete b.spot; delete b.nextSpot; delete b.sparks; delete b.buddyAt;
   const gates = MIDDLE.map((p) => board(b).gates[p].id);
   if (id === 'beacons') b.beacons = [null, null, null];
   if (id === 'portal') b.spot = 1;
@@ -122,7 +125,11 @@ export function startSkirmish(b) { b.phase = 'roll'; }
 export function rollFirst(b) {
   b.first = rollOff(b);
   b.side = b.first[0] > b.first[1] ? 0 : 1;
-  if (b.mission === 'runaway') b.spot = Math.floor((die(b) - 1) / 2); // 0 top, 1 center, 2 bottom
+  if (b.mission === 'runaway') { // its gate now (0 top, 1 center, 2 bottom), and the one it jumps to next round
+    const gate = () => Math.floor((die(b) - 1) / 2);
+    b.spot = b.nextSpot ?? gate();
+    if (b.round < ROUNDS) b.nextSpot = gate(); else delete b.nextSpot;
+  }
   if (b.round > 1) {
     b.skyDie = die(b);
     b.sky = SKIES[b.skyDie - 1][0];
@@ -157,7 +164,7 @@ function begin(b, f, cost = 1) {
   b.turn.left -= cost;
 }
 /** A figure's dome or wall goes away. */
-function down(f) { f.up = null; delete f.wall; }
+function down(f) { f.up = null; delete f.wall; delete f.lift; delete f.door; }
 
 /** Whether the Leader can give the figure up now an extra action. */
 export function canOrder(b) {
@@ -177,7 +184,7 @@ export function jobAction(f) {
   const own = SK_SQUAD[recipeById(f.r)?.squad]?.[f.job]?.[0];
   if (!own) return null;
   const [name, words, kind] = own;
-  return { name, words, kind, once: f.job === 'hero', free: f.job === 'spec', hex: ['wall', 'wave', 'tunnel'].includes(kind) };
+  return { name, words, kind, once: f.job === 'hero', free: f.job === 'spec' || kind === 'run', hex: ['wall', 'wave', 'tunnel', 'lift', 'door', 'fire'].includes(kind) };
 }
 /** The hexes a wall, a wave or a tunnel can go to now. */
 export function jobHexes(b) {
@@ -185,17 +192,26 @@ export function jobHexes(b) {
   const j = f?.at && jobAction(f);
   if (!j?.hex) return [];
   const here = cellOf(b, f);
-  const far = { wall: 1, wave: 2, tunnel: 3 }[j.kind];
+  if (j.kind === 'fire') return here.near.filter((c) => burned(b, f, c.id).length); // which way
+  if (j.kind === 'lift') return standing(b, f.side).filter((x) => x.at && distance(cellOf(b, x), here) <= 2).map((x) => cellOf(b, x));
+  const far = { wall: 1, wave: 2, tunnel: 3, door: 3 }[j.kind];
   return board(b).list.filter((c) => c !== here && distance(c, here) <= far && !solid(b, c) && !standsOn(b, c.id) && (j.kind === 'tunnel' || c.kind !== 'gate'));
 }
 
+/** Whether a figure may move on after its shot (the Wild Runners' trait). */
+export const slips = (f) => Boolean(TRAIT_FX[squadOf(f)]?.slip);
+/** Whether the figure up now is out of actions and still has that free move: 1 hex, once a turn. */
+export function canSlip(b) {
+  const f = b.turn && figOf(b, b.turn.f);
+  return Boolean(f?.at && slips(f) && b.turn.left < 1 && b.turn.shot && !b.turn.slipped);
+}
 /** Why the figure up now can't do something ('' when it can). act: move, shoot, job. */
 export function whyNot(b, act) {
   const t = b.turn;
   const f = t && figOf(b, t.f);
   if (!f) return 'Pick a figure';
   const j = act === 'job' ? jobAction(f) : null;
-  if (t.left < 1 && !j?.free) return 'No actions left';
+  if (t.left < 1 && !j?.free && !(act === 'move' && canSlip(b))) return 'No actions left';
   if (act === 'move') return reach(b).length ? '' : 'No way out';
   if (!f.at) return 'Move onto the map first';
   if (act === 'shoot') return t.shot ? 'One shot a turn' : targets(b).length ? '' : 'Nobody in range';
@@ -203,10 +219,10 @@ export function whyNot(b, act) {
   if (j.free && t.job) return 'Once a turn';
   if (j.once && f.used.job) return 'Once a game';
   if (BLAST[j.kind] && !j.hex) return blasted(b, f).length ? '' : 'No enemy close enough';
-  return !j.hex || jobHexes(b).length ? '' : 'No room';
+  return !j.hex || jobHexes(b).length ? '' : { fire: 'Nobody in the way', lift: 'Nobody close enough' }[j.kind] || 'No room';
 }
 // the heroes' moves that hit everybody around: how many hexes away, the dice at each (a tunnel: where it comes up)
-const BLAST = { tunnel: { far: 1, dice: 1 }, quake: { far: 1, dice: 2 }, lamp: { far: 2, dice: 1 } };
+const BLAST = { tunnel: { far: 1, dice: 1 }, quake: { far: 1, dice: 2 }, lamp: { far: 2, dice: 1 }, fire: { far: 0, dice: 3 } };
 /** Who a hero's quake or lamp reaches now. */
 export function blasted(b, f) {
   const k = BLAST[jobAction(f)?.kind];
@@ -214,21 +230,38 @@ export function blasted(b, f) {
   return k && here ? b.figs.filter((y) => y !== f && y.at && !y.out && !y.away && y.side !== f.side && distance(here, cellOf(b, y)) <= k.far) : [];
 }
 
+/** Who a hero's line of fire reaches, the way of a hex next to it: 3 hexes, until a rock. */
+export function burned(b, f, way) {
+  const L = board(b); const a = cellOf(b, f); const to = L.cells[way]; const out = [];
+  if (!a || !to) return out;
+  for (let i = 1; i <= 3; i += 1) {
+    const c = L.at.get(`${a.q + (to.q - a.q) * i},${a.r + (to.r - a.r) * i}`);
+    if (!c || solid(b, c)) break;
+    const x = standsOn(b, c.id);
+    if (x && x.side !== f.side) out.push(x);
+  }
+  return out;
+}
+
 /** Where a figure can be after so many steps: [{ id, n }] (n steps), its own hex left out. Off the map it comes on at its own side. */
 export function stepsFrom(b, f, steps) {
   const L = board(b);
   const block = new Set(b.figs.filter((x) => x.at && x.side !== f.side && !x.out && !x.away).map((x) => x.at));
   const open = (c) => !solid(b, c) && !block.has(c.id);
-  const w = walk(f.at ? L.cells[f.at] : homeRim(L, f.side), steps, open);
+  const maker = b.figs.find((x) => x.door && x.side === f.side && x.at && !x.out); // the Glassbinder's doors join two hexes
+  const ends = maker && [L.cells[maker.at], L.cells[maker.door]];
+  const w = walk(f.at ? L.cells[f.at] : homeRim(L, f.side), steps, open, ends && ((c) => (c === ends[0] ? [ends[1]] : c === ends[1] ? [ends[0]] : [])));
   return [...w].filter(([c]) => c.id !== f.at && !standsOn(b, c.id)).map(([c, n]) => ({ id: c.id, n }));
 }
 /** Where the figure up now can move with one action. */
-export const reach = (b) => stepsFrom(b, figOf(b, b.turn.f), stepOf(b, figOf(b, b.turn.f)));
+export const reach = (b) => stepsFrom(b, figOf(b, b.turn.f), canSlip(b) ? 1 : stepOf(b, figOf(b, b.turn.f)));
 /** Move the figure up now to a hex. */
 export function moveTo(b, id) {
   if (whyNot(b, 'move') || !reach(b).some((x) => x.id === id)) return false;
   const f = figOf(b, b.turn.f);
-  begin(b, f);
+  const slip = canSlip(b);
+  begin(b, f, slip ? 0 : 1);
+  if (slip) b.turn.slipped = true;
   f.at = id;
   b.turn.moved = true;
   arrive(b, f);
@@ -245,8 +278,10 @@ export function doJob(b, hex = null) {
   b.turn.job = true;
   if (j.once) f.used.job = true;
   if (['dome', 'wall', 'wave'].includes(j.kind)) { f.up = j.name; if (hex) f.wall = hex; return out; }
+  if (j.kind === 'lift' || j.kind === 'door') { f.up = j.name; f[j.kind] = hex; return out; }
+  if (j.kind === 'run') { b.turn.left += 2; return out; }
   if (j.kind === 'tunnel') { f.at = hex; b.turn.moved = true; }
-  for (const x of blasted(b, f)) {
+  for (const x of j.kind === 'fire' ? burned(b, f, hex) : blasted(b, f)) {
     const need = hitNeed(f, 0, x);
     const d = dice(b, BLAST[j.kind].dice);
     const sn = saveNeed(f, x, 0, false);
@@ -265,11 +300,17 @@ export function sight(b, f, x, from = cellOf(b, f)) {
   const to = cellOf(b, x);
   if (!from || !to) return null;
   const range = distance(from, to) - 1;
-  if (range < 0 || range > reachOf(f, b) || blocked(board(b), from, to, (c) => solid(b, c))) return null;
-  return { range, cover: covered(b, x, to) };
+  if (range < 0 || range > reachOf(f, b) || (!lifted(b, f, from) && blocked(board(b), from, to, (c) => solid(b, c)))) return null;
+  return { range, cover: covered(b, x, to), wall: inWall(b, x, to) };
 }
+/** Whether a figure on a cell stands on the Seedkeeper's lifting tree. */
+export const lifted = (b, f, c = cellOf(b, f)) => Boolean(c) && b.figs.some((y) => y.lift === c.id && y.side === f.side && !y.out);
+/** Whether a trooper on a cell is in its squad's shield wall: a friend stands up to 2 hexes away. */
+export const inWall = (b, x, c = cellOf(b, x)) => Boolean(c && x.job !== 'hero' && TRAIT_FX[squadOf(x)]?.wall
+  && b.figs.some((y) => y.id !== x.id && y.side === x.side && y.at && !y.out && !y.away && distance(cellOf(b, y), c) <= 2));
 /** Whether a figure standing on a cell is in cover: in a forest, or beside a friend's shield dome. */
-export const covered = (b, x, c) => c.kind === 'forest' || b.figs.some((y) => y.up && !y.wall && y.side === x.side && !y.out && y.at && (y === x || distance(cellOf(b, y), c) === 1));
+export const covered = (b, x, c) => c.kind === 'forest'
+  || b.figs.some((y) => y.up && !y.wall && !y.lift && !y.door && y.side === x.side && !y.out && y.at && (y === x || distance(cellOf(b, y), c) === 1));
 /** Who the figure up now can shoot: [{ id, range, cover }]. */
 export function targets(b) {
   const f = figOf(b, b.turn.f);
@@ -285,19 +326,19 @@ export function hitNeed(f, range, x = null) {
   if (x) n += TRAIT_FX[recipeById(x.r)?.squad]?.dodge || 0;
   return Math.max(2, Math.min(6, n));
 }
-/** The number the target's die needs to save. A hero is too big for cover, and a save trait is for troopers. */
-export function saveNeed(f, x, range, cover) {
+/** The number the target's die needs to save. A hero is too big for cover, and a save trait is for troopers. wall: it is in a shield wall. */
+export function saveNeed(f, x, range, cover, wall = false) {
   const hero = x.job === 'hero';
   const fx = (!hero && TRAIT_FX[recipeById(x.r)?.squad]) || {};
   const inCover = !hero && (cover || (range === 2 && perkSet(x.r).includes('vine'))) && f.job !== 'sharp';
-  return Math.max(fx.saveBest || 2, 5 - (inCover ? 1 : 0) - (fx.save || 0));
+  return Math.max(fx.saveBest || 2, 5 - (inCover ? 1 : 0) - (fx.save || 0) - (wall ? 1 : 0));
 }
-/** A figure's gun: its job's, or a hero's own. */
-const gunOf = (f) => (f.job === 'hero' && HERO_GUNS[recipeById(f.r).squad]) || GUNS[f.job];
+/** A figure's gun: its job's, or its own. */
+const gunOf = (f) => { const { squad } = recipeById(f.r); return OWN_GUNS[squad]?.[f.job] || (f.job === 'hero' && HERO_GUNS[squad]) || GUNS[f.job]; };
 /** How far a figure's gun reaches: 0 Short (1 hex), 1 Mid (2), 2 Long (3). */
 export const reachOf = (f, b = null) => Math.min(gunOf(f).reach, b?.sky === 'fog' ? 1 : 2);
 /** How many dice the figure up now shoots with (a Heavy that moved: fewer, a Line figure that moved: more). */
-export const gunDice = (b, f = figOf(b, b.turn.f), moved = b.turn.moved) => gunOf(f).dice - (f.job === 'heavy' && moved ? HEAVY_MOVED : 0) + (f.job === 'line' && moved ? LINE_MOVED : 0) + (b.sky === 'surge' ? 1 : 0);
+export const gunDice = (b, f = figOf(b, b.turn.f), moved = b.turn.moved) => gunOf(f).dice - (f.job === 'heavy' && moved ? HEAVY_MOVED : 0) + (f.job === 'line' && moved ? LINE_MOVED : 0) + (b.sky === 'surge' ? 1 : 0) + (lifted(b, f) && !(b.turn?.f === f.id && moved && !b.turn.moved) ? 1 : 0);
 
 /** Fire at a target: rolls the hit dice. The shot then waits in b.shot, stage 'hit', for a reroll or goes on (rollSaves). */
 export function fire(b, targetId) {
@@ -311,7 +352,7 @@ export function fire(b, targetId) {
   b.shot = {
     f: f.id, t: x.id, range: s.range, cover: s.cover, stage: 'hit',
     need: hitNeed(f, s.range, x), dice: dice(b, n),
-    saveNeed: saveNeed(f, x, s.range, s.cover), saves: [],
+    saveNeed: saveNeed(f, x, s.range, s.cover, s.wall), saves: [],
   };
   return b.shot;
 }
@@ -419,6 +460,9 @@ export function doMission(b, id) {
   return true;
 }
 
+/** Whether a figure standing on a cell keeps its side's beacon safe (nobody can turn it while somebody stands there). */
+export const holds = (b, f, c) => b.mission === 'beacons' && middleGates(b).some((g, i) => g === c && b.beacons[i] === f.side);
+
 // ---------- the turn goes round ----------
 
 /** The figure up now is finished: the other side goes, or the round ends. */
@@ -485,7 +529,7 @@ export function startStarboard(b, first = 0) { b.phase = 'turn'; b.side = first;
 /** The piece that moves or fires this turn. */
 export function sbPick(b, id) {
   const f = figOf(b, id);
-  if (b.phase !== 'turn' || !f || f.out || f.side !== b.side || b.turn?.took) return false;
+  if (b.phase !== 'turn' || !f || f.out || f.away || f.side !== b.side || b.turn?.took) return false;
   b.turn = { f: id, took: 0 };
   return true;
 }
@@ -493,32 +537,43 @@ export function sbPick(b, id) {
 export function sbTake(b, id) {
   const x = figOf(b, id);
   const f = b.turn && figOf(b, b.turn.f);
-  if (b.phase !== 'turn' || !f || !x || x.out || x.side === b.side) return false;
+  if (b.phase !== 'turn' || !f || !x || x.out || x.away || x.side === b.side) return false;
   x.out = true;
   f.landed += 1;
   b.turn.took += 1;
-  if (x.job === 'hero' || !standing(b, x.side).length) finish(b, f.side);
+  if (x.job === 'hero') finish(b, f.side);
   return true;
 }
-/** The piece up now stands on the far row: a trooper ranks up, a hero is picked up and wins. */
-export function sbFarRow(b) {
+/** The piece up now got to the far row: the rescue ship picks it up. A hero wins there, and so do SB_ACROSS troopers. */
+export function sbAcross(b) {
   const f = b.turn && figOf(b, b.turn.f);
-  if (b.phase !== 'turn' || !f || f.rank) return false;
-  if (f.job === 'hero') finish(b, f.side); else f.rank = true;
+  if (b.phase !== 'turn' || !f || f.away) return false;
+  b.turn.took += 1; // something happened: the quiet turns start again
+  if (f.job === 'hero') { finish(b, f.side); return true; }
+  f.away = true;
+  if (acrossOf(b, f.side) >= SB_ACROSS) finish(b, f.side);
   return true;
 }
-/** The turn is over (it counts toward the quiet turns when nothing was taken). */
+/** How many of a side's troopers got across. */
+export const acrossOf = (b, side) => b.figs.filter((f) => f.side === side && f.away).length;
+/** The turn is over (it counts toward the quiet turns when nothing was taken and nobody got across). */
 export function sbDone(b) {
   if (b.phase !== 'turn') return false;
   b.quiet = b.turn?.took ? 0 : b.quiet + 1;
   b.moves += 1;
   b.turn = null;
-  if (b.quiet >= QUIET_TURNS) {
-    const n = [standing(b, 0).length, standing(b, 1).length];
-    finish(b, n[0] === n[1] ? 'tie' : n[0] > n[1] ? 0 : 1);
-  } else b.side = other(b.side);
+  b.side = other(b.side);
+  if (b.quiet < QUIET_TURNS) return true;
+  const d = beamed(b, 1) - beamed(b, 0);
+  if (d) finish(b, d > 0 ? 0 : 1);
+  else if (b.craters) { // the screen knows the board
+    const [x, y] = [0, 1].map((s) => { const q = b.figs.find((f) => f.side === s && f.job === 'hero').sq >> 3; return s ? 7 - q : q; });
+    finish(b, x === y ? 'tie' : x > y ? 0 : 1);
+  } else b.phase = 'ahead'; // it has to ask whose hero is farther ahead
   return true;
 }
+/** The kids' answer: the side whose hero is farther ahead wins, or 'tie'. */
+export function sbAhead(b, who) { if (b.phase !== 'ahead') return false; finish(b, who); return true; }
 
 // ---------- the figures' records (synced on the kid: kid.craft.fgames[<recipe>] and so on) ----------
 
