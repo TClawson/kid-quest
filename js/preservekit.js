@@ -4,10 +4,10 @@
 
 import { ui, render, today } from './ctx.js';
 import { pageFor } from './craftpages.js';
-import { PAPER } from './craftpage.js';
+import { PAPER, INK } from './craftpage.js';
 import { CRAFT_LOOK, hollowLong, homeLong } from './craftrules.js';
 import { homeFrames } from './craftrig.js';
-import { doorFrame, doorOpening, ghostShape } from './preservehome.js';
+import { doorFrame, doorOpening, insideOutline, ghostShape } from './preservehome.js';
 import { opaqueBox } from './preservestrip.js';
 import { loadArt, heldArt } from './craftstore.js';
 import { lookFor, extrasOf, sinceLine } from './craftalive.js';
@@ -87,6 +87,7 @@ export function paintBackIcon(put) {
 
 // ---------- the homes ----------
 
+const INK_RGB = [1, 3, 5].map((i) => parseInt(INK.slice(i, i + 2), 16));
 const homeArt = new Map();   // kid, page, revision (or the ghost) to { cv, front, box }
 /** A home's picture for the panel, h { id, look }: 'color' (from the kept picture) or the dashed ghost of its outline: { cv, front, box, door, open, solid }, kept; null when it cannot be made. */
 export function homePicture(kid, h) {
@@ -98,7 +99,8 @@ export function homePicture(kid, h) {
     if (row) {
       const t = pageFor(h.id, row.doc.n); const f = homeFrames(lookFor(row.doc, t), t, homeLong(t));
       const layers = [f.back, f.front].filter(Boolean);
-      art = { cv: f.back && frameCanvas(f.back), front: f.front && frameCanvas(f.front), box: opaqueBox(layers), door: f.door, open: doorOpening(t, homeLong(t)), solid: solidOf(layers) };
+      const hole = doorOpening(t, homeLong(t)); const open = hole && f.back ? insideOutline(hole, f.back, INK_RGB) : hole;   // whoever is in the doorway stands inside its outline
+      art = { cv: f.back && frameCanvas(f.back), front: f.front && frameCanvas(f.front), box: opaqueBox(layers), door: f.door, open, solid: solidOf(layers) };
     } else art = ghostOf(pageFor(h.id));
   } catch { art = null; }
   homeArt.set(key, art);

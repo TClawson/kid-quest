@@ -2,7 +2,7 @@
 // home's small outline for a thought bubble, the paper-white look of an uncolored page.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { doorFrame, doorPlace, homeOutline, paperLook, closeGaps, fillHoles, ghostShape, doorOpening, GHOST_GAP } from '../js/preservehome.js';
+import { doorFrame, doorPlace, homeOutline, paperLook, closeGaps, fillHoles, ghostShape, doorOpening, insideOutline, GHOST_GAP } from '../js/preservehome.js';
 import { PAGES } from '../js/craftpages.js';
 import { partMasks, PAPER, INK, SPRITE } from '../js/craftpage.js';
 import { HOME_LONG, LIVE_LONG } from '../js/craftrules.js';
@@ -97,6 +97,17 @@ test('a home\'s door opening: the burrow or hollow its doorway is, round the doo
     assert.ok(d[0] > o.x0 && d[0] < o.x0 + o.w && d[1] >= o.y0 + o.h - 6 && d[1] <= o.y0 + o.h + 2, `${id}: its floor at the door`);
     const u = Math.round(d[0] - o.x0); const v = Math.round(d[1] - o.y0 - 4); assert.equal(o.on[v * o.w + u], 1, `${id}: open just over the floor`);
     const c = doorOpening(t, HOME_LONG); assert.deepEqual([c.x0 - o.x0, c.y0 - o.y0, c.w, c.h], [PAD, PAD, o.w, o.h], `${id}: in the colored picture's frame, PAD further in`);
+  }
+  // whoever is in the doorway of the colored picture keeps inside its outline
+  const ink = [1, 3, 5].map((i) => parseInt(INK.slice(i, i + 2), 16));
+  for (const id of ['oak-den', 'oak-tree', 'oak-thicket']) {
+    const t = by[id]; const f = homeFrames(lookOf(t, SPRITE), t, HOME_LONG); const o = doorOpening(t, HOME_LONG); const n = insideOutline(o, f.back, ink);
+    const inked = (x, y) => { const i = 4 * ((o.y0 + y) * f.w + o.x0 + x); return ink.every((c, k) => f.back.data[i + k] === c); };
+    assert.deepEqual([n.x0, n.y0, n.w, n.h], [o.x0, o.y0, o.w, o.h], `${id}: the same box`);
+    for (const y of [o.h >> 1, Math.round(o.h * 0.7)]) {
+      const row = [...n.on.subarray(y * o.w, (y + 1) * o.w)]; const l = row.indexOf(1); const r = row.lastIndexOf(1);
+      assert.ok(r - l > o.w * 0.6 && l > 0 && r < o.w - 1 && inked(l - 1, y) && inked(r + 1, y), `${id}: row ${y} is open from outline to outline (${l} to ${r} of ${o.w})`);
+    }
   }
   assert.equal(doorOpening(by['oak-pond'], HOME_LONG), null, 'the pond: whoever is there shows whole');
   assert.equal(doorOpening({ ...by['oak-den'], door: undefined }, HOME_LONG), null, 'no door, no opening');
