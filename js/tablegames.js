@@ -819,6 +819,7 @@ export const GUNS = {
   heavy: { dice: 4, reach: 2 }, sharp: { dice: 3, reach: 2 }, spec: { dice: 2, reach: 1 },
 }; // reach: 0 is 1 hex, 1 is 2, 2 is 3
 export const HERO_GUNS = { rangers: { dice: 2, reach: 2 }, ember: { dice: 4, reach: 1 }, tide: { dice: 3, reach: 1 } };
+export const OWN_GUNS = { tide: { spec: { dice: 3, reach: 1 } } }; // a squad's trooper with another gun than its job's: the Moving wave helps less than the Shield dome
 export const HEAVY_MOVED = 2; // a Heavy that moves, then shoots, rolls this many dice fewer
 export const LINE_MOVED = 1; // and a Line figure this many more
 const gunWords = (g) => `${g.dice} dice · up to ${g.reach + 1} hexes`;
@@ -865,7 +866,8 @@ export function figureCard(squad, job) {
   const look = LOOK[squad];
   const recipe = recipeById(SQUAD_JOBS[squad][job]);
   const jd = SK_JOBS[job];
-  const gun = jd.gun || gunWords(HERO_GUNS[squad]);
+  const own = OWN_GUNS[squad]?.[job] || (job === 'hero' && HERO_GUNS[squad]);
+  const gun = own ? gunWords(own) : jd.gun;
   const rules = [...(jd.rules || []), ...(SK_SQUAD[squad]?.[job] || [])];
   const hero = job === 'hero';
   const perks = perksOf(recipe);
@@ -899,7 +901,7 @@ export const MISSIONS = [
   ['Rescue', 'Put the robot buddy on the center gate.', 'Stand on the buddy and use an action to take it along. Carry it to the outside edge of your home: 1 point, and it goes back to the center gate. Beamed home? It stays on that hex. First to 2.'],
   ['Beacons', 'Put a beacon on each of the 3 middle gates.', 'Stand on a beacon and use an action to turn it to you. At the end of every round, each beacon turned to you scores 1. First to 7.'],
   ['Breakout', 'Nothing to put out.', 'Get to the outside edge of their home and use an action to run off: 1 point, and it steps on again next round. First to 5, but finish the round.'],
-  ['Runaway portal', 'Keep the portal ready.', 'At the start of every round roll a die for its gate: 1 or 2 top, 3 or 4 center, 5 or 6 bottom. At the end of the round, more figures on that tile scores 1. First to 3.'],
+  ['Runaway portal', 'Keep the portal ready.', 'Roll a die for its gate: 1 or 2 top, 3 or 4 center, 5 or 6 bottom. Then every round roll for the gate it jumps to next round, so everybody can plan. At the end of the round, more figures on its tile scores 1. First to 3.'],
 ];
 
 function skRulesPage1() {

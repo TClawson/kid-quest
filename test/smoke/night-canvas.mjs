@@ -53,9 +53,10 @@ const look = (page) => page.evaluate(() => {
 // How much of the life canvas the map's critters fill, at its fullest over five seconds. One look is not enough:
 // the sea's critters drift into view one by one and by chance, so a single early moment held half as much by
 // night as by day now and then (red on main 2026-12-11 and 2026-12-15, which skipped the deploy both times).
-async function lifePeak(page) {
+// Five seconds can be too short as well (2026-12-24), so the night looks on until enough has come by, for a minute at most.
+async function lifePeak(page, enough = 0) {
   let peak = 0;
-  for (let k = 0; k < 10; k += 1) {
+  for (let k = 0; k < 10 || (peak <= enough && k < 120); k += 1) {
     peak = Math.max(peak, await page.evaluate(() => {
       const life = document.querySelector('section.village .v-life');
       if (!life) return 0;
@@ -89,7 +90,7 @@ try {
     }
     // (the Forest Village's butterflies, birds and ducks are away by night: meadowlife.mjs has that)
     if (dayLife && map !== 'bg-meadow') {
-      const nightLife = await lifePeak(nt.page);
+      const nightLife = await lifePeak(nt.page, dayLife * 0.5);
       assert.ok(nightLife > dayLife * 0.5, `${map}: the map's critters are drawn at night (${nightLife} at most vs ${dayLife} by day)`);
     }
     await nt.ctx.close();

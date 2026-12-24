@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   JOBS, SQUAD_JOBS, KIT_SQUADS, PERKS, perksOf, starboardGuide, skirmishGuide, starboardPages, skirmishPages,
-  moveDiagram, figureCard, pieceSvg, MISSIONS, SB_RULES, SK_JOBS, SK_SQUAD, SQUAD_TRAITS,
+  moveDiagram, figureCard, pieceSvg, MISSIONS, SB_RULES, SK_JOBS, OWN_GUNS, SK_SQUAD, SQUAD_TRAITS,
 } from '../js/tablegames.js';
 import { tileSvg, HEX_MM } from '../js/hexart.js';
 import { TILE_IDS } from '../js/hexmap.js';
@@ -94,7 +94,7 @@ test('a figure card: its own picture from its squad\'s sheet, its gun, its job a
       const r = recipeById(SQUAD_JOBS[sq][job]);
       const card = figureCard(sq, job);
       assert.equal(count(card, /class="tg-box"/g), job === 'hero' ? 4 : 2, `${r.id}: hit boxes`);
-      assert.ok(card.includes(SK_JOBS[job].gun || 'dice · up to'), `${r.id}: gun`);
+      assert.ok(card.includes(OWN_GUNS[r.squad]?.[job] ? `${OWN_GUNS[r.squad][job].dice} dice · up to` : SK_JOBS[job].gun || 'dice · up to'), `${r.id}: gun`);
       const cell = picCell(r, 0);
       if (cell) {
         assert.ok(card.includes(`viewBox="${cell[0]} ${cell[1]} 64 80"`), `${r.id}: cropped to its own cell`);

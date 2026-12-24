@@ -14,7 +14,7 @@
 // A squad joins by having its six figures in tablegames.js SQUAD_JOBS (with its trait in TRAIT_FX
 // and SQUAD_TRAITS, its hero and Specialist moves in SK_SQUAD): nothing here names a squad.
 
-import { SQUAD_JOBS, GUNS, TRAIT_FX, SK_SQUAD, HERO_BOXES, HERO_GUNS, HEAVY_MOVED, LINE_MOVED, SKIES, SB_ACROSS, perksOf } from './tablegames.js';
+import { SQUAD_JOBS, GUNS, TRAIT_FX, SK_SQUAD, HERO_BOXES, HERO_GUNS, OWN_GUNS, HEAVY_MOVED, LINE_MOVED, SKIES, SB_ACROSS, perksOf } from './tablegames.js';
 import { recipeById } from './craftrecipes.js';
 import { layout, dealMap, distance, blocked, walk, homeRim, MIDDLE } from './hexmap.js';
 
@@ -81,7 +81,8 @@ export function newBattle(game, sides, seed) {
 /** Another map, from the battle's own dice. */
 export function newMap(b) { b.map = dealMap(() => { die(b); return ((b.seed >>> 8) % 65536) / 65536; }); }
 /** The map worked out (hexmap.js layout). */
-export const board = (b) => layout(b.map);
+export const board = (b) => { let L = boards.get(b.map); if (!L) boards.set(b.map, L = layout(b.map)); return L; };
+const boards = new WeakMap(); // a dealt map never changes: newMap() deals another object
 const cellOf = (b, f) => (f.at ? board(b).cells[f.at] : null);
 /** Who stands on a hex, or undefined. */
 export const standsOn = (b, id) => b.figs.find((f) => f.at === id && !f.out && !f.away);
@@ -101,7 +102,7 @@ export function rollMission(b) { const n = die(b); setMission(b, MISSION_IDS[n -
 /** Choose the mission. */
 export function setMission(b, id) {
   b.mission = id;
-  delete b.beacons; delete b.spot; delete b.sparks; delete b.buddyAt;
+  delete b.beacons; delete b.spot; delete b.nextSpot; delete b.sparks; delete b.buddyAt;
   const gates = MIDDLE.map((p) => board(b).gates[p].id);
   if (id === 'beacons') b.beacons = [null, null, null];
   if (id === 'portal') b.spot = 1;
@@ -123,7 +124,11 @@ export function startSkirmish(b) { b.phase = 'roll'; }
 export function rollFirst(b) {
   b.first = rollOff(b);
   b.side = b.first[0] > b.first[1] ? 0 : 1;
-  if (b.mission === 'runaway') b.spot = Math.floor((die(b) - 1) / 2); // 0 top, 1 center, 2 bottom
+  if (b.mission === 'runaway') { // its gate now (0 top, 1 center, 2 bottom), and the one it jumps to next round
+    const gate = () => Math.floor((die(b) - 1) / 2);
+    b.spot = b.nextSpot ?? gate();
+    if (b.round < ROUNDS) b.nextSpot = gate(); else delete b.nextSpot;
+  }
   if (b.round > 1) {
     b.skyDie = die(b);
     b.sky = SKIES[b.skyDie - 1][0];
@@ -293,8 +298,8 @@ export function saveNeed(f, x, range, cover) {
   const inCover = !hero && (cover || (range === 2 && perkSet(x.r).includes('vine'))) && f.job !== 'sharp';
   return Math.max(fx.saveBest || 2, 5 - (inCover ? 1 : 0) - (fx.save || 0));
 }
-/** A figure's gun: its job's, or a hero's own. */
-const gunOf = (f) => (f.job === 'hero' && HERO_GUNS[recipeById(f.r).squad]) || GUNS[f.job];
+/** A figure's gun: its job's, or its own. */
+const gunOf = (f) => { const { squad } = recipeById(f.r); return OWN_GUNS[squad]?.[f.job] || (f.job === 'hero' && HERO_GUNS[squad]) || GUNS[f.job]; };
 /** How far a figure's gun reaches: 0 Short (1 hex), 1 Mid (2), 2 Long (3). */
 export const reachOf = (f, b = null) => Math.min(gunOf(f).reach, b?.sky === 'fog' ? 1 : 2);
 /** How many dice the figure up now shoots with (a Heavy that moved: fewer, a Line figure that moved: more). */

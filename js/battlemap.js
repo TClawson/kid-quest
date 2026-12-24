@@ -15,6 +15,8 @@ const f1 = (n) => String(Math.round(n * 10) / 10);
 const star = (x, y, r) => `<path d="M${f1(x)} ${f1(y - r)}Q${f1(x + r * 0.15)} ${f1(y - r * 0.15)} ${f1(x + r)} ${f1(y)}Q${f1(x + r * 0.15)} ${f1(y + r * 0.15)} ${f1(x)} ${f1(y + r)}Q${f1(x - r * 0.15)} ${f1(y + r * 0.15)} ${f1(x - r)} ${f1(y)}Q${f1(x - r * 0.15)} ${f1(y - r * 0.15)} ${f1(x)} ${f1(y - r)}Z" fill="#ffd43b" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>`;
 const robot = (x, y, r) => `<path d="M${f1(x)} ${f1(y - r)}v${f1(-r * 0.5)}" stroke="${INK}" stroke-width="2.6"/><circle cx="${f1(x)}" cy="${f1(y - r * 1.55)}" r="${f1(r * 0.2)}" fill="#ff6b6b" stroke="${INK}" stroke-width="1.6"/><rect x="${f1(x - r)}" y="${f1(y - r)}" width="${f1(r * 2)}" height="${f1(r * 1.7)}" rx="${f1(r * 0.4)}" fill="#ced4da" stroke="${INK}" stroke-width="2.6"/><circle cx="${f1(x - r * 0.42)}" cy="${f1(y - r * 0.3)}" r="${f1(r * 0.24)}" fill="#339af0" stroke="${INK}" stroke-width="1.4"/><circle cx="${f1(x + r * 0.42)}" cy="${f1(y - r * 0.3)}" r="${f1(r * 0.24)}" fill="#339af0" stroke="${INK}" stroke-width="1.4"/><path d="M${f1(x - r * 0.4)} ${f1(y + r * 0.25)}q${f1(r * 0.4)} ${f1(r * 0.3)} ${f1(r * 0.8)} 0" fill="none" stroke="${INK}" stroke-width="2"/>`;
 const beacon = (x, y, color) => `<path d="M${f1(x - 11)} ${f1(y + 16)}L${f1(x - 6)} ${f1(y - 12)}H${f1(x + 6)}L${f1(x + 11)} ${f1(y + 16)}Z" fill="${color || '#adb5bd'}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/><circle cx="${f1(x)}" cy="${f1(y - 18)}" r="8" fill="${color ? '#ffd43b' : '#f1f3f5'}" stroke="${INK}" stroke-width="2.6"/>`;
+/** Where the runaway portal opens next round. */
+const soon = (x, y) => `<rect x="${f1(x - 27)}" y="${f1(y - 13)}" width="54" height="26" rx="13" fill="#7048e8" stroke="${INK}" stroke-width="3"/><text x="${f1(x)}" y="${f1(y + 6)}" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">next</text>`;
 const portal = (x, y) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="30" fill="#7048e8" stroke="${INK}" stroke-width="3"/><circle cx="${f1(x)}" cy="${f1(y)}" r="21" fill="#b197fc"/><circle cx="${f1(x)}" cy="${f1(y)}" r="11" fill="#fff"/>`;
 const wall = (x, y, wave) => (wave
   ? `<path d="M${f1(x - 34)} ${f1(y + 18)}V${f1(y - 6)}q8.5 -20 17 0t17 0t17 0t17 0V${f1(y + 18)}Z" fill="#22b8cf" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M${f1(x - 26)} ${f1(y + 6)}q6.5 -8 13 0t13 0t13 0t13 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`
@@ -65,6 +67,7 @@ export function battleMap(b, looks, o = {}) {
     const lift = f ? [x - 27, y - 24] : [x, y - 4]; // a figure on it: the thing shows small, beside
     if (b.beacons && i >= 0) out += beacon(...lift, b.beacons[i] === null ? null : looks[b.beacons[i]].fill);
     if (b.spot != null && gates[b.spot] === c.id && !(b.mission === 'runaway' && b.phase !== 'turn')) out += portal(x, y - 4);
+    else if (b.nextSpot != null && gates[b.nextSpot] === c.id && b.phase === 'turn') out += soon(...lift);
     const lying = (b.sparks || []).filter((id) => id === c.id).length;
     for (let k = 0; k < lying; k += 1) out += star(lift[0] + k * 16, lift[1], f ? 12 : 19);
     if (b.buddyAt === c.id) out += robot(...lift, f ? 11 : 17);
