@@ -922,6 +922,12 @@ function openTrophies(kid) {
 // Returns what undoTaskChanges needs to put it back (a parent's tick, approval or send-back).
 function setTask(kid, key, task, value) {
   const change = applyTaskChange(state, kid.id, key, task.id, value);
+  // Today's list and pay are kept for the history while the kid's own page is open (reconcile). A
+  // day when chores were only ticked from the parents' screens had none, and a day without one
+  // follows whatever chores the kid has later: a chore added the next week turned it into a
+  // missed day and changed its coins. So a tick keeps the list too (as in reconcile, not before
+  // the family's copy has come). The buddy station's own taps don't come through here (station.js).
+  if (key === today() && (!cloudCfg || cloud.gotState)) snapshotToday(state, currentKid(kid), key);
   save();
   return change;
 }
