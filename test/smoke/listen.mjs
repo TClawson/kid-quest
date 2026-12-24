@@ -145,9 +145,10 @@ try {
     assert.equal(await page.evaluate(() => localStorage.getItem('kidquest.danceLead')), '180');
     await page.fill('[data-dance-lead]', '120');
     assert.ok(await num(page, 'ls-since') < 3);
-    // the end of the file (one fading echo per loop) may count as another sound
-    const [p, o] = [await num(page, 'ls-piano'), await num(page, 'ls-other')];
-    assert.ok(o * 4 <= p, `piano ${p}, other sounds ${o}`);
+    // the end of the file (one fading echo per loop) may count as another sound, and so may a crackle while a
+    // busy machine starts the microphone (8 to 3 on 2026-12-24): over the next loops nearly all of it is piano
+    await page.waitForFunction(() => { const n = (id) => Number(document.getElementById(id).textContent); return n('ls-other') * 4 <= n('ls-piano'); }, null, { timeout: 15000 })
+      .catch(async () => assert.fail(`piano ${await num(page, 'ls-piano')}, other sounds ${await num(page, 'ls-other')}`));
     assert.equal(await page.locator('#ls-google').count(), 0, 'no Google row in built-in mode');
     await dancesToMelody(page);
     if (shots) await page.screenshot({ path: `${shots}/listen-builtin-dancing.png` });
