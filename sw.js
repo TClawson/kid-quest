@@ -104,6 +104,7 @@ const SHELL = [
   'js/rainforestart.js',
   'js/fjordart.js',
   'js/walkgrid.js',
+  'js/wreck.js',
   'js/isles.js',
   'js/keysart.js',
   'js/keyslife.js',

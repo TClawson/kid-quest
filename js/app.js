@@ -11,6 +11,7 @@ import {
   todaySummary, familyDay, FAMILY_GOAL, milestoneFor, milestoneFresh, readMs,
   isVacation, toggleVacationDay, switchVacation, upcomingVacation,
 } from './logic.js';
+import { wreckFound, nextWreckFind } from './wreck.js';
 import { onlyCopy } from './onecopy.js';
 import { keepFresh, covering, thisVersion } from './newversion.js';
 import { startDiary, saysWhy, diaryLines, clearDiary } from './diary.js';
@@ -1934,6 +1935,15 @@ const villageHandlers = {
   onVisitor: (el) => actions.visitor(el),
   onLandmark: (el, layer) => villageLandmark(el, layer),
   fishCatch: (rod, theme) => catchFor(theme || 'bg-meadow', rod),
+  // the Florida Keys' shipwreck: what this kid has found, and what today's dive brings up (wreck.js)
+  wreck: () => {
+    const kid = kidById(ui.kidId);
+    if (!kid) return null;
+    return {
+      found: wreckFound(state.log, kid.id), next: nextWreckFind(state.log, kid.id, today()),
+      take: (id) => { if (nextWreckFind(state.log, kid.id, today()) !== id) return; entryFor(state, kid.id, today(), true).wreck = { id, at: Date.now() }; save(); },
+    };
+  },
   onShop: () => actions.wardrobe(),
   onHome: () => {
     const kid = kidById(ui.kidId);

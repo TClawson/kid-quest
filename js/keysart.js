@@ -11,6 +11,7 @@
 
 import { mix, rng, h2, vnoise, bayer, Buf, grid, inEll, landBuffer, clamp, pathField, line, inRound } from './pixelkit.js';
 import { isleDepth, isleAt } from './isles.js';
+import { WRECK } from './wreck.js';
 import { palmB, stallB, courtB, umbrellaB, rockB, hammockB, surfboardB } from './sunsetart.js';
 import { laundryB, propB, groundShadow } from './meadowart.js';
 import { craftSign } from './craftart.js';
@@ -110,7 +111,7 @@ function reefF(px, R, seed) {
     if (reefAt(R, x, y) < 0.16 || list.some((q) => Math.hypot(q.x - x, (q.y - y) * 1.3) < 9.5)) continue;
     list.push({ x: Math.round(x), y: Math.round(y), k: rnd(), c: Object.values(REEF)[Math.floor(rnd() * 5)] });
   }
-  list.sort((a, b) => a.y - b.y).forEach(({ x, y, k, c }) => {
+  list.filter((q) => ((q.x - WRECK.x) / 42) ** 2 + ((q.y - WRECK.y + 3) / 23) ** 2 > 1).sort((a, b) => a.y - b.y).forEach(({ x, y, k, c }) => {
     const P = c.map((v) => mix(v, Q[3], 0.24));
     groundShadow(px, x + 1, y + 2, 7, 2.6, 0.2);
     if (k < 0.4) { // brain coral
@@ -130,6 +131,68 @@ function reefF(px, R, seed) {
       for (let j = -6; j < 3; j += 1) for (let i = -4; i <= 4; i += 1) { const w = 4 - (j < -4 ? 0.5 : j > 0 ? j : 0); if (Math.abs(i) > w) continue; px(x + i, y + j, j < -4 && Math.abs(i) < 3 ? P[0] : i < -2 ? P[3] : i > 2 ? P[0] : (i & 1) ? P[1] : P[2]); }
     }
   });
+}
+
+/**
+ * The old ship on the reef (wreck.js): lying on the bottom with her stern broken open and her deck to
+ * us, blue with the water over her, sand and coral drifted up against her; only her mast stands out of
+ * the sea, with the crow's nest and what is left of a flag.
+ */
+function wreckF(px, seed) {
+  const { x: CX, y: CY, hole } = WRECK;
+  const T = ['#3a2434', '#6a3e3a', '#8e5a44', '#b07a52', '#cc9a68', '#e6bc88', '#f4d8a8']; // old timber
+  const wet = (c, k = 0.3) => mix(c, Q[2], k * 0.72);
+  const axis = (i) => CY - i * 0.16; // she lies a little askew
+  groundShadow(px, CX + 1, CY + 13, 34, 5, 0.3);
+  for (let i = -35; i <= 34; i += 1) {
+    const u = i / 35; const half = 11 * Math.sqrt(Math.max(0, 1 - Math.max(0, u) ** 1.7)); // her bow is to the right
+    const top = Math.round(axis(i) - half * 0.86 - (u > 0.45 ? (u - 0.45) * 12 : 0)); const rail = Math.round(axis(i) + half * 0.16); const foot = Math.round(axis(i) + half);
+    const broken = i < -17 - (h2(i, 3, seed) - 0.5) * 6; const rib = ((i + 70) % 6) < 2;
+    for (let y = top; y <= foot; y += 1) {
+      const x = CX + i; let c;
+      if (broken) { // only her ribs and her keel are left here
+        const low = y > foot - 3; if (!rib && !low) continue;
+        if (rib && y < top + ((((i + 70) / 6) | 0) % 3) * 4 + (((i + 70) % 6) ? 1 : 0)) continue; // (each broken off at its own height)
+        c = low ? T[y === foot ? 0 : 2] : ((i + 70) % 6) === 0 ? T[4] : T[1];
+      } else if (y < rail) { // looking down on her deck: boards, a dark hatch, her far rail
+        const seam = (y - top) % 3 === 2;
+        c = y < top + 2 ? T[y === top ? 5 : 3] : seam ? T[1] : h2(i >> 2, y, seed) < 0.12 ? T[1] : h2(i >> 2, y, seed) > 0.86 ? T[4] : T[3];
+        if (i > 3 && i < 13 && y > top + 3 && y < rail - 1) c = i === 4 || i === 12 || y === top + 4 ? T[0] : (i + y) % 3 === 0 ? T[2] : '#1a1c3a';
+      } else { // her side: the near rail, long planks, gun ports
+        const d = y - rail; const port = d > 2 && d < 6 && ((i + 60) % 11) < 4 && u < 0.7;
+        c = d === 0 ? T[6] : d === 1 ? T[4] : port ? (d === 3 || ((i + 60) % 11) === 0 ? T[0] : '#14142e') : d % 3 === 1 ? T[1] : h2(i >> 3, d, seed + 2) > 0.7 ? T[3] : T[2];
+        if (y === foot) c = T[0];
+      }
+      if (y === top && !broken) px(x, y - 1, wet(T[0], 0.3));
+      if (y === foot) px(x, y + 1, wet(T[0], 0.3));
+      px(x, y, wet(c, y < rail ? 0.24 : 0.3));
+    }
+  }
+  // her bowsprit, and what hangs from it
+  line(CX + 30, CY - 14, CX + 46, CY - 23, (x, y) => { px(x, y - 1, wet(T[5])); px(x, y, wet(T[3])); px(x, y + 1, wet(T[0])); });
+  line(CX + 43, CY - 20, CX + 33, CY - 9, (x, y, t) => { if (Math.round(t * 20) % 3) px(x, y, wet(T[1])); });
+  // the hole in her side where the buddy goes in, with split boards round it
+  for (let j = -5; j <= 5; j += 1) for (let i = -7; i <= 7; i += 1) {
+    const r = Math.hypot(i / 7, j / 5) + (h2(i, j, seed + 5) - 0.5) * 0.3; if (r > 1) continue;
+    px(hole.x + i, hole.y - 1 + j, r > 0.78 ? wet(T[i < 0 ? 4 : 0], 0.2) : r > 0.5 && j > 0 ? '#1e4a62' : (i === 3 && j < 0) || (i === 2 && j === -3) ? wet(T[2], 0.4) : '#101a38');
+  }
+  // sand drifted up along her, a few corals and weed growing on her
+  for (let i = -36; i <= 34; i += 1) { const y = Math.round(axis(i) + 11 * Math.sqrt(Math.max(0, 1 - Math.max(0, i / 35) ** 1.7))); if (Math.abs(CX + i - hole.x) < 9) continue; const up = Math.round(vnoise(i, 4, 7, seed + 9) * 5) - 1; for (let j = -up; j <= 1; j += 1) px(CX + i, y + j, mix(j === -up ? S[4] : S[3], Q[4], 0.45)); }
+  for (const [dx, dy, col] of [[-26, 2, 'pink'], [27, 4, 'gold'], [18, -11, 'purple'], [-8, -9, 'red'], [6, 9, 'green']]) {
+    const P = REEF[col].map((v) => mix(v, Q[3], 0.2)); const x = CX + dx; const y = Math.round(axis(dx)) + dy;
+    [[0, -6], [-4, -5], [4, -5], [-6, -1], [6, -2]].forEach(([a, b]) => { line(x, y, x + a, y + b, (m, n) => { px(m, n, P[2], 2, 1); px(m + 1, n, P[1]); }); px(x + a, y + b - 1, P[3], 2, 1); });
+  }
+  // light dancing over her
+  for (let y = CY - 20; y < CY + 14; y += 1) for (let x = CX - 34; x < CX + 34; x += 1) if (((x - CX) / 34) ** 2 + ((y - CY + 2) / 13) ** 2 < 1 && Math.abs(vnoise(x, y * 1.6, 8, seed + 11) - vnoise(x + 40, y * 1.6, 8, seed + 12)) < 0.018) px(x, y, 'rgba(172,238,226,0.42)');
+  // the mast, out of the water and into the sun
+  const mx = CX - 4; const my = CY - 8; const lean = (y) => Math.round((my - y) * 0.16);
+  for (let a = 0; a < Math.PI * 2; a += 0.2) { const k = 1 + (h2(Math.round(a * 5), 3, seed + 4) - 0.5) * 0.5; if (h2(Math.round(a * 5), 9, seed + 4) > 0.45) px(Math.round(mx + 1 + Math.cos(a) * 7 * k), Math.round(my + 1 + Math.sin(a) * 2.6 * k), Math.sin(a) > -0.3 ? '#ffffff' : Q[6]); }
+  for (let y = my; y > my - 40; y -= 1) { const x = mx + lean(y); px(x - 1, y, INK); px(x, y, T[5]); px(x + 1, y, T[3]); px(x + 2, y, INK); if (y < my - 12 && y % 7 === 0) px(x, y, T[1], 2, 1); }
+  { const y = my - 29; const x = mx + lean(y); // the crow's nest
+    px(x - 6, y - 5, INK, 14, 8); px(x - 5, y - 4, T[5], 12, 2); for (let i = 0; i < 12; i += 1) px(x - 5 + i, y - 2, i % 3 === 2 ? T[1] : i > 8 ? T[2] : T[3], 1, 4); px(x - 5, y, T[1], 12, 1); }
+  { const y = my - 40; const x = mx + lean(y); // the flag, more holes than flag
+    grid(px, x + 2, y, ['kkkkkkkkkkkkk.', 'kfffffffffffkk', 'kfffwwwwfffffk', 'kffwkwwkwfffk.', 'kffwwwwwwffk..', 'kfffwkkwfffffk', 'kffffwwffffkk.', 'kfffffffffffk.', 'kkfkkffkkkffkk', '.k.k.kk...kk..'], { k: INK, f: '#4a3f6e', w: '#fff6e0' });
+    px(x, y - 1, T[6], 2, 1); }
 }
 
 /** A few far keys beyond the top edge, and a sail between them. */
@@ -567,7 +630,7 @@ export function paintKeys(canvas, L, opts = {}, lib = {}) {
 
   seaF(px, L, wa, seed, up);
   farKeysF(px, up);
-  out.mark('built', () => reefF(px, L.reef, seed + 40));
+  out.mark('built', () => { reefF(px, L.reef, seed + 40); if (L.reef) wreckF(px, seed + 90); });
   landF(px, L, wa, seed + 10, free);
   lanesF(px, L, seed + 30);
   L.plazas.forEach(([x, y, r], i) => squareF(px, x, y, r, seed + 40 + i));
