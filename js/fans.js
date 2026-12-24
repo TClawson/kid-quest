@@ -89,6 +89,13 @@ export const FANS = [
     'A roadrunner can run about 20 miles an hour, faster than most people sprint. It would rather run than fly, and it is quick enough to catch lizards, scorpions and even rattlesnakes.'),
   fan('fan-jackalope', 'bg-west', 'rare', 'Jackalope', { plan: 'hop', len: 18, fur: '#b08a5e', belly: '#f1e3c8', dark: '#2b2118', ears: 'long', horns: 'antler', tall: 0.3 },
     'Pretend! Cowboys told tall tales of a jackrabbit with antlers. Its real cousin, the black-tailed jackrabbit, has ears so big they let out heat to keep it cool in the desert.', 'Black-tailed jackrabbit'),
+  // The Florida Keys
+  fan('fan-iguana', 'bg-keys', 'common', 'Green iguana', { plan: 'lizard', len: 22, fur: '#74b044', belly: '#c4dc84', dark: '#2e5a2e', mark: 'stripes', accent: '#e8a83c', throat: '#a8d060', extra: 'crest' },
+    'Iguanas are cold-blooded, so they need the sun to warm up. When a chilly night comes to Florida they go stiff and can fall out of the trees! Most wake up again when the sun warms them.'),
+  fan('fan-sixtoedcat', 'bg-keys', 'uncommon', 'Six-toed cat', { plan: 'quad', len: 18, fur: '#e89a4c', belly: '#fff4e0', dark: '#8a4a34', tail: 'long', legs: 0.26, ears: 'point', bulk: 0.42, headR: 0.24, mark: 'stripes', spotTag: 'dark' },
+    'Dozens of cats live at the writer Ernest Hemingway\'s old house in Key West, and about half of them have extra toes. A cat like that is called polydactyl, which means "many fingers".'),
+  fan('fan-keydeer', 'bg-keys', 'rare', 'Key deer', { plan: 'quad', len: 22, fur: '#c08a5c', belly: '#f6e4c8', dark: '#4a3028', tail: 'short', legs: 0.42, ears: 'point', bulk: 0.36, neck: 0.24, muzzle: true, hooves: true },
+    'Key deer live only in the Florida Keys. They are the smallest deer in North America: a grown-up is only about as tall as a big dog. They can swim from one island to the next.'),
   // Rainbow Land (pretend critters, real cousins)
   fan('fan-gumdrop', 'bg-rainbow', 'common', 'Gumdrop snail', { plan: 'snail', len: 15, fur: '#ffd8a8', accent: '#f783ac', mark: 'spots' },
     'Pretend! Its cousin, the garden snail, has thousands of tiny teeth on a tongue shaped like a ribbon, which it uses to scrape up leaves.', 'Garden snail'),

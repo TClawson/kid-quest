@@ -50,7 +50,7 @@ test('each special skull is on exactly one map; maps without one have a special 
 });
 
 test('treasures have real facts and none share a name with the sled finds', () => {
-  const SLED = ['Pinecone', 'Acorn', 'Quartz crystal', 'Geode', 'Deer antler', 'Four-leaf clover', 'Horseshoe', 'Pottery shard', 'Flint', 'Iron key', 'Silver penny', 'Sapphire ring', 'Scallop shell', 'Moon snail shell', 'Sea glass', 'Sand dollar', 'Shark tooth', 'Junonia shell', 'Sea urchin shell', 'Paper nautilus shell', 'Ammonite fossil', 'Pearl', 'Megalodon tooth', 'Spanish gold doubloon', 'Pumice', 'Scoria', 'Obsidian', 'Peridot', 'Lava bomb', 'Amber with a bug', 'Emerald', 'Garnet', 'Gold nugget', 'Agate', 'Opal', 'Pyrite', 'Citrine', 'Moldavite', 'Moon rock', 'Labradorite', 'Fluorite', 'Turquoise', 'Desert rose', 'Thunderegg', 'Cholla skeleton', 'Silver dollar', 'Fire agate'];
+  const SLED = ['Pinecone', 'Acorn', 'Quartz crystal', 'Geode', 'Deer antler', 'Four-leaf clover', 'Horseshoe', 'Pottery shard', 'Flint', 'Iron key', 'Silver penny', 'Sapphire ring', 'Scallop shell', 'Moon snail shell', 'Sea glass', 'Sand dollar', 'Shark tooth', 'Junonia shell', 'Sea urchin shell', 'Paper nautilus shell', 'Ammonite fossil', 'Pearl', 'Megalodon tooth', 'Spanish gold doubloon', 'Pumice', 'Scoria', 'Obsidian', 'Peridot', 'Lava bomb', 'Amber with a bug', 'Emerald', 'Garnet', 'Gold nugget', 'Agate', 'Opal', 'Pyrite', 'Citrine', 'Moldavite', 'Moon rock', 'Labradorite', 'Fluorite', 'Turquoise', 'Desert rose', 'Thunderegg', 'Cholla skeleton', 'Silver dollar', 'Fire agate', 'Queen conch shell', 'Sea bean', 'Lignum vitae wood', 'Violet sea snail shell', 'Conch pearl', 'Shipwreck gold bar'];
   for (const t of ALL_TREASURES) {
     assert.ok(t.fact.length > 30, t.key);
     assert.ok(!SLED.includes(t.name), t.name);
@@ -204,6 +204,29 @@ test('the west: an Allosaurus skull, an old mine, caliche hardpan and a dust dev
   for (const t of SITES['bg-west'].treasures) assert.ok(t.fact.length > 20, t.id);
 });
 
+test('the Florida Keys: no dinosaurs, a giant ground sloth, an old coral quarry and a sinkhole', () => {
+  const s = SITES['bg-keys'];
+  assert.equal(s.skull, 'sloth');
+  assert.equal(TWISTS['bg-keys'], 'sinkhole');
+  assert.match(s.tip, /No dinosaurs/);
+  const sloth = DINOS.find((d) => d.id === 'sloth');
+  assert.ok(sloth.notDino && sloth.notWhat);
+  for (let k = 1; k <= 30; k += 1) {
+    const { cells } = cellsFor('bg-keys', k);
+    const { items } = seedFinds('bg-keys', cells, rng(k), { first: k === 1, start: [80, 70] });
+    for (const it of items) { const f = findInfo(it.key); if (f.kind === 'bone') assert.equal(f.dino.id, 'sloth', `${it.key}: no dinosaur bones in Florida`); }
+    assert.equal(digOfDay('bg-keys', `2026-12-${k}`).id, 'sloth');
+  }
+  const L = makeLayout('bg-keys', rng(3), 432, 160);
+  assert.ok(L.props.some((p) => p.type === 'quarry'), 'an old quarry in the cliff');
+  assert.ok(L.props.some((p) => p.type === 'palmetto'), 'cabbage palms');
+  const cap = L.decals.filter((d) => d.type === 'caprock');
+  assert.ok(cap.length >= 2);
+  assert.equal(L.hardAt(cap[0].x, cap[0].y), 1, 'bare coral rock is hard ground');
+  const kid = { digBones: Object.fromEntries(sloth.bones.map((b) => [boneKey('sloth', b.part), { n: 1, q: 1 }])) };
+  assert.equal(canAskDino(kid, 'sloth'), false, 'no print kit for it yet, so no ask');
+});
+
 test('a finished skeleton can be 3D printed: ask, yes, printed, and ask again', () => {
   const kid = { digBones: {} };
   for (const b of DINOS.find((d) => d.id === 'trex').bones.slice(1)) kid.digBones[boneKey('trex', b.part)] = { n: 1, q: 1 };
@@ -230,7 +253,7 @@ test('a finished skeleton can be 3D printed: ask, yes, printed, and ask again', 
 });
 
 test('every skeleton has its print pictures', () => {
-  for (const d of DINOS) {
+  for (const d of DINOS.filter((x) => !x.noPrint)) {
     assert.ok(existsSync(dinoPrintPic(d.id)) && existsSync(dinoPrintPic(d.id, true)), d.id);
     assert.equal(dinoPrintFile(d.id), `dino-${d.id}.zip`);
   }

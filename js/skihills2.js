@@ -12,6 +12,9 @@
 //   Red Rock Dunes  saguaros, sagebrush, hoodoos; red buttes far off. In the way: small cacti (tall),
 //                   barrels on their sides (round), cow skulls (low and wide). The wind's flags (two
 //                   frames, blowing left or right) and the tumbleweed (two frames, rolling)
+//   Shave Ice Mountain  (the Florida Keys) straws, paper umbrellas, rounds of key lime; giant spoons
+//                   and whole scoops far off. In the way: cherries (round), wedges of lime (low and
+//                   wide), ice cubes (tall)
 import { Pic, pal, mixc, lit, C, bareTree, palmTree, saguaro } from './lakekit.js';
 import { PALM } from './lakelooks.js';
 import { h2, rng } from './pixelkit.js';
@@ -555,6 +558,201 @@ function saguaroLess(w, h) { const p = new Pic(w, h); const tw = Math.max(2, Mat
 /** A weathered fence post (the slot canyon's posts). */
 function fencePost(w, h) { const p = new Pic(w, h); const tw = Math.max(2, Math.round(w * 0.45)); const x0 = Math.round((w - tw) / 2); for (let y = 0; y < h; y += 1) for (let i = 0; i < tw; i += 1) p.set(x0 + i, y, y === 0 ? STAVE[0] : i < tw / 2 ? STAVE[1] : STAVE[2]); return p; }
 
+// ---------- Shave Ice Mountain (the Florida Keys) ----------
+const SHAVE = pal('#ffffff', '#ecfaff', '#cfeef8', '#a2d4e8', '#74aed0'); // shave ice, lit to deep
+const LIMEP = pal('#eaffa8', '#b4e052', '#7cb83a', '#4a8a2e', '#2a5e30'); // key lime
+const PULP = pal('#fbffe0', '#e2f4a0', '#bcdc68');
+const HIBI = pal('#ffb8cc', '#f8608c', '#d83a72', '#a0285e', '#6a1e4c');
+const ORNG = pal('#ffe08a', '#ffb23e', '#f8842a', '#c8582c', '#8a3a30');
+const SYRUPS = [LIMEP, HIBI, ORNG];
+const SILVER = pal('#ffffff', '#e2e8f4', '#b0bcd4', '#7a88aa', '#4a547c');
+const WAFER = pal('#ffe2a4', '#f0b868', '#cc8a48', '#96583a', '#643a30');
+const STICK = pal('#f6dcae', '#d2a46c', '#94643e');
+
+/** A drinking straw stuck in the ice: striped slantwise, a bend at the top on the tall ones (its short end open). */
+function strawPic(w, h, seed, o = {}) {
+  const p = new Pic(w, h); const T = [HIBI, LIMEP, ORNG][(o.v || 0) % 3];
+  const tw = Math.max(2, Math.round(o.straight ? w * 0.7 : w * 0.34)); const ry = Math.max(1, Math.round(tw * 0.22)); const st = Math.max(3, tw * 1.1);
+  const tone = (u, along) => { const on = ((((along + u * tw * 0.7) / st) % 1) + 1) % 1 < 0.5; const k = u < 0.2 ? 0 : u < 0.6 ? 1 : u < 0.85 ? 2 : 3; return on ? T[k] : k === 0 ? WHITE : [SHAVE[0], SHAVE[1], SILVER[1], SILVER[2]][k]; };
+  const flip = (o.v || 0) % 2 === 1; const X = (x) => (flip ? w - 1 - x : x);
+  if (o.straight) {
+    const x0 = Math.round((w - tw) / 2);
+    for (let y = ry; y < h; y += 1) for (let i = 0; i < tw; i += 1) p.set(x0 + i, y, tone(i / Math.max(1, tw - 1), y));
+    ell(p, w / 2, ry, tw / 2, ry, (dx, dy) => (dx * dx + dy * dy > 0.55 ? SILVER[1] : T[4]));
+    return p;
+  }
+  const x0 = Math.round(w * 0.06); const bend = Math.round(h * 0.2);
+  for (let y = bend; y < h; y += 1) for (let i = 0; i < tw; i += 1) p.set(X(x0 + i), y, tone((flip ? tw - 1 - i : i) / Math.max(1, tw - 1), y));
+  // the bendy part: ridges closing round the corner, then the short end leaning up and out
+  const cx = x0 + tw / 2; const ex = w - 1 - tw * 0.4; const ey = ry + tw * 0.35; const n = Math.max(4, Math.ceil(Math.hypot(ex - cx, bend - ey) * 2));
+  for (let i = 0; i <= n; i += 1) {
+    const t = i / n; const mx = cx + (ex - cx) * t; const my = bend + (ey - bend) * Math.sin(t * Math.PI / 2) ** 0.9;
+    for (let k = 0; k < tw; k += 1) { const s = (k + 0.5) / tw - 0.5; const px = mx + s * tw * (0.85 - t * 0.5); const py = my + s * tw * (0.35 + t * 0.6); p.set(X(px), py, t < 0.42 && tw > 3 && Math.floor(t * 18) % 2 ? SILVER[2] : tone(0.5 + s * (flip ? -1 : 1), -t * h * 0.3)); }
+  }
+  if (tw > 2) ell(p, X(ex + tw * 0.12), ey, Math.max(1, tw * 0.3), Math.max(1, tw * 0.46), (dx, dy) => (dx * dx + dy * dy > 0.5 ? SILVER[1] : T[4]));
+  return p;
+}
+/** A paper umbrella, its stick in the ice: ribs, a painted ring and a flower on its paper, light coming through the left side. */
+function parasolPic(w, h, seed, o = {}) {
+  const p = new Pic(w, h); const T = [HIBI, ORNG, LIMEP][(o.v || 0) % 3]; const D = [ORNG, LIMEP, HIBI][(o.v || 0) % 3];
+  const ch = Math.round(h * 0.42); const sw = Math.max(1, Math.round(w * 0.045)); const n = w > 20 ? 8 : 4;
+  for (let y = Math.round(h * 0.1); y < h; y += 1) for (let i = 0; i < sw; i += 1) p.set(w / 2 - sw / 2 + i, y, i === 0 ? STICK[0] : STICK[1 + (i > sw / 2 ? 1 : 0)]);
+  for (let y = 0; y < ch; y += 1) {
+    const t = (y + 1) / ch; const half = (w / 2) * Math.min(1, t ** 0.72);
+    for (let x = Math.floor(w / 2 - half); x < Math.ceil(w / 2 + half); x += 1) {
+      const u = (x + 0.5 - w / 2) / Math.max(0.5, half); if (Math.abs(u) > 1) continue;
+      const seg = (Math.asin(CLAMP(u, -1, 1)) / Math.PI + 0.5) * n; const f = seg - Math.floor(seg);
+      // the rim hangs in scallops between the ribs
+      if (y > ch - 1 - Math.round(ch * 0.16 * (4 * f * (1 - f) < 0.6 ? 0 : 1)) && y === ch - 1 && w > 12) continue;
+      const L = -u * 0.7 - t * 0.35 + (f < 0.5 ? 0.12 : -0.1);
+      let c = L > 0.2 ? T[0] : L > -0.35 ? T[1] : L > -0.75 ? T[2] : T[3];
+      if (t > 0.6 && t < 0.74) c = L > -0.35 ? D[0] : D[1]; // the painted ring
+      if (w > 24 && Math.floor(seg) % 2 === 0 && Math.hypot((f - 0.5) * 2.4, (t - 0.42) * 7) < 0.8) c = L > -0.3 ? WHITE : T[0]; // petals
+      if (w > 16 && f < 0.08) c = T[3];
+      if (y === ch - 1 || t > 0.95) c = T[3];
+      p.set(x, y, c);
+    }
+  }
+  p.rect(Math.round(w / 2 - sw), 0, sw * 2, Math.max(1, Math.round(h * 0.04)), D[1]);
+  return p;
+}
+/** A round of key lime stood on edge in the ice: green rind, white pith, eight wedges of pale pulp with a shine. */
+function limeSlicePic(w, h, seed) {
+  const p = new Pic(w, h); const R = w / 2; const cy = Math.max(R, h * 0.62);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const dx = (x + 0.5 - R) / R; const dy = (y + 0.5 - cy) / cy; const d = Math.hypot(dx, dy); if (d > 1) continue;
+    const L = -(dx * 0.6 + dy * 0.8); let c;
+    if (d > 0.88) c = L > 0.3 ? LIMEP[1] : L > -0.3 ? LIMEP[2] : LIMEP[3];
+    else if (d > 0.78) c = L > -0.2 ? PULP[0] : PULP[1];
+    else { const a = (Math.atan2(dy, dx) / Math.PI) * 4 + 0.5 + 8; const f = Math.abs((a % 1) - 0.5); c = d < 0.12 || (f > 0.5 - 0.07 / Math.max(0.2, d)) ? PULP[0] : L > 0.25 ? PULP[1] : h2(Math.floor(a), Math.round(d * 6), seed) < 0.3 ? LIMEP[1] : PULP[2]; if (w > 20 && f > 0.1 && f < 0.17 && d > 0.35 && d < 0.6 && L > 0.1) c = WHITE; }
+    p.set(x, y, c);
+  }
+  return p;
+}
+/** A big silver spoon stood up in the ice by its handle, the sky in its bowl. */
+function spoonPic(w, h, seed) {
+  const p = new Pic(w, h); const bh = h * 0.42; const hw = Math.max(1, w * 0.1);
+  for (let y = Math.round(bh * 0.9); y < h; y += 1) { const t = (y - bh) / (h - bh); const half = hw * (0.8 + t * 0.9); for (let x = Math.round(w / 2 - half); x < Math.round(w / 2 + half); x += 1) { const u = (x + 0.5 - w / 2) / half; p.set(x, y, u < -0.45 ? SILVER[0] : u < 0.2 ? SILVER[1] : u < 0.65 ? SILVER[2] : SILVER[3]); } }
+  ell(p, w / 2, bh / 2, w / 2, bh / 2, (dx, dy) => {
+    const d = Math.hypot(dx, dy); if (d > 0.84) return dx + dy < -0.2 ? SILVER[0] : dx + dy < 0.5 ? SILVER[2] : SILVER[3];
+    const s = -(dx * 0.5 + dy * 0.85); if (w > 12 && Math.hypot(dx + 0.34, dy + 0.42) < 0.2) return WHITE;
+    return s > 0.3 ? C('#8ed4f0') : s > 0 ? C('#c4ecf6') : s > -0.45 ? SILVER[1] : SILVER[2]; // the sky, the sea's line, the ice
+  });
+  return p;
+}
+/** Syrup poured over a dome of ice: how far down it has run at u across (0 the top, 1 the foot). */
+const drip = (u, seed, n = 9) => { const k = Math.floor((u + 1) * n); return 0.3 + 0.38 * h2(k, 3, seed) + 0.1 * Math.cos((((u + 1) * n) % 1 - 0.5) * Math.PI); };
+/** A scoop of shave ice as big as a hill, far off: crumbly ice, one syrup running down it, a cherry on top. */
+function scoopPic(w, h, seed, o = {}) {
+  const p = new Pic(w, h); const T = SYRUPS[(o.v ?? 0) % 3]; const top = Math.round(h * 0.16); const H = h - top;
+  for (let y = top; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const u = (x + 0.5 - w / 2) / (w / 2); const v = (y + 0.5 - top) / H; const edge = Math.sqrt(Math.max(0, 1 - (1 - v) ** 2));
+    if (Math.abs(u) > edge + (w > 24 ? (h2(0, y >> 1, seed) - 0.5) * 0.05 : 0)) continue;
+    const s = u / Math.max(0.2, edge); const g = h2(x >> 1, y >> 1, seed); const L = -(s * 0.65 + (v - 0.45) * 0.7) + (g - 0.5) * 0.35;
+    const syr = v < drip(s, seed);
+    const R = syr ? T : SHAVE; let c = L > 0.42 ? R[0] : L > -0.05 ? R[1] : L > -0.45 ? R[2] : R[3];
+    if (syr && v > drip(s, seed) - 0.05) c = L > 0 ? T[2] : T[3];
+    p.set(x, y, c);
+  }
+  p.stamp(cherryPic(Math.max(2, Math.round(w * 0.14)), Math.max(3, Math.round(h * 0.24)), seed), w / 2 - w * 0.07, 0);
+  return p;
+}
+/** A cherry: round and glossy, its stem bent over (in the way: round). */
+function cherryPic(w, h, seed) {
+  const p = new Pic(w, h); const R = pal('#ffa8a8', '#f4445c', '#c81e4a', '#8a163e'); const bh = Math.min(h * 0.72, w); const y0 = h - bh;
+  ell(p, w / 2, y0 + bh / 2, w / 2, bh / 2, (dx, dy) => { const L = -(dx * 0.6 + dy * 0.8); if (w > 7 && Math.hypot(dx + 0.36, dy + 0.42) < 0.22) return WHITE; return L > 0.5 ? R[0] : L > -0.15 ? R[1] : L > -0.6 ? R[2] : R[3]; });
+  const n = Math.max(3, Math.round(h)); for (let i = 0; i <= n; i += 1) { const t = i / n; const x = w * (0.5 + 0.3 * Math.sin(t * 1.5)); const y = (y0 + bh * 0.14) * (1 - t); p.set(x, y, t > 0.8 ? LIMEP[2] : LIMEP[3]); if (w > 14) p.set(x + 1, y, LIMEP[4]); }
+  return p;
+}
+/** A wedge of lime lying on its rind, its cut side toward you (in the way: low and wide). */
+function limeWedgePic(w, h, seed) {
+  const p = new Pic(w, h);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const dx = (x + 0.5 - w / 2) / (w / 2); const dy = (y + 0.5) / h; const d = Math.hypot(dx, dy); if (d > 1) continue;
+    const L = -dx * 0.8 + (1 - dy) * 0.4; let c;
+    if (d > 0.86) c = L > 0.35 ? LIMEP[1] : L > -0.3 ? LIMEP[2] : LIMEP[3]; else if (d > 0.74 || dy < 0.1) c = L > 0 ? PULP[0] : PULP[1];
+    else { const a = (Math.atan2(dy, dx) / Math.PI) * 4; const f = Math.abs((a % 1) - 0.5); c = f > 0.42 ? PULP[0] : L > 0.35 ? PULP[1] : L > -0.3 ? PULP[2] : LIMEP[1]; if (w > 24 && f > 0.12 && f < 0.2 && d > 0.4 && d < 0.6) c = WHITE; }
+    p.set(x, y, c);
+  }
+  return p;
+}
+/** An ice cube standing on a corner: a lit top, two sides, a shine, a bubble (in the way: tall and square). */
+function iceCubePic(w, h, seed) {
+  const p = new Pic(w, h); const I = pal('#ffffff', '#d4f4ff', '#8cd4f0', '#4c9cd0', '#2c62a0'); const q = h * 0.28;
+  for (let x = 0; x < w; x += 1) {
+    const u = Math.abs(x + 0.5 - w / 2) / (w / 2); const yt = q * (1 - (1 - u)); const t0 = Math.round(q * u); const t1 = Math.round(q * (2 - u)); const y1 = Math.round(h - q * 0.6 * u);
+    for (let y = Math.min(t0, Math.round(yt)); y < y1; y += 1) {
+      const left = x < w / 2; let c = y < t1 ? I[0] : left ? I[1] : I[2];
+      if (y >= t1 && w > 9) { const b = x === 0 || x === w - 1 || y >= y1 - 1; if (Math.abs(x + 0.5 - w / 2) < Math.max(0.6, w * 0.035) || y === t1) c = I[0]; else if (b) c = left ? I[2] : I[3]; else if (left && (x + y) % Math.max(5, Math.round(w / 3)) === 0) c = WHITE; else if (!left && y > h * 0.7) c = I[3]; }
+      p.set(x, y, c);
+    }
+  }
+  if (w > 12) { p.set(w * 0.68, h * 0.55, I[0]); p.set(w * 0.3, h * 0.72, I[2]); p.set(w * 0.62, h * 0.18, I[1]); p.set(w * 0.4, h * 0.24, I[1]); }
+  return p;
+}
+/** A chute's side: a bank of packed shave ice, one syrup run into it from the top. */
+function shaveWallPic(w, h, seed, o) {
+  const p = new Pic(w, h); const top = o.tall ? 0 : Math.round(h * 0.18); const T = SYRUPS[(o.tall ? 1 : 0) + (o.side > 0 ? 1 : 0)];
+  for (let y = top; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const s = x / Math.max(1, w - 1); const inner = o.side < 0 ? s : 1 - s; const v = (y - top) / (h - top); const run = 0.22 + 0.16 * Math.sin(x * 1.1 + seed + o.side);
+    const k = (o.side > 0 ? (inner > 0.6 ? 0 : 1) : inner > 0.6 ? 1 : 2) + (v > 0.75 ? 1 : 0); let c = v < run ? T[k] : SHAVE[k];
+    if (v >= run && w > 6 && h2(x >> 1, y >> 1, seed) < 0.16) c = SHAVE[Math.min(4, k + 1)];
+    if (y === top) c = v < run ? T[0] : WHITE;
+    p.set(x, y, c);
+  }
+  return p;
+}
+/** The straw tunnel's mouth: a straw as big as a pipe lying in the ice, its open end toward you. */
+function strawMouthPic(w, h, seed) {
+  const p = new Pic(w, h); const q = domePic(w, Math.round(h * 0.66), seed, [SHAVE[0], SHAVE[1], SHAVE[2], SHAVE[3]]); p.stamp(q, 0, h - q.h);
+  const cx = w / 2; const R = Math.min(w * 0.36, h * 0.56); const cy = h - R * 0.8; const n = 14;
+  ell(p, cx, cy, R, R, (dx, dy) => {
+    const d = Math.hypot(dx, dy); if (d > 0.76) { const on = Math.floor((Math.atan2(dy, dx) / Math.PI / 2 + 1) * n) % 2; const L = -(dx * 0.6 + dy * 0.8); return on ? (L > 0.3 ? HIBI[0] : L > -0.4 ? HIBI[1] : HIBI[2]) : L > -0.2 ? WHITE : SILVER[1]; }
+    const a = ((Math.atan2(dy, dx) / Math.PI / 2 + 1) * 5 + d * 2.4) % 1; const deep = d < 0.3 ? 1 : 0; // the stripes twisting away inside
+    return d > 0.7 ? HIBI[4] : a < 0.5 ? (deep ? C('#5a1a48') : HIBI[3]) : deep ? C('#7a5a86') : C('#b490b0');
+  });
+  return p;
+}
+/** A slice of key lime pie on its crust, whipped cream on top, a lime round in it (each end of the pie bridge). */
+function piePic(w, h, seed) {
+  const p = new Pic(w, h); const top = Math.round(h * 0.3); const crust = Math.max(1, Math.round(h * 0.16));
+  for (let y = top; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const s = x / Math.max(1, w - 1); const back = s > 0.82; const low = y >= h - crust; let c;
+    if (back || low) c = WAFER[(s < 0.3 ? 0 : s < 0.7 ? 1 : 2) + (h2(x >> 1, y >> 1, seed) < 0.25 ? 1 : 0)];
+    else c = y < top + Math.max(1, h * 0.06) ? C('#fffbd8') : s < 0.3 ? C('#fbf4a8') : s < 0.6 ? C('#f2e688') : C('#dccb68');
+    p.set(x, y, c);
+  }
+  for (let i = 0; i < 3; i += 1) ell(p, w * (0.18 + i * 0.27), top, w * 0.15, h * 0.12, (dx, dy) => (dx + dy < 0.1 ? WHITE : dx + dy < 0.8 ? SILVER[1] : SILVER[2]));
+  const r = limeSlicePic(Math.max(3, Math.round(w * 0.34)), Math.max(3, Math.round(h * 0.34)), seed); p.stamp(r, w * 0.4, 0);
+  return p;
+}
+/** A hibiscus in flower: five wide petals, a dark eye, a long yellow brush, two leaves. */
+function hibiscusPic(w, h, seed) {
+  const p = new Pic(w, h); const cx = w / 2; const cy = Math.min(h * 0.42, w * 0.48); const R = Math.min(w * 0.5, h * 0.42);
+  for (let y = Math.round(cy); y < h; y += 1) { p.set(cx, y, LIMEP[3]); if (w > 14) p.set(cx + 1, y, LIMEP[4]); }
+  for (const sd of [-1, 1]) ell(p, cx + sd * w * 0.2, h * 0.84, w * 0.2, h * 0.09, (dx, dy) => (dy < 0 ? LIMEP[2] : LIMEP[3]));
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const dx = (x + 0.5 - cx) / R; const dy = (y + 0.5 - cy) / R; const d = Math.hypot(dx, dy); const a = Math.atan2(dy, dx) + Math.PI / 2; const f = Math.cos(a * 5);
+    if (d > 0.82 + 0.18 * f) continue; const L = -(dx * 0.6 + dy * 0.8);
+    let c = d < 0.24 ? HIBI[4] : f < -0.82 ? HIBI[3] : L > 0.3 ? HIBI[0] : L > -0.35 ? HIBI[1] : HIBI[2];
+    if (w > 18 && d > 0.3 && d < 0.7 && Math.abs(Math.sin(a * 5)) < 0.18 && f > 0) c = HIBI[2]; // a fold down each petal
+    p.set(x, y, c);
+  }
+  p.line(cx, cy, cx + R * 0.42, cy - R * 0.5, ORNG[0], Math.max(1, Math.round(w / 18))); ell(p, cx + R * 0.46, cy - R * 0.54, Math.max(1, R * 0.13), Math.max(1, R * 0.13), () => ORNG[1]);
+  return p;
+}
+/** The green flash: the sun's last sliver on the sea, its top edge gone green, a green ray up; the way in under a gate of ice. */
+function flashPic(w, h, seed) {
+  const p = new Pic(w, h); const th = Math.max(2, Math.round(w * 0.12)); const sea = h * 0.66; const r = w * 0.24;
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const u = (x + 0.5 - w / 2) / (w / 2); const bow = h * 0.2 * (1 - Math.sqrt(Math.max(0, 1 - u * u))) * 1.6; if (y < bow) continue;
+    if (x < th || x >= w - th || y < bow + h * 0.13) { const L = x < th ? 1 - x / th : x >= w - th ? -0.4 : 0.6 - (y - bow) / (h * 0.13); p.set(x, y, h2(x >> 1, y >> 1, seed) < 0.14 ? SHAVE[3] : L > 0.4 ? SHAVE[0] : L > -0.1 ? SHAVE[1] : SHAVE[2]); continue; }
+    const dx = x + 0.5 - w / 2; const dy = y - sea; const d = Math.hypot(dx, dy);
+    if (y < sea) { let c = [C('#6a4a9c'), C('#c85a8c'), C('#ff8a5c'), C('#ffbe6a')][CLAMP(Math.floor(((y - bow) / (sea - bow)) * 4), 0, 3)]; if (d < r) c = d > r * 0.76 ? C('#5cf08a') : d > r * 0.6 ? C('#d8ff8a') : C('#fff0a0'); else if (d < r * 1.35) c = C('#3ac87a'); else if (Math.abs(dx) < w * 0.03) c = C('#9affa8'); p.set(x, y, c); } else p.set(x, y, (Math.round(y - sea) % 3 === 0 && Math.abs(dx) < r * (1.1 - (y - sea) / h)) ? C('#8affa0') : y - sea < h * 0.08 ? C('#3a7ab0') : C('#2a5490'));
+  }
+  return p;
+}
+
 // ---------- the hills ----------
 /** Each hill as in js/skihills.js HILL_LOOKS: kinds(L, T), its ways in, its chutes' floors, its sides. */
 export const MORE_LOOKS = {
@@ -644,6 +842,33 @@ export const MORE_LOOKS = {
     floors: { trestle: { under: 'canyon', deck: 'plank', hi: 'plankHi' }, 'salt-flat': { ice: 'salt', bank: 'salt', bankLo: 'tex0' }, 'mine-rails': { ice: 'tex0', line: 'rail' }, 'golden-spike': { ice: 'rail', line: 'gold' } },
     side: 'canyonwall',
   },
+  'bg-keys': {
+    kinds(L, T) {
+      return {
+        straw: { life: (v) => [36 + v * 3, 92 + v * 12], paint: (w, h, s, o) => strawPic(w, h, s, o), sink: 1, n: 3 },
+        parasol: { life: (v) => [64 + v * 6, 72 + v * 8], paint: (w, h, s, o) => parasolPic(w, h, s, o), sink: 1, n: 3 },
+        limeslice: { life: (v) => [40 + v * 4, 32 + v * 3], paint: (w, h, s) => limeSlicePic(w, h, s), sink: 1, n: 3 },
+        spoon: { life: (v) => [42 + v * 4, 122 + v * 12], paint: (w, h, s) => spoonPic(w, h, s), sink: 1, n: 2 },
+        scoop: { life: (v) => [136 + v * 14, 92 + v * 8], paint: (w, h, s, o) => scoopPic(w, h, s, o), sink: 1, n: 3 },
+        // in the way: round, low and wide, tall
+        cherry: { life: (v) => [26 + v * 2, 34 + v * 2], paint: (w, h, s) => cherryPic(w, h, s), ink: 4, sink: 1, n: 3 },
+        limewedge: { life: (v) => [48 + v * 4, 20 + v * 2], paint: (w, h, s) => limeWedgePic(w, h, s), ink: 4, sink: 1, n: 3 },
+        icecube: { life: (v) => [28 + v * 2, 30 + v * 2], paint: (w, h, s) => iceCubePic(w, h, s), ink: 4, sink: 1, n: 3 },
+        post: { life: () => [14, 40], paint: (w, h, s) => strawPic(w, h, s, { straight: true }), sink: 1 },
+        shavewall: { life: () => [16, 42], paint: (w, h, s, o) => shaveWallPic(w, h, s, { side: o.v % 2 ? 1 : -1, tall: o.v >= 2 }), sink: 0, n: 4 },
+      };
+    },
+    wayins: {
+      'straw-tunnel': () => ({ life: [100, 72], paint: (w, h, s) => strawMouthPic(w, h, s) }),
+      'umbrella-hop': (o, T) => ({ life: [108, 82], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.38, paint: (a, b, q) => parasolPic(a, b, q, { v: q % 3 }) }), launch: { life: [64, 32], paint: (w, h, s) => T.kickerPic(w, h, s, { face: pal('#fff6fa', '#ffc4d6', '#f88cae', '#d8487c', '#96305e'), mark: '#ffffff', dark: '#e8487c' }) } }),
+      'spoon-slide': (o, T) => ({ life: [92, 92], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.3, paint: (a, b, q) => spoonPic(a, b, q) }) }),
+      'pie-bridge': (o, T) => ({ life: [108, 50], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.36, paint: (a, b, q) => piePic(a, b, q) }) }),
+      'hibiscus-river': (o, T) => ({ life: [100, 60], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.4, paint: (a, b, q) => hibiscusPic(a, b, q) }) }),
+      'green-flash': () => ({ life: [100, 84], paint: (w, h, s) => flashPic(w, h, s) }),
+    },
+    floors: { 'spoon-slide': { ice: 'silver', bank: 'silverHi', bankLo: 'silverLo' }, 'pie-bridge': { under: 'syrup0', deck: 'pie', hi: 'pieHi' }, 'hibiscus-river': { ice: 'syrup1', line: 'syrup1Hi' }, 'green-flash': { ice: 'syrup0', line: 'flash' } },
+    side: 'shavewall',
+  },
 };
 
 /**
@@ -654,5 +879,9 @@ export function moreGround(map, season, L, common) {
   if (map === 'bg-volcano') return { tones: { ...common, lava: '#ff6b1a', lavaHi: '#ffd43b', lavaHot: '#fff3bf', crust: '#2b1a14', crustHi: '#6e4232', scorch: '#5a3a30', basalt: '#5e5866', basaltLo: '#2a2630', obsidian: '#2e283e', spring: '#22b8cf', lavaRiver: '#ff6b1a', tex0: '#57504c', tex1: '#8a8480', tex2: '#9c2a1a', hazeTo: '#6a4640' }, tex: { mats: ['tex0', 'tex1', 'tex0', 'tex1', 'tex2'], n: 7, cz: 3, len: [1, 3], piste: true, dz: 2 } };
   if (map === 'bg-rainforest') return { tones: { ...common, smear: '#5a3a1e', smearHi: '#8a5a30', river: '#3a8a8a', riverHi: '#d0ebff', bark: '#7a5a3a', barkHi: '#b08a5a', temple: '#a19e8e', tex0: '#6e4a28', tex1: '#e6fcf5', tex2: '#5a3a1e' }, tex: { mats: ['tex0', 'tex2', 'tex0', 'tex1'], n: 7, cz: 3, len: [1, 4], piste: true, dz: 2 } };
   if (map === 'bg-west') return { tones: { ...common, streak: '#fff0d8', streakHi: '#ffffff', canyon: '#5a2430', salt: '#f8f9fa', rail: '#6a5a50', gold: '#fcc419', tex0: '#d9805a', tex1: '#ffe0c0', tex2: '#d9805a' }, tex: { mats: ['tex0', 'tex1'], n: 8, cz: 4, len: [10, 24], piste: true, dz: 2.6, thin: 1.4 } };
+  // Shave Ice Mountain: pale blue ice, crumbs of it, drips of the three syrups; its syrup rivers (skiview.js), a tone, a shine, a dark edge and the ice it has soaked into for each flavor
+  if (map === 'bg-keys') return { tones: { ...common, floor: '#c4e4f0', floorDark: '#aad2e4', deep: '#fbfeff', piste: '#eaf7fc', rung: '#d8eef7', edge: '#a8d4e8', shadow: '#b8d8ea', lane: '#eefaff', track: '#c6e4f0', print: '#86b8d4', bankLo: '#9ed2e8', hazeTo: '#cdeef4',
+    syrup0: '#8ed23e', syrup0Hi: '#dcf88a', syrup0Lo: '#5a9c34', syrup0Ice: '#d6f2b4', syrup1: '#f0527e', syrup1Hi: '#ffb4c8', syrup1Lo: '#b42e64', syrup1Ice: '#fbc8d8', syrup2: '#ff9a34', syrup2Hi: '#ffdc8c', syrup2Lo: '#d0642c', syrup2Ice: '#ffe0b4',
+    silver: '#ccd6e8', silverHi: '#ffffff', silverLo: '#8c9aba', pie: '#f2e688', pieHi: '#e0a85c', flash: '#eaffd0', tex0: '#bfe2f0', tex1: '#ffffff', tex2: '#a4d2e8' }, tex: { mats: ['tex0', 'tex1', 'tex2', 'tex1'], n: 7, cz: 3, len: [1, 3.5], piste: true, dz: 2 } };
   return null;
 }

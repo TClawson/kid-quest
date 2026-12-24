@@ -8,6 +8,8 @@
 // Here are each map's colors and kinds. The pictures are painted from them in fine pixels by
 // js/fieldart.js (the backdrop) and js/fieldground.js (the ground and the rink).
 import { SPRITES } from './maparts.js';
+import { lostCanvas } from './pixelkit.js';
+import { pelican, chicken, iguana, pie } from './keyssprites.js';
 
 const S = SPRITES;
 const OUT = S.OUT;
@@ -32,7 +34,7 @@ export function sprite(x, grid, pal, cx, by, flip = false) {
  * ground: [main, second, speck] for keepy-uppy and football; tex: what the ground is made of
  * (js/fieldground.js); line: field lines; end: football end zone [main, stripe] (or 'surf' for
  * the sea); rink: { ice, scuff, board, boardHi, rim, line, blue } and what kind of rink it is
- * (marble, mud, salt, candy, starry, dark...); shade: the shadow color under buddies and balls.
+ * (marble, mud, salt, candy, starry, dark, a wooden deck...); shade: the shadow color under buddies and balls.
  */
 export const FIELD_LOOKS = {
   'bg-meadow': {
@@ -98,6 +100,13 @@ export const FIELD_LOOKS = {
     rink: { ice: '#f4eee2', scuff: '#e3d8c4', board: '#b8643a', boardHi: '#e09a68', rim: '#8a4428', line: '#c92a2a', blue: '#1c7ed6', salt: true, name: 'the salt flat' },
     shade: 'rgba(110,50,30,0.3)',
   },
+  'bg-keys': {
+    edge: '#3a9a94', // around the field on a tall or wide screen
+    name: 'Florida Keys',
+    ground: ['#74c268', '#84cc74', '#4a9c5a'], tex: 'coral', line: '#fffdf4', end: ['#f47e9e', '#d85a84'],
+    rink: { ice: '#c2dcd8', scuff: '#a4c4c4', board: '#f47e9e', boardHi: '#ffc4d0', rim: '#a83a64', line: '#d8486a', blue: '#1e74b2', deck: true, name: 'the old boat dock' },
+    shade: 'rgba(24,60,60,0.3)',
+  },
   'bg-rainbow': {
     edge: '#fcc2d7', // around the field on a tall or wide screen
     name: 'Rainbow Land',
@@ -123,3 +132,138 @@ export const shadeFor = (map) => fieldLook(map).shade;
 
 // The balls and pucks some maps play with (Sunset Beach's beach ball, Volcano Island's lava rock
 // and ember, Under the Sea's sand dollar) are drawn with the games' other balls in propart.js.
+
+// ---------- the Florida Keys' animals in the games ----------
+// The twists are in js/mapplay.js: the pelican that gulps the ball (keepy-uppy), the iguana that
+// drops on the dock (hockey), the bossy roosters (football), the hammocks (tag), and the key lime
+// pies at the fishing spot. The same drawings as on the map (js/keyssprites.js), in the games'
+// fine pixels: two of them to a game pixel.
+const Z = 2;
+const kept = new Map();
+/** A picture made once (and again if the browser drops it). */
+const pic = (key, make) => { let c = kept.get(key); if (!c || lostCanvas(c)) { c = make(); kept.set(key, c); } return c; };
+/** Draws a picture with its feet's middle at (x, by), in game pixels, on whole fine pixels. It faces right; flip: left; k: its pixels to a game pixel. */
+function stand(ctx, c, x, by, flip = false, k = Z) {
+  const w = c.width / k; const h = c.height / k; const X = Math.round((x - w / 2) * Z) / Z; const Y = Math.round((by - h) * Z) / Z;
+  ctx.save();
+  if (flip) { ctx.translate(X + w, Y); ctx.scale(-1, 1); } else ctx.translate(X, Y);
+  ctx.drawImage(c, 0, 0, w, h);
+  ctx.restore();
+}
+const oval = (ctx, x, y, rx, ry, col) => { ctx.fillStyle = col; for (let j = -Math.floor(ry * Z); j <= ry * Z; j += 1) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j / (ry * Z)) ** 2)) * Z) / Z; if (w > 0) ctx.fillRect(Math.round(x * Z) / Z - w, Math.round(y * Z) / Z + j / Z, w * 2, 1 / Z); } };
+
+export const piePic = () => pic('pie', pie);
+
+// ---------- keepy-uppy: the pelican ----------
+/** Where the pelican has the ball, as shares of the ball's time in the air: it gulps it at the first and spits it out at the second. */
+export const GULP = { in: 0.24, out: 0.45, reach: 0.24 };
+
+/**
+ * The pelican, in a gulp g { dir, left }: s is how far along the kick is (0 to 1, more once the
+ * ball is caught or kicked on). It glides in behind the ball, flaps along with its beak full, spits, and
+ * flies off the way it was going. (bx, bh): the ball's place and height on screen.
+ */
+export function drawPelican(ctx, t, g, s, bx, by) {
+  const before = Math.max(0, GULP.in - s) / GULP.reach; const after = Math.max(0, s - GULP.out);
+  const x = g.x0 != null && s > GULP.out ? g.x0 + g.dir * after * 130 : bx - g.dir * (before * 90 + 8);
+  const y = g.y0 != null && s > GULP.out ? g.y0 - after * 170 : by - before * 26 + 1;
+  if (s <= GULP.out) { g.x0 = bx - g.dir * 8; g.y0 = by + 1; }
+  const full = s >= GULP.in && s < GULP.out;
+  const c = pic(`pel${Math.floor(t * (full ? 12 : 7)) % 2}`, () => pelican(`fly${Math.floor(t * (full ? 12 : 7)) % 2}`));
+  // (its beak is on the same row of both pictures, the wings above or below it)
+  const down = Math.floor(t * (full ? 12 : 7)) % 2;
+  if (full) { // its pouch hangs down, round with the ball in it, and wobbles
+    const px = x + g.dir * 7; const py = y + 1.5 + Math.round(Math.sin(t * 22)) * 0.5;
+    oval(ctx, px, py, 6, 5, '#4a3844'); oval(ctx, px, py, 5.5, 4.5, '#c8702c'); oval(ctx, px - 0.5, py - 0.5, 4.5, 3.5, '#f0a03c'); oval(ctx, px - 2, py, 1.5, 1, '#ffd25a');
+  }
+  stand(ctx, c, x, y + (down ? 4 : 1), g.dir < 0, 1);
+  if (s >= GULP.out && s < GULP.out + 0.1) { // ptooey
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 5; i += 1) ctx.fillRect(Math.round(x + g.dir * (13 + i * 1.5 + after * 60)), Math.round(y - 2 + ((i * 7) % 5)), 1, 1);
+  }
+}
+
+// ---------- hockey: the iguana ----------
+// Cold and stiff on its back: pale belly up, legs in the air, its green sides gone bluish, its tail out straight.
+const STIFF = [
+  '....k.k........k.k......',
+  '....kGk........kGk......',
+  '....kgk........kgk......',
+  '....kgGk......kGgk......',
+  '..kkkkGgkkkkkkgGkkk.....',
+  '.kGGgBBBBBBBBBBBBGGkkk..',
+  'kGekgGbBbBbBbBbBgGgdgGkk',
+  'kGGgGgggggggggggggdgdgdk',
+  '.kkkdddddddddddddkkkkkk.',
+  '....ksksksksksksk.......',
+];
+const COLD = { k: '#1f3a44', g: '#4f9a6c', G: '#7cc88a', d: '#35705c', B: '#f2fbff', b: '#b4d4e6', e: '#ffffff', s: '#e8963c' };
+const stiffIguana = () => {
+  const c = document.createElement('canvas'); c.width = STIFF[0].length; c.height = STIFF.length; const x = c.getContext('2d');
+  STIFF.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') { x.fillStyle = COLD[ch]; x.fillRect(i, j, 1, 1); } }));
+  return c;
+};
+/** An iguana that falls out of a palm: o { x, y, land, up, whackAt }. Its shadow grows, it lands on its back, wakes, and runs off. */
+export function drawIguana(ctx, t, o, H = 90) {
+  const left = o.land - t;
+  if (left > 0) {
+    const k = Math.min(1, 1 - left / o.warn);
+    oval(ctx, o.x, o.y, 2 + 6 * k, 1 + 2.5 * k, `rgba(27,20,48,${0.18 + 0.3 * k})`);
+    if (left < 0.45) stand(ctx, pic('igH', () => iguana('hang')), o.x, o.y - (left / 0.45) * H, Math.floor(t * 14) % 2 > 0, 1);
+    return;
+  }
+  oval(ctx, o.x + o.run, o.y + 0.5, t < o.up ? 12 : 9, 2.5, 'rgba(27,20,48,0.4)');
+  if (t < o.up) {
+    const hit = t - o.whackAt; const squash = -left < 0.12;
+    const jig = hit < 0.35 ? Math.round(Math.sin(hit * 50)) : 0;
+    stand(ctx, pic('igS', stiffIguana), o.x + jig, o.y + (squash ? 2 : 1), false, 1);
+    // stars go round its head
+    for (let i = 0; i < 3; i += 1) { const a = t * 5 + i * 2.1; ctx.fillStyle = i % 2 ? '#fff3bf' : '#ffd43b'; ctx.fillRect(Math.round((o.x - 7 + Math.cos(a) * 5) * Z) / Z, Math.round((o.y - 9 + Math.sin(a) * 2) * Z) / Z, 1, 1); }
+    if (hit < 0.3) { ctx.fillStyle = '#ffffff'; for (let i = 0; i < 6; i += 1) { const a = i * 1.05; ctx.fillRect(Math.round(o.x + 11 + Math.cos(a) * (2 + hit * 18)), Math.round(o.y - 2 + Math.sin(a) * (2 + hit * 12)), 1, 1); } }
+    return;
+  }
+  const f = Math.floor(t * 12) % 2;
+  stand(ctx, pic(`igW${f}`, () => iguana(`walk${f}`)), o.x + o.run, o.y + 1, o.dir < 0, 1);
+}
+
+// ---------- football: the roosters ----------
+/** A rooster: r { x, y, face, mad (until when it chases somebody) }. */
+export function drawRooster(ctx, t, r) {
+  const mad = t < r.mad; const f = Math.floor(t * (mad ? 14 : 5)) % 2; const crow = !mad && t < r.crow;
+  const pose = crow ? 'crow' : r.walking || mad ? `r${f}` : 'r0';
+  oval(ctx, r.x, r.y, 4, 1, 'rgba(20,40,20,0.3)');
+  stand(ctx, pic(pose, () => chicken(pose)), r.x, r.y + 0.5 - (mad && f ? 1 : 0), r.face < 0);
+  if (mad) { // feathers fly, and it is cross
+    ctx.fillStyle = '#e03131'; ctx.fillRect(Math.round(r.x + r.face * 3), Math.round(r.y - 10), 1, 2); ctx.fillRect(Math.round(r.x + r.face * 3), Math.round(r.y - 7.5), 1, 0.5);
+    for (let i = 0; i < 3; i += 1) { const u = (t * 1.6 + i / 3) % 1; ctx.fillStyle = i % 2 ? '#f8b45a' : '#fff6e0'; ctx.fillRect(Math.round(r.x - r.face * (3 + u * 9)), Math.round(r.y - 4 - Math.sin(u * 3.1) * 5 + i), 1, 0.5); }
+  }
+}
+
+// ---------- tag: the hammocks ----------
+/** Seconds a hammock swings a buddy back before it lets go, and how far it flings (pixels). */
+export const HAMMOCK = { hold: 0.5, back: 7, fling: 56, air: 0.6, wait: 2.2 };
+const STRIPES = ['#ff8a8a', '#fff4e0', '#5cc8c8', '#fff4e0', '#ffc84a', '#fff4e0'];
+/** A hammock between two short palm posts, its middle at (x, y); pull: how far it is swung to one side (pixels, -7 to 7). */
+export function drawHammock(ctx, x, y, pull, load, t) {
+  const px = (col, a, b, w = 0.5, h = 0.5) => { ctx.fillStyle = col; ctx.fillRect(Math.round(a * Z) / Z, Math.round(b * Z) / Z, w, h); };
+  const R = 13; const sway = pull || Math.sin(t * 1.5 + x) * 0.7;
+  oval(ctx, x + sway * 0.6, y + 1, 9, 2, 'rgba(24,60,60,0.3)');
+  // the cloth: rows of stripes that hang in a curve between the posts
+  const sag = load ? 6 : 4;
+  for (let i = -R * Z + 6; i <= R * Z - 6; i += 1) {
+    const u = i / (R * Z - 6); const drop = sag * (1 - u * u); const a = x + i / Z + sway * (1 - u * u);
+    const top = y - 9 + drop; const tall = 1 + 3 * Math.sqrt(1 - u * u * 0.96);
+    px('#5c4260', a, top - 0.5); px('#5c4260', a, top + tall);
+    for (let j = 0; j < tall; j += 0.5) { const st = STRIPES[Math.floor((i + R * Z) / 4) % 6]; px(j < 0.5 ? '#ffffff' : st, a, top + j); if (j > tall - 1) px('rgba(92,66,96,0.35)', a, top + j); }
+  }
+  for (const s of [-1, 1]) {
+    const cx = x + s * R;
+    for (let k = 0; k < 6; k += 1) px('#f8ead0', cx - s * (0.5 + k / Z), y - 9.5 + (k / 6) * 0.9); // the rope
+    oval(ctx, cx, y + 0.5, 2.5, 1, 'rgba(24,60,60,0.35)');
+    for (let k = 0; k < 13 * Z; k += 1) { // a post cut from a palm's trunk, ringed, lit from the left
+      const yy = y - k / Z; const ring = k % 5 === 0;
+      px('#42262e', cx - 2, yy); px(ring ? '#925848' : '#d8a07c', cx - 1.5, yy); px(ring ? '#6a3c3a' : '#b87a5c', cx - 1, yy, 1); px(ring ? '#6a3c3a' : '#b87a5c', cx, yy, 1); px('#925848', cx + 1, yy); px('#42262e', cx + 1.5, yy);
+    }
+    px('#42262e', cx - 1.5, y - 13, 3); px('#f0c49c', cx - 1.5, y - 12.5, 2.5);
+  }
+}

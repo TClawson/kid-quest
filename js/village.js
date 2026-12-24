@@ -32,6 +32,7 @@ import { GOLDPOT, startGoldpot } from './goldpotart.js';
 import { STARWHALE, startStarwhale } from './starwhaleart.js';
 import { LIGHTHOUSE, startLighthouse } from './lighthouseart.js';
 import { ARCH, startArch } from './archart.js';
+import { BUOY, startBuoy } from './buoyart.js';
 import { musicSign } from './musicart.js';
 import { cookieIcon } from './little.js';
 import { seasonNow, tintLand, seasonArt, mountWeather } from './seasonlife.js';
@@ -42,10 +43,14 @@ import { nightProbe, folkSprite, nightPixels, nightSpec } from './nightfx.js';
 import { dressLand } from './xmasvillage.js';
 import { icon } from './iconart.js';
 import { behind } from './behind.js';
+import { alwaysSummer } from './seasonfx.js';
+import { CELL, cellOf, nearestOpen, findPath } from './walkgrid.js';
+
+export { findPath };
 
 // landmarks drawn for their village (one village pixel per art pixel), and how each one comes alive
 // seasons: its picture follows the map's seasons (seasonlife.js seasonArt); the lighthouse paints its own, and under the sea and in space there are none to show
-const LANDMARK_ART = { oak: { size: OAK, start: startOak, seasons: true }, wreck: { size: WRECK, start: startWreck, seasons: true }, galleon: { size: GALLEON, start: startGalleon }, cave: { size: CAVE, start: startCave }, gate: { size: GATE, start: startGate, seasons: true }, stone: { size: STONE, start: startStone, seasons: true }, kapok: { size: KAPOK, start: startKapok, seasons: true }, goldpot: { size: GOLDPOT, start: startGoldpot, seasons: true }, starwhale: { size: STARWHALE, start: startStarwhale }, lighthouse: { size: LIGHTHOUSE, start: startLighthouse }, arch: { size: ARCH, start: startArch, seasons: true } };
+const LANDMARK_ART = { oak: { size: OAK, start: startOak, seasons: true }, wreck: { size: WRECK, start: startWreck, seasons: true }, galleon: { size: GALLEON, start: startGalleon }, cave: { size: CAVE, start: startCave }, gate: { size: GATE, start: startGate, seasons: true }, stone: { size: STONE, start: startStone, seasons: true }, kapok: { size: KAPOK, start: startKapok, seasons: true }, goldpot: { size: GOLDPOT, start: startGoldpot, seasons: true }, starwhale: { size: STARWHALE, start: startStarwhale }, lighthouse: { size: LIGHTHOUSE, start: startLighthouse }, arch: { size: ARCH, start: startArch, seasons: true }, buoy: { size: BUOY, start: startBuoy } };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -600,7 +605,6 @@ function riverFalls(L) {
 
 // ---------- walking ----------
 
-const CELL = 8;
 const SPEED = 100; // village pixels a second
 const FRINGE = BEYOND; // village pixels of the land beyond the top edge, painted along with the village
 const inRect = (x, y, [rx, ry, rw, rh], pad = 0) => x > rx - pad && x < rx + rw + pad && y > ry - pad && y < ry + rh + pad;
@@ -625,90 +629,6 @@ export function makeGrid(L, people = [], extra = []) {
   }
   block.cols = COLS; block.rows = ROWS;
   return block;
-}
-
-const cellOf = (grid, x, y) => [Math.max(0, Math.min(grid.cols - 1, Math.floor(x / CELL))), Math.max(0, Math.min(grid.rows - 1, Math.floor(y / CELL)))];
-
-/** The open cell nearest a point (breadth first). */
-function nearestOpen(grid, x, y) {
-  const COLS = grid.cols; const ROWS = grid.rows;
-  const [c0, r0] = cellOf(grid, x, y);
-  if (!grid[r0 * COLS + c0]) return [c0, r0];
-  const seen = new Set([r0 * COLS + c0]);
-  let ring = [[c0, r0]];
-  while (ring.length) {
-    const next = [];
-    let best = null; let bestD = Infinity;
-    for (const [c, r] of ring) {
-      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nc = c + dc; const nr = r + dr;
-        if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || seen.has(nr * COLS + nc)) continue;
-        seen.add(nr * COLS + nc);
-        if (!grid[nr * COLS + nc]) {
-          const d = Math.hypot(nc * CELL + 4 - x, nr * CELL + 4 - y);
-          if (d < bestD) { bestD = d; best = [nc, nr]; }
-        } else next.push([nc, nr]);
-      }
-    }
-    if (best) return best;
-    ring = next;
-  }
-  return [c0, r0];
-}
-
-/** A* over the walking grid, 8 ways, then the corners smoothed off. Returns points in village pixels ([] if there's no way). */
-export function findPath(grid, from, to) {
-  const COLS = grid.cols; const ROWS = grid.rows;
-  const [sc, sr] = nearestOpen(grid, from.x, from.y);
-  const [gc, gr] = nearestOpen(grid, to.x, to.y);
-  const start = sr * COLS + sc; const goal = gr * COLS + gc;
-  const g = new Float32Array(COLS * ROWS).fill(Infinity);
-  const came = new Int32Array(COLS * ROWS).fill(-1);
-  const open = [start];
-  const inOpen = new Uint8Array(COLS * ROWS);
-  g[start] = 0; inOpen[start] = 1;
-  const h = (i) => { const dc = Math.abs((i % COLS) - gc); const dr = Math.abs(Math.floor(i / COLS) - gr); return Math.max(dc, dr) + 0.414 * Math.min(dc, dr); };
-  const f = (i) => g[i] + h(i);
-  while (open.length) {
-    let bi = 0;
-    for (let i = 1; i < open.length; i += 1) if (f(open[i]) < f(open[bi])) bi = i;
-    const cur = open.splice(bi, 1)[0];
-    inOpen[cur] = 0;
-    if (cur === goal) break;
-    const cc = cur % COLS; const cr = Math.floor(cur / COLS);
-    for (let dr = -1; dr <= 1; dr += 1) {
-      for (let dc = -1; dc <= 1; dc += 1) {
-        if (!dc && !dr) continue;
-        const nc = cc + dc; const nr = cr + dr;
-        if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue;
-        const ni = nr * COLS + nc;
-        if (grid[ni]) continue;
-        if (dc && dr && (grid[cr * COLS + nc] || grid[nr * COLS + cc])) continue; // no cutting corners
-        const ng = g[cur] + (dc && dr ? 1.414 : 1);
-        if (ng < g[ni]) { g[ni] = ng; came[ni] = cur; if (!inOpen[ni]) { open.push(ni); inOpen[ni] = 1; } }
-      }
-    }
-  }
-  if (came[goal] < 0 && goal !== start) return [];
-  const cells = [];
-  for (let i = goal; i >= 0 && i !== start; i = came[i]) cells.push(i);
-  cells.reverse();
-  const pts = cells.map((i) => ({ x: (i % COLS) * CELL + CELL / 2, y: Math.floor(i / COLS) * CELL + CELL / 2 }));
-  // the last step goes to the exact spot when it's open
-  if (pts.length) { const [ec, er] = cellOf(grid, to.x, to.y); if (ec === gc && er === gr) pts[pts.length - 1] = { x: to.x, y: to.y }; }
-  if (!pts.length && start === goal) return [{ x: to.x, y: to.y }];
-  // string pulling: skip points while the straight line stays open
-  const clear = (a, b) => {
-    const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 3);
-    for (let s = 1; s < n; s += 1) { const [c, r] = cellOf(grid, a.x + ((b.x - a.x) * s) / n, a.y + ((b.y - a.y) * s) / n); if (grid[r * COLS + c]) return false; }
-    return true;
-  };
-  const out = [];
-  let a = from;
-  for (let i = 0; i < pts.length; i += 1) {
-    if (i === pts.length - 1 || !clear(a, pts[i + 1])) { out.push(pts[i]); a = pts[i]; }
-  }
-  return out;
 }
 
 /** Where the buddy stands to talk to someone at (x, y): beside them, or just in front. */
@@ -1242,7 +1162,7 @@ function mount(section, handlers) {
   const open = (dialogHtml, kind, happy, vid, text = '', quiet = false) => {
     mem.talk = { box: dialog, args: [dialogHtml, kind, happy, vid, text] };
     dialog.innerHTML = dialogHtml;
-    const src = spriteUrl(kind, happy);
+    const src = kind.getContext ? kind : spriteUrl(kind, happy); // (a sign brings its own picture)
     const pc = dialog.querySelector('.v-portrait canvas');
     pc.width = src.width; pc.height = src.height;
     pc.getContext('2d').drawImage(src, 0, 0);
@@ -1334,7 +1254,7 @@ function mount(section, handlers) {
       const hint = bloomHint(data.bloom?.hint, `${data.bloom?.today}|${p.id}|${hintTaps += 1}`);
       if (hint) text += ` ${hint}`;
       // in the first days of a season (or when a parent is trying one), a villager may say so
-      else if (isNewSeason(se.progress, se.tried)) { const line = seasonLine(se.season, `${data.today}|${p.id}|${hintTaps}`); if (line) text += ` ${line}`; }
+      else if (isNewSeason(se.progress, se.tried) && !alwaysSummer(L.id)) { const line = seasonLine(se.season, `${data.today}|${p.id}|${hintTaps}`); if (line) text += ` ${line}`; }
     }
     // a photo request (photoreq.js): the villager asks too
     if (!coach && data.asks?.[p.kind]) text += ` And one more thing: ${data.asks[p.kind]} 📷`;
@@ -1357,10 +1277,17 @@ function mount(section, handlers) {
     const text = `Ribbit! This is the music house, ${data.name}. It opens when you earn your first piano with ${data.music.need} piano days. They don't have to be in a row!${n ? ` Just ${n} more piano ${n === 1 ? 'day' : 'days'} to go!` : ''} Keep practicing!`;
     open(card(villagerName('frog'), text, '', '<button class="btn" data-v="bye">OK!</button>'), 'frog', false, 'music', text);
   };
+  // a sign to read: { name, pic (a canvas), pages: [text] }, a page at a time
+  const read = (sign, n = 0) => {
+    mem.sign = { sign, n };
+    const more = n < sign.pages.length - 1;
+    open(card(sign.name, sign.pages[n], '', more ? '<button class="btn" data-v="more">Read on</button><button class="btn ghost" data-v="bye">Bye!</button>' : '<button class="btn" data-v="bye">Bye!</button>'), sign.pic, false, 'sign', sign.pages[n]);
+  };
   dialog.addEventListener('click', (e) => {
     const b = e.target.closest('[data-v]');
     if (!b) return;
     e.stopPropagation();
+    if (b.dataset.v === 'more' && mem.sign) { read(mem.sign.sign, mem.sign.n + 1); return; }
     if (b.dataset.v === 'shop') { closeDialog(); handlers.onShop?.(); return; }
     const p = personById(dialog.dataset.vid);
     if (b.dataset.v === 'bye' || !p) { closeDialog(); return; }
@@ -1454,6 +1381,8 @@ function mount(section, handlers) {
   const walkTo = (x, y, goal = null) => {
     closeDialog();
     atLandmark = false;
+    // over the water: the map's boat takes the buddy, and sends it on to its goal from the other side (keyslife.js)
+    if (section.mapLife?.ferry?.({ x, y }, goal)) return;
     me.path = findPath(grid, me, { x, y });
     me.goal = goal;
     if (!me.path.length) { arrive(); return; }
@@ -1796,6 +1725,9 @@ function mount(section, handlers) {
     // the map's moving things can take the buddy along (the Wild West's train ride and its mine)
     act: {
       walk: (x, y, done) => walkTo(x, y, { life: done }),
+      go: (x, y, goal) => { const g = goalNow(goal); if (g || !goal) walkTo(x, y, g); },
+      stop: () => { me.path = []; me.goal = null; targetEl.hidden = true; buddyEl.classList.remove('walking'); },
+      read,
       put: (x, y, face) => { me.path = []; me.goal = null; me.x = x; me.y = y; if (face) me.face = face; buddyEl.classList.remove('walking'); },
       run: (x, y) => {
         me.path = findPath(grid, me, { x, y });

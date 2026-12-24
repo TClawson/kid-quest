@@ -310,6 +310,25 @@ export const MAP_THEMES = {
     sparkle: { colors: ['#ffd43b', '#ff922b', '#ffffff'], every: 220, flowers: true }, // desert marigolds and globemallow
   },
 
+  'bg-keys': {
+    name: 'Florida Keys',
+    life: 'keys',
+    ground: ['#54aa5e', '#3a9058', '#74c268'],
+    walls: [[PALM, PALM_PAL], [BUSH, { G: '#2c7a4a', g: '#6cb658', d: '#1f5c44' }]],
+    scenery: [[PALM, PALM_PAL], [BUSH, { G: '#2c7a4a', g: '#6cb658', d: '#1f5c44' }], [FLOWER, { r: '#ff5a8a', G: '#2c7a4a' }]],
+    rocks: [ROCK, { L: '#ecdcc2', d: '#c2a8a0' }],
+    road: { layers: [[9, '#d8b4a8'], [7, '#faecdc']], walked: '#ffffff', pebble: '#dcc6b0' },
+    river: { bank: '#f6ead2', water: '#30aace', deep: '#1e74b2', shine: '#dcfaea' },
+    pond: 'rocks',
+    bridge: { plank: '#c6c2c4', dark: '#8e8c98', rail: '#f8f6ee' },
+    house: HOUSE,
+    housePals: [{ R: '#7c90a8', r: '#c6d6de' }, { R: '#ff8a7a', r: '#ffc4b4' }, { R: '#3ab0a0', r: '#b4e4dc' }],
+    houseBase: { W: '#fff0b8', B: '#a8dcf4', D: '#2f9e8e' },
+    fence: '#ffffff',
+    goal: (px, cx, cy) => drawFort(px, cx, cy, { stone: '#e8e6de', hi: '#ffffff', lo: '#b2b0b6', flag: '#ff7a6a' }, false),
+    sparkle: { colors: ['#ff5a8a', '#ffc83a', '#ffffff', '#ff8a4a'], every: 180, flowers: true },
+  },
+
   'bg-rainbow': {
     name: 'Rainbow Land',
     life: 'unicorn',

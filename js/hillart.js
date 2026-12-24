@@ -9,7 +9,7 @@
 //
 // The hill itself, what grows on it and who rides it are drawn by the games, on top.
 import { h2, bayer, rng, clamp, rgbHex } from './pixelkit.js';
-import { C, mixc, lit, pal, fade, Pic, art, orb, cloudPic, woodedHills, softHills, stoneAt, crownTree, pineTree, palmTree, bareTree, reeds, saguaro, lollipop, crystal } from './lakekit.js';
+import { C, mixc, lit, pal, fade, Pic, art, orb, cloudPic, woodedHills, softHills, stoneAt, crownTree, pineTree, palmTree, bareTree, steps, dith, reeds, saguaro, lollipop, crystal } from './lakekit.js';
 import { coralAt, tower, GREENS, PALM, SPRUCE, JUNGLE, DISH, SHELL, STARFISH, seedOf } from './lakelooks.js';
 import { FZ, PAR, paintBack, drawSky, easeCam } from './fieldart.js';
 import { loopNoise } from './fieldground.js';
@@ -23,7 +23,7 @@ const SKY_REACH = 320;
 /** The next hill's picture: NP fine pixels wide (then it comes round again), NH tall; its top is never lower than row CREST. */
 const NP = 1536; const NH = 150; const CREST = 66;
 /** Rows of sea (Sunset Dunes) or fjord (Glacier Run) at the foot of the far land, in fine pixels. */
-const WATER = { 'bg-sunset': 26, 'bg-fjord': 26 };
+const WATER = { 'bg-sunset': 26, 'bg-fjord': 26, 'bg-keys': 26 };
 
 const WHITE = [255, 255, 255];
 const BARK = pal('#8a5a34', '#5a3a22');
@@ -193,7 +193,69 @@ const NEAR = {
     const grows = (gap, size, k, seed) => () => along(K, gap, (x, r) => { const n = 1 + Math.floor(r() * 3); for (let i = 0; i < n; i += 1) { const w = 3 + Math.floor(r() * (size * 0.3)); const h = size + Math.floor(r() * size * 1.4); const q = r(); stand(K, crystal(w, h, fade(q < 0.45 ? viol : q < 0.85 ? gold : cyan, K.low, k), (r() - 0.5) * 0.3), x + i * 5, 2); } }, seed);
     return ridges(K, 'soft', pal('#ffd43b', '#8466e0', '#5e40c4', '#3c268a'), { pale: 0.36, scale: 140, on: [grows(140, 8, 0.3, 2), grows(120, 10, 0.12, 3), grows(150, 13, 0, 4)], each: (i) => specks(K, pal('#ffe066', '#fff3bf', '#ffd43b'), 0.02 + i * 0.015, 5 + i, 22) }); // (gold dust)
   },
+  // Sugar Sand Dune: more white dunes, sea oats and palms on them, little conch houses in candy colors
+  'bg-keys'(K) {
+    const grape = pal('#c8e07a', '#7cb850', '#4c9450', '#347048', '#24543e'); const trunk = pal('#c4a07c', '#7c5c4c');
+    const palms = (gap, size, k, seed) => () => { const P = { leaf: fade(KEYPALM, K.low, k), trunk: fade(trunk, K.low, k) }; along(K, gap, (x, r) => { const n = 1 + Math.floor(r() * 2.6); for (let i = 0; i < n; i += 1) { const h = size + Math.floor(r() * size * 0.5); stand(K, palmTree(Math.round(h * 0.95), h, seedOf(r), P, (r() - 0.5) * 0.7), x + i * Math.round(size * 0.42), 2); } }, seed); };
+    const grapes = (gap, size, k, seed) => () => along(K, gap, (x, r) => { const w = size + Math.floor(r() * size * 0.7); stand(K, crownTree(w, Math.round(w * 0.55), seedOf(r), { leaf: fade(grape, K.low, k), trunk: BARK }, { crown: 1, trunk: 0 }), x, 3); }, seed);
+    const oats = (gap, tall, k, seed) => () => { const g = fade(pal('#7ca45c', '#a8c06c', '#f0d088', '#d8a45c'), K.low, k); along(K, gap, (x, r) => { const n = 3 + Math.floor(r() * 4); for (let i = 0; i < n; i += 1) { const h = tall + Math.floor(r() * tall); const y = topOf(K, x + i * 2) + 1; const bend = 0.6 + r() * 1.6; const at = (q) => x + i * 2 + Math.round(bend * (q / h) ** 2 * 3); for (let q = 0; q < h; q += 1) K.p.set(at(q), y - q, q > h - 5 ? g[2 + (q % 2)] : g[q % 3 === 0 ? 1 : 0]); K.p.set(at(h) + 1, y - h + 2, g[2]); } }, seed); };
+    const houses = (gap, k, seed) => () => along(K, gap, (x, r) => { const w = 25 + 4 * Math.floor(r() * 2); stand(K, conchHouse(w, CANDY[Math.floor(r() * CANDY.length)], (c) => mixc(c, K.low, k)), x, 3); }, seed);
+    return ridges(K, 'soft', pal('#fffdf6', '#fff6e8', '#f7e6d2', '#e6cbbc'), { pale: 0.36, on: [
+      () => { grapes(120, 12, 0.32, 12)(); palms(170, 18, 0.32, 2)(); },
+      () => { grapes(150, 15, 0.14, 13)(); palms(210, 25, 0.14, 3)(); houses(230, 0.1, 8)(); oats(60, 5, 0.12, 5)(); },
+      () => { palms(330, 33, 0, 4)(); grapes(210, 20, 0, 14)(); oats(34, 8, 0, 6)(); },
+    ], each: (i) => specks(K, pal('#fffefa', '#f4b8a8', '#e8c4a4'), 0.02 + i * 0.03, 9 + i, 30) }); // (bits of shell)
+  },
+  // Old Seven Mile Bridge: no hill at all but the sea, low green keys in it, and the new bridge running along beside the old one
+  'keys-bridge'(K) {
+    const { p, N } = K; const sea = pal('#a4ece0', '#54d0cc', '#24a8bc', '#147c9c'); const all = steps([sea[0], sea[1], sea[2], sea[3]], 5);
+    const y0 = CREST - 6; // the skyline
+    for (let y = y0; y < NH; y += 1) for (let x = 0; x < NP; x += 1) {
+      const f = (y - y0) / (NH - y0); const shoal = N(x, y * 4, 120, K.seed) - 0.5; // pale water over sand, dark over the grass
+      p.set(x, y, dith(all, clamp((f * 0.85 + 0.12 + shoal * 0.42) * (all.length - 1), 0, all.length - 1), x, y));
+    }
+    for (let y = y0 + 3; y < NH; y += 3) for (let x = 0; x < NP; x += 1) if (N(x, y * 7, 10 + (y - y0) * 0.16, 41) > 0.74) p.set(x, y, mixc(p.get(x, y), WHITE, y < y0 + 30 ? 0.5 : 0.3)); // glints
+    // the keys: mangroves right down to the water, a line of sand, their shade on the sea
+    const key = (cx, w, h, k, foot) => {
+      const g = fade(pal('#b4d868', '#64ac54', '#3a8450', '#24604a'), K.low, k); const sand = mixc(C('#fff4dc'), K.low, k * 0.7);
+      for (let i = -w; i <= w; i += 1) {
+        const x = ((cx + i) % NP + NP) % NP; const e = Math.sqrt(1 - (i / w) ** 2); const t = Math.round(h * e ** 0.8 * (0.62 + 0.5 * N(x, foot, 9, 61)) + 1.5 * Math.abs(Math.sin(i * 0.7)));
+        for (let q = 0; q < t; q += 1) { const n = N(x, q * 2, 5, 62) + (q > t - 3 ? 0.25 : 0) - 0.3 * (1 - q / t); p.set(x, foot - q, q === t - 1 ? g[0] : n > 0.6 ? g[1] : n < 0.32 ? g[3] : g[2]); }
+        if (e > 0.25) p.set(x, foot + 1, sand); if (e > 0.5) for (let q = 2; q < 4; q += 1) if ((x + q) % 3) p.tint(x, foot + q, g[3], 0.35);
+      }
+    };
+    [[90, 74, 7], [350, 40, 5], [610, 96, 8], [860, 34, 5], [1090, 70, 7], [1370, 52, 6]].forEach(([x, w, h]) => key(x, w, h, 0.38, y0 + 1));
+    const T = { leaf: fade(KEYPALM, K.low, 0.14), trunk: fade(pal('#c4a07c', '#7c5c4c'), K.low, 0.14) }; const r = rng(K.seed + 71);
+    [[230, 66], [800, 84], [1290, 58]].forEach(([x, w]) => { for (let i = -2; i <= 2; i += 1) { const h = 20 + Math.floor(r() * 12); const t = palmTree(h, h, seedOf(r), T, (r() - 0.5) * 0.7); p.stamp(t, x + i * w * 0.26 - h / 2 + r() * 8, y0 + 18 - h); } key(x, w, 13, 0.14, y0 + 16); });
+    p.stamp(conchHouse(29, CANDY[0], (c) => mixc(c, K.low, 0.1)), 826, y0 - 4); p.stamp(conchHouse(25, CANDY[2], (c) => mixc(c, K.low, 0.1)), 198, y0 - 3);
+    // the new bridge: one long pale deck on pairs of posts, a truck or a car on it here and there
+    const st = fade(pal('#fffaf0', '#dcd6d4', '#a8a4b8', '#787898'), K.low, 0.1); const dy = y0 + 24;
+    for (let x = 0; x < NP; x += 1) { p.set(x, dy - 2, x % 6 < 4 ? st[1] : st[2]); p.set(x, dy, st[0]); p.set(x, dy + 1, st[1]); p.set(x, dy + 2, st[2]); p.set(x, dy + 3, st[3]); if (x % 3) p.tint(x, dy + 24, sea[3], 0.5); if (x % 4 > 1) p.tint(x, dy + 25, sea[3], 0.4); }
+    for (let x = 16; x < NP; x += 48) {
+      for (let i = -5; i <= 6; i += 1) p.set(x + i, dy + 4, st[2]);
+      for (const at of [-4, 3]) for (let q = 5; q < 20; q += 1) { p.set(x + at, dy + q, st[0]); p.set(x + at + 1, dy + q, st[1]); p.set(x + at + 2, dy + q, st[3]); }
+      for (let i = -6; i <= 7; i += 1) { p.set(x + i, dy + 20, h2(i, x, 5) < 0.6 ? WHITE : sea[0]); if (i % 2) for (let q = 21; q < 28; q += 2) p.tint(x + i + (q % 4 ? 1 : 0), dy + q, st[1], 0.35); }
+    }
+    [[130, '#ff7a6b', 7], [420, '#ffd43b', 12], [700, '#5cc8e8', 7], [1010, '#ffffff', 13], [1240, '#ff9ac0', 7], [1450, '#8cd47c', 8]].forEach(([x, c, w]) => { const a = C(c); for (let i = 0; i < w; i += 1) for (let q = 1; q < 4; q += 1) if (!(q === 3 && (i < 1 || i > w - 2) && w < 10)) p.set(x + i, dy - q, q === 3 ? lit(a, 0.4) : q === 2 && i % 3 === 1 ? C('#3c4a78') : a); p.set(x + 1, dy - 1, C('#2c2850')); p.set(x + w - 2, dy - 1, C('#2c2850')); });
+    // a sailboat or two on the near water
+    [[300, 0], [930, 1], [1400, 2]].forEach(([x, v]) => { const y = dy + 40 + v * 4; const c = C(['#ff8fa3', '#ffd43b', '#7cc8ff'][v]); for (let q = 0; q < 15; q += 1) { for (let i = 1; i <= Math.round((15 - q) * 0.55); i += 1) p.set(x + i, y - 2 - q, i < 3 ? WHITE : q % 5 === 1 ? c : C('#eef0fa')); for (let i = 1; i <= Math.round((13 - q) * 0.32); i += 1) p.set(x - i, y - 2 - q, C('#d4d8ec')); p.set(x, y - 2 - q, C('#8a6a5c')); } for (let i = -6; i <= 9; i += 1) { p.set(x + i, y - 1, C('#fffaf0')); if (i > -6 && i < 8) p.set(x + i, y, c); if (i % 3) p.tint(x + i, y + 2, WHITE, 0.4); } });
+    return sea;
+  },
 };
+const KEYPALM = pal('#d4ec7c', '#7cc456', '#44984e', '#2c6e48', '#1e5444');
+/** The candy colors of the conch houses: [wall, its shade, shutters]. */
+const CANDY = [pal('#ffc4cc', '#e8949c', '#3c9cac'), pal('#fff0a8', '#ecc47c', '#4c8cd0'), pal('#b0ecd8', '#78c4bc', '#f0787c'), pal('#c4dcff', '#94acdc', '#fffaf0')];
+/** A little wooden conch house on posts, with a tin roof and a porch. tone(c): the haze it stands in. */
+function conchHouse(w, [wall, shade, shut], tone) {
+  const p = new Pic(w + 4, 26); const T = (h) => tone(Array.isArray(h) ? h : C(h)); const tin = ['#f4f8ff', '#c8d4e4', '#94a4c0', '#6c7898'].map(T); const m = 2;
+  for (let q = 0; q < 8; q += 1) { const cut = 7 - q; for (let i = cut; i < w + 4 - cut; i += 1) p.set(i, q + 1, q === 7 ? tin[3] : (i - cut) % 4 === 0 ? tin[2] : i < w * 0.55 ? tin[0] : tin[1]); }
+  for (let y = 9; y < 21; y += 1) for (let i = 0; i < w; i += 1) p.set(m + i, y, y === 9 ? T(lit(shade, -0.15)) : i > w * 0.68 ? T(shade) : y % 3 === 0 ? T(mixc(wall, shade, 0.4)) : T(wall));
+  const win = (x) => { p.rect(x, 12, 4, 5, T('#4a6a9c')); p.set(x, 12, T('#c8f0ff')); p.set(x + 1, 13, T('#a0d8f0')); p.rect(x - 2, 12, 2, 5, T(shut)); p.rect(x + 4, 12, 2, 5, T(lit(shut, -0.15))); };
+  win(m + 4); win(m + w - 8); const d = m + Math.round(w / 2) - 2; p.rect(d, 12, 4, 9, T(lit(shut, -0.2))); p.set(d + 3, 16, T('#fff3bf'));
+  for (let i = 0; i < w + 2; i += 1) { p.set(1 + i, 21, T('#fffaf0')); p.set(1 + i, 22, T('#c4b4b4')); if (i % 3 === 0 && (i < w / 2 - 3 || i > w / 2 + 3)) { p.set(1 + i, 19, T('#fffaf0')); p.set(1 + i, 20, T('#fffaf0')); } }
+  for (const x of [2, Math.round(w / 2), w]) p.rect(x, 23, 2, 3, T('#a48c84'));
+  return p;
+}
 const JUNGLE4 = pal('#86d060', '#46a84e', '#2e8842', '#1f6a38');
 
 /** The next hill over, as { pic, foot, tint }: foot is the haze its lower slopes are lost in. */
@@ -213,6 +275,13 @@ function paintNear(id, o) {
   return { pic: p.canvas(), foot: rgbHex(...foot), tint: rgbHex(...mixc(cols[2], foot, 0.45)) };
 }
 
+/** The sea close by, under the old bridge's arches: glints on it, dark patches of sea grass in it. It goes on for as deep as the view does. */
+function seaUnder(foot) {
+  const H = 120; const p = new Pic(NP, H); const N = loopNoise(NP); const base = C(foot); const deep = mixc(base, C('#0c5c84'), 0.5); const glint = mixc(base, WHITE, 0.4);
+  for (let y = 0; y < H; y += 1) { const mid = Math.min(1, Math.min(y, H - 1 - y) / 24); for (let x = 0; x < NP; x += 1) { const n = N(x, y * 3.4, 90, 77); if (n * mid > 0.5 + bayer(x, y) * 0.12) p.set(x, y, mixc(base, deep, 0.55)); if (y % 7 === 3 && N(x, y * 9, 17, 78) > 0.76) p.set(x, y, glint); } }
+  return p.canvas();
+}
+
 /**
  * Paints what is behind a hill. hill: from hillFor (js/slopes.js); o: { W, H: the view in game
  * pixels, season }. Returns what drawHill draws, and `tint`: a color for things that stand on
@@ -222,8 +291,9 @@ export function paintHill(hill, o) {
   const { W, H } = o; const winter = o.season === 'winter' && Boolean(hill.snowy);
   const hz = Math.round(H * HORIZON);
   const back = paintBack(hill.id, { W, wide: W + Math.round(SKY_REACH / PAR), h: hz, snowy: winter, autumn: o.season === 'autumn', water: WATER[hill.id], front: false, tall: true });
-  const near = paintNear(hill.id, { season: o.season, winter, low: C(back.low) });
+  const near = paintNear(hill.look || hill.id, { season: o.season, winter, low: C(back.low), ...(hill.look === 'keys-bridge' ? { mist: 0.12 } : {}) });
   const B = { back, near: near.pic, foot: near.foot, tint: near.tint, hz, VW: W * FZ, VH: H * FZ, id: hill.id, season: o.season, winter, snowy: Boolean(hill.snowy), props: new Map() };
+  if (hill.look === 'keys-bridge') B.under = seaUnder(near.foot);
   // (all of the hill's scenery is painted now, so no frame of the run has to wait for a tree)
   for (const kind of hill.props || []) for (let v = 0; v < 3; v += 1) B.props.set(`${kind}:${v}`, paintProp(B, kind, v));
   return B;
@@ -239,6 +309,7 @@ export function drawHill(ctx, b, t, camX, camY = 0) {
   const off = ((Math.round(camX * NEAR_PAR * FZ) % NP) + NP) % NP;
   for (let x = -off; x < b.VW; x += NP) ctx.drawImage(b.near, x, y);
   ctx.fillStyle = b.foot; ctx.fillRect(0, y + NH, b.VW, b.VH - y - NH);
+  if (b.under) for (let v = y + NH; v < b.VH; v += b.under.height) for (let x = -off; x < b.VW; x += NP) ctx.drawImage(b.under, x, v);
 }
 
 // ---------- what grows along the hill ----------
@@ -398,6 +469,79 @@ const PROPS = {
   comet(K, v) { const p = new Pic(22, 13); for (let i = 1; i < 18; i += 1) { const y = 2 + Math.round(i * 0.55); if (bayer(i, y) < 1.15 - i / 17) { p.set(20 - i, y, C(i < 6 ? '#fff3bf' : i < 12 ? '#d0bfff' : '#9775fa')); if (i < 12) p.set(20 - i, y + 1, C(i < 5 ? '#ffe066' : '#b197fc')); } } p.rect(19, 1, 3, 3, [255, 255, 255]); p.set(20, 0, C('#fff3bf')); p.set(20, 4, C('#fff3bf')); return { pics: [p], lift: 54 + v * 8, haze: 0 }; },
 };
 
+// the Florida Keys' own scenery
+const PELICAN = [art([
+  '......www.........',
+  '.....wwyww........',
+  '.....wkyww........',
+  '.....ooowwn.......',
+  '....ooooewn.......',
+  '...oooo.wwn.......',
+  '..ooooo.enn.......',
+  '..oooo..ewnnbbb...',
+  '...oo...enbbbbbbb.',
+  '........nbblbbllbb',
+  '........nbbblbblbb',
+  '........nnbbblbbd.',
+  '.........nnbbbddd.',
+  '..........nnddd...',
+  '...........f.f....',
+], { w: '#fffaf0', W: '#e8dcd4', y: '#ffe08a', k: '#2c2140', o: '#f0b06c', e: '#e4d8d0', n: '#6c4a48', b: '#a48478', l: '#cdb0a0', d: '#6a5464', f: '#4a4058' }), art([
+  '......www.........',
+  '.....wwyww........',
+  '.....wkyww........',
+  '.oooooowwwn.......',
+  'oooooooewwn.......',
+  '........wwn.......',
+  '.......enn........',
+  '........ewnnbbb...',
+  '........enbbbbbbb.',
+  '........nbblbbllbb',
+  '........nbbblbblbb',
+  '........nnbbblbbd.',
+  '.........nnbbbddd.',
+  '..........nnddd...',
+  '...........f.f....',
+], { w: '#fffaf0', W: '#e8dcd4', y: '#ffe08a', k: '#2c2140', o: '#f0b06c', e: '#e4d8d0', n: '#6c4a48', b: '#a48478', l: '#cdb0a0', d: '#6a5464', f: '#4a4058' })];
+const DIGIT = { 4: ['1.1', '1.1', '111', '..1', '..1'], 5: ['111', '1..', '111', '..1', '111'], 3: ['111', '..1', '111', '..1', '111'], 1: ['.1.', '11.', '.1.', '.1.', '111'] };
+/** A flamingo standing on one leg, or bending to look for shrimps. f: where it is in its round. */
+function flamingo(v, f) {
+  const p = new Pic(30, 42); const P = pal('#ffe0e4', '#ff9cac', '#f4708c', '#c84a78'); const down = f > 0.55; const foot = 41;
+  const leg = (x, kink) => { for (let y = 26; y <= foot; y += 1) p.set(x + (kink && y > 32 ? Math.min(3, y - 32) : 0), y > 35 && kink ? 35 : y, y % 6 === 2 ? P[3] : C('#f08ca0')); };
+  leg(17, false); leg(20, v !== 1); p.set(16, foot, P[3]); p.set(15, foot, P[3]);
+  for (let y = 15; y <= 27; y += 1) for (let x = 11; x <= 28; x += 1) { const e = ((x - 18.5) / 8.6) ** 2 + ((y - 21) / 5.4) ** 2; if (e > 1) continue; const l = (x - 18.5) * 0.05 + (y - 21) * 0.17; p.set(x, y, l < -0.45 ? P[0] : l < 0.15 ? P[1] : l < 0.7 ? P[2] : P[3]); }
+  for (let k = 0; k < 4; k += 1) { p.set(24 + k, 19 + k, P[2]); p.set(24 + k, 20 + k, P[3]); p.set(16 + k * 2, 21 + (k >> 1), P[2]); p.set(17 + k * 2, 22 + (k >> 1), P[3]); } p.set(27, 24, C('#3c3050')); p.set(26, 24, C('#3c3050'));
+  const pts = down ? [[12, 20], [8, 18], [5, 21], [5, 27], [6, 33]] : [[12, 20], [9, 17], [11, 12], [12, 7], [9, 4]];
+  for (let i = 0; i < pts.length - 1; i += 1) { p.line(...pts[i], ...pts[i + 1], P[1], 3); } for (let i = 0; i < pts.length - 1; i += 1) p.line(...pts[i], ...pts[i + 1], P[0]);
+  const [hx, hy] = pts[4]; if (down) { p.rect(hx - 1, hy - 1, 4, 4, P[1]); p.set(hx, hy, C('#2c2140')); p.rect(hx - 1, hy + 3, 3, 2, C('#fff0e0')); p.rect(hx - 2, hy + 5, 3, 2, C('#2c2140')); } else { p.rect(hx - 1, hy - 1, 5, 4, P[1]); p.set(hx, hy - 1, P[0]); p.set(hx + 1, hy, C('#2c2140')); p.rect(hx - 4, hy + 1, 3, 2, C('#fff0e0')); p.rect(hx - 5, hy + 2, 2, 3, C('#2c2140')); }
+  return p;
+}
+Object.assign(PROPS, {
+  coconut(K, v, s) { // a coconut palm heavy with nuts
+    const p = palmTree(48, 62 + v * 9, s, { leaf: KEYPALM, trunk: pal('#d4b090', '#8c6a58') }, v === 1 ? -0.3 : 0.26, 3);
+    let tx = 24; for (let x = 0, best = 0; x < p.w; x += 1) { let n = 0; for (let y = 0; y < 26; y += 1) if (p.on(x, y)) n += 1; if (n > best) { best = n; tx = x; } } const ty = Math.round(Math.min(48 * 0.48, p.h * 0.42) * 0.75) + 2;
+    [[-3, 0], [2, 1], [-1, 3]].forEach(([dx, dy]) => orb(p, tx + dx, ty + dy, 2.4, pal('#d8c070', '#a87c48', '#6c4a3c'))); return p;
+  },
+  seagrape(K, v, s) { // round leaves with red veins, grapes hanging under them
+    const w = 30 + v * 5; const h = 19 + v * 2; const p = new Pic(w, h + 2); const r = rng(s); const g = pal('#d8ec8c', '#98cc5c', '#58a450', '#387c4c', '#285c44');
+    p.stamp(crownTree(w - 4, h - 3, s, { leaf: g, trunk: BARK }, { crown: 1, trunk: 0 }), 2, 5);
+    for (let i = 0; i < 24; i += 1) { const a = r() * Math.PI; const q = Math.sqrt(r()); const x = w / 2 + Math.cos(a) * q * (w / 2 - 4); const y = h - 1 - Math.sin(a) * q * (h - 6); const L = clamp((x / w) * 0.6 + (y / h) * 0.8, 0, 1); const c = g[clamp(Math.floor(L * 3.2), 0, 3)]; const rd = 2.4; for (let dy = -3; dy <= 3; dy += 1) for (let dx = -3; dx <= 3; dx += 1) { const e = dx * dx + dy * dy; if (e <= rd * rd) p.set(x + dx, y + dy, dx + dy < -2 ? lit(c, 0.3) : e > 4 && dx + dy > 1 ? g[4] : c); } p.set(x, y, C('#e87c6c')); p.set(x + 1, y + 1, C('#e87c6c')); }
+    for (let i = 0; i < 3 + v; i += 1) { const x = 6 + Math.floor(r() * (w - 12)); const y = h - 7 + Math.floor(r() * 2); for (let q = 0; q < 6; q += 1) { p.set(x + (q % 2), y + q, q % 2 ? C('#8c4a9c') : C('#c484cc')); p.set(x + 1 - (q % 2) * 2, y + q, C('#6a3a80')); } }
+    return p;
+  },
+  flamingo: (K, v) => ({ pics: frames(8, (f) => flamingo(v, (f + v * 0.3) % 1)), fps: 1.6, sink: 2, haze: 0.08 }),
+  pelicanpost(K, v) { // a brown pelican on an old post, tucking its beak in and looking out again
+    const h = 24 + v * 5; return { pics: frames(6, (f) => { const p = new Pic(20, h + 15); const wd = pal('#d8c0a8', '#a48878', '#6c5864'); for (let y = 14; y < h + 15; y += 1) for (let x = 9; x < 16; x += 1) p.set(x, y, y === 14 ? wd[0] : x < 11 ? wd[0] : x > 13 ? wd[2] : (x + (y >> 3)) % 3 && h2(x, y >> 2, 7) > 0.2 ? wd[1] : wd[2]); for (const y of [20, 21, h + 5]) p.rect(9, y, 7, 1, C(y === 21 ? '#c49a5c' : '#f4dca0')); p.stamp(PELICAN[f > 0.6 ? 1 : 0], 0, 0); return p; }), fps: 1, haze: 0.1 };
+  },
+  bridgelamp(K, v) { // an old iron lamp, its arm out over the road
+    const h = 58 + v * 4; const p = new Pic(24, h); const m = pal('#a8c4c0', '#5c8490', '#34546c'); for (let y = 6; y < h; y += 1) { p.set(4, y, m[0]); p.set(5, y, m[1]); p.set(6, y, m[2]); } for (let i = 0; i < 14; i += 1) { const y = 2 + Math.round((1 - Math.sin(Math.min(1, i / 9) * 1.57)) * 5); p.set(5 + i, y, m[0]); p.set(5 + i, y + 1, m[2]); } p.rect(3, h - 7, 5, 7, m[1]); p.rect(3, h - 7, 1, 7, m[0]); p.rect(7, h - 7, 1, 7, m[2]);
+    p.rect(15, 3, 7, 2, m[1]); p.rect(14, 5, 9, 1, m[2]); p.rect(16, 6, 5, 2, C('#fff3bf')); p.rect(17, 8, 3, 1, C('#ffe08a')); return { pics: [p], haze: 0.1 };
+  },
+  seamark(K, v) { // a green mile sign: the Seven Mile Bridge runs from about mile 47 to mile 40
+    const p = new Pic(15, 34); const n = ['45', '43', '41'][v]; const a = C('#fffaf0'); p.rect(6, 14, 1, 20, C('#e4e4f0')); p.rect(7, 14, 2, 20, C('#8c8ca8')); p.rect(0, 0, 15, 15, a); p.rect(1, 1, 13, 13, C('#2c9468')); p.rect(1, 1, 13, 1, C('#58bc88')); p.rect(1, 13, 13, 1, C('#1c6c54'));
+    [...n].forEach((d, i) => DIGIT[d].forEach((row, y) => [...row].forEach((q, x) => { if (q === '1') p.set(4 + i * 4 + x, 5 + y, a); }))); return { pics: [p], haze: 0.06 };
+  },
+});
 /** How much of the next hill's haze the scenery takes. */
 const HAZE = 0.2;
 
@@ -510,6 +654,36 @@ const SLOPES = {
   },
 };
 
+// the old bridge: a worn road, a rail of old train track along it, and arches with the sea behind them (they are cut right out)
+SLOPES.bridge = (S) => {
+  const { p, N } = S; const st = pal('#fff6e4', '#e8d8c8', '#c8b4b0', '#9c8c9c', '#6c6484', '#48446c'); const road = pal('#b8b0b8', '#8c849c'); const rust = pal('#f0a878', '#c06c54', '#843f50'); const SPAN = SP / 8;
+  const cut = (x, y) => { const o = (y * SP + x) * 4; p.d[o] = 0; p.d[o + 1] = 0; p.d[o + 2] = 0; p.d[o + 3] = 0; };
+  for (let x = 0; x < SP; x += 1) {
+    const u = (x % SPAN) - SPAN / 2 + 0.5; const R = 47; // from the middle of the arch
+    for (let y = SUP; y < SH; y += 1) {
+      const d = y - SUP; let c;
+      if (d < 5) c = d === 0 ? lit(road[0], 0.35) : d < 3 ? (N(x, d, 9, 3) > 0.7 ? lit(road[0], 0.2) : road[0]) : road[1]; // the road
+      else if (d < 11) c = d === 5 ? st[0] : d === 10 ? st[4] : x % 32 < 1 ? st[3] : st[1]; // the ledge
+      else if (d < 13) c = st[4];
+      else {
+        const top = 24 + R; const e = d < top ? Math.hypot(u, d - top) : Math.abs(u);
+        if (e < R) { const inner = d < top ? Math.hypot(u - 7, d - top + 3) : Math.abs(u - 7); if (inner < R || u > 0) { cut(x, y); continue; } c = inner < R + 3 ? st[4] : st[5]; } // (the inside of the arch, seen a little from the right)
+        else if (e < R + 6) { const k = d < top ? Math.floor((Math.atan2(top - d, u) / Math.PI) * 17) : Math.floor(d / 8); c = e > R + 5 ? st[3] : e < R + 1 ? st[0] : k % 2 ? st[1] : mixc(st[1], st[2], 0.6); } // the ring of stones
+        else { const n = N(x, d * 1.6, 26, 5); c = n > 0.66 ? st[1] : n < 0.3 ? st[3] : st[2]; if ((d - 13) % 22 === 0) c = st[3]; if (d < 17) c = mixc(c, st[4], 0.5); }
+        if (e >= R + 6 && h2(x, 3, 17) < 0.16 && d < 24 + h2(x, 4, 17) * 60) c = mixc(c, rust[1], 0.28); // rust runs down
+        if (d > 146) { const w = (d - 146) / 10; c = bayer(x, y) < w ? mixc(C('#3c7c6c'), st[4], 0.4) : c; } // weed where the tide comes
+      }
+      p.set(x, y, c);
+    }
+    // the sea at the feet of the arches
+    const wl = SH - SUP - 26 + Math.round(2 * (N(x, 0, 14, 8) - 0.5)); for (let d = wl; d < SH - SUP; d += 1) S.set(x, d, d === wl ? C('#f0fffa') : d < wl + 3 ? C('#a4ece0') : bayer(x, d) < (d - wl) / 26 ? C('#147c9c') : C('#24a8bc'));
+    // the rail
+    if (x % 32 < 2) for (let d = -7; d < 0; d += 1) S.set(x, d, x % 32 ? st[4] : st[1]);
+    S.set(x, -8, rust[0]); S.set(x, -7, N(x, 1, 8, 9) > 0.6 ? rust[2] : rust[1]);
+    if (h2(x, 1, 19) < 0.03) { S.set(x, 1, road[1]); S.set(x + 1, 2, road[1]); S.set(x + 2, 1, road[1]); } // cracks
+  }
+};
+
 /**
  * Paints a hill's own ground. hill: from hillFor; o.cols: [top edge, fill, deep] in place of the
  * hill's. Returns { pic, P, H, up, deep }: draw column x of the hill from pic's column
@@ -520,7 +694,7 @@ export function paintSlope(hill, o = {}) {
   const [edge, fill, deep] = (o.cols || hill.pal.ground).map(C);
   const p = new Pic(SP, SH); const N = loopNoise(SP); const r = rng(53);
   const low = lit(deep, -0.14); const lower = lit(deep, -0.26); const hi = lit(edge, 0.3);
-  const snowy = Boolean(hill.snowy); const soft = snowy || hill.surface === 'rainbow';
+  const snowy = Boolean(hill.snowy); const soft = snowy || hill.surface === 'rainbow' || hill.surface === 'bridge';
   for (let x = 0; x < SP; x += 1) {
     // where the turf gives way to the earth, and the earth's layers
     const w1 = 30 + 12 * (N(x, 0, 70, 1) - 0.5) + 4 * (N(x, 0, 14, 2) - 0.5);
@@ -544,5 +718,5 @@ export function paintSlope(hill, o = {}) {
   if (!soft) for (let i = 0; i < 26; i += 1) { const x = 12 + Math.floor(r() * (SP - 24)); const d = 52 + Math.floor(r() * 100); const rx = 2 + r() * 3.4; stoneAt(p, x, SUP + d, rx, rx * (0.55 + r() * 0.3), [lit(deep, 0.34), lit(deep, 0.12), lower], i); }
   const S = { p, N, r, edge, fill, deep, snowy, kind: hill.surface, set: (x, d, c) => p.set(x, SUP + d, c) };
   (SLOPES[hill.surface] || SLOPES.grass)(S);
-  return { pic: p.canvas(), P: SP / FZ, H: SH / FZ, up: SUP / FZ, deep: rgbHex(...lower) };
+  return { pic: p.canvas(), P: SP / FZ, H: SH / FZ, up: SUP / FZ, deep: hill.surface === 'bridge' ? '#147c9c' : rgbHex(...lower) };
 }

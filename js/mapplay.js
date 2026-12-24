@@ -3,7 +3,8 @@
 // at most), and the start screen says it in one short line. The same map feels the same in every
 // game: the fjord is slippery, the moon is floaty, Rainbow Land bounces, the galaxy has its
 // gravity well, Under the Sea floats, Volcano Island puffs steam, the Wild West blows things
-// about (dust devils, tumbleweeds, a geyser) and its prairie dogs pop up. The numbers here are read by
+// about (dust devils, tumbleweeds, a geyser) and its prairie dogs pop up, and in the Florida Keys
+// the animals join in (a pelican, iguanas, roosters). The numbers here are read by
 // play.js (keepy-uppy), hockey.js, football.js and fishing.js.
 
 /**
@@ -11,6 +12,9 @@
  * step: pass calls build this much faster; plus one special rule (the key the game looks for).
  * devil: every so many kicks a dust devil carries the ball `push` px sideways, its air time
  * times `beat` (so the buddy can run under it), and a Perfect on that ball is +1.
+ * gulp: every so many kicks a pelican swoops in, carries the ball in its beak and spits it out
+ * up to `toss` px to one side (the ring moves when it spits), its air time times `beat`; a
+ * Perfect on that ball is +1.
  */
 export const SOCCER_TWISTS = {
   'bg-meadow': { name: 'Acorn drop', tip: 'Acorns fall from the oaks. Tap one as it lands: +2!', acorn: true },
@@ -22,6 +26,7 @@ export const SOCCER_TWISTS = {
   'bg-rainforest': { name: 'Rain showers', tip: 'In the rain it goes quicker, but Perfects count double!', rain: { every: 22, last: 9, beat: 0.9 } },
   'bg-fjord': { name: 'Slippery ice', tip: 'Ice wobbles fast. One Perfect steadies it all!', wob: 1.4, clear: true },
   'bg-west': { name: 'Dust devils', tip: 'A dust devil blows the ball sideways. Perfect on it: +1!', devil: { every: 7, push: 22, beat: 1.12 } },
+  'bg-keys': { name: 'Hungry pelican', tip: 'A pelican gulps the ball and spits it out! Perfect on it: +1!', gulp: { every: 6, toss: 16, beat: 1.25 } },
   'bg-rainbow': { name: 'Bouncy candy', tip: 'Drop it? The candy grass bounces it back, once every 10 kicks!', bounce: 10 },
   'bg-galaxy': { name: 'Gravity waves', tip: 'Gravity changes every 10 kicks. Watch the stars!', waves: 10 },
 };
@@ -31,6 +36,8 @@ export const SOCCER_TWISTS = {
  * glide: how fast skating follows where you steer (lower = slidier); plus one special thing.
  * tumble: a tumbleweed rolls across the rink about every `every` s at `speed` px/s and knocks
  * the puck (loose or on a stick) along at up to `push` px/s.
+ * iguana: about every `every` s an iguana drops out of a palm (its shadow shows `warn` s ahead)
+ * and lies on the dock for `nap` s. A puck that touches it gets a whack from its tail, `whack` px/s.
  */
 export const HOCKEY_TWISTS = {
   'bg-meadow': { name: 'Big pond goals', tip: 'Pond hockey: the goals are extra wide!', mouth: 12 },
@@ -42,6 +49,7 @@ export const HOCKEY_TWISTS = {
   'bg-rainforest': { name: 'Mud puddles', tip: 'Mud puddles slow skaters down!', mud: 3 },
   'bg-fjord': { name: 'Glacier ice', tip: 'Super slick ice! And watch out for the seal.', keep: 0.75, glide: 2.4, seal: { every: 11, warn: 1, up: 2 } },
   'bg-west': { name: 'Tumbleweeds', tip: 'Tumbleweeds roll over the salt flat and bump the puck!', tumble: { every: 5, speed: 34, push: 95 } },
+  'bg-keys': { name: 'Falling iguanas', tip: 'Iguanas drop on the dock. Watch the shadow! Their tails whack the puck!', iguana: { every: 6, warn: 1.3, nap: 2.6, whack: 130 } },
   'bg-rainbow': { name: 'Candy bumpers', tip: 'Candy bumpers boing the puck away fast!', bumpers: 2 },
   'bg-galaxy': { name: 'Gravity well', tip: 'The gravity well bends the puck around it!', well: 5200 },
 };
@@ -51,6 +59,8 @@ export const HOCKEY_TWISTS = {
  * thing. slow: the most a twist slows the catcher (so the thrower waits long enough).
  * dogs: prairie dog holes on the field; a dog pops up to look when the ball comes down near
  * its hole, and a dropped ball that hits it bounces up once more, a little toward the catcher.
+ * roosters: this many strut up and down the field; a runner who bumps one is chased by it for a
+ * moment and runs `boost` times as fast.
  */
 export const FOOTBALL_TWISTS = {
   'bg-meadow': { name: 'Fetch!', tip: 'Drop it and the village dog fetches it: +2!', dog: 2 },
@@ -62,6 +72,7 @@ export const FOOTBALL_TWISTS = {
   'bg-rainforest': { name: 'Mud puddles', tip: 'Mud puddles slow you down. Run around them!', mud: 3, mudSlow: 0.6, slow: 0.82 },
   'bg-fjord': { name: 'Ice patches', tip: 'Ice patches are slippery: you slide!', ice: 3, slow: 0.85 },
   'bg-west': { name: 'Prairie dogs', tip: 'Prairie dogs pop up! A drop that hits one bounces: catch it!', dogs: 3 },
+  'bg-keys': { name: 'Bossy roosters', tip: 'Bump a rooster and it chases you: you run faster!', roosters: 2, boost: 1.4 },
   'bg-rainbow': { name: 'Bouncy catch', tip: 'Fumble it? It bounces up. Tap CATCH again!', bouncy: true },
   'bg-galaxy': { name: 'Gravity well', tip: 'The gravity well pulls the ball toward it!', well: 14 },
 };
@@ -71,7 +82,8 @@ export const FOOTBALL_TWISTS = {
  * seconds, and doubles the odds of the map's own rare fish while it lasts. kind:
  *   spot: a hot spot (fish swim to it and bite more), drift: px/s it moves along;
  *   rise: fish swim up toward the surface; burst: a school swims in; special: the map's rare fish comes.
- * look: what the lake shows (a burst with look 'geyser': the river's geyser spouts as the fish come).
+ * look: what the lake shows (a burst with look 'geyser': the river's geyser spouts as the fish come;
+ * 'pies': key lime pies tumble off the old bridge and bob on the water).
  */
 export const FISHING_EVENTS = {
   'bg-meadow': { name: 'Mayfly hatch', warn: 'Mayflies are hatching!', tip: 'Cast into the rings!', kind: 'spot', look: 'rings' },
@@ -83,6 +95,7 @@ export const FISHING_EVENTS = {
   'bg-rainforest': { name: 'Fruit raft', warn: 'Fruit is floating down the river!', tip: 'Fish follow the fruit!', kind: 'spot', look: 'fruit', drift: 7 },
   'bg-fjord': { name: 'Salmon run', warn: 'Salmon are coming in!', tip: 'A school swims through the harbor!', kind: 'burst' },
   'bg-west': { name: 'Geyser burst', warn: 'The river is bubbling...', tip: 'Whoosh! The geyser sends fish your way!', kind: 'burst', look: 'geyser' },
+  'bg-keys': { name: 'Pie truck', warn: 'The pie truck is on the bridge...', tip: 'Splat! Fish love key lime pie!', kind: 'spot', look: 'pies' },
   'bg-rainbow': { name: 'Sprinkle shower', warn: 'Sprinkles are falling!', tip: 'Fish love sprinkles: they bite more!', kind: 'spot', look: 'sprinkles', wide: true },
   'bg-galaxy': { name: 'Shooting star', warn: 'A shooting star!', tip: 'The comet fish swims to the splash!', kind: 'special', look: 'star', spot: true },
 };

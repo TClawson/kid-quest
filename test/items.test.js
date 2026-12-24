@@ -301,7 +301,7 @@ test('the arctic fox is a buddy bought once for 300 coins', async () => {
 
 test('maps past a two-week streak are bought with coins, except Golden galaxy at six weeks', async () => {
   const { LEGACY_LEVEL, keepStreakMaps } = await import('../js/items.js');
-  for (const map of ITEMS.filter((i) => i.slot === 'background' && i.id !== 'bg-galaxy')) {
+  for (const map of ITEMS.filter((i) => i.slot === 'background' && !['bg-galaxy', 'bg-keys'].includes(i.id))) { // (the Keys are the 100 days Taylor asked for)
     assert.ok(!(map.need?.streak > 14), `${map.name} needs no streak over two weeks`);
   }
   for (const id of ['bg-castle', 'bg-rainbow']) {

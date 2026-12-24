@@ -13,7 +13,7 @@
 //
 // Map tricks (the kid's map, the Places background): mud in the Forest Village,
 // waves at Sunset Beach, sea currents under the sea, low gravity on the moon, magic
-// doors in the castle, lava vents on Volcano Island, ponds with springy lily pads in
+// doors in the castle, hammocks in the Florida Keys, lava vents on Volcano Island, ponds with springy lily pads in
 // the rainforest, slippery ice in the fjord, rainbow speed strips in Rainbow Land, a
 // gravity well in the Golden Galaxy. Each level that scrolls in brings new ones.
 //
@@ -23,6 +23,7 @@
 //   dodger (cat, turtle, arctic fox): side-steps at the last moment, then needs 3 seconds before the next one
 import { clamp, lostCanvas } from './pixelkit.js';
 import { drawPool, powerCells } from './propart.js';
+import { drawHammock, HAMMOCK } from './fieldlooks.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -65,6 +66,7 @@ export const MAP_TRICKS = {
   'bg-rainforest': { name: 'Lily pads', tip: 'Ponds are slow, but lily pads bounce you across!' },
   'bg-fjord': { name: 'Slippery ice', tip: 'Ice is slippery: you slide!', line: '#9fb8cc' },
   'bg-west': { name: 'Cactus patches', tip: 'Prickly cactus patches slow you down. Ouch!', line: '#b8643a' },
+  'bg-keys': { name: 'Hammocks', tip: 'A hammock swings you back, then flings you across!' },
   'bg-rainbow': { name: 'Rainbow strips', tip: 'Rainbow strips make you zoom!' },
   'bg-galaxy': { name: 'Gravity well', tip: 'The gravity well pulls you in and flings you out!', line: '#9775fa' },
 };
@@ -103,6 +105,7 @@ export function levelTricks(map, level, x0, W, y0, y1, r, avoid = []) {
   if (id === 'bg-meadow') for (let i = 0; i < n; i += 1) add({ kind: 'mud' }, 13 + Math.floor(r() * 5), 6 + Math.floor(r() * 2));
   else if (id === 'bg-fjord') for (let i = 0; i < n; i += 1) add({ kind: 'ice' }, 20 + Math.floor(r() * 8), 9 + Math.floor(r() * 3));
   else if (id === 'bg-west') for (let i = 0; i < n; i += 1) add({ kind: 'cactus', seed: Math.floor(r() * 1e6) }, 15 + Math.floor(r() * 5), 7 + Math.floor(r() * 2));
+  else if (id === 'bg-keys') for (let i = 0; i < 2; i += 1) add({ kind: 'hammock', pull: 0, busy: null, wait: 0 }, 15, 6, 8);
   else if (id === 'bg-rainbow') for (let i = 0; i < n; i += 1) add({ kind: 'rainbow' }, 22 + Math.floor(r() * 6), 4);
   else if (id === 'bg-space') for (let i = 0; i < 4; i += 1) add({ kind: 'crater' }, 5 + Math.floor(r() * 4), 3, 2);
   else if (id === 'bg-rainforest') {
@@ -196,7 +199,7 @@ export class TagFun {
     this.feats = levelTricks(this.map, 1, 0, g.W, b.y0, b.y1, g.r, [...(g.obstacles || []), ...start]);
     this.power = null; this.nextPower = null; this.lastKind = null;
     this.dodgeAt = 0; this.pounce = 0; this.pounceAt = 0; this.seen = null; this.puff = false;
-    for (const p of [g.kid, g.vis]) Object.assign(p, { iced: 0, zoom: 0, hidden: 0, launch: null, lift: 0, grip: 0, port: 0, pad: 0, stamina: 1, tired: 0 });
+    for (const p of [g.kid, g.vis]) Object.assign(p, { iced: 0, zoom: 0, hidden: 0, launch: null, swing: null, lift: 0, grip: 0, port: 0, pad: 0, stamina: 1, tired: 0 });
   }
 
   /** A new level is scrolling in from the right: its own tricks come with it. */
@@ -274,7 +277,7 @@ export class TagFun {
   /** Dodger: a quick side-step when the kid's buddy gets close, then a rest before the next. */
   dodge() {
     const g = this.g; const k = g.kid; const v = g.vis; const t = g.t;
-    if (t < this.dodgeAt || v.launch || t < v.iced || dist(k, v) > DODGER.near) return;
+    if (t < this.dodgeAt || v.launch || v.swing || t < v.iced || dist(k, v) > DODGER.near) return;
     if (g.r() > DODGER.odds) { this.dodgeAt = t + DODGER.miss; return; }
     this.dodgeAt = t + DODGER.wait;
     const b = g.bounds;
@@ -341,7 +344,7 @@ export class TagFun {
       if (this.map === 'bg-space') { mul *= GROUND.space; grip = GRIP.space; }
       p.speed *= mul;
       p.grip = grip;
-      if (t < p.iced || p.launch) { p.goTo(p.x, p.y); p.grip = 0; }
+      if (t < p.iced || p.launch || p.swing) { p.goTo(p.x, p.y); p.grip = 0; }
     }
   }
 
@@ -382,6 +385,21 @@ export class TagFun {
         if (s >= 1) { p.launch = null; p.lift = 0; p.goTo(p.x, p.y); }
         continue;
       }
+      if (p.swing) {
+        // held in the hammock while it swings back, then flung
+        const w = p.swing; const f = w.f; const s = (t - w.t0) / HAMMOCK.hold;
+        if (s < 1 && playing) {
+          f.pull = -(Math.sign(w.dx) || 1) * HAMMOCK.back * Math.sin((Math.PI / 2) * s);
+          p.x = f.x + f.pull; p.y = f.y + 0.5; p.lift = 4; p.goTo(p.x, p.y); p.run = 0;
+          continue;
+        }
+        p.swing = null; f.busy = null; f.flung = t; f.from = f.pull; f.wait = t + HAMMOCK.wait; p.pad = t + 1; p.lift = 0;
+        if (playing) {
+          this.jump(p, clamp(f.x + w.dx * HAMMOCK.fling, b.x0, b.x1), clamp(f.y + w.dy * HAMMOCK.fling * 0.7, b.y0, b.y1), HAMMOCK.air, 14);
+          g.pop('Wheee!', p.x, p.y - 26, '#ffd43b'); g.sound = 'spout';
+        }
+        continue;
+      }
       p.lift = this.map === 'bg-space' && p.run > 0.05 ? Math.round(Math.abs(Math.sin(p.stride * 0.5)) * 4) : 0;
       if (this.map === 'bg-sunset' && this.wet(p)) { p.y -= 10 * dt; }
       for (const f of this.feats) {
@@ -399,6 +417,15 @@ export class TagFun {
           p.pad = t + 0.8;
           g.pop('Boing!', p.x, p.y - 26, '#b2f2bb');
           g.sound = 'plop';
+        } else if (f.kind === 'hammock' && playing && !f.busy && t >= f.wait && t >= p.pad && !(t < p.iced) && Math.hypot(p.x - f.x, (p.y - f.y) * 1.7) < 8) {
+          // in it goes: the hammock swings it back, then lets go the way it was running
+          let dx = p.vx; let dy = p.vy;
+          if (Math.hypot(dx, dy) < 5) { dx = p.tx - p.x; dy = p.ty - p.y; }
+          if (Math.hypot(dx, dy) < 1) { dx = p.face; dy = 0; }
+          const n = Math.hypot(dx, dy);
+          p.swing = { f, t0: t, dx: dx / n, dy: dy / n }; f.busy = p; p.dest = null;
+          g.pop('Swing...', p.x, p.y - 26, '#a8e6dc');
+          break;
         } else if (f.kind === 'door' && t >= p.port && Math.hypot(p.x - f.x, (p.y - f.y) * 1.4) < 6) {
           const twin = f.twin;
           if (!twin) continue;
@@ -563,7 +590,11 @@ export class TagFun {
     }
     for (const f of this.feats) {
       const x = Math.round(f.x); const y = Math.round(f.y);
-      if (f.kind === 'door') {
+      if (f.kind === 'hammock') {
+        const u = t - (f.flung ?? -9); // it swings on for a while after a fling
+        const pull = f.busy ? f.pull : u < 1.6 ? f.from * Math.cos(u * 9) * (1 - u / 1.6) : 0;
+        out.push({ y: f.y + (f.busy ? 0.6 : 0), draw: () => drawHammock(ctx, x, y, pull, Boolean(f.busy), t) });
+      } else if (f.kind === 'door') {
         out.push({ y: f.y - 1, draw: () => {
           // a little stone arch with a dark, swirly doorway and a gem on top
           ctx.fillStyle = '#495057'; ctx.fillRect(x - 5, y - 13, 10, 13); ctx.fillRect(x - 4, y - 14, 8, 1);

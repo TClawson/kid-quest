@@ -80,6 +80,10 @@
 .v-hid::after { display: none; }
 /* riding in the Wild West train's open car, or a mine cart: only the top of the buddy shows over its side */
 .v-buddy.v-riding .v-flip { clip-path: inset(0 0 42% 0); }
+/* in the Florida Keys' open boat (or sat on a log) it can be seen but for its feet */
+.v-buddy.v-boating .v-flip { clip-path: inset(0 0 16% 0); }
+/* what the landmark says would be in the way of its own show */
+.village.show-on .v-lm-bubble { visibility: hidden; }
 .v-buddy.v-riding::after { display: none; }
 .v-buddy.walking .buddy { animation: v-walk 0.28s steps(2, end) infinite; }
 @keyframes v-walk { 50% { transform: translateY(-1.5px); } }
@@ -324,7 +328,7 @@ button.v-deco { pointer-events: auto; padding: 0; border: 0; background: none; c
 /* Never on a <canvas> itself: on the family's Android tablet that drew nothing at all (villagers gone,
    their fishbowls left; the vine and the garden's trees gone). The canvases (the landmark's art, the
    critters, the trees, the villagers) take the night's colors in their own pixels (nightfx.js). */
-.village.night :is(.v-landmark > svg, .v-chest, .v-critter, .v-bowl, .v-show) { filter: var(--night-filter); }
+.village.night :is(.v-landmark > svg, .v-chest, .v-critter, .v-bowl, .v-show:not(.own-light)) { filter: var(--night-filter); }
 /* the characters stay readable at night: moonlit, and warm in a pool of light (xmasvillage.js marks .v-lit) */
 .village.night :is(.v-vbuddy, .v-flip, .v-line, .v-bobber, .v-catch, .v-ball) { filter: var(--night-folk); } /* (the last four, a visitor's line, float and catch and the ball: spans, no canvas in them) */
 .village.night :is(.v-visitor.v-lit :is(.v-vbuddy, .v-line, .v-bobber, .v-catch), .v-buddy.v-lit .v-flip) { filter: var(--night-folk-lit); }

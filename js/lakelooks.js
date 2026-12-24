@@ -185,6 +185,100 @@ const ROCKET = art([
   'rwwwwwr',
   'rr...rr',
 ], { r: '#e8503a', w: '#e9ecf4', b: '#4dabf7' });
+// The Florida Keys: a queen conch, a pelican, a conch house (walls and shade), a rooster, a cat, the buoy
+export const CONCH = art(['....o..', '..oOoo.', 'oOWWPPo', '.oPPpr.', '...rr..'], { o: '#c89078', O: '#f4d8bc', W: '#fff4e6', P: '#ffb0b8', p: '#f07e90', r: '#a84a64' });
+export const CONCHHOUSE = (a, b) => art([
+  '..............kk..........',
+  '............tTTTtt........',
+  '..........tTTTTtttss......',
+  '........tTTTTtTTtttsss....',
+  '......tTTTTTtTTTTttttsss..',
+  '....tTTTTTtTTTTTTTttttttss',
+  '..tTTTTTTTTTTTTTTTTTttttss',
+  '..eeeeeeeeeeeeeeeeeeeeeeee',
+  '..Aaaaaaaaaaaaaaaaaaaaaabb',
+  '..AagyGgaaagyGgaaagyGgaabb',
+  '..AagyyyaaagyyyaaagyyyaaBb',
+  '..AagyyyaaagyyyaaagyyyaaBb',
+  '.wwwwwwwwwwwwwwwwwwwwwwwww',
+  '.eeeeeeeeeeeeeeeeeeeeeeeee',
+  '..wdbdddddwddddddwddbddwd.',
+  '..wbagyybdwbddddbwdagyybwd',
+  '..wbagyybdwbdDDdbwdagyybwd',
+  '..wbagyybdwbdDDdbwdagyybwd',
+  '..wbaaaabdwbdDDdbwdaaaabwd',
+  '..wwwwwwwwwbdDDdbwwwwwwwwd',
+  '..w.w.w.w.wbdDDdbw.w.w.w.d',
+  '.ssssssssssssssssssssssss.',
+], { k: '#b06052', t: '#a2b6c6', T: '#e6f0f2', s: '#7c90a8', e: '#8a8ab0', A: '#fffaf4', a, b, B: b, g: '#3aa09a', y: '#4a6a9a', G: '#a8dcf4', w: '#ffffff', d: '#9088b0', D: '#c84a5a' });
+export const ROOSTER = art([
+  '..G.......rr..',
+  '.GgG......orr.',
+  '.GgG.....OOkoy',
+  'Gg.gG....OOrr.',
+  'gg.gG...OOOr..',
+  '...gbbbbOOO...',
+  '...gbbobbOb...',
+  '....bboobb....',
+  '.....bbbb.....',
+  '......y.y.....',
+  '......y.y.....',
+], { r: '#e0483a', o: '#e88a3a', O: '#f8b45a', b: '#a8502c', g: '#2e6a5a', G: '#4a9a7a', y: '#ffc84a', k: '#2c2140' });
+export const KEYCAT = art([
+  '.........o..o.',
+  '.........oooo.',
+  'd........okok.',
+  'od....dooowpw.',
+  '.oooooooooww..',
+  '..oodoodoooo..',
+  '..oo.....o.w..',
+], { o: '#e89a4c', d: '#b8683a', w: '#fff4e0', p: '#ff9aa8', k: '#2c2140' });
+const PELICAN = art([
+  '.......wwww.......',
+  '......wwwkww......',
+  '......wwwwwyy.....',
+  '.......wwwooooo...',
+  '.......WwwOoooooo.',
+  '......wwww.OOoooo.',
+  '......www....OO...',
+  '.....wwww.........',
+  '...bbwwwww........',
+  '..bBBbwwwww.......',
+  '.bBBBBbwwww.......',
+  '.bBbBBBbwww.......',
+  'dBBBbBBbwwW.......',
+  'ddBBBbbbWW........',
+  '.ddBBBbWW.........',
+  '..ddddWW..........',
+  '...d.g.g..........',
+  '.....gg.gg........',
+], { w: '#fffaf0', W: '#d8ccc4', b: '#a89088', B: '#7a6468', d: '#4a3844', y: '#ffd25a', o: '#f0a03c', O: '#c8702c', k: '#2c2140', g: '#6a7a88' });
+const BUOY = art([
+  '....rRr....',
+  '..rRRrrdd..',
+  '.kkkkkkkkk.',
+  '.kKKkkkkkk.',
+  'yYYYyyyyyoo',
+  'yYYyyyyyyoo',
+  'kKKkkkkkkkk',
+  'rRRrrrrrrdd',
+  'rRRrrrrrrdd',
+  'rRRrrrrrrdd',
+  '.rrrrrrrdd.',
+  '.kkkkkkkkk.',
+], { r: '#d8443c', R: '#ff8a70', d: '#96283c', k: '#2c2440', K: '#5a5478', y: '#ffce3a', Y: '#fff0a0', o: '#e09a2c' });
+const SLEEPCAT = art([
+  '..o...o.........',
+  '..oo.oo..dooo...',
+  '..ooooo.oodooo..',
+  '..okokoooodoood.',
+  '..owpwooooodoood',
+  '..wwwwooooooooo.',
+  '.wpwpwpooooooood',
+  '.wwwwwwwoooooooo',
+  '..dddddddddddoo.',
+], { o: '#e89a4c', d: '#b8683a', w: '#fff4e0', p: '#ffb0b8', k: '#5a3028' });
+const FISHBONE = art(['w.w.w.www', 'wwwwwwwkw', 'w.w.w.www'], { w: '#f8f0e0', k: '#5a4a5a' });
 export const DISH = art([
   '......dd.......',
   '....ddDDd......',
@@ -618,6 +712,131 @@ export const LOOKS = {
       for (const [dx, dy] of [[-10, 4], [-8, 5], [8, 4], [10, 5], [7, 5]]) { fld.set(cx + dx, cy + dy, C('#fcc419')); fld.set(cx + dx, cy + dy - 1, C('#fff3bf')); }
     },
     bed(A) { sandBed(A, ['#fff0c8', '#d0a060']); },
+  },
+
+  // ----- the Old Bridge, in the Florida Keys
+  keys: {
+    sky: ['#2b98dc', '#4cb8ec', '#86d8f4', '#c4eef2', '#fdf0dc'],
+    haze: '#d8f0ec',
+    clouds: { tones: ['#ffffff', '#fff8f2', '#e4e8fa', '#bccaec'], n: 4, thick: 1.15 },
+    turf: 'sand',
+    stone: ['#fffdf4', '#dcc6b0', '#9c8494'],
+    back(A) {
+      const { sky, FS, VW } = A; const hz = C(this.haze); const r = rng(23); const H = FS - 9; // the horizon
+      // thunderheads standing far out over the ocean, pink underneath
+      for (let x = 30; x < sky.w; x += 150 + Math.floor(r() * 110)) { const w = 54 + Math.floor(r() * 36); const h = Math.min(Math.round(w * 0.4), H - 6); const tones = fade(pal('#ffffff', '#fff4ec', '#fcdcdc', '#d8c8e4'), hz, 0.25); sky.stamp(cloudPic(Math.round(w * 0.6), Math.round(h * 0.8), seedOf(r), tones, 0.2), x + Math.round(w * 0.22), H - Math.round(h * 1.4)); sky.stamp(cloudPic(w, h, seedOf(r), tones, 0.4), x, H - h + 2); }
+      // low mangrove keys on the horizon
+      ridge(sky, H + 1, (x) => Math.max(0, 15 * vnoise(x, 0, 52, 17) - 8) + (vnoise(x, 0, 52, 17) > 0.54 ? 1.5 * vnoise(x, 0, 4, 18) : 0), (x, y, k) => (k === 0 ? C('#98d0b0') : k < 3 ? C('#6cb4a0') : C('#509a94')));
+      // the sea: deep blue far out, then the pale green of the flats
+      const band = pal('#2a84c4', '#2f9cd0', '#46bcd6', '#6cd4d4', '#92e4d8');
+      for (let y = H; y < FS; y += 1) for (let x = 0; x < sky.w; x += 1) { let c = dith(band, ((y - H) / 9) * 4.6, x, y); const k = h2(x >> 2, y, 6); if (k < 0.05) c = C('#e4fcf6'); else if (k > 0.93) c = lit(c, 0.16); sky.set(x, y, c); }
+      // the old railroad bridge: arch after arch across the sea, and a gap where the boats go through
+      const S = 22; const deck = Math.min(20, Math.round(FS * 0.42)); const y0 = FS - 3 - deck; const st = fade(pal('#fffaf0', '#e4dcd4', '#c0b4b8', '#8c8498'), hz, 0.14);
+      const gap = Math.round(VW * 0.46); const gapW = S * 1.6;
+      for (let x = 0; x < sky.w; x += 1) {
+        const g = ((x - gap) % 420 + 420) % 420; if (g < gapW) continue; // (one gap in a view)
+        const broken = Math.min(g - gapW, 420 - g); const top = y0 + (broken < 3 ? Math.round(h2(x, 1, 8) * 3) : 0);
+        const u = ((x % S) + S) % S; const half = (S - 5) / 2; const d = Math.abs(u - S / 2);
+        const arch = d < half ? y0 + 5 + Math.round((half - Math.sqrt(half * half - d * d)) * 0.95) : 999; // the arch's crown
+        for (let y = top; y < FS - 1; y += 1) {
+          if (y >= arch) { if (y < arch + 2 && u > S / 2 - 1) sky.set(x, y, st[3]); continue; }
+          let c = y === y0 ? st[0] : y === y0 + 2 ? st[3] : y < y0 + 4 ? st[1] : d >= half && u > S / 2 ? st[1] : d >= half ? st[2] : st[1];
+          if (y > FS - 5) c = mixc(c, '#4a9a94', 0.4); else if (h2(x, y, 9) < 0.06) c = lit(c, -0.12);
+          sky.set(x, y, c);
+        }
+        if (broken > 3) { if (x % 5 === 0) { sky.set(x, y0 - 1, st[3]); sky.set(x, y0 - 2, st[3]); } sky.set(x, y0 - 3, C('#c4705c')); } // the rusty rail
+        if (d >= half && h2(x, 2, 9) < 0.7) sky.set(x, FS - 1, C('#f0fffa'));
+      }
+      A.drifters = [{ pic: SAILBOAT.canvas(), x: Math.round(VW * 0.5), y: FS - 10, v: -1.1 }];
+    },
+    far(A) {
+      // mangrove keys close by, standing on their roots; sand bars; the great striped buoy
+      const { fld, FS, BX, FW, VW, r } = A;
+      const leaf = pal('#c4e488', '#86ba62', '#4c9054', '#2a5a44', '#1c3f3a'); const root = pal('#b87a5c', '#6a3c3a');
+      const buoys = []; A.along(0.62, (x) => buoys.push(x)); // the buoys stand in open water
+      for (let x = BX + (VW - BX) * 0.22; x < FW; x += VW * (0.28 + r() * 0.24)) {
+        const n = 2 + Math.floor(r() * 3); let X = Math.round(x);
+        const wide = n * 13 + 12;
+        if (buoys.some((q) => q > X - 22 && q < X + wide + 14)) continue;
+        for (let i = -6; i < wide; i += 1) { const h = 1 + Math.round(1.3 * Math.sin((Math.PI * (i + 6)) / (wide + 6)) + 0.5 * vnoise(X + i, 0, 6, 3)); for (let k = 0; k < h; k += 1) fld.set(X + i, FS - 1 - k, k === h - 1 ? C('#fffaea') : C('#dcc6a4')); }
+        for (let i = 0; i < n; i += 1) {
+          const w = 17 + Math.floor(r() * 9); const h = 13 + Math.floor(r() * 7); const mx = X + (w >> 1);
+          for (let q = -3; q <= 3; q += 1) for (let k = 0; k < 8; k += 1) fld.set(mx + Math.round(q * 2.1 * Math.sqrt((8 - k) / 8) + q * 0.5), FS - 1 - k, root[q < 0 ? 0 : 1]);
+          fld.stamp(crownTree(w, h, seedOf(r), { leaf, trunk: root }, { crown: 1, trunk: 0 }), X, FS - 6 - h); X += Math.round(w * 0.62);
+        }
+        if (r() < 0.55) { fld.stamp(GULL, X + 14, FS - 6); }
+      }
+      // (it looks just like some giant's fishing bobber)
+      A.along(0.62, (x) => { fld.stamp(BUOY, x, FS - 11); for (let i = -3; i < 14; i += 1) if (h2(i, x, 4) < 0.7) fld.set(x + i, FS - 1, C('#f4fffb')); });
+    },
+    frame(A) {
+      // the foot of the old bridge: a pier of worn concrete, its broken deck, and a pelican that has time
+      const { fld, top, edge: e } = A; const st = pal('#fffaee', '#e4dacc', '#c0b2ac', '#8e8290', '#62586e'); const rust = pal('#e09468', '#b0604c', '#6e3a40');
+      const dk = top - Math.min(66, top - 28); // (a low sky: a lower deck, so the pelican shows)
+      for (let y = dk; y <= top + 2; y += 1) for (let x = 0; x < 58; x += 1) {
+        const k = y - dk; let c = null;
+        const jag = 48 + Math.round(3 * Math.sin(k * 0.9) + 4 * h2(0, k >> 2, 9));
+        if (k < 9) { if (x < jag) c = k === 0 ? st[0] : k < 4 ? st[1] : k === 4 ? st[4] : k === 8 ? st[3] : st[2]; }
+        else { // the pier, and the spring of the arch that leaned on it
+          const arc = 22 + Math.max(0, 22 - Math.sqrt(Math.max(0, 22 ** 2 - Math.max(0, 22 - (k - 9)) ** 2)));
+          const edge = k < 31 ? arc + (k < 10 ? 3 : 0) : 22;
+          if (x < edge) { c = x < 3 ? st[0] : x > edge - 4 ? st[3] : x > edge - 9 ? st[2] : st[1]; if (k % 14 === 12) c = mixc(c, st[4], 0.4); }
+        }
+        if (!c) continue;
+        const v = vnoise(x, y, 9, 31) * 0.6 + vnoise(x * 2, y * 0.4, 6, 32) * 0.4; if (v > 0.63) c = mixc(c, st[3], 0.4); else if (h2(x, y, 33) < 0.03) c = lit(c, -0.2); // rain streaks and holes
+        fld.set(e + x, y, c);
+      }
+      // rusty bars sticking out of the broken end, and the rail along the deck
+      for (const [y, n] of [[dk + 2, 7], [dk + 6, 5]]) for (let i = 0; i < n; i += 1) fld.set(e + 50 + i, y + (i > n - 3 ? 1 : 0), rust[i % 2 ? 1 : 0]);
+      for (let x = 0; x < 40; x += 1) { fld.set(e + x, dk - 9, rust[0]); fld.set(e + x, dk - 8, rust[2]); fld.set(e + x, dk - 5, rust[1]); }
+      for (let x = 4; x < 42; x += 12) for (let k = 1; k <= 10; k += 1) { fld.set(e + x, dk - k, rust[0]); fld.set(e + x + 1, dk - k, rust[2]); }
+      fld.stamp(PELICAN, e + 18, dk - 27);
+      // sea grape at its foot
+      const lf = pal('#c4ec88', '#6cb658', '#2c7a4a', '#17443c');
+      for (const [cx, cy, R] of [[24, 4, 5], [30, 2, 4], [18, 9, 4], [35, 4, 3], [27, 10, 4]]) for (let j = -R; j <= R; j += 1) for (let i = -R; i <= R; i += 1) { const d = Math.hypot(i, j); if (d > R + 0.3) continue; fld.set(e + cx + i, top - cy + j, d > R - 0.7 ? lf[3] : i === 0 || j === i ? C('#e08a7a') : i + j < -1 ? lf[0] : i + j > 3 ? lf[2] : lf[1]); }
+    },
+    props(A) {
+      const { fld, top, at } = A; const r = rng(5);
+      fld.stamp(CONCH, at(0.72), top - 4); fld.stamp(CRAB, at(0.9), top - 4); fld.stamp(STARFISH, at(0.56), top - 3);
+      const sp = pal('#c4e488', '#6cb658', '#2c7a4a');
+      for (const f of [0.48, 0.64, 0.82]) for (let i = -3; i <= 3; i += 1) { const h = 3 + Math.floor(r() * 5) - Math.abs(i); for (let k = 0; k < h; k += 1) fld.set(at(f) + i + (k > 3 ? Math.sign(i) : 0), top - 1 - k, sp[(i + 3 + (k > h - 2 ? 0 : 1)) % 3]); }
+    },
+    earth(A, L) {
+      // key limestone: an old coral reef that came up out of the sea, with the corals still in it
+      const s = [lit(L[0], 0.2), L[0], L[1], mixc(L[1], L[2], 0.55), L[2], lit(L[2], -0.22)];
+      return (x, y, d0) => {
+        const d = d0 + 8 * (vnoise(x, 0, 60, 51) - 0.5);
+        if (d < 11 + bayer(x, y) * 3) return h2(x, y, 53) < 0.05 ? s[2] : s[1];
+        const v = vnoise(x, y * 1.4, 34, 55); const c = v > 0.6 + bayer(x, y) * 0.06 ? s[2] : v < 0.34 + bayer(x, y) * 0.06 ? s[4] : s[3];
+        // round corals, seen in the cut: rings with rays, each somewhere in its own cell, the rows shifted
+        const CS = 38; const gy = Math.floor(y / CS); const sx = Math.floor(h2(gy, 7, 60) * CS); const gx = Math.floor((x + sx) / CS);
+        if (h2(gx, gy, 61) < 0.55) {
+          const R = 4 + h2(gx, gy, 62) ** 1.6 * 8; const free = CS - 2 * R - 2; const dx = x + sx - (gx * CS + R + 1 + h2(gx, gy, 63) * free); const dy = y - (gy * CS + R + 1 + h2(gx, gy, 64) * free); const q = Math.hypot(dx, dy * 1.15);
+          if (q < R) {
+            if (q > R - 1.2) return dx + dy < 0 ? s[0] : s[5];
+            const wob = Math.sin(dx * 1.1 + 2.2 * Math.sin(dy * 0.7 + gx)) + Math.sin(dy * 1.3 + 1.7 * Math.sin(dx * 0.6 + gy));
+            return h2(gx, gy, 65) < 0.5 ? (wob > 0.35 ? s[4] : s[1]) : Math.floor(Math.atan2(dy, dx) * 3.2 + 40) % 2 && q > 2 ? s[4] : s[1];
+          }
+        }
+        return h2(x, y, 54) < 0.04 ? s[5] : h2(x, y, 56) > 0.975 ? s[1] : c;
+      };
+    },
+    secret(A, cx, cy) {
+      // one of Hemingway's six-toed cats, asleep in a cool hollow, dreaming about fish
+      const { fld } = A;
+      hollow(fld, cx, cy, 15, 9, C('#5a4458'), C('#8a7078'));
+      fld.stamp(SLEEPCAT, cx - 9, cy - 3); fld.stamp(FISHBONE, cx + 1, cy - 7);
+    },
+    bed(A) {
+      sandBed(A, ['#fffdf4', '#c2a888']);
+      // turtle grass in short meadows, a conch here and there, a little coral
+      const { fld, BX, FW, bedF, g, Z } = A; const r = rng(29); const gr = pal('#8ad070', '#3a9a68', '#22705c'); const end = Math.min(FW, (g.deepX - 8) * Z);
+      for (let x = BX + 26 + Math.floor(r() * 20); x < end; x += 44 + Math.floor(r() * 60)) {
+        const n = 16 + Math.floor(r() * 26);
+        for (let i = 0; i < n; i += 2) { const h = 3 + Math.floor(r() * 6 * Math.sin((Math.PI * (i + 1)) / (n + 1)) + 1); const b = r() < 0.5 ? 1 : 0; for (let k = 0; k < h; k += 1) fld.set(x + i + (k > 3 ? b : 0), bedF(x + i) - k, k === h - 1 ? gr[0] : gr[1 + (i >> 1) % 2]); }
+        if (r() < 0.5) fld.stamp(CONCH, x + n + 5, bedF(x + n + 8) - 4); else coralAt(fld, x + n + 10, bedF(x + n + 10), r);
+      }
+    },
   },
 
   // ----- Coral Reef

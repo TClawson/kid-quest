@@ -980,6 +980,142 @@ const west = {
   icon: { sky: ['#8cc2e6', '#c8dee4'], ground: ['#ebc894', '#dcb07a'] },
 };
 
+// ---------- the Florida Keys ----------
+
+export const KEYS = {
+  sky: ['#56b4ea', '#6cc0ee', '#84ccf0', '#9ed8f0', '#bce4ee', '#dcf2ec'],
+  cloud: ['#bcd8ec', '#dcecf6', '#f4fafd', '#ffffff'],
+  sea: ['#2c8cc4', '#3aa6cc', '#54bfd0', '#7ad6d2', '#a8ecd8'], // far (deep) to near (shallow)
+  grass: ['#fdf4de', '#a8dc80', '#86cc6c', '#6cbc62', '#56a85c'], // the white sand, then the lawn
+  lane: ['#dcbcac', '#f4dfd0', '#fff2e6'],
+  bridge: ['#7c98b0', '#a4bac8', '#ccdae0', '#eef4f4'],
+  buoy: { red: ['#a83a48', '#d84a4a', '#f47a62'], black: ['#3c3854', '#524e6c', '#7a7694'], yellow: ['#c8922e', '#f4c03c', '#ffe48a'] },
+  key: ['#3a8a6c', '#54a474', '#7cc084'],
+  palm: { trunk: ['#8a7270', '#ae9484', '#d4bc9c'], frond: ['#1f6a50', '#349058', '#58b05c', '#a0d86c'] },
+  leaf: ['#1f6048', '#2f7c4c', '#4a9c52', '#78c062', '#acdc74'],
+  scarlet: ['#a02a38', '#d03c36', '#ee5a3a', '#ff8a52', '#ffba7a'],
+  bark: ['#6e5a62', '#94807a', '#bca89a'],
+  shell: ['#d07a86', '#f4a8a4', '#ffd0c0', '#fff0e0'],
+  lime: ['#4e8e2c', '#7cc03a', '#b8ec60', '#f4ffd0'],
+  flowers: [['#c03a70', '#ff6a9c', '#ffe27a'], ['#d0702a', '#ff9a4a', '#ffe8a0'], ['#b8b0d0', '#ffffff', '#ffd860']],
+};
+/** The long bridge far off, from x0 to x1: a pale roadway on arches that stand in the sea. */
+function farBridge(px, x0, x1, base, h, P) {
+  const n = 10; const top = base - h;
+  for (let x = x0; x < x1; x += 1) {
+    const u = ((x - x0) % n) / n; const arch = Math.sqrt(Math.max(0, 1 - ((u - 0.5) / 0.38) ** 2)); // 0 at a pier, 1 under the crown
+    px(x, top, P[3], 1, 1); px(x, top + 1, P[2], 1, 1);
+    for (let y = top + 2; y < base; y += 1) if (arch === 0 || y < top + 2 + (1 - arch) * (h - 2)) px(x, y, u < 0.2 || u > 0.9 ? P[1] : P[0]);
+  }
+}
+/** The great striped buoy far off on its little key (about 44 * s wide, 62 * s high): red, black, red, yellow, black, red. */
+function farBuoy(px, cx, base, s, P, land) {
+  for (let y = Math.floor(base - 5 * s); y < base + 3 * s; y += 1) for (let x = Math.floor(cx - 36 * s); x < cx + 36 * s; x += 1) if (inEllipse(x, y, cx, base, 34 * s, 4.5 * s)) px(x, y, y < base - 2 * s ? land[2] : y < base ? land[1] : '#fdf4de');
+  const h = 62 * s; const top = Math.round(base - h);
+  for (let y = top; y < base; y += 1) {
+    const v = (y - top) / h;
+    const hw = (v < 0.07 ? 11 : v < 0.26 ? 11 + (v - 0.07) * 58 : v < 0.88 ? 22 : 24) * s;
+    for (let x = Math.floor(cx - hw); x < cx + hw; x += 1) {
+      const u = (x + 0.5 - cx) / hw; const w = v - Math.sqrt(Math.max(0, 1 - u * u)) * 0.035; // the bands curve round it
+      const B = w < 0.1 ? P.red : w < 0.5 ? P.black : w < 0.57 ? P.red : w < 0.79 ? P.yellow : w < 0.85 ? P.black : P.red;
+      px(x, y, u < -0.45 ? B[2] : u > 0.45 ? B[0] : B[1]);
+    }
+  }
+  if (s > 0.5) { // two lines of writing, too far to read
+    px(Math.round(cx - 11 * s), Math.round(top + h * 0.34), '#e8e4ec', Math.round(22 * s), 1); px(Math.round(cx - 9 * s), Math.round(top + h * 0.42), '#e8e4ec', Math.round(18 * s), 1);
+    px(Math.round(cx - 12 * s), Math.round(top + h * 0.68), '#8a6a4a', Math.round(24 * s), 1);
+  }
+}
+/** A royal poinciana: a flat red umbrella on spreading limbs (w: half its width). */
+function poinciana(px, x, base, h, w, B, C) {
+  const cy = base - h;
+  for (let y = cy; y < base; y += 1) { const t = (y - cy) / h; const hw = Math.max(1, w * 0.07 * (1 + Math.max(0, t - 0.75) * 3)); px(Math.round(x - hw), y, B[2], Math.ceil(hw), 1); px(Math.round(x), y, B[0], Math.ceil(hw), 1); }
+  for (const d of [-0.7, -0.3, 0.35, 0.72]) for (let i = 0; i < w; i += 1) { const t = i / w; px(Math.round(x + d * w * t), Math.round(base - h * 0.5 - t * h * 0.45), d < 0 ? B[2] : B[1], Math.max(2, Math.round((1 - t) * w * 0.12)), 1); }
+  const H = [[-0.8, 0.02, 0.2], [0.82, 0.03, 0.2], [-0.5, -0.1, 0.27], [0.5, -0.12, 0.27], [-0.1, -0.24, 0.27], [0.22, -0.22, 0.25], [-0.32, 0.06, 0.24], [0.3, 0.07, 0.24], [0, 0, 0.27]];
+  crown(px, H.map(([u, v, r]) => [x + u * w, cy + v * w, r * w]), C, 193);
+}
+/** A hibiscus bush: a round heap of leaves, wide open flowers. F: [dark, petal, heart]. */
+function hibiscus(px, x, base, r, F) {
+  crown(px, [[x - r * 0.7, base - r * 0.6, r * 0.62], [x + r * 0.7, base - r * 0.6, r * 0.62], [x, base - r * 0.95, r * 0.8]], KEYS.leaf, 195);
+  for (const [u, v] of [[-0.75, -0.9], [0.05, -1.35], [0.7, -0.75], [-0.1, -0.5]]) {
+    const X = Math.round(x + u * r); const Y = Math.round(base + v * r);
+    px(X - 2, Y - 1, F[1], 6, 3); px(X - 1, Y - 2, F[1], 4, 5); px(X - 1, Y - 2, mix(F[1], '#ffffff', 0.4), 2, 2); px(X + 2, Y + 1, F[0], 2, 1); px(X, Y, F[0], 2, 1); px(X + 1, Y - 1, F[2], 2, 1);
+  }
+}
+/** A queen conch on the sand: knobs along the top, a wide pink lip. */
+function conch(px, x, y) {
+  const C = KEYS.shell;
+  px(x + 2, y - 7, C[2], 3, 2); px(x + 7, y - 8, C[2], 3, 2); px(x + 1, y - 5, C[3], 13, 2); px(x, y - 3, C[2], 16, 1); px(x + 2, y - 2, C[2], 12, 1); px(x + 5, y - 1, C[2], 6, 1);
+  px(x + 5, y - 4, C[1], 8, 2); px(x + 6, y - 2, C[1], 5, 1); px(x + 7, y - 3, C[0], 4, 1); px(x + 2, y - 7, C[3], 1, 1); px(x + 7, y - 8, C[3], 1, 1); px(x + 1, y - 2, C[0], 2, 1); px(x + 5, y, '#d8c8a4', 7, 1);
+}
+/** Two key limes in the grass, one cut in half. */
+function limes(px, x, y) {
+  const L = KEYS.lime;
+  px(x + 1, y - 4, L[1], 3, 5); px(x, y - 3, L[1], 5, 3); px(x + 1, y - 3, L[2], 2, 1); px(x + 2, y, L[0], 2, 1);
+  px(x + 7, y - 4, L[0], 4, 5); px(x + 6, y - 3, L[0], 6, 3); px(x + 7, y - 3, L[3], 4, 3); px(x + 8, y - 3, L[2], 1, 1); px(x + 10, y - 1, L[2], 1, 1); px(x + 9, y - 2, L[2], 1, 1);
+}
+const keysMap = {
+  skyC: KEYS.sky, seed: 190, ground: KEYS.grass, path: KEYS.lane, beach: true,
+  edge: (x, o) => o.shore + wave(x, 1.4, 14, 1, 191),
+  sky(T, px, W, hz, o) {
+    for (const [cx, cy, w, h, s] of o.clouds || []) T('cloud', (p) => cloud(p, cx, cy, w, h, KEYS.cloud, s));
+    for (const [x, y] of o.birds || []) T('bird', (p) => bird(p, x, y, '#5a84a4'));
+  },
+  // the sea, deep blue far off and mint over the shallows; low green keys, the long bridge, the buoy
+  far(T, px, W, hz, o) {
+    const S = KEYS.sea; const shore = (x) => o.shore + wave(x, 1.4, 14, 1, 191); const deep = o.shore - hz;
+    for (let x = 0; x < W; x += 1) {
+      const e = [0.16, 0.36, 0.58, 0.8].map((d, k) => hz + Math.round(d * deep) + wave(x, 1, 12 + k * 4, k, 192 + k));
+      for (let y = hz; y < shore(x) + 1; y += 1) { let k = 0; while (k < e.length && y >= e[k]) k += 1; px(x, y, k > 0 && k < 4 && (y - hz) % 4 === 1 && cell(x, y, 197) > 0.84 ? S[Math.min(4, k + 1)] : S[k]); }
+    }
+    const haze = (o.skyC || KEYS.sky)[4]; const t = o.haze ?? 0.3;
+    for (const [cx, w, h] of o.keys || []) for (let x = cx - w; x <= cx + w; x += 1) {
+      const u = 1 - ((x - cx) / w) ** 2; const hh = Math.round(h * u ** 0.6 + (cell(x, 1, 198) - 0.5) * 2); const K = fade(KEYS.key, haze, t);
+      if (hh > 0) { px(x, hz + 1 - hh, K[1], 1, hh); px(x, hz + 1 - hh, K[2], 1, 1); if (hh > 2) px(x, hz - 1, K[0], 1, 2); }
+      px(x, hz + 1, '#fdf4de', 1, 1);
+    }
+    if (o.bridge) T('bridge', (p) => farBridge(p, o.bridge[0], o.bridge[1], hz + 2, o.bridge[2], fade(KEYS.bridge, haze, t * 0.7)));
+    if (o.lm) T('landmark', (p) => farBuoy(p, o.lm[0], o.lm[1], o.lm[2], fade(KEYS.buoy, haze, t), fade(KEYS.key, haze, t)));
+    for (let x = 0; x < W; x += 1) { if (cell(x, 0, 199) > 0.22) px(x, shore(x) - 1, '#ffffff', 1, 1); if (cell(x, 2, 199) > 0.6) px(x, shore(x) - 4, '#e4fcf0', 1, 1); }
+  },
+  items: {
+    palm: (p, x, base, h, lean, len) => palm(p, x, base, h, lean, KEYS.palm, len),
+    poinciana: (p, x, base, h, w) => poinciana(p, x, base, h, w, KEYS.bark, KEYS.scarlet),
+    hibiscus: (p, x, base, r, k) => hibiscus(p, x, base, r, KEYS.flowers[k]),
+    conch: (p, x, y) => conch(p, x, y),
+    limes: (p, x, y) => limes(p, x, y),
+    bloom: (p, x, y, k) => flower(p, x, y, KEYS.flowers[k], false),
+  },
+  names: { bloom: 'flower', conch: 'shell' },
+  small(T, x, y, near, j) {
+    if (near < 0.1) return; // the sand
+    if (j < 0.05 * near + 0.01) T('tuft', (p) => tuft(p, x, y, '#a4dc78', '#4a9854'));
+    else if (j > 1 - 0.04 * near * near) T('flower', (p) => flower(p, x, y, KEYS.flowers[Math.floor(h2(x, y, 201) * 3)], near < 0.45));
+    else if (j > 0.5 && j < 0.5 + 0.02 * near) T('pebble', (p) => { p(x, y, '#fdf4de', 2, 1); p(x, y + 1, '#c8c0a0', 2, 1); });
+  },
+};
+const keys = {
+  hub: (px, W, H, o = {}) => land(px, W, H, {
+    ...o, hz: 50, shore: 68, lm: [160, 60, 0.62], bridge: [0, 104, 7], keys: [[112, 14, 5], [222, 26, 6]], bands: [22, 34, 56, 76],
+    clouds: [[34, 12, 38, 8, 1], [156, 6, 34, 7, 2], [72, 26, 20, 4, 3]], birds: [[60, 34], [67, 31], [196, 32]],
+    path: [152, 146, 7, 2], ok: hubOk,
+    items: [['palm', 4, 146, 92, 9, 16], ['poinciana', 249, 122, 48, 20], ['hibiscus', 231, 148, 10, 0], ['hibiscus', 84, 150, 8, 1], ['conch', 20, 146], ['limes', 200, 146], ['bloom', 160, 142, 2], ['bloom', 46, 142, 0]],
+  }, keysMap),
+  // the puzzle picture: the buoy small in the top right corner, the bridge along the horizon, a leaning palm at the left edge
+  puzzle: (px, W, H, o = {}) => land(px, W, H, {
+    ...o, hz: 30, shore: 42, lm: [109.5, 33, 0.4], bridge: [10, 92, 5], keys: [[4, 9, 4]], haze: 0.3, bands: [15, 22, 32, 44],
+    clouds: [[28, 3, 24, 5, 5], [72, 8, 16, 4, 6]], birds: [[52, 14]],
+    items: [['palm', 1, 80, 52, 3, 8], ['hibiscus', 113, 80, 6, 0], ['conch', 8, 77], ['limes', 58, 78], ['bloom', 36, 77, 1], ['bloom', 90, 77, 2]],
+    ok: clearOf([o.keep || [12, 7, 108, 75]], 0),
+  }, keysMap),
+  view: (px, W, H) => land(px, W, H, {
+    hz: 22, shore: 35, lm: [47, 27, 0.4], bridge: [0, 34, 5], haze: 0.28, bands: [15, 20, 26, 34],
+    clouds: [[8, 5, 20, 5, 7]], items: [['palm', 5, 52, 36, 4, 9], ['hibiscus', 56, 53, 6, 0]], ok: () => false,
+  }, keysMap),
+  strip: 34,
+  icon: { sky: ['#84ccf0', '#7ad6d2'], ground: ['#a8dc80', '#6cbc62'] },
+};
+
 // ---------- the Fjord ----------
 
 export const FJORD = {
@@ -1685,6 +1821,7 @@ export const SCENES = {
   'bg-ocean': ocean,
   'bg-sunset': sunset,
   'bg-west': west,
+  'bg-keys': keys,
   'bg-fjord': fjord,
   'bg-castle': castle,
   'bg-volcano': volcano,

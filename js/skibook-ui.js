@@ -2,7 +2,7 @@
 // the snow kinds it's been skied on, the fastest run through it and a real-world fact (the data
 // and badges are in skibook.js, the shortcuts in skicourses.js). Opened from the Status pop-up.
 import { COURSES } from './skicourses.js';
-import { HILLS, snowWords, hillFor, SNOW_IDS } from './slopes.js';
+import { snowWords, hillFor, SNOW_IDS } from './slopes.js';
 import { hillCount, BADGE_NAMES } from './skibook.js';
 import { shownSeason } from './seasons.js';
 import { esc, openModal, kidTheme, today } from './ctx.js';
@@ -20,13 +20,13 @@ export function openSkiBook(kid) {
   const maps = Object.keys(COURSES).sort((a, b) => (a === mine ? -1 : b === mine ? 1 : 0));
   let found = 0; let total = 0;
   const pages = maps.map((map) => {
-    const hill = hillFor(map, season);
+    const hill = hillFor(map, season, 'ski');
     const n = hillCount(book, map); found += n.found; total += n.total;
     const best = book[map]?.best || {};
     const times = SNOW_IDS.filter((k) => best[k] != null).map((k) => { const w = snowWords(k, hill.surface); return `${w.emoji} ${best[k].toFixed(1)} s`; }).join(' · ');
     return `
       <div class="sb-map">
-        <h3>🎿 ${esc(HILLS[map].name)} <small>${n.found} of ${n.total}${times ? ` · best ${times}` : ''}</small></h3>
+        <h3>🎿 ${esc(hillFor(map, 'summer', 'ski').name)} <small>${n.found} of ${n.total}${times ? ` · best ${times}` : ''}</small></h3>
         <div class="sb-grid">
           ${COURSES[map].shortcuts.map((s) => {
             const f = book[map]?.found?.[s.id];

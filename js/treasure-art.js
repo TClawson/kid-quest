@@ -881,6 +881,19 @@ export const SECRETS = {
       ], pal]];
     },
   },
+  'bg-keys': {
+    name: 'The giant bobber',
+    lines: ['Something BIG took a nibble!', 'Down goes the cat... and up goes the cat!', 'Is it a buoy, or a giant\'s fishing bobber?'],
+    w: 16, h: 20,
+    // the striped buoy in its pool: still, then tugged half under
+    frames: (i) => {
+      const pal = { r: '#cc3e44', R: '#ff8a6a', k: '#2c2640', K: '#5c5678', y: '#f0bc3c', Y: '#ffe68a', n: '#241830', q: '#2290c2', Q: '#aceeda', s: '#ecdcc2', S: '#c2a8a0', o: '#e08a3c', e: '#ffffff' };
+      const buoy = ['....rrrr....', '...rRrrrr...', '..kKkkkkkk..', '.kKkkkkkkkk.', '.kKkkkkkkkk.', '.rRrrrrrrrr.', '.yYynynynyy.', '.yYyynynyyy.', '.yYyyyyyyyy.', '.rRrrrrrrrr.', '.rRrrrrrrrr.'];
+      const cat = i ? ['.o..o.', '.oeeo.', '.oneo.'] : ['......', '.o.ooo', '.ooooo'];
+      const down = i === 1 ? 4 : i === 2 ? -1 : 0;
+      return [[5, 1 + down, cat, pal], [2, 4 + down, buoy.slice(0, 11 - Math.max(0, down)), pal], [0, 14, ['.s............s.', 'sSqQqqqqqqQqqqSs', 'sSqqqQQqqqqqqqSs', '.sSSssSSssSSssS.'], pal]];
+    },
+  },
   'bg-west': {
     name: 'The red rock arch',
     lines: ['A coyote pops up and howls: AWOOO!', 'The sun sets right through the arch!', 'The lizard does push-ups. Can you?'],

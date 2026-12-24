@@ -30,7 +30,7 @@ test('every hill has six shortcuts: four common, one uncommon, one legendary on 
       assert.ok(['tracks', 'sparkle', 'sign', 'gap'].includes(s.clue), `${id}/${s.id} clue`);
     }
   }
-  assert.equal(ALL_SHORTCUTS.length, 66);
+  assert.equal(ALL_SHORTCUTS.length, 72);
 });
 
 test('three shortcuts open a race, the legendary one only on its snow kind', () => {
@@ -327,6 +327,20 @@ test('the west: red sand dunes with a snow strip, the desert wind pushing you si
   assert.ok(S.drift > 0, 'the wind blows on the slope');
   const hazards = S.things.filter((h) => h.role === 'hazard');
   assert.ok(hazards.length > 10 && hazards.every((h) => ['cactus', 'barrel', 'cowskull'].includes(h.kind)), hazards.map((h) => h.kind).join());
+});
+
+test('the Keys: Shave Ice Mountain, skied the whole width all year, a syrup river of three flavors down it', () => {
+  assert.equal(COURSES['bg-keys'].shortcuts.find((s) => s.rarity === 'legendary').id, 'green-flash');
+  for (const season of ['winter', 'summer']) for (const snow of SNOW_IDS) {
+    const S = makeSlope({ map: 'bg-keys', season, snow, tier: 1, found: new Set(), seed: 't|keys' });
+    assert.equal(S.hill.name, 'Shave Ice Mountain'); assert.equal(S.hill.surface, 'shaveice');
+    assert.ok(S.full, 'shave ice from side to side');
+    assert.equal(S.machines.length, 0, 'no snow machines in the Keys');
+    const flavors = new Set(); for (let z = 100; z < S.len - 100; z += 20) flavors.add(S.tide.flavor(z));
+    assert.deepEqual([...flavors].sort(), [0, 1, 2], 'key lime, hibiscus and orange');
+    const hazards = S.things.filter((h) => h.role === 'hazard');
+    assert.ok(hazards.length > 10 && hazards.every((h) => ['cherry', 'limewedge', 'icecube'].includes(h.kind)), hazards.map((h) => h.kind).join());
+  }
 });
 
 // ---------- Castle Hill's alleys, Glacier Run's crevasses, Sunset Dunes' tide ----------

@@ -47,6 +47,8 @@ export const PLACE_CARDS = {
   'bg-fjord': { focus: [257, 369], spot: [230, 407], byEye: 'the island\'s rocks: the walking grid leaves the island out' },
   // the red rock arch; the buddy on the sand to its right
   'bg-west': { focus: [112, 330], spot: [128, 350] },
+  // the striped buoy at the island's south end; the buddy on the plaza to its right
+  'bg-keys': { focus: [112, 640], aim: [84, 646], spot: [122, 684] },
   // the rainbow and the pot of gold; the buddy under the rainbow
   'bg-rainbow': { focus: [330, 448], spot: [318, 486] },
   // the star whale with its crown; the buddy behind the whale's back

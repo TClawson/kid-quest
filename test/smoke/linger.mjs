@@ -109,7 +109,7 @@ try {
     await ctx.close();
   }
   // every other map: its layer comes after the show and draws something, with no errors
-  for (const theme of ['bg-sunset', 'bg-ocean', 'bg-space', 'bg-castle', 'bg-volcano', 'bg-rainbow', 'bg-galaxy', 'bg-rainforest', 'bg-west']) {
+  for (const theme of ['bg-sunset', 'bg-ocean', 'bg-space', 'bg-castle', 'bg-volcano', 'bg-rainbow', 'bg-galaxy', 'bg-rainforest', 'bg-west', 'bg-keys']) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(`${theme}: ${e.message}`));

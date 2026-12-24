@@ -28,6 +28,7 @@ import { STARWHALE } from './starwhaleart.js';
 import { peakBlocks } from './fjordart.js';
 import { LIGHTHOUSE } from './lighthouseart.js';
 import { ARCH } from './archart.js';
+import { BUOY } from './buoyart.js';
 import { PLOT, plotGate } from './villageplot.js';
 
 const W = 448;
@@ -714,6 +715,85 @@ export const VILLAGE_MAPS = {
     pond: { lip: '#c8beae', water: '#2a80cc', deep: '#1a5aa8', light: '#4aa8e2', shine: '#ffffff', pads: false },
     clearing: { fill: ['#f4d6a4', '#e8bc84', '#fcecc8'], grass: '#c4845a' },
   },
+  // ---------- The Florida Keys: islands in a turquoise sea, two big ones and the long bridge, three little ones the boat goes to ----------
+  'bg-keys': {
+    H: 880,
+    seed: 1935,
+    ground: { kind: 'sand', c: ['#2a9fc6', '#1f82ba', '#46bccc'] },
+    pathStyle: { edge: '#d8b4a8', fill: '#faecdc' },
+    plot: [50, 162],
+    home: { x: 40, y: 56, w: 100, h: 74 },
+    houses: [
+      { x: 318, y: 58, w: 86, h: 66, wall: '#ffc4b4', door: '#2f9e8e', shutter: '#3ab0a0', sign: 'pie' },
+      { x: 32, y: 474, w: 92, h: 72, wall: '#b4e4dc', door: '#8a5ae0', shutter: '#9a74e8', sign: 'note', music: true, lit: true },
+      // the Craft House (crafthouse.js)
+      { x: 164, y: 54, w: 80, h: 66, wall: '#cfc4f4', door: '#e8784a', shutter: '#f08a5a', craft: true, signAt: [40, 14] },
+    ],
+    water: [{
+      kind: 'sea', H: 880, w: 0, pts: [[0, 0], [448, 880]], colors: { bank: '#f6ead2', edge: '#ffffff', deep: '#1d66a8', water: '#2a9fc6', shine: '#d8f8e8' },
+      isles: [
+        { id: 'north', blobs: [[118, 120, 102, 92], [224, 112, 120, 84], [330, 122, 100, 88], [112, 220, 90, 62], [224, 222, 110, 62], [340, 216, 86, 62]] },
+        { id: 'south', blobs: [[112, 520, 98, 84], [210, 520, 116, 86], [300, 520, 96, 84], [104, 640, 90, 74], [210, 640, 112, 80], [306, 640, 88, 70]] },
+        { id: 'croc', beach: 5, mud: true, blobs: [[78, 362, 54, 31], [104, 356, 34, 22]] },
+        { id: 'flamingo', beach: 20, blobs: [[366, 362, 50, 29], [340, 366, 34, 22]] },
+        { id: 'speck', beach: 30, blobs: [[246, 786, 19, 12]] }, { id: 'speck2', beach: 30, blobs: [[22, 738, 15, 10]] }, // two with room for one palm each
+        { id: 'deer', blobs: [[108, 806, 64, 38], [148, 812, 42, 30]] },
+      ],
+    }],
+    reef: { x: 330, y: 806, rx: 78, ry: 44 },
+    crossings: [
+      { box: [208, 270, 32, 176], dir: 'v', kind: 'long' },
+      { box: [280, 262, 24, 44], dir: 'v', kind: 'dock' }, // the town dock
+      { box: [176, 700, 24, 44], dir: 'v', kind: 'dock' }, // the south dock
+      { box: [122, 346, 38, 20], dir: 'h', kind: 'dock' }, // the mangrove key's
+      { box: [284, 352, 38, 20], dir: 'h', kind: 'dock', end: 'w' }, // the flamingos'
+      { box: [176, 798, 36, 20], dir: 'h', kind: 'dock' }, // the tiny deer's
+    ],
+    paths: [
+      [[90, 140], [94, 146], [150, 148], [224, 146], [300, 148], [354, 146], [361, 134]], [[204, 130], [206, 146]], [[224, 146], [226, 200], [224, 284]], [[226, 240], [270, 246], [292, 268]],
+      [[224, 424], [222, 500], [224, 560]], [[78, 556], [90, 568], [150, 572], [224, 566]], [[224, 566], [270, 568], [328, 566]], [[224, 560], [226, 610], [206, 660], [188, 704]],
+    ].map((q) => smoothPts(q, false, 6)),
+    plazas: [[224, 148, 19], [224, 564, 23]],
+    props: [
+      // the north key
+      p('stall', 256, 84, { pal: { a: '#8cc83c', b: '#fff9db' } }),
+      p('limetree', 296, 176), p('limetree', 328, 168), p('limetree', 360, 176), p('limetree', 312, 206), p('limetree', 344, 208), p('limetree', 376, 204),
+      p('palm', 136, 60), p('palm', 248, 34), p('palm', 292, 60), p('palm', 14, 90), p('palm', 392, 96), p('palm', 18, 206), p('palm', 392, 224), 
+      p('hibiscus', 24, 128, { c: '#ff5a8a' }), p('hibiscus', 140, 118, { c: '#ff8a4a' }), p('bougain', 300, 112), p('hibiscus', 104, 158, { c: '#ffc83a' }),
+      p('keylamp', 196, 158), p('keylamp', 246, 158), p('keybike', 118, 172), p('traps', 316, 246), p('cooler', 306, 262), p('umbrella', 28, 226, { c: '#ff7a6a' }),
+      // the south key: Hemingway's house, its sign and pool
+      p('hemingway', 276, 456), p('history', 268, 540), p('pool', 318, 592), p('bougain', 384, 530), p('hibiscus', 252, 520, { c: '#ff5a8a' }), p('palm', 246, 438), p('palm', 362, 432), p('palm', 372, 556),
+      p('palm', 134, 446), p('palm', 12, 520), p('palm', 160, 510), p('milezero', 184, 540), p('conchshell', 240, 668), p('laundry', 118, 604, { w: 70 }), p('keylamp', 196, 576), p('keylamp', 250, 576),
+      p('surfboard', 364, 640, { c: '#ff922b' }), p('surfboard', 374, 646, { c: '#4dabf7' }), p('hibiscus', 150, 540, { c: '#ff8a4a' }), p('traps', 144, 690),
+      // the mangrove key
+      p('mangrove', 14, 336), p('mangrove', 40, 322), p('mangrove', 74, 320), p('mangrove', 22, 362), p('mangrove', 52, 374), p('mangrove', 88, 372),
+      // the flamingos' key
+      p('palm', 382, 318), p('palm', 396, 340), p('driftwood', 330, 380),
+      // the tiny deer's key
+      p('palm', 44, 764), p('palm', 70, 752), p('palm', 36, 794), p('hibiscus', 98, 776, { c: '#ffc83a' }), p('bush', 76, 826), p('bush', 126, 834), p('hibiscus', 60, 818, { c: '#ff5a8a' }),
+      // pelicans' pilings in the shallows
+      p('palm', 228, 744), p('palm', 4, 698), p('piling', 316, 292), p('piling', 268, 296), p('piling', 160, 728),
+    ],
+    shop: { x: 278, y: 130 },
+    green: {
+      left: { x: 82, y: 230, w: 80, h: 28 }, right: { x: 268, y: 650, w: 84, h: 36 },
+      idle: [{ x: 190, y: 190 }, { x: 258, y: 260 }, { x: 198, y: 250 }, { x: 206, y: 452 }],
+    },
+    // the great striped buoy at the southern end of the road (buoyart.js)
+    landmark: { x: 28, y: 578, w: BUOY.w, h: BUOY.h, art: 'buoy', foot: [5, 88, 74, 20], stand: { x: 122, y: 684 } },
+    coach: { x: 168, y: 196 },
+    chest: { x: 226, y: 630 },
+    start: { x: 94, y: 143 },
+    slots: {
+      morning: [[52, 146], [134, 146], [178, 158], [262, 160], [322, 158], [392, 158], [200, 224], [242, 200]],
+      afternoon: [[104, 566, MUSIC], [120, 644, LAUNDRY], [184, 488], [286, 582], [188, 612], [262, 612], [250, 490], [230, 700]],
+    },
+    labels: { morning: [224, 262, '⬆ 🌅 Morning quests'], afternoon: [224, 460, '⬇ ☀️ After-school quests'] },
+    // December (xmaslights.js, adventart.js): the advent house's doorstep, the lit tree's foot and the path lanterns, picked by hand on open ground
+    xmas: { advent: [278, 238], tree: [166, 680], lanterns: [[150, 160], [292, 160], [240, 238], [208, 520], [237, 512], [140, 584], [290, 556], [196, 652]] },
+    clearing: { fill: ['#f6ead2', '#ecdcc2', '#fdf6e4'], grass: '#54aa5e' },
+    pond: { lip: '#dcc6b0', water: '#2a9fc6', deep: '#1f82ba', light: '#74d6d2', shine: '#ffffff', pads: false },
+  },
 };
 
 // ---------- building a layout ----------
@@ -899,6 +979,7 @@ export function villageLayout(theme) {
     peaks: spec.peaks,
     islets: spec.islets,
     zones: spec.zones, gorge: spec.gorge, trestle: spec.trestle, mesas: spec.mesas, buttes: spec.buttes, hot: spec.hot, cartRails: spec.cartRails,
+    reef: spec.reef,
     rail: spec.rail ? (spec.rail.pts ? smoothPts(spec.rail.pts, true, 10) : railLoop(spec.rail.box, spec.rail.r)) : null,
     ownSeasons: Boolean(spec.ownSeasons),
     life: spec.life || {},

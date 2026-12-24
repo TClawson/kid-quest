@@ -5,7 +5,7 @@
 // (Show me how): right away for common and uncommon cards and the map, snow and grind cards,
 // after a few rides for rare and legendary ones. Secret cards give no hints and no count.
 import { TRICKS, RARITY, TRICK, HINTS, tryNext, drawCard, likeA, HEIGHTS, LENGTHS, Rider } from './bike.js';
-import { HILLS, SNOW_KINDS } from './slopes.js';
+import { HILLS, hillFor, SNOW_KINDS } from './slopes.js';
 import { openModal, esc, save } from './ctx.js';
 
 /** Rides on the bike (kid.bikeRides) before the thumbs of a rare or legendary card are shown. */
@@ -21,7 +21,7 @@ const FOUND = TRICKS.filter((t) => !t.secret);
 
 /** Where a card can be found, for the dark ones. */
 export function trickHint(t) {
-  if (t.map) return `Only on ${HILLS[t.map]?.name || 'its map'}`;
+  if (t.map) return `Only on ${HILLS[t.map] ? hillFor(t.map, 'summer', 'bike').name : 'its map'}`;
   if (t.snow) return `Only on ${SNOW_KINDS[t.snow]?.name.toLowerCase()} days`;
   if (t.rarity === 'grind') return 'Needs a good bike (pegs)';
   if (t.id === 'golden') return 'Off a golden ramp';

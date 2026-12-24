@@ -22,7 +22,7 @@ export function dinoPrint(kid, id) {
 
 /** Whether the kid can ask for this one now: every bone found, and none waiting already. */
 export function canAskDino(kid, id) {
-  if (!dinoById(id)) return false;
+  if (!dinoById(id) || dinoById(id).noPrint) return false; // (noPrint: there is no print kit for it yet)
   const p = skeletonProgress(id, kid?.digBones || {});
   if (p.have < p.total) return false;
   const m = dinoPrint(kid, id);
