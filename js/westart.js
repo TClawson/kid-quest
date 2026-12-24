@@ -1705,11 +1705,12 @@ export function paintWest(canvas, L, opts = {}, lib = {}) {
   const stand = [
     { y: home.y + home.h, draw: () => out.house(() => ranchF(px, home.x, home.y, home.w, home.h, { roof: opts.homeRoof || '#c84a3a', door: opts.homeRoof || '#e03131' })) },
     ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => { frontF(px, hs.x, hs.y, hs.w, hs.h, { ...looks[i % looks.length], ...hs }); if (hs.craft) craftSign(px, hs); }) })),
-    ...L.props.filter((p) => !flat(p)).map((p) => ({ y: baseOf(p), draw: () => out.mark(STANDS[p.kind] || 'built', () => draw(p)) })),
+    // (the depot's own foot is its wall's: people walk on the platform before it)
+    ...L.props.filter((p) => !flat(p)).map((p) => ({ y: baseOf(p), foot: p.kind === 'depot' ? p.y + 40 : undefined, draw: () => out.mark(STANDS[p.kind] || 'built', () => draw(p)) })),
     ...mesas.map((m, i) => ({ y: m.base, draw: () => out.mark('built', () => { mesaF(px, m, seed + 200 + i * 17); (m.holes || []).forEach((hh) => portalF(px, hh.x, hh.y, hh.w, hh.h, hh.kind)); }) })),
     ...(L.buttes || []).map((m, i) => ({ y: m.base, draw: () => out.mark('built', () => butte(px, m.x0, m.x1, m.top, m.rim, m.base, seed + 300 + i * 13)) })),
   ].sort((a, b) => a.y - b.y);
-  stand.forEach((t) => out.at(t.y, t.draw)); // (each with its foot's row, for who walks behind it: behind.js)
+  stand.forEach((t) => out.at(t.foot ?? t.y, t.draw)); // (each with its foot's row, for who walks behind it: behind.js)
 
   out.put(ctx);
   canvas.west = { L, opts, lib };

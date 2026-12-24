@@ -615,7 +615,7 @@ export const landmarkBlock = (lm) => (lm.foot ? [lm.x + lm.foot[0], lm.y + lm.fo
 export function makeGrid(L, people = [], extra = []) {
   const COLS = Math.ceil(L.W / CELL); const ROWS = Math.ceil(L.H / CELL);
   const block = new Uint8Array(COLS * ROWS);
-  const solid = [...L.obstacles, ...people.map((p) => [p.x - 7, p.y - 8, 14, 10]), [L.chest.x - 12, L.chest.y - 12, 24, 14], ...extra];
+  const solid = [...L.obstacles, ...(L.walls || []), ...people.map((p) => [p.x - 7, p.y - 8, 14, 10]), [L.chest.x - 12, L.chest.y - 12, 24, 14], ...extra];
   for (let r = 0; r < ROWS; r += 1) {
     for (let c = 0; c < COLS; c += 1) {
       const x = c * CELL + CELL / 2; const y = r * CELL + CELL / 2;
