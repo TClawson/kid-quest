@@ -74,7 +74,7 @@ import { viewLab, mountLab, labActions, openLab } from './notolab.js';
 import { viewCompose, mountCompose, composeActions, openCompose } from './composedesk.js';
 import { SEASONS, shownSeason, trySeason, seasonOf } from './seasons.js';
 import {
-  SPECIES, SLOTS, ITEMS, itemById, comingSoon, inSeason, isUnlocked, needLabel, needGap, pianoDaysNeeded, pianoDaysDone, LEGACY_LEVEL, wandPower, defaultBuddy, restingMood, isWorn, ownedFor, addOwned, fitsSpecies, moveWornToBuddy, switchSpecies, hasSpecies, speciesById, buddyOwnedId,
+  SPECIES, SLOTS, ITEMS, itemById, comingSoon, inSeason, isUnlocked, needLabel, needGap, pianoDaysNeeded, pianoDaysDone, LEGACY_LEVEL, wandPower, defaultBuddy, restingMood, isWorn, ownedFor, addOwned, fitsSpecies, moveWornToBuddy, keepStreakMaps, STREAK_MAPS_END, switchSpecies, hasSpecies, speciesById, buddyOwnedId,
   SPORTS, MOVES, unlockedMoves, pickMove, moveWeeks, bestGear, needsGear,
 } from './items.js';
 import { pickVisitors, visitorLines, milestoneBrag, milestoneCheer, MAX_VISITORS } from './visits.js';
@@ -3662,6 +3662,8 @@ function reconcile() {
   if (cloudCfg && !cloud.gotState) return;
   let changed = stampAllowance();
   for (const k of state.kids) if (giveLegacyItems(k)) changed = true;
+  const mapsDay = today() < STREAK_MAPS_END ? today() : STREAK_MAPS_END;
+  for (const k of state.kids) if (keepStreakMaps(k, streakInfo(state, k, mapsDay).best)) changed = true;
   if (shareToday()) changed = true;
   const kid = ui.view === 'kid' && kidById(ui.kidId);
   if (kid) {

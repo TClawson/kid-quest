@@ -15,7 +15,7 @@ v1 runs entirely on one Android tablet. There is no server and no account: every
 - **Celebrations**: sound and XP for each task, confetti for a complete day, and a big celebration with the parent-chosen weekly reward every 7 days.
 - **Reminders** at set times (sound and banner while the app is open, a notification if it's in the background and notifications are allowed).
 - **Animated buddies**: each kid picks a fox, bear, panda, cat or dino. Drawn as 16-bit style pixel art. It is sleepy before the first task, cheers when a task is done, dances when the day is complete, and looks sad after a missed day.
-- **Wardrobe**: backgrounds, hats, glasses and extras unlock with best streak (kept even if a streak ends) and XP level. The ladder is in `js/items.js`.
+- **Wardrobe**: backgrounds, hats, glasses and extras unlock with best streak (kept even if a streak ends) or are bought with coins. The ladder is in `js/items.js`.
 - **Backup and restore** to a JSON file.
 
 ## Putting it on the tablet

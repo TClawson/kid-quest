@@ -298,3 +298,28 @@ test('the arctic fox is a buddy bought once for 300 coins', async () => {
     assert.notEqual(draw({ [item.slot]: item.id }), draw(), `wears ${item.id}`);
   }
 });
+
+test('maps past a two-week streak are bought with coins, except Golden galaxy at six weeks', async () => {
+  const { LEGACY_LEVEL, keepStreakMaps } = await import('../js/items.js');
+  for (const map of ITEMS.filter((i) => i.slot === 'background' && i.id !== 'bg-galaxy')) {
+    assert.ok(!(map.need?.streak > 14), `${map.name} needs no streak over two weeks`);
+  }
+  for (const id of ['bg-castle', 'bg-rainbow']) {
+    const map = itemById(id);
+    assert.ok(map.price > 0, `${id} has a price`);
+    assert.equal(isUnlocked(map, { best: 999, owned: [] }), false, 'a streak no longer wins it');
+    assert.equal(isUnlocked(map, { best: 0, owned: [id] }), true);
+    assert.equal(LEGACY_LEVEL(map), Infinity, 'never handed out as an old level item');
+  }
+  assert.equal(isUnlocked(itemById('bg-galaxy'), { best: 41, owned: [] }), false);
+  assert.equal(isUnlocked(itemById('bg-galaxy'), { best: 42, owned: [] }), true);
+
+  // whoever had already won one keeps it
+  const kid = { owned: ['bg-ocean'], buddy: { species: 'fox' } };
+  assert.equal(keepStreakMaps(kid, 29), false);
+  assert.equal(keepStreakMaps(kid, 30), true);
+  assert.deepEqual(kid.owned, ['bg-ocean', 'bg-castle']);
+  assert.equal(keepStreakMaps(kid, 30), false, 'only once');
+  assert.equal(keepStreakMaps(kid, 60), true);
+  assert.deepEqual(kid.owned, ['bg-ocean', 'bg-castle', 'bg-rainbow']);
+});

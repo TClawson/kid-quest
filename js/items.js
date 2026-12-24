@@ -37,6 +37,8 @@ export const isWorn = (item) => WORN_SLOTS.includes(item?.slot);
 // need: { streak: n } uses the kid's BEST streak ever, so a broken streak never takes items away.
 // price: n is a shop item: the kid buys it with coins (each task earns coins; parents can set how many) and keeps it.
 // Items with neither are free from the start.
+// wasStreak: n was a streak prize until STREAK_MAPS_END (Taylor, 2026-12-24: maps past a two-week
+// streak are bought instead, except Golden galaxy at six weeks). Who had won it keeps it: keepStreakMaps.
 // species: 'fox' is a buddy special: only that kind of buddy sees it in the shop and can wear it.
 // need: { pianoWeeks: n } counts TOTAL piano days done, in a row or not (Taylor, 2026-12-08;
 // it was the best piano streak before): n weeks' worth of the kid's piano days (n x their piano
@@ -47,13 +49,13 @@ const BASE_ITEMS = [
   { id: 'bg-sunset', slot: 'background', name: 'Sunset beach', need: { streak: 3 } },
   { id: 'bg-ocean', slot: 'background', name: 'Under the sea', price: 100 },
   { id: 'bg-space', slot: 'background', name: 'Outer space', need: { streak: 14 } },
-  { id: 'bg-castle', slot: 'background', name: 'Castle', need: { streak: 30 } },
+  { id: 'bg-castle', slot: 'background', name: 'Castle', price: 400, wasStreak: 30 },
   { id: 'bg-volcano', slot: 'background', name: 'Volcano island', price: 300 },
   { id: 'bg-rainforest', slot: 'background', name: 'Rainforest', price: 300 },
   { id: 'bg-fjord', slot: 'background', name: 'Alaskan Fjord', price: 500 },
   { id: 'bg-west', slot: 'background', name: 'Wild West', price: 500 },
-  { id: 'bg-rainbow', slot: 'background', name: 'Rainbow land', need: { streak: 60 } },
-  { id: 'bg-galaxy', slot: 'background', name: 'Golden galaxy', need: { streak: 100 } },
+  { id: 'bg-rainbow', slot: 'background', name: 'Rainbow land', price: 500, wasStreak: 60 },
+  { id: 'bg-galaxy', slot: 'background', name: 'Golden galaxy', need: { streak: 42 } },
 
   { id: 'hat-cap', slot: 'hat', name: 'Ball cap', price: 40 },
   { id: 'hat-party', slot: 'hat', name: 'Party hat', need: { streak: 5 } },
@@ -280,8 +282,23 @@ export function isUnlocked(item, progress) {
 // Buddy specials came later too.
 // Furniture came later too, and so did the wizard set.
 // Holiday items too: they are only ever sold in December.
+// Maps that were streak prizes (wasStreak) were never level items either.
 const LATER = new Set(['hat-wizard-star', 'face-beard', 'neck-robe', 'hand-wand']);
-export const LEGACY_LEVEL = (item) => (item.price && !item.base && !item.species && !item.home && !item.holiday && !LATER.has(item.id) ? item.price / 20 : Infinity);
+export const LEGACY_LEVEL = (item) => (item.price && !item.base && !item.species && !item.home && !item.holiday && !item.wasStreak && !LATER.has(item.id) ? item.price / 20 : Infinity);
+
+/** The last day a best streak still won the maps marked wasStreak. */
+export const STREAK_MAPS_END = '2026-12-24';
+
+/**
+ * Give a kid the maps their best streak had won before those went on sale, so nobody has to buy
+ * a map they already had. best: the kid's best streak as of STREAK_MAPS_END, so a later streak
+ * never wins one and it is safe to run again. Returns true if it changed the kid.
+ */
+export function keepStreakMaps(kid, best) {
+  const won = ITEMS.filter((i) => i.wasStreak && best >= i.wasStreak && !(kid.owned || []).includes(i.id));
+  for (const item of won) addOwned(kid, item);
+  return won.length > 0;
+}
 
 /** Whether a buddy of this species can have this item: buddy specials are for their own species only. */
 export const fitsSpecies = (item, species) => !item?.species || item.species === species;

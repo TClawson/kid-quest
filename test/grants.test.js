@@ -131,3 +131,15 @@ test('the restore counts a bought buddy at its price', () => {
   restoreBackup(kid, { kid_a: { owned: [], buddyOwned: {}, spent: 0 } });
   assert.equal(kid.spent, 300);
 });
+
+test('a guest map a little kid is visiting is not given to them', () => {
+  const kid = (over) => ({ id: 'k', owned: [], buddy: { species: 'cat', outfit: { background: 'bg-castle' } }, ...over });
+  const visiting = kid({ guestMaps: ['bg-castle'], homeMap: 'bg-meadow' });
+  assert.equal(restoreFromRecord(visiting), false);
+  assert.deepEqual(visiting.owned, []);
+  const stopped = kid({ guestMaps: [], homeMap: 'bg-meadow' }); // the parent just took it off the list
+  assert.equal(restoreFromRecord(stopped), false);
+  const own = kid({ homeMap: 'bg-castle' }); // their own map, lost from the list: put back
+  assert.equal(restoreFromRecord(own), true);
+  assert.deepEqual(own.owned, ['bg-castle']);
+});
