@@ -363,7 +363,7 @@ export const CRITTERS = [
   {
     id: 'zion-bat', map: 'bg-zion', name: 'Spotted bat', rarity: 'common', how: ['fly'], from: 'tunnel', tunnel: true,
     look: { plan: 'bat', len: 22, fur: '#2b2530', belly: '#8a6a70', dark: '#4a3840', bigEars: '#f0a8a4', mark: 'spots' },
-    where: 'Spotted bats live in the dry canyons of western North America and tuck into cracks high in the cliffs by day. Zion has 19 or so kinds of bats, and even a tunnel more than a mile long.',
+    where: 'Spotted bats live in the dry canyons of western North America and tuck into cracks high in the cliffs by day. Zion has 17 kinds of bats, and even a tunnel more than a mile long.',
     eats: 'Moths. It bites off the wings and eats the rest.',
     wow: 'Its pink ears are nearly as long as its body, and it rolls them up to sleep! It has three white spots on its black back. Most bats squeak too high for us, but some people can hear this one clicking.',
   },
