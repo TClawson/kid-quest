@@ -4,7 +4,7 @@
 // skeleton. Each comes back as a little canvas; the facing ones face east (mirror for west).
 
 import { inEll, pixelBuffer, line } from './pixelkit.js';
-import { ZN, zspr, raftB, goblinF } from './zionart.js';
+import { ZN, zspr, raftB } from './zionart.js';
 
 /** Paints into a fresh w x h canvas. */
 function sheet(w, h, paint) {
@@ -153,10 +153,3 @@ export function skeleton(beat = 0) {
     }, { pad: 2, outline: () => '#4a2a3a' });
   });
 }
-/** A goblin rock up and about, eyes open and mouth wide (the secret show's conga line): 20 x h + 6. */
-export const wokenGoblin = (h, seed, mouth = 0) => sheet(20, h + 6, (px) => {
-  goblinF(px, 2, 2, h, seed);
-  const y = 2 + Math.round(h * 0.2);
-  for (const x of [5, 10]) { px(x, y, '#2c1428', 5, 5); px(x + 1, y + 1, '#fff6d8', 3, 3); px(x + 2, y + 1, '#2c1428', 1, 2); }
-  px(8, y + 6, '#2c1428', 5, 2 + mouth); if (mouth) px(9, y + 7, '#ff7a9a', 3, 1);
-});

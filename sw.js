@@ -115,6 +115,7 @@ const SHELL = [
   'js/westlife.js',
   'js/zionart.js',
   'js/zionsprites.js',
+  'js/zionbones.js',
   'js/zionlife.js',
   'js/fjordlife.js',
   'js/meadowlife.js',

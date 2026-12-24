@@ -85,8 +85,8 @@
 /* what the landmark says would be in the way of its own show */
 .village.show-on .v-lm-bubble { visibility: hidden; }
 .v-buddy.v-riding::after, .v-buddy.v-afloat::after, .v-buddy.v-atop::after { display: none; }
-/* the buddy leads the goblins' conga line in the show (mapshow.js), so it isn't standing by as well */
-.village:has(.map-show.goblins-out) .v-buddy { visibility: hidden; }
+/* the buddy is in the raft in Zion's show (mapshow.js), so it isn't standing by as well */
+.village:has(.map-show.buddy-away) .v-buddy { visibility: hidden; }
 /* Zion Canyon: sitting in a raft (v-afloat: only the feet are down in it), up on the cliff trail or the bike (v-atop, nothing hides them), and over the jump */
 .v-buddy.v-afloat .v-flip { clip-path: inset(0 0 22% 0); }
 .v-buddy.v-backflip .v-flip .buddy { animation: v-backflip 1.1s linear infinite; }
