@@ -82,7 +82,7 @@ test('perks come from the special materials, never the squad\'s own', () => {
 
 test('the move pictures show each piece\'s steps', () => {
   const dots = (job) => count(moveDiagram(job), /r="2" fill="#2f9e44"/g);
-  assert.deepEqual(Object.fromEntries(JOBS.map((j) => [j, dots(j)])), { hero: 8, leader: 16, line: 3, heavy: 3, sharp: 4, spec: 8 });
+  assert.deepEqual(Object.fromEntries(JOBS.map((j) => [j, dots(j)])), { hero: 8, leader: 16, line: 8, heavy: 8, sharp: 8, spec: 16 });
   const rays = (job) => count(moveDiagram(job), /stroke="#f59f00" stroke-width="2.6"/g);
   assert.deepEqual(Object.fromEntries(JOBS.map((j) => [j, rays(j)])), { hero: 0, leader: 0, line: 4, heavy: 1, sharp: 4, spec: 0 });
   for (const j of JOBS) assert.ok(SB_RULES[j]?.length === 2 && SK_JOBS[j], j);
@@ -141,7 +141,7 @@ test('the printed pages: rules with a name line and "try" marks, a card per figu
   assert.equal(count(sb[1], /class="tg-diag"/g), 12, 'six pieces on each player\'s half');
   assert.equal(count(pieces.join(''), /class="tg-piece"/g), 6 * KIT_SQUADS.length, 'a paper piece per figure');
   assert.equal(count(pieces.join(''), /aria-label="Crater tile"/g), 4);
-  assert.equal(count(pieces.join(''), /aria-label="Rank-up badge"/g), 8);
+  assert.equal(count(pieces.join(''), /aria-label="Edge sign [A-H1-8]"/g), 16, 'letters and numbers for the robot game');
   const sk = skirmishPages();
   assert.equal(sk.length, 2 + KIT_SQUADS.length + 2 + 7);
   assert.match(sk[0], /Our name for this game/);

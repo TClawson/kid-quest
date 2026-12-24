@@ -2,7 +2,8 @@
 // (craftguides.js). The plan is the doc "Star Ranger tabletop games: plan in words", decided
 // 2026-12-17 to 2026-12-20:
 // - Starboard: a short battle on an ordinary chess or checkers board, no dice. One squad a side:
-//   the hero and five troopers, each with its own move, firing rays and jumping like checkers.
+//   the hero and five troopers, each with its own way to take, firing rays and jumping like checkers. The rules were
+//   tuned with computer players on 2026-12-24 (scripts/starboard-sim.mjs).
 // - Portal Skirmish: a battle on the kitchen table, on a map of big hex tiles that is new every game, with dice.
 //   Each figure acts on its own with two actions; the materials in its recipe give a small perk.
 // Both names are working names: the kids name the games (the printed rules have a line for it).
@@ -162,7 +163,7 @@ function board(cols, rows, x0, y0, s) {
   return { svg: `${out}</g>`, at: (c, r) => [x0 + (c + 0.5) * s, y0 + (r + 0.5) * s], s, x0, y0, cols, rows };
 }
 /** A crater tile on a square. */
-function crater(x, y, s, i = null) {
+export function crater(x, y, s, i = null) {
   const r = s * 0.4;
   return `<g${i === null ? '' : fresh(i)}><circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="#8d7b68" stroke="${INK}" stroke-width="${f(s * 0.05)}"/><ellipse cx="${f(x)}" cy="${f(y + r * 0.12)}" rx="${f(r * 0.66)}" ry="${f(r * 0.55)}" fill="#4f4236"/><ellipse cx="${f(x - r * 0.2)}" cy="${f(y - r * 0.2)}" rx="${f(r * 0.22)}" ry="${f(r * 0.12)}" fill="#b4a38f"/></g>`;
 }
@@ -250,57 +251,55 @@ function sbHero() {
 }
 
 function sbLeader() {
-  let out = svgOpen('The leader moves up to two squares in a straight line; a friend beside it may step too') + paper();
+  let out = svgOpen('The leader moves up to two squares in a straight line, any way') + paper();
   const b = board(5, 5, 16, 12, 29);
   out += b.svg;
   let k = 0;
-  for (const [dc, dr] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [0, 1], [1, 1]]) {
+  for (const [dc, dr] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) {
     for (const n of [1, 2]) out += dot(...b.at(2 + dc * n, 2 + dr * n), 29, k++);
   }
-  out += token('leader', 'a', ...b.at(2, 2), 11) + token('line', 'a', ...b.at(1, 3), 11);
-  const [fx, fy] = b.at(1, 3);
-  out += arrow(fx, fy + 12, fx, fy + 27, { w: 2.2, color: '#7048e8', i: k });
-  out += label(210, 132, 'then a friend', { size: 8 }) + label(210, 141, 'beside it may', { size: 8 }) + label(210, 150, 'step one too', { size: 8 });
+  out += token('leader', 'a', ...b.at(2, 2), 11);
+  out += label(210, 141, 'one or two', { size: 8 }) + label(210, 150, 'squares, any way', { size: 8 });
   return `${out}</svg>`;
 }
 
 function sbLine() {
-  let out = svgOpen('The line piece steps forward or sideways; its ray goes up to three squares straight') + paper();
+  let out = svgOpen('The line piece steps one square any way; its ray goes up to three squares straight') + paper();
   const b = board(5, 5, 16, 12, 29);
   out += b.svg + theirSide(210, 14);
   const [sx, sy] = b.at(1, 3);
   const [tx, ty] = b.at(4, 3);
   out += ray(sx + 11, sy, tx - 10, ty, 5, 0) + takenToken('heavy', 'b', tx, ty, 11, 1);
   [2, 3, 4].forEach((c, n) => { const [x, y] = b.at(c, 3); out += label(x, y + 24, String(n + 1), { size: 9 }); });
-  out += dot(...b.at(1, 2), 29, 2) + dot(...b.at(0, 3), 29, 3) + dot(...b.at(2, 3), 29, 4);
+  [[0, 2], [1, 2], [2, 2], [0, 3], [2, 3], [0, 4], [1, 4], [2, 4]].forEach(([c, r], n) => { out += dot(...b.at(c, r), 29, 2 + n); });
   out += token('line', 'a', sx, sy, 11);
   out += label(210, 141, 'ray: 3 squares', { size: 8 }) + label(210, 150, 'along a line', { size: 8 });
   return `${out}</svg>`;
 }
 
 function sbHeavy() {
-  let out = svgOpen('The heavy piece steps forward or sideways; its cannon fires straight ahead, any distance') + paper();
+  let out = svgOpen('The heavy piece steps one square any way; its cannon fires straight ahead, up to five squares') + paper();
   const b = board(5, 5, 16, 12, 29);
   out += b.svg + theirSide(210, 14);
   const [sx, sy] = b.at(2, 4);
   const [tx, ty] = b.at(2, 0);
   out += ray(sx, sy - 11, tx, ty + 10, 6, 0) + takenToken('spec', 'b', tx, ty, 11, 1);
-  out += dot(...b.at(1, 4), 29, 2) + dot(...b.at(3, 4), 29, 3) + dot(...b.at(2, 3), 29, 4);
+  [[1, 3], [2, 3], [3, 3], [1, 4], [3, 4]].forEach(([c, r], n) => { out += dot(...b.at(c, r), 29, 2 + n); });
   out += token('heavy', 'a', sx, sy, 11);
-  out += label(210, 141, 'cannon: only', { size: 8 }) + label(210, 150, 'straight ahead', { size: 8 });
+  out += label(210, 141, 'cannon: ahead,', { size: 8 }) + label(210, 150, 'up to 5 squares', { size: 8 });
   return `${out}</svg>`;
 }
 
 function sbSharp() {
-  let out = svgOpen('The sharpshooter steps one square on a diagonal; its ray flies along any diagonal') + paper();
+  let out = svgOpen('The sharpshooter steps one square any way; its ray flies up to four squares along a diagonal') + paper();
   const b = board(5, 5, 16, 12, 29);
   out += b.svg;
   const [sx, sy] = b.at(1, 3);
   const [tx, ty] = b.at(4, 0);
   out += ray(sx + 8, sy - 8, tx - 8, ty + 8, 5, 0) + takenToken('leader', 'b', tx, ty, 11, 1);
-  out += dot(...b.at(0, 2), 29, 2) + dot(...b.at(2, 2), 29, 3) + dot(...b.at(0, 4), 29, 4) + dot(...b.at(2, 4), 29, 5);
+  [[0, 2], [1, 2], [2, 2], [0, 3], [2, 3], [0, 4], [1, 4], [2, 4]].forEach(([c, r], n) => { out += dot(...b.at(c, r), 29, 2 + n); });
   out += token('sharp', 'a', sx, sy, 11);
-  out += label(210, 141, 'ray: any', { size: 8 }) + label(210, 150, 'diagonal', { size: 8 });
+  out += label(210, 141, 'ray: 4 squares', { size: 8 }) + label(210, 150, 'on a diagonal', { size: 8 });
   return `${out}</svg>`;
 }
 
@@ -332,22 +331,22 @@ function sbJump() {
   return `${out}</svg>`;
 }
 
-function sbRankUp() {
-  let out = svgOpen('A trooper that reaches the far row ranks up and can step any way') + paper();
+function sbAcross() {
+  let out = svgOpen('A trooper that reaches the far row is picked up; two of them win') + paper();
   const b = board(5, 5, 16, 12, 29);
   out += b.svg + farRow(b);
-  const [x0, y0] = b.at(1, 1);
-  out += arrow(x0, y0 + 13, x0, y0 - 17, { w: 2.4, i: 0 });
-  let k = 1;
-  for (const [c, r] of [[0, 0], [2, 0], [0, 1], [2, 1]]) out += dot(...b.at(c, r), 29, k++);
-  out += token('sharp', 'a', ...b.at(1, 0), 11, { badge: true, fresh: true, i: k });
+  [['sharp', 1], ['line', 3]].forEach(([job, c], k) => {
+    const [x, y] = b.at(c, 2);
+    out += token(job, 'a', x, y, 11, { dim: true }) + arrow(x, y - 13, x, y - 58 + 13, { w: 2.4, i: k * 2 });
+    out += token(job, 'a', ...b.at(c, 0), 11, { badge: true, fresh: true, i: k * 2 + 1 });
+  });
   out += label(210, 22, 'far row', { size: 8 });
-  out += label(210, 132, 'a badge: now', { size: 8 }) + label(210, 141, 'it can also step', { size: 8 }) + label(210, 150, 'one any way', { size: 8 });
+  out += label(210, 132, 'picked up:', { size: 8 }) + label(210, 141, 'take it off.', { size: 8 }) + label(210, 150, 'Two across win!', { size: 8 });
   return `${out}</svg>`;
 }
 
 function sbWin() {
-  let out = svgOpen('Take their hero, or walk your own hero onto their back row') + paper();
+  let out = svgOpen('Take their hero, or get across: your hero, or two troopers') + paper();
   const l = board(4, 4, 12, 18, 25);
   out += l.svg + takenToken('hero', 'b', ...l.at(2, 1), 9, 1);
   out += token('leader', 'a', ...l.at(1, 2), 9, { dim: true }) + arrow(...l.at(1, 2), ...l.at(2, 1).map((v, n) => v + (n ? 8 : -8)), { w: 2.4, i: 0 });
@@ -357,8 +356,8 @@ function sbWin() {
   out += r.svg + farRow(r);
   out += token('hero', 'a', ...r.at(1, 1), 9, { dim: true }) + arrow(...r.at(1, 1).map((v, n) => v - (n ? 10 : 0)), ...r.at(1, 0).map((v, n) => v + (n ? 10 : 0)), { w: 2.4, i: 2 });
   out += token('hero', 'a', ...r.at(1, 0), 9, { fresh: true, i: 3 });
-  out += label(198, 140, 'or reach their back row');
-  out += label(198, 152, 'the rescue ship picks it up', { size: 8, weight: 400 });
+  out += label(198, 140, 'or get your hero across');
+  out += label(198, 152, '(or two troopers)', { size: 8, weight: 400 });
   return `${out}</svg>`;
 }
 
@@ -594,15 +593,15 @@ export function starboardGuide() {
       { title: 'Hide your setup', words: 'Stand a book up. Put your six pieces anywhere in your back two rows.', svg: sbSetup() },
       { title: 'Craters', words: 'Lift the books together. Take turns placing two craters each in the middle.', svg: sbCraters() },
       { title: 'Your turn', words: 'Move one piece or fire one ray. A ray stops at the first piece.', svg: sbTurn() },
-      { title: 'Hero', words: "Steps one square any way. With a friend beside it, rays can't hit it.", svg: sbHero() },
-      { title: 'Leader', words: 'Moves up to two squares any way. A friend beside it may step too.', svg: sbLeader() },
-      { title: 'Line', words: 'Steps forward or sideways. Its ray shoots up to three squares straight.', svg: sbLine() },
-      { title: 'Heavy', words: 'Steps forward or sideways. Its cannon fires straight ahead, as far as it likes.', svg: sbHeavy() },
-      { title: 'Sharpshooter', words: 'Steps one square on a diagonal. Its ray flies along any diagonal, any distance.', svg: sbSharp() },
-      { title: 'Specialist', words: 'Jumps like a chess knight. Friends beside it are safe from rays.', svg: sbSpec() },
-      { title: 'Jump like checkers', words: 'Jump over an enemy next to you, like checkers. Keep jumping while you can.', svg: sbJump() },
-      { title: 'Rank up', words: 'A trooper that reaches the far row ranks up: it can step any way.', svg: sbRankUp() },
-      { title: 'How to win', words: 'Take their hero, or walk your own hero onto their back row.', svg: sbWin() },
+      { title: 'Hero', words: "Steps one square any way. A friend beside it? Rays can't hit it.", svg: sbHero() },
+      { title: 'Leader', words: 'Moves one or two squares any way. Takes by landing on an enemy.', svg: sbLeader() },
+      { title: 'Line', words: 'Steps one square any way. Its ray shoots up to three squares straight.', svg: sbLine() },
+      { title: 'Heavy', words: 'Steps one square any way. Its cannon fires five squares, only straight ahead.', svg: sbHeavy() },
+      { title: 'Sharpshooter', words: 'Steps one square any way. Its ray flies four squares along a diagonal.', svg: sbSharp() },
+      { title: 'Specialist', words: 'Steps, or jumps like a chess knight. Friends beside it are safe from rays.', svg: sbSpec() },
+      { title: 'Jump like checkers', words: 'Any trooper can jump over an enemy next to it, and then jump again.', svg: sbJump() },
+      { title: 'Get across', words: 'A trooper that reaches the far row is picked up. Two across win!', svg: sbAcross() },
+      { title: 'How to win', words: 'Take their hero, get your hero across, or get two troopers across.', svg: sbWin() },
     ],
   };
 }
@@ -664,29 +663,32 @@ export function pieceSvg(squad, job, { name = true } = {}) {
 
 // --- Starboard ---
 
+/** How many squares each gun's ray reaches, and how many troopers across win. scripts/starboard-sim.mjs
+ * tried many numbers: with these every piece gets used, going first is no help and hiding at home loses. */
+export const SB_REACH = { line: 3, sharp: 4, heavy: 5 };
+export const SB_ACROSS = 2;
+
+const LANDS = 'By moving onto an enemy.';
 /** Starboard's pieces: [how it moves, how it takes]. */
 export const SB_RULES = {
-  hero: ['1 square in any direction.', 'Moves onto an enemy. <b>Bodyguard:</b> no ray can hit it while a friend stands next to it.'],
-  leader: [`Up to 2 squares in a straight line, any direction. It can't pass over pieces. ${TRY}`, 'Moves onto an enemy. <b>Rally:</b> after it moves, one friend next to it may also step 1 square.'],
-  line: ['1 square forward or sideways.', 'Ray along its row or column, up to 3 squares.'],
-  heavy: ['1 square forward or sideways.', 'Cannon straight ahead, any distance. It can only fire forward.'],
-  sharp: ['1 square diagonally.', 'Ray along any diagonal, any distance.'],
-  spec: ['Jumps like a chess knight (rocket boots), even over craters.', 'Lands on an enemy. <b>Shield:</b> friends next to it can\'t be hit by rays.'],
+  hero: ['1 square any way.', `${LANDS} <b>Bodyguard:</b> no ray can hit it while a friend stands next to it.`],
+  leader: ["1 or 2 squares in a straight line, any way. It can't pass over pieces.", LANDS],
+  line: ['1 square any way.', `Ray along its row or column, up to ${SB_REACH.line} squares.`],
+  heavy: ['1 square any way.', `Cannon ray up to ${SB_REACH.heavy} squares toward the other side's back row, never sideways or back.`],
+  sharp: ['1 square any way.', `Ray along a diagonal, up to ${SB_REACH.sharp} squares.`],
+  spec: ['1 square any way, or a jump like a chess knight, even over pieces and craters.', `${LANDS} <b>Shield:</b> friends next to it can't be hit by rays. It doesn't shield itself.`],
 };
 
-/** The figures that play a job in the kit's squads: "Rifleman, Ash Warrior, Harpooner" (short: it has to fit the table). */
-const whoPlays = (job) => KIT_SQUADS.map((sq) => recipeById(SQUAD_JOBS[sq][job])?.name.replace(/^(Ranger|Tide) /, '')).filter(Boolean).join(', ');
-
 function sbRulesPage() {
-  const rows = JOBS.map((j) => `<tr><td>${jobSign(j)}</td><th>${JOB_NAME[j]}<small>${esc(whoPlays(j))}</small></th><td>${SB_RULES[j][0]}</td><td>${SB_RULES[j][1]}</td></tr>`).join('');
+  const rows = JOBS.map((j) => `<tr><td>${jobSign(j)}</td><th>${JOB_NAME[j]}</th><td>${SB_RULES[j][0]}</td><td>${SB_RULES[j][1]}</td></tr>`).join('');
   const tally = Array.from({ length: 30 }, (_, i) => `<i>${i + 1}</i>`).join('');
-  return `${top('♟️', 'Starboard: the rules', 'Two squads meet on a chess board. On your turn, move one piece or fire one ray. Starboard is only a working name.')}
+  return `${top('♟️', 'Starboard: the rules', 'Two squads meet on a chess board. Starboard is only a working name.')}
     ${nameLine}
     <div class="tg-two">
       <div>
         <h2>Set up</h2>
         <ol>
-          <li>Each player takes a squad: a hero and five troopers. No hero printed yet? A trooper with a ring on its base stands in. The paper pieces work too.</li>
+          <li>Each player takes a squad: a hero and five troopers. The paper pieces work too.</li>
           <li>Stand a book up in front of your side. Put your six pieces anywhere in your back two rows, each facing the other side.</li>
           <li>Lift the books together. Then take turns putting two crater tiles each on empty squares in the middle four rows.</li>
           <li>The younger player goes first. ${TRY}</li>
@@ -695,8 +697,13 @@ function sbRulesPage() {
       <div>
         <h2>Your turn</h2>
         <p>Move one piece, <b>or</b> fire one ray. That's all.</p>
-        <h2>Winning</h2>
-        <p>Take the other hero, or walk your own hero onto the other side's back row, where the rescue ship picks it up. If 30 turns pass with nothing taken, the player with more pieces wins. Tick a turn off each time:</p>
+        <h2>Three ways to win ${TRY}</h2>
+        <ul>
+          <li>Take the other hero.</li>
+          <li>Walk your own hero onto the other side's back row.</li>
+          <li>Get ${SB_ACROSS === 2 ? 'two' : SB_ACROSS} of your troopers there. The rescue ship picks each one up: take it off the board.</li>
+        </ul>
+        <p>If 30 turns in a row (15 each) pass with nothing taken and nobody picked up, the player who lost fewer pieces wins. Picked-up troopers are not lost. The same? Then the hero that is farther ahead wins, or it's a draw. Tick the turns off:</p>
         <div class="tg-tally">${tally}</div>
       </div>
     </div>
@@ -706,15 +713,17 @@ function sbRulesPage() {
       <div>
         <h2>Rules for every piece</h2>
         <ul>
-          <li><b>Jump like checkers:</b> instead of its move, any trooper may jump straight over an enemy next to it to the empty square just beyond, and take it. It keeps jumping in the same turn while it can.</li>
-          <li><b>Rays:</b> a ray stops at the first piece or crater in its way. If that piece is an enemy, take it off the board. A friend in the way blocks the shot.</li>
+          <li><b>Next to</b> means touching, corners count.</li>
+          <li><b>One step:</b> every piece can walk 1 square to an empty square next to it, any way. ${TRY} Only the Hero, the Leader and the Specialist take by moving onto an enemy.</li>
+          <li><b>Jump like checkers:</b> instead of its move, any trooper may jump over an enemy next to it, corners too, to the empty square just beyond, and take it. It may jump again in the same turn, turn between jumps, or stop. Jumping a hero takes it.</li>
+          <li><b>Rays:</b> a ray stops at the first piece or crater in its way. If that piece is an enemy, take it off the board. A friend, or a piece that rays can't hit, stops the ray too.</li>
           <li><b>Craters:</b> no piece can stand on a crater or jump over one, except the Specialist's knight jump.</li>
         </ul>
       </div>
       <div>
         <ul class="tg-nohead">
-          <li><b>Rank up:</b> a trooper that reaches the far row ranks up. Give it a badge. From now on it can also step 1 square in any direction, like the hero.</li>
           <li><b>Same squad on both sides?</b> One player puts a paper marker under each of their pieces.</li>
+          <li><b>Play against the robot:</b> choose Robot on the battle screen. It names the piece and the square, and you move it. Lay the paper letters along your edge from the left, the numbers up the left side.</li>
           <li><b>Duel rule, if you like:</b> when a hero is attacked, both players roll a die. The attacker must roll equal or higher, or the attacking piece is taken instead.</li>
         </ul>
         <p class="tg-note">This is a test game. Rules marked ${TRY} are new. If a rule doesn't work, cross it out, write what worked, and tell a grown-up.</p>
@@ -734,12 +743,11 @@ export function moveDiagram(job) {
   const steps = [];
   const rays = [];
   const king = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
-  if (job === 'hero') steps.push(...king);
-  if (job === 'leader') for (const [dx, dy] of king) steps.push([dx, dy], [dx * 2, dy * 2]);
-  if (job === 'line' || job === 'heavy') steps.push([0, -1], [-1, 0], [1, 0]);
-  if (job === 'line') rays.push([0, -1, 3], [0, 1, 3], [-1, 0, 3], [1, 0, 3]);
-  if (job === 'heavy') rays.push([0, -1, 9]);
-  if (job === 'sharp') { steps.push([-1, -1], [1, -1], [-1, 1], [1, 1]); rays.push([-1, -1, 9], [1, -1, 9], [-1, 1, 9], [1, 1, 9]); }
+  steps.push(...king);
+  if (job === 'leader') for (const [dx, dy] of king) steps.push([dx * 2, dy * 2]);
+  if (job === 'line') for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) rays.push([dx, dy, SB_REACH.line]);
+  if (job === 'heavy') rays.push([0, -1, SB_REACH.heavy]);
+  if (job === 'sharp') for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) rays.push([dx, dy, SB_REACH.sharp]);
   if (job === 'spec') steps.push([-2, -1], [-2, 1], [2, -1], [2, 1], [-1, -2], [1, -2], [-1, 2], [1, 2]);
   for (const [dx, dy, len] of rays) {
     const k = Math.min(len, 3);
@@ -748,6 +756,7 @@ export function moveDiagram(job) {
     out += `<path d="M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}" stroke="${RAY}" stroke-width="2.6" stroke-linecap="round"/>`;
     if (len > 3) out += `<path d="M${f(x2 + dx * 3)} ${f(y2 + dy * 3)}l${f(-dx * 3 - dy * 2.4)} ${f(-dy * 3 + dx * 2.4)}M${f(x2 + dx * 3)} ${f(y2 + dy * 3)}l${f(-dx * 3 + dy * 2.4)} ${f(-dy * 3 - dx * 2.4)}" stroke="${RAY}" stroke-width="1.6" stroke-linecap="round" fill="none"/>`;
   }
+  if (rays.length) out += `<text x="${rays[0][0] ? 13 : 42}" y="8" font-size="9" font-family="sans-serif" font-weight="800" fill="${INK}">${rays[0][2]}</text>`; // how far
   for (const [dx, dy] of steps) { const [x, y] = at(c + dx, c + dy); out += `<circle cx="${f(x)}" cy="${f(y)}" r="2" fill="${GREEN}"/>`; }
   const [px, py] = at(c, c);
   out += `<circle cx="${px}" cy="${py}" r="4.4" fill="${INK}"/><g transform="translate(${px} ${py}) scale(4.4)">${glyph(job, '#fff')}</g>`;
@@ -757,35 +766,35 @@ export function moveDiagram(job) {
 function sbCardsPage() {
   const SHORT = {
     hero: "Steps 1 any way and takes by moving onto an enemy. While a friend is next to it, rays can't hit it.",
-    leader: 'Up to 2 squares straight, any way. Takes by moving onto an enemy. Then a friend next to it may step 1.',
-    line: 'Steps 1 forward or sideways. Ray up to 3 squares along its row or column.',
-    heavy: 'Steps 1 forward or sideways. Cannon straight ahead, any distance.',
-    sharp: 'Steps 1 diagonally. Ray along any diagonal, any distance.',
-    spec: "Jumps like a knight, even over craters, and takes by landing on an enemy. Friends next to it can't be hit by rays.",
+    leader: 'Moves 1 or 2 squares straight, any way. Takes by moving onto an enemy.',
+    line: `Steps 1 any way. Ray up to ${SB_REACH.line} squares along its row or column.`,
+    heavy: `Steps 1 any way. Cannon straight ahead, up to ${SB_REACH.heavy} squares.`,
+    sharp: `Steps 1 any way. Ray up to ${SB_REACH.sharp} squares along a diagonal.`,
+    spec: "Steps 1 any way or jumps like a knight. Takes by landing on an enemy. Friends next to it can't be hit by rays.",
   };
   const half = () => `<section class="tg-half">
-      <h3>Starboard pieces <small>green dots: steps · orange: rays · forward is up</small></h3>
+      <h3>Starboard pieces <small>green dots: steps · orange: rays, with how far · forward is up</small></h3>
       <div class="tg-sbcards">${JOBS.map((j) => `<div class="tg-sbcard"><b>${jobSign(j)} ${JOB_NAME[j]}</b>${moveDiagram(j)}<p>${esc(SHORT[j])}</p></div>`).join('')}</div>
-      <p class="tg-every"><b>Every trooper:</b> may jump an enemy next to it, like checkers, and keep jumping. Far row: rank up and also step 1 any way.</p>
+      <p class="tg-every"><b>Every trooper:</b> may jump an enemy next to it, like checkers, and keep jumping. Far row: picked up. Win: take their hero, or get your hero or two troopers across.</p>
     </section>`;
   return `${top('♟️', 'Starboard: piece cards', 'One for each player. Cut along the dashed line.')}${half()}<div class="tg-cut" aria-hidden="true">✂</div>${half()}`;
 }
 
 function sbPiecesPages() {
   const craterTile = `<svg class="tg-crater" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Crater tile"><rect x="0.5" y="0.5" width="99" height="99" fill="#e6d8c0" stroke="${INK}" stroke-width="1"/>${crater(50, 44, 78)}<text x="50" y="93" font-size="9" font-family="sans-serif" font-weight="800" text-anchor="middle" fill="${INK}">crater</text></svg>`;
-  const badge = `<svg class="tg-badge" viewBox="-1.1 -1.1 2.2 2.2" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Rank-up badge"><circle r="1" fill="${GOLD}" stroke="${INK}" stroke-width="0.08"/>${glyph('hero', '#fff')}</svg>`;
+  const edge = (t) => `<svg class="tg-badge" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Edge sign ${t}"><rect x="0.5" y="0.5" width="19" height="19" rx="3" fill="#fff3d6" stroke="${INK}"/><text x="10" y="15" font-size="14" font-family="sans-serif" font-weight="800" text-anchor="middle" fill="${INK}">${t}</text></svg>`;
   const squad = (sq, tiles) => {
     const look = LOOK[sq];
     return `<h3 class="tg-sqh" style="--sq:${look.fill}">${esc(squadById(sq).name)} (${look.side})${tiles ? ', and two crater tiles' : ''}</h3>
       <div class="tg-pieces">${JOBS.map((j) => `<div class="tg-cutout tg-p40">${pieceSvg(sq, j)}</div>`).join('')}${`<div class="tg-cutout tg-p40">${craterTile}</div>`.repeat(tiles ? 2 : 0)}</div>`;
   };
-  // two squads a page; the first page has the craters, the last one the badges
+  // two squads a page; the first page has the craters, the last one the letters and numbers
   const pages = [];
   for (let i = 0; i < KIT_SQUADS.length; i += 2) pages.push(KIT_SQUADS.slice(i, i + 2));
-  return pages.map((sqs, i) => `${top('♟️', 'Starboard: paper pieces', 'Cut out the pieces you have no figure for, the crater tiles and the badges. Print at 100% (actual size): the pieces fit squares of 2 inches.')}
+  return pages.map((sqs, i) => `${top('♟️', 'Starboard: paper pieces', 'Cut out the pieces you have no figure for, the crater tiles, and the letters and numbers for the robot game. Print at 100% (actual size): the pieces fit squares of 2 inches.')}
     ${sqs.map((sq) => squad(sq, i === 0)).join('')}${i < pages.length - 1 ? '' : `
-    <h3 class="tg-sqh">Rank-up badges</h3>
-    <div class="tg-pieces">${`<div class="tg-cutout tg-p14">${badge}</div>`.repeat(8)}</div>`}`);
+    <h3 class="tg-sqh">Letters and numbers for the board's edges</h3>
+    <div class="tg-pieces">${[...'ABCDEFGH12345678'].map((t) => `<div class="tg-cutout tg-p14">${edge(t)}</div>`).join('')}</div>`}`);
 }
 
 /** Starboard's extra printed pages: the rules, the piece cards and the paper pieces (two squads a page). */
