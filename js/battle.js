@@ -3,6 +3,10 @@
 // with every perk counted, keeps the hits, the rounds, whose turn it is, the mission and the score,
 // and shows each shot on its stage (battleart.js). The rules are battlerules.js.
 //
+// Portal Skirmish shows its map of hexes (battlemap.js): the kids lay the same tiles on the table, and
+// tap here where a figure went. A side can be played by the computer (skirmishai.js, easy, normal or
+// hard): the screen says which real figure to move where, and the kid moves it.
+//
 // It opens from the two games' cards on the Craft House's guide shelf (craftguides.js). The battle is
 // this device's own: it is kept in localStorage after every tap, so a screen that restarts (or a kid
 // who goes to look at something else) finds it again. Only the figures' records and the game's
@@ -15,7 +19,9 @@
 import { state, ui, esc, kidById, save, render, today, toast } from './ctx.js';
 import * as R from './battlerules.js';
 import { makeStage, spriteCss } from './battleart.js';
-import { SQUAD_JOBS, KIT_SQUADS, LOOK, JOBS, JOB_NAME, MISSIONS, SQUAD_TRAITS, SB_RULES, jobSign, figureCard, moveDiagram, missionPic, actionPic } from './tablegames.js';
+import { battleMap, orderWords } from './battlemap.js';
+import { robotStep, doStep } from './skirmishai.js';
+import { SQUAD_JOBS, KIT_SQUADS, LOOK, JOBS, JOB_NAME, MISSIONS, SQUAD_TRAITS, SKIES, SB_RULES, jobSign, figureCard, moveDiagram, missionPic } from './tablegames.js';
 import { recipeById, squadById, printedList } from './craftrecipes.js';
 import { finishGuide } from './craftguides.js';
 import { sounds } from './fx.js';
@@ -29,8 +35,8 @@ const TWIN = { fill: '#7048e8', light: '#e5dbff', dark: '#3b1fa3' };
 
 let B = null; // the battle
 let past = []; // older copies of it, for Undo
-let S = null; // the choosing before a battle: { game, sides: [{ kid, name, squad, picks: [recipe ids] }] }
-let M = {}; // what the screen is asking: { mode, target, range, picks, dice, say, busy }
+let S = null; // the choosing before a battle: { game, sides: [{ kid, name, ai, squad, picks: [recipe ids] }] }
+let M = {}; // what the screen is asking: { mode, target, order, dice, tell, busy }
 let el = null; // the live section
 let stage = null;
 let run = 0; // a number per opening, so an effect that ends late does nothing to a later screen
@@ -40,7 +46,7 @@ let run = 0; // a number per opening, so an effect that ends late does nothing t
 function load() {
   try {
     const b = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if ((b?.v === 2 || (b?.v === 1 && b.game === 'starboard')) && b.figs?.every((f) => recipeById(f.r) && f.job)) return b;
+    if ((b?.v === 3 || (b?.v && b.game === 'starboard')) && b.figs?.every((f) => recipeById(f.r) && f.job)) return b;
   } catch { /* none */ }
   return null;
 }
@@ -84,6 +90,7 @@ function freshSetup(game) {
     S.sides[1].picks = firstPicks(null, S.sides[1].squad);
   }
 }
+const LEVELS = ['easy', 'normal', 'hard'];
 const side = (kid, squad) => ({ kid: kid?.id || null, name: kid?.name || '', squad, picks: firstPicks(kid, squad) });
 /** The figures a side starts with: the kid's own printed ones, or a small squad of three. */
 function firstPicks(kid, squad) {
@@ -103,7 +110,8 @@ function setupHtml() {
     const kid = s.kid && kidById(s.kid);
     const taken = S.sides[1 - i];
     return `<section class="bt-side s${i}" style="${sideVars(i)}">
-      <div class="bt-who">${state.kids.map((k) => `<button class="bt-chip${s.kid === k.id ? ' on' : ''}" data-b="who:${i}:${esc(k.id)}" ${taken.kid === k.id ? 'disabled' : ''}>${esc(k.name)}</button>`).join('')}<button class="bt-chip${!s.kid && s.name ? ' on' : ''}" data-b="who:${i}:">Guest</button></div>
+      <div class="bt-who">${state.kids.map((k) => `<button class="bt-chip${s.kid === k.id ? ' on' : ''}" data-b="who:${i}:${esc(k.id)}" ${taken.kid === k.id ? 'disabled' : ''}>${esc(k.name)}</button>`).join('')}<button class="bt-chip${!s.kid && !s.ai && s.name ? ' on' : ''}" data-b="who:${i}:">Guest</button>${sb ? '' : `<button class="bt-chip${s.ai ? ' on' : ''}" data-b="robot:${i}" ${taken.ai ? 'disabled' : ''}>🤖 Robot</button>`}</div>
+      ${s.ai ? `<div class="bt-who bt-levels">${LEVELS.map((l) => `<button class="bt-chip${s.ai === l ? ' on' : ''}" data-b="level:${i}:${l}">${l[0].toUpperCase()}${l.slice(1)}</button>`).join('')}</div>` : ''}
       <div class="bt-squads">${KIT_SQUADS.map((q) => `<button class="bt-chip${s.squad === q ? ' on' : ''}" data-b="squad:${i}:${q}">${esc(squadById(q).name)}</button>`).join('')}</div>
       <div class="bt-pick">${JOBS.map((j) => {
     const r = SQUAD_JOBS[s.squad][j];
@@ -117,7 +125,7 @@ function setupHtml() {
   return `<div class="bt-setup">
     <header class="bt-top"><button class="bt-btn plain" data-b="leave:">← Back</button><b class="bt-title">${esc(NAME[S.game])}</b><span class="bt-sp"></span>${Object.keys(NAME).map((g) => `<button class="bt-chip${S.game === g ? ' on' : ''}" data-b="game:${g}">${esc(NAME[g])}</button>`).join('')}</header>
     <div class="bt-cols">${S.sides.map(col).join('<b class="bt-vs">VS</b>')}</div>
-    <footer class="bt-foot"><p>${off || (sb ? 'Each side brings all six pieces. Paper ones are fine.' : 'Tap the figures you bring. Paper ones are fine.')}</p>${btn('start:', 'To battle!', 'go', { off: Boolean(off) && !/extra/.test(off) })}</footer>
+    <footer class="bt-foot"><p>${off || (sb ? 'Each side brings all six pieces. Paper ones are fine.' : S.sides.some((s) => s.ai) ? 'Tap the figures for both sides. The screen says what the robot does, and you move its figures.' : 'Tap the figures you bring. Paper ones are fine.')}</p>${btn('start:', 'To battle!', 'go', { off: Boolean(off) && !/extra/.test(off) })}</footer>
   </div>`;
 }
 /** What is wrong with the two squads, '' when they can play ("extra": allowed, with a word). */
@@ -132,7 +140,7 @@ function notMatched() {
 function startBattle() {
   B = R.newBattle(S.game, S.sides.map((s) => {
     const kid = s.kid && kidById(s.kid);
-    return { kid: s.kid, name: s.name, squad: s.squad, figs: JOBS.map((j) => SQUAD_JOBS[s.squad][j]).filter((r) => picksOf(s).includes(r)).map((r) => ({ r, p: poseOfKid(kid, r) })) };
+    return { kid: s.kid, name: s.name, ai: s.ai || '', squad: s.squad, figs: JOBS.map((j) => SQUAD_JOBS[s.squad][j]).filter((r) => picksOf(s).includes(r)).map((r) => ({ r, p: poseOfKid(kid, r) })) };
   }), (Math.random() * 2 ** 31) | 0);
   past = [];
   M = {};
@@ -151,7 +159,7 @@ function build() {
   el.innerHTML = `<div class="bt-play" data-game="${B.game}">
       <header class="bt-top"></header>
       <div class="bt-col s0" style="${sideVars(0)}"></div>
-      <main class="bt-mid"><div class="bt-stage"><canvas aria-hidden="true"></canvas><div class="bt-over"></div></div><div class="bt-panel"></div></main>
+      <main class="bt-mid"><div class="bt-stage"><canvas aria-hidden="true"></canvas><div class="bt-over"></div></div><div class="bt-field"></div><div class="bt-panel"></div></main>
       <div class="bt-col s1" style="${sideVars(1)}"></div>
       <div class="bt-sheet" hidden></div>
     </div>`;
@@ -161,8 +169,15 @@ function build() {
   if (B.shot && !M.busy) goOn(); // a shot was half rolled when the screen closed
 }
 
+/** Portal Skirmish shows its map, except while dice roll and at the end: then the stage. */
+const onMap = () => B.game === 'skirmish' && !B.shot && !M.dice && !M.fx && B.phase !== 'over' && !(B.phase === 'mission' && B.built && !B.mission);
+
 function draw() {
   if (!el || !B || !stage) return;
+  think();
+  const map = onMap();
+  el.querySelector('.bt-play').dataset.view = map ? 'map' : 'stage';
+  el.querySelector('.bt-field').innerHTML = map ? battleMap(B, [lookOf(0), lookOf(1)], mapMarks()) : '';
   el.querySelector('.bt-top').innerHTML = topHtml();
   for (const s of [0, 1]) { const c = el.querySelector(`.bt-col.s${s}`); c.innerHTML = colHtml(s); c.classList.toggle('up', B.phase === 'turn' && B.side === s); c.dataset.n = String(B.figs.filter((f) => f.side === s).length > 4 ? 6 : 4); }
   el.querySelector('.bt-panel').innerHTML = panelHtml();
@@ -186,12 +201,24 @@ function overlay() {
     : `${M.big ? `<b class="bt-big">${M.big}</b>` : ''}${M.busy && !M.target && !up ? '' : tag(up) + tag(t)}`;
 }
 
+/** What the map shows that can be tapped, or what the robot does. */
+function mapMarks() {
+  if (M.busy || B.phase !== 'turn') return {};
+  if (M.order) return { order: M.order };
+  const pick = R.busy(B) ? [] : R.ready(B).filter((f) => f.at && B.turn?.f !== f.id).map((f) => f.id);
+  if (!B.turn) return { pick };
+  if (M.mode === 'job') return { put: R.jobHexes(B).map((c) => c.id) };
+  if (M.mode === 'shot') return { shotAt: M.target };
+  return { pick, go: R.whyNot(B, 'move') ? [] : R.reach(B).map((x) => x.id), aim: R.whyNot(B, 'shoot') ? [] : R.targets(B).map((t) => t.id) };
+}
+
+const SKY_ICON = { wind: '💨', fog: '🌫️', surge: '⚡', mend: '✨' };
 function topHtml() {
   const sb = B.game === 'starboard';
   const m = B.mission && MISSIONS[R.MISSION_IDS.indexOf(B.mission)];
   const rounds = Math.max(R.ROUNDS, B.round);
   const mid = sb ? `<b class="bt-round">Turn ${(B.moves || 0) + 1}</b>${B.quiet >= 10 ? `<span class="bt-chip">Nothing taken for ${B.quiet} of ${R.QUIET_TURNS} turns</span>` : ''}`
-    : `<b class="bt-round">Round ${B.round}</b><span class="bt-dots" aria-label="Round ${B.round} of ${rounds}">${Array.from({ length: rounds }, (_, i) => `<i class="${i + 1 < B.round ? 'past' : i + 1 === B.round ? 'on' : ''}"></i>`).join('')}</span>${m ? `<button class="bt-chip bt-mis" data-b="mission:">${missionPic(R.MISSION_IDS.indexOf(B.mission))}${esc(m[0])}: first to ${R.GOALS[B.mission]}</button>` : ''}`;
+    : `<b class="bt-round">Round ${B.round}</b><span class="bt-dots" aria-label="Round ${B.round} of ${rounds}">${Array.from({ length: rounds }, (_, i) => `<i class="${i + 1 < B.round ? 'past' : i + 1 === B.round ? 'on' : ''}"></i>`).join('')}</span>${m ? `<button class="bt-chip bt-mis" data-b="mission:">${missionPic(R.MISSION_IDS.indexOf(B.mission))}${esc(m[0])}: first to ${R.GOALS[B.mission]}</button>` : ''}${B.phase === 'turn' && sky() ? `<button class="bt-chip bt-sky" data-b="mission:">${SKY_ICON[B.sky]} ${sky()[1]}</button>` : ''}`;
   return `<button class="bt-btn plain" data-b="menu:" aria-label="Menu">☰</button>${mid}<span class="bt-sp"></span>
     ${B.phase === 'mission' ? '' : `<span class="bt-score">${scoreHtml(0)}<i>:</i>${scoreHtml(1)}</span>`}
     <span class="bt-sp"></span><button class="bt-btn plain" data-b="undo:" ${past.length && !M.busy ? '' : 'disabled'}>↶ Undo</button>`;
@@ -206,22 +233,21 @@ function colHtml(s) {
 /** Whether a tap on a figure means something now, and what. */
 function tapFor(f) {
   if (M.busy || f.away) return '';
-  if (M.mode === 'many') return f.out || M.not?.includes(f.id) || (M.only != null && f.side !== M.only) ? '' : 'many';
   if (f.out || B.phase !== 'turn') return '';
   if (B.game === 'starboard') return f.side === B.side ? (B.turn?.took ? '' : 'up') : B.turn ? 'take' : '';
+  if (robotUp() || M.mode) return '';
   if (f.side === B.side) return f.done || (R.busy(B) && B.turn.f !== f.id) ? '' : 'up';
-  if (B.turn && !R.whyNot(B, 'shoot')) return 'target';
+  if (B.turn && !R.whyNot(B, 'shoot') && R.targets(B).some((t) => t.id === f.id)) return 'target';
   return B.turn && B.turn.left < 1 && !f.done ? 'next' : '';
 }
 function figHtml(f) {
   const can = tapFor(f);
   const up = B.turn?.f === f.id;
-  const cls = [f.out ? 'out' : '', f.away ? 'away' : '', f.done ? 'done' : '', up ? 'up' : '', can ? `can to-${can}` : '', M.target === f.id ? 'aimed' : '', M.picks?.includes(f.id) ? 'picked' : '', M.hurt === f.id ? 'hurt' : ''].join(' ');
+  const cls = [f.out ? 'out' : '', f.away ? 'away' : '', f.done ? 'done' : '', up ? 'up' : '', can ? `can to-${can}` : '', M.target === f.id ? 'aimed' : '', M.order && !B.turn && M.order.f === f.id ? 'up' : '', M.hurt === f.id ? 'hurt' : ''].join(' ');
   const hits = B.game === 'starboard' ? '' : `<span class="bt-hearts" aria-label="${f.max - f.hits} hits left">${Array.from({ length: f.max }, (_, i) => `<i class="${i < f.max - f.hits ? 'full' : ''}"></i>`).join('')}</span>`;
   const marks = [
-    f.rattled ? `<i class="bt-rat${f.rattled >= 2 ? ' two' : ''}" title="Rattled">⚡${f.rattled > 1 ? f.rattled : ''}</i>` : '',
-    f.up ? '<i title="Up now">🧱</i>' : '',
-    f.sparks ? `<i class="bt-spk">✦${f.sparks > 1 ? f.sparks : ''}</i>` : '', B.buddy === f.id ? '<i>🤖</i>' : '', f.rank ? '<i title="Ranked up">⭐</i>' : '',
+    f.at ? `<i class="bt-at">${f.at}</i>` : '',
+    f.sparks ? '<i class="bt-spk">✦</i>' : '', B.buddy === f.id ? '<i>🤖</i>' : '', f.rank ? '<i title="Ranked up">⭐</i>' : '',
   ].join('');
   return `<button class="bt-fig ${cls}" data-b="tap:${f.id}" data-id="${f.id}" ${can ? '' : 'disabled'}><i class="bt-pic" style="${spriteCss(f.r, f.p, 1.5)}"></i><span class="bt-marks">${marks}</span><b${short(f.r).split(' ').some((w) => w.length > 9) ? ' class="long"' : ''}>${nameOf(f)}</b>${f.out ? `<small>${B.game === 'starboard' ? 'beamed home' : 'back next round'}</small>` : f.away ? '<small>got away!</small>' : hits}</button>`;
 }
@@ -230,7 +256,7 @@ function figHtml(f) {
 
 const leads = () => { const [a, b] = [points(0), points(1)]; return a === b ? `It's ${a} all.` : `${who(a > b ? 0 : 1)} leads ${Math.max(a, b)} to ${Math.min(a, b)}.`; };
 /** Who comes back this round. */
-const backWords = () => (B.back?.length ? `Back on their own edge: ${B.back.map((id) => nameOf(R.figOf(B, id))).join(', ')}.` : '');
+const backWords = () => (B.back?.length ? `Back beside the map: ${B.back.map((id) => nameOf(R.figOf(B, id))).join(', ')}.` : '');
 const ask = (words, inner = '', small = '') => `<p class="bt-ask">${words}</p>${small ? `<p class="bt-small">${small}</p>` : ''}${inner}`;
 
 function panelHtml() {
@@ -239,53 +265,89 @@ function panelHtml() {
   if (B.phase === 'over') return overHtml();
   if (B.phase === 'mission') return missionHtml();
   if (B.phase === 'ready') return sbReadyHtml();
-  if (B.phase === 'roll') return ask(B.round === 1 ? 'Everybody on their own edge of the table?' : `Round ${B.round}! ${leads()} ${backWords()}`, `<div class="bt-row">${btn('first:', '🎲 Roll for who goes first', 'go')}</div>`, B.round > R.ROUNDS ? 'It was a tie, so one more round.' : '');
-  if (B.phase === 'portal') return ask('Who has more figures close to the portal?', `<div class="bt-row">${[0, 1].map((s) => `<button class="bt-btn side" style="${sideVars(s)}" data-b="held:${s}">${who(s)}</button>`).join('')}${btn('held:', 'Nobody')}</div>`, 'Close means within Short on the range stick. A hero counts as two.');
-  if (M.mode === 'many') return ask(M.words, `<div class="bt-row">${btn('manyok:', M.picks.length ? `That's all: ${M.picks.length}` : M.none || 'Nobody', 'go')}</div>`, M.small || '');
+  if (B.phase === 'roll') return ask(B.round === 1 ? 'All figures beside the map, on their own side?' : `Round ${B.round}! ${leads()} ${backWords()}`, `<div class="bt-row">${btn('first:', '🎲 Roll for who goes first', 'go')}</div>`, B.round > R.ROUNDS ? 'It was a tie, so one more round.' : '');
   if (B.game === 'starboard') return sbTurnHtml();
+  if (M.order) return orderHtml();
   const f = B.turn && R.figOf(B, B.turn.f);
-  if (!f) return ask(`${who(B.side)}, tap the figure that goes now.`, '', B.spot == null ? '' : `The portal is on the ${R.SPOTS[B.spot]} this round.`.replace('on the middle', 'in the middle'));
-  if (M.mode === 'range') return rangeHtml(f);
-  if (M.mode === 'target') return ask('Tap who it shoots at.', `<div class="bt-row">${btn('back:', '← Back')}</div>`, 'Range stick from the gun to the target. Through a wall? No shot.');
-  if (M.mode === 'beacon') return ask('Which beacon is it touching?', `<div class="bt-row">${B.beacons.map((s, i) => `<button class="bt-btn" data-b="beacon:${i}" ${s === null ? '' : `style="${sideVars(s)};background:var(--sql)"`}>${['Left', 'Middle', 'Right'][i]}</button>`).join('')}${btn('back:', '← Back')}</div>`);
+  if (!f) return ask(`${who(B.side)}, tap the figure that goes now.`, '', B.spot == null ? '' : portalWords());
+  if (M.mode === 'job') return ask(R.jobAction(f).kind === 'tunnel' ? 'Tap the hex it comes up on.' : 'Tap the hex for it.', `<div class="bt-row">${btn('back:', '← Back')}</div>`);
+  if (M.mode === 'shot') return shotHtml(f);
   return turnHtml(f);
 }
+/** This round's portal weather, or null when it is clear. */
+const sky = () => (B.sky && B.sky !== 'clear' && B.phase !== 'over' ? SKIES[B.skyDie - 1] : null);
+const PLACES = ['top', 'center', 'bottom'];
+/** The portal missions: where it is, and who is on its tile. */
+function portalWords() {
+  const [a, b] = R.portalCount(B);
+  return `The portal is on ${R.middleGates(B)[B.spot].id}, the ${PLACES[B.spot]} tile. On that tile: ${who(0)} ${a}, ${who(1)} ${b}.`;
+}
+const dots = (t) => `<span class="bt-left" aria-label="${t.left} actions left">${Array.from({ length: Math.max(t.left + t.acts, 1) }, (_, i) => `<i class="${i < t.left ? 'on' : ''}"></i>`).join('')}</span>`;
 
+/** A figure's turn: the map takes the taps for moving and shooting, the rest are buttons. */
 function turnHtml(f) {
   const t = B.turn;
   const j = R.jobAction(f);
-  const one = (what, i, name) => {
-    const why = R.whyNot(B, what === 'target' ? 'shoot' : what);
-    return `<button class="bt-act" data-b="act:${what}" ${why ? 'disabled' : ''}>${actionPic(i)}<b>${esc(name)}</b>${why && t.left > 0 ? `<small>${esc(why)}</small>` : ''}</button>`;
-  };
-  const free = [
-    ...(t.left < 1 && R.canOrder(B) ? [btn('order:', '📣 Leader says: one more!')] : []),
-    ...(B.beacons && !R.whyNot(B, 'beacon') ? [btn('act:beacon', '🗼 Turn a beacon')] : []),
-    ...R.missionMoves(B).map((m) => btn(`mis:${m.id}`, `✦ ${esc(m.name)}`)),
-  ];
-  const note = f.up && !t.acts ? `${esc(f.up)}: take it off the table now.` : f.rattled >= 2 && !t.acts ? 'Rattled twice: only one action.' : `${t.left} ${t.left === 1 ? 'action' : 'actions'} left`;
-  return `<div class="bt-acts">${one('move', 0, 'Move')}${one('target', 1, 'Shoot')}${one('aim', 2, 'Aim')}${j ? one('job', 3, j.name) : ''}</div>
-    <div class="bt-row bt-under"><span class="bt-left" aria-label="${t.left} actions left">${Array.from({ length: Math.max(t.left + t.acts, 1) }, (_, i) => `<i class="${i < t.left ? 'on' : ''}"></i>`).join('')}</span>${note ? `<span class="bt-note">${note}</span>` : ''}${free.join('')}<span class="bt-sp"></span>${btn('end:', 'Done', t.left < 1 ? 'go glow' : 'go')}</div>`;
+  const go = !R.whyNot(B, 'move'); const aim = !R.whyNot(B, 'shoot');
+  const words = f.up && !t.acts ? `Take its ${f.wall ? (R.jobAction(f).kind === 'wave' ? 'wave' : 'wall') : 'dome'} off the map now.`
+    : t.left < 1 ? 'No actions left.'
+      : !f.at ? 'Tap a green hex: it steps onto the map there.'
+        : go && aim ? 'Tap a green hex to move, or a red enemy to shoot.' : go ? 'Tap a green hex to move.' : aim ? 'Tap a red enemy to shoot.' : '';
+  const why = j && R.whyNot(B, 'job');
+  return `<button class="bt-card" data-b="card:${f.id}">${nameOf(f)} ⓘ</button>${dots(t)}
+    <p class="bt-small">${words}</p>
+    ${R.missionMoves(B).map((m) => btn(`mis:${m.id}`, `✦ ${esc(m.name)}`, 'go')).join('')}
+    ${j && f.at && !(why && /^Once/.test(why)) ? btn('job:', `${esc(j.name)}${why ? `<small>${esc(why)}</small>` : j.free ? '<small>free</small>' : ''}`, '', { off: Boolean(why) }) : ''}
+    ${t.left < 1 && R.canOrder(B) ? btn('order:', '📣 Leader: one more!') : ''}
+    ${btn('end:', 'Done', t.left < 1 ? 'go glow' : 'go')}`;
 }
 
-function rangeHtml(f) {
-  const reach = R.reachOf(f);
+/** A shot before it is rolled: the numbers, worked out from the map. */
+function shotHtml(f) {
   const x = R.figOf(B, M.target);
+  const s = R.targets(B).find((t) => t.id === x.id);
   const n = R.gunDice(B);
-  const row = R.RANGES.map((name, i) => `<button class="bt-rng r${i}${M.range === i ? ' on' : ''}" data-b="range:${i}" ${i > reach ? 'disabled' : ''}><b>${name}</b><small>${i > reach ? 'too far' : `hits on ${orMore(R.hitNeed(f, i, x))}`}</small></button>`).join('');
-  const need = (c) => R.saveNeed(f, x, M.range, c, B.turn.aimed);
-  const save = (c) => `it saves on ${orMore(need(c))}`;
-  return `<div class="bt-rngs">${row}</div>
-    ${M.range == null ? '<p class="bt-ask">What does the stick say?</p>' : need(false) === need(true) ? `<div class="bt-row"><button class="bt-btn go tall" data-b="fire:0">🎲 Shoot!<small>${save(false)}, cover or not</small></button></div>` : `<div class="bt-row"><button class="bt-btn go tall" data-b="fire:0">🎲 Clear shot<small>${save(false)}</small></button><button class="bt-btn go tall" data-b="fire:1">🎲 It's in cover<small>${save(true)}</small></button></div>`}
-    <div class="bt-row bt-under"><span class="bt-note">${n} ${n === 1 ? 'die' : 'dice'}${B.turn.aimed ? ', one for aiming' : ''}${B.turn.moved && f.job === 'heavy' ? ' · it moved: two fewer' : ''}</span><span class="bt-sp"></span>${btn('back:', '← Back')}</div>`;
+  const save = R.saveNeed(f, x, s.range, s.cover);
+  const helped = save < R.saveNeed(f, x, s.range, false);
+  return `<p class="bt-ask">${nameOf(f)} shoots ${nameOf(x)}</p>
+    <p class="bt-small">${n} dice${B.turn.moved && f.job === 'heavy' ? ' (it moved: 2 fewer)' : B.turn.moved && f.job === 'line' ? ' (Charge: 1 more)' : ''}, ${s.range + 1} ${s.range ? 'hexes' : 'hex'} away.<br>Hits on <b>${orMore(R.hitNeed(f, s.range, x))}</b>.<br>It saves on <b>${orMore(save)}</b>${helped ? ' (in cover)' : ''}.</p>
+    ${btn('fire:', '🎲 Shoot!', 'go')}${btn('back:', '← Back')}`;
+}
+
+// ---------- the computer player ----------
+
+/** Whether the computer plays the side that goes now. */
+const robotUp = () => B.phase === 'turn' && Boolean(B.sides[B.side].ai);
+/**
+ * Works out the robot's next order when it is up (M.order), so the screen can say it. What needs nobody's
+ * hands (the end of a turn, the Leader's word) it does by itself.
+ */
+function think() {
+  if (B.game !== 'skirmish' || M.busy || M.wait || M.order || B.shot) return;
+  while (robotUp()) {
+    const s = robotStep(B, B.sides[B.side].ai);
+    const waits = s.do === 'end' && !B.turn; // a figure that does nothing: say so
+    if (!waits && (s.do === 'end' || s.do === 'order')) {
+      if (s.do === 'order') toast('The robot’s Leader calls: one more!');
+      doStep(B, s); keep();
+      if (B.phase === 'over') { ended(); return; }
+      continue;
+    }
+    M = { order: s };
+    return;
+  }
+}
+function orderHtml() {
+  const w = orderWords(B, M.order, (f) => nameOf(f));
+  return `<p class="bt-tag">🤖 ${who(B.side)}</p><p class="bt-ask">${w.words}</p>${w.small ? `<p class="bt-small">${w.small}</p>` : ''}${btn('obey:', w.go, 'go glow')}`;
 }
 
 /** Dice on the table: M.dice = { words, list: [n], need, roll: still tumbling, after (words), choice }. */
 function diceHtml() {
   const d = M.dice;
-  return `<div class="bt-dicebox">
+  return `<div class="bt-dicebox${d.choice && d.list.length ? ' asks' : ''}">
     <p class="bt-ask">${d.words}</p>
-    <div class="bt-dice">${d.list.map((n, i) => dieHtml(n, d.roll && (!d.again || d.again.includes(i)) ? 'tumble' : d.need ? (n >= d.need ? 'good' : 'bad') : '')).join('')}</div>
+    <div class="bt-dice${d.list.length > 6 ? ' many' : ''}">${d.list.map((n, i) => dieHtml(n, d.roll && (!d.again || d.again.includes(i)) ? 'tumble' : d.need ? (n >= (d.needs?.[i] || d.need) ? 'good' : 'bad') : '')).join('')}</div>
     <p class="bt-after">${d.roll ? '' : d.after || ''}</p>
     ${d.choice ? `<div class="bt-row">${d.choice}</div>` : ''}</div>`;
 }
@@ -293,13 +355,14 @@ function diceHtml() {
 // ---------- the missions and the end ----------
 
 function missionHtml() {
+  if (!B.built) return ask('Build this map on the table!', `${btn('newmap:', 'Another map')}${btn('built:', 'It is built!', 'go')}`, 'Turn each tile until its hexes match. Names help: every hex has one.');
   if (!B.mission) {
     return ask('Roll for the mission!', `<div class="bt-row">${btn('mroll:', '🎲 Roll', 'go')}</div><p class="bt-small">Or pick one:</p><div class="bt-mlist">${MISSIONS.map((m, i) => `<button class="bt-chip" data-b="mpick:${i}">${missionPic(i)}${esc(m[0])}</button>`).join('')}</div>`);
   }
   const i = R.MISSION_IDS.indexOf(B.mission);
   const [name, set, win] = MISSIONS[i];
-  return `<div class="bt-mission">${missionPic(i)}<div><p class="bt-ask">${esc(name)}</p><p class="bt-small">${esc(set)} ${esc(win)}</p></div></div>
-    <div class="bt-row">${btn('mpick:', 'Another one')}${btn('mgo:', 'The table is ready!', 'go')}</div>`;
+  return `<p class="bt-ask">${esc(name)}</p><p class="bt-small">${esc(set)} ${esc(win)}</p>
+    ${btn('mgo:', 'Ready!', 'go')}${btn('mpick:', 'Another one')}`;
 }
 function overHtml() {
   const star = R.starOf(B);
@@ -366,7 +429,8 @@ async function goOn(fresh = false, again = null) {
   const s = B.shot;
   if (!s) return;
   const f = R.figOf(B, s.f); const x = R.figOf(B, s.t);
-  M.busy = true; M.mode = null; M.target = x.id;
+  M.busy = true; M.fx = true; M.mode = null; M.target = x.id;
+  if (M.dice?.choice) { delete M.dice.choice; draw(); } // answered
   stage.set(f.side, f); stage.set(x.side, x);
   if (s.stage === 'hit') {
     const d = { words: `${nameOf(f)} shoots! It hits on ${orMore(s.need)}`, list: s.dice, need: s.need, after: count(R.hitsOf(s), 'hit!', 'hits!'), again };
@@ -384,8 +448,8 @@ async function goOn(fresh = false, again = null) {
     await pause(hits ? 600 : 700);
     if (me !== run) return;
     M.big = null;
-    if (hits) { askSaves(s, x); return; }
-  } else if (s.saves.length && !s.rolled) { stage.hold(f.side, s.saves.length, f.job === 'heavy'); askSaves(s, x); return; }
+    if (hits) { toSaves(s, x); return; }
+  } else if (s.saves.length && !s.rolled) { stage.hold(f.side, s.saves.length, f.job === 'heavy'); toSaves(s, x); return; }
   else if (fresh) { if (!(await tumble(me, saveDice(s, x), 900))) return; await pause(400); if (me !== run) return; }
   else if (again) { if (!(await tumble(me, { ...saveDice(s, x), again }))) return; await pause(400); if (me !== run) return; }
   if (s.stage === 'save') {
@@ -397,20 +461,26 @@ async function goOn(fresh = false, again = null) {
     M.hurt = res.stuck ? x.id : null;
     M.big = res.home ? 'Beamed home!' : res.stuck ? count(res.stuck, 'hit sticks!', 'hits stick!') : s.saves.length ? (res.tough ? 'Tough! It shrugs it off' : "Can't touch me!") : 'Missed!';
     M.dice = null;
-    M.tell = res.home ? `${nameOf(x)} is beamed home. Back next round!` : res.stuck ? `${nameOf(x)} has ${count(x.max - x.hits, 'hit', 'hits')} left, and is Rattled.` : `${nameOf(x)} is fine, but Rattled.`;
+    M.tell = res.home ? `${nameOf(x)} is beamed home. Back next round!` : res.stuck ? `${nameOf(x)} has ${count(x.max - x.hits, 'hit', 'hits')} left.` : `${nameOf(x)} is fine.`;
     draw();
     if (!res.stuck && s.saves.length) { stage.hop(x.side); sounds.catch(); }
     if (res.home) await stage.home(x.side); else await pause(s.saves.length ? 1100 : 700);
     if (me !== run) return;
-    if (x.dropped) { toast(x.dropped === 'buddy' ? 'The robot buddy stays where it stood.' : `Leave ${x.dropped === 1 ? 'its Spark' : 'its Sparks'} where it stood.`); delete x.dropped; }
+    dropped(x);
   }
   M = {};
-  askSplash();
   ended();
   keep();
   draw();
 }
 const saveDice = (s, x) => ({ words: `${nameOf(x)} saves on ${orMore(s.saveNeed)}`, list: s.saves, need: s.saveNeed, after: `${s.saves.length - R.missedSaves(s) || 'None'} saved` });
+/** A figure that was beamed home left something behind: say where it lies. */
+function dropped(x) {
+  if (x.dropped) toast(x.dropped === 'buddy' ? `The robot buddy stays on ${B.buddyAt}.` : `Its Spark stays on ${B.sparks.at(-1)}.`);
+  delete x.dropped;
+}
+/** On to the saves: a kid rolls their own, the robot's roll by themselves. */
+function toSaves(s, x) { if (B.sides[x.side].ai) { s.rolled = true; goOn(true); } else askSaves(s, x); }
 /** The hits hang in the air: the defender rolls the saves with a tap of their own. */
 function askSaves(s, x) {
   M.dice = { words: `${count(s.saves.length, 'hit', 'hits')} coming at ${nameOf(x)}!`, list: [], choice: `<button class="bt-btn side tall" style="${sideVars(x.side)}" data-b="saves:">🎲 ${who(x.side)}, roll to save!<small>on ${orMore(s.saveNeed)}</small></button>` };
@@ -420,6 +490,7 @@ function askSaves(s, x) {
 /** Someone may roll again: ask. True when the shot now waits for the answer. */
 function offer(d) {
   const r = R.reroll(B);
+  if (r && B.sides[r.side].ai) { goOn(false, R.useReroll(B)); return true; } // the robot always takes it
   if (!r || M.kept === `${B.shot.stage}`) return false;
   M.dice = { ...d, choice: `<button class="bt-btn go" data-b="again1:">${r.kind === 'hot' ? '🔥 Hot shot: reroll all misses' : '💎 Veteran: reroll one die'}</button><button class="bt-btn" data-b="keepit:">Keep it</button>` };
   M.busy = false;
@@ -427,39 +498,49 @@ function offer(d) {
   draw();
   return true;
 }
-/** A Heavy's shot is done: who else stood close? */
-function askSplash() {
-  if (B.shot?.stage !== 'done') return;
-  M = { mode: 'many', then: 'splash', picks: [], not: [B.shot.t], target: B.shot.t, words: 'Splash! Tap everyone closer to the target than the 4 cm mark on the stick.', small: 'Each one gets a Rattled marker.' };
+/** A figure came to a hex: a Spark may have come home with it. */
+function came(before, side) {
+  if (['sparks', 'rescue'].includes(B.mission) && B.score[side] > before && B.phase !== 'over') { toast(`${B.mission === 'rescue' ? 'The buddy' : 'A Spark'} is home! Put it on the center gate, ${R.middleGates(B)[1].id}.`); sounds.find(); }
 }
-
-/** A job action that reaches several figures: ask who, then do it. */
-function askJob(f) {
-  const j = R.jobAction(f);
-  if (j.kind === 'raise') { mark(); R.doJob(B); stage.glow(f.side, '#74c0fc'); toast(`${j.name}: put its marker on the table.`); return; }
-  M = { mode: 'many', then: 'job', picks: [], not: [f.id], only: j.kind === 'rally' ? f.side : j.enemies ? 1 - f.side : null, small: j.kind === 'rally' ? 'They drop their Rattled markers.' : j.words };
-  M.words = j.kind === 'rally' ? 'Tap every friend within Short.' : j.enemies ? 'Tap every enemy within Short.' : j.kind === 'quake' ? 'Tap every figure within Short.' : 'Tap every figure it touches.';
-  if (j.kind === 'rally') M.not = [];
-}
-async function jobDone(ids) {
+/** The job action of the figure up now (on a hex, when it needs one). */
+async function jobDone(hex = null, marked = false) {
   const me = run;
   const f = R.figOf(B, B.turn.f);
-  const kind = R.jobAction(f).kind;
-  mark();
-  const res = R.doJob(B, ids);
-  M = { busy: true, big: `${esc(res.name)}!` };
-  if (kind === 'rally') { sounds.chime(); stage.glow(f.side, '#ffd43b'); } else { sounds.rumble(); stage.glow(f.side, '#ff922b'); }
+  const j = R.jobAction(f);
+  const before = B.score[f.side];
+  if (!marked) mark();
+  const res = R.doJob(B, hex);
+  if (!res) { past.pop(); draw(); return; }
+  keep();
+  if (!res.hits.length) {
+    sounds.whoosh();
+    if (!B.sides[f.side].ai) toast(j.kind === 'tunnel' ? `Move it to ${hex}.` : j.kind === 'dome' ? 'Put the dome marker next to it.' : `Put its marker on ${hex}.`);
+    M = {};
+    came(before, f.side);
+    ended(); keep(); draw();
+    return;
+  }
+  M = { busy: true, fx: true, big: `${esc(res.name)}!` };
+  stage.set(f.side, f); stage.set(1 - f.side, null);
+  sounds.rumble(); stage.glow(f.side, '#ff922b'); stage.quake();
   draw();
   await pause(900);
   if (me !== run) return;
-  if (res.hits.length) {
-    const words = res.hits.map((h) => `${nameOf(R.figOf(B, h.id))}: ${h.home ? 'beamed home!' : h.stuck ? 'a hit sticks' : h.tough ? 'shrugs it off' : h.save ? 'saved' : 'missed'}`).join(' · ');
-    if (!(await tumble(me, { words: 'A die at each', list: res.hits.map((h) => h.die), need: res.hits[0].need, after: words }))) return;
-    await pause(2200);
-    if (me !== run) return;
-  }
+  const words = res.hits.map((h) => `${nameOf(R.figOf(B, h.id))}: ${h.home ? 'beamed home!' : h.stuck ? count(h.stuck, 'hit sticks', 'hits stick') : h.tough ? 'shrugs it off' : h.saves.length ? 'saved' : 'missed'}`).join(' · ');
+  if (!(await tumble(me, { words: `${count(res.hits[0].dice.length, 'die', 'dice')} at each`, list: res.hits.flatMap((h) => h.dice), need: res.hits[0].need, needs: res.hits.flatMap((h) => h.dice.map(() => h.need)), after: words }))) return;
+  await pause(2600);
+  if (me !== run) return;
+  for (const h of res.hits) dropped(R.figOf(B, h.id));
   M = {};
   ended(); keep(); draw();
+}
+/** The figure up now moves to a hex. */
+function walkTo(id) {
+  const f = R.figOf(B, B.turn.f);
+  const before = B.score[f.side];
+  R.moveTo(B, id);
+  sounds.whoosh();
+  came(before, f.side);
 }
 
 // ---------- the sheet over the screen: the menu, the mission, a figure's card ----------
@@ -471,17 +552,21 @@ function closeSheet() { const s = el?.querySelector('.bt-sheet'); if (s) { s.hid
 
 const does = {
   // choosing
-  game: (g) => { S.game = g; build(); },
+  game: (g) => { S.game = g; if (g === 'starboard') S.sides.filter((s) => s.ai).forEach((s) => Object.assign(s, { ai: '', name: '' })); build(); },
   who: (i, id) => {
     const s = S.sides[i]; const kid = id && kidById(id);
-    Object.assign(s, { kid: kid?.id || null, name: kid?.name || 'Guest', picks: kid ? firstPicks(kid, s.squad) : s.picks });
+    Object.assign(s, { kid: kid?.id || null, name: kid?.name || 'Guest', ai: '', picks: kid ? firstPicks(kid, s.squad) : s.picks });
     build();
   },
+  robot: (i) => { Object.assign(S.sides[i], { kid: null, name: 'Robot', ai: S.sides[i].ai || 'easy' }); build(); },
+  level: (i, l) => { S.sides[i].ai = l; build(); },
   squad: (i, q) => { Object.assign(S.sides[i], { squad: q, picks: firstPicks(kidById(S.sides[i].kid), q) }); build(); },
   fig: (i, r) => { const s = S.sides[i]; s.picks = s.picks.includes(r) ? s.picks.filter((x) => x !== r) : [...s.picks, r]; build(); },
   start: () => startBattle(),
   leave: () => { leave(); },
-  // the mission
+  // the map and the mission
+  newmap: () => { mark(); R.newMap(B); draw(); },
+  built: () => { mark(); B.built = true; draw(); },
   mroll: async () => {
     const me = run;
     mark();
@@ -500,47 +585,54 @@ const does = {
     const [a, b] = R.rollFirst(B);
     keep();
     B.phase = 'roll'; // the picture waits for the dice
-    const ok = await tumble(me, { words: `${who(0)} and ${who(1)} roll`, list: [a, b], after: `${who(B.side)} goes first!${B.spot == null ? '' : ` The portal jumps to the ${R.SPOTS[B.spot]}!`}` }, 900);
+    const ok = await tumble(me, { words: `${who(0)} and ${who(1)} roll`, list: [a, b], after: `${who(B.side)} goes first!${B.mission !== 'runaway' ? '' : ` The portal jumps to ${R.middleGates(B)[B.spot].id}!`}${sky() ? `<br>${sky()[1]}! ${sky()[2]}` : ''}` }, 900);
     B.phase = 'turn';
     if (!ok) return;
-    await pause(1100); if (me !== run) return;
+    await pause(sky() ? 3200 : 1100); if (me !== run) return; // a tap goes on sooner
     M = {}; keep(); music(); draw();
   },
-  held: (s) => { mark(); R.portalHeld(B, s === '' ? null : Number(s)); ended(); draw(); },
   // a figure's turn
   tap: (id) => {
     const f = R.figOf(B, id);
     const can = f && tapFor(f);
-    if (can === 'many') { M.picks = M.picks.includes(id) ? M.picks.filter((x) => x !== id) : [...M.picks, id]; }
     if (can === 'up') { mark(); if (B.game === 'starboard') R.sbPick(B, id); else R.pick(B, id); M = {}; }
     if (can === 'next') { mark(); R.endTurn(B); M = {}; if (B.phase === 'turn') R.pick(B, id); }
-    if (can === 'target') { M = { mode: 'range', target: id, range: null }; }
+    if (can === 'target') { M = { mode: 'shot', target: id }; }
     if (can === 'take') sbTook(f);
     draw();
   },
-  act: (what) => {
-    const f = R.figOf(B, B.turn.f);
-    if (what === 'target' || what === 'beacon') { M = { mode: what }; draw(); return; }
-    if (what === 'job') { askJob(f); draw(); return; }
-    mark(); R.act(B, what); M = {};
-    if (what === 'move') sounds.whoosh();
-    if (what === 'aim') { sounds.lock(); stage.glow(f.side, '#ff6b6b'); }
-    draw();
+  hex: (id) => {
+    if (M.order || B.phase !== 'turn') return;
+    if (M.mode === 'job') { jobDone(id); return; }
+    const on = R.standsOn(B, id);
+    if (on) { does.tap(on.id); return; }
+    if (!B.turn || M.mode || !R.reach(B).some((x) => x.id === id)) return;
+    mark(); walkTo(id); M = {}; ended(); draw();
+  },
+  job: () => {
+    const j = R.jobAction(R.figOf(B, B.turn.f));
+    if (j.hex) { M = { mode: 'job' }; draw(); return; }
+    jobDone();
+  },
+  // the robot's order is done on the table
+  obey: () => {
+    const s = M.order;
+    M = {};
+    mark();
+    if (!B.turn) R.pick(B, s.f);
+    if (s.do === 'fire') { R.fire(B, s.at); goOn(true); return; }
+    if (s.do === 'job') { jobDone(s.hex || null, true); return; }
+    if (s.do === 'move') walkTo(s.to); else doStep(B, s);
+    if (s.do === 'mission') sounds.find();
+    ended(); draw();
   },
   order: () => { mark(); R.giveOrder(B); stage.glow(B.side, '#ffd43b'); sounds.chime(); draw(); },
   mis: (id) => { mark(); const s = B.side; R.doMission(B, id); M = {}; sounds.find(); stage.glow(s, '#ffd43b'); ended(); draw(); },
-  beacon: (i) => { mark(); R.turnBeacon(B, Number(i)); M = {}; sounds.clang(); draw(); },
   back: () => { M = {}; draw(); },
-  range: (i) => { M.range = Number(i); draw(); },
-  fire: (cover) => { mark(); R.fire(B, M.target, M.range, cover === '1'); M.kept = null; goOn(true); },
+  fire: () => { mark(); R.fire(B, M.target); M.kept = null; goOn(true); },
   saves: () => { M.wait = false; B.shot.rolled = true; goOn(true); },
   again1: () => { const again = R.useReroll(B); M.wait = false; M.kept = null; goOn(false, again); },
   keepit: () => { M.wait = false; M.kept = B.shot.stage; goOn(); },
-  manyok: () => {
-    const { then, picks } = M;
-    if (then === 'job') { jobDone(picks); return; }
-    mark(); R.splash(B, picks); M = {}; draw();
-  },
   end: () => { mark(); R.endTurn(B); M = {}; ended(); draw(); },
   // Starboard
   sbgo: (s) => { mark(); R.startStarboard(B, Number(s)); music(); draw(); },
@@ -548,13 +640,13 @@ const does = {
   sbdone: () => { mark(); R.sbDone(B); M = {}; ended(); draw(); },
   // over the screen
   card: (id) => { const f = R.figOf(B, id); const sq = B.sides[f.side].squad; openSheet(`${figureCard(sq, f.job)}<div class="bt-row">${btn('close:', 'OK', 'go')}</div>`); },
-  mission: () => { const m = MISSIONS[R.MISSION_IDS.indexOf(B.mission)]; openSheet(`<p class="bt-ask">${esc(m[0])}</p><p class="bt-small">${esc(m[1])} ${esc(m[2])}</p>${KIT_SQUADS.filter((q) => B.sides.some((s) => s.squad === q)).map((q) => `<p class="bt-small"><b>${esc(squadById(q).name)}, ${esc(SQUAD_TRAITS[q][0])}:</b> ${esc(SQUAD_TRAITS[q][1])}</p>`).join('')}<div class="bt-row">${btn('close:', 'OK', 'go')}</div>`); },
+  mission: () => { const m = MISSIONS[R.MISSION_IDS.indexOf(B.mission)]; openSheet(`<p class="bt-ask">${esc(m[0])}</p><p class="bt-small">${esc(m[1])} ${esc(m[2])}</p>${sky() ? `<p class="bt-small"><b>${sky()[1]}:</b> ${sky()[2]}</p>` : ''}${KIT_SQUADS.filter((q) => B.sides.some((s) => s.squad === q)).map((q) => `<p class="bt-small"><b>${esc(squadById(q).name)}, ${esc(SQUAD_TRAITS[q][0])}:</b> ${esc(SQUAD_TRAITS[q][1])}</p>`).join('')}<div class="bt-row">${btn('close:', 'OK', 'go')}</div>`); },
   menu: () => openSheet(`<p class="bt-ask">${esc(NAME[B.game])}</p><div class="bt-menu">${btn('close:', 'Back to the battle', 'go')}${btn('music:', musicOn() ? '♪ Music: on' : '♪ Music: off')}${btn('leave:', 'Pause and leave')}${btn('quit:', 'End this battle')}</div><p class="bt-small">A paused battle waits here for you.</p>`),
   music: () => { try { localStorage.setItem(`${KEY}.music`, musicOn() ? 'off' : 'on'); } catch { /* as it was */ } music(); does.menu(); },
   quit: () => openSheet(`<p class="bt-ask">End this battle for good?</p><p class="bt-small">Nobody wins and nothing is kept.</p><div class="bt-row">${btn('close:', 'Keep playing', 'go')}${btn('quit2:', 'End it')}</div>`),
   quit2: () => { B = null; past = []; M = {}; keep(); build(); },
   close: () => closeSheet(),
-  undo: () => { if (!past.length || M.busy) return; B = JSON.parse(past.pop()); M = {}; stage.calm(); keep(); draw(); if (B.shot) { if (B.shot.stage === 'done') { askSplash(); draw(); } else goOn(); } },
+  undo: () => { if (!past.length || M.busy) return; B = JSON.parse(past.pop()); M = {}; stage.calm(); keep(); draw(); if (B.shot) goOn(); },
   again: () => { const old = B; settleUp(); S = { game: old.game, sides: old.sides.map((s, i) => ({ ...s, picks: old.figs.filter((f) => f.side === i).map((f) => f.r) })) }; B = null; M = {}; build(); },
 };
 async function sbTook(x) {
@@ -619,7 +711,6 @@ export function mountBattle(root, sync) {
   el.addEventListener('click', onTapped);
   M = {};
   B ||= load();
-  if (B?.shot?.stage === 'done') askSplash();
   build();
   music();
 }

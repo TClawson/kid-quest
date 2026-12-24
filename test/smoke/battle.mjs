@@ -1,8 +1,8 @@
 // The battle screen of the two tabletop games (js/battle.js) in the real app, at the buddy
-// station's size (1280 x 720). From the guide shelf: a Portal Skirmish between two kids with
-// shots until a hit is saved or sticks (the defender rolls their own saves), Undo gives back the
+// station's size (1280 x 720). From the guide shelf: a Portal Skirmish between two kids on its map
+// of hexes: a figure steps on, a shot hits (the defender rolls their own saves), Undo gives back the
 // battle as it was, a reload finds the battle where it stopped, and it can be ended without a
-// record. Then a whole Starboard game: a piece is taken, the hero falls, Undo takes the win back,
+// record. Then some turns against the robot, and a whole Starboard game: a piece is taken, the hero falls, Undo takes the win back,
 // and only "All done" writes the records, once. At the end the setup on an upright phone.
 // Nothing here waits a fixed time: the dice decide what comes next, so the test looks and answers.
 // Run: node test/smoke/battle.mjs [outDir]
@@ -47,17 +47,24 @@ const shelf = async (game) => {
   await page.click(`.guide-battle[data-id="${game}"]`);
   await page.waitForSelector('.battle');
 };
-/** Answers what a shot asks (save, reroll, splash) until the figure's buttons are back. */
+/** Answers what a shot asks (save, reroll) until the map is back. */
 async function afterShot() {
   let saved = false;
   for (let i = 0; i < 300; i += 1) {
     if (await has('saves:')) { if (!saved) await shot('3-roll-to-save'); saved = true; await press('saves:'); }
     else if (await has('keepit:')) await press('keepit:');
-    else if (await has('manyok:')) await press('manyok:');
-    else if (await has('end:')) return saved;
+    else if (await page.locator('.bt-play[data-view="map"]').count()) return saved;
     await page.waitForTimeout(100);
   }
   throw new Error('the shot never ended');
+}
+const hex = (id) => page.click(`.hx-tap[data-b="hex:${id}"] > polygon >> nth=0`);
+/** Puts a battle in the place of the paused one and opens the screen on it, like a restart. */
+async function restart(b) {
+  await page.evaluate((x) => { localStorage.setItem('kidquest.battle', JSON.stringify(x)); Storage.prototype.setItem = () => {}; }, b);
+  await page.reload();
+  await openKid(page, KID);
+  await shelf('portal-skirmish');
 }
 
 await page.goto(site.url);
@@ -71,45 +78,46 @@ await press('who:0:kid_ava');
 await press('who:1:kid_ben');
 await shot('1-setup');
 await press('start:');
+await page.waitForSelector('.bt-map');
+const map1 = JSON.stringify((await battle()).map);
+await press('newmap:');
+assert.notEqual(JSON.stringify((await battle()).map), map1, 'another map');
+await press('undo:');
+assert.equal(JSON.stringify((await battle()).map), map1);
+await press('built:');
 await press('mpick:0');
 await press('mgo:');
 await press('first:');
 const mine = () => page.waitForFunction(() => /tap the figure that goes now/.test(document.querySelector('.bt-panel')?.textContent || ''));
 await mine();
-// a seed whose next shot hits, put into the paused battle: the reload must find the battle again
-const set = await battle();
-const side = set.side;
+// a figure steps on: it is picked at the side, and a green hex takes it
+let b = await battle();
+const side = b.side;
 const line = `${side}2`; const leader = `${1 - side}1`;
-set.seed = [...Array(1000).keys()].find((n) => {
-  const b = structuredClone({ ...set, seed: n });
-  R.pick(b, line); R.act(b, 'aim'); R.fire(b, leader, 0, false);
-  return R.hitsOf(b.shot) > 0;
-});
-await page.evaluate((b) => { localStorage.setItem('kidquest.battle', JSON.stringify(b)); Storage.prototype.setItem = () => {}; }, set);
-await page.reload();
-await openKid(page, KID);
-await shelf('portal-skirmish');
-await mine();
-assert.equal((await battle()).mission, 'sparks', 'a reload finds the battle where it stopped');
-
-// a Line figure aims, then shoots the other side's Leader at Short
 await press(`tap:${line}`);
-await press('act:aim');
-await press('act:target');
-await press(`tap:${leader}`);
-await press('range:0');
-await shot('2-range');
-const before = await battle();
-await press((await has('fire:0')) ? 'fire:0' : 'fire:1');
+const go = await page.locator('.hx-tap').first().getAttribute('data-b');
+await hex(go.slice(4));
+b = await battle();
+assert.equal(b.figs.find((f) => f.id === line).at, go.slice(4), 'it stands where the kid tapped');
+assert.equal(b.turn.left, 1);
+await shot('2-map');
+// the paused battle, with an enemy two hexes away and a seed whose next shot hits
+const cells = R.board(b).list.filter((c) => c.kind !== 'rock');
+const f = b.figs.find((x) => x.id === line); const enemy = b.figs.find((x) => x.id === leader);
+enemy.at = cells.find((c) => { enemy.at = c.id; return c.id !== f.at && R.sight(b, f, enemy)?.range === 1; }).id;
+b.seed = [...Array(1000).keys()].find((n) => { const c = structuredClone({ ...b, seed: n }); R.fire(c, leader); return R.hitsOf(c.shot) > 0; });
+await restart(b);
+assert.equal((await battle()).mission, 'sparks', 'a reload finds the battle where it stopped');
+await hex(enemy.at);
+await page.waitForSelector('[data-b="fire:"]');
+assert.match(await page.textContent('.bt-panel'), /2 hexes away/, 'the screen counts the hexes itself');
+await shot('2-shot');
+await press('fire:');
 assert.ok(await afterShot(), 'a shot that hits lets the other side roll to save');
 await shot('4-after-the-shot');
-const shotAt = (b) => b.figs.find((f) => f.id === leader);
-assert.ok((await battle()).turn, 'it is still that figure\'s turn');
-for (let i = 0; i < 6 && JSON.stringify((await battle()).figs) !== JSON.stringify(before.figs); i += 1) {
-  await press('undo:');
-  await page.waitForFunction(() => !document.querySelector('.bt-dicebox .tumble'));
-}
-assert.deepEqual(shotAt(await battle()), shotAt(before), 'Undo takes the whole shot back');
+await press('undo:');
+await page.waitForSelector('.bt-play[data-view="map"]');
+assert.deepEqual((await battle()).figs.find((x) => x.id === leader), enemy, 'Undo takes the whole shot back');
 
 // ending a battle early keeps nothing
 await press('menu:');
@@ -118,6 +126,39 @@ await press('quit2:');
 await page.waitForSelector('.bt-setup');
 assert.equal(await battle(), null);
 assert.equal((await craft('kid_ava')).fgames || 0, 0, 'a battle that was ended counts for nobody');
+
+// ---- against the robot: it says what to move, the kid only confirms ----
+await press('who:0:kid_ava');
+await press('robot:1');
+assert.equal(await has('robot:0'), 0, 'somebody has to play');
+await press('level:1:hard');
+await press('start:');
+await press('built:');
+await press('mpick:3');
+await press('mgo:');
+await press('first:');
+let orders = 0;
+for (let i = 0; i < 600 && orders < 6; i += 1) {
+  if (await has('obey:')) {
+    const words = await page.textContent('.bt-panel .bt-ask');
+    if (!orders) { assert.match(words, /^Put the .+ on [A-G][1-7]\.$/, 'its first figure steps on'); await shot('4-robot'); }
+    const was = JSON.stringify(await battle());
+    await press('obey:');
+    orders += 1;
+    if (/^(Put|Move)/.test(words)) assert.notEqual(JSON.stringify(await battle()), was);
+  } else if (await has('saves:')) await press('saves:');
+  else if (await has('keepit:')) await press('keepit:');
+  else if (await has('first:')) await press('first:');
+  else if (await has('end:')) await press('end:');
+  else if (await page.locator('.bt-fig.to-up').count()) await page.locator('.bt-fig.to-up').first().click();
+  else await page.waitForTimeout(100);
+}
+assert.equal(orders, 6, 'the robot keeps playing');
+await page.waitForFunction(() => document.querySelector('[data-b="menu:"]'));
+await press('menu:');
+await press('quit:');
+await press('quit2:');
+await page.waitForSelector('.bt-setup');
 
 // ---- Starboard ----
 await press('game:starboard');

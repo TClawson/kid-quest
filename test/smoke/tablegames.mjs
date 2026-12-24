@@ -2,7 +2,7 @@
 // guide shelf the kid opens "Starboard", steps through to the end, and taps "We played it!" (saved
 // like a guide, the shelf shows the mark); then each game's print view: upright Letter pages, the
 // steps on one and the game's own pages after it (rules, cards, paper pieces), nothing cut off at
-// a page's edge, every figure's picture loaded from its squad's sheet, and the range stick and the
+// a page's edge, every figure's picture loaded from its squad's sheet, and the map tiles and the
 // pieces at their real size.
 // Saves screenshots at 1280 x 800, each game's print as a PDF, and a PNG of every printed page.
 // Needs pdftoppm for the PNGs of the pages.
@@ -116,7 +116,7 @@ async function checkPrint(id, n, name) {
   const over = await page.evaluate(() => [...document.querySelectorAll('.gp-page')].flatMap((p, i) => {
     const bad = [];
     if (p.scrollHeight > p.clientHeight + 1 || p.scrollWidth > p.clientWidth + 1) bad.push(`page ${i + 1} overflows`);
-    for (const el of p.querySelectorAll('.tg-rules, .tg-card, .tg-sbcard, .tg-half, .gp-grid, .tg-cards')) {
+    for (const el of p.querySelectorAll('.tg-rules, .tg-card, .tg-sbcard, .tg-half, .gp-grid, .tg-cards, .tg-tilebox')) {
       if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) bad.push(`page ${i + 1}: ${el.className} is cut off`);
     }
     const pr = p.getBoundingClientRect();
@@ -151,7 +151,17 @@ assert.ok(Math.abs(sizes.piece - (40 / 25.4) * 96) < 2, `a piece is 40 mm (${siz
 await page.click('.gp-bar [data-action="guide-print-close"]');
 await page.waitForSelector('.gp-print[hidden]', { state: 'attached' });
 
-await checkPrint('portal-skirmish', 1 + 2 + KIT_SQUADS.length + 2, 'Portal Skirmish');
+await checkPrint('portal-skirmish', 1 + 2 + KIT_SQUADS.length + 2 + 7, 'Portal Skirmish');
+// the map tiles at their real size: three hexes of 60 mm down, and a millimeter of line around them
+await page.click('.guide-card[data-id="portal-skirmish"] .guide-print');
+await page.waitForSelector('.gp-print:not([hidden]) .tg-bigtile');
+const tileMm = await page.evaluate(() => {
+  const k = Number(getComputedStyle(document.querySelector('.gp-print')).getPropertyValue('--k')) || 1;
+  return (document.querySelector('.tg-bigtile').getBoundingClientRect().height / k / 96) * 25.4;
+});
+assert.ok(Math.abs(tileMm - 182) < 1, `a tile is 182 mm tall (${tileMm})`);
+await page.click('.gp-bar [data-action="guide-print-close"]');
+await page.waitForSelector('.gp-print[hidden]', { state: 'attached' });
 for (const sq of KIT_SQUADS) assert.equal(sheets.get(sq), 200, `${sq}: the figures' sheet loaded`);
 
 // Portal Skirmish's first and last steps on the tablet
