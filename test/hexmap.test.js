@@ -43,32 +43,26 @@ test('a line is blocked by a rock on it, and along an edge only between two rock
   assert.ok(blocked(L, c, at(1, 1), rocks(at(0, 1), at(1, 0))), 'between two rocks');
 });
 
-test('the drawings: seven named hexes on a tile, every hex on the map, and what the battle knows', () => {
+test('the drawings: seven named hexes on a tile, every hex on the map, and what the mission needs', () => {
   for (const t of TILE_IDS) assert.equal(count(tileSvg(t), /<text /g), 7, t);
   const b = R.newBattle('skirmish', ['rangers', 'tide'].map((sq) => ({ name: sq, squad: sq, figs: ['line', 'heavy', 'spec'].map((j) => ({ r: SQUAD_JOBS[sq][j], p: 0 })) })), 4);
   assert.equal(count(mapSvg(b.map), /<text /g), 49);
-  R.setMission(b, 'sparks'); R.startSkirmish(b); R.rollFirst(b);
-  const f = R.ready(b)[0];
-  R.pick(b, f.id);
+  R.setMission(b, 'sparks');
   const looks = [{ fill: '#00f' }, { fill: '#f00' }];
-  const go = R.reach(b).map((x) => x.id);
-  const svg = battleMap(b, looks, { go });
-  assert.equal(count(svg, /class="hx-tap"/g), go.length, 'only the hexes it can go to take a tap');
-  assert.equal(count(svg, /<image /g), 0, 'nobody is on the map yet');
-  R.moveTo(b, go[0]);
-  assert.equal(count(battleMap(b, looks), /<image /g), 1);
-  assert.equal(count(battleMap(b, looks), /hx-tap/g), 0);
+  const plain = mapSvg(b.map, { edge: ['#00f', '#f00'], cls: 'bt-map' });
+  assert.equal(count(battleMap(b, looks), /#ffd43b/g) - count(plain, /#ffd43b/g), 3, 'the three Sparks to put down');
+  R.startSkirmish(b); R.rollFirst(b); R.pick(b, R.ready(b)[0].id); R.moveTo(b, R.reach(b)[0].id);
+  assert.equal(count(battleMap(b, looks), /<image |hx-tap/g), 0, 'it never shows a figure: the table is the map');
 });
 
 test('the robot says its orders with the hexes in them', () => {
   const b = R.newBattle('skirmish', ['rangers', 'ember'].map((sq) => ({ name: sq, squad: sq, figs: ['line', 'heavy', 'spec'].map((j) => ({ r: SQUAD_JOBS[sq][j], p: 0 })) })), 4);
   R.setMission(b, 'sparks'); R.startSkirmish(b); R.rollFirst(b); b.side = 0;
-  const [f, x] = [b.figs[0], b.figs[3]];
+  const f = b.figs[0];
   const say = (s) => orderWords(b, { f: f.id, ...s }, (y) => y.job).words;
   assert.equal(say({ do: 'move', to: 'A4' }), 'Put the line on A4.');
-  f.at = 'A4'; x.at = 'B3';
+  f.at = 'A4';
   assert.equal(say({ do: 'move', to: 'C4' }), 'Move the line from A4 to C4.');
-  assert.equal(say({ do: 'fire', at: x.id }), 'The line shoots the line!');
   assert.match(say({ do: 'mission', id: 'grab' }), /picks up the Spark on A4/);
   assert.match(orderWords(b, { f: b.figs[5].id, do: 'job', hex: 'B2' }, (y) => y.job).words, /raises a wall on B2/);
 });

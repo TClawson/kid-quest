@@ -4,6 +4,7 @@
 //   games   who wins and how, how long, which pieces move and take
 //   levels  how often the better robot wins
 //   pieces  how often a side without one of its pieces wins
+//   paper   the same as games, with so many of each side's pieces only paper (the same ones on both sides)
 //   styles  other ways to play against the robot's own
 //   starts  how much the setups and craters decide (the only luck there is)
 //   choices what a turn's choice is worth: the best move against the second, the average and the worst
@@ -23,12 +24,13 @@ const STYLES = {
   hunts: { ...TASTE, piece: TASTE.piece.map((x) => x * 1.6) },
 };
 
-function start(seed, up, gone) {
+function start(seed, up, gone, paper = 0) {
   const r = random(seed);
   const craters = new Set(); while (craters.size < 4) craters.add(16 + Math.floor(r() * 32));
   const at = [...randomSetup(0, r), ...randomSetup(1, r)];
   if (gone != null) at[gone] = -1;
-  return S.position(at, craters, up);
+  const list = JOBS.map((_, i) => i).sort((a, b) => ((a * 7 + seed) % 6) - ((b * 7 + seed) % 6)).slice(0, paper);
+  return S.position(at, craters, up, Array.from({ length: 12 }, (_, i) => list.includes(i % 6)));
 }
 /** Plays on to the end. Returns side 0's result; st gathers what happened. */
 function play(p, levels, rnd, st = {}) {
@@ -53,7 +55,7 @@ function play(p, levels, rnd, st = {}) {
 const duel = (a, b, i, gone) => { const seat = i & 1; const p = start(i * 11 + 3, (i >> 1) & 1, gone == null ? null : gone + seat * 6); const w = play(p, seat ? [b, a] : [a, b], random(i * 5 + 1)); return seat ? 1 - w : w; };
 
 const JOB = {
-  games: (_, i) => { const st = {}; const w = play(start(i * 7 + 1, i & 1), [EVEN, EVEN], random(i * 3 + 2), st); return { ...st, first: i & 1 ? 1 - w : w }; },
+  games: (paper, i) => { const st = {}; const w = play(start(i * 7 + 1, i & 1, null, paper || 0), [EVEN, EVEN], random(i * 3 + 2), st); return { ...st, first: i & 1 ? 1 - w : w }; },
   levels: ([a, b], i) => duel(a, b, i),
   pieces: (j, i) => duel(EVEN, EVEN, i, j),
   styles: (k, i) => duel({ ...EVEN, taste: STYLES[k] }, EVEN, i),
@@ -88,8 +90,9 @@ const shares = (list) => { const t = {}; for (const o of list) for (const [k, n]
 if (isMainThread) {
   const n = Number(process.argv[2]) || 200;
   const part = process.argv[3] || 'games';
-  if (part === 'games') {
-    const g = await run('games', null, n); const t = g.map((x) => x.turns).sort((a, b) => a - b);
+  for (const paper of part === 'games' ? [0] : part === 'paper' ? [2, 4, 6] : []) {
+    if (paper) console.log(`${paper} of 6 only paper:`);
+    const g = await run('games', paper, n); const t = g.map((x) => x.turns).sort((a, b) => a - b);
     console.log(`the first player wins ${pc(mean(g.map((x) => x.first)))} in 100; turns ${t[n >> 1]} (most games ${t[Math.floor(n * 0.1)]} to ${t[Math.floor(n * 0.9)]}); ${mean(g.map((x) => x.takes)).toFixed(1)} pieces taken, the lead changes ${mean(g.map((x) => x.leads)).toFixed(2)} times`);
     console.log('ends:', shares(g.map((x) => ({ [x.end]: 1 })))); console.log('moves:', shares(g.map((x) => x.moved))); console.log('takes:', shares(g.map((x) => x.took)));
   }

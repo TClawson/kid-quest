@@ -60,8 +60,9 @@
 .bt-col .bt-fig.out .bt-pic, .bt-col .bt-fig.away .bt-pic { opacity: 0.45; }
 .bt-col .bt-fig.up { outline: 5px solid #ffd43b; outline-offset: -2px; background: #fff; }
 .bt-col .bt-fig.can { box-shadow: inset 0 -5px 0 var(--sq); }
-.bt-play[data-view="map"] .bt-fig.to-target { animation: bt-pulse 0.9s steps(2) infinite; }
+.bt-fig.to-target, .bt-fig.to-fix { animation: bt-pulse 0.9s steps(2) infinite; }
 @keyframes bt-pulse { 50% { background: #ffc9c9; } }
+.bt-fig.plain .bt-pic { filter: grayscale(1) brightness(1.5) opacity(0.6); }
 .bt-col .bt-fig.aimed { outline: 5px solid #ff6b6b; outline-offset: -2px; }
 .bt-hearts { display: flex; gap: 3px; margin-top: 3px; }
 .bt-hearts i { width: 16px; height: 14px; background: #6d6480; clip-path: polygon(0 20%, 20% 0, 40% 0, 50% 14%, 60% 0, 80% 0, 100% 20%, 100% 50%, 50% 100%, 0 50%); }
@@ -108,13 +109,11 @@
 .bt-play[data-view="map"] .bt-mid { flex-direction: row; align-items: stretch; padding-bottom: 10px; }
 .bt-play[data-view="map"] .bt-field { display: block; flex: none; height: 100%; aspect-ratio: 143 / 142; max-width: 74%; }
 .bt-play[data-view="map"] .bt-col[data-n="6"] .bt-fig b.long { font-size: 0.82rem; }
+.bt-play[data-view="map"] .bt-col[data-n="6"] .bt-fig b.longer { font-size: 0.72rem; }
 .bt-play[data-view="map"][data-game="starboard"] .bt-field { aspect-ratio: 1; }
 .bt-map { display: block; width: 100%; height: 100%; overflow: visible; }
 .bt-map .hx-tap { cursor: pointer; }
 .bt-map .hx-tap > :not(:first-child) { pointer-events: none; } /* the ground takes the tap, whatever stands on it */
-.bt-map .hx-go { animation: bt-hint 1s steps(2) infinite; }
-.bt-map .hx-aim { animation: bt-hint 0.7s steps(2) infinite; }
-@keyframes bt-hint { 50% { fill-opacity: 0.1; } }
 .bt-play[data-view="map"] .bt-panel { width: auto; min-width: 0; gap: 12px; padding: 10px; }
 .bt-play[data-view="map"] .bt-panel .bt-btn { width: 100%; min-width: 0; padding: 6px 8px; font-size: 1.4rem; }
 .bt-play[data-view="map"] .bt-panel .bt-btn small { font-size: 1.05rem; }
@@ -124,28 +123,28 @@
 .battle .bt-card { min-height: 44px; padding: 4px 6px; font-size: 1.4rem; line-height: 1; color: #fff; background: var(--sqd); border: 2px solid #0d0818; border-radius: 4px; }
 .bt-tag { font-size: 1.3rem; text-align: center; color: var(--sqd); }
 
-/* the dice */
+/* the dice, and where a figure went */
 .bt-big.winner { top: 14px; bottom: auto; }
-.bt-dicebox { display: grid; gap: 22px; justify-items: center; }
-.bt-dicebox.asks { gap: 10px; }
-.bt-dicebox.asks .bt-die { width: 84px; height: 84px; padding: 9px; }
+.bt-die { width: 84px; height: 84px; padding: 9px; }
 .bt-dicebox.asks .bt-die i { width: 16px; height: 16px; }
 .bt-dice { display: flex; justify-content: center; gap: 14px; }
 .bt-dice.many { flex-wrap: wrap; gap: 8px; }
 .bt-dice.many .bt-die { width: 72px; height: 72px; padding: 8px; }
 .bt-dice.many .bt-die i { width: 13px; height: 13px; }
 .bt-dice:empty { display: none; }
-.bt-die { width: 108px; height: 108px; box-sizing: border-box; padding: 13px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; background: #fff; border: 4px solid var(--px-ink); border-radius: 12px; box-shadow: inset 0 -6px 0 #d9d2e6; }
-.bt-die i { width: 20px; height: 20px; background: var(--px-ink); border-radius: 3px; }
-.bt-die.good { background: #b2f2bb; box-shadow: inset 0 -6px 0 #51cf66; animation: bt-hop 0.35s steps(5); }
-.bt-die.bad { background: #cfc8da; opacity: 0.65; }
-.bt-die.tumble { animation: bt-tumble 0.34s steps(6) infinite; }
-.bt-die.tumble i { animation: bt-blink 0.17s steps(2) infinite; }
-.bt-die.tumble:nth-child(2n) { animation-direction: reverse; animation-duration: 0.29s; }
-@keyframes bt-tumble { 0% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-16px) rotate(180deg); } 100% { transform: translateY(0) rotate(360deg); } }
-@keyframes bt-blink { 50% { opacity: 0; } }
-@keyframes bt-hop { 40% { transform: translateY(-12px); } }
-.bt-after { min-height: 1.1em; font-size: 1.6rem; line-height: 1.1; text-align: center; }
+.bt-die { flex: none; width: 46px; height: 46px; box-sizing: border-box; padding: 5px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; background: #fff; border: 3px solid var(--px-ink); border-radius: 8px; box-shadow: inset 0 -3px 0 #d9d2e6; }
+.bt-die i { width: 9px; height: 9px; background: var(--px-ink); border-radius: 3px; }
+.bt-good { gap: 8px; font-size: 1.5rem; }
+.bt-counts .bt-btn { min-width: 68px; min-height: 62px; font-size: 2.2rem; }
+.bt-counts .bt-btn.plain { min-height: 56px; font-size: 1.35rem; }
+.bt-counts .bt-btn, .bt-row .bt-btn.plain { width: auto; }
+.bt-roll { padding: 0; background: none; border: 0; }
+.bt-roll .bt-die { width: 84px; height: 84px; padding: 10px; }
+.bt-roll .bt-die i { width: 16px; height: 16px; }
+.bt-pad { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px 6px; }
+.bt-pad .bt-btn { min-height: 58px; min-width: 0; padding: 0; font-size: 1.9rem; }
+.bt-pad .bt-btn.on { outline: 5px solid #7048e8; outline-offset: -3px; }
+.bt-no { color: #c92a2a; }
 
 .bt-mission { display: flex; align-items: center; gap: 16px; }
 .bt-mission > svg { flex: none; width: 96px; height: 96px; background: #fff; border: 3px solid var(--px-ink); border-radius: 8px; }

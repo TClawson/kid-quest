@@ -494,7 +494,7 @@ export function makeStage(canvas, { squads, sound = () => {}, still = false }) {
       worldOf(squads[side]).halo?.(put, x + dx);
       put(x + dx - 24, FEET - 4, 'rgba(0,0,0,0.35)', 48, 4);
       const fl = f.flash && f.flash.until > t ? f.flash : null;
-      drawFig(f, x + dx, FEET - hop, { flip: side === 1, rim: worldOf(squads[side]).rim, tint: fl && Math.floor(t * 16) % 2 ? fl.color : null, cut: f.gone ? Math.min(1, (t - f.gone) / 1.3) : null });
+      drawFig(f, x + dx, FEET - hop, { flip: side === 1, rim: worldOf(squads[side]).rim, tint: fl && Math.floor(t * 16) % 2 ? fl.color : f.plain ? '#fffdf6' : null, amount: f.plain && !fl ? 0.6 : undefined, cut: f.gone ? Math.min(1, (t - f.gone) / 1.3) : null });
     });
     if (held && figs[held.side]) drawHeld(t);
     for (const e of fx) if (t >= e.t0) e.draw(Math.min(1, (t - e.t0) / e.len), t);
@@ -667,7 +667,7 @@ export function makeStage(canvas, { squads, sound = () => {}, still = false }) {
       const was = figs[side];
       if (!f) { if (!was?.gone) figs[side] = null; return; }
       if (was && was.id === f.id && !was.gone) return;
-      figs[side] = { id: f.id, r: f.r, p: f.p, at: now() - (still ? 1 : 0) };
+      figs[side] = { id: f.id, r: f.r, p: f.p, plain: f.plain, at: now() - (still ? 1 : 0) };
     },
     shoot, hold, strike, home, glow, celebrate,
     /** The whole stage shakes; a figure hops for joy; everything still going is put away (Undo). */

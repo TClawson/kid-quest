@@ -137,3 +137,32 @@ test('the robot takes a hero it can take and sees a win; every level is better t
   assert.ok(wins('normal', 'easy') > 9, 'normal beats easy');
   assert.ok(wins({ ...LEVELS.hard, most: 4000 }, 'normal') > 9, 'hard beats normal');
 });
+
+test('a paper piece for a figure not made yet only steps and jumps', () => {
+  const plain = (p, ...jobs) => { for (const j of jobs) p.plain[JOBS.indexOf(j)] = true; return p; };
+  assert.deepEqual(shots(plain(pos({ hero: 'a1', line: 'd1' }, { hero: 'h8', heavy: 'd4' }), 'line'), 0, 'line'), []);
+  assert.equal(steps(of(plain(pos({ hero: 'a1', leader: 'h1' }, { hero: 'h8' }), 'leader'), 0, 'leader')), 'g1 g2 h2');
+  assert.equal(steps(of(plain(pos({ hero: 'a1', spec: 'h1' }, { hero: 'h8' }), 'spec'), 0, 'spec')), 'g1 g2 h2');
+  assert.deepEqual(of(plain(pos({ hero: 'a1', leader: 'c3' }, { hero: 'h8', line: 'd4' }), 'leader'), 0, 'leader').filter((m) => m.take.length).map((m) => m.via.length), [1], 'by jumping, not by landing');
+  const p = pos({ hero: 'd4', spec: 'e4' }, { hero: 'h8', line: 'd6' }, [], 1);
+  assert.deepEqual(shots(p, 1, 'line'), []);
+  assert.deepEqual(shots(plain(p, 'hero'), 1, 'line'), ['hero'], 'no Bodyguard');
+});
+
+test('a kid says the squares: one move, a jump that may go on, or no move at all; a piece can be put right', () => {
+  const b = battle('easy', 1);
+  R.startStarboard(b, 0);
+  const at = { hero: 'a1', line: 'a3' }; const foe = { hero: 'h8', heavy: 'b4', sharp: 'd6' };
+  b.craters = [];
+  for (const f of b.figs) { const s = (f.side ? foe : at)[f.job]; f.sq = s ? sq(s) : null; }
+  const line = b.figs.find((f) => f.side === 0 && f.job === 'line');
+  assert.deepEqual(S.moveSaid(b, line, [sq('h5')]), { no: true });
+  assert.equal(S.moveSaid(b, line, [sq('a4')]).move.to, sq('a4'));
+  const one = S.moveSaid(b, line, [sq('c5')]);
+  assert.equal(one.more, true); assert.equal(one.move.take.length, 1, 'it may stop there');
+  assert.equal(S.moveSaid(b, line, [sq('c5'), sq('e7')]).move.take.length, 2);
+  const heavy = b.figs.find((f) => f.side === 1 && f.job === 'heavy');
+  assert.equal(S.putAt(b, line.id, sq('b4')), heavy.id);
+  assert.deepEqual([line.sq, heavy.sq], [sq('b4'), sq('a3')]);
+  assert.equal(S.putAt(b, line.id, sq('b8')), null, 'on the far row it would be picked up');
+});
