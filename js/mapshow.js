@@ -1079,8 +1079,8 @@ SHOWS['bg-keys'] = {
     });
     // three dolphins leap up out of the channel, the buddy on the last one: from water to water, in
     // front of the beach (on a narrow screen all of them west of the dock)
-    const wide = X(430) < V.aw + 6; const base = Math.min(Y(775), V.bottom - 6);
-    [[4.6, 44, 152, 70], [5.2, wide ? 226 : 52, wide ? 336 : 158, 84], [5.9, wide ? 262 : 46, wide ? 388 : 156, 100]].forEach(([t0, x0, x1, high], i) => {
+    const wide = X(430) < V.aw + 6; const base = Math.min(Y(764), V.bottom - 6);
+    [[4.6, 44, 152, 70], [5.2, wide ? 226 : 52, wide ? 336 : 158, 84], [5.9, wide ? 284 : 46, wide ? 400 : 156, 100]].forEach(([t0, x0, x1, high], i) => {
       const u = (t - t0) / 1.6;
       if (u < 0 || u > 1) return;
       const img = twice(S.dolphin); const x = X(x0 + (x1 - x0) * u); const y = base + 14 - Math.sin(u * Math.PI) * (high + 14);
