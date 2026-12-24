@@ -37,6 +37,7 @@ export const XMAS = {
   'bg-meadow': { modes: ['eave'], roof: ['thatch'], bulbs: ['#ff5a5a', '#ffd23f', '#58d070', '#5aa8ff', '#ff8ad0'], shape: 'c9', wire: '#2f5a3a', wreath: 'pine', tree: 'pine', lantern: 'post' },
   'bg-fjord': { modes: ['outline', 'eave'], roof: ['roof'], bulbs: ['#fff0b8', '#ff5a5a', '#fff0b8', '#ffc870'], shape: 'c9', wire: '#2a3a4a', wreath: 'pine', tree: 'spruce', lantern: 'ice' },
   'bg-west': { modes: ['eave'], roof: ['roof'], bulbs: ['#ff5a3a', '#ffd23f', '#58d070', '#ff8a3a'], shape: 'c9', wire: '#4a2a22', wreath: 'pine', tree: 'pine', lantern: 'post' },
+  'bg-zion': { modes: ['eave'], roof: ['roof'], bulbs: ['#ffd88a', '#ff6a4a', '#ffd88a', '#4ad0c0'], shape: 'c9', wire: '#3a2a2a', wreath: 'pine', tree: 'canyon', lantern: 'luminaria' },
   'bg-castle': { modes: ['outline'], roof: ['roof'], bulbs: ['#ffd84a', '#ff6a5a', '#ffd84a', '#fff2c0'], shape: 'c9', wire: '#4a3a2a', wreath: 'holly', tree: 'royal', lantern: 'iron' },
   'bg-sunset': { modes: ['eave'], roof: ['thatch'], bulbs: ['#ff9a8a', '#6ae0e0', '#ffe07a', '#ff7ab0'], shape: 'shell', wire: '#6a4a2a', wreath: 'lei', tree: 'palm', lantern: 'tiki' },
   'bg-ocean': { modes: ['ribs', 'eave'], roof: ['glass'], bulbs: ['#7af8ff', '#ff8ae0', '#b8a8ff', '#8affc8'], shape: 'pearl', wire: '#2a6a72', wreath: 'kelp', tree: 'coral', lantern: 'jelly' },
@@ -318,7 +319,7 @@ export function xmasLights(L, scene) {
   for (const l of scene.lanterns) out.push({ x: l.x, y: l.y - 4, r: 20, ry: 13, i: 0.9, tint: lt });
   return out;
 }
-const LANTERN_TINT = { jelly: [0.62, 1, 0.98], crystal: [0.78, 0.92, 1], lava: [1, 0.62, 0.36], star: [1, 0.92, 0.6], cane: [1, 0.8, 0.86], ice: [0.92, 0.94, 1], paper: [1, 0.78, 0.56] };
+const LANTERN_TINT = { jelly: [0.62, 1, 0.98], crystal: [0.78, 0.92, 1], lava: [1, 0.62, 0.36], star: [1, 0.92, 0.6], cane: [1, 0.8, 0.86], ice: [0.92, 0.94, 1], paper: [1, 0.78, 0.56], luminaria: [1, 0.8, 0.5] };
 
 // ---------- wreaths ----------
 
@@ -386,6 +387,8 @@ const TREES = {
   candy: { G: ['#2a8a7a', '#40aa8e', '#5cc8a0', '#80e0b4', '#aaf0c8', '#d8fce4'], tiers: 'frost', pot: 'cupcake', top: 'lolly', orn: 'gumdrops', lights: 'map' },
   nebula: { G: ['#1a1040', '#2a1a68', '#3e2a8e', '#5a3eb0', '#7a5ad0', '#a888ec'], tiers: 'smooth', pot: 'planet', top: 'comet', orn: 'gold', lights: 'map', sparkle: true },
   crystal: { G: ['#3a4a7a', '#4a6a9e', '#6a92c0', '#8ebcdc', '#b8e0f0', '#e4f8ff'], tiers: 'facet', pot: 'crater', top: 'ringstar', orn: 'none', lights: 'map' },
+  // a young pine cut for the canyon, stood in red stone, hung with red chiles, corn gold and turquoise
+  canyon: { G: ['#16343a', '#1e4a44', '#2a624a', '#3e8052', '#62a45e', '#98c87a'], snow: true, pot: 'redrock', top: 'star', orn: 'canyon', lights: 'map' },
   palm: { special: 'palm' },
   coral: { special: 'coral' },
 };
@@ -471,7 +474,7 @@ function coneTree(b, T, cx, bulbsAt, f) {
     if (b.get(x, y)) bulbsAt.push([x, y]);
   }
   const orn = T.orn;
-  const ORN = { balls: ['#e8404a', '#f0c040', '#4a8ae8'], hearts: ['#e8404a', '#ffffff'], flowers: ['#ff7ab0', '#ffd84a', '#ffffff'], orchids: ['#ff5ab0', '#c070ff'], gumdrops: ['#ff6aa8', '#ffd84a', '#8a6aff', '#ff8a3a'], gold: ['#ffd84a', '#f0a830'] }[orn];
+  const ORN = { balls: ['#e8404a', '#f0c040', '#4a8ae8'], hearts: ['#e8404a', '#ffffff'], flowers: ['#ff7ab0', '#ffd84a', '#ffffff'], orchids: ['#ff5ab0', '#c070ff'], gumdrops: ['#ff6aa8', '#ffd84a', '#8a6aff', '#ff8a3a'], gold: ['#ffd84a', '#f0a830'], canyon: ['#e0402e', '#f0c040', '#3ac0b8'] }[orn];
   if (ORN) {
     const at = [[-5, 18], [4, 15], [-8, 27], [1, 24], [8, 26], [-3, 33], [6, 34], [-11, 35], [11, 36], [0, 11]];
     at.forEach(([dx, y], i) => {
@@ -550,7 +553,7 @@ function coralTree(b, cx, bulbsAt, f) {
 function potOf(b, kind, cx) {
   const X0 = Math.round(cx) - 6;
   const P = {
-    tub: ['#6a3e2e', '#8a5a3a', '#b07a48', '#d4a066'], crate: ['#5a3a2e', '#7a5038', '#a07048', '#c89a64'], stone: ['#4a4560', '#6e6a86', '#9894aa', '#c0bcc8'],
+    tub: ['#6a3e2e', '#8a5a3a', '#b07a48', '#d4a066'], crate: ['#5a3a2e', '#7a5038', '#a07048', '#c89a64'], stone: ['#4a4560', '#6e6a86', '#9894aa', '#c0bcc8'], redrock: ['#692c36', '#a04c42', '#c87152', '#ecb088'],
     basket: ['#6a4a2a', '#8a6a3a', '#b08a4a', '#d4b070'], bowl: ['#4a2a1e', '#6a3e2a', '#8a5a3a', '#b07a48'], cupcake: ['#c84a7a', '#e870a0', '#ff9ac0', '#ffd0e0'],
     planet: ['#7a4a1e', '#a8701e', '#d89a2a', '#f0c040'], crater: ['#4a4a6a', '#6a6a8a', '#8a8aa8', '#b0b0c8'], sand: ['#a8846c', '#cfae88', '#e6cfa8', '#f6e8c8'], clam: ['#8a6aa0', '#b090c8', '#d8b8e8', '#f4e4ff'],
   }[kind] || ['#6a3e2e', '#8a5a3a', '#b07a48', '#d4a066'];
@@ -562,14 +565,14 @@ function potOf(b, kind, cx) {
       if (kind === 'cupcake' && (x - X0) % 2 === 0) k -= 1;
       if ((kind === 'crate' || kind === 'basket') && (y === 44 || (x - X0) % 4 === 0)) k -= 1;
       if (kind === 'tub' && y === 44) { b.set(x, y, '#e03a4a', 'ribbon'); continue; }
-      if (kind === 'stone' && (y === 44 || (x + (y > 44 ? 2 : 0)) % 5 === 0)) k = 0;
+      if ((kind === 'stone' || kind === 'redrock') && (y === 44 || (x + (y > 44 ? 2 : 0)) % 5 === 0)) k = 0;
       b.set(x, y, P[Math.max(0, k)], 'pot');
     }
   }
 }
 
 function presents(b, mapId) {
-  const sets = { 'bg-ocean': [['#40c0d0', '#ffffff'], ['#ff8ae0', '#ffd84a']], 'bg-space': [['#9ae8ff', '#c070ff'], ['#ffffff', '#ff5a8a']], 'bg-rainbow': [['#ff8ab8', '#7af0c0'], ['#fff08a', '#c070ff']], 'bg-galaxy': [['#5a3eb0', '#ffd84a'], ['#ffd84a', '#ffffff']] };
+  const sets = { 'bg-zion': [['#2a9a96', '#ffe08a'], ['#e0402e', '#fff4dc']], 'bg-ocean': [['#40c0d0', '#ffffff'], ['#ff8ae0', '#ffd84a']], 'bg-space': [['#9ae8ff', '#c070ff'], ['#ffffff', '#ff5a8a']], 'bg-rainbow': [['#ff8ab8', '#7af0c0'], ['#fff08a', '#c070ff']], 'bg-galaxy': [['#5a3eb0', '#ffd84a'], ['#ffd84a', '#ffffff']] };
   const [[a, ar], [c, cr]] = sets[mapId] || [['#e8404a', '#ffd84a'], ['#3a8ae0', '#ffffff']];
   const box = (x0, y0, w, h, col, rib) => {
     for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) b.set(x0 + x, y0 + y, x === Math.floor(w / 2) || y === 1 ? rib : (x < w / 2 ? lighter(col, 0.15) : col), 'gift');
@@ -643,6 +646,12 @@ export function lanternArt(mapId, o = {}) {
       for (let y = 8; y < 24; y += 1) { const red = (y + 1) % 4 < 2; b.set(5, y, red ? '#e8405a' : '#ffffff', 'cane'); b.set(6, y, red ? '#c02a4a' : '#e8dcf0', 'cane'); }
       put(['.cc.', 'c..c', 'c...'], { c: '#e8405a' }, 5, 4);
       put(['.gg.', 'gGGg', 'gggg'], { g: glow('#ff8ab8'), G: flick ? '#ffffff' : '#ffd0e4' }, 3, 7, 'gG');
+    } else if (kind === 'luminaria') {
+      // luminarias, as the Southwest lights its paths: folded paper bags, a candle in the sand inside each, on a flat red stone
+      put(['.nnnnnnnnn.', 'rRRRRRRRRRr', 'drrrrrrrrrd'], { n: '#f4f8ff', R: '#db8f68', r: '#b05745', d: '#7a3a3c' }, 0, 21);
+      const bag = { d: '#8a4e2c', p: '#b87838', P: '#e8b46a', q: glow('#f8a83c'), Q: '#ffdc80', W: flick ? '#ffffff' : '#fff4c8' };
+      put(['P.P.P', 'PPPPd', 'PPPpd', 'PqqPd', 'qQQqd', 'qWWqd', 'qWWqd', 'qQQqd', 'PqqPd', 'PPPpd'], bag, 0, 12, 'qQW');
+      put(['P.P.P', 'PPPPd', 'PqqPd', 'qQQqd', 'qWWqd', 'qQQqd', 'PqqPd', 'PPPpd'], bag, 6, 14, 'qQW');
     } else if (kind === 'star') {
       post('#d89a2a', '#a8701e', 9);
       put(['...y...', '..yYy..', 'yyYWYyy', '.yYYYy.', '.yy.yy.', 'y.....y'], { y: glow('#ffd84a'), Y: '#fff0a0', W: '#ffffff' }, 2, 2 - flick, 'yYW');

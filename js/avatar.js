@@ -1197,10 +1197,12 @@ const CATCHES = {
   'bg-rainforest': [['piranha', FISH, fishPal('#868e96', '#ff8787', '#495057')], ['peacock bass', FISH, fishPal('#fcc419', '#94d82d', '#e8590c')]],
   'bg-fjord': [['herring', FISH, fishPal('#c8d4dc', '#f8f9fa', '#2a5a8a')], ['king salmon', FISH, fishPal('#c8ced8', '#f8f9fa', '#3a4a5a')]],
   'bg-west': [['rainbow trout', FISH, fishPal('#b8c49a', '#f4a8b8', '#4a6a3a')], ['Colorado pikeminnow', FISH, fishPal('#a8b48a', '#f0ecd8', '#4a5a3a')]],
+  // two fish that live in the Virgin River itself: the little speckled dace, and the silvery spinedace found only there
+  'bg-zion': [['speckled dace', FISH, fishPal('#b8a070', '#f0dcae', '#6e5634')], ['Virgin spinedace', FISH, fishPal('#b8ccd4', '#ffffff', '#c4644a')]],
   'bg-rainbow': [['rainbow trout', FISH, { F: SH('#ff8787', '#ffe066', '#748ffc'), E: OUT }], ['unicorn fish', FISH, fishPal('#f3d9fa', '#ffffff', '#da77f2')]],
   'bg-galaxy': [['star fish', STAR, { Y: SH('#ffd43b', '#fff9db', '#f08c00') }], ['comet fish', FISH, fishPal('#b197fc', '#e5dbff', '#5f3dc4')]],
 };
-const CATCH_ICON = { 'bg-volcano': '🔥', 'bg-space': '🚀', 'bg-castle': '🏰', 'bg-galaxy': '✨', 'bg-ocean': '🫧', 'bg-rainbow': '🌈', 'bg-sunset': '🏖️', 'bg-meadow': '🎣', 'bg-rainforest': '🌿', 'bg-fjord': '🏔️', 'bg-west': '🌵' };
+const CATCH_ICON = { 'bg-volcano': '🔥', 'bg-space': '🚀', 'bg-castle': '🏰', 'bg-galaxy': '✨', 'bg-ocean': '🫧', 'bg-rainbow': '🌈', 'bg-sunset': '🏖️', 'bg-meadow': '🎣', 'bg-rainforest': '🌿', 'bg-fjord': '🏔️', 'bg-west': '🌵', 'bg-zion': '🏞️' };
 
 /**
  * A catch for a fishing visitor on this map theme. rod: 1-3, better rods land

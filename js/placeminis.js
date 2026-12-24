@@ -313,6 +313,39 @@ export const PLACE_MINIS = {
       'APPppppppppppppppppPPAAa',
     ],
   },
+  // Zion Canyon: the cream-topped red walls down both sides with the sky between them, ferns at their
+  // feet, the green river coming in at the bottom right, the sunlit valley floor behind the buddy.
+  'bg-zion': {
+    pal: {C: '#ebd6b6', G: '#76ac50', P: '#b8d478', R: '#e09a72', S: '#8cc8ec', T: '#7accc0', W: '#fff6e0', a:
+      '#6fb4e4', c: '#d0ac8c', g: '#548c48', h: '#8a3a34', k: '#3a6e42', m: '#e8486a', p: '#e2f0b4', r:
+      '#c4644a', s: '#cfeaf4', t: '#2f8e98', u: '#237084', w: '#ffffff', y: '#ffd43b' },
+    rows: [
+      'aWWWaaaaaSSSSSSSSaaaWWWa',
+      'WCCcWaaaSSSwwwSSSaaWCcWW',
+      'WCCcWSaaSSwwwwwSSSSCCcWC',
+      'WCccWWaaSSSSSSSSSSWCCcWC',
+      'WcrhWCsSSSSSSSSSSSCcchRc',
+      'RrrhRcsssssssssssscrrhRr',
+      'RrrhRrssssssssssssRrrhRr',
+      'RrrhRrssssssssssssRrrhRr',
+      'RrrhRrssssssssssssRrrhRr',
+      'RrrhRrppppppppppppRrrhRr',
+      'RrrhRrppppppppppppRrrhRr',
+      'rhhhrhppppppppppppphhhrh',
+      'rhhhrppppppppppppppphhrh',
+      'rhhhGppppppppppppppphhrh',
+      'GghGgpppppppppppppppGhGh',
+      'gGgGpppppppppppppppppGgG',
+      'kGgkppppppppppppppppppTt',
+      'GkGppppppppppppppppppTtu',
+      'PpppppppppppppppppppTtuu',
+      'PPppppppppppppppppppTuut',
+      'PPPpppppppppppppppppTtuu',
+      'PyPPppppppppppppppppPTtu',
+      'PPPPPppppppppppppppPPPTt',
+      'PPmPPPPppppppppppPPyPPPT',
+    ],
+  },
   // Rainbow land: the rainbow across the top and down both sides into a cloud, the pot of gold in the
   // bottom-right corner, the mint meadow behind the buddy.
   'bg-rainbow': {

@@ -19,6 +19,7 @@ const ART = {
   starwhale: ['starwhaleart', 'STARWHALE', 'startStarwhale'],
   lighthouse: ['lighthouseart', 'LIGHTHOUSE', 'startLighthouse'],
   arch: ['archart', 'ARCH', 'startArch'],
+  giant: ['giantart', 'GIANT', 'startGiant'],
 };
 // the landmarks' first frame, as the village draws it when it opens (no one has tapped it)
 const FIRST = 1000;

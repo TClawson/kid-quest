@@ -25,6 +25,8 @@ export const ADVENT_LOOK = {
   'bg-rainforest': { design: 'cabin', logs: ['#3a3a22', '#5a5a2a', '#7a7a36', '#9a9a44', '#bcba5a', '#dcd884'], door: '#c0306a', trim: '#ffd84a' },
   'bg-fjord': { design: 'boathouse', wall: ['#3e1622', '#621e2a', '#8a2a30', '#ac3a38', '#c85846', '#e48a66'], trim: ['#9aa0b8', '#d8dce8', '#f8f6ee'], door: '#4a6a9a' },
   'bg-west': { design: 'cabin', logs: ['#4a2420', '#6e3426', '#92482e', '#b4603a', '#d0804c', '#e8a466'], door: '#2a7a8a', trim: '#e03a4a' },
+  // a park lodge: red sandstone blocks below, dark timber above, a wide green roof and a big river-stone chimney
+  'bg-zion': { design: 'lodge', stone: ['#692c36', '#8f403c', '#b05745', '#c87152', '#db8f68', '#ecb088'], logs: ['#382430', '#573a36', '#7a5240', '#9e7050', '#c09468', '#dcb888'], roof: ['#24443c', '#356654', '#4a7a5e', '#6a9c78'], door: '#2a8a8e', trim: '#e0402e' },
   'bg-castle': { design: 'tower', stone: ['#34304a', '#4e4a66', '#6a6884', '#8c8ca6', '#b2b2c6', '#d8d8e6'], banner: '#7a3ab0', trim: '#f0b830', door: '#7a4a2e' },
   'bg-volcano': { design: 'stonehut', stone: ['#1e1a22', '#2e2832', '#433a44', '#5a4e58', '#766a70', '#9a8c8a'], straw: ['#4a3020', '#6a4426', '#8e5e30', '#b07c3e', '#d0a058', '#e8c47a'], door: '#5a2e22', glow: '#ff7a2a' },
   'bg-rainbow': { design: 'ginger' },
@@ -35,13 +37,13 @@ export const ADVENT_LOOK = {
 };
 const lookOf = (mapId) => ADVENT_LOOK[mapId] || ADVENT_LOOK['bg-meadow'];
 // each design's size [w, h] and its foot (the middle of its doorstep) [ax, ay]
-const SIZE = { cabin: [66, 62, 33, 58], ginger: [66, 62, 33, 58], grotto: [66, 62, 33, 58], dome: [66, 62, 33, 58], boathouse: [60, 66, 30, 62], tower: [46, 82, 23, 78], beachhut: [56, 62, 28, 58], observatory: [48, 76, 24, 72], stonehut: [58, 58, 29, 54] };
+const SIZE = { cabin: [66, 62, 33, 58], lodge: [66, 62, 33, 58], ginger: [66, 62, 33, 58], grotto: [66, 62, 33, 58], dome: [66, 62, 33, 58], boathouse: [60, 66, 30, 62], tower: [46, 82, 23, 78], beachhut: [56, 62, 28, 58], observatory: [48, 76, 24, 72], stonehut: [58, 58, 29, 54] };
 export const adventSize = (mapId) => SIZE[lookOf(mapId).design];
 
 // where it would like to stand on each map when villagemaps.js names no spot (it takes the nearest open ground)
 const WANT = {
   'bg-meadow': [320, 200], 'bg-sunset': [116, 244], 'bg-ocean': [128, 224], 'bg-space': [236, 442], 'bg-castle': [260, 214],
-  'bg-volcano': [380, 190], 'bg-rainforest': [188, 450], 'bg-fjord': [92, 676], 'bg-west': [300, 650], 'bg-rainbow': [344, 394], 'bg-galaxy': [296, 202],
+  'bg-volcano': [380, 190], 'bg-rainforest': [188, 450], 'bg-fjord': [92, 676], 'bg-west': [300, 650], 'bg-zion': [268, 380], 'bg-rainbow': [344, 394], 'bg-galaxy': [296, 202],
 };
 
 /**
@@ -166,6 +168,60 @@ function cabin(b, P, f) {
     b.set(x, y, on ? c : mix(c, '#5a4a6a', 0.4), 'lit'); b.set(x, y + 1, on ? lighter(c, 0.4) : mix(c, '#5a4a6a', 0.5), 'lit');
   }
   for (const lx of [dx - 6, dx + dw + 3]) rows(b, lx, 40, ['.m.', 'mym', 'mYm', '.m.'], { m: '#4a4a5a', y: GLOWR[2], Y: f === 1 ? '#ffffff' : GLOWR[3] }, 'lamp', 'yY');
+}
+
+/** Zion's lodge: a low wide hall of sandstone and timber, a gabled porch on log posts with the sign, a tall chimney. */
+function lodge(b, P, f) {
+  const W = 66; const base = 56; const S = P.stone; const T = P.logs; const G = P.roof; const cx = 33;
+  // the chimney at the left end: big round river stones
+  for (let y = 1; y < 30; y += 1) for (let x = 8; x < 18; x += 1) { const j = (y % 4 === 3) || (x + (y >> 2) * 3) % 5 === 4; b.set(x, y, j ? S[0] : h2((x + (y >> 2) * 3) / 5 | 0, y >> 2, 4) < 0.4 ? S[4] : x < 12 ? S[5] : x > 15 ? S[2] : S[3], 'stone'); }
+  rows(b, 7, -1, ['.wwwwwwwwww.', 'wwwwwwwwwwww', 'dwddwwdddwdd'], { w: '#f8fbff', d: '#c8d4ee' }, 'snow');
+  rows(b, 11 + (f === 1 ? 1 : 0), -7 + (f === 2 ? -1 : 0), ['..ss.', '.s..s', '.s.s.', '..s..'], { s: '#d8d8ec' }, 'smoke');
+  // the long wall: sandstone blocks to the sills, upright boards above
+  for (let y = 30; y < base; y += 1) for (let x = 4; x < W - 4; x += 1) {
+    if (y < 44) { const p = x % 4; b.set(x, y, T[p === 0 ? 1 : p === 1 ? 4 : 3] , 'log'); continue; }
+    const row = (y - 44) >> 2; const u = (x + row * 4) % 9;
+    const j = (y - 44) % 4 === 3 || u === 8;
+    const n = h2(Math.floor((x + row * 4) / 9), row, 6);
+    b.set(x, y, j ? S[1] : (y - 44) % 4 === 0 ? S[5] : n < 0.35 ? S[3] : n > 0.8 ? '#ecd6b2' : S[4], 'stone');
+  }
+  // the roof: one long low slope, green shingles showing under the snow at its foot
+  for (let y = 17; y < 35; y += 1) { const inset = Math.max(0, Math.round((33 - y) * 0.42)); for (let x = -1 + inset; x < W + 1 - inset; x += 1) {
+    const edge = 26 + Math.round((h2(x >> 2, 3, 8) - 0.5) * 5);
+    const c = y >= 33 ? (y === 33 ? T[2] : T[0]) : y < edge ? SNOW[y < 19 ? 4 : bayer(x, y) < 0.2 ? 4 : x < cx ? 3 : 2] : y === edge ? SNOW[1] : G[(y % 3 === 0 ? 0 : (x + (y / 3 | 0) * 2) % 4 === 0 ? 1 : x < cx ? 3 : 2)];
+    b.set(x, y, c, y >= 33 ? 'log' : y < edge + 1 ? 'snow' : 'shingle');
+  } }
+  // windows: tall and warm, a cross of timber, snow on the sills
+  for (const wx of [6, W - 17]) {
+    for (let y = 37; y < 48; y += 1) for (let x = wx; x < wx + 11; x += 1) { const e = y === 37 || y === 47 || x === wx || x === wx + 10; const m = x === wx + 5 || y === 41; b.set(x, y, e ? T[0] : m ? T[1] : y < 41 ? GLOWR[3] : GLOWR[2], e || m ? 'log' : 'lit'); }
+    rows(b, wx - 1, 48, ['wwwwwwwwwwwww', '.ddddddddddd.'], { w: '#ffffff', d: '#c8d4ee' }, 'snow');
+  }
+  // the porch: a gable of its own out in front, logs across it, on two thick peeled posts
+  const apex = 4; const roofAt = (x) => apex + Math.abs(x + 0.5 - cx) * 0.98;
+  for (let y = 8; y < 37; y += 1) for (let x = cx - 17; x < cx + 17; x += 1) { if (y < roofAt(x) + 3) continue; const r = (y + 1) % 3; b.set(x, y, T[r === 0 ? 4 : r === 1 ? 3 : 1], 'log'); }
+  for (let y = 0; y < 30; y += 1) for (let x = cx - 22; x < cx + 22; x += 1) { const d = y - roofAt(x); if (d < -3 || d > 4) continue; b.set(x, y, d < 1 ? SNOW[d < -1.6 ? 4 : x < cx ? 3 : 2] : d < 3 ? G[x < cx ? 3 : 1] : T[0], d < 1 ? 'snow' : d < 3 ? 'shingle' : 'log'); }
+  // under it the doorway in shade, double doors with glass
+  for (let y = 37; y < base; y += 1) for (let x = cx - 13; x < cx + 13; x += 1) b.set(x, y, y < 39 ? T[0] : x === cx - 13 || x === cx + 12 ? T[1] : T[2 - ((x + 40) % 4 === 0 ? 1 : 0)], 'log');
+  const D = [darker(P.door, 0.45), darker(P.door, 0.2), P.door, lighter(P.door, 0.3)];
+  for (const [x0, k] of [[cx - 8, 0], [cx, 1]]) for (let y = 39; y < base; y += 1) for (let x = x0; x < x0 + 8; x += 1) {
+    const u = x - x0; const glass = y > 40 && y < 47 && u > 1 && u < 6;
+    b.set(x, y, glass ? (y < 43 ? GLOWR[3] : GLOWR[2]) : u === (k ? 7 : 0) || y === 39 ? D[0] : u === (k ? 0 : 7) ? D[0] : u === 1 ? D[3] : y === 49 || y === 54 ? D[1] : D[2], glass ? 'lit' : 'door');
+  }
+  rows(b, cx - 3, 49, ['y..y', 'y..y'], { y: '#f0c030' }, 'knob');
+  for (const px of [cx - 17, cx + 13]) for (let y = 36; y < base; y += 1) for (let x = px; x < px + 4; x += 1) b.set(x, y, y >= base - 6 ? S[x === px ? 5 : (y % 3 === 0) ? 1 : 3] : T[[5, 4, 3, 1][x - px]], y >= base - 6 ? 'stone' : 'log');
+  for (let x = cx - 18; x < cx + 18; x += 1) { b.set(x, 36, T[4], 'log'); b.set(x, 37, T[1], 'log'); }
+  wreathSign(b, cx, 23, f, { bow: P.trim, lights: ['#ffd88a', '#ff6a4a', '#4ad0c0', '#fff4c8'] });
+  // a string of red chiles by each post, as the Southwest hangs them
+  for (const x of [cx - 12, cx + 9]) rows(b, x, 39, ['.g.', 'rRr', 'RrR', 'rRr', 'RrR', '.r.'], { g: '#5a8a4a', r: '#a8242a', R: '#f0503a' }, 'chile');
+  // footing, the step, snow banked up, lights along the eaves
+  for (let x = 3; x < W - 3; x += 1) { b.set(x, base, x % 6 ? S[2] : S[0], 'stone'); b.set(x, base + 1, S[0], 'stone'); }
+  for (let x = cx - 10; x < cx + 10; x += 1) { b.set(x, base, S[5], 'stone'); b.set(x, base + 1, S[3], 'stone'); }
+  snowFoot(b, 1, W - 1, base + 2, [[cx - 11, cx + 11]]);
+  const L = []; for (let x = 0; x < cx - 19; x += 1) L.push([x, 35]);
+  for (let x = cx + 19; x < W; x += 1) L.push([x, 35]);
+  bulbsAlong(b, L, ['#ffd88a', '#ff6a4a', '#ffd88a', '#4ad0c0'], f, { step: 3 });
+  const E = []; for (let x = cx - 20; x < cx + 20; x += 1) if (Math.abs(x + 0.5 - cx) > 11) E.push([x, Math.round(roofAt(x)) + 5]);
+  bulbsAlong(b, E, ['#4ad0c0', '#ffd88a', '#ff6a4a', '#ffd88a'], f, { step: 3 });
 }
 
 function ginger(b, f) {
@@ -699,7 +755,7 @@ function stonehut(b, P, f) {
 export function adventHouseArt(mapId, o = {}) {
   const P = lookOf(mapId); const f = o.frame || 0;
   const [w, h, ax, ay] = SIZE[P.design];
-  const draw = { cabin: () => (b) => cabin(b, P, f), ginger: () => (b) => ginger(b, f), grotto: () => (b) => grotto(b, P, f), dome: () => (b) => dome(b, P, f), boathouse: () => (b) => boathouse(b, P, f), tower: () => (b) => tower(b, P, f), beachhut: () => (b) => beachhut(b, P, f), observatory: () => (b) => observatory(b, P, f), stonehut: () => (b) => stonehut(b, P, f) }[P.design]();
+  const draw = { cabin: () => (b) => cabin(b, P, f), lodge: () => (b) => lodge(b, P, f), ginger: () => (b) => ginger(b, f), grotto: () => (b) => grotto(b, P, f), dome: () => (b) => dome(b, P, f), boathouse: () => (b) => boathouse(b, P, f), tower: () => (b) => tower(b, P, f), beachhut: () => (b) => beachhut(b, P, f), observatory: () => (b) => observatory(b, P, f), stonehut: () => (b) => stonehut(b, P, f) }[P.design]();
   return spriteOf(w, h, draw, { night: o.night || null, nightMix: 0.76, ax, ay, ground: 3, pad: 8, noLine: ['smoke', 'bubble', 'ice', 'snow', 'sand'] });
 }
 
