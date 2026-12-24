@@ -27,7 +27,7 @@
 //   flamingos), 'swim' (seals, otters, whales: a back out of the water), 'frog', 'lizard',
 //   'bug' (butterflies, dragonflies), 'crab', 'snail', 'turkey' (fans its tail when it poses)
 // Zion's: bat bigEars (a spotted bat's huge ears, this color inside), snake mark 'kings' (rings of
-//   fur / dark / belly / dark all the way round), small mark 'speckle' (accent flecks on the back)
+//   fur / dark / belly / dark all the way round), small mark 'speckle' (accent flecks on the back), 'croc' (a crocodile), 'manatee', 'rooster' (cape: its neck feathers)
 import { canvas } from './play.js';
 import { Buf, inEll, line, ramp, mix, clamp, lostCanvas } from './pixelkit.js';
 
@@ -522,6 +522,10 @@ const PLANS = {
     else thick(b, Math.round(hx - 2), Math.round(hy), Math.round(hx - 2 - bl), Math.round(hy + (look.bent ? 3 : 1)), 1, 'beak');
     if (look.mark === 'cap') thick(b, Math.round(hx - 1), Math.round(hy - 1), Math.round(hx + L * 0.15), Math.round(hy - 2), 1, 'dark');
     const eye = eyes(b, look, hx + 1, hy - 0.5, 3, frame === 'pose' ? 'pose' : 'stand');
+    if (look.xmas) { // a hat and a scarf for the December flamingo
+      b.hd = { x: hx, y: hy, r: L * 0.1, ry: L * 0.09, pose: frame === 'pose' };
+      b.neck = fly ? null : { x0: bx - L * 0.12, y0: by - L * 0.35, x1: hx + 1, y1: hy + 2, w: 3, tm: 0.3 }; // (no scarf in the air: the neck lies flat)
+    }
     return { feet, eye };
   },
 
@@ -848,6 +852,127 @@ const PLANS = {
     if (up) { b.set(Math.round(hx - 2), Math.round(hy - 1), INK, 'eye'); b.set(Math.round(hx + 1), Math.round(hy - 1), INK, 'eye'); b.set(Math.round(hx - L * 0.09), Math.round(hy + 1), '#e03131', 'tongue'); b.set(Math.round(hx - L * 0.09) - 1, Math.round(hy + 2), '#e03131', 'tongue'); }
     else b.set(Math.round(hx - 2), Math.round(hy - 1), INK, 'eye');
     return { feet, eye: [Math.round(hx), Math.round(hy - 1)] };
+  },
+
+  /**
+   * A crocodile: long and low, a slim snout with teeth, a row of scutes down its back to a saw-edged
+   * tail. It lies on its belly, walks high on its legs, and on 'pose' opens its mouth at the camera.
+   */
+  croc(b, look, frame) {
+    const k = look.len / 66; const R = ramp(look.fur, 3, 2); const Y = ramp(look.belly, 2, 1);
+    const up = frame === 'walk' ? 3 * k : 0; const open = frame === 'pose' ? 1 : 0;
+    const X0 = Math.round(12 * k); const N = Math.round(104 * k); const feet = Math.round(70 * k); const g = feet - up;
+    const at = (P, u) => { let i = 1; while (i < P.length - 1 && u > P[i][0]) i += 1; const [a, c] = [P[i - 1], P[i]]; const t = clamp((u - a[0]) / (c[0] - a[0]), 0, 1); return a[1] + (c[1] - a[1]) * t * t * (3 - 2 * t); };
+    // heights over the ground along its length, from the snout's tip (0) to the tail's tip (1)
+    const TOP = [[0, 6], [0.02, 7.5], [0.05, 6.5], [0.14, 7.5], [0.18, 10.5], [0.22, 10], [0.27, 10.5], [0.4, 14.5], [0.52, 13], [0.62, 9.5], [0.8, 6.5], [0.94, 4.5], [1, 2.5]];
+    const BOT = [[0, 3.5], [0.2, 2.5], [0.3, 1.5], [0.38, 0.5], [0.55, 0.5], [0.66, 1], [0.9, 1], [1, 1.5]];
+    const leg = (u, dir, far) => { // a short leg, its elbow out, and a clawed foot
+      const x = Math.round(X0 + u * N + (far ? 5 * k : 0)); const y0 = g - 5 * k; const st = frame === 'walk' ? dir * (far ? -3 : 3) * k : 0;
+      line(x, y0, x + 2 * k, g - 2 * k, (i, j) => b.rect(i - 2, j, Math.round(5 * k), 1, far ? R[1] : R[2], 'croc'));
+      line(x + 2 * k, g - 2 * k, x + st, feet, (i, j) => b.rect(i - 1, j, Math.round(3 * k) + 1, 1, far ? R[1] : R[2], 'croc'));
+      for (let q = 0; q < 3; q += 1) b.rect(Math.round(x + st - 4 * k + q * 2), feet, 1, 1, far ? R[2] : Y[2], 'croc');
+      if (!far) b.rect(Math.round(x + st - 3 * k), feet - 1, Math.round(5 * k), 1, R[3], 'croc');
+    };
+    leg(0.31, 1, true); leg(0.58, -1, true);
+    const jaw = 0.17; // the mouth: this far along
+    for (let i = 0; i <= N; i += 1) {
+      const u = i / N; const x = X0 + i;
+      let t = at(TOP, u) * k; const bo = at(BOT, u) * k;
+      const lift = open && u < jaw + 0.06 ? Math.round((1 - u / (jaw + 0.06)) * 10 * k + 1) : 0; // the upper jaw swings up
+      const lip = 5 * k;
+      for (let h = Math.round(bo); h <= Math.round(t); h += 1) {
+        const f = (h - bo) / Math.max(1, t - bo); const y = Math.round(g - h - (h >= lip && u < jaw + 0.06 ? lift : 0));
+        const band = u > 0.62 ? Math.floor(i / (4 * k)) % 2 === 0 : (Math.floor((i + h * 2) / (5 * k)) % 3 === 0 && f > 0.45);
+        const col = f < 0.24 ? Y[f < 0.1 ? 1 : 2] : f > 0.86 ? R[4] : f > 0.6 ? (band ? R[2] : R[3]) : f > 0.42 ? (band ? R[1] : R[3]) : R[2];
+        b.set(x, y, col, 'croc');
+      }
+      if (lift) for (let h = 0; h < lift; h += 1) if (u > 0.03) b.set(x, Math.round(g - lip - h), u > jaw - 0.02 ? '#b8485a' : h < lift * 0.5 ? '#f08a96' : '#8a2c46', 'mouth');
+      // scutes: a double row of low plates along the back, a saw of tall ones along the tail
+      if (u > 0.29 && u < 0.97) { const per = Math.round((u > 0.6 ? 5 : 4) * k); const q = i % per; const tall = u > 0.6 ? 3 : 2; if (q < tall) for (let h = 1; h <= tall - q; h += 1) b.set(x, Math.round(g - t) - h, h === tall - q ? R[3] : R[1], 'croc'); }
+      // teeth along the lip: they show even when its mouth is shut
+      if (u > 0.02 && u < jaw - 0.01 && i % 3 === 0) { b.set(x, Math.round(g - lip) - 1 + (open ? 0 : 1), '#ffffff', 'tooth'); if (lift > 2) { b.set(x + 1, Math.round(g - lip - lift) + 1, '#ffffff', 'tooth'); b.set(x + 1, Math.round(g - lip - lift) + 2, '#ffffff', 'tooth'); } else if (!open) b.set(x + 1, Math.round(g - lip) + 1, R[0], 'croc'); }
+    }
+    leg(0.3, -1, false); leg(0.56, 1, false);
+    // the eye on its bump, with a gold ring; and its nostril
+    const ex = Math.round(X0 + 0.185 * N); const ey = Math.round(g - 10 * k - (open ? 2 : 0));
+    b.rect(ex - 2, ey - 1, 5, 1, R[4], 'croc'); b.rect(ex - 2, ey, 4, 2, '#f6d84a', 'eye'); b.rect(ex - 1, ey, 1, 2, INK, 'eye'); b.set(ex, ey, '#ffffff', 'shine');
+    if (open) { b.rect(ex + 6, ey - 2, 4, 1, R[4], 'croc'); b.rect(ex + 6, ey - 1, 3, 2, '#f6d84a', 'eye'); b.rect(ex + 7, ey - 1, 1, 2, INK, 'eye'); }
+    b.set(X0 + 2, Math.round(g - 7 * k - (open ? 10 * k : 0)), R[0], 'nose');
+    return { feet, eye: [ex, ey] };
+  },
+
+  /** A manatee come up to breathe: a big soft back, a whiskery muzzle, a flipper and a round paddle tail. */
+  manatee(b, look, frame) {
+    const k = look.len / 60; const F = look.fur; const R = [mix(F, '#3a3658', 0.75), mix(F, '#4e4e70', 0.5), mix(F, '#6a7088', 0.35), mix(F, '#b4beb8', 0.35), mix(F, '#dcdcc8', 0.55)]; const pose = frame === 'pose'; const dip = frame === 'walk' ? 2 : 0;
+    const feet = Math.round(44 * k); const X0 = Math.round(10 * k); const N = Math.round(74 * k); const g = feet + dip;
+    const o = (cx, cy, rx, ry, base = 0, rim = false) => b.fill(Math.floor(cx - rx - 1), Math.floor(cy - ry - 1), Math.ceil(rx * 2 + 3), Math.ceil(ry * 2 + 3), (x, y) => {
+      if (y > feet || !inEll(x, y, cx, cy, rx, ry)) return null;
+      const l = -((x - cx) / rx) * 0.4 - ((y - cy) / ry) * 0.85 + base + (((x + y * 2) & 3) / 3 - 0.5) * 0.16;
+      if (rim && x > cx + rx * 0.35 && !inEll(x, y, cx, cy, rx - 1.2, ry - 1.2)) return R[0]; // (a crease between the head and the body)
+      return R[l > 0.72 ? 4 : l > 0.1 ? 3 : l > -0.62 ? 2 : 1];
+    }, 'croc');
+    // the tail, one round paddle, lifted out of the water behind it
+    for (let i = 0; i < 10; i += 1) o(X0 + N * 0.8 + i * 1.1 * k, g - 4 * k - i * 0.6 * k, (5 - i * 0.12) * k, (5 - i * 0.2) * k, -0.2);
+    o(X0 + N * 0.97, g - 12 * k, 8 * k, 6 * k);
+    for (let i = 0; i < 4; i += 1) b.rect(Math.round(X0 + N * 0.95 + i * 3 * k), Math.round(g - (13 - (i % 2)) * k), 1, Math.round(5 * k), R[1], 'croc');
+    o(X0 + N * 0.5, g - 5 * k, 27 * k, 15 * k); // the body, and folds in its thick skin
+    for (const [u, h] of [[0.36, 9], [0.6, 7], [0.72, 5]]) for (let q = 0; q < h * k; q += 1) b.set(Math.round(X0 + N * u + Math.sin(q / 4) * 1.5), Math.round(g - 13 * k + q), R[1], 'croc');
+    for (const [u, v] of [[0.44, 16], [0.5, 18], [0.55, 16]]) b.rect(Math.round(X0 + N * u), Math.round(g - v * k), 3, 1, '#9cc07e', 'croc'); // a little green algae grows on its back
+    const hx = X0 + 12 * k; const hy = g - (pose ? 11 : 7) * k;
+    o(hx + 5 * k, hy + 3 * k, 10 * k, 9 * k); o(hx, hy, 9.5 * k, 8 * k, 0.15, true);
+    if (pose) { // looking at the camera
+      o(hx, hy + 4 * k, 7.5 * k, 5 * k, 0.45);
+      const mx = Math.round(hx); const my = Math.round(hy + 2 * k);
+      b.rect(mx - 3, my - 1, 2, 2, R[0], 'nose'); b.rect(mx + 2, my - 1, 2, 2, R[0], 'nose'); b.rect(mx - 3, my + 5, 7, 1, R[0], 'nose'); b.set(mx - 4, my + 4, R[0], 'nose'); b.set(mx + 4, my + 4, R[0], 'nose'); b.rect(mx, my + 2, 1, 3, R[1], 'nose');
+      for (const d of [-6, 6]) { b.set(mx + d, my + 2, '#f4ead8', 'nose'); b.set(mx + d - Math.sign(d), my + 4, '#f4ead8', 'nose'); }
+      for (const d of [-6, 5]) { b.rect(mx + d, my - 5, 2, 2, INK, 'eye'); b.set(mx + d, my - 5, '#ffffff', 'shine'); }
+      return { feet, eye: [mx - 5, my - 4] };
+    }
+    o(hx - 7 * k, hy + 2.5 * k, 5.5 * k, 5 * k, 0.25); // the square whiskery muzzle
+    const mx = Math.round(hx - 11 * k); const my = Math.round(hy);
+    b.rect(mx + 1, my, 2, 1, R[0], 'nose'); b.rect(mx, my + 5, 6, 1, R[0], 'nose'); b.set(mx + 6, my + 4, R[0], 'nose');
+    for (const [a, c] of [[1, 2], [3, 3], [1, 4], [5, 2]]) b.set(mx + a, my + c, '#f4ead8', 'nose');
+    b.rect(Math.round(hx - 2 * k), Math.round(hy - 2 * k), 2, 2, INK, 'eye'); b.set(Math.round(hx - 2 * k), Math.round(hy - 2 * k), '#ffffff', 'shine');
+    o(hx + 13 * k, g - 1 * k, 4 * k, 7 * k, -0.25); // a flipper
+    return { feet, eye: [Math.round(hx - 2 * k), Math.round(hy - 2 * k)] };
+  },
+
+  /** A rooster: red comb and wattles, a golden cape of neck feathers, a big arching green-black tail. */
+  rooster(b, look, frame) {
+    const k = look.len / 24; const F = ramp(look.fur, 3, 2); const G = ramp(look.cape, 3, 2); const T = ramp(look.dark, 2, 3);
+    const fly = frame === 'fly'; const pose = frame === 'pose'; const walk = frame === 'walk';
+    const bx = 24 * k; const by = 25 * k; const feet = Math.round(39 * k);
+    const o = (cx, cy, rx, ry, P, tag, turn = 0) => b.fill(Math.floor(cx - rx - 1), Math.floor(cy - ry - 1), Math.ceil(rx * 2 + 3), Math.ceil(ry * 2 + 3), (x, y) => {
+      if (!inEll(x, y, cx, cy, rx, ry)) return null;
+      const l = -((x - cx) / rx) * 0.55 - ((y - cy) / ry) * 0.7 + (((x + y * 2 + turn) % 5) === 0 ? -0.35 : 0);
+      return P[l > 0.55 ? 4 : l > 0 ? 3 : l > -0.55 ? 2 : 1];
+    }, tag);
+    // tail: sickle feathers, the longest arching over and down
+    for (const [len, a, c] of [[13, -0.35, 2], [15, -0.75, 3], [15, -1.1, 4], [12, -1.45, 3]]) for (let t = 0; t <= 1; t += 0.02) {
+      const x = bx + 6 * k + Math.cos(a + t * 1.25) * len * k * t; const y = by - 3 * k + Math.sin(a + t * 1.25) * len * k * t;
+      b.rect(Math.round(x) - 1, Math.round(y), t > 0.85 ? 1 : 3, 2, T[Math.min(5, c - (t > 0.6 ? 1 : 0))], 'tail');
+    }
+    if (fly) for (let q = 0; q < 5; q += 1) line(bx, by, bx + (q * 3 - 1) * k, by - (15 - q * 1.6) * k, (x, y) => b.rect(x - 1, y, 3, 1, q % 2 ? F[2] : F[3], 'fur2'));
+    // legs, yellow with a spur
+    const step = walk ? 4 * k : 0;
+    if (!fly) for (const [dx, s] of [[-2, -1], [3, 1]]) { const x = Math.round(bx + dx * k); line(x, by + 6 * k, x + s * step, feet, (i, j) => b.rect(i, j, 2, 1, '#e8a83a', 'leg')); b.rect(Math.round(x + s * step) - 3, feet, 5, 1, '#c8842a', 'leg'); }
+    o(bx, by, 9 * k, 7 * k, F, 'fur2'); o(bx + 1 * k, by + 3 * k, 6 * k, 4 * k, T, 'dark2');
+    if (!fly) { o(bx + 2.5 * k, by - 0.5 * k, 5.5 * k, 3.6 * k, F, 'wing', 2); b.rect(Math.round(bx - 1), Math.round(by + 2 * k), Math.round(7 * k), 1, T[4], 'wing'); }
+    // the cape of neck feathers, then the head
+    const hx = bx - (pose ? 7 : 8) * k; const hy = by - 13 * k;
+    for (let t = 0; t <= 1; t += 0.04) o(hx + 1 + (bx - 5 * k - hx) * t, hy + 1 + (by - 2 * k - hy) * t, (2.6 + t * 3) * k, 3 * k, G, 'cape', Math.round(t * 9));
+    o(hx, hy, 3.4 * k, 3.2 * k, G, 'cape');
+    const red = ['#8e1c2c', '#c8283a', '#f04848', '#ff8a7a'];
+    for (const [dx, h] of [[-2, 3], [0, 5], [2, 4], [4, 2]]) for (let q = 0; q < h; q += 1) b.rect(Math.round(hx + dx - 1), Math.round(hy - 3 * k - q), 2, 1, q === h - 1 ? red[3] : q ? red[2] : red[1], 'comb');
+    if (pose) {
+      b.rect(Math.round(hx) - 3, Math.round(hy) - 1, 6, 3, red[2], 'comb'); b.rect(Math.round(hx) - 1, Math.round(hy), 2, 2, '#fcc419', 'bill'); b.rect(Math.round(hx) - 2, Math.round(hy) + 2, 1, 3, red[1], 'comb'); b.rect(Math.round(hx) + 1, Math.round(hy) + 2, 1, 3, red[1], 'comb');
+      for (const d of [-3, 2]) { b.set(Math.round(hx) + d, Math.round(hy) - 1, INK, 'eye'); }
+      b.set(Math.round(hx) - 3, Math.round(hy) - 2, '#ffffff', 'shine'); b.set(Math.round(hx) + 2, Math.round(hy) - 2, '#ffffff', 'shine');
+    } else {
+      b.rect(Math.round(hx) - 3, Math.round(hy) - 1, 4, 3, red[2], 'comb'); b.rect(Math.round(hx) - 6, Math.round(hy), 3, 1, '#fcc419', 'bill'); b.rect(Math.round(hx) - 5, Math.round(hy) + 1, 2, 1, '#d8921e', 'bill'); b.rect(Math.round(hx) - 3, Math.round(hy) + 2, 2, 3, red[1], 'comb');
+      b.set(Math.round(hx) - 1, Math.round(hy) - 1, INK, 'eye');
+    }
+    return { feet, eye: [Math.round(hx), Math.round(hy) - 1] };
   },
 
   /** A horseshoe crab: a round domed shell, a smaller back shell and a long spike tail. */

@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { SkiRules, PACE } from '../js/skirules.js';
 import { CHASE, CHASE_HILLS, chaseRoom, LAUGH_AT, followFor, laneX } from '../js/skichase.js';
 import { chaserBack, BACK_IDS, BACK_KS, BACK_FRAMES, BACK_USE, LUNGE_HW } from '../js/chaserbacks.js';
-import { chaserBuf, FRAMES } from '../js/chaserart.js';
+import { chaserBuf, FRAMES, OWN_BACKS } from '../js/chaserart.js';
 import { SIZES } from '../js/skiart.js';
 import { wordBeside, liftClear } from '../js/skihud.js';
 
@@ -38,6 +38,7 @@ test('every map has a chaser all year, its own in winter where it snows', () => 
   assert.equal(chaserFor('bg-volcano', 'summer').id, 'lava');
   assert.equal(chaserFor('bg-sunset', 'summer').id, 'wave');
   assert.equal(chaserFor('bg-west', 'winter').id, 'bison', 'a bison stampede in the west, all year');
+  assert.equal(chaserFor('bg-keys', 'winter').id, 'lime', 'a giant key lime in the Keys, all year');
   assert.equal(CHASERS.bison.body, 'bison');
   for (const s of ['summer', 'winter']) assert.equal(chaserFor('bg-zion', s).id, 'turkey', 'a very cross turkey in Zion, all year');
   assert.equal(CHASERS.turkey.body, 'turkey');
@@ -437,11 +438,15 @@ test('skis: about one race in four gets a chaser, a while in; opts.chase forces 
   assert.match(src, /chase: opts\.chase/);
 });
 
+// (a chaser's back: from js/chaserbacks.js, or js/chaserart.js for the ones it draws itself)
+const backOf = (id, fr, k) => (OWN_BACKS[id] ? OWN_BACKS[id](fr, SIZES[k] * 2) : chaserBack(id, fr, k));
+test('every chaser has a back of its own', () => { assert.deepEqual([...BACK_IDS, ...Object.keys(OWN_BACKS)].sort(), [...CHASER_IDS].sort()); });
+
 // ---------- how the chaser looks: what the tell marked is what comes; never over the buddy ----------
 test('skis: every chaser\'s lunge is as wide as its lane, and a ski each side at most (sparks and spray included), at every size it is painted', () => {
   assert.ok(LUNGE_HW >= CHASE.hw && LUNGE_HW <= CHASE.hit + 2, `LUNGE_HW ${LUNGE_HW}: the lane's half width ${CHASE.hw}, a ski ${CHASE.hit}`);
-  for (const id of BACK_IDS) for (const k of BACK_KS) {
-    const q = chaserBack(id, 'lunge', k); const { w, h, d } = q.pic; let a = Infinity; let b = -Infinity;
+  for (const id of CHASER_IDS) for (const k of BACK_KS) {
+    const q = backOf(id, 'lunge', k); const { w, h, d } = q.pic; let a = Infinity; let b = -Infinity;
     for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (d[(y * w + x) * 4 + 3]) { a = Math.min(a, x); b = Math.max(b, x + 1); }
     const f = 2 * SIZES[k]; // (fine px a world px, at the row where it is drawn this size)
     const reach = Math.max(q.ax - a, b - q.ax) / f;
@@ -452,7 +457,7 @@ test('skis: every chaser\'s lunge is as wide as its lane, and a ski each side at
 
 // the view as it places the chaser (its own chaserSpot), with the pictures it keeps (only the sizes
 // painted before "Go", BACK_USE) and a stand-in buddy
-const backsOf = (id) => Object.fromEntries(BACK_FRAMES.map((fr) => [fr, Object.fromEntries(BACK_USE[fr].map((k) => { const q = chaserBack(id, fr, k); return [k, { ...q, w: q.pic.w, h: q.pic.h }]; }))]));
+const backsOf = (id) => Object.fromEntries(BACK_FRAMES.map((fr) => [fr, Object.fromEntries(BACK_USE[fr].map((k) => { const q = backOf(id, fr, k); return [k, { ...q, w: q.pic.w, h: q.pic.h }]; }))]));
 const viewFor = (L, backs) => {
   const v = Object.create(SkiView.prototype);
   v.o = { CW: L.CW, CH: L.CH }; v.HZ = Math.round(L.CH / 3); v.Y_S = L.CH - 22; v.R = v.Y_S - v.HZ;
@@ -500,7 +505,7 @@ test('skis: at the fright and tired the chaser comes up beside the buddy, never 
     }
   }
   assert.ok(frights > 100 && tired > 100, `seen beside the buddy: ${frights} at the fright, ${tired} tired`);
-  for (const id of BACK_IDS) assert.ok(seen.has(`${id} fright`), `${id}: seen at its fright`);
+  for (const id of CHASER_IDS) assert.ok(seen.has(`${id} fright`), `${id}: seen at its fright`);
 });
 
 test('skis: the chaser is painted before "Go" at every size a race draws it, and only those (every hill and season, escapes and bonks, every phase)', () => {

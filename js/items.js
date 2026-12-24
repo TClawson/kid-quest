@@ -57,6 +57,7 @@ const BASE_ITEMS = [
   { id: 'bg-rainbow', slot: 'background', name: 'Rainbow land', price: 500, wasStreak: 60 },
   { id: 'bg-galaxy', slot: 'background', name: 'Golden galaxy', need: { streak: 42 } },
   { id: 'bg-zion', slot: 'background', name: 'Zion Canyon', need: { streak: 70 } },
+  { id: 'bg-keys', slot: 'background', name: 'Florida Keys', need: { streak: 100 } }, // the longest streak of all (Taylor, 2026-12-24)
 
   { id: 'hat-cap', slot: 'hat', name: 'Ball cap', price: 40 },
   { id: 'hat-party', slot: 'hat', name: 'Party hat', need: { streak: 5 } },

@@ -50,6 +50,8 @@ export const PLACE_CARDS = {
   // the Stone Giant asleep: its head and paws in the small frames, all of it with the goblins behind it in
   // the wide ones; the buddy on the sand in front of its paws
   'bg-zion': { focus: [336, 620], aim: [378, 668], spot: [364, 708] },
+  // the striped buoy at the island's south end; the buddy on the plaza to its right
+  'bg-keys': { focus: [112, 640], aim: [84, 646], spot: [122, 684] },
   // the rainbow and the pot of gold; the buddy under the rainbow
   'bg-rainbow': { focus: [330, 448], spot: [318, 486] },
   // the star whale with its crown; the buddy behind the whale's back

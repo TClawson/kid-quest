@@ -52,7 +52,7 @@ import {
 import { addPop } from './meter.js';
 import { mix, ramp, h2, rgbHex, keptCanvas, lostCanvas } from './pixelkit.js';
 import { C } from './lakekit.js';
-import { skyTone, trainClouds, paintFarCell, paintTrainGround, paintTrainWater, FAR } from './trainart.js';
+import { skyTone, trainClouds, paintFarCell, paintTrainGround, paintTrainWater, FAR, seaLand, keysProp, bridgeArch } from './trainart.js';
 import { seasonOf } from './seasons.js';
 
 export const GAME_SECONDS = 110;
@@ -181,6 +181,12 @@ const THEMES = {
       spring: { leaf: ['#8cc45a', '#76b450', '#a4d46c'], bloom: ['#ffd84a', '#f0704c', '#f783ac'] },
     },
   },
+  'bg-keys': {
+    sky: ['#4db4f0', '#e2f8f4'], hills: ['#5aa878', '#3a8a62'], far: 'keys', ground: ['#f6ead2', '#a8cc74', '#9c8494'],
+    water: ['#7adcd6', '#30b4cc', '#1c86bc'], props: ['mangrove', 'keyspalm', 'seagrape', 'conchhouse', 'reefrock', 'keylime', 'seaoats', 'keyspalm', 'conchshell', 'mangrove', 'seagrape'], train: ['#12a0a8', '#ffb4a2'],
+    covers: { tree: 'mangrove', bush: 'seagrape', rock: 'reefrock', reeds: 'seaoats', log: 'driftwood' }, perchKind: 'piling', warm: true, fore: '#6cb658', bank: '#ecdcc2', clues: ['tracks', 'feather', 'shell'],
+    weatherNames: { sunny: { name: 'Sunny', icon: '☀️' }, rain: { name: 'Warm shower', icon: '🌦️' }, snow: { name: 'Warm shower', icon: '🌦️' }, mist: { name: 'Sea haze', icon: '🌫️' }, wind: { name: 'Sea breeze', icon: '🌴' } },
+  },
   'bg-rainbow': {
     sky: ['#c5f6fa', '#fff0f6'], hills: ['#96f2d7', '#fcc2d7'], far: 'candy', ground: ['#8ce99a', '#69db7c', '#fcc2d7'],
     props: ['lollipop', 'gumdrop', 'candytree', 'cane', 'lollipop', 'gumdrop', 'flowers', 'pond'], train: ['#f783ac', '#ffffff'],
@@ -256,6 +262,7 @@ export const ROUTES = {
   'bg-rainforest': { name: 'the River Bank', props: ['fern', 'log', 'bromeliad', 'fern', 'palm', 'log'], far: 'hills', dim: 0.08 },
   'bg-west': { name: 'the Prairie Dog Town', props: ['burrow', 'sagebrush', 'burrow', 'sagebrush', 'burrow', 'redrock'], far: 'hills', hills: ['#c8a46a', '#b08a50'], ground: ['#c8b46a', '#a89a50', '#8a5a30'] },
   'bg-zion': { name: 'the Narrows', props: ['sandrock', 'canyonfern', 'sandrock', 'canyonfern', 'goblin', 'sandrock'], far: 'narrows', ground: ['#dcb890', '#c89a72', '#8f403c'], dim: 0.12 },
+  'bg-keys': { name: 'the Mangrove Tunnels', props: ['mangrove', 'mangrove', 'driftwood', 'mangrove', 'mangrove', 'reefrock', 'mangrove'], ground: ['#8fae5e', '#5c8a52', '#4a3a3a'], hills: ['#3f8a5e', '#2c6e4c'], bank: '#6a5a4a', water: ['#74c4b0', '#3a9a90', '#22707a'], dim: 0.12 },
   'bg-rainbow': { name: 'the Gumdrop Grove', props: ['gumdrop', 'gumdrop', 'candytree', 'lollipop', 'gumdrop'] },
   'bg-galaxy': { name: 'the Asteroid Field', props: ['asteroid', 'asteroid', 'goldcrystal', 'asteroid'], far: 'craters' },
 };
@@ -1482,7 +1489,7 @@ export class PhotoTrain {
     // far: hills (or peaks, or craters), scrolling slowly
     const far = this.dist * LAYER.far * Z;
     const hz = this.horizon * Z;
-    if (th.far === 'islands') { ctx.fillStyle = mix(th.water[0], th.sky[1], 0.35); ctx.fillRect(0, hz - 3, W, 40); }
+    if (seaLand(th.far)) { ctx.fillStyle = mix(th.water[0], th.sky[1], 0.35); ctx.fillRect(0, hz - 3, W, 40); }
     if (th.far === 'mesas') this.drawMesas(ctx, far, hz); else this.drawFar(ctx, far, hz);
     this.drawFarSights(ctx, far, hz);
     // far animals (specks without a zoom lens)
@@ -1509,7 +1516,7 @@ export class PhotoTrain {
     for (let i = 0; i < 60; i += 1) {
       const span = W + 40; const gx = ((h2(i, 7) * 2000 - gm) % span + span) % span - 20; const gyy = gy + 4 + Math.floor(h2(i, 8) * (this.trackY * Z - gy - 30));
       const tuft = th.snow ? '#ffffff' : th.stars ? '#b4b8d8' : mix(g[0], '#ffffff', 0.2); const dk = mix(g[1], INK, 0.15);
-      if (th.stars || th.underwater || th.far === 'islands') { P(tuft, gx, gyy, 3, 2); P(dk, gx, gyy + 2, 3, 1); P(tuft, gx + 5, gyy + 1, 2, 1); continue; }
+      if (th.stars || th.underwater || seaLand(th.far)) { P(tuft, gx, gyy, 3, 2); P(dk, gx, gyy + 2, 3, 1); P(tuft, gx + 5, gyy + 1, 2, 1); continue; }
       P(tuft, gx, gyy, 1, 2); P(tuft, gx + 2, gyy - 1, 1, 3); P(tuft, gx + 4, gyy, 1, 2); P(dk, gx, gyy + 2, 5, 1);
     }
     // sea animals surface in the bay, behind the near shore
@@ -1746,6 +1753,17 @@ export class PhotoTrain {
         for (let i = -9; i < 10; i += 5) P(col, cx + i, base - 33, 3, 3);
         P(dk, cx - 3, base - 8, 6, 8); P(dk, cx - 2, base - 24, 2, 3); P(dk, cx + 2, base - 24, 2, 3);
         P('#fcc419', cx, base - 44, 1, 11); P(Math.floor(this.t * 3) % 2 ? '#7048e8' : '#845ef7', cx + 1, base - 44, 7, 4);
+      }
+    }
+    if (th.far === 'keys') { // the long old bridge over the sea, and a little steam train on it (a real railway ran here from 1912 to 1935)
+      const per = 1100; const len = 744; const arch = bridgeArch(); const y = hz - 20;
+      for (let k = Math.floor((far - len) / per); k * per - far < W; k += 1) {
+        const x0 = Math.round(k * per + 40 - far);
+        for (let i = 0; i < len; i += 24) if (x0 + i > -24 && x0 + i < W) ctx.drawImage(arch, x0 + i, y);
+        const tx = x0 + Math.round((this.t * 5 + 120) % (len - 60)) + 8; const ty = y + 3;
+        for (let c = 0; c < 3; c += 1) { P('#5a4a6a', tx + c * 11, ty - 6, 10, 5); P(['#c8605a', '#e0a04e', '#4e9a94'][c], tx + c * 11 + 1, ty - 5, 8, 3); P('#fff0c0', tx + c * 11 + 2, ty - 5, 2, 1); P('#fff0c0', tx + c * 11 + 6, ty - 5, 2, 1); P('#5a4a6a', tx + c * 11 + 2, ty - 1, 2, 1); P('#5a4a6a', tx + c * 11 + 7, ty - 1, 2, 1); }
+        P('#3a3450', tx + 33, ty - 8, 4, 7); P('#3a3450', tx + 37, ty - 5, 9, 4); P('#6a6488', tx + 37, ty - 5, 8, 1); P('#3a3450', tx + 43, ty - 8, 2, 3); P('#e0a04e', tx + 34, ty - 7, 2, 2); P('#3a3450', tx + 46, ty - 2, 2, 1);
+        for (let i = 0; i < 5; i += 1) { const a = (this.t * 0.35 + i / 5) % 1; const s = 2 + Math.round(a * 5); ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - a)})`; ctx.fillRect(Math.round(tx + 43 - a * 24), Math.round(ty - 10 - a * 12), s + 1, s); }
       }
     }
     if (th.far === 'volcano') {
@@ -2340,6 +2358,20 @@ export class PhotoTrain {
         const cols = th.snow ? ['#eef3fa', '#b8c8c0', '#7a9a86'] : ['#a4d068', '#5fa04e', '#2f6c48'];
         for (let pass = 0; pass < 2; pass += 1) for (let i = 0; i < 9; i += 1) { const a = -Math.PI + 0.22 + (i / 8) * (Math.PI - 0.44); const len = 15 + r(i) * 7; for (let k = 1; k <= len; k += 1) { const fx = x + Math.cos(a) * k + shake; const fy = y - 2 + Math.sin(a) * k * 1.25 + (k / len) ** 2 * 8; const w = Math.max(1, Math.round(3 * Math.sin((k / len) * Math.PI))); if (pass) { P(k % 3 === 0 ? cols[0] : cols[1], fx, fy - w + 1, 1, w * 2 - 1); if (k % 3 === 1) P(cols[2], fx, fy + w - 1, 1, 1); } else P('#1f4038', fx - 1, fy - w, 3, w * 2 + 1); } }
         if (!th.snow && !(th.season === 'autumn')) for (let i = 0; i < 4; i += 1) { const fx = x - 11 + r(30 + i) * 22 + shake; const fy = y - 17 - r(40 + i) * 7; P('#4e7a48', fx, fy + 2, 1, 8); P(i % 2 ? '#e8503a' : '#ffd84a', fx - 1, fy, 3, 3); P(i % 2 ? '#ffb49a' : '#fff3bf', fx, fy, 1, 1); }
+        return;
+      }
+      // ---------- the Florida Keys (painted in js/trainart.js) ----------
+      case 'mangrove': case 'keyspalm': case 'conchhouse': case 'keylime': case 'piling': case 'seagrape': case 'reefrock': case 'seaoats': case 'driftwood': case 'conchshell': {
+        const tall = p.kind === 'mangrove' || p.kind === 'keyspalm' || p.kind === 'conchhouse' || p.kind === 'keylime' || p.kind === 'piling';
+        if (front && tall) return;
+        const it = keysProp(p.kind === 'keyspalm' ? 'palm' : p.kind === 'conchshell' ? 'conch' : p.kind, Math.floor(r(1) * 4));
+        if (p.perch && p.hides) { // a piling as tall as the bird needs, with a crossbeam to land on
+          p.beam ??= p.hides.y; const by = Math.round(p.beam * Z) + 1; // (the beam stays when the bird flies up)
+          ctx.drawImage(it.pic, x + it.x + 8, by - 4); for (let j = by + it.pic.height - 14; j < y; j += 4) ctx.drawImage(it.pic, 0, it.pic.height - 14, it.pic.width, 4, x + it.x + 8, j, it.pic.width, 4);
+          P('#4a3440', x - 19, by - 1, 24, 6); P('#d2b498', x - 18, by, 22, 2); P('#927062', x - 18, by + 2, 22, 2); P('#6e5050', x - 14, by + 1, 1, 3);
+          return;
+        }
+        ctx.drawImage(it.pic, x + it.x + shake, y + it.y);
         return;
       }
       case 'lavarock': { blob(x + shake, y - 7, 13, 8, '#3d3330', '#5c4b45'); P('#ff6b1a', x - 4 + shake, y - 4, 6, 1); P('#ffd43b', x - 2 + shake, y - 4, 2, 1); return; }

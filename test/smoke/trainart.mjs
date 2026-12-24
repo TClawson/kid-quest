@@ -38,7 +38,7 @@ try {
       // the far land: its top row in each column against the game's line, and how many colors it has
       if (th.far !== 'mesas') {
         const p = paintFarCell(th, th.far, 3); let off = 0; const cols = new Set();
-        const base = th.far === 'islands' ? FAR.up - 3 : FAR.up;
+        const base = th.far === 'islands' || th.far === 'keys' ? FAR.up - 3 : FAR.up;
         for (let u = 0; u < FAR.per; u += 1) {
           const hgt = farTop(th.far, 3 * FAR.per + u);
           let top = -1; for (let j = 0; j < p.h; j += 1) if (p.d[(j * p.w + u) * 4 + 3]) { top = j; break; }
@@ -62,7 +62,7 @@ try {
     out.skyStep = (() => { const t = skyTone('#000000', '#ffffff', 100); const seen = new Set(); for (let y = 0; y < 100; y += 1) seen.add(t(1, y)[0]); return seen.size; })();
 
     // whole rides, a frame drawn every few steps
-    for (const map of ['bg-meadow', 'bg-sunset', 'bg-rainforest', 'bg-galaxy']) {
+    for (const map of ['bg-meadow', 'bg-sunset', 'bg-rainforest', 'bg-galaxy', 'bg-keys']) {
       const g = make(map); const c = document.createElement('canvas'); c.width = g.fieldW * g.Z; c.height = g.fieldH * g.Z; const x = c.getContext('2d');
       g.tap(100, 60); let worst = 0; let frames = 0;
       for (let i = 0; i < 30 * 100; i += 1) {
@@ -86,14 +86,14 @@ try {
     assert.ok(r.seam[0] <= r.seam[1], `${map}: the ground comes round without a seam (${r.seam.map((v) => v.toFixed(1))})`);
     if (r.route) { assert.ok(r.route.fresh, `${map}: the side track gets its own pictures`); assert.equal(r.route.blank, 0, `${map}: the side track's scene is painted whole`); }
   }
-  assert.equal(Object.keys(res.maps).length, 12);
+  assert.equal(Object.keys(res.maps).length, 13);
   for (const [map, r] of Object.entries(res.rides)) {
     assert.ok(r.dist > 3000, `${map}: the ride went on (${r.dist})`);
     assert.equal(r.worst, 0, `${map}: every frame of the ride painted whole (${r.frames} frames)`);
     assert.ok(r.kept <= 8 && r.clouds <= 8, `${map}: only a few painted stretches and clouds are kept (${r.kept}, ${r.clouds})`);
   }
   assert.deepEqual(errors, []);
-  console.log('train art test passed (12 maps)');
+  console.log('train art test passed (13 maps)');
 } finally {
   await browser.close();
   site.close();

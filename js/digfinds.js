@@ -5,7 +5,8 @@
 // A skeleton is a skull and five bones. Three common dinosaurs (bones and skulls on every
 // map) are easy to finish. The nine special ones each have their skull on ONE map only (that
 // map's key piece), and every one can be finished on its skull map; a couple of other maps
-// tease a few of its body bones. Maps with no skull have an extra special treasure instead.
+// tease a few of its body bones. The Florida Keys have no dinosaurs at all (true: Florida was under
+// the sea): only a giant ground sloth. Maps with no skull have an extra special treasure instead.
 //
 // The kid's collection lives on the kid's synced record:
 //   kid.digBones = { 'trex-skull': { n: 2, q: 3, date }, ... }   (q: best condition 1-3)
@@ -233,6 +234,21 @@ export const DINOS = [
       B('tail', 'Tail', 'tail', 'The end bent down to hold a tail fin like a shark\'s.'),
     ],
   },
+  {
+    id: 'sloth', name: 'Eremotherium', short: 'Giant sloth', say: 'eh-REM-oh-THEER-ee-um', skullMap: 'bg-keys', pose: 'standing', notDino: true, notWhat: 'a giant ground sloth from the Ice Age', noPrint: true,
+    about: {
+      means: 'Desert beast', when: 'From about 5 million years ago until the end of the Ice Age, about 11,000 years ago', where: 'Florida and other warm places, all the way south to Brazil', size: 'About 20 feet long and over 3 tons, as heavy as an elephant',
+      eats: 'Leaves and grass', wow: 'Nobody has ever dug up a dinosaur skeleton in Florida! When dinosaurs lived, Florida was under the sea. It got Ice Age giants instead: huge sloths, mastodons and saber-toothed cats.',
+    },
+    bones: [
+      B('skull', 'Giant sloth skull', 'skull', 'No sharp front teeth! Its teeth never stopped growing, so chewing leaves all day could not wear them out.'),
+      B('claw', 'Giant claw', 'claw', 'Huge hooked claws pulled branches close, and kept hungry cats away.'),
+      B('arm', 'Arm bone', 'arm', 'Today\'s sloths hang in trees. This one was much too heavy, so it walked on the ground.'),
+      B('ribs', 'Ribs', 'ribs', 'A wide barrel of ribs had room for a big belly full of leaves.'),
+      B('leg', 'Thigh bone', 'femur', 'About 2 and a half feet long and very wide, to carry all that weight.'),
+      B('tail', 'Tail', 'tail', 'It stood up on its back legs and leaned on its strong tail, like a stool with three legs.'),
+    ],
+  },
 ];
 export const dinoById = (id) => DINOS.find((d) => d.id === id);
 export const boneKey = (dino, part) => `${dino}-${part}`;
@@ -343,6 +359,17 @@ export const SITES = {
       T('lythro', 'Lythronax tooth', 'rare', 'bone', 'tooth', ['#e9d8b4', '#8d6e63', '#fffaea'], 'Lythronax was an early cousin of T. rex. It lived in southern Utah about 80 million years ago, more than 10 million years before T. rex.'),
     ],
   },
+  'bg-keys': {
+    name: 'Florida fossil dig', skull: 'sloth', twist: 'sinkhole', noDinos: true, tip: 'No dinosaurs here! Florida was under the sea. Dig for Ice Age giants!',
+    tease: [],
+    treasures: [
+      T('dugong', 'Dugong rib', 'common', 'bone', 'rib', ['#a8866a', '#5c4238', '#dcc4a0'], 'Dugongs are cousins of manatees. Long ago many of them swam around Florida. Their ribs are thick and heavy, like weights on a diver\'s belt.'),
+      T('braincoral', 'Fossil brain coral', 'common', 'gem', 'brain', ['#e6d2b0', '#a88470', '#fff6e0'], 'The upper Florida Keys are an old coral reef! It grew about 125,000 years ago, when the sea was higher than today.'),
+      T('glypto', 'Glyptodont armor', 'uncommon', 'bone', 'scute', ['#c9a97a', '#6e4a3a', '#f0dcb4'], 'A glyptodont was a giant cousin of the armadillo. Its shell was a puzzle of about 1,800 bony pieces like this one.'),
+      T('eight', 'Silver piece of eight', 'uncommon', 'made', 'cob', ['#ced4da', '#5c6478', '#ffffff'], 'The Spanish ship Atocha sank near the Keys in 1622. In 1985 divers found its treasure, with about 114,000 silver coins like this one.'),
+      T('sabercat', 'Saber-toothed cat fang', 'rare', 'bone', 'saber', ['#f1e6c8', '#9a8460', '#ffffff'], 'Smilodon hunted in Florida in the Ice Age. Its long curved fangs had tiny saw edges, like a steak knife.'),
+    ],
+  },
   'bg-space': {
     name: 'Moon dig', skull: null, twist: 'meteor', tip: 'Moon hops! A meteor will land. Dig where it hits!',
     tease: [],
@@ -386,6 +413,7 @@ export const CRITTERS = {
   default: [['worm', 'Earthworm'], ['grub', 'Beetle grub'], ['mole', 'Mole']],
   'bg-sunset': [['crab', 'Sand crab'], ['worm', 'Lugworm']],
   'bg-ocean': [['crab', 'Hermit crab'], ['worm', 'Sea worm']],
+  'bg-keys': [['bluecrab', 'Blue land crab'], ['worm', 'Lugworm'], ['conch', 'Hermit crab in a shell']],
   'bg-space': [['bolt', 'Lost bolt']],
   'bg-galaxy': [['twinkle', 'Star sprite']],
 };
@@ -422,7 +450,7 @@ export const completeSkeletons = (bones = {}) => DINOS.filter((d) => skeletonPro
 /** The dinosaur of the day: its bones show up three times as often today, on every map. */
 export function digOfDay(map, day = 'today') {
   const s = SITES[map] || SITES['bg-meadow'];
-  const here = DINOS.filter((d) => d.common || d.id === s.skull || s.tease.includes(d.id));
+  const here = DINOS.filter((d) => (d.common && !s.noDinos) || d.id === s.skull || s.tease.includes(d.id));
   let h = 11; for (const ch of String(day)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const d = here[h % here.length];
   return { id: d.id, name: d.short || d.name };
@@ -475,7 +503,7 @@ export function seedFinds(map, cells, r, opts = {}) {
   const homeDino = site.skull;
   const dinoW = [];
   for (const d of DINOS) {
-    let w = d.common ? 2 : d.id === homeDino ? 3.2 : site.tease.includes(d.id) ? 0.7 : 0;
+    let w = d.common ? (site.noDinos ? 0 : 2) : d.id === homeDino ? 3.2 : site.tease.includes(d.id) ? 0.7 : 0;
     if (!w) continue;
     // a special dinosaur whose skull map the kid doesn't have yet: only a few of its bones
     if (!d.common && d.id !== homeDino && maps && !maps.includes(d.skullMap)) w *= 0.25;
@@ -501,8 +529,9 @@ export function seedFinds(map, cells, r, opts = {}) {
     const near = [...open].sort((a, b) => (Math.hypot(a.x - st[0], a.y - st[1]) - b.like.bone * 10) - (Math.hypot(b.x - st[0], b.y - st[1]) - a.like.bone * 10))[0];
     if (near) {
       used.add(near.idx);
-      const sk = add('psitta-skull', near, false, 'first'); sk.depth = 2;
-      for (const part of ['ribs', 'leg']) { const it = add(boneKey('psitta', part), pickCell('bone', near, 2), false, 'first'); if (it) it.depth = 1 + Math.floor(r() * 2); }
+      const bed = site.noDinos ? site.skull : 'psitta'; // (no dinosaurs in Florida: the giant sloth's claw and bones; its skull is a big find for later)
+      const sk = add(boneKey(bed, site.noDinos ? 'claw' : 'skull'), near, false, 'first'); sk.depth = 2;
+      for (const part of ['ribs', 'leg']) { const it = add(boneKey(bed, part), pickCell('bone', near, 2), false, 'first'); if (it) it.depth = 1 + Math.floor(r() * 2); }
     }
   }
 
@@ -523,7 +552,7 @@ export function seedFinds(map, cells, r, opts = {}) {
   const count = opts.count || 30;
   let beds = 0;
   while (items.length < count) {
-    if (r() < 0.5) {
+    if (r() < (site.noDinos ? 0.38 : 0.5)) { // (only one skeleton in Florida: a few more treasures)
       const d = weighted(dinoW, r);
       const c0 = pickCell('bone'); if (!c0) break;
       const bed = `bed${beds += 1}`;

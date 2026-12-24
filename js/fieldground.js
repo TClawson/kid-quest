@@ -4,7 +4,7 @@
 // small things lying on it, so a ball, a ring or a buddy's shadow always shows on top.
 import { vnoise, h2, bayer, rng } from './pixelkit.js';
 import { C, mixc, lit, Pic, stoneAt } from './lakekit.js';
-import { STARFISH, SHELL } from './lakelooks.js';
+import { STARFISH, SHELL, CONCH } from './lakelooks.js';
 
 const WHITE = [255, 255, 255];
 const INK = [27, 20, 48];
@@ -185,6 +185,23 @@ const GROUND = {
       return patch(n, 0.6, x, y) ? b : patch(1 - n, 0.64, x, y) ? deep : a;
     };
   },
+  // a coral island: thick green grass with drifts of white coral sand showing through
+  coral([a, b, s], look, N, P) {
+    const hi = lit(b, 0.24); const deep = mixc(a, s, 0.4); const sand = C('#f2e4c6'); const pale = C('#fdf6e4'); const rim = mixc(s, '#c2a8a0', 0.35);
+    const drift = (x, y) => N(x, y * 1.7, 46, 21) * 0.75 + N(x, y * 1.3, 11, 22) * 0.25;
+    return (x, y) => {
+      const v = drift(x, y); const k = h2(x, y, 31);
+      if (v > 0.66) { // sand: the grass's edge throws a little shade on it
+        if (drift(x, y - 2) <= 0.66) return C('#d4c096');
+        return k < 0.05 ? C('#dcc8a4') : k > 0.93 ? pale : sand;
+      }
+      if (v > 0.645) return bayer(x, y) < 0.6 ? rim : deep; // tufts along the rim
+      if (k < 0.03) return s;
+      if (k > 0.978) return hi;
+      const n = N(x, y * 0.45, 5, 4) * 0.55 + N(x, y, 18, 6) * 0.45;
+      return patch(n, 0.6, x, y) ? b : patch(1 - n, 0.64, x, y) ? deep : a;
+    };
+  },
   // Rainbow Land: stripes of icing, each with a shine down its left side
   candy(cols, look, N, P) {
     const S = look.stripes.map((h) => { const c = C(h); return [lit(c, 0.6), c, lit(c, -0.06)]; });
@@ -255,6 +272,12 @@ function scatter(p, tex, cols, r, loop) {
     each(1500, (x, y) => { for (let i = -1; i <= 1; i += 1) for (let k = 0; k < 3 - Math.abs(i); k += 1) p.set(x + i * 2, y - k, g[(i + 1) & 1]); p.tint(x + 1, y + 1, INK, 0.15); });
     each(5200, (x, y) => pebble(x, y, pal3));
     each(3000, (x, y) => { const c = fl[Math.floor(r() * fl.length)]; p.set(x, y + 1, mixc(a, s, 1)); p.set(x, y, c); p.set(x - 1, y - 1, c); p.set(x + 1, y - 1, c); p.set(x, y - 1, C('#fff3bf')); });
+  } else if (tex === 'coral') {
+    // pink conch shells, fallen hibiscus flowers, bits of white coral
+    each(11000, (x, y) => { p.tint(x + 2, y + 4, INK, 0.25); p.tint(x + 3, y + 4, INK, 0.25); p.stamp(CONCH, x, y); });
+    const fl = [C('#ff6b8a'), C('#ffb84a'), C('#fff4f0')];
+    each(4600, (x, y) => { const c = fl[Math.floor(r() * fl.length)]; for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) p.set(x + dx, y + dy, dy > 0 || dx > 0 ? lit(c, -0.14) : c); p.set(x, y, C('#ffe27a')); });
+    each(2600, (x, y) => pebble(x, y, [C('#fffdf4'), C('#ecdcc2'), C('#9c8494')]));
   } else if (tex === 'candy') {
     const sp = ['#ff6b6b', '#ffd43b', '#4dabf7', '#69db7c', '#b197fc', '#ffffff'].map(C);
     each(380, (x, y) => { const c = sp[Math.floor(r() * sp.length)]; const up = r() < 0.5; p.set(x, y, c); p.set(x + (up ? 0 : 1), y + (up ? 1 : 0), c); });
@@ -341,6 +364,23 @@ function iceTone(R) {
       if (f < 0.16) return d < 0.55 ? scuff : mixc(ice, scuff, 0.5);
       if (f < 0.32 && d < 0.4) return hi;
       return h2(x, y, 17) < 0.012 ? scuff : vnoise(x, y, 40, 26) > 0.64 && bayer(x, y) < 0.35 ? hi : ice;
+    };
+  }
+  if (R.deck) { // the boat dock: long boards painted sea green a while ago, worn silver where feet go
+    const BH = 9; const seam = C('#5c7884'); const wood = C('#d2c4b0'); const woodD = C('#b09c8c'); const nail = C('#70808a');
+    const tones = [ice, mixc(ice, scuff, 0.35), lit(ice, 0.2), mixc(ice, '#e8dcc4', 0.3)];
+    return (x, y) => {
+      const row = Math.floor(y / BH); const v = y - row * BH; const LEN = 118;
+      const u = (x + Math.floor(h2(row, 1, 61) * LEN)); const m = u % LEN; const id = Math.floor(u / LEN);
+      if (v === BH - 1) return seam;
+      if (m === 0) return seam;
+      const c = tones[Math.floor(h2(id, row, 62) * 4)];
+      if ((m === 3 || m === LEN - 3) && (v === 2 || v === 6)) return nail;
+      const wear = vnoise(x * 0.35, y, 18, 63) * 0.7 + vnoise(x * 0.5, y * 1.6, 5, 64) * 0.3;
+      if (wear > 0.66 + (bayer(x, y) - 0.5) * 0.05) return vnoise(x * 0.12, y * 1.5, 2.2, 65) > 0.6 ? woodD : wood;
+      if (v === 0) return lit(c, 0.35);
+      if (v === BH - 2) return mixc(c, scuff, 0.7);
+      return vnoise(x * 0.1, y * 1.4 + row * 9, 2.4, 66) > 0.68 ? mixc(c, scuff, 0.5) : c; // the grain
     };
   }
   if (R.salt) { // a salt flat: the crust dries into plates of every shape, low ridges between them

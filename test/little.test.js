@@ -20,7 +20,7 @@ const done = (s, key, ids, status = 'done') => {
 
 test('every map has six real animals, each with a voice', () => {
   const ids = new Set(CRITTERS.map((c) => c.id));
-  assert.equal(Object.keys(LITTLE_MAPS).length, 12);
+  assert.equal(Object.keys(LITTLE_MAPS).length, 13);
   for (const [map, m] of Object.entries(LITTLE_MAPS)) {
     assert.equal(m.animals.length, 6, map);
     assert.equal(m.voices.length, 6, map);

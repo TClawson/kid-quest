@@ -298,7 +298,7 @@ try {
     await ctx.close();
   }
 
-  // every map's own pictures: on each of the twelve maps the hub, the bakery, a puzzle and the book
+  // every map's own pictures: on each of the thirteen maps the hub, the bakery, a puzzle and the book
   // open with no page error, the scene canvas is 240 x 150 and painted, and every prop's picture is
   // set (a picture with something in it): the ones a screen shows at once, the ones it shows later
   // (the empty jar's say bubble, the oven, a swimmer's bubbles, a climber's vine), the stickers and
@@ -316,7 +316,7 @@ try {
     };
     const later = new Set(); // the pictures shown later that were seen
     const maps = await page.evaluate(async () => Object.keys((await import('/js/littlerules.js')).LITTLE_MAPS));
-    assert.equal(maps.length, 12, 'twelve maps');
+    assert.equal(maps.length, 13, 'thirteen maps');
     // the screen as it is: the scene canvas's size and colors, how many pixels each picture has
     const look = (want) => page.evaluate(async (props) => {
       const colorsOf = (cv) => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; const c = new Set(); for (let i = 0; i < d.length; i += 4) c.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]); return c.size; };

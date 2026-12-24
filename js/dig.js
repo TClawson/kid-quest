@@ -51,7 +51,7 @@ export const CRITTER_CHANCE = 0.33;
 export const TWISTS = {
   'bg-meadow': 'molehills', 'bg-castle': 'cellar', 'bg-sunset': 'tide', 'bg-ocean': 'current', 'bg-volcano': 'hot',
   'bg-rainforest': 'rain', 'bg-fjord': 'ice', 'bg-space': 'meteor', 'bg-rainbow': 'bands', 'bg-galaxy': 'stars',
-  'bg-west': 'dust', 'bg-zion': 'falls',
+  'bg-west': 'dust', 'bg-zion': 'falls', 'bg-keys': 'sinkhole',
 };
 const TIDE_OUT = 16; // pixels the sea goes out over a round
 const HOT_STROKES = 3; const HOT_COOL = 2;
@@ -540,7 +540,7 @@ export class Dig {
       if (kid) this.lift = null;
       this.critter(h, c, who);
     } else if (before === h.d || h.d - before < 1) {
-      if (kid) this.pop(this.twist === 'ice' ? 'Crack!' : this.twist === 'dust' ? 'Caliche! Rock-hard!' : this.twist === 'falls' ? 'Slickrock! Rock-hard!' : 'Hard ground!', c.x, c.y - 16, '#a5d8ff');
+      if (kid) this.pop(this.twist === 'ice' ? 'Crack!' : this.twist === 'dust' ? 'Caliche! Rock-hard!' : this.twist === 'falls' ? 'Slickrock! Rock-hard!' : this.twist === 'sinkhole' ? 'Coral rock! So hard!' : 'Hard ground!', c.x, c.y - 16, '#a5d8ff');
     }
   }
 
@@ -711,6 +711,22 @@ export class Dig {
       const cands = this.items.filter((it) => !it.taken && !this.holes.get(it.cell));
       cands.sort((a, b) => this.dist(a) - this.dist(b));
       for (const it of cands.slice(0, 3)) { it.depth = 1; it.blown = true; }
+    }
+    if (this.twist === 'sinkhole' && !this.sink && done >= 38) {
+      // the ground sinks: rain slowly melts holes in Florida's soft rock, and sometimes the top falls in
+      const cands = this.cells.filter((c) => c.open && !this.holes.get(c.idx) && !this.itemAt(c.idx) && Math.abs(c.x - this.kid.x) < this.fieldW * 0.35 && Math.abs(c.x - this.kid.x) > 26);
+      const c = cands[Math.floor(this.r() * cands.length)];
+      if (c) { this.sink = { c, at: this.t, open: false }; this.shake = this.t; this.sound = 'meteor'; this.pop('Rumble...', c.x, c.y - 18, '#fff3bf', true); }
+    }
+    if (this.sink && !this.sink.open && this.t - this.sink.at > 1.8) {
+      const { c } = this.sink; this.sink.open = true; this.shake = this.t; this.sound = 'whoosh';
+      this.pop('A sinkhole!', c.x, c.y - 20, '#99f6e4', true);
+      // something rare lies at the bottom, and things show in the ground that cracked around it
+      this.items.push({ key: `keys-${this.site.treasures.find((t) => t.rarity === 'rare').id}`, cell: c.idx, depth: 2, fresh: true });
+      const near = this.items.filter((it) => !it.taken && it.cell !== c.idx && !this.holes.get(it.cell));
+      const far = (it) => Math.hypot(this.cells[it.cell].x - c.x, this.cells[it.cell].y - c.y);
+      near.sort((a, b) => far(a) - far(b));
+      for (const it of near.slice(0, 3)) { it.depth = 1; it.blown = true; }
     }
   }
 
@@ -926,7 +942,7 @@ export class Dig {
       if (it.taken || this.holes.get(it.cell)) continue;
       const c = this.cells[it.cell];
       if (it.tip) { ctx.fillStyle = INK; ctx.fillRect(c.x - 2, c.y - 1, 5, 2); ctx.fillStyle = '#f1e6c8'; ctx.fillRect(c.x - 1.5, c.y - 1, 4, 1); ctx.fillRect(c.x + 2, c.y - 1.5, 1, 1); }
-      if (it.blown) { const g = (this.t * 1.3 + it.cell * 0.41) % 1; ctx.fillStyle = '#b05a44'; ctx.fillRect(c.x - 3, c.y - 1, 6, 1); if (g < 0.4) { ctx.fillStyle = '#fff4c2'; ctx.fillRect(c.x - 0.5, c.y - 3, 1, 3); ctx.fillRect(c.x - 1.5, c.y - 2, 3, 1); } }
+      if (it.blown) { const g = (this.t * 1.3 + it.cell * 0.41) % 1; ctx.fillStyle = this.twist === 'sinkhole' ? '#8a7264' : '#b05a44'; ctx.fillRect(c.x - 3, c.y - 1, 6, 1); if (g < 0.4) { ctx.fillStyle = '#fff4c2'; ctx.fillRect(c.x - 0.5, c.y - 3, 1, 3); ctx.fillRect(c.x - 1.5, c.y - 2, 3, 1); } }
       if (it.ripple) for (let k = 0; k < 3; k += 1) { ctx.fillStyle = k % 2 ? '#fff4e6' : '#cdb88a'; ctx.fillRect(c.x - 5 + k, c.y - 2 + k * 1.5, 10 - k * 2, 1 / Z * 2); }
     }
     // where the kid tapped

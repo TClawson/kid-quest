@@ -15,7 +15,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContex
 const { Sledding, TWISTS, RUN_LEN, MAGNET, SLED_ZOOM } = await import('../js/sledding.js');
 
 test('every map has a hill, and winter brings snow to the maps that get it', () => {
-  assert.equal(HILL_IDS.length, 12);
+  assert.equal(HILL_IDS.length, 13);
   for (const id of HILL_IDS) {
     const h = hillFor(id, 'summer');
     assert.ok(SURFACES[h.surface], `${id} surface`);
@@ -30,6 +30,12 @@ test('every map has a hill, and winter brings snow to the maps that get it', () 
   assert.equal(hillFor('bg-west', 'winter').surface, 'sand', 'the west sleds down red sand dunes all year');
   assert.equal(hillFor('bg-zion', 'summer').surface, 'slickrock');
   assert.equal(hillFor('bg-zion', 'winter').surface, 'snow', 'it does snow on the red rock');
+  assert.equal(hillFor('bg-keys', 'winter').surface, 'sand', 'it is always summer in the Keys');
+  assert.ok(!hillFor('bg-keys', 'winter').snowy);
+  // no hills in the Keys, so each game has a silly one of its own
+  assert.deepEqual([null, 'ski', 'bike'].map((g) => hillFor('bg-keys', 'winter', g).surface), ['sand', 'shaveice', 'bridge']);
+  assert.equal(new Set([null, 'ski', 'bike'].map((g) => hillFor('bg-keys', 'summer', g).name)).size, 3);
+  assert.equal(hillFor('bg-west', 'summer', 'bike').name, hillFor('bg-west', 'summer').name, 'other maps have one hill for all');
   assert.equal(hillFor('bg-nowhere', 'summer').id, 'bg-meadow');
   assert.ok(HILLS['bg-space'].gravity < 0.5, 'floaty on the moon');
 });
@@ -51,11 +57,11 @@ test('the ground runs downhill with ramps', () => {
   assert.equal(makeGround(5).at(777), g.at(777), 'the same seed, the same hill');
 });
 
-test('72 real finds, six a map, each with a picture, a size, and facts', () => {
-  assert.equal(FIND_MAPS.length, 12);
-  assert.equal(ALL_FINDS.length, 72);
-  assert.equal(new Set(ALL_FINDS.map((f) => f.key)).size, 72, 'every find is its own');
-  assert.equal(new Set(ALL_FINDS.map((f) => f.name)).size, 72, 'no find is on two maps');
+test('78 real finds, six a map, each with a picture, a size, and facts', () => {
+  assert.equal(FIND_MAPS.length, 13);
+  assert.equal(ALL_FINDS.length, 78);
+  assert.equal(new Set(ALL_FINDS.map((f) => f.key)).size, 78, 'every find is its own');
+  assert.equal(new Set(ALL_FINDS.map((f) => f.name)).size, 78, 'no find is on two maps');
   for (const map of FIND_MAPS) {
     const r = FINDS[map].map((f) => f.rarity);
     assert.deepEqual(r.filter((x) => x === 'super').length, 1, `${map}: one super rare`);
@@ -194,6 +200,23 @@ test('better sleds: they see more, pull finds in, shrug off a bump, and jump twi
   const pts = g.points.kid;
   g.tumble(g.rider);
   assert.ok(g.loose && g.points.kid < pts, 'the find bounces out');
+});
+
+test('the Keys: hammocks between the palms fling you higher than anything else that bounces, and nothing stands in them', () => {
+  assert.equal(TWISTS['bg-keys'], 'hammocks');
+  const make = (map) => new Sledding({ W: 213, H: 133, map, seed: 4, day: '2026-12-08', chase: false,
+    kid: { name: 'A', buddy: { species: 'fox', outfit: {} }, gear: { sled: 1 } }, visitor: { name: 'B', buddy: { species: 'bear', outfit: {} }, gear: {} } });
+  const g = make('bg-keys');
+  const beds = g.hazards.filter((z) => z.type === 'hammock');
+  assert.ok(beds.length >= 8, `hammocks on the run (${beds.length})`);
+  for (const b of beds) assert.ok(!g.hazards.some((z) => z !== b && !z.surf && Math.abs(z.x - b.x) < 24), `clear at ${b.x}`);
+  const kinds = new Set(g.hazards.filter((z) => !z.bounce).map((z) => z.type));
+  assert.deepEqual([...kinds].sort(), ['conch', 'cooler', 'rooster']);
+  const drop = (s, z) => { const R = s.rider; R.x = z.x; R.on = null; R.vy = 40; R.y = s.groundAt(z.x) - z.h + 1; R.tumble = 0; s.stepThings(1 / 30); return R.vy; };
+  g.tap(); g.release(); const vy = drop(g, beds[0]);
+  const west = make('bg-west'); west.tap(); west.release();
+  assert.ok(vy < drop(west, west.hazards.find((z) => z.type === 'tumbleweed')), 'higher than a tumbleweed');
+  assert.ok(g.pops.some((p) => p.text.startsWith('Sproing!')));
 });
 
 test('the west: tumbleweeds roll up the dunes toward you, and landing on one bounces you', () => {

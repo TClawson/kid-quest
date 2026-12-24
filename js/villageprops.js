@@ -19,6 +19,8 @@ import { paintSpace, skyOfSpace, roverB, solarB, satelliteB, telescopeB, cheeseB
 import { paintSunset, hammockB, rowboatB, gullB, tidepoolB, driftwoodB, tikiB, coconutsB } from './sunsetart.js';
 import { paintWest, skyOfWest, nightSkyOfWest } from './westart.js';
 import { paintZion, skyOfZion, nightSkyOfZion, ZION_PROPS } from './zionart.js';
+import { paintKeys, KEYS_PROPS } from './keysart.js';
+import { isleDepth } from './isles.js';
 import { paintFjord, peakBlocks, spruceF, cratesF, barrelsF, ropecoilF, trawlerF, skiffF, boulderF, crabpotsF, fishrackF, netrackF, kayaksF, woodpileF, huskyF, firepitF, buoypostF, lampF, benchF, driftlogF, snowmanF, beachboatF, fjordSeason } from './fjordart.js';
 import { craftSign } from './craftart.js';
 
@@ -503,6 +505,7 @@ export function house(px, hs) {
 
 export const PROPS = {
   ...ZION_PROPS, // Zion Canyon's trees, tents, signs... (drawn by its own painter)
+  ...KEYS_PROPS, // the Florida Keys' own things (keysart.js paints them)
   tree: { w: 32, h: 40, foot: [6, 14, 20, 24], base: 36, draw: (px, p) => bigTree(px, p.x, p.y, p.pal) },
   bush: { w: 18, h: 13, foot: [1, 2, 16, 10], base: 12, draw: (px, p) => bush(px, p.x, p.y, p.berries) },
   well: { w: 26, h: 30, foot: [0, 14, 26, 16], base: 28, draw: (px, p) => well(px, p.x, p.y) },
@@ -712,12 +715,14 @@ export const waterDist = lineDist;
 
 /** How far into a water band a point is (positive inside), with the banks' wobble. */
 export function waterDepth(wa, x, y) {
+  if (wa.isles) return isleDepth(wa, x, y); // a sea with islands in it (the Florida Keys)
   const wob = Math.sin(x / 13 + y / 17) * 1.5 + Math.sin(x / 5.3 - y / 7.1) * 0.7;
   return wa.w / 2 + wob - lineDist(x, y, wa.pts);
 }
 
 /** A water band as a body for openWater: its kind, its box on the map and its depth. */
 export function waterBody(L, wa) {
+  if (wa.isles) return { kind: wa.kind, wa, box: [0, 0, L.W, L.H], depth: (x, y) => waterDepth(wa, x, y) };
   const xs = wa.pts.map((p) => p[0]); const ys = wa.pts.map((p) => p[1]); const pad = wa.w / 2 + 3;
   return {
     kind: wa.kind, wa,
@@ -942,6 +947,8 @@ export function paintVillage(canvas, L, opts = {}) {
   if (L.id === 'bg-west') return paintWest(canvas, L, opts, { waterDepth, PROPS });
   // ...and so does Zion Canyon (zionart.js)
   if (L.id === 'bg-zion') return paintZion(canvas, L, opts, { waterDepth, PROPS });
+  // ...and so do the Florida Keys (keysart.js)
+  if (L.id === 'bg-keys') return paintKeys(canvas, L, opts, { PROPS });
   canvas.width = L.W;
   canvas.height = L.H;
   const ctx = canvas.getContext('2d');

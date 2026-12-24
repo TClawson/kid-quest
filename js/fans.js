@@ -96,6 +96,13 @@ export const FANS = [
     'A Steller\'s jay can copy the scream of a hawk. It hides pine nuts and acorns one by one for the winter, and remembers where it put them.'),
   fan('fan-tortoise', 'bg-zion', 'rare', 'Desert tortoise', { plan: 'turtle', len: 24, fur: '#a89060', shell: '#8a6a3c', belly: '#d8b878', dark: '#4a3420', dome: 0.34, headR: 0.1, neck: 0.14, mark: 'plates' },
     'Desert tortoises live in the dry lands around Zion. One can live more than 50 years, spends most of its life in a burrow it digs itself, and can go a whole year without a drink. (It does not really skateboard.)'),
+  // The Florida Keys
+  fan('fan-iguana', 'bg-keys', 'common', 'Green iguana', { plan: 'lizard', len: 22, fur: '#74b044', belly: '#c4dc84', dark: '#2e5a2e', mark: 'stripes', accent: '#e8a83c', throat: '#a8d060', extra: 'crest' },
+    'Iguanas are cold-blooded, so they need the sun to warm up. When a chilly night comes to Florida they go stiff and can fall out of the trees! Most wake up again when the sun warms them.'),
+  fan('fan-sixtoedcat', 'bg-keys', 'uncommon', 'Six-toed cat', { plan: 'quad', len: 18, fur: '#e89a4c', belly: '#fff4e0', dark: '#8a4a34', tail: 'long', legs: 0.26, ears: 'point', bulk: 0.42, headR: 0.24, mark: 'stripes', spotTag: 'dark' },
+    'Dozens of cats live at the writer Ernest Hemingway\'s old house in Key West, and about half of them have extra toes. A cat like that is called polydactyl, which means "many fingers".'),
+  fan('fan-keydeer', 'bg-keys', 'rare', 'Key deer', { plan: 'quad', len: 22, fur: '#c08a5c', belly: '#f6e4c8', dark: '#4a3028', tail: 'short', legs: 0.42, ears: 'point', bulk: 0.36, neck: 0.24, muzzle: true, hooves: true },
+    'Key deer live only in the Florida Keys. They are the smallest deer in North America: a grown-up is only about as tall as a big dog. They can swim from one island to the next.'),
   // Rainbow Land (pretend critters, real cousins)
   fan('fan-gumdrop', 'bg-rainbow', 'common', 'Gumdrop snail', { plan: 'snail', len: 15, fur: '#ffd8a8', accent: '#f783ac', mark: 'spots' },
     'Pretend! Its cousin, the garden snail, has thousands of tiny teeth on a tongue shaped like a ribbon, which it uses to scrape up leaves.', 'Garden snail'),

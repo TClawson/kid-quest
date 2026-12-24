@@ -273,6 +273,19 @@ function rainDrum(i) {
   return [[0, 0, G.rows(), { Q: '#868e96', S: '#adb5bd', s: '#5c7a5c', v: '#2f9e44', V: '#69db7c', D: '#a0612f', E: '#c98a4b', d: '#5c3a1e', r: '#e9c46a', L: '#fff3d6', l: '#d9c49a', a: '#a68a64', m: '#d8bf94', e: '#4a3220', n: '#ffe066', f: '#8b5a2b', t: '#f1c27d', w: '#a5d8ff' }]];
 }
 
+/** The striped buoy in its pool, tugged down and popping up when it wakes. */
+function bobber(i) {
+  const G = grid(42, 44); const dy = i === 1 ? 10 : i === 2 ? -3 : 0;
+  G.ellipse(21, 38, 19, 5, 's').ellipse(21, 37, 16, 3.6, 'q');
+  for (let y = 0; y < 32; y += 1) {
+    const hw = y < 3 ? 5 : y < 9 ? 5 + (y - 3) : y < 28 ? 11 : 12;
+    if (y + 6 + dy > 38) break;
+    for (let x = Math.ceil(21 - hw); x < 21 + hw; x += 1) { const b = y < 4 ? 'r' : y < 15 ? 'k' : y < 17 ? 'r' : y < 25 ? 'y' : y < 27 ? 'k' : 'r'; G.set(x, y + 6 + dy, x < 21 - hw * 0.4 ? b.toUpperCase() : b); }
+  }
+  G.stamp(16, 1 + dy, i ? ['.o....o.', '.oo..oo.', '.oeooeo.', '.oooooo.', '..owwo..'] : ['........', '..o.o...', '..ooooo.', '.ooooooo', '.wwooooo']);
+  return [[0, 0, G.rows(), { r: '#cc3e44', R: '#ff8a6a', k: '#2c2640', K: '#5c5678', y: '#f0bc3c', Y: '#ffe68a', q: '#2290c2', s: '#ecdcc2', o: '#e08a3c', w: '#fff4e0', e: '#241830' }]];
+}
+
 function redArch(i) {
   const G = grid(56, 44);
   // the sunset through the arch when it wakes: sky bands, the sun, the far mountains
@@ -336,4 +349,5 @@ export const LANDMARKS = {
   'bg-rainforest': { w: 56, h: 48, frames: rainDrum },
   'bg-west': { w: 56, h: 44, frames: redArch },
   'bg-zion': { w: 60, h: 44, frames: stoneGiant },
+  'bg-keys': { w: 42, h: 44, frames: bobber },
 };

@@ -30,7 +30,7 @@ import { SPRITE_Y } from './avatar.js';
 import { clamp, keptCanvas } from './pixelkit.js';
 import { addPop, keepIn } from './meter.js';
 import { TagFun, personalityFor, MAP_TRICKS, trickFor } from './tagfun.js';
-import { fieldLook, shadeFor } from './fieldlooks.js';
+import { fieldLook, shadeFor, GULP, drawPelican } from './fieldlooks.js';
 import { propBallCells } from './propart.js';
 import { FZ, paintBack, drawSky, drawFront, drawFrontLoop, easeCam, paintGround, oval } from './fieldart.js';
 import { SOCCER_TWISTS, twistFor } from './mapplay.js';
@@ -307,6 +307,7 @@ export class Play {
       this.grav = 1; this.gravNext = null; this.playT = 0; this.bubbles = [];
       this.devilAt = this.tw.devil ? this.tw.devil.every : Infinity; this.devil = null;
       this.echoAt = this.tw.echo ? this.tw.echo.every : Infinity; this.echo = null;
+      this.gulpAt = this.tw.gulp ? this.tw.gulp.every : Infinity; this.gulp = null;
       this.ball = { state: 'held', owner: this.vis, x: this.vis.home[0], y: this.vis.home[1] + 1, h: FOOT };
     } else {
       this.it = null; this.tags = 0; this.free = 0; this.frozen = 0; this.wander = 0; this.itSince = 0;
@@ -464,6 +465,16 @@ export class Play {
     // Zion Canyon: every so many kicks the walls echo it (see stepSoccer)
     const echo = Boolean(tw.echo) && !wild && q !== 'start' && q !== 'bounce' && this.count >= this.echoAt;
     if (echo) this.echoAt = this.count + tw.echo.every;
+    // Florida Keys: every so many kicks a pelican swoops in, gulps the ball and spits it out to one side
+    const gulp = Boolean(tw.gulp) && !wild && q !== 'start' && q !== 'bounce' && this.count >= this.gulpAt;
+    if (gulp) {
+      this.gulpAt = this.count + tw.gulp.every;
+      T *= tw.gulp.beat;
+      let dir = this.r() < 0.5 ? -1 : 1;
+      if (tx + dir * tw.gulp.toss < bd.x0 + 4 || tx + dir * tw.gulp.toss > bd.x1 - 4) dir = -dir;
+      this.gulp = { dir, toX: clamp(tx + dir * tw.gulp.toss, bd.x0 + 4, bd.x1 - 4), spat: null };
+      this.pop('Hungry pelican!', this.W / 2, this.top + 26, '#ffd8a8', true);
+    }
     // Moon Base: every so many kicks a moon kick, way up and slow, in low gravity
     const moon = tw.moon && q !== 'start' && q !== 'off' && this.count > 0 && this.count % tw.moon === 0;
     const g = moon ? GRAV * 0.4 : GRAV;
@@ -473,7 +484,7 @@ export class Play {
     if (wild) this.pop('Whoa!', from.x, from.y - 28, '#ffa8a8');
     Object.assign(b, {
       state: 'air', owner: from, to, fx: b.x, fy: b.y, fh: b.h, tx, ty,
-      t0: this.t, T, contact: this.t + T, apex: (g * T * T) / 8, moon, devil,
+      t0: this.t, T, contact: this.t + T, apex: (g * T * T) / 8, moon, devil, gulp,
     });
     if (echo) {
       const lag = this.beat() * tw.echo.lag;
@@ -503,6 +514,7 @@ export class Play {
       }
     }
     this.bubbles = this.bubbles.filter((u) => this.t - u.at < 1.4);
+    if (this.gulp) this.stepGulp();
     if (b.state === 'held') {
       b.x = b.owner.x + b.owner.face * 4; b.y = b.owner.y + 1;
       b.h = FOOT + Math.round(Math.abs(Math.sin(this.t * 3)) * 2);
@@ -511,6 +523,7 @@ export class Play {
       const late = this.windows().late;
       if (s <= 1) {
         b.x = lerp(b.fx, b.tx, s); b.y = lerp(b.fy, b.ty, s);
+        if (b.gulp && this.gulp?.spat != null) b.x = lerp(this.gulp.spat, b.tx, (s - GULP.out) / (1 - GULP.out)); // on from the pelican's beak
         b.h = lerp(b.fh, FOOT, s) + b.apex * 4 * s * (1 - s);
       } else {
         // a late ball sinks slowly to the grass, so a late tap can still save it
@@ -542,6 +555,7 @@ export class Play {
     if (q === 'perfect') { const w = this.fans?.great(); if (w) this.pop(w, this.W * this.fans.seat, this.top + 10, '#ff8fa3', true); }
     if (q === 'perfect' && this.raining()) { n += 1; this.pop('Double!', who.x, who.y - 40, '#74c0fc'); }
     if (q === 'perfect' && this.ball?.devil) { n += 1; this.pop('Twister! +1', who.x, who.y - 46, '#ffd8a8', true); }
+    if (q === 'perfect' && this.ball?.gulp) { n += 1; this.pop('Fishy catch! +1', who.x, who.y - 46, '#ffd8a8', true); }
     if (tw.fanfare && this.streak >= tw.fanfare) { n += 1; this.streak = 0; this.pop('Fanfare! +1', who.x, who.y - 46, '#ffd43b', true); this.sound = 'goal'; }
     if (tw.hot && q !== 'off' && who !== keeper && this.holderKicks >= tw.hot) { n += 1; this.pop('Hot pass! +1', who.x, who.y - 46, '#ff922b', true); }
     if (tw.waves) {
@@ -555,6 +569,22 @@ export class Play {
       }
     }
     return n;
+  }
+
+  /** Florida Keys: the pelican has the ball in its beak just now. */
+  get gulped() { const b = this.ball; if (!b?.gulp || b.state !== 'air') return false; const s = (this.t - b.t0) / b.T; return s >= GULP.in && s < GULP.out; }
+
+  /** The pelican spits the ball out to one side (the buddy runs to the new spot), then flies off. */
+  stepGulp() {
+    const g = this.gulp; const b = this.ball;
+    if (b.gulp && b.state === 'air') { g.s = (this.t - b.t0) / b.T; g.T = b.T; } else { g.s = (g.s || 0) + (this.t - (g.seen ?? this.t)) / (g.T || 1); if (b.gulp) b.gulp = b.state === 'loose' ? false : b.gulp; }
+    g.seen = this.t;
+    if (g.s > 1.7) { this.gulp = null; return; }
+    if (g.s < GULP.out || g.spat != null || !b.gulp || b.state !== 'air') return;
+    g.spat = b.x; b.tx = g.toX;
+    const bd = this.bounds; const to = b.to; const face = this.other(to).home[0] > b.tx ? 1 : -1;
+    to.goTo(clamp(b.tx - face * 8, bd.x0, bd.x1), clamp(b.ty - 1, bd.y0, bd.y1));
+    this.pop('Ptooey!', b.x, b.y - b.h - 14, '#ffffff'); this.sound = 'plop';
   }
 
   /** The glowing ball (Volcano Island): one buddy has kept it long enough to heat it up. */
@@ -877,7 +907,7 @@ export class Play {
       const sw = Math.max(3, 7 - Math.round(b.h / 12));
       ctx.fillRect(Math.round(b.x - sw / 2), Math.round(b.y), sw, 1); ctx.fillRect(Math.round(b.x - sw / 2) + 1, Math.round(b.y) + 1, sw - 2, 1);
       const hot = this.hot;
-      things.push({ y: b.y + 0.5, draw: () => {
+      if (!this.gulped) things.push({ y: b.y + 0.5, draw: () => {
         const bx = Math.round(b.x - 3); const by = Math.round(b.y - b.h - 6);
         // a hot ball glows and steams
         if (hot) { ctx.fillStyle = Math.floor(this.t * 10) % 2 ? 'rgba(255,146,43,0.55)' : 'rgba(255,212,59,0.5)'; ctx.fillRect(bx, by - 1, 7, 9); ctx.fillRect(bx - 1, by, 9, 7); ctx.fillStyle = 'rgba(241,243,245,0.8)'; ctx.fillRect(bx + 2 + Math.round(Math.sin(this.t * 9)), by - 3 - Math.floor((this.t * 12) % 3), 1, 1); }
@@ -911,6 +941,7 @@ export class Play {
     }
     if (this.devil) this.drawDevil(ctx, this.devil);
     if (this.echo && !this.echo.got) this.drawEcho(ctx, this.echo);
+    if (this.gulp) drawPelican(ctx, this.t, this.gulp, this.gulp.s ?? 0, this.ball.x, this.ball.y - this.ball.h - 2.5);
     for (const u of this.bubbles) {
       const age = this.t - u.at; if (age < 0) continue;
       ctx.fillStyle = 'rgba(208,235,255,0.85)';

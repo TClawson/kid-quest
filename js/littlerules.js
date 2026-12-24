@@ -57,6 +57,12 @@ export const LITTLE_MAPS = {
     enter: 'hop', cutter: 'dino', frost: '#d8734e', sprinkle: ['#fff4d8', '#8dcf5a', '#5ad1e0'], bits: 'leaf',
     wall: ['#f6e2cc', '#ecc8ac'],
   },
+  'bg-keys': {
+    animals: ['keys-deer', 'keys-pelican', 'keys-cat', 'keys-rooster', 'keys-manatee', 'keys-iguana'],
+    voices: ['squeak', 'grunt', 'squeak', 'tweet', 'blub', 'chitter'],
+    enter: 'stroll', cutter: 'shell', frost: '#c8f060', sprinkle: ['#ffffff', '#ff8ab0', '#ffd43b'], bits: 'flower',
+    wall: ['#c8eee2', '#b2e0d4'],
+  },
   'bg-rainforest': {
     animals: ['jungle-monkey', 'jungle-toucan', 'jungle-sloth', 'jungle-treefrog', 'jungle-macaw', 'jungle-dartfrog'],
     voices: ['chitter', 'tweet', 'grunt', 'ribbit', 'tweet', 'ribbit'],

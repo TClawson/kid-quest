@@ -65,6 +65,11 @@ export const SITE_LOOKS = {
     dirt: ['#692c36', '#b05745'], layers: ['#c87152', '#b05745', '#dc9a78', '#8f403c', '#5c2634'], rock: '#cf9478', creek: ['#2f8e98', '#4cacaa', '#b4e6da'],
     bits: ['#fff2a8', '#e5484d', '#3a6e42', '#dc9a78'], soft: true, streaks: true,
   },
+  'bg-keys': {
+    ground: ['#d8c49c', '#eadab8', '#f8eed6'], lip: ['#3a9058', '#74c268'], cliff: ['#f2e4c6', '#dcc8a8', '#f8f0da', '#cbb29a', '#e8d6b4', '#a88e86'],
+    dirt: ['#8a6a5a', '#b89a7a'], layers: ['#e0c89c', '#cbb088', '#b4987c', '#8e7a74', '#5e7f86'], rock: '#c8b6a0', creek: ['#4cc4d2', '#30aace', '#aceeda'],
+    bits: ['#ffb4a8', '#ffffff', '#54aa5e', '#f0a02c'], reef: true, crystal: ['#f0b850', '#fff0b8', '#a8642a'], // (honey-gold calcite: real crystals from Florida's rock)
+  },
   'bg-space': {
     ground: ['#8a8e94', '#9ea3a8', '#b6babe'], lip: ['#9ea3a8', '#c6cacd'], cliff: ['#7a7e84', '#6a6e74', '#8e9298', '#5a5e64', '#80848a', '#4e5258'],
     dirt: ['#5a5e64', '#74787e'], layers: ['#74787e', '#686c72', '#5c6066', '#50545a', '#44484e'], rock: '#7a7e84', creek: ['#7a7e84', '#6a6e74', '#8e9298'],
@@ -129,6 +134,15 @@ export function paintSite(look, L, W, H, Z, seed = 1) {
           // castle: stone blocks in rows
           const row = Math.floor((y - lipY) / (5 * Z)); const off = row % 2 ? 4 * Z : 0;
           if ((y - lipY) % (5 * Z) === 0 || ((x + off) % (9 * Z)) === 0) c = C[5];
+        }
+        if (look.reef) {
+          // old reef rock: round brain corals and star corals still sit in the wall
+          const cw = 15 * Z; const row = Math.floor((y - lipY) / (11 * Z)); const col = Math.floor((x + row * 7 * Z) / cw);
+          if (h2(col, row, seed + 31) > 0.45) {
+            const mx = (col + 0.3 + h2(col, row, seed + 32) * 0.4) * cw - row * 7 * Z; const my = lipY + (row + 0.5) * 11 * Z; const rr = (2.6 + h2(col, row, seed + 33) * 2.2) * Z;
+            const e = Math.hypot(x - mx, (y - my) * 1.15);
+            if (e < rr) c = e > rr - Z * 0.6 ? '#a88e86' : h2(col, row, 9) > 0.5 ? (Math.sin(e / (0.42 * Z) + Math.sin(Math.atan2(y - my, x - mx) * 5) * 1.2) > 0 ? '#fff8e6' : '#c4a692') : ((Math.round(x / Z) + Math.round(y / Z) * 2) % 3 ? '#f8ecd0' : '#b89a88');
+          }
         }
         // cracks and lit tops of ledges
         if (vnoise(x, y, 5, seed + 7) > 0.82) c = mix(c, INK, 0.3);
@@ -304,6 +318,19 @@ function paintDecal(px, look, L, d, Z, seed, W) {
       const q = (((y + x * 0.28 + 5 * vnoise(x, y, 24, seed + d.v)) % (3 * Z)) + 3 * Z) % (3 * Z);
       px(X, Y, e > 0.86 ? (y < 0 ? S[4] : S[0]) : q < 1 ? S[1] : q < Z + 1 ? S[3] : S[2]);
     }
+  } else if (d.type === 'caprock') {
+    // bare coral rock where the sand has washed off: pale, pitted, with a few round fossil corals
+    const rx = (d.w / 2) * Z; const ry = (d.h / 2) * Z;
+    for (let y = -ry; y <= ry; y += 1) for (let x = -rx; x <= rx; x += 1) {
+      const e = (x / rx) ** 2 + (y / ry) ** 2 + (vnoise(x, y, 5, seed + 3) - 0.5) * 0.5; if (e > 1) continue;
+      const X = Math.round(d.x * Z + x); const Y = Math.round(d.y * Z + y); const n = vnoise(X, Y, 4, seed + 5);
+      const pit = h2(X >> 1, Y >> 1, seed + 6) > 0.9;
+      px(X, Y, e > 0.86 ? (y > 0 ? '#9a8a88' : '#d8d2c4') : pit ? '#8e7e82' : n > 0.62 ? '#e2dcce' : n > 0.4 ? '#cec6b8' : '#bab0a6');
+    }
+    for (const [dx, dy, rr] of [[-0.4, -0.2, 2.6], [0.35, 0.2, 3.1]]) for (let y = -rr * Z; y <= rr * Z; y += 1) for (let x = -rr * Z; x <= rr * Z; x += 1) {
+      const e = Math.hypot(x, y * 1.3); if (e > rr * Z) continue;
+      px(Math.round(d.x * Z + dx * rx + x), Math.round(d.y * Z + dy * ry + y), e > rr * Z - 1.2 ? '#a08c84' : Math.sin(e * 1.7 + Math.sin(Math.atan2(y, x) * 4) * 1.4) > 0 ? '#fbf4e2' : '#b89e90');
+    }
   } else if (d.type === 'hot') {
     // hot ground: dark crusted rock with glowing cracks
     const rx = (d.w / 2) * Z; const ry = (d.h / 2) * Z;
@@ -353,15 +380,15 @@ function drawProp(look, p, Z) {
     }, 'rock');
     if (p.crystal) {
       // crystals poking out of the outcrop's middle rock
-      const cc = ['#b197fc', '#e5dbff', '#7950f2'];
+      const cc = look.crystal || ['#b197fc', '#e5dbff', '#7950f2'];
       for (let q = -1; q <= 1; q += 1) {
         const x0 = fx + q * 2.5 * Z; const hh = (5 - Math.abs(q) * 1.5) * Z;
         for (let y = 0; y < hh; y += 1) for (let x = -Z; x < Z; x += 1) b.set(x0 + x, fy - ry * 1.6 - y, x < 0 ? cc[1] : cc[0], 'gem');
         b.set(x0, fy - ry * 1.6 - hh, cc[1], 'gem');
       }
     }
-    b.outline((t) => (t === 'gem' ? '#5f3dc4' : INK));
-  } else if (p.type === 'oak' || p.type === 'pine' || p.type === 'spruce' || p.type === 'palm' || p.type === 'kapok' || p.type === 'lolly' || p.type === 'crystal' || p.type === 'kelp' || p.type === 'saguaro' || p.type === 'cottonwood') {
+    b.outline((t) => (t === 'gem' ? look.crystal?.[2] || '#5f3dc4' : INK));
+  } else if (p.type === 'oak' || p.type === 'pine' || p.type === 'spruce' || p.type === 'palm' || p.type === 'kapok' || p.type === 'lolly' || p.type === 'crystal' || p.type === 'kelp' || p.type === 'saguaro' || p.type === 'cottonwood' || p.type === 'palmetto') {
     drawTree(b, look, p, fx, fy, s, Z, ell);
   } else if (p.type === 'ruin') {
     // broken pillars and a bit of wall
@@ -426,6 +453,23 @@ function drawProp(look, p, Z) {
     }
     if (p.awake) { b.rect(fx - 2 * Z, fy - h + 6.5 * Z, 4 * Z, Z, '#43202e', 'eye'); b.rect(fx - 2.5 * Z, fy - h + 6 * Z, Z / 2, Z / 2, '#43202e', 'eye'); b.rect(fx + 2 * Z, fy - h + 6 * Z, Z / 2, Z / 2, '#43202e', 'eye'); } else b.rect(fx - Z, fy - h + 7 * Z, 2 * Z, Z / 2, '#692c36', 'eye');
     b.outline(() => INK);
+  } else if (p.type === 'quarry') {
+    // an old quarry in the coral rock: a square cut in the wall, sawn blocks full of fossil coral, and a wooden crane
+    const K = ['#8e7a80', '#b8a296', '#dcc8a8', '#f0e2c4', '#fff8e6']; const W = ramp('#927062', 3, 2);
+    b.rect(fx - 13 * Z, fy - 18 * Z, 21 * Z, 16 * Z, K[1], 'cut');
+    for (let y = 0; y < 16 * Z; y += 1) for (let x = 0; x < 21 * Z; x += 1) { const g2 = y % (4 * Z) === 0 || (x + (Math.floor(y / (4 * Z)) % 2) * 3 * Z) % (7 * Z) === 0; b.set(fx - 13 * Z + x, fy - 18 * Z + y, y < 2 * Z || x < Z ? K[0] : g2 ? K[0] : h2(x >> 1, y >> 1, 3) > 0.84 ? K[2] : K[1], 'cut'); }
+    const block = (bx, by, w, h) => { // a sawn block: a bright top, a lit face with brain coral swirls
+      b.rect(fx + bx * Z, fy + by * Z, w * Z, h * Z, K[2], 'block'); b.rect(fx + bx * Z, fy + by * Z, w * Z, 1.5 * Z, K[4], 'block'); b.rect(fx + (bx + w - 1) * Z, fy + (by + 1) * Z, Z, (h - 1) * Z, K[1], 'block');
+      const mx = fx + (bx + w * 0.45) * Z; const my = fy + (by + h * 0.62) * Z; for (let y = -2 * Z; y <= 2 * Z; y += 1) for (let x = -2.4 * Z; x <= 2.4 * Z; x += 1) { const e = Math.hypot(x * 0.85, y); if (e < 2 * Z) b.set(mx + x, my + y, Math.sin(e * 1.9) > 0 ? K[4] : K[1], 'block'); }
+      for (let q = Z; q < h * Z; q += 2 * Z) b.rect(fx + bx * Z, fy + by * Z + q, 1, Z, K[1], 'block'); // drill marks
+    };
+    block(-14, -6, 10, 6); block(-3, -7, 11, 7); block(-9, -11, 9, 5.5);
+    // the crane: a mast, a long boom and a hook with a small block
+    b.rect(fx + 12 * Z, fy - 27 * Z, 2 * Z, 27 * Z, W[2], 'wood'); b.rect(fx + 12 * Z, fy - 27 * Z, Math.max(1, Z / 2), 27 * Z, W[4], 'wood');
+    for (let q = 0; q <= 15 * Z; q += 1) { b.rect(fx + 12 * Z - q, fy - 12 * Z - q, 2, Z, W[3], 'wood'); b.set(fx + 12 * Z - q, fy - 27 * Z + Math.round(q * 0.02), W[0], 'wood'); }
+    b.rect(fx - 3 * Z, fy - 27 * Z, 1, 9 * Z, W[0], 'rope'); b.rect(fx - 5 * Z, fy - 18 * Z, 5 * Z, 4 * Z, K[3], 'block'); b.rect(fx - 5 * Z, fy - 18 * Z, 5 * Z, Z, K[4], 'block');
+    b.rect(fx + 9 * Z, fy - 2 * Z, 8 * Z, 2 * Z, W[1], 'wood');
+    b.outline((t) => (t === 'cut' ? '#6e5c66' : t === 'rope' ? null : INK));
   } else if (p.type === 'glacier') {
     // the snout of a glacier spilling over the cliff: a blocky blue-white ice wall with cracks
     const R = ['#3a6a9a', '#5a90c0', '#8ec4ea', '#c4e4fa', '#f4fbff'];
@@ -538,6 +582,17 @@ function drawTree(b, look, p, fx, fy, s, Z, ell) {
     };
     arm(-1, fy - Math.round(11 * s), Math.round(9 * s)); arm(1, fy - Math.round(16 * s), Math.round(8 * s));
     for (const dx of [-1, 1]) b.rect(fx + dx * Z, fy - h - 2 * Z, Z, Z, '#fff9db', 'flower');
+  } else if (t === 'palmetto') {
+    // a cabbage palm, Florida's state tree: a trunk with crossed old leaf stubs and big fans (v 2: a low saw palmetto)
+    const G = ['#17443c', '#1f5c44', '#2c7a4a', '#459850', '#6cb658', '#a0d468']; const low = p.v === 2; const hh = Math.round((low ? 4 : 18) * s);
+    if (!low) for (let y = 0; y < hh; y += 1) for (let x = -1.8 * s; x < 1.8 * s; x += 1) { const cr = (Math.round(x + y) % (3 * Z) === 0) || (Math.round(x - y + 900) % (3 * Z) === 0); b.set(fx + x, fy - y, y > hh * 0.45 && cr ? '#5e4a48' : x < -0.6 * s ? '#c8b09a' : x > 0.9 * s ? '#7a6058' : '#a08674', 'trunk'); }
+    const cx = fx; const cy = fy - hh; const fans = [[-1, 0.25, 2], [1, 0.25, 1], [-0.75, -0.55, 3], [0.75, -0.55, 2], [0, -0.95, 3], [-0.55, 0.7, 1], [0.55, 0.7, 1]];
+    for (const [ax, ay, tone] of fans) {
+      if (low && ay > 0.5) continue;
+      const hx = cx + ax * 5 * s; const hy = cy + ay * 4.5 * s; const a0 = Math.atan2(ay, ax);
+      for (let q = 0; q < 5 * s; q += 1) b.set(cx + (ax * q), cy + ay * q * 0.9, G[1], 'leaf');
+      for (let q = -5; q <= 5; q += 1) { const a = a0 + q * 0.24; const L = (7.4 - Math.abs(q) * 0.45) * s; for (let k = 0; k < L; k += 0.5) { const x = hx + Math.cos(a) * k; const y = hy + Math.sin(a) * k * 0.85 + (k * k) / (34 * s); b.set(x, y, G[Math.min(5, Math.max(0, tone + (q % 2 ? 0 : 1) + (Math.sin(a) < -0.5 ? 1 : 0) - (k > L * 0.8 ? 1 : 0)))], 'leaf'); } }
+    }
   } else if (t === 'kelp') {
     const G = ramp('#5c8a2a', 2, 2);
     for (let q = -1; q <= 1; q += 1) {
@@ -659,6 +714,24 @@ export function drawTwistDecals(ctx, g, Z, layer = 'ground') {
     }
     ctx.globalAlpha = 1;
   }
+  if (g.twist === 'sinkhole' && g.sink) {
+    // the ground cracks in a ring, then falls in: rings of pale rock round blue-green water
+    const { c, at, open } = g.sink; const k = Math.min(1, (g.t - at) / 1.8);
+    if (!open) {
+      ctx.fillStyle = '#7a6258';
+      for (let q = 0; q < 26; q += 1) if (q / 26 < k) { const a = q * 2.4; const w = 1 + 0.12 * Math.sin(q * 5); ctx.fillRect(Math.round((c.x + Math.cos(a) * 9 * w) / f) * f, Math.round((c.y + Math.sin(a) * 6 * w) / f) * f, 1.5, f); }
+    } else {
+      const grow = Math.min(1, (g.t - at - 1.8) / 0.4); const RX = 11 * grow; const RY = 7.4 * grow;
+      for (let yy = -RY; yy <= RY; yy += f) for (let xx = -RX; xx <= RX; xx += f) {
+        const e = (xx / RX) ** 2 + (yy / RY) ** 2 + (vnoise(xx * 2 + 60, yy * 2 + 60, 4, 5) - 0.5) * 0.22; if (e > 1) continue;
+        const deep = ((xx / RX) ** 2 + ((yy - 1.2) / RY) ** 2);
+        ctx.fillStyle = e > 0.86 ? '#fff8e6' : deep > 0.62 ? (yy < 0 ? '#8e7a74' : '#dcc8a8') : deep > 0.42 ? (yy < 0 ? '#6a5a62' : '#b8a296') : deep > 0.2 ? '#2a9ab0' : '#17607e';
+        ctx.fillRect(c.x + xx, c.y + yy, f, f);
+      }
+      if (grow === 1) for (let q = 0; q < 3; q += 1) { const a = (g.t * 0.5 + q / 3) % 1; ctx.globalAlpha = 1 - a; ctx.fillStyle = '#c8f8ee'; ctx.fillRect(c.x - 2.5 + q * 2, c.y + 2.5 - a * 2.5, 1, f); }
+      ctx.globalAlpha = 1;
+    }
+  }
   if (g.twist === 'meteor' && g.meteor && g.t - g.meteor.at > 1.15) {
     const c = g.meteor.c;
     for (let yy = -5; yy <= 5; yy += f) for (let xx = -8; xx <= 8; xx += f) {
@@ -676,6 +749,8 @@ const CRIT = {
   grub: [['.WWW.', 'WWWWW', 'BWWW.'], { W: '#fff4e6', B: '#c2410c' }],
   mole: [['.KKKK..', 'KKKKKKP', 'KKKKKK.', '.W..W..'], { K: '#5c4a5a', P: '#f783ac', W: '#fff4e6' }],
   crab: [['R.....R', '.RRRRR.', 'RRKRKRR', '.R.R.R.'], { R: '#fa5252', K: INK }],
+  bluecrab: [['BB.....BB', 'B.B...B.B', '.BBLLLBB.', '..BKBKB..', '.BBBBBBB.', 'b.b...b.b'], { B: '#5a86d0', L: '#a8ccf4', b: '#3a5a9c', K: INK }],
+  conch: [['...WW...', '..WPPW..', '.WPPPPW.', 'RRWPPWW.', 'KRRWW...', 'R.R.R...'], { W: '#fff0d8', P: '#f0a890', R: '#e8604e', K: INK }],
   bolt: [['.GGG.', 'GGGGG', '.GGG.', '..G..', '..G..'], { G: '#adb5bd' }],
   twinkle: [['..Y..', '.YWY.', 'YWWWY', '.YWY.', '..Y..'], { Y: '#ffd43b', W: '#ffffff' }],
 };
@@ -784,6 +859,7 @@ const SKULLS = {
   psitta: ['..BBBBBBB....', '.BBBBBBBBBB..', 'BBBBKKBBBBBB.', 'BBBBKKBBKBBBB', 'BBBBBBBBBBBBB', '.BBbBBBBBbBBd', 'BBbbbbbbb.bBd', 'Bb.bbbbb...bd'],
   compy: ['.BBBBB...', 'BKKKBBBB.', 'BKKKBBBBB', 'BKKKBBBBB', 'bWbWbWbW.', '.bbbbbb..'],
   allo: ['...B................', '..BBB...............', '.BBBBBBBBBBBBB......', 'BBKKBBKKKKBBBBBBB...', 'BBKKBBKKKKBBKKBBBBBB', 'BbBBBBBBBBBBBBBBBBBB', '.bdddddddddddddddddb', '..WWbWWbWWbWWbWWbWW.', '..bBBBBBBBBBBBBBBBb.', '...bbbbbbbbbbbbbbb..'],
+  sloth: ['....BBBBBBB.........', '..BBBBBBBBBBBBB.....', '.BBBBBBBKKBBBBBBBB..', 'BBBBBKKBKKBBBBBBKKB.', 'BbBBBKKBBBBBBBBBKKBB', '.bBBBBBbWWbWWbBBBBB.', '..bBBBb.WWbWW..bbb..', '..BBBBbbBBBBBBBBBBBB', '..bBBBBBBBBBBBBBBBb.', '...bbBBBBBBBBbbbb...', '.....bbbbbbb........'],
   edmonto: ['...BBBBBB...........', '.BBBBBBBBBBBB.......', 'BBBKKBBBBBBBBBBB....', 'BBBKKBBBKKKKBBBBBBB.', 'BBBBBBBBBKKKBBBBBBBB', 'BbbWWWWWbbBBBBBBBBBB', '.bbbbbbbbbb...bBBBBd', '..bbbbbbb.......bdd.'],
 };
 
@@ -807,6 +883,11 @@ const T_SHAPES = {
   egg: ['...L...', '..LAa..', '.LAAAa.', '.LADAa.', 'LAAAAAa', 'LADAAAa', 'LAAADAa', '.aAAAa.', '..aaa..'],
   poop: ['....L....', '...LAa...', '..LAAAa..', '...aaa...', '.LAAAAAa.', '.aaaaaaa.', 'LAAAAAAAa', '.aaaaaaa.'],
   trilo: ['..LAL..', '.LAAAa.', 'LADADAa', '.LAAAa.', 'LADADAa', '.LAAAa.', '..AaA..', '...a...'],
+  rib: ['..LLLLL....', '.LAAAAAAL..', 'LAAa..aAAL.', 'LAa.....AAL', 'Aa.......AA', 'D........aA', '..........D'],
+  brain: ['...LLLL...', '.LLAaALAL.', 'LAaLAaLAaA', 'LaLAaLAaLa', 'AaLaLAaLAa', 'aLAaLaLAaD', '.DDDDDDDD.'],
+  scute: ['..LLLLL..', '.LAaAaAa.', 'LAaDDDaAa', 'LADLLLDAa', 'LADLALDAa', 'LAaDDDaAa', '.aAaAaAa.', '..DDDDD..'],
+  cob: ['..LLLLL..', '.LAADAAa.', 'LAAADAAAa', 'LADDDDDAa', 'LAAADAAa.', '.LADDDAAa', '..aaaaa..'],
+  saber: ['LLLL.....', 'LAAAa....', 'LAAAAa...', '.LAAAa...', '..LAAAa..', '...LAAa..', '....LAAa.', '.....LAa.', '......LAa', '.......La', '........a'],
   wood: ['.LLLLLLL.', 'LAAaAAaAa', 'LADDaDDAa', 'LAAaAAaAa', '.aaaaaaa.'],
   nugget: ['.LL......', 'LAAa.LL..', 'LAAALAAa.', '.LAAAAAAa', 'LAAaAAaa.', '.aa.aaa..'],
   bell: ['...LA....', '..LAAa...', '..LAAa...', '.LAAAAa..', '.LAAAAa..', 'LAAAAAAa.', 'aaaaaaaaa', '....D....'],
@@ -853,6 +934,9 @@ const POSES = {
     legs: [[[28, 14], [31, 26], [29, 37]]], arms: [[[44, 21], [43, 30], [45, 37]]], skull: [52, 21], sk: 1 },
   sail: { spine: [[2, 18], [12, 17], [22, 17], [30, 17], [38, 17], [46, 17], [52, 15], [56, 12]], hip: 3, sh: 5, ribs: [3, 5, 8],
     legs: [[[30, 18], [33, 27], [30, 33], [34, 37]]], arms: [[[46, 19], [48, 24], [51, 25]]], skull: [56, 8], sk: 1 },
+  // standing up, leaning back on its tail: the giant ground sloth
+  standing: { spine: [[3, 37], [10, 35], [17, 31], [22, 25], [26, 18], [30, 11], [34, 7], [38, 5]], hip: 3, sh: 5, ribs: [3, 5, 11], rib: [0.9, 0.45],
+    legs: [[[22, 25], [30, 28], [27, 35], [33, 37]]], arms: [[[31, 12], [39, 17], [46, 13]]], skull: [40, 5], sk: 1 },
   swimmer: { spine: [[2, 26], [10, 22], [18, 18], [28, 16], [38, 16], [46, 17], [52, 16]], hip: 2, sh: 5, ribs: [2, 5, 7],
     legs: [[[20, 19], [24, 24], [29, 26]]], arms: [[[44, 19], [48, 24], [53, 27]]], skull: [52, 11], sk: 1 },
 };
@@ -869,9 +953,10 @@ const REGIONS = {
   pachy: { skull: ['skull', 'neck'], horn: ['horns'], jaw: ['jaw'], ribs: ['ribs', 'back'], leg: ['leg', 'arm'], tail: ['tail'] },
   allo: { skull: ['skull', 'neck'], tooth: ['teeth'], claw: ['arm'], wish: ['ribs', 'back'], leg: ['leg'], tail: ['tail'] },
   kosmo: { skull: ['skull', 'neck'], horn: ['horns'], frill: ['frill'], arm: ['arm', 'leg'], ribs: ['ribs', 'back'], tail: ['tail'] },
+  sloth: { skull: ['skull', 'neck'], claw: ['claw'], arm: ['arm'], ribs: ['ribs', 'back'], leg: ['leg'], tail: ['tail'] },
   mosa: { skull: ['skull', 'neck'], jaw: ['jaw'], teeth: ['teeth'], flipper: ['arm', 'leg'], back: ['ribs', 'back'], tail: ['tail'] },
 };
-const SCALE = { psitta: 0.8, compy: 0.65, raptor: 0.75, edmonto: 1, trike: 1, trex: 1, stego: 1, spino: 1, pachy: 0.9, mosa: 1, allo: 0.95, kosmo: 0.85 };
+const SCALE = { psitta: 0.8, compy: 0.65, raptor: 0.75, edmonto: 1, trike: 1, trex: 1, stego: 1, spino: 1, pachy: 0.9, mosa: 1, allo: 0.95, kosmo: 0.85, sloth: 1 };
 
 /** A skeleton picture (96 x 56): bones = the kid's bones ({ key: ... }); all: draw it complete. */
 export function skeletonPic(dinoId, bones = {}, all = false, small = false) {
@@ -923,7 +1008,8 @@ export function skeletonPic(dinoId, bones = {}, all = false, small = false) {
   for (let i = r0; i < r1; i += 1) for (const f of [0, 0.34, 0.67]) {
     const a = S[i][0] + (S[i + 1][0] - S[i][0]) * f; const c = S[i][1] + (S[i + 1][1] - S[i][1]) * f;
     const mid = (r0 + r1) / 2; const len = rl * (1 - (Math.abs(i + f - mid) / ((r1 - r0) / 2 + 1)) ** 2);
-    bone([a, c + 1], [a - 1.2, c + 1 + len], lit.has('ribs'), 1);
+    if (P.rib) bone([a, c], [a + P.rib[0] * len, c + P.rib[1] * len], lit.has('ribs'), 1);
+    else bone([a, c + 1], [a - 1.2, c + 1 + len], lit.has('ribs'), 1);
   }
   // legs (the far one a step behind), and arms
   const paddle = (A, dx, on, far) => {
@@ -946,6 +1032,11 @@ export function skeletonPic(dinoId, bones = {}, all = false, small = false) {
       const walks = A[A.length - 1][1] >= 36; // a four-legged walker: draw the far front leg too
       for (const back of walks ? [true, false] : [false]) for (let i = 0; i < A.length - 1; i += 1) bone([A[i][0] - (back ? 3 : 0), A[i][1]], [A[i + 1][0] - (back ? 3 : 0), A[i + 1][1]], lit.has('arm'), walks && i === 0 ? th : 1, back);
     }
+  }
+  if (dinoId === 'sloth') { // heavy bones: a second line along the thighs and the tail, and three long claws on each hand
+    bone([22.4, 26.4], [30, 29.4], lit.has('leg'), th); bone([4, 38], [12, 36], lit.has('tail'), 1);
+    const [hx, hy] = P.arms[0][2]; bone([31, 13], [36, 19], lit.has('arm'), 1, true); bone([36, 19], [43, 18], lit.has('arm'), 1, true);
+    for (const [dx, dy] of [[-0.5, 0], [1.5, 0.6], [3.4, 1.6]]) { bone([hx + dx, hy + dy], [hx + dx + 3, hy + dy + 1], lit.has('claw'), 1); bone([hx + dx + 3, hy + dy + 1], [hx + dx + 3.8, hy + dy + 5], lit.has('claw'), 1); }
   }
   // horns and frills on the head
   const H0 = P.skull;

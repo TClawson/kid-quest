@@ -131,6 +131,25 @@ test('Zion: slickrock fins leap over the Narrows; clear it for the card, and the
   assert.ok(word.length > 3);
 });
 
+test('the Keys: pink ramps over gaps in the old bridge, with a plank pier to roll over if you miss', async () => {
+  const { Bike } = await import('../js/bike.js');
+  assert.equal(TRICK.sevenmile.map, 'bg-keys');
+  const g = new Bike({ W: 213, H: 120, map: 'bg-keys', tier: 2, seed: 5, day: '2026-11-21', kid: { name: 'A', buddy: { species: 'fox', outfit: {} }, gear: { bike: 2 } }, visitor: { name: 'B', buddy: { species: 'bear', outfit: {} }, gear: { bike: 2 } } });
+  assert.equal(g.hill.surface, 'bridge');
+  assert.equal(g.hill.name, 'Old Seven Mile Bridge');
+  const spans = g.kickers.filter((k) => k.kind === 'span');
+  assert.ok(spans.length >= 5, `pink ramps (${spans.length})`);
+  for (const m of spans) {
+    assert.ok(m.gorge?.sea && m.gorge.x > m.lip, 'a gap over the sea just past the lip');
+    assert.ok(!g.features.some((f) => f.kind === 'rail' && f.x < m.gorge.x + m.gorge.w && f.x + f.w > m.gorge.x), 'no rail over a gap');
+  }
+  const k = g.kid; const m = spans[0]; const flat = () => Math.atan(g.slope(k.x)) * (180 / Math.PI);
+  const jump = (to) => { k.state = 'ground'; k.x = m.lip; k.y = g.ground(m.lip); k.v = 120; g.launch(k, m); k.air.t = 1.2; k.x = to; k.angle = flat(); g.land(k, g.ground(k.x), flat(), null); return g.got.map((c) => c.id); };
+  assert.ok(!jump(m.gorge.x + m.gorge.w / 2).includes('sevenmile'), 'landing on the pier: no card');
+  const got = jump(m.gorge.x + m.gorge.w + 8);
+  assert.ok(got.includes('sevenmile') && !got.includes('gorgejump'), 'clear across: Seven mile flyer');
+});
+
 test('tailwhips and barspins: their own cards, combos with the old moves, and the secret Kitchen sink', () => {
   assert.deepEqual(comboCards(0, 0, 0, 1, 0), ['tailwhip']);
   assert.deepEqual(comboCards(0, 0, 0, 0, 2), ['doublebar']);
@@ -143,7 +162,7 @@ test('tailwhips and barspins: their own cards, combos with the old moves, and th
   assert.equal(trickName(0, 1, 0, 1, 0), '360 + tailwhip');
   assert.equal(trickName(0, 0, 0, 0, 2), 'Double barspin');
   assert.equal(trickName(0, 0, 1, 0, 1), 'Barspin + no-hander');
-  assert.equal(TRICKS.length, 48);
+  assert.equal(TRICKS.length, 49);
 });
 
 test('every card but the secret ones has a riddle and the thumbs that do it; try next needs the parts', () => {

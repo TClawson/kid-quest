@@ -295,6 +295,13 @@ export const sounds = {
   rattle: () => hiss(500, 300, 1.4, 0.07, 'lowpass'),
   clang: () => { play([N.C6, N.C6 * 1.06], 0, 0.3, 'square', 0.06); hiss(2400, 1200, 0.4, 0.08, 'highpass'); },
   bats: () => { for (let i = 0; i < 6; i += 1) setTimeout(() => slide(2600, 3400, 0.05, 'square', 0.02), i * 70); },
+  // the Florida Keys: the two notes of a fin, the conch shell's horn, a rooster, a hen, a cat, an outboard motor starting
+  dundun: () => play([82.4, 87.3], 0.34, 0.3, 'sawtooth', 0.07),
+  conch: () => { slide(150, 233, 0.35, 'sawtooth', 0.05); setTimeout(() => slide(233, 228, 1.3, 'sawtooth', 0.06), 320); },
+  crow: () => { slide(700, 900, 0.14, 'sawtooth', 0.04); setTimeout(() => slide(900, 880, 0.12, 'sawtooth', 0.04), 170); setTimeout(() => slide(1150, 700, 0.6, 'sawtooth', 0.05), 320); },
+  cluck: () => { slide(620, 480, 0.06, 'square', 0.03); setTimeout(() => slide(700, 520, 0.08, 'square', 0.03), 120); },
+  meow: () => { slide(620, 900, 0.14, 'triangle', 0.07); setTimeout(() => slide(900, 560, 0.28, 'triangle', 0.07), 140); },
+  motor: () => { for (let i = 0; i < 7; i += 1) setTimeout(() => slide(110 + i * 6, 70, 0.06, 'square', 0.04), i * 75); },
   squawk: () => slide(420, 260, 0.2, 'sawtooth', 0.04),
   gallop: () => { for (let i = 0; i < 10; i += 1) setTimeout(() => play([N.C4 / 2], 0, 0.05, 'triangle', 0.06), i * 120 + (i % 2) * 50); },
   // the tabletop battle screen (js/battle.js): dice, a ray, a lava ball, a save, a hit, beamed home

@@ -5,6 +5,7 @@ import { CRITTERS } from '../js/bloomart.js';
 import { VILLAGE_THEMES, villageLayout } from '../js/villagemaps.js';
 import { TREE_SPOTS, FLOWER_SPOTS } from '../js/familygarden.js';
 import { gorgeAt } from '../js/westart.js';
+import { isleAt, isleDepth } from '../js/isles.js';
 
 test('every village has its own garden spots: a place for every tree and flower', () => {
   for (const map of VILLAGE_THEMES) {
@@ -92,6 +93,30 @@ test('the Zion Canyon garden keeps to the green floor: out of the river, off the
     assert.ok(!inBox(p, [L.landmark.x, L.landmark.y, L.landmark.w, L.landmark.h]) || p.y < L.landmark.y + 30, `${p.n} is not on the stone giant`);
     assert.ok(people.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= 10), `${p.n} is not where somebody stands`);
   }
+  const apart = (list) => Math.min(...list.flatMap((a, i) => list.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+  assert.ok(apart(s.trees) >= 16, 'no two trees share a spot');
+  assert.ok(apart(s.flowers) >= 8, 'no two flowers share a spot');
+});
+
+test('the Florida Keys garden keeps to the dry land of the two big keys', () => {
+  const L = villageLayout('bg-keys');
+  const s = BLOOM_SPOTS['bg-keys'];
+  const inBox = (p, [x, y, w, h], pad = 0) => p.x > x - pad && p.x < x + w + pad && p.y > y - pad && p.y < y + h + pad;
+  const people = [...L.slots.morning, ...L.slots.afternoon, L.shop, L.chest, L.coach, L.start, L.landmark.stand];
+  const [sea] = L.water;
+  const named = [...s.trees.map((p, i) => ({ ...p, n: `tree ${i}` })), ...s.flowers.map((p, i) => ({ ...p, n: `flower ${i}` }))];
+  for (const p of named) {
+    assert.ok(['north', 'south'].includes(isleAt(sea, p.x, p.y).id), `${p.n} is on one of the two big keys`);
+    assert.ok(isleDepth(sea, p.x, p.y) < -6, `${p.n} is up from the lapping water`);
+    assert.ok(!L.blocked(p.x, p.y), `${p.n} is not in the way`);
+    assert.ok(!L.covered(p.x, p.y), `${p.n} is not behind a house or a standing thing`);
+    assert.ok(!L.crossings.some((c) => inBox(p, [c.x, c.y, c.w, c.h], 3)), `${p.n} is off the bridge and the docks`);
+    assert.ok(![L.green.left, L.green.right].some((g) => inBox(p, [g.x, g.y, g.w, g.h], 4)), `${p.n} is off the blue hole and the field`);
+    assert.ok(!inBox(p, [L.plot.x, L.plot.y, L.plot.w, L.plot.h + L.plot.fence], 4), `${p.n} is not in the kid's garden`);
+    assert.ok(!inBox(p, [L.landmark.x, L.landmark.y, L.landmark.w, L.landmark.h], 4), `${p.n} is clear of the striped buoy`);
+    assert.ok(people.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= 10), `${p.n} is not where somebody stands`);
+  }
+  assert.ok(s.trees.some((p) => p.y < 300) && s.trees.some((p) => p.y > 430), 'trees on both keys');
   const apart = (list) => Math.min(...list.flatMap((a, i) => list.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
   assert.ok(apart(s.trees) >= 16, 'no two trees share a spot');
   assert.ok(apart(s.flowers) >= 8, 'no two flowers share a spot');

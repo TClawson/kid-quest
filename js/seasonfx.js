@@ -132,6 +132,8 @@ const MAPS = {
   'bg-west': { snow: 0.7, pal: 'sand', autumn: 0.45, ground: 'sand', blossom: 0.3, leaves: 0.3, ice: true },
   // the green canyon: a lighter snow than the forest's, all its cottonwoods gold in autumn (gold), the river never frozen
   'bg-zion': { snow: 0.8, pal: 'plain', autumn: 0.9, ground: 'grass', blossom: 0, leaves: 0.8, gold: true },
+  // it is summer in the Florida Keys all year (nothing here is recoloured)
+  'bg-keys': { summer: true, snow: 0, pal: 'sand', autumn: 0, ground: 'grass', blossom: 0, leaves: 0 },
   'bg-sunset': { snow: 0.6, pal: 'sand', autumn: 0.35, ground: 'sand', blossom: 0, leaves: 0.25, ice: true },
   'bg-volcano': { snow: 0.95, pal: 'ashy', autumn: 0.9, ground: 'ash', blossom: 0.8, leaves: 0.7, lava: true, band: 38 },
   'bg-rainbow': { snow: 1, pal: 'sugar', autumn: 1, ground: 'candy', blossom: 0.8, leaves: 1, candy: true, band: 30 },
@@ -1187,6 +1189,9 @@ function newCanvas(w, h, like) {
   return c;
 }
 
+/** Is it summer all year on this map (no snow, no turned leaves)? */
+export const alwaysSummer = (mapId) => Boolean(MAPS[mapId]?.summer);
+
 const tintKept = new WeakMap();
 /**
  * The painted village (or the garden yard: mapId 'garden') recoloured for the season, progress
@@ -1195,6 +1200,7 @@ const tintKept = new WeakMap();
  * o: { top: rows of the picture above the map's top edge (the land beyond it, painted along) }.
  */
 export function seasonTint(canvas, season, mapId = 'bg-meadow', progress = 0.5, o = {}) {
+  if (alwaysSummer(mapId)) return canvas;
   if (!SEASON_KINDS.includes(season)) season = 'summer';
   const b = bucket(progress);
   const top = o.top || 0;
@@ -1231,7 +1237,7 @@ function spriteSeed(data, W, H) {
  * for one that always turns, and to gold (a cottonwood). o: { cache: false } for a canvas that is redrawn (an animated landmark).
  */
 export function seasonSprite(canvas, season, progress = 0.5, mapId = 'bg-meadow', o = {}) {
-  if (!canvas || !canvas.width) return canvas;
+  if (!canvas || !canvas.width || alwaysSummer(mapId)) return canvas;
   if (!SEASON_KINDS.includes(season)) season = 'summer';
   const b = bucket(progress);
   const key = `${mapId}|${season}|${b}`;
@@ -1280,6 +1286,7 @@ export function weather(season, mapId = 'bg-meadow', progress = 0.5) {
   const L = [];
   const add = (spec, o = {}) => L.push({ ...spec, ...o });
   const dome = mapId === 'garden-dome';
+  if (alwaysSummer(mapId)) return season === 'spring' ? { ...SHOWERS, season, mapId, key: `${season}|${mapId}|${Math.round(p * 5)}`, layers: [SHOWERS] } : null;
   if (season === 'winter') {
     if (mapId === 'bg-ocean') add(MARINE, { count: 150, variant: 'snow' });
     else if (mapId === 'bg-space') { add(SPARKLE, { count: 30, variant: 'ice' }); add(METEOR, { count: 1 }); }

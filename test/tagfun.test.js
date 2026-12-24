@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { personalityFor, PERSONALITIES, levelTricks, ventState, waveAt, trickFor, MAP_TRICKS, POWERUPS } from '../js/tagfun.js';
 import { rng } from '../js/play.js';
 
-const MAPS = ['bg-meadow', 'bg-sunset', 'bg-ocean', 'bg-space', 'bg-castle', 'bg-volcano', 'bg-rainforest', 'bg-fjord', 'bg-west', 'bg-zion', 'bg-rainbow', 'bg-galaxy'];
+const MAPS = ['bg-meadow', 'bg-sunset', 'bg-ocean', 'bg-space', 'bg-castle', 'bg-volcano', 'bg-rainforest', 'bg-fjord', 'bg-west', 'bg-zion', 'bg-keys', 'bg-rainbow', 'bg-galaxy'];
 
 test('each visiting buddy kind has one personality, so kids can learn them', () => {
   assert.equal(personalityFor('fox'), 'sneaky');
@@ -30,7 +30,7 @@ test('map tricks stay inside their level strip and clear of obstacles', () => {
       for (const f of feats) {
         assert.ok(f.x >= 600 && f.x <= 813, `${m} level ${level}: ${f.kind} at x ${f.x}`);
         if (f.kind !== 'current') assert.ok(f.y >= 48 && f.y <= 129, `${m}: ${f.kind} at y ${f.y}`);
-        if (['mud', 'ice', 'rainbow', 'pond', 'vent', 'well'].includes(f.kind)) {
+        if (['mud', 'ice', 'rainbow', 'pond', 'vent', 'well', 'hammock'].includes(f.kind)) {
           assert.ok(Math.abs(f.x - 670) > f.rx + 8 || Math.abs(f.y - 80) > f.ry + 8, `${m}: ${f.kind} on top of an obstacle`);
         }
       }
@@ -40,6 +40,7 @@ test('map tricks stay inside their level strip and clear of obstacles', () => {
         assert.equal(doors[0].twin, doors[1]); assert.equal(doors[1].twin, doors[0]);
       }
       if (m === 'bg-rainforest') assert.ok(feats.some((f) => f.kind === 'pad'), 'lily pads');
+      if (m === 'bg-keys' && feats.length) assert.ok(feats.every((f) => f.kind === 'hammock'), 'hammocks');
       if (m === 'bg-ocean') assert.deepEqual(feats.map((f) => Math.sign(f.drift)).sort(), [-1, 1], 'currents go both ways');
     }
   }

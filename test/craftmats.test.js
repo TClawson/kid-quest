@@ -40,6 +40,7 @@ test('each map gives its own material', () => {
   assert.equal(mapMaterial('bg-sunset'), 'ember');
   assert.equal(mapMaterial('bg-ocean'), 'seaglass');
   assert.equal(mapMaterial('bg-fjord'), 'seaglass');
+  assert.equal(mapMaterial('bg-keys'), 'seaglass');
   assert.equal(mapMaterial('bg-meadow'), 'vine');
   assert.equal(mapMaterial('bg-rainforest'), 'vine');
   assert.equal(mapMaterial('bg-castle'), 'iron');

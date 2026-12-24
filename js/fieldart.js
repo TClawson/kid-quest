@@ -10,7 +10,7 @@
 // What is played on (lines, nets, boards) and who plays is drawn by the games, on top.
 import { vnoise, h2, bayer, rng } from './pixelkit.js';
 import { C, mixc, lit, pal, fade, Pic, art, skyFill, cloudPic, ridge, stoneAt, palmTree, pineTree, crownTree } from './lakekit.js';
-import { LOOKS, glow, coralAt, PALM, SPRUCE, seedOf, HUT, SANDCASTLE, STARFISH, DISH, SIGN, SKULL, BOATHOUSE, RACK } from './lakelooks.js';
+import { LOOKS, glow, coralAt, PALM, SPRUCE, seedOf, HUT, SANDCASTLE, STARFISH, DISH, SIGN, SKULL, BOATHOUSE, RACK, CONCHHOUSE, ROOSTER, KEYCAT } from './lakelooks.js';
 import { PAR, skyLife, fieldLife } from './lakeart.js';
 import { fieldLook } from './fieldlooks.js';
 import { groundPic, icePic } from './fieldground.js';
@@ -23,7 +23,7 @@ const WHITE = [255, 255, 255];
 const INK = [27, 20, 48];
 
 /** Which of the lakes' looks stands behind a map's fields. */
-const KIND = { 'bg-meadow': 'trees', 'bg-castle': 'castle', 'bg-sunset': 'palms', 'bg-ocean': 'sea', 'bg-space': 'moon', 'bg-volcano': 'volcano', 'bg-rainforest': 'jungle', 'bg-fjord': 'fjord', 'bg-west': 'canyon', 'bg-zion': 'zion', 'bg-rainbow': 'rainbow', 'bg-galaxy': 'spires' };
+const KIND = { 'bg-meadow': 'trees', 'bg-castle': 'castle', 'bg-sunset': 'palms', 'bg-ocean': 'sea', 'bg-space': 'moon', 'bg-volcano': 'volcano', 'bg-rainforest': 'jungle', 'bg-fjord': 'fjord', 'bg-west': 'canyon', 'bg-zion': 'zion', 'bg-keys': 'keys', 'bg-rainbow': 'rainbow', 'bg-galaxy': 'spires' };
 
 // ---------- little pictures drawn by hand ----------
 const PARASOL = art([
@@ -382,6 +382,38 @@ const OWN = {
       for (let x = 4 + Math.floor(r() * 14); x < FW - 6; x += 12 + Math.floor(r() * 26)) {
         if (r() < 0.35) { for (const [dx, dy] of [[0, 0], [3, -2], [-2, -3]]) { fld.rect(x + dx, FS - 3 + dy, 3, 3, C('#548c5a')); fld.set(x + dx, FS - 3 + dy, C('#8cc07a')); fld.set(x + dx + 2, FS - 1 + dy, C('#2a5a42')); } fld.set(x - 1, FS - 7, C('#f06a9a')); } else { const c = pal('#ff8a5c', '#ffd43b', '#f4f4ff', '#e8604c')[Math.floor(r() * 4)]; fld.set(x, FS - 1, C('#4e6e40')); fld.set(x, FS - 2, C('#4e6e40')); fld.set(x, FS - 3, c); fld.set(x - 1, FS - 3, c); fld.set(x + 1, FS - 4, c); }
       }
+    },
+  },
+  // the Florida Keys: conch houses in ice cream colors, palms and a white picket fence, the old
+  // bridge and the sea between them
+  keys: {
+    far(A) {
+      const { fld, FW, FS, r } = A; const P = { leaf: pal('#d6f090', '#a0d468', '#54aa5e', '#2c7a4a', '#1f5c44'), trunk: pal('#d8b08c', '#8a5a4c') };
+      const grass = pal('#ccec98', '#74c268', '#3a9058'); const sand = pal('#fffdf4', '#ecdcc2');
+      const hs = [['#ffc4d0', '#f49ab0'], ['#fff0a8', '#f0d078'], ['#b4ecdc', '#84ccc0'], ['#d4ccfa', '#aca4e0'], ['#ffd0a8', '#f0a880']]; let n = Math.floor(r() * 5);
+      const tree = (x) => { const h = 34 + Math.floor(r() * 14); const lean = (r() - 0.5) * 0.55; fld.stamp(palmTree(34, h, seedOf(r), P, lean), Math.round(x - (lean >= 0 ? 34 * 0.29 : 34 * 0.71)), FS - 2 - h); };
+      for (let x = 4 + Math.floor(r() * 12); x < FW;) {
+        const k = 1 + Math.floor(r() * 2.5);
+        for (let i = 0; i < k && x < FW + 10; i += 1) { if (r() < 0.6) tree(x - 2); fld.stamp(CONCHHOUSE(...hs[n % 5]), x, FS - 23); n += 1 + Math.floor(r() * 2); x += 31 + Math.floor(r() * 7); }
+        tree(x + 4 + Math.floor(r() * 5)); if (r() < 0.6) tree(x + 16 + Math.floor(r() * 8));
+        x += 40 + Math.floor(r() * 46); // the sea shows here
+      }
+      // the shore: a rim of sand, then grass
+      for (let x = 0; x < FW; x += 1) { const h = 4 + Math.round(1.4 * vnoise(x, 0, 24, 3)); for (let j = 0; j < h; j += 1) fld.set(x, FS - 1 - j, j === h - 1 ? sand[0] : j === h - 2 ? sand[1] : h2(x, j, 2) < 0.2 ? grass[0] : j ? grass[1] : grass[2]); }
+    },
+    edge(A) {
+      const { fld, FW, FS } = A; const w = pal('#ffffff', '#e4eaf6', '#a8aed0'); const r = rng(6);
+      // hibiscus bushes, then the pickets in front of them, a gap here and there
+      const lf = pal('#a0d468', '#459850', '#1f5c44'); const fl = pal('#ff5a7e', '#ffc84a', '#fff4f0', '#ff8a5a');
+      for (let x = 6; x < FW; x += 22 + Math.floor(r() * 40)) { const R = 4 + Math.floor(r() * 4); for (let j = 0; j <= R; j += 1) { const hw = Math.round(R * 1.4 * Math.sqrt(1 - (j / (R + 0.5)) ** 2)); for (let i = -hw; i <= hw; i += 1) fld.set(x + i, FS - 2 - j, Math.abs(i) === hw || j === R ? lf[2] : h2(x + i, j, 7) < 0.12 ? fl[(x + j) % 4] : i + (R - j) < 0 ? lf[0] : lf[1]); } }
+      for (let x = 0; x < FW; x += 1) {
+        const m = x % 92; if (m > 80) continue; // the gate
+        fld.set(x, FS - 6, w[1]); fld.set(x, FS - 5, w[2]); fld.set(x, FS - 3, w[2]);
+        if (x % 4 < 2) for (let j = 1; j <= 8; j += 1) if (j < 8 || x % 4 === 0) fld.set(x, FS - j, x % 4 === 0 ? w[0] : w[1]);
+        if (x % 4 === 2) for (let j = 1; j <= 7; j += 1) if (j !== 5 && j !== 6) fld.tint(x, FS - j, INK, 0.28);
+      }
+      A.along(0.3, (x) => fld.stamp(ROOSTER, x - (x % 92 > 70 ? 20 : 0), FS - 19));
+      A.along(0.7, (x) => fld.stamp(KEYCAT, x - (x % 92 > 66 ? 26 : 0), FS - 15));
     },
   },
   rainbow: {},

@@ -21,7 +21,7 @@
 // press() / release() for the button.
 import { Player, playLook, rng, canvas, cellsCanvas, clamp, HAPPY } from './play.js';
 import { ZONE_COLORS, needle as sweepAt, zoneAt as zoneOf, pickZone, drawMeter, addPop, keepIn } from './meter.js';
-import { fieldLook, shadeFor, sprite } from './fieldlooks.js';
+import { fieldLook, shadeFor, sprite, drawIguana } from './fieldlooks.js';
 import { drawPool, propBallCells, paintNet, rimmed } from './propart.js';
 import { FZ, paintBack, drawSky, drawFront, paintGround, paintIce, oval } from './fieldart.js';
 import { HOCKEY_TWISTS, twistFor } from './mapplay.js';
@@ -328,6 +328,7 @@ export class Hockey {
       this.ventToss(pk);
       if (this.weeds.length) this.weedBump(pk);
       if (this.tw.goblins) this.goblinBonk(pk);
+      if (this.iguana) this.iguanaWhack(pk);
       return;
     }
     const px = pk.x;
@@ -413,6 +414,7 @@ export class Hockey {
     this.sealAt = tw.seal ? tw.seal.every : Infinity; this.waveAt = tw.waves ? tw.waves.every : Infinity;
     this.flow = 1; this.flowAt = tw.current ? tw.current.flip : Infinity;
     this.weeds = []; this.weedAt = tw.tumble ? tw.tumble.every * 0.5 : Infinity;
+    this.iguana = null; this.iguanaAt = tw.iguana ? tw.iguana.every * 0.6 : Infinity;
   }
 
   inMud(p) { return this.things.some((o) => o.kind === 'mud' && Math.hypot(p.x - o.x, (p.y - o.y) * 1.6) < o.r); }
@@ -453,6 +455,7 @@ export class Hockey {
     if (tw.current && this.t > this.flowAt) { this.flow = -this.flow; this.flowAt = this.t + tw.current.flip; }
     if (tw.tumble) this.stepWeeds(dt);
     if (tw.goblins) this.stepGoblins(dt);
+    if (tw.iguana) this.stepIguana(dt);
     // a wave washes up the rink and carries the buddies with it, where they
     // were heading too, so you have to steer back (Taylor, 2026-11-27: the old
     // nudge was too soft to notice)
@@ -581,6 +584,41 @@ export class Hockey {
     ctx.fillStyle = '#7a5a34'; ctx.fillRect(x - 4, y, 1, 1); ctx.fillRect(x + 4, y - 1, 1, 1); ctx.fillRect(x, y - 4, 1, 1);
   }
 
+  /**
+   * Florida Keys: an iguana drops out of a palm onto the dock where the kid can see it (its shadow
+   * first), lies there stiff for a moment, then wakes up and runs off over the boards.
+   */
+  stepIguana(dt) {
+    const tw = this.tw.iguana; const rk = this.rink;
+    const o = this.iguana;
+    if (!o) {
+      if (this.t < this.iguanaAt) return;
+      // well clear of the two nets
+      const x = clamp(this.camX + this.W * (0.25 + this.r() * 0.5), this.goalL + 34, this.goalR - 34);
+      const y = rk.y0 + 16 + this.r() * (rk.y1 - rk.y0 - 24);
+      const land = this.t + tw.warn;
+      this.iguana = { x: Math.round(x), y: Math.round(y), warn: tw.warn, land, up: land + tw.nap, run: 0, dir: this.r() < 0.5 ? -1 : 1, whackAt: -9 };
+      return;
+    }
+    if (!o.down && this.t >= o.land) { o.down = true; this.pop('Plop!', o.x, o.y - 12, '#b8ec60'); this.sound = 'plop'; }
+    if (this.t >= o.up) { o.run += o.dir * 70 * dt; o.y -= 26 * dt; }
+    if (o.y < rk.y0 - 2) { this.iguana = null; this.iguanaAt = this.t + tw.every * (0.8 + this.r() * 0.4); }
+  }
+
+  /** A puck that touches the iguana gets a whack from its tail (off a stick too). */
+  iguanaWhack(pk) {
+    const o = this.iguana; if (!o?.down || this.t >= o.up || this.t - o.whackAt < 0.6) return;
+    const dx = pk.x - o.x; const dy = pk.y - o.y;
+    if (Math.hypot(dx, dy * 1.4) > 8 || (pk.lob && this.t - pk.lob.t0 < pk.lob.T)) return;
+    o.whackAt = this.t;
+    const p = pk.owner;
+    if (p) { pk.owner = null; p.noPick = this.t + 0.5; }
+    // away from the iguana, more or less: nobody knows where its tail will send it
+    const a = Math.atan2(dy, dx) + (this.r() - 0.5) * 1.6; const sp = this.tw.iguana.whack;
+    pk.vx = Math.cos(a) * sp; pk.vy = Math.sin(a) * sp; pk.lob = null;
+    this.pop('Whack!', o.x, o.y - 12, '#b8ec60'); this.sound = 'board';
+  }
+
   /** Sunset Beach: a wave is washing up the rink (after a moment of foam). */
   waving() { const w = this.tw.waves; return Boolean(w) && this.t >= this.waveAt && this.t - this.waveAt < w.last; }
 
@@ -589,6 +627,7 @@ export class Hockey {
     const tw = this.tw;
     if (this.weeds.length) this.weedBump(pk);
     if (tw.goblins) this.goblinBonk(pk);
+    if (this.iguana) this.iguanaWhack(pk);
     if (tw.current) pk.vx += tw.current.push * this.flow * dt;
     if (this.waving()) pk.vy -= tw.waves.push * dt;
     for (const o of this.things) {
@@ -798,6 +837,7 @@ export class Hockey {
     if (hole) things.push({ y: hole.y, draw: () => this.drawSeal(ctx) });
     for (const o of this.things) if (o.kind === 'goblin') things.push({ y: o.y, draw: () => this.drawGoblin(ctx, o) });
     for (const w of this.weeds) things.push({ y: w.y, draw: () => this.drawWeed(ctx, w) });
+    if (this.iguana) things.push({ y: this.iguana.y, draw: () => drawIguana(ctx, this.t, this.iguana, this.iguana.y) });
     // a lob flies up in an arc, its shadow on the ice
     const lift = pk.lob ? Math.round(Math.sin(Math.min(1, (this.t - pk.lob.t0) / pk.lob.T) * Math.PI) * 10) : 0;
     if (lift) { ctx.fillStyle = shadeFor(this.map); ctx.fillRect(Math.round(pk.x - 2), Math.round(pk.y), 5, 1); }

@@ -1,6 +1,6 @@
 // Pictures of the map chasers (chasers.js) for the sled and ski games: a yeti, Bigfoot, a
 // gorilla, a giant gummy bear, two dragons, a big wave, a lava flow, a comet, a shark, a
-// flying saucer, a stampeding bison and a very cross turkey. Game pixels (the size of the buddies, a head taller), shaded from the top with
+// flying saucer, a stampeding bison and a very cross turkey and a giant key lime. Game pixels (the size of the buddies, a head taller), shaded from the top with
 // a dark outline, like the rest of the 16-bit art. Every chaser faces RIGHT (it runs after the
 // buddy, down the hill).
 //
@@ -12,6 +12,7 @@
 import { canvas } from './play.js';
 import { Buf, inEll, line, ramp, mix, lostCanvas } from './pixelkit.js';
 import { CHASERS } from './chasers.js';
+import { Pic, C } from './lakekit.js';
 
 const INK = '#1b1430';
 export const FRAMES = ['run0', 'run1', 'tell', 'dash', 'cheer0', 'cheer1'];
@@ -501,6 +502,78 @@ BODIES.turkey = function turkey(b, pal, frame) {
   if (cheer) for (const [dx, dy] of [[-22, -20], [16, -24], [22, -14]]) { const y = by + dy - 4 + ph * 4; for (let k = 0; k < 3; k += 1) dot(b, bx + dx + k, y + k * 0.7, k ? '#b8642e' : '#f8e6c0'); }
   return { feet: G, mid: bx };
 };
+
+// ---------- the giant key lime (the Florida Keys) ----------
+/** The rind from the light to the shade; and the white-green of a juice drop. */
+const RIND = ['#f0fca0', '#cdee62', '#a8d840', '#7cba38', '#549638', '#3a7440'];
+const JUICE = ['#f4ffc4', '#c8ec6c', '#8cc83c'];
+/** The rind's color at a place on the ball (x, y from its middle, 1 at its edge): round, lit from the upper left, a little light coming back up from the sand. */
+const rindAt = (x, y) => { const d = Math.hypot(x, y); const v = (x * 0.55 + y * 0.8) * 2 + d * d * 1.3 - (d > 0.82 && y > 0.3 ? 0.9 : 0) + 1.35; return Math.max(1, Math.min(4, Math.round(v))); };
+
+/** From the side: it rolls along on its rim, two leaves flapping on its stem like a tuft of hair, dimples turning with it, juice flying. */
+BODIES.lime = function lime(b, pal, frame) {
+  const cheer = frame.startsWith('cheer'); const tell = frame === 'tell'; const dash = frame === 'dash';
+  const ph = frame === 'run1' || frame === 'cheer1' ? 1 : 0;
+  const rx = dash ? 17 : tell ? 17 : 15; const ry = dash ? 11 : tell ? 12 : 15; const cx = dash ? 38 : 28; const cy = G - ry - (cheer ? 3 + ph * 3 : dash ? 1 : 0);
+  // juice and sand flying behind
+  if (!cheer) for (let i = 0; i < (dash ? 13 : 7); i += 1) { const x = cx - rx - 3 - ((i * 7 + ph * 4) % (dash ? 26 : 15)); const y = G - 2 - ((i * 5 + ph * 3) % (dash ? 17 : 11)); dot(b, x, y, JUICE[i % 3]); if (i % 3 === 0) { dot(b, x + 1, y, JUICE[1]); dot(b, x, y + 1, JUICE[2]); dot(b, x + 1, y + 1, JUICE[2]); } }
+  if (dash) for (let i = 0; i < 4; i += 1) for (let j = 0; j < 9 + (i % 2) * 5; j += 1) if (j % 4) dot(b, cx - rx - 2 - j, cy - 7 + i * 4, i % 2 ? '#ffffff' : RIND[1]);
+  // the leaves and the stem
+  const leaf = (dir, up) => { const x0 = cx + dir; const y0 = cy - ry - 2; for (let i = 0; i <= 10; i += 1) { const u = i / 10; const x = x0 + dir * i; const y = y0 - Math.sin(u * 2.2) * up + (dir > 0 && dash ? -2 * u : 0); const w = Math.round(Math.sin(Math.PI * Math.min(1, u * 0.9 + 0.08)) * 2.4); for (let q = -w; q <= w; q += 1) b.set(Math.round(x), Math.round(y + q), q === 0 ? '#8ed46c' : q < 0 ? '#4cb058' : '#2c7c4c', 'leaf'); } };
+  if (dash) { leaf(-1, 2); leaf(-1, -3); } else { leaf(-1, tell ? 1 : 5 + ph * 2); leaf(1, tell ? 0 : 6 - ph * 2); }
+  b.rect(cx - 1, cy - ry - 4, 3, 6, '#7c5c3c', 'stem'); b.set(cx - 1, cy - ry - 4, '#c49a60', 'stem');
+  // the ball
+  b.fill(cx - rx - 1, cy - ry - 1, rx * 2 + 3, ry * 2 + 3, (x, y) => (inEll(x, y, cx, cy, rx, ry) ? RIND[rindAt((x - cx) / rx, (y - cy) / ry)] : null), 'rind');
+  // dimples that turn as it rolls, a shine that stays
+  const turn = ph * 0.5 + (dash ? 0.9 : 0);
+  for (let i = 0; i < 16; i += 1) { const a = i * 2.4 + turn; const q = 0.35 + 0.5 * ((i * 0.37) % 1); const u = Math.cos(a) * q; const v = Math.sin(a) * q; if (u > -0.32 && v > -0.55 && v < 0.62 && u < 0.7) continue; const x = Math.round(cx + u * rx); const y = Math.round(cy + v * ry); b.set(x, y, RIND[Math.min(5, rindAt(u, v) + 1)], 'rind'); b.set(x - 1, y - 1, RIND[Math.max(0, rindAt(u, v) - 1)], 'rind'); }
+  for (const [dx, dy] of [[-0.62, -0.42], [-0.56, -0.52], [-0.48, -0.6], [-0.38, -0.66], [-0.68, -0.28]]) { b.rect(Math.round(cx + dx * rx), Math.round(cy + dy * ry), 2, 1, '#fbffe0', 'rind'); }
+  // the face; pink cheeks
+  const fx = cx + (dash ? 5 : 2); const fy = cy - (dash ? 4 : tell ? 5 : 5);
+  eyes(b, fx - 2, fy, cheer ? 'shut' : 'cross', 7, '#ffffff', true);
+  mouth(b, fx - 2, fy + 5, cheer ? 'laugh' : tell || dash ? 'roar' : 'grin', tell || cheer ? 10 : 8, pal.mouth, tell || cheer ? 6 : dash ? 5 : null);
+  for (const dx of [-5, 9]) for (let i = 0; i < 2; i += 1) dot(b, fx + dx + i, fy + 4, '#f0a47c', 'rind');
+  if (cheer) for (const [dx, dy] of [[-15, -14], [-8, -22], [9, -23], [16, -15], [19, -6]]) { dot(b, cx + dx, cy + dy - ph * 2 + 4, JUICE[0]); dot(b, cx + dx, cy + dy - ph * 2 + 5, JUICE[1]); dot(b, cx + dx + 1, cy + dy - ph * 2 + 5, JUICE[2]); }
+  if (tell) for (const [dx, dy] of [[-19, 6], [-21, 9], [19, 7], [21, 10]]) dot(b, cx + dx, cy + dy, JUICE[1]);
+  return { feet: G, mid: cx };
+};
+
+/**
+ * The lime from behind, for the ski race (as js/chaserbacks.js draws the others): rolling away
+ * down the hill, so its stem and its tip are at its sides and the dimples, and a fruit sticker,
+ * go round over the top. frame: js/chaserbacks.js BACK_FRAMES; f: fine pixels to a game pixel.
+ * Returns { pic, ax, ay, top } (ax, ay: its foot; top: the first row of its body).
+ */
+export function limeBack(frame, f) {
+  const lunge = frame === 'lunge'; const rise = frame === 'rise'; const tired = frame === 'tired'; const ph = frame === 'run1' ? 1 : 0;
+  const [rx, ry, lift] = lunge ? [10.4, 8.4, 0.5] : rise ? [20, 19.5, 2] : tired ? [15.5, 9.5, 0] : [15, 14.2, ph];
+  const half = lunge ? 13 : 31; const up = ry * 2 + lift + (rise ? 14 : 12); const ink = Math.max(1, Math.round(f * 0.6));
+  const w = Math.ceil(half * 2 * f); const h = Math.ceil((up + 3) * f); const ax = Math.round(half * f); const ay = Math.round(up * f);
+  const p = new Pic(w, h); const col = RIND.map(C); const cy = -ry - lift;
+  const blob = (x0, y0, x1, y1, fn) => { for (let y = Math.floor(ay + y0 * f); y <= ay + y1 * f; y += 1) for (let x = Math.floor(ax + x0 * f); x <= ax + x1 * f; x += 1) { const c = fn((x + 0.5 - ax) / f, (y + 0.5 - ay) / f); if (c) p.set(x, y, c); } };
+  // the stem and leaves at its left end (up over the lunge's narrow lane), the tip at its right
+  const leaf = (bx, by, a, len, wd) => { const ca = Math.cos(a); const sa = Math.sin(a); blob(Math.min(bx, bx + ca * len) - wd - 1, Math.min(by, by + sa * len) - wd - 1, Math.max(bx, bx + ca * len) + wd + 1, Math.max(by, by + sa * len) + wd + 1, (x, y) => { const u = ((x - bx) * ca + (y - by) * sa) / len; const v = -(x - bx) * sa + (y - by) * ca; if (u < 0 || u > 1) return null; const m = wd * Math.sin(Math.PI * u ** 0.8); if (Math.abs(v) > m) return null; return C(Math.abs(v) < 0.35 ? '#8ed46c' : (ca >= 0 ? v < 0 : v > 0) ? '#4cb058' : '#2c7c4c'); }); };
+  const nub = lunge ? 1 : 2; blob(-rx - nub, cy - 2.4, -rx + 2, cy + 2.4, (x, y) => (Math.abs(y - cy) < 2 ? C(y < cy ? '#b48c58' : '#7c5c3c') : null)); blob(rx - 2, cy - 3, rx + nub, cy + 3, (x, y) => (Math.abs(y - cy) < 2.6 - (x - rx) * 0.6 ? col[y < cy - 1 ? 2 : 4] : null));
+  if (lunge) { leaf(-6.5, cy - ry * 0.7, -1.9, 8, 2.1); leaf(-5, cy - ry * 0.8, -1.2, 7, 1.9); } else { const s = tired ? 0.9 : -0.6 - ph * 0.25; leaf(-rx, cy - 1, Math.PI - s, tired ? 8 : 9.5, 2.7); leaf(-rx + 1, cy - 2, tired ? Math.PI + 0.25 : -2 + ph * 0.2, 9, 2.5); }
+  // the ball: lit from the upper left
+  blob(-rx, cy - ry, rx, cy + ry, (x, y) => { const u = x / rx; const v = (y - cy) / ry; return u * u + v * v > 1 ? null : col[rindAt(u, v)]; });
+  // what goes round with it: dimples, and the sticker
+  const turn = lunge ? 0.7 : ph * 0.45 + (rise ? 0.2 : 0);
+  for (let i = 0; i < 40; i += 1) { const u = (((i * 0.618) % 1) * 2 - 1) * 0.88; const a = ((i * 0.37 + turn / 6.28) % 1) * Math.PI * 2; if (Math.cos(a) < 0.15) continue; const v = Math.sin(a) * Math.sqrt(1 - u * u); if (u * u + v * v > 0.8) continue; const x = u * rx; const y = cy + v * ry; const t = rindAt(u, v); const s = 0.6; blob(x - s, y - s, x + s, y + s, (gx, gy) => (Math.hypot(gx - x, gy - y) < s ? col[Math.min(5, t + 1)] : null)); if (f > 1.3) blob(x - 1, y - 1, x - 0.4, y - 0.4, () => col[Math.max(0, t - 1)]); }
+  { const v = lunge ? -0.1 : ph ? -0.02 : 0.28; const sx = rx * 0.34; const sy = cy + v * ry; const sq = Math.sqrt(1 - v * v); blob(sx - 5, sy - 4, sx + 5, sy + 4, (x, y) => { const e = ((x - sx) / 4.4) ** 2 + ((y - sy) / (3.3 * sq)) ** 2; if (e > 1) return null; if (e > 0.62) return C('#fffaf0'); const gy = (y - sy) / sq; return C(gy > 0.7 ? '#2c94c4' : Math.hypot(x - sx, gy - 0.7) < 1.7 ? '#fff0a0' : gy > -0.6 ? '#ff8a5c' : '#ffb454'); }); } // (a sticker with a sunset on it)
+  // the shine
+  blob(-rx, cy - ry, 0, cy, (x, y) => { const u = (x / rx + 0.46) / 0.24; const v = ((y - cy) / ry + 0.56) / 0.12; const e = (u * 0.8 + v * 0.5) ** 2 + (v * 0.85 + u * 0.45) ** 2; return e < 1 ? C('#fbffe0') : null; });
+  // ink round it all, drawn into the empty pixels
+  const on = new Uint8Array(w * h); for (let i = 0; i < w * h; i += 1) on[i] = p.d[i * 4 + 3] ? 1 : 0;
+  const at = (x, y) => x >= 0 && y >= 0 && x < w && y < h && on[y * w + x]; const K = C(INK); let top = h;
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { if (on[y * w + x]) { top = Math.min(top, y); continue; } let near = false; for (let d = 1; d <= ink && !near; d += 1) near = at(x - d, y) || at(x + d, y) || at(x, y - d) || at(x, y + d); if (near) p.set(x, y, K); }
+  // juice flying off it, with no ink
+  const drops = lunge ? [[-11.6, -5, 0.9], [11.6, -6, 0.9], [-12, -11, 0.6], [12, -12, 0.6], [4, -20, 0.8], [8, -18, 0.6]] : rise ? [[-23, -12, 1.4], [23, -16, 1.4], [-20, -30, 1], [19, -33, 1.1], [4, -42, 1.2], [12, -40, 0.8]] : tired ? [[17, -1.4, 1.2], [21, -0.9, 0.9], [-18, -1, 1]] : [[-20 + ph * 2, -6 - ph * 3, 1.2], [20 - ph, -9 + ph * 3, 1.2], [18 + ph * 2, -20 - ph * 2, 0.9], [5 - ph * 2, -32 + ph, 1], [23, -3 - ph * 2, 0.8]];
+  for (const [x, y, r] of drops) blob(x - r, y - r * 1.3, x + r, y + r * 1.3, (gx, gy) => (((gx - x) / r) ** 2 + ((gy - y) / (r * 1.3)) ** 2 <= 1 ? C(gy < y - r * 0.3 ? JUICE[0] : gx < x + r * 0.3 ? JUICE[1] : JUICE[2]) : null));
+  return { pic: p, ax, ay, top: Math.max(0, top - ink) };
+}
+/** Chasers whose back is drawn here: (frame, fine pixels to a game pixel) => { pic, ax, ay, top }. */
+export const OWN_BACKS = { lime: limeBack };
 
 // ---------- shading ----------
 const SHADED = ['hoof', 'tummy', 'bellyb', 'crust', 'stick', 'bone', 'antenna', 'fur', 'dark', 'face', 'sole', 'silver', 'scale', 'scaleb', 'belly', 'wing', 'wingb', 'horn', 'main', 'fin', 'hull', 'rim', 'dome', 'alien', 'smoke', 'beak'];

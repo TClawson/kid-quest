@@ -1,7 +1,7 @@
 // Map chasers for the downhill games (Taylor, 2026-11-29): now and then, a while into a sled run
 // or a ski race, something big comes after the kid's buddy: a yeti in the snow, Bigfoot in the
 // summer woods, a dragon at the castle, a big wave on the beach, a lava flow on the volcano, a
-// bison stampede in the west, a very cross wild turkey in Zion...
+// bison stampede in the west, a very cross wild turkey in Zion, a giant key lime rolling through the Florida Keys...
 //
 // The buddy gets a fright and goes twice as fast. The chaser is fast too: every couple of
 // seconds it winds up (a tell: it crouches and a "!" flashes) and lunges. Dodge it (jump over it
@@ -72,6 +72,7 @@ export const CHASERS = {
   bison: { id: 'bison', name: 'Bison stampede', body: 'bison', lunge: 'Stampede!', laugh: 'Snort snort HA!', tired: 'Time... to graze...', pal: { fur: '#563a2a', dark: '#3c2720', silver: '#a47a48', face: '#735034', mouth: '#4a1f14', horn: '#d8ccb8', hoof: '#2a1a26' } },
   turkey: { id: 'turkey', name: 'Very cross turkey', body: 'turkey', lunge: 'Peck!', laugh: 'Gobble gobble HA!', tired: 'Need... a nap...', pal: { fur: '#7a4a34', dark: '#472a26', silver: '#b8642e', horn: '#f8e6c0', face: '#8fbce8', fire: '#e5383b', hoof: '#f08a6a', mouth: '#6a1420', beak: '#ffc94d', light: '#4f9a7c' } },
   ufo: { id: 'ufo', name: 'Flying saucer', body: 'ufo', lunge: 'Beam!', laugh: 'Bleep bloop HA!', tired: 'Low... battery...', pal: { hull: '#adb5bd', rim: '#868e96', dome: '#a5d8ff', alien: '#69db7c', beam: '#ffe066' } },
+  lime: { id: 'lime', name: 'Giant key lime', body: 'lime', lane: '#6cb82c', lunge: 'Roly-poly!', laugh: 'Squirt ha ha!', tired: 'All... squeezed out...', pal: { main: '#a8d840', dark: '#5a9a34', light: '#e8f890', top: '#d0f068', leaf: '#3a9c50', mouth: '#2c5a24' } },
 };
 export const CHASER_IDS = Object.keys(CHASERS);
 
@@ -89,6 +90,7 @@ export const MAP_CHASERS = {
   'bg-space': { all: 'ufo' },
   'bg-rainbow': { all: 'gummy' },
   'bg-galaxy': { all: 'comet' },
+  'bg-keys': { all: 'lime' },
 };
 
 /** The chaser on a map in a season. */

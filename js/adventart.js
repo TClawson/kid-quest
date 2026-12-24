@@ -24,6 +24,7 @@ export const ADVENT_LOOK = {
   'bg-meadow': { design: 'cabin', logs: ['#4a2a2e', '#6e4030', '#925a3a', '#b4784a', '#d49a62', '#ecc088'], door: '#2f8a5a', trim: '#e03a4a' },
   'bg-rainforest': { design: 'cabin', logs: ['#3a3a22', '#5a5a2a', '#7a7a36', '#9a9a44', '#bcba5a', '#dcd884'], door: '#c0306a', trim: '#ffd84a' },
   'bg-fjord': { design: 'boathouse', wall: ['#3e1622', '#621e2a', '#8a2a30', '#ac3a38', '#c85846', '#e48a66'], trim: ['#9aa0b8', '#d8dce8', '#f8f6ee'], door: '#4a6a9a' },
+  'bg-keys': { design: 'beachhut', stripes: ['#ffb0a8', '#fff8ee'], roof: ['#3a5a7a', '#52789a', '#7c9cb6', '#a8c2d2', '#d4e4ea'], door: '#3ab0a0', wood: ['#5a3a2a', '#7a5236', '#9c6e46', '#c0925e'] },
   'bg-west': { design: 'cabin', logs: ['#4a2420', '#6e3426', '#92482e', '#b4603a', '#d0804c', '#e8a466'], door: '#2a7a8a', trim: '#e03a4a' },
   // a park lodge: red sandstone blocks below, dark timber above, a wide green roof and a big river-stone chimney
   'bg-zion': { design: 'lodge', stone: ['#692c36', '#8f403c', '#b05745', '#c87152', '#db8f68', '#ecb088'], logs: ['#382430', '#573a36', '#7a5240', '#9e7050', '#c09468', '#dcb888'], roof: ['#24443c', '#356654', '#4a7a5e', '#6a9c78'], door: '#2a8a8e', trim: '#e0402e' },
@@ -43,7 +44,7 @@ export const adventSize = (mapId) => SIZE[lookOf(mapId).design];
 // where it would like to stand on each map when villagemaps.js names no spot (it takes the nearest open ground)
 const WANT = {
   'bg-meadow': [320, 200], 'bg-sunset': [116, 244], 'bg-ocean': [128, 224], 'bg-space': [236, 442], 'bg-castle': [260, 214],
-  'bg-volcano': [380, 190], 'bg-rainforest': [188, 450], 'bg-fjord': [92, 676], 'bg-west': [300, 650], 'bg-zion': [268, 380], 'bg-rainbow': [344, 394], 'bg-galaxy': [296, 202],
+  'bg-volcano': [380, 190], 'bg-rainforest': [188, 450], 'bg-fjord': [92, 676], 'bg-west': [300, 650], 'bg-zion': [268, 380], 'bg-keys': [278, 238], 'bg-rainbow': [344, 394], 'bg-galaxy': [296, 202],
 };
 
 /**

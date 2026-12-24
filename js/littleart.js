@@ -70,6 +70,7 @@ const CHOC = ['#2e1a14', '#4a2a1e', '#62382a', '#7a4a36', '#946044', '#ae7a58'];
 const ICING = ['#c86a9a', '#e080b0', '#f0a0c8', '#f8c0dc', '#ffe0f0', '#ffffff'];
 const STEEL = ['#2e3448', '#4a5268', '#6e7890', '#9aa4bc', '#c8d0e0', '#eef2f8'];
 const DRIFT = ['#4e463e', '#6e645a', '#8e8274', '#aea08e', '#cabca6', '#e4d8c2']; // driftwood
+const PORCH = ['#5a5a78', '#9a9cb8', '#c4c8da', '#e2e6f0', '#f6f8fc', '#ffffff']; // a conch house's white porch wood
 const GOLD = ['#6a4a10', '#9a7020', '#c89a30', '#e8c050', '#f8e08a', '#fff4c8'];
 const VIOLET = ['#2a1a4a', '#3e2a6a', '#54408a', '#6a56a6', '#8470bc', '#a490d4'];
 const RAINBOW = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#74c0fc', '#b197fc'];
@@ -135,6 +136,17 @@ export const LOOK = {
     counter: { top: PINE, front: 'doors', wood: LODGE_RED, straps: IRON },
     jar: { lid: 'cap', C: ['#3a6a48', '#5c8a5a', '#94bc80'], top: 'pinecone' },
     board: PINE, book: 'zion', sticker: ['#cfe8f4', '#cde4a4'],
+  },
+  // a conch house's kitchen: mint clapboards, white porch wood, Cuban tiles, a key lime on every lid
+  'bg-keys': {
+    wall: { style: 'boards', size: 6 }, beam: { style: 'beam', wood: PORCH, bunting: ['#ff7a9a', '#ffd04a', '#3ab8b0'] }, wains: { style: 'cuban', C: ['#e4ceb4', '#fcf0dc', '#f6bca6', '#8ccac2', '#fadc98'], rail: PORCH },
+    window: { style: 'frame', wood: PORCH, shutters: ['#c84a5a', '#f07a72', '#ffa894'], sill: 'limes' },
+    shelf: { style: 'plank', wood: PORCH, brackets: 'gingerbread' }, lid: { style: 'cap', shape: 'lime', C: ['#ffffff', '#ffffff', '#ffffff', '#ffffff'] },
+    plate: { kind: 'dish', C: PORC, front: ['#7cc03a', '#b8ec60'] }, stand: { kind: 'conch', C: ['#a85a6a', '#d88a88', '#f4b0a4', '#ffd8c4', '#fff4e6'] }, bubble: { kind: 'cloud', C: ['#ffffff', '#d4f0ec'] },
+    oven: { kind: 'stove', metal: ['#1c5058', '#2a7a80', '#4aa8a4', '#7cd0c4', '#b4ecdc', '#ffffff'], pipe: true, dial: true },
+    counter: { top: ['#b4927c', '#d2b498', '#ead4b6'], rope: ['#b09068', '#f0dcb4'], front: 'planks', wood: ['#a84658', '#d0606a', '#e27a78', '#ec8c84', '#f6a494'] },
+    jar: { lid: 'cap', C: ['#c4c8da', '#f6f8fc', '#ffffff'], top: 'lime' },
+    board: ['#4a3440', '#6e5050', '#927062', '#b4927c', '#d2b498', '#f0dcc0'], book: 'keys', sticker: ['#c0ecf0', '#cceaa4'],
   },
   'bg-fjord': {
     wall: { style: 'boards', size: 8, log: true }, beam: { style: 'beam', wood: PINE }, wains: { style: 'beadboard', C: PINE.slice(1), rail: PINE, every: 6 },
@@ -415,6 +427,14 @@ const WAINS = {
       px(x, y, u === 5 ? C[0] : node < 2 ? (node ? C[3] : C[1]) : u === 0 ? C[3] : u === 4 ? C[1] : C[2]);
     }
   },
+  // cement tiles, as the Cuban cigar makers brought them: a star in a ring of petals, corner to corner. C: grout, tile, petal, star, heart
+  cuban(px, W, H, top, K) {
+    const C = K.C; const R = K.rail;
+    px(0, top - 3, R[4], W, 2); px(0, top - 1, R[1], W, 1);
+    const T = ['gttttttt', 'tpptttpp', 'tppttspp', 'tttsssst', 'ttsshhss', 'ttsshhss', 'tttsssst', 'tpptsspp'];
+    const pal = { g: C[0], t: C[1], p: C[2], s: C[3], h: C[4] };
+    for (let y = top; y < H; y += 1) for (let x = 0; x < W; x += 1) px(x, y, pal[T[(y - top) % 8][x % 8]]);
+  },
   // raised panels in a frame of rails and stiles
   panels(px, W, H, top, K) {
     const C = K.C; const R = K.rail;
@@ -498,6 +518,20 @@ const WINDOWS = {
       starfish(px, X + 48, sy - 4, '#f08c5a', '#ffd0a0');
       // a conch
       px(X + 13, sy - 4, '#f8e0d0', 7, 3); px(X + 12, sy - 3, '#f8e0d0', 2, 2); px(X + 14, sy - 5, '#fff4ea', 4, 1); px(X + 18, sy - 4, '#f4a8a0', 3, 2); px(X + 14, sy - 2, '#d8b0a0', 5, 1);
+    }
+    if (K.shutters) {
+      // louvered shutters folded back at each side, a valance of white gingerbread along the top
+      const S = K.shutters;
+      for (const [x0, w] of [[X - 11, 8], [X + ww + 3, 6]]) { px(x0, Y - 2, S[0], w, wh + 4); for (let y = Y; y < Y + wh; y += 1) { const v = (y - Y) % 4; px(x0 + 1, y, y === Y + (wh >> 1) ? S[1] : v === 0 ? S[2] : v === 3 ? S[0] : S[1], w - 2, 1); } px(x0, Y - 2, S[2], w, 1); }
+      for (let x = X - 3; x < X + ww + 3; x += 1) { const u = (x - X + 3) % 10; const drop = u < 5 ? u : 9 - u; px(x, Y - 6, Wd[4], 1, 5 + drop); px(x, Y - 2 + drop, Wd[2], 1, 1); if (drop === 3) px(x, Y - 3, Wd[1], 1, 1); }
+    }
+    if (K.sill === 'limes') {
+      // a blue bowl of key limes, and one cut in half
+      const bx = X + 5; const by = Y + wh - 3;
+      const lime = (x, y) => { px(x + 1, y, '#7cc03a', 4, 5); px(x, y + 1, '#7cc03a', 6, 3); px(x + 1, y + 1, '#b8ec60', 2, 1); px(x + 3, y + 4, '#4e8e2c', 2, 1); };
+      lime(bx + 1, by - 5); lime(bx + 8, by - 5); lime(bx + 4, by - 8);
+      px(bx, by - 1, '#2f78b8', 16, 2); px(bx, by - 1, '#8accf0', 14, 1); px(bx + 1, by + 1, '#4a98d4', 14, 2); px(bx + 3, by + 3, '#2f78b8', 10, 2); px(bx + 3, by + 1, '#fff6dc', 2, 1); px(bx + 8, by + 1, '#fff6dc', 2, 1);
+      px(bx + 20, by, '#4e8e2c', 7, 5); px(bx + 19, by + 1, '#4e8e2c', 9, 3); px(bx + 20, by + 1, '#f4ffd0', 7, 3); px(bx + 21, by + 1, '#b8ec60', 2, 1); px(bx + 24, by + 1, '#b8ec60', 2, 1); px(bx + 21, by + 3, '#b8ec60', 2, 1); px(bx + 24, by + 3, '#b8ec60', 2, 1);
     }
     if (K.curtains) {
       const P = K.curtains;
@@ -668,6 +702,8 @@ const CAPS = {
   knit(b, c, d, l) { for (let x = 0; x < 9; x += 2) b.rect(x, 2, 1, 2, l, 'lid'); b.rect(1, 1, 7, 1, c, 'lid'); b.rect(2, 0, 5, 1, c, 'lid'); b.rect(3, -1, 3, 1, '#ffffff', 'lid'); },
   star(b) { const g = '#f0c040'; b.rect(4, -1, 1, 3, g, 'top'); b.rect(3, 0, 3, 1, g, 'top'); b.set(4, 0, '#fff4c8', 'top'); },
   pinecone(b) { const P = ['#6a4030', '#94603c', '#c08a58']; b.rect(2, 0, 5, 2, P[1], 'top'); b.rect(3, -1, 3, 1, P[1], 'top'); b.set(3, 0, P[2], 'top'); b.set(5, 0, P[2], 'top'); b.set(2, 1, P[2], 'top'); b.set(4, 1, P[2], 'top'); b.set(6, 1, P[0], 'top'); },
+  // half a key lime, cut side out
+  lime(b) { b.rect(1, 1, 7, 1, '#4e8e2c', 'top'); b.rect(2, -1, 5, 2, '#b8ec60', 'top'); b.rect(1, 0, 7, 1, '#b8ec60', 'top'); b.set(4, -1, '#f4ffd0', 'top'); b.set(4, 0, '#f4ffd0', 'top'); b.set(2, 0, '#f4ffd0', 'top'); b.set(6, 0, '#f4ffd0', 'top'); },
   tin(b, c, d, l) { b.rect(1, 1, 7, 1, l, 'lid'); b.rect(3, 0, 3, 1, d, 'lid'); },
   starfish(b) { b.rect(3, 0, 3, 2, '#f08c5a', 'top'); b.rect(4, 0, 1, 1, '#ffd0a0', 'top'); b.set(2, 1, '#f08c5a', 'top'); b.set(6, 1, '#f08c5a', 'top'); },
 };
@@ -677,6 +713,8 @@ const BRACKETS = {
   wood(px, x, y, K) { const Wd = K.wood; px(x, y, Wd[2], 3, 7); px(x + 1, y, Wd[3], 1, 6); px(x + 3, y + 1, Wd[1], 1, 3); },
   // a little candy cane, hooked under the shelf
   cane(px, x, y) { for (let i = 0; i < 7; i += 1) px(x, y + i, (i >> 1) % 2 ? '#ff5a7a' : '#ffffff', 2, 1); px(x + 2, y, '#ff5a7a', 2, 1); px(x + 4, y + 1, '#ffffff', 1, 2); },
+  // a bit of a porch's gingerbread: a white scroll cut from a board, a round hole in it
+  gingerbread(px, x, y, K) { const Wd = K.wood; for (let i = 0; i < 8; i += 1) { px(x, y + i, Wd[4], 8 - i, 1); px(x + 8 - i, y + i, Wd[1], 1, 1); } px(x, y, Wd[2], 9, 1); px(x + 2, y + 2, Wd[1], 2, 2); },
   // an iron L, a scroll at its foot
   iron(px, x, y, K) { const I = K.iron; px(x, y, I[1], 2, 7); px(x + 2, y, I[1], 4, 2); px(x, y, I[2], 1, 6); px(x - 1, y + 6, I[1], 2, 2); px(x + 4, y + 2, I[1], 2, 2); },
   // a horseshoe, turned up, nailed to the wall
@@ -780,6 +818,16 @@ function standArt(theme) {
         for (let y = 0; y < 12; y += 1) { const hw = 1.5 + (y > 8 ? (y - 8) * 1.6 : 0); for (let x = Math.floor(10 - hw); x < 10 + hw; x += 1) b.set(x, y, x < 9 ? C[2] : C[1], 'c'); }
         b.rect(5, 2, 2, 2, C[2], 'c'); b.rect(13, 4, 2, 2, C[1], 'c'); b.set(6, 1, C[3], 'c'); b.set(14, 3, C[2], 'c');
       }, (t, side) => (side === 'right' || side === 'bottom' ? C[0] : mix(C[0], C[1], 0.5)));
+      return;
+    }
+    if (S.kind === 'conch') {
+      // a queen conch standing on its point, its pink lip turned out
+      sprite(px, 2, 0, W - 4, 12, (b) => {
+        const half = [8.5, 9.5, 9, 8, 7, 6, 5, 4.4, 4, 4, 5, 6.5];
+        half.forEach((hw, y) => { for (let x = Math.floor(10 - hw); x < 10 + hw; x += 1) { const u = (x + 0.5 - 10) / hw; const lip = y < 10 && u > -0.2 + y * 0.03 && u < 0.62; b.set(x, y, lip ? (u < 0 ? C[1] : u < 0.36 ? C[2] : C[3]) : u < -0.55 ? C[4] : u > 0.8 ? C[2] : C[3], 'c'); } });
+        for (const x of [2, 6, 13, 17]) b.rect(x, 0, 2, 2, C[4], 'c');
+        for (let y = 3; y < 9; y += 2) b.rect(4 + (y >> 1), y, 3, 1, C[2], 'c');
+      }, (t, side) => (side === 'right' || side === 'bottom' ? C[0] : C[1]));
       return;
     }
     if (S.kind === 'stump') {
@@ -991,6 +1039,8 @@ const JAR_TOPS = {
   leaf(b) { const L = ['#2f7d3b', '#4a9a48', '#7cc05a']; b.rect(10, 1, 10, 3, L[1], 'l'); b.rect(12, 0, 6, 1, L[1], 'l'); b.rect(11, 2, 8, 1, L[2], 'l'); b.rect(19, 2, 2, 1, L[0], 'l'); b.rect(14, 4, 2, 1, L[0], 'l'); },
   hibiscus(b) { const c = '#e8405a'; const l = '#ff9aa8'; b.rect(12, 0, 5, 5, c, 'l'); b.rect(10, 1, 9, 3, c, 'l'); b.rect(11, 1, 2, 1, l, 'l'); b.rect(14, 2, 1, 1, '#ffd23f', 'l'); b.rect(15, 3, 2, 1, '#a8203a', 'l'); },
   crown(b) { const g = '#e8b030'; const l = '#fff0a0'; b.rect(9, 2, 11, 3, g, 'l'); b.rect(9, 0, 2, 2, g, 'l'); b.rect(13, 0, 3, 2, g, 'l'); b.rect(18, 0, 2, 2, g, 'l'); b.rect(10, 2, 9, 1, l, 'l'); b.rect(14, 3, 1, 1, '#d8403a', 'l'); },
+  // a round slice of key lime, stood up on the lid
+  lime(b) { for (let y = 0; y < 5; y += 1) for (let x = 7; x < 22; x += 1) { const d = Math.hypot(x + 0.5 - 14.5, (y + 0.5 - 5) * 1.2); if (d > 6.4) continue; const a = Math.atan2(5 - y, x + 0.5 - 14.5); b.set(x, y, d > 5.2 ? '#5a9e30' : d > 4.2 || Math.abs(((a / Math.PI) * 5) % 1 - 0.5) > 0.34 ? '#f4ffd0' : '#b0e654', 'l'); } },
   // a knitted cover's pompom
   pompom(b) { b.rect(11, 0, 7, 4, '#ffffff', 'l'); b.rect(12, 0, 4, 1, '#ffffff', 'l'); b.rect(15, 2, 3, 2, '#dce6ee', 'l'); },
   // a tin star, like a sheriff's
@@ -1117,6 +1167,11 @@ const DOODLES = {
     if (i % 3 === 0) { px(x + 2, y, '#d8b498', 2, 4); px(x, y + 1, '#d8b498', 1, 3); px(x + 5, y + 1, '#d8b498', 1, 3); px(x + 1, y + 3, '#d8b498', 4, 3); }
     else if (i % 3 === 1) { px(x + 1, y, '#a8cc90', 3, 1); px(x, y + 1, '#a8cc90', 5, 3); px(x + 1, y + 4, '#a8cc90', 3, 1); px(x + 2, y + 1, '#c8e0b4', 1, 4); px(x + 2, y + 5, '#c0a888', 1, 2); }
     else { px(x + 1, y, '#f4e0c0', 6, 2); px(x + 1, y + 2, '#ecc4a4', 6, 2); px(x, y + 4, '#dca48c', 8, 2); }
+  },
+  keys(px, x, y, i) {
+    if (i % 3 === 0) { px(x + 1, y, '#a8d48a', 5, 1); px(x, y + 1, '#a8d48a', 7, 5); px(x + 1, y + 6, '#a8d48a', 5, 1); px(x + 1, y + 1, '#eaf6c8', 5, 5); px(x + 3, y + 1, '#c8e49a', 1, 5); px(x + 1, y + 3, '#c8e49a', 5, 1); } // a slice of lime
+    else if (i % 3 === 1) { px(x + 3, y - 2, '#f4b0c0', 3, 1); px(x + 3, y - 1, '#f4b0c0', 1, 3); px(x + 6, y - 1, '#8a6a7a', 1, 1); px(x - 1, y + 1, '#f4b0c0', 5, 3); px(x - 2, y + 1, '#f4b0c0', 1, 1); px(x + 1, y + 4, '#e8a0a8', 1, 4); px(x + 1, y + 7, '#e8a0a8', 2, 1); } // a flamingo on one leg
+    else { px(x, y, '#e8a0a0', 5, 2); px(x - 1, y + 2, '#a8a0b4', 7, 2); px(x - 1, y + 4, '#f0d08a', 7, 2); px(x - 1, y + 6, '#e8a0a0', 7, 1); } // the striped buoy
   },
   sunset(px, x, y, i) {
     if (i % 3 === 0) { px(x, y + 2, '#f8c890', 6, 3); px(x + 1, y + 1, '#fcd8a8', 4, 1); px(x - 2, y + 5, '#c8b8d8', 10, 1); }

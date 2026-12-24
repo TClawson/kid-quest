@@ -346,6 +346,40 @@ export const PLACE_MINIS = {
       'PPmPPPPppppppppppPPyPPPT',
     ],
   },
+  // Florida Keys: the long old bridge over the turquoise sea along the top, a coconut palm in the top-left
+  // corner and its trunk down the left, the big striped buoy down the right, white sand behind the buddy.
+  'bg-keys': {
+    pal: {A: '#d4b082', K: '#6e5050', M: '#d0cecc', P: '#e8c894', R: '#cc3e44', T: '#c4f0de', X: '#3a3450',
+      Y: '#f8c840', a: '#a0d468', b: '#459850', c: '#1f5c44', d: '#30aace', k: '#b4927c', l: '#ffe890', m: '#f8f6ee',
+      n: '#8e8c98', o: '#ff8a6a', p: '#f6dcae', q: '#2290c2', r: '#8e2438', s: '#b8e8fa', t: '#7adcd6', v: '#c0b0b4',
+      w: '#fff6e2', x: '#201a38', y: '#d08a28', z: '#6a6488' },
+    rows: [
+      'babaabssabssssssssssssss',
+      'cbbabbabbbawwwwwwwwwwwww',
+      'bbcbkbbbccbbvqvvqvvqvvqv',
+      'bcbkKbbcqddbdqddqddqdoRr',
+      'cddkKcbddddddddddddddorr',
+      'ctdkKtcttttttttttttttzXx',
+      'cttkKttttttttttttttttzXx',
+      'TTTkKTTTTTTTTTTTTTTTzXXx',
+      'pppkKpppppppppppppppoRRr',
+      'pppkKpppppppppppppppoRRr',
+      'pppkKpppppppppppppppoRRr',
+      'pppkKppppppppppppppplYYy',
+      'pppkKppppppppppppppplYYy',
+      'pppkKppppppppppppppplYYy',
+      'pppkKpppppppppppppppzXXx',
+      'pppkKpppppppppppppppzXXx',
+      'pppkKpppppppppppppppzXXx',
+      'pppkKpppppppppppppppoRRr',
+      'pppkKpppppppppppppppoRRr',
+      'pppkKpppppppppppppppoRRr',
+      'PpkkKpppppppppppppppoRRr',
+      'PkKKPpppppppppppppppmMMn',
+      'PPPPpppppppppppppppPmMMn',
+      'APPPPppppppppppppppPPPPA',
+    ],
+  },
   // Rainbow land: the rainbow across the top and down both sides into a cloud, the pot of gold in the
   // bottom-right corner, the mint meadow behind the buddy.
   'bg-rainbow': {

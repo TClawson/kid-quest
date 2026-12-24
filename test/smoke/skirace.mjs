@@ -85,7 +85,7 @@ try {
       const width = (s, px) => { ctx.font = hudFont(px); return ctx.measureText(s).width; };
       const ch = Object.values(CHASERS);
       const names = Object.values(COURSES).flatMap((c) => c.shortcuts.map((q) => q.name));
-      const snows = [...new Set(['snow', 'glacier', 'grass', 'leaves', 'sand', 'seafloor', 'mud', 'ash', 'dust', 'stardust', 'rainbow'].flatMap((sf) => SNOW_IDS.map((k) => snowWords(k, sf).name)))];
+      const snows = [...new Set(['snow', 'glacier', 'grass', 'leaves', 'sand', 'seafloor', 'mud', 'ash', 'dust', 'stardust', 'rainbow', 'shaveice'].flatMap((sf) => SNOW_IDS.map((k) => snowWords(k, sf).name)))];
       const hills = [...new Set(Object.values(HILLS).map((h) => h.name))]; const vis = 'Max';
       const words = {
         big: ['!', 'Boost!', 'Top speed!', 'Zoom!', 'Over the trees!', 'Steam lift!', 'Big air!', 'Double!', 'Triple!', 'Dodged!', `You got away! -${SKI_ESCAPE_SECS} s`, ...names.map((n) => `Shortcut! ${n}`)],

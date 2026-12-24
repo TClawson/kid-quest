@@ -44,6 +44,7 @@ import { needle, drawMeter, addPop, ZONE_COLORS } from './meter.js';
 import { FISHING_EVENTS, EVENT, twistFor } from './mapplay.js';
 import { inDecember } from './seasons.js';
 import { paintLake, skyLife, fieldLife, PAR } from './lakeart.js';
+import { piePic } from './fieldlooks.js';
 
 export { fishPic };
 
@@ -301,6 +302,12 @@ export const SPOTS = {
     odds: { bluegill: 32, smallmouth: 18, largemouth: 14, pike: 8, catfish: 28 },
     special: { id: 'woundfin', name: 'Woundfin', as: 'largemouth', look: { back: '#8fa0a4', side: '#e6eef0', belly: '#ffffff', fin: '#e8c890', depth: 0.25, mark: 'stripe', bar: '#b4c4cc', lenK: 0.55, spiny: true }, like: { worm: 0.9, jig: 0.6, spoon: 0.2 }, odds: 4 },
   },
+  'bg-keys': {
+    name: 'Old Bridge', water: ['#4cd0cc', '#22a4b8', '#12688e'], bed: ['#f6ead2', '#d4bc98'],
+    land: ['#fdf6e4', '#e4d2b0', '#b49c84'], weed: ['#2a8a5c', '#7cc85e'], log: ['#b2a490', '#7c6c64', '#e8dcc4'], far: 'keys', top: 'shine',
+    odds: { bluegill: 32, smallmouth: 18, largemouth: 14, pike: 16, catfish: 20 },
+    special: { id: 'tarpon', name: 'Tarpon', as: 'largemouth', look: { back: '#3c6a80', side: '#d4e2e8', belly: '#ffffff', fin: '#6a8c9c', mark: 'bigscales', mouth: 'big', depth: 0.27 }, like: { worm: 0.4, jig: 0.85, spoon: 0.8 }, odds: 4 },
+  },
   'bg-rainbow': {
     name: 'Candy Pond', water: ['#f783ac', '#e64980', '#a61e4d'], bed: ['#ffffff', '#ffdeeb'],
     land: ['#69db7c', '#40c057', '#fcc2d7'], weed: ['#845ef7', '#b197fc'], log: ['#ffffff', '#e03131', '#ffffff'], far: 'rainbow', top: 'sparkle', logKind: 'cane',
@@ -410,6 +417,16 @@ const SKINS = {
     },
     baits: { worm: ['Trail mix', 'trailmix'], jig: ['Dry fly', 'dryfly'], spoon: ['Camp spoon', 'campspoon'] },
   },
+  'bg-keys': {
+    fish: {
+      bluegill: { name: 'Yellowtail snapper', look: look('#5a86c4', '#f4dce4', '#fff8f4', '#ffd23a', { depth: 0.34, mark: 'stripe', bar: '#ffc81e' }) },
+      smallmouth: { name: 'Hogfish', look: look('#a8443c', '#f0a088', '#fbe0d0', '#d8604a', { depth: 0.5, snout: true, spiny: true, eye: '#e03131', tail: 'fan' }) },
+      largemouth: { name: 'Permit', look: look('#4a6a86', '#d8e4ea', '#fff2cc', '#3a4a60', { depth: 0.52 }) },
+      pike: { name: 'Mahi-mahi', look: look('#1a8a9c', '#8cd83c', '#ffe14a', '#1c6ed4', { depth: 0.27, mark: 'spots', spot: '#1864ab', spiny: true }) },
+      catfish: { name: 'Bonefish', look: look('#6a8478', '#dfe8e6', '#ffffff', '#8a9ca0', { depth: 0.24, snout: true }) },
+    },
+    baits: { worm: ['Shrimp', 'shrimp'], jig: ['Hair jig', 'feather'] },
+  },
   'bg-rainbow': {
     fish: {
       bluegill: { name: 'Gummy fish', look: look('#f03e3e', '#ff8787', '#ffc9c9', '#f03e3e', { depth: 0.5 }) },
@@ -449,6 +466,7 @@ export const HOLIDAY_FISH = {
   'bg-fjord': { id: 'aurora', name: 'Northern-lights char', as: 'largemouth', look: { back: '#1b2a4a', side: '#69db7c', belly: '#ff8787', fin: '#24365e', mark: 'aurora', depth: 0.3 }, like: { worm: 0.5, jig: 0.8, spoon: 0.8 }, odds: 6 },
   'bg-west': { id: 'lantern', name: 'Lantern trout', as: 'largemouth', look: { back: '#4a3a2a', side: '#c88a3a', belly: '#ffe8a8', fin: '#8a5a2a', mark: 'lights', depth: 0.3, eye: '#fff3bf' }, like: { worm: 0.6, jig: 0.8, spoon: 0.7 }, odds: 6 },
   'bg-zion': { id: 'choir', name: 'Goblin choir fish', as: 'largemouth', look: { back: '#ebd6b6', side: '#db8f68', belly: '#b05745', fin: '#94b45a', mark: 'choir', depth: 0.36 }, like: { worm: 0.8, jig: 0.6, spoon: 0.7 }, odds: 6 },
+  'bg-keys': { id: 'parade', name: 'Boat-parade cowfish', as: 'largemouth', look: { back: '#0c6a78', side: '#16909a', belly: '#a8ece0', fin: '#ffc46a', mark: 'lights', shape: 'box', depth: 0.52, eye: '#fff3bf' }, like: { worm: 0.8, jig: 0.6, spoon: 0.5 }, odds: 6 },
   'bg-rainbow': { id: 'mint', name: 'Peppermint puffer', as: 'largemouth', look: { back: '#f8f9fa', side: '#ffffff', belly: '#f1f3f5', fin: '#e03131', mark: 'mint', shape: 'puffer', depth: 0.7 }, like: { worm: 0.7, jig: 0.7, spoon: 0.7 }, odds: 6 },
   'bg-galaxy': { id: 'tree', name: 'Christmas-tree angelfish', as: 'largemouth', look: { back: '#2f9e44', side: '#2f9e44', belly: '#2b8a3e', fin: '#2f9e44', mark: 'tree', shape: 'angel', depth: 0.6 }, like: { worm: 0.5, jig: 0.8, spoon: 0.7 }, odds: 6 },
 };
@@ -468,6 +486,7 @@ export const DEEP_FISH = {
   'bg-fjord': { id: 'greenland', name: 'Greenland shark', as: 'catfish', inches: [96, 200], look: { shape: 'shark', back: '#4a4842', side: '#6a665c', belly: '#a39d90', fin: '#3e3c36', mark: 'blotch', bar: '#3c3a34', eye: '#c5d8e0', depth: 0.2 }, like: { worm: 0.9, jig: 0.4, spoon: 0.3 } },
   'bg-west': { id: 'flathead', name: 'Flathead catfish', as: 'catfish', inches: [36, 61], look: { back: '#5a4a2a', side: '#9a8450', belly: '#efe4c0', fin: '#5a4a2a', mark: 'blotch', bar: '#3e321c', flat: true, mouth: 'big', depth: 0.24 }, like: { worm: 0.9, jig: 0.5, spoon: 0.2 } },
   'bg-zion': { id: 'razorback', name: 'Razorback sucker', as: 'largemouth', inches: [24, 36], look: { back: '#5a4a34', side: '#b08a4e', belly: '#f6dc8e', fin: '#c8783a', hump: true, flat: true, depth: 0.24 }, like: { worm: 0.9, jig: 0.5, spoon: 0.2 } },
+  'bg-keys': { id: 'goliath', name: 'Goliath grouper', as: 'catfish', inches: [36, 98], look: { back: '#6a5234', side: '#a88a54', belly: '#e8d8a8', fin: '#5c4630', mark: 'blotch', bar: '#4a3824', tail: 'fan', mouth: 'big', spiny: true, depth: 0.36 }, like: { worm: 0.9, jig: 0.6, spoon: 0.3 } },
   'bg-space': { id: 'serpent', name: 'Goo serpent', as: 'pike', inches: [80, 300], look: { shape: 'eel', back: '#2b8a3e', side: '#8ce99a', belly: '#e6fcf5', fin: '#e03131', mark: 'crest', depth: 0.1, lenK: 1.25 }, like: { worm: 0.6, jig: 0.6, spoon: 0.85 } },
   'bg-volcano': { id: 'magma', name: 'Magma coelacanth', as: 'largemouth', inches: [48, 78], look: { back: '#1a1210', side: '#3d3330', belly: '#6b5a52', fin: '#3d3330', mark: 'spots', spot: '#ff922b', tail: 'fan', mouth: 'big', depth: 0.3 }, like: { worm: 0.5, jig: 0.85, spoon: 0.7 } },
   'bg-rainbow': { id: 'mallow', name: 'Marshmallow sunfish', as: 'largemouth', inches: [60, 120], look: { shape: 'angel', back: '#f7a8c8', side: '#fff0f6', belly: '#ffffff', fin: '#f783ac', mark: 'sprinkles', depth: 0.75, lenK: 0.5 }, like: { worm: 0.85, jig: 0.55, spoon: 0.5 } },
@@ -730,7 +749,7 @@ export class Fishing {
   /** How much likelier fish take the bait at x, y (inside the hot spot). */
   biteBoost(x, y) { const h = this.hotSpot(); return h && Math.hypot(x - h.x, (y - h.y) * 1.4) < h.r ? EVENT.bite : 1; }
 
-  /** The event on the lake: rings, bread, the turtle, goo bubbles, fruit, sprinkles, the star. */
+  /** The event on the lake: rings, bread, the turtle, goo bubbles, fruit, sprinkles, the star, pies. */
   drawEvent(ctx) {
     const e = this.event; if (!e) return;
     const Z = this.Z; const look = this.ev.look; const on = this.eventOn; const S = this.surface;
@@ -821,6 +840,25 @@ export class Fishing {
       }
     } else if (look === 'bread') {
       for (let i = 0; i < 9; i += 1) { const bx = e.x - 12 + i * 3 + Math.sin(t + i) * 1; const by = S + 1 + (i % 3) * 2 + k * 10; P('#1b1430', bx - 1, by - 1, 4, 3); P(i % 2 ? '#e9b96e' : '#c98a4b', bx, by, 2, 1); }
+    } else if (look === 'pies') {
+      // key lime pies tumble off the bridge's truck, splash in and bob there, a slice missing from some
+      const pic = piePic(); const w = pic.width / Z; const h = pic.height / Z;
+      for (let i = 0; i < 4; i += 1) {
+        const d = t - e.on - i * 0.7; if (d < 0) continue;
+        const px = e.x + (i - 1.5) * 15 + Math.sin(i * 5) * 3; const fall = 0.8;
+        if (d < fall) { // coming down, turning over
+          const y = S - 1 - (1 - (d / fall) ** 2) * (S + 8);
+          ctx.save(); ctx.translate(Math.round(px * Z) / Z, Math.round(y * Z) / Z); ctx.rotate(Math.round(d * 8) * (Math.PI / 4)); ctx.drawImage(pic, -w / 2, -h / 2, w, h); ctx.restore();
+          continue;
+        }
+        const u = d - fall;
+        const bob = Math.round((Math.sin(t * 3 + i * 1.7) * 0.6 + (u < 0.3 ? 2 : 0)) * Z) / Z;
+        ctx.drawImage(pic, Math.round((px - w / 2) * Z) / Z, Math.round((S - h * 0.62 + bob) * Z) / Z, w, h);
+        for (const q of [0, 1]) { const rr = w / 2 + 1 + ((t * 5 + q * 4 + i) % 8); P('rgba(255,255,255,0.75)', px - rr, S + 1, 2, 1 / Z); P('rgba(255,255,255,0.75)', px + rr - 2, S + 1, 2, 1 / Z); }
+        if (u < 0.7) for (let k2 = 0; k2 < 10; k2 += 1) { const a = (k2 - 4.5) * 0.3; const y = S - 26 * u * Math.cos(a) + 40 * u * u; if (y < S) P(k2 % 3 ? '#ffffff' : '#c8f060', px + Math.sin(a) * 26 * u, y, 1, 1); }
+        // crumbs sinking under it
+        for (let k2 = 0; k2 < 3; k2 += 1) { const ph = (t * 0.35 + k2 / 3 + i * 0.2) % 1; P(k2 % 2 ? '#e8b45a' : '#fff6d8', px - 4 + k2 * 4 + Math.sin(t * 2 + k2) * 1, S + 3 + ph * 16, 1, 1); }
+      }
     } else if (look === 'fruit') {
       // a little raft of leaves piled with fruit
       const bob = Math.sin(t * 3) > 0 ? 0 : 1; const fx = Math.round(e.x); const fy = S - 1 + bob;

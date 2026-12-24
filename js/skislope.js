@@ -36,6 +36,7 @@
 //           poles mark it), a different place across the slope each time; before about every
 //           third a kicker that clears it in the air. Into the crack is a tumble ("Whoa!")
 //   tide    (Sunset Dunes) the tide's wet strip winding down the piste: firm wet sand, fast
+//           (Shave Ice Mountain: syrup rivers instead, by turns key lime, hibiscus and orange)
 //   vents, lava  (Cinder Cone) steam vents that throw you up, glowing lava to keep off
 //   air     (Crater Rim, Golden Comet Trail: low gravity) a flight lasts air times as long and rises
 //           gravity x air^2 as high: it floats. On the moon there are more kickers, anywhere on the piste
@@ -81,6 +82,7 @@ export const LOOKS = {
   'bg-rainforest': { woods: 'kapoks and ferns', len: 0.9, lenBand: 0.88, skill: 1, skillBand: 0.966, own: true, obstacle: ['bigleaf', 'bigleaf', 'kapok'], forest: ['kapok', 'bigleaf', 'kapok', 'fern', 'vine', 'kapok'], edge: ['fern', 'bigleaf', 'vine', 'fern'], far: ['kapok', 'kapok', 'vine', 'kapok'], big: ['kapok'], side: 'rootwall', under: 'log' },
   'bg-west': { wind: true, woods: 'saguaros and red rock', len: 0.9, lenBand: 0.78, skill: 1, skillBand: 0.93, own: true, obstacle: ['saguaro', 'saguaro', 'clump'], forest: ['saguaro', 'sagebrush', 'saguaro', 'sagebrush', 'hoodoo', 'saguaro'], edge: ['sagebrush', 'saguaro', 'sagebrush'], far: ['butte', 'saguaro', 'hoodoo', 'sagebrush'], big: ['butte', 'hoodoo'], side: 'canyonwall', under: 'cowskull' },
   'bg-zion': { woods: 'cottonwoods', len: 0.9, lenBand: 0.84, skill: 1.01, skillBand: 0.92, own: true, obstacle: ['ponderosa', 'ponderosa', 'clump'], forest: ['ponderosa', 'cottonwood', 'juniper', 'cottonwood', 'ponderosa', 'goblin'], edge: ['juniper', 'goblin', 'cottonwood', 'ponderosa'], far: ['cottonwood', 'ponderosa', 'cliff', 'cottonwood', 'ponderosa'], big: ['cliff'], side: 'redwall', under: 'dinobone' },
+  'bg-keys': { flavors: 3, woods: 'straws', len: 0.9, lenBand: 0.9, skill: 0.98, skillBand: 0.98, own: true, obstacle: ['straw', 'straw', 'clump'], forest: ['straw', 'parasol', 'straw', 'limeslice', 'straw', 'parasol'], edge: ['limeslice', 'parasol', 'straw'], far: ['parasol', 'scoop', 'straw', 'spoon'], big: ['scoop', 'spoon'], side: 'shavewall', under: 'limewedge' },
   'bg-sunset': { woods: 'palms', len: 0.9, lenBand: 0.86, skill: 0.95, skillBand: 0.95, own: true, obstacle: ['palm', 'palm', 'clump'], forest: ['palm', 'palm', 'dunegrass', 'palm', 'dunegrass', 'palm'], edge: ['dunegrass', 'umbrella', 'palm'], far: ['palm', 'hut', 'palm', 'dunegrass'], big: ['hut'], side: 'dunewall', under: 'driftwood' },
 };
 Object.assign(LOOKS, {
@@ -103,6 +105,7 @@ export const BODY = {
   cairn: { r: 4 }, redrock: { r: 5 }, dinobone: { r: 3, hw: 8 }, ponderosa: { r: 4 },
   crater: { r: 3, hw: 8 }, moonrock: { r: 5 }, antenna: { r: 3 }, crystal: { r: 4 },
   gumdrop: { r: 5 }, cloudpuff: { r: 3, hw: 9 }, candycane: { r: 4 }, lollipop: { r: 4 },
+  cherry: { r: 5 }, limewedge: { r: 3, hw: 8 }, icecube: { r: 5 }, straw: { r: 4 },
   asteroid: { r: 5 }, starburst: { r: 4 }, ring: { r: 3, hw: 8 }, starstalk: { r: 4 },
 };
 /** Castle Hill's (and the Narrows') alleys (game px): the inner faces' half width, the funnel's length (x F), a wall's thickness, how close a rider's middle comes to a wall. */
@@ -132,7 +135,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
  * year on the warm and pretend maps but in winter), when snow machines make it.
  */
 export function snowOn(map, season) {
-  const hill = hillFor(map, season);
+  const hill = hillFor(map, season, 'ski');
   const warm = !HILLS[hill.id]?.winter;
   const full = hill.snowy;
   const thin = season === 'summer' || (warm && season !== 'winter');
@@ -265,6 +268,8 @@ export function makeSlope(o = {}) {
   // Sunset Dunes' tide: the wet strip winds down the piste (and across the snow band)
   // (at(z, c, w): the piste's middle and half width at z, when they are known already)
   const tide = mech.tide ? { hw: TIDE.hw, speed: TIDE.speed, at: (z, c = center(z), w = pw(z)) => c + (w - TIDE.hw - 4) * Math.sin(z / (190 * Q) + ph[6]) } : null;
+  // (Shave Ice Mountain: a syrup river; its flavor changes six times on the way down: 0 key lime, 1 hibiscus, 2 orange)
+  if (tide && look.flavors) tide.flavor = (z) => clamp(Math.floor(z / (LEN / (2 * look.flavors))), 0, 2 * look.flavors - 1) % look.flavors;
   /** Nothing of the piste's own (rows, gates, patches, kickers) in an alley's funnel or round a crack. */
   const twistFree = (za, zb) => !alleys.some((a) => (zb > a.z0 - 30 * F && za < a.za + 24 * F) || (zb > a.z1 - 10 * F && za < a.ze + 10 * F)) && !nearCrack(za - 20 * F, zb + 70 * F);
 
