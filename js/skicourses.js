@@ -20,7 +20,7 @@ export const RARITY = { common: 1, uncommon: 0.45, legendary: 0.08 };
  *   speed     x the hill's speed            turn   x how quickly you can turn (grip)
  *   width     x the trail's width           ramps  jumps per 1000 px of trail
  *   air       x airtime off a jump          drift  sideways push (px/s), it flips every section
- *   tide      a fast wet strip that wanders across the trail
+ *   tide      a fast wet strip that wanders across the trail (in the Keys, a river of syrup)
  *   walls     narrow walled alleys          vents  steam vents that throw you up (a free jump)
  *   lava      hot patches that make you tumble   gaps  crevasses: take the snow bridge or jump
  *   pads      boost pads                    wells  gravity wells that bend your line
@@ -134,6 +134,18 @@ export const COURSES = {
       { id: 'salt-flat', name: 'Salt flat', kind: 'ice', rarity: 'common', clue: 'sparkle', fact: 'A salt flat is a dried-up lake bed, flat and hard as a road. Race cars have set speed records on the Bonneville Salt Flats in Utah.' },
       { id: 'stone-arch', name: 'Stone arch jump', kind: 'jump', rarity: 'uncommon', clue: 'sign', fact: 'Arches National Park in Utah has over 2,000 natural stone arches, carved by water, ice and wind.' },
       { id: 'golden-spike', name: 'Golden spike express', kind: 'ride', rarity: 'legendary', snow: 'icy', clue: 'sparkle', fact: 'In 1869 a golden spike in Utah joined two railroads into the first train line across America.' },
+    ],
+  },
+  'bg-keys': {
+    twist: 'The syrup rivers are slippery and fast. Ride them!',
+    mech: { tide: 1, speed: 1.04, ramps: 1.5, air: 1.05 },
+    shortcuts: [
+      { id: 'straw-tunnel', name: 'Straw tunnel', kind: 'tunnel', rarity: 'common', clue: 'gap', fact: 'People in ancient Sumer drank through long straws over 4,500 years ago. A queen there had one covered in gold.' },
+      { id: 'umbrella-hop', name: 'Umbrella hop', kind: 'jump', rarity: 'common', clue: 'sign', fact: 'Paper umbrellas were invented in China long ago. Oil on the paper makes the rain run off.' },
+      { id: 'spoon-slide', name: 'Silver spoon slide', kind: 'ice', rarity: 'common', clue: 'sparkle', fact: 'A metal spoon feels colder than a wooden one in the same room, because metal pulls the heat out of your hand faster.' },
+      { id: 'pie-bridge', name: 'Key lime pie bridge', kind: 'bridge', rarity: 'common', clue: 'gap', fact: 'Real key lime pie is pale yellow inside, not green. It is the state pie of Florida.' },
+      { id: 'hibiscus-river', name: 'Hibiscus river', kind: 'ride', rarity: 'uncommon', clue: 'tracks', fact: 'Most hibiscus flowers stay open for just one day. People make a sour red tea from one kind of hibiscus.' },
+      { id: 'green-flash', name: 'Green flash run', kind: 'ride', rarity: 'legendary', snow: 'powder', clue: 'sparkle', fact: 'Just as the sun sinks into the sea, its last bit can flash green for a second or two. Sailors call it the green flash.' },
     ],
   },
   'bg-rainbow': {

@@ -285,6 +285,45 @@ export const REAL_FISH = {
     eats: 'Live fish, crayfish and frogs. Flatheads like their food alive, not old.',
     wow: 'A flathead has a wide, flat head like a shovel, and a big one can weigh more than a grown-up! Some people catch them by hand: they reach into a hole in the riverbank and let the catfish bite their arm. That\'s called noodling.',
   },
+  yellowtail: {
+    name: 'Yellowtail snapper', w: [0.2, 0.6, 1.5, 4, 9],
+    where: 'Yellowtail snappers live around the coral reefs of Florida, the Bahamas and the Caribbean. Grown-ups swim in small groups above the reef. The little ones grow up in beds of seagrass close to the shore.',
+    eats: 'Crabs, shrimp, worms, squid and small fish. They do most of their hunting at night.',
+    wow: 'A bright yellow stripe runs from its nose all the way to its tail, and that is how it got its name. Most snappers stay down near the bottom, but yellowtails like to swim up in the open water over the reef.',
+  },
+  hogfish: {
+    name: 'Hogfish', w: [0.3, 1, 3, 9, 20],
+    where: 'Hogfish live around coral reefs and sandy sea floor in warm water, from the Carolinas and Bermuda to the Caribbean. Young ones hide in the seagrass of Florida Bay.',
+    eats: 'Clams and snails, plus hermit crabs and sea urchins. It crushes their shells with a second set of jaws in its throat!',
+    wow: 'It pokes its long snout into the sand and roots around for food just like a pig, so people call it a hogfish. Every hogfish starts life as a female, and some of them turn into males when they get bigger.',
+  },
+  permit: {
+    name: 'Permit', w: [1, 5, 15, 30, 55],
+    biggest: '60 lb, Ilha do Mel, Brazil, 2002',
+    where: 'Permit swim over shallow sandy flats and around reefs and shipwrecks in the warm western Atlantic, from Florida to Brazil. The Florida Keys are one of the best places in the world to look for them.',
+    eats: 'Crabs, clams, shrimp and sea urchins that they dig out of the sand.',
+    wow: 'A permit is so tall and thin that its back fin and tail can stick out of the water while it eats with its head down. It has sharp eyes and gets scared easily, so catching one is a dream for many anglers.',
+  },
+  mahi: {
+    name: 'Mahi-mahi', w: [1, 4, 12, 35, 75],
+    biggest: '87 lb, Costa Rica, 1976',
+    where: 'Mahi-mahi live near the top of warm oceans all around the world. They love shade, so they gather under floating seaweed, logs and even lost buckets.',
+    eats: 'Mostly other fish, and flying fish are a favorite. They also eat squid and crabs.',
+    wow: 'Mahi-mahi shine green, blue and gold, and they can change color in a flash. They are some of the fastest-growing fish in the sea: they start out smaller than a grain of rice, and can lay eggs when they are only four or five months old! They live about four years.',
+  },
+  goliath: {
+    name: 'Goliath grouper', w: [15, 60, 180, 400, 700],
+    biggest: '680 lb, Fernandina Beach, Florida, 1961',
+    where: 'Goliath groupers live in warm, shallow water, and Florida has many of them. Grown-ups like caves, shipwrecks and the dark spaces under bridges. Young ones grow up between the roots of mangrove trees.',
+    eats: 'Crabs, spiny lobsters, shrimp, octopus and slow fish. It opens its giant mouth so fast that the food gets sucked right in.',
+    wow: 'It can weigh as much as a big grizzly bear! It makes a deep boom with its swim bladder, so loud that divers can feel it. Long ago people caught too many, so now they are protected, and nearly everyone who hooks one has to let it go.',
+  },
+  cowfish: {
+    name: 'Scrawled cowfish', w: [0.05, 0.2, 0.6, 1.5, 3],
+    where: 'Scrawled cowfish live in shallow beds of seagrass in the warm western Atlantic, from Florida and the Gulf down to Brazil.',
+    eats: 'Sponges, sea squirts, anemones, hermit crabs and sea plants.',
+    wow: 'It has two little horns over its eyes, just like a cow! Under its skin is a box of hard, six-sided plates, like a suit of armor. Its body can\'t bend, so it putters about by waving its small fins.',
+  },
   opah: {
     name: 'Opah (moonfish)', w: [20, 40, 100, 150, 220],
     where: 'Opah live in the open ocean all around the world, in cool water hundreds of feet down. They are round and flat like a big dinner plate.',
@@ -376,16 +415,17 @@ const REAL_OF = {
   'ocean-bluegill': 'bluetang', 'ocean-smallmouth': 'parrotfish', 'ocean-largemouth': 'angelfish', 'ocean-pike': 'moray', 'ocean-catfish': 'nurseshark', 'ocean-sword': 'swordfish',
   'rainforest-bluegill': 'piranha', 'rainforest-smallmouth': 'pacu', 'rainforest-largemouth': 'oscar', 'rainforest-pike': 'payara', 'rainforest-catfish': 'redtail', 'rainforest-peacock': 'peacockbass',
   'west-bluegill': 'rainbowtrout', 'west-smallmouth': 'roundtail', 'west-largemouth': 'cutthroat', 'west-pike': 'longnosegar', 'west-catfish': 'channelcat', 'west-pikeminnow': 'pikeminnow',
+  'keys-bluegill': 'yellowtail', 'keys-smallmouth': 'hogfish', 'keys-largemouth': 'permit', 'keys-pike': 'mahi', 'keys-catfish': 'bonefish', 'keys-tarpon': 'tarpon',
   'fjord-bluegill': 'herring', 'fjord-smallmouth': 'dollyvarden', 'fjord-largemouth': 'sockeye', 'fjord-pike': 'lingcod', 'fjord-catfish': 'halibut', 'fjord-king': 'kingsalmon',
   // the deep water's giants
-  'meadow-sturgeon': 'sturgeon', 'castle-wels': 'wels', 'sunset-tarpon': 'tarpon', 'ocean-hammerhead': 'hammerhead', 'rainforest-arapaima': 'arapaima', 'fjord-greenland': 'greenlandshark', 'west-flathead': 'flathead',
+  'meadow-sturgeon': 'sturgeon', 'castle-wels': 'wels', 'sunset-tarpon': 'tarpon', 'ocean-hammerhead': 'hammerhead', 'rainforest-arapaima': 'arapaima', 'fjord-greenland': 'greenlandshark', 'west-flathead': 'flathead', 'keys-goliath': 'goliath',
 };
 /** The pretend maps' fish take after a real cousin: the same kind of fish at Forest Lake, but for these. */
 const COUSIN_OF = {
   'space-moon': 'opah', 'rainbow-unicorn': 'unicornfish',
   // the December fish (fishing.js HOLIDAY_FISH) are all pretend, each with a real cousin
   'meadow-globe': 'bluegill', 'sunset-cane': 'moray', 'ocean-present': 'puffer', 'space-lights': 'midshipman', 'castle-jester': 'pike',
-  'volcano-cocoa': 'carp', 'rainforest-poinsettia': 'piranha', 'fjord-aurora': 'dollyvarden', 'west-lantern': 'rainbowtrout', 'rainbow-mint': 'puffer', 'galaxy-tree': 'angelfish',
+  'volcano-cocoa': 'carp', 'rainforest-poinsettia': 'piranha', 'fjord-aurora': 'dollyvarden', 'west-lantern': 'rainbowtrout', 'keys-parade': 'cowfish', 'rainbow-mint': 'puffer', 'galaxy-tree': 'angelfish',
   // the pretend lakes' deep water giants
   'space-serpent': 'oarfish', 'volcano-magma': 'coelacanth', 'rainbow-mallow': 'mola', 'galaxy-constellation': 'whaleshark',
 };
@@ -411,6 +451,7 @@ export const DECEMBER_FACTS = {
   'volcano-cocoa': 'Lava Lake keeps it just the right warmth: not too hot, not too cold. Its marshmallows never melt, and it shares them with the ember minnows.',
   'rainforest-poinsettia': 'Its flower opens a little more each day of December and is all the way open on Christmas morning. It has piranha teeth, but it only nibbles fruit in December.',
   'west-lantern': 'It glows like a ranch lantern on the darkest December nights, so the cowboys camped by the gorge always know where the river bends.',
+  'keys-parade': 'Every December the boats in the Keys put on lights and sail in a parade. This fish swims along at the very end and hopes nobody notices that it is not a boat.',
   'fjord-aurora': 'On the longest nights its stripes glow just like the northern lights above the fjord. Eagles swoop down to look, thinking the sky fell into the water.',
   'rainbow-mint': 'When it puffs up, Candy Pond smells like peppermint for a whole day. Its tail is the twist of its own wrapper.',
   'galaxy-tree': 'It decorates itself! Every year it picks up a new bauble from the stars at Star Lake, and its star topper shines brightest on Christmas Eve.',

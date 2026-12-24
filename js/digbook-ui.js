@@ -111,12 +111,12 @@ export function openDinoPage(kid, id) {
   if (!kid || !d) return;
   const bones = kid.digBones || {}; const a = d.about;
   const facts = [['🔤 Name means', a.means], ['🕰️ When', a.when], ['🗺️ Where', a.where], ['📏 Size', a.size], ['🍽️ Ate', a.eats], ['🤩 Wow!', a.wow],
-    ['💀 Skull', d.common ? 'Can turn up on every map' : `Only at ${mapName(d.skullMap)}`]];
+    ['💀 Skull', d.common ? 'Can turn up on every map with dinosaurs' : `Only at ${mapName(d.skullMap)}`]];
   openModal(`
     <div class="fishpage digpage" style="--kid:${esc(kid.color)}">
       <button class="btn ghost small-btn fp-back" data-action="dig-book-back">◀ Dig book</button>
       <h2>${esc(d.name)}</h2>
-      <p class="muted small">Say it: ${esc(d.say)}${d.notDino ? ' · Not a dinosaur: a giant sea lizard!' : ''}</p>
+      <p class="muted small">Say it: ${esc(d.say)}${d.notDino ? ` · Not a dinosaur: ${esc(d.notWhat || 'a giant sea lizard')}!` : ''}</p>
       <div class="dig-sk"><img src="${img(`s:${d.id}:${progressKey(bones, d)}`, () => skeletonPic(d.id, bones), 3)}" alt=""></div>
       ${printHtml(kid, d)}
       <dl class="dig-facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>

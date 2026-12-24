@@ -4,7 +4,7 @@
 //
 // Every map has its own hill, and it slides all year in its own way: grass in the meadow
 // summer, sand dunes on the beach, a mud slide in the rainforest, black ash on the volcano,
-// moon dust in space, a glacier on the fjord, red sand dunes in the west. Winter brings snow to the maps that get it
+// moon dust in space, a glacier on the fjord, red sand dunes in the west, white sand, shave ice and a bridge in the Florida Keys. Winter brings snow to the maps that get it
 // (hillFor). Each day has one "snow kind" for everybody (snowOfDay), like the fishing bait of
 // the day: fast, soft or slow, with words that fit the hill (icy snow, packed sand...).
 //
@@ -60,6 +60,8 @@ export const SURFACES = {
   ash: { id: 'ash', name: 'volcanic ash', friction: 0.95, kinds: [['Glassy cinders', '🪨'], ['Fluffy ash', '🌫️'], ['Warm, sticky ash', '♨️']], spray: '#868e96' },
   dust: { id: 'dust', name: 'moon dust', friction: 0.9, kinds: [['Smooth dust', '🌑'], ['Deep dust', '🌫️'], ['Clumpy dust', '🪨']], spray: '#ced4da' },
   stardust: { id: 'stardust', name: 'golden stardust', friction: 0.95, kinds: [['Shiny stardust', '✨'], ['Deep stardust', '🌟'], ['Sticky stardust', '🍯']], spray: '#ffe066' },
+  shaveice: { id: 'shaveice', name: 'shave ice', friction: 1, kinds: [['Slick shave ice', '🧊'], ['Fluffy shave ice', '🍧'], ['Drippy shave ice', '💧']], spray: '#e6fbff' },
+  bridge: { id: 'bridge', name: 'the old bridge', friction: 0.95, kinds: [['Dry, fast road', '☀️'], ['Sand on the road', '🏖️'], ['Wet, puddly road', '💧']], spray: '#e8e0d4' },
   rainbow: { id: 'rainbow', name: 'a rainbow slide', friction: 1.1, kinds: [['Slippery rainbow', '🌈'], ['Fluffy cloud', '☁️'], ['Sticky candy', '🍬']], spray: '#ff8cc6' },
 };
 
@@ -79,6 +81,8 @@ export function snowWords(kind, surface) {
  * props: colors for the trees and rocks along the hill. props names what grows on the hill;
  * hazards names what's in the way (each game draws them its own way).
  * winterPal: colors that change in winter.
+ * games: a map whose games each have a hill of their own (there are no hills in the Florida Keys, so
+ * they are made up): { ski, bike } with whatever is different from the sled's.
  */
 export const HILLS = {
   'bg-meadow': {
@@ -126,6 +130,23 @@ export const HILLS = {
     pal: { sky: ['#5fa8e0', '#fde2b8'], far: ['#dca08a', '#c98466'], ground: ['#f8c088', '#e0905e', '#b05a44'], props: ['#2e704a', '#9aac80', '#82343a'] },
     props: ['saguaro', 'sagebrush', 'rock'], hazards: ['cactus', 'barrel', 'cowskull'],
   },
+  'bg-keys': {
+    name: 'Sugar Sand Dune', surface: 'sand', winter: null, gravity: 1,
+    pal: { sky: ['#3aa8e8', '#c8f4f0'], far: ['#8fd8c8', '#4cc4d2'], ground: ['#fffdf4', '#f3e2c8', '#cfa896'], props: ['#2c7a4a', '#ff8aa8', '#925848'] },
+    props: ['coconut', 'seagrape', 'flamingo'], hazards: ['conch', 'cooler', 'rooster'],
+    games: {
+      ski: {
+        name: 'Shave Ice Mountain', surface: 'shaveice', look: 'keys-ice',
+        pal: { sky: ['#3aa8e8', '#c8f4f0'], far: ['#d8f4f8', '#b0e0ec'], ground: ['#ffffff', '#dff4fa', '#a4d4e6'], props: ['#8cc83c', '#e8487c', '#ff9430'] },
+        hazards: ['cherry', 'limewedge', 'icecube'],
+      },
+      bike: {
+        name: 'Old Seven Mile Bridge', surface: 'bridge', look: 'keys-bridge',
+        pal: { sky: ['#3aa8e8', '#c8f4f0'], far: ['#8fd8c8', '#4cc4d2'], ground: ['#f4eee2', '#c4bcb8', '#8e8c98'], props: ['#927062', '#ffffff', '#e8566a'] },
+        props: ['pelicanpost', 'bridgelamp', 'seamark'],
+      },
+    },
+  },
   'bg-space': {
     name: 'Crater Rim', surface: 'dust', winter: null, gravity: 0.45,
     pal: { sky: ['#0b1026', '#1b1f4b'], far: ['#5c5f8a', '#474a73'], ground: ['#c3c6dd', '#9a9fc4', '#6d7199'], props: ['#3bc9db', '#adb5bd', '#e9ecef'] },
@@ -147,15 +168,17 @@ export const DEFAULT_HILL = 'bg-meadow';
 
 /**
  * The hill on a map in a season, ready to draw: { id, name, surface, gravity, pal, props,
- * hazards, snowy }. Winter turns the maps that get snow white (and swaps their colors).
+ * hazards, snowy, look }. Winter turns the maps that get snow white (and swaps their colors).
+ * game: 'ski' or 'bike', where a map has another hill for it (games; anything else: the map's own).
+ * look: which backdrop js/hillart.js paints behind it (the map's id, or that hill's own).
  */
-export function hillFor(mapId, season = 'summer') {
+export function hillFor(mapId, season = 'summer', game = null) {
   const id = HILLS[mapId] ? mapId : DEFAULT_HILL;
-  const h = HILLS[id];
+  const h = { ...HILLS[id], ...HILLS[id].games?.[game] };
   const surface = (season === 'winter' && h.winter) || h.seasons?.[season] || h.surface;
   const extra = season === 'winter' && h.winter ? h.winterPal : season === 'autumn' ? h.autumnPal : null;
   const pal = { ...h.pal, ...(extra || {}) };
-  return { id, name: h.name, surface, gravity: h.gravity, pal, props: h.props, hazards: h.hazards, snowy: surface === 'snow' || surface === 'glacier' };
+  return { id, name: h.name, surface, gravity: h.gravity, pal, props: h.props, hazards: h.hazards, snowy: surface === 'snow' || surface === 'glacier' || surface === 'shaveice', look: h.look || id };
 }
 
 /** How fast a hill runs today: the surface's friction x the snow kind's speed. */

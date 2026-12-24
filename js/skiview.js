@@ -36,8 +36,9 @@ import { bayer } from './pixelkit.js';
 import { paintSteps, groundTones, groundTex, floorOf, sizeK, LIFE, TOP, SIZES, RARITIES } from './skiart.js';
 import { CRACK } from './skislope.js';
 import { paintBuddy, HEAVY, scaredPose, sized } from './skibacks.js';
-import { paintChaser, LANE, BACK_KS, BACK_USE } from './chaserbacks.js';
-import { chaserFor, APPEAR_T } from './chasers.js';
+import { paintChaser, chaserSide, LANE, BACK_KS, BACK_USE } from './chaserbacks.js';
+import { OWN_BACKS } from './chaserart.js';
+import { CHASERS, chaserFor, APPEAR_T } from './chasers.js';
 import { CHASE, laneX } from './skichase.js';
 import { from, SKI_COLORS, PACE } from './skirules.js';
 import { barFloor, boostAt } from './skihud.js';
@@ -96,8 +97,11 @@ const MAT = ['floor', 'floorDark', 'deep', 'piste', 'rung', 'edge', 'band', 'ban
   'basalt', 'basaltLo', 'obsidian', 'spring', 'lavaRiver', 'river', 'riverHi', 'bark', 'barkHi', 'temple', 'salt', 'rail', 'gold', 'canyon',
   'pad', 'padRim', 'padHi', 'padHot', 'padDim', 'well', 'wellCore', 'wellArm', 'wellArmLo', 'wellRim',
   'tubeFloor', 'dishIce', 'metal', 'metalLo', 'tread', 'cometIce', 'cometHi', 'wormLane', 'syrup', 'candyDeck', 'candyHi', 'goldIce', 'sparkle', 'skyGap', 'rainbowDeck',
-  'ringIce', 'goldLo', 'nebula', 'nebulaHi', 'void', 'flare', 'flareHi', 'goldLine'];
+  'ringIce', 'goldLo', 'nebula', 'nebulaHi', 'void', 'flare', 'flareHi', 'goldLine',
+  'syrup0', 'syrup0Hi', 'syrup0Lo', 'syrup0Ice', 'syrup1', 'syrup1Hi', 'syrup1Lo', 'syrup1Ice', 'syrup2', 'syrup2Hi', 'syrup2Lo', 'syrup2Ice', 'silver', 'silverHi', 'silverLo', 'pie', 'pieHi', 'flash'];
 const M = Object.fromEntries(MAT.map((m, i) => [m, i]));
+/** Shave Ice Mountain's syrup rivers (S.tide.flavor): each flavor's syrup, its shine, its dark edge, the ice it has soaked into. */
+const SYRUP = [0, 1, 2].map((n) => ({ m: M[`syrup${n}`], hi: M[`syrup${n}Hi`], lo: M[`syrup${n}Lo`], ice: M[`syrup${n}Ice`] }));
 /** What glows (lava): it fades toward the haze only this much of the way, so that it reads from the horizon down. */
 const GLOWS = new Set(['lava', 'lavaHi', 'lavaHot', 'lavaRiver', 'padRim', 'padHi', 'padHot', 'wellArm', 'flare', 'flareHi']); const GLOW_FADE = 0.35;
 /** What a chute's floor is made of: under (a bridge's gap), deck, hi (its lit edge); bank, bankLo, ice (an ice chute); lane; line (a ride's). */
@@ -111,6 +115,13 @@ const KEEP = 3;
 const kept = { sky: [], things: [], buddy: [], chaser: [] };
 const find = (list, key) => list.find((e) => e.key === key)?.val;
 const keep = (list, key, val) => { list.push({ key, val }); if (list.length > KEEP) list.shift(); return val; };
+
+/** paintChaser (js/chaserbacks.js) for a chaser whose back js/chaserart.js draws (OWN_BACKS): the same pictures, a step at a time. */
+function* paintOwnChaser(id, into) {
+  into.backs = {}; into.side = {}; into.count = 0;
+  for (const fr of Object.keys(BACK_USE)) { into.backs[fr] = []; for (const k of BACK_USE[fr]) { into.at = `${id} ${fr}:${k}`; into.backs[fr][k] = OWN_BACKS[id](fr, SIZES[k] * 2); into.count += 1; yield; } }
+  for (const fr of ['cheer0', 'cheer1', 'run0', 'run1']) { into.side[fr] = [chaserSide(id, fr, false), chaserSide(id, fr, true)]; into.count += 1; yield; }
+}
 
 export class SkiView {
   /** o: { CW, CH } the field canvas, in fine pixels. */
@@ -264,14 +275,14 @@ export class SkiView {
     if (cid) {
       if (!chL) {
         const into = {};
-        for (const _ of paintChaser(cid, into)) { this.work.painted += 1; this.at = `chaser ${into.at}`; yield; } // eslint-disable-line no-unused-vars
+        for (const _ of OWN_BACKS[cid] ? paintOwnChaser(cid, into) : paintChaser(cid, into)) { this.work.painted += 1; this.at = `chaser ${into.at}`; yield; } // eslint-disable-line no-unused-vars
         const out = (q) => { q.c = q.pic.canvas(); q.w = q.pic.w; q.h = q.pic.h; fresh.push(q.c); return q; };
         for (const row of Object.values(into.backs)) for (const q of row) if (q) out(q);
         for (const pair of Object.values(into.side)) pair.forEach(out);
         chL = keep(kept.chaser, chKey, into);
       }
       if (!scared) { yield HEAVY; scared = keep(kept.buddy, scKey, sized(scaredPose(kid, SKI_COLORS[race.kid.tier]), LIFE, hz)); this.work.painted += 1; fresh.push(scared.c); }
-      const lc = C(LANE[cid] || '#e03131');
+      const lc = C(LANE[cid] || CHASERS[cid]?.lane || '#e03131');
       P.chaser = chL; P.scared = scared;
       P.laneCol = [lc, mixc(lc, [255, 255, 255], 0.72), mixc(lc, [27, 20, 48], 0.62), mixc(lc, [27, 20, 48], 0.22)].map(pack);
       yield;
@@ -420,7 +431,21 @@ export class SkiView {
       // on the sea's side (away from the piste's middle) a sliver of turquoise shallow water with the
       // foam on it: a scalloped white line washing in and out a little, a broken one just behind it
       // (where the strip crosses the middle, the sea's side hands over from one edge to the other)
-      if (tide) {
+      if (tide?.flavor) {
+        // a syrup river: the ice stained beside it, a dark rim on its right side (the light comes from the
+        // left), long glints winding down with the flow, a bright line along the left rim
+        const tx = tide.at(z, c, pw); const hw = tide.hw + 0.9 * Math.sin(z * 0.11) + 0.5 * Math.sin(z * 0.31); const q = SYRUP[tide.flavor(z)];
+        const span = (wa, wb, m) => { const a = X(wa); fill(o, a, Math.max(a + 1, X(wb)), m, i); };
+        const soak = 1.6 + (hash2(Math.floor(z / 3), 7) % 5) * 0.4;
+        span(tx - hw - soak, tx + hw + soak, q.ice); span(tx - hw, tx + hw, q.m); span(tx + hw - 1.8, tx + hw, q.lo);
+        if (dz < 6) {
+          span(tx - hw + 0.7, tx - hw + 1.6, q.hi);
+          for (let k = 0; k < 3; k += 1) { // (they slide down the hill a little faster than you see the ice go by)
+            const u = ((z - t * 30 + k * 23) / 46) % 1; const v = u < 0 ? u + 1 : u; if (v > 0.55 - k * 0.1) continue;
+            const g = tx + (k - 1) * hw * 0.5 + Math.sin(z * 0.07 + k * 2) * 1.4; const th = 0.9 * Math.sin((v / (0.55 - k * 0.1)) * Math.PI) + 0.2; span(g - th, g + th, k === 1 ? M.foam : q.hi);
+          }
+        }
+      } else if (tide) {
         const tx = tide.at(z, c, pw); const hw = tide.hw;
         const span = (wa, wb, m) => { const a = X(Math.min(wa, wb)); fill(o, a, Math.max(a + 1, X(Math.max(wa, wb))), m, i); };
         span(tx - hw, tx + hw, M.wet);

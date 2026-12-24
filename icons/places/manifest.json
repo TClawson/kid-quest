@@ -46,6 +46,11 @@
    "cut": [0, 218, 224, 224],
    "fingerprint": "973142ed93860094"
   },
+  "bg-keys": {
+   "file": "icons/places/bg-keys.png",
+   "cut": [0, 528, 224, 224],
+   "fingerprint": "25692cc7a9679036"
+  },
   "bg-rainbow": {
    "file": "icons/places/bg-rainbow.png",
    "cut": [218, 336, 224, 224],

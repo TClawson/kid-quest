@@ -122,6 +122,9 @@ test("the night's small lights: fireflies in the warm months, in the dark, off t
   const sea = villageLayout('bg-ocean');
   const S = ambientPlan(sea, new Uint32Array(sea.W * sea.H).fill(DARK), 0, { night: true, season: { season: 'winter', progress: 0.5 } });
   assert.ok(S.motes.length >= 60 && S.motes.length % 3 === 0, `plankton in threes (${S.motes.length})`);
+  // it is always summer in the Florida Keys: fireflies in December too
+  const keys = villageLayout('bg-keys');
+  assert.ok(ambientPlan(keys, new Uint32Array(keys.W * keys.H).fill(DARK), 0, { night: true, season: { season: 'winter', progress: 0.5 } }).motes.length >= 20);
   const west = villageLayout('bg-west');
   assert.equal(ambientPlan(west, new Uint32Array(west.W * west.H).fill(DARK), 0, { night: true }).motes.length, 0);
 });

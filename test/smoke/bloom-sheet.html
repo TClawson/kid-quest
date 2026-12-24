@@ -119,7 +119,7 @@ if (mode === 'village') {
   // the landmark, standing (as if its treasure map were finished)
   const lm = L.landmark;
   try {
-    const mods = { oak: ['oakart.js', 'startOak'], wreck: ['wreckart.js', 'startWreck'], galleon: ['galleonart.js', 'startGalleon'], cave: ['caveart.js', 'startCave'], gate: ['gateart.js', 'startGate'], stone: ['stoneart.js', 'startStone'], kapok: ['kapokart.js', 'startKapok'], goldpot: ['goldpotart.js', 'startGoldpot'], starwhale: ['starwhaleart.js', 'startStarwhale'] };
+    const mods = { oak: ['oakart.js', 'startOak'], wreck: ['wreckart.js', 'startWreck'], galleon: ['galleonart.js', 'startGalleon'], cave: ['caveart.js', 'startCave'], gate: ['gateart.js', 'startGate'], stone: ['stoneart.js', 'startStone'], kapok: ['kapokart.js', 'startKapok'], goldpot: ['goldpotart.js', 'startGoldpot'], starwhale: ['starwhaleart.js', 'startStarwhale'], buoy: ['buoyart.js', 'startBuoy'] };
     const [file, fn] = mods[lm.art];
     const mod = await import(`../../js/${file}`);
     const lc = document.createElement('canvas'); lc.width = lm.w; lc.height = lm.h;

@@ -18,6 +18,8 @@ import { whaleFrames, paintWorm } from './showart.js';
 import { kingFrames } from './castlelife.js';
 import { sprite as inked, CRAB, draw as drawRows } from './maplife.js';
 import { nightColor, nightSprite } from './nightfx.js';
+import { isleDepth } from './isles.js';
+import { dolphin } from './keyssprites.js';
 
 const FPS = 15;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -139,6 +141,8 @@ const mixStops = (stops, u) => {
   return [0, 1, 2].map((j) => stops[i][j] + (stops[i + 1][j] - stops[i][j]) * f);
 };
 
+const GLOWS = ['130, 255, 240', '150, 210, 255', '190, 255, 170'];
+const pick3 = (list) => list[Math.floor(Math.random() * list.length)];
 export const LINGER = {
   // The Great Oak: the fireflies stay
   'bg-meadow': {
@@ -801,6 +805,50 @@ Object.assign(LINGER, {
 
   // The red rock arch: the sunset stays as a warm dusk, coyotes sit on the rocks and answer each
   // other's howls across the map, and a tumbleweed rolls by now and then
+  // The striped buoy: the glow of the sunset stays on the islands, the sea twinkles with little
+  // glowing things that light up round the boat (and the buddy at the water's edge), and dolphins
+  // come leaping by in a shower of light
+  'bg-keys': {
+    tint: [120, 40, 90, 0.26],
+    init(env) {
+      const wa = env.L.water[0]; const sea = (x, y) => isleDepth(wa, x, y);
+      const lights = [];
+      while (lights.length < 420) { const x = rand(2, env.W - 2); const y = rand(2, env.H - 2); if (sea(x, y) > 3) lights.push({ x, y, ph: rand(0, 30), sp: rand(0.5, 1.3), c: pick3(GLOWS) }); }
+      const spots = []; // where there is room for a leap
+      for (let n = 0; n < 4000 && spots.length < 40; n += 1) { const x = rand(50, env.W - 50); const y = rand(60, env.H - 20); if ([-34, 0, 34].every((d) => sea(x + d, y) > 9) && (x < 180 || x > 268 || y < 250 || y > 460)) spots.push([x, y]); }
+      return { lights, spots, sea, leap: null, next: 11, pic: dolphin() };
+    },
+    low(ctx, t, env, st) {
+      const on = env.fade * ease((t - 3) / 5);
+      if (on <= 0.01) return;
+      const v = env.view(); const b = env.buddy();
+      for (const l of st.lights) {
+        if (!inView(v, l.x, l.y)) continue;
+        const near = Math.max(0, 1 - Math.hypot(l.x - b.x, l.y - b.y) / 60);
+        const k = Math.max(near, Math.max(0, Math.sin(t * l.sp + l.ph)) ** 4);
+        if (k < 0.05) continue;
+        const x = Math.round(l.x + Math.sin(t * 0.6 + l.ph) * 2); const y = Math.round(l.y);
+        ctx.fillStyle = `rgba(${l.c}, ${(on * k * 0.95).toFixed(3)})`; ctx.fillRect(x, y, k > 0.6 ? 2 : 1, 1);
+        if (k > 0.75) { ctx.fillStyle = `rgba(${l.c}, ${(on * 0.35).toFixed(3)})`; ctx.fillRect(x - 1, y, 4, 1); ctx.fillRect(x, y - 1, 2, 3); }
+      }
+    },
+    high(ctx, t, env, st) {
+      const on = env.fade * ease((t - 8) / 2);
+      if (on <= 0.01) return;
+      const v = env.view();
+      if (!st.leap && t > st.next) { const s = st.spots.filter(([x, y]) => inView(v, x, y, -20)); const p = s[Math.floor(Math.random() * s.length)]; if (p) st.leap = { x: p[0], y: p[1], t0: t, dir: Math.random() < 0.5 ? -1 : 1 }; else st.next = t + 3; }
+      const j = st.leap;
+      if (!j) return;
+      const u = (t - j.t0) / 1.6;
+      if (u > 1.4) { st.leap = null; st.next = t + rand(12, 24); return; }
+      const px = (w) => j.x + j.dir * (w - 0.5) * 60; const py = (w) => j.y - Math.sin(w * Math.PI) * 32;
+      if (u < 1) {
+        ctx.save(); ctx.globalAlpha = on; ctx.beginPath(); ctx.rect(0, 0, env.W, Math.round(j.y)); ctx.clip();
+        ctx.translate(Math.round(px(u)), Math.round(py(u))); ctx.scale(j.dir, 1); ctx.rotate((u - 0.5) * 1.5); ctx.drawImage(env.night ? nightSprite(st.pic, env.theme) : st.pic, -20, -10); ctx.restore();
+      }
+      for (let k = 0; k < 16; k += 1) { const w = u - k * 0.03; if (w <= 0 || w >= 1) continue; ctx.fillStyle = `rgba(${GLOWS[k % 3]}, ${(on * (1 - k / 16)).toFixed(3)})`; ctx.fillRect(Math.round(px(w) + Math.sin(k * 9) * 5), Math.round(py(w) + 6 + Math.cos(k * 7) * 5), 1 + (k % 3 === 0), 1); }
+    },
+  },
   'bg-west': {
     tint: [80, 30, 70, 0.3],
     init(env) {

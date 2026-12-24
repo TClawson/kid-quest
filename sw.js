@@ -340,6 +340,7 @@ const SHELL = [
   'icons/places/bg-rainforest.png',
   'icons/places/bg-fjord.png',
   'icons/places/bg-west.png',
+  'icons/places/bg-keys.png',
   'icons/places/bg-rainbow.png',
   'icons/places/bg-galaxy.png',
   'icons/workshop/rangers.png',

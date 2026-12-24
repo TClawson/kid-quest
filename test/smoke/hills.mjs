@@ -153,7 +153,7 @@ try {
     skies.add(r.sums.sky); nears.add(r.sums.near); soils.add(r.sums.soil);
   }
   const n = Object.keys(res.maps).length;
-  assert.equal(n, 11);
+  assert.equal(n, 12);
   assert.equal(skies.size, n, 'every hill has its own sky');
   assert.equal(nears.size, n, 'every hill has its own next hill over');
   assert.equal(soils.size, n, 'every hill has its own ground');

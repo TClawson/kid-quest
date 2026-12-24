@@ -95,6 +95,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 export const TWISTS = {
   'bg-meadow': 'piles', 'bg-castle': 'moats', 'bg-sunset': 'dunes', 'bg-ocean': 'bubbles', 'bg-volcano': 'vents',
   'bg-rainforest': 'vines', 'bg-fjord': 'glide', 'bg-west': 'tumbleweeds', 'bg-space': 'craters', 'bg-rainbow': 'gumdrops', 'bg-galaxy': 'stars',
+  'bg-keys': 'hammocks',
 };
 /** What the hill's twist says at the start. */
 export const TWIST_TIPS = {
@@ -109,6 +110,7 @@ export const TWIST_TIPS = {
   craters: 'Moon jumps are floaty. Little taps go a long way!',
   gumdrops: 'Bounce on the gumdrops! Keep bouncing for a streak!',
   stars: 'Catch the shooting stars while you are in the air!',
+  hammocks: 'Land in a hammock and it flings you sky high!',
 };
 
 /**
@@ -227,13 +229,15 @@ export class Sledding {
     // the west: tumbleweeds blown up the dune toward you (they start rolling once they're in sight)
     if (tw === 'tumbleweeds') twistAt((x) => this.hazards.push({ x, w: 12, h: 9, type: 'tumbleweed', bounce: true, surf: null, roll: -(18 + Math.round(r() * 14)), ph: r() * 6 }), 210, 300);
     if (tw === 'gumdrops') twistAt((x) => this.hazards.push({ x, w: 10, h: 7, type: 'gumdrop', bounce: true, surf: null }), 170, 300);
+    // the Keys: hammocks slung between two little palms
+    if (tw === 'hammocks') twistAt((x) => this.hazards.push({ x, w: 20, h: 8, type: 'hammock', bounce: true, fling: 215, surf: null }), 230, 300);
     // things in the way: on the ground, more in the middle, some on the high line
     const types = this.hill.hazards;
     for (let x = 260; x < BIG_AT - 60; x += (x < ACT2 ? 260 : 130) + r() * 110) {
       const xx = Math.round(x);
-      if (!free(xx - 12, xx + 12) || this.puddles.some((p) => xx > p.x0 - 10 && xx < p.x1 + 10)) continue;
+      if (!free(xx - 12, xx + 12) || this.puddles.some((p) => xx > p.x0 - 10 && xx < p.x1 + 10) || this.hazards.some((z) => z.type === 'hammock' && Math.abs(z.x - xx) < 34)) continue;
       const type = types[Math.floor(r() * types.length)];
-      this.hazards.push({ x: xx, w: 9, h: type === 'log' || type === 'driftwood' || type === 'root' ? 5 : 7, type, surf: null, vx: type === 'crab' ? -10 : 0 });
+      this.hazards.push({ x: xx, w: 9, h: type === 'log' || type === 'driftwood' || type === 'root' ? 5 : 7, type, surf: null, vx: type === 'crab' ? -10 : type === 'rooster' ? -7 : 0 });
     }
     for (const l of this.ledges) {
       const n = l.level === 2 ? 0 : (l.x1 - l.x0 > 170 ? 2 : 1);
@@ -568,7 +572,7 @@ export class Sledding {
       const onSame = R.on ? R.on === (z.surf || 'g') : true;
       if (!onSame || R.y < sy - z.h) continue;
       if (z.bounce) {
-        if (R.vy >= 0) { R.on = null; R.vy = -175 * Math.sqrt(this.hill.gravity); R.jumps = 1; z.squish = this.t; this.sound = 'plop'; this.bumpStreak(z.type === 'tumbleweed' ? 'Bounce!' : 'Boing!'); }
+        if (R.vy >= 0) { R.on = null; R.vy = -(z.fling || 175) * Math.sqrt(this.hill.gravity); R.jumps = 1; z.squish = this.t; this.sound = 'plop'; this.bumpStreak(z.type === 'tumbleweed' ? 'Bounce!' : z.type === 'hammock' ? 'Sproing!' : 'Boing!'); }
         continue;
       }
       z.hit = true;
@@ -918,6 +922,17 @@ export class Sledding {
       // snow and stardust glitter
       if (glitter && hash1(wx) < 0.04 && ((Math.floor(this.t * 3) + wx) % 5 === 0)) P('#ffffff', sx, gy + 3);
     }
+    // the dune runs down into the sea, past the finish
+    if (this.hill.id === 'bg-keys' && cx + W > RUN_LEN + 50) {
+      const from = RUN_LEN + 50; const level = Math.round(this.groundAt(from)) - cy;
+      for (let sx = Math.max(0, from - cx); sx < W; sx += 1) {
+        const wx = cx + sx; const y = level + Math.round(Math.sin(wx * 0.09 + this.t * 1.6) * 0.8); const g = Math.round(this.groundAt(wx)) - cy;
+        if (g <= y) continue;
+        const deep = g - y; const band = (col, a, b) => { if (deep > a) P(col, sx, y + a, 1, Math.min(b, deep) - a); };
+        band('#fffdf4', 0, 1); band('#a4ece0', 1, 4); band('#54d0cc', 4, 10); band('#24a8bc', 10, H);
+        if (deep > 21 && (wx + Math.floor(this.t * 5)) % 23 < 6) P('#a4ece0', sx, y + 6 + (Math.floor(wx / 23) % 3) * 7);
+      }
+    }
     // ramp lips: a bright cap and chevrons, so the jump can be seen coming
     for (const p of this.ramps) {
       const lx = p.x + p.w - cx; if (lx < -20 || lx > W + 20) continue;
@@ -1050,6 +1065,12 @@ export class Sledding {
     }
     // the west: wisps of sand blowing up the dunes
     if (this.hill.id === 'bg-west') for (let i = 0; i < 10; i += 1) { const x = Math.round(((i * 89 - this.t * (50 + (i % 3) * 14) - this.camX * 0.8) % W + W) % W); const y = Math.round(H * 0.45 + ((i * 47) % Math.round(H * 0.5))); P('rgba(248,220,180,0.5)', x, y, 3 + (i % 3) * 2, 1); }
+    // the Keys: pelicans gliding by in a line, the way they really do
+    if (this.hill.id === 'bg-keys') for (let i = 0; i < 4; i += 1) {
+      const x = Math.round((((this.t * 13 - this.camX * 0.05 - i * 15) % (W + 160)) + W + 160) % (W + 160)) - 40; const y = Math.round(H * 0.2 + i * 2 + Math.sin(this.t * 0.9 - i * 0.5) * 3);
+      const up = (this.t * 0.7 - i * 0.12) % 3 < 0.7 && Math.floor(this.t * 6) % 2; // (a few flaps, then a long glide)
+      PELICAN_FLY[up ? 1 : 0].forEach((row, j) => { for (let k = 0; k < row.length; k += 1) if (row[k] !== '.') P(PELICAN_COLS[row[k]], x + k, y + j); });
+    }
     if (this.hill.id === 'bg-ocean') for (let i = 0; i < 14; i += 1) P('rgba(165,216,255,0.5)', Math.round(((i * 71 - this.camX * 0.4) % W + W) % W), Math.round(((i * 29 - this.t * 16) % H + H) % H), 1, 1);
   }
 
@@ -1221,9 +1242,16 @@ const LEDGE = {
   'bg-meadow': ['#c98a4b', '#8b5a2b', '#5c3a1e'], 'bg-castle': ['#ced4da', '#868e96', '#495057'], 'bg-sunset': ['#e9d2b4', '#c9a27a', '#8d6e63'],
   'bg-ocean': ['#ff8787', '#f06595', '#a61e4d'], 'bg-volcano': ['#495057', '#343a40', '#212529'], 'bg-rainforest': ['#8ce99a', '#6e4b2a', '#4a3220'],
   'bg-fjord': ['#e7f5ff', '#a5d8ff', '#4dabf7'], 'bg-west': ['#f8cc96', '#c4644a', '#82343a'], 'bg-space': ['#e9ecef', '#adb5bd', '#495057'], 'bg-rainbow': ['#ffffff', '#f1f3f5', '#d0bfff'], 'bg-galaxy': ['#fff3bf', '#ffd43b', '#b8860b'],
+  'bg-keys': ['#fff6e6', '#c8b0a0', '#7c6470'], // a sun-bleached dock
 };
 
 // ---------- art helpers ----------
+/** A brown pelican flying to the right, neck tucked in: its wings out for a glide, and up in a flap. */
+const PELICAN_FLY = [
+  ['..............', '......bbd.....', '.d.bbbllld.ww.', 'ddbbbblllbbwko', '...bbbbbbbbwoo', '.....dddd...o.'],
+  ['..dd..........', '...dbl........', '.d..bbll...ww.', 'ddbbbblllbbwko', '...bbbbbbbbwoo', '.....dddd...o.'],
+];
+const PELICAN_COLS = { b: '#8c6c6c', l: '#b89888', d: '#5c4a60', w: '#fff4e0', k: '#2c2140', o: '#f0b06c' };
 /** Ground colors where the hill's own ones are hard to read (the galaxy's gold finds on gold). */
 const GROUND_FIX = { 'bg-galaxy': ['#ffe066', '#d4a017', '#7a5b00'] };
 /** Dark maps: finds get a light rim so they show. */
@@ -1312,6 +1340,39 @@ function drawHazard(P, z, x, y, t, hill) {
     P(c1, x - Math.round(w / 4), y - h + 1, 2, 1); P(c3, x - Math.round(w / 2) + 1, y - 1, w - 1, 1);
   };
   if (ty === 'gumdrop') { const c = ['#ff6b6b', '#69db7c', '#ffd43b', '#4dabf7'][Math.abs(Math.round(z.x / 7)) % 4]; for (let j = 0; j < 7 - squish; j += 1) { const half = Math.round(5 * Math.sqrt(1 - ((j - 6.5 + squish) / 7) ** 2)); P(c, x - half, y - 7 + squish + j, half * 2 + 1, 1); } P('#ffffff', x - 2, y - 5 + squish, 1, 1); P('#ffffff', x + 1, y - 4 + squish); return; }
+  if (ty === 'hammock') {
+    // a striped hammock between two little palms; it stretches when someone lands in it, and swings after
+    const k = z.squish ? t - z.squish : 9; const dip = k < 0.12 ? 3 : k < 0.9 ? Math.round(Math.cos(k * 18) * 2 * (1 - k / 0.9)) : 0;
+    for (const d of [-1, 1]) {
+      const bend = k < 0.12 ? -d : 0; const px = x + d * 12;
+      for (let j = 0; j < 15; j += 1) { const u = px + d * Math.round((j / 15) ** 2 * 3) + (j > 9 ? bend : 0); P(j % 4 === 3 ? '#8c6a58' : '#d4b090', u, y - 1 - j); P('#8c6a58', u + 1, y - 1 - j); }
+      const tx = px + d * 3 + bend; const ty0 = y - 16;
+      for (const [dx, dy, c] of [[-1, -1, '#7cc456'], [-2, -1, '#7cc456'], [-3, 0, '#44984e'], [-4, 1, '#44984e'], [-5, 2, '#2c6e48'], [1, -1, '#7cc456'], [2, -1, '#44984e'], [3, 0, '#44984e'], [4, 1, '#2c6e48'], [5, 2, '#2c6e48'], [0, -2, '#d4ec7c'], [-1, -3, '#7cc456'], [1, -3, '#7cc456'], [0, 0, '#2c6e48'], [-2, 1, '#44984e'], [2, 1, '#2c6e48']]) P(c, tx + dx, ty0 + dy);
+    }
+    for (let i = -11; i <= 11; i += 1) {
+      const sag = Math.round((1 - (i / 11.5) ** 2) * (5 + dip)); const yy = y - 11 + sag; const s = ((i + 12) >> 1) % 3;
+      if (Math.abs(i) > 8) { P('#fff4e0', x + i, yy); continue; }
+      P(s === 0 ? '#ff8aa0' : s === 1 ? '#fff4e0' : '#4cc4c8', x + i, yy, 1, 2); P(s === 0 ? '#c84a78' : s === 1 ? '#d8b8b0' : '#24809c', x + i, yy + 2);
+    }
+    return;
+  }
+  if (ty === 'conch') {
+    // a big pink queen conch: a knobbly spire, a wide shiny lip
+    P('#f4c8a0', x - 5, y - 4, 3, 3); P('#fff0dc', x - 4, y - 5, 3, 2); P('#f4c8a0', x - 2, y - 7, 6, 6); P('#fff0dc', x - 2, y - 7, 3, 2); P('#fff0dc', x - 1, y - 8); P('#fff0dc', x + 2, y - 8); P('#d49878', x - 4, y - 1, 8, 1); P('#d49878', x - 2, y - 4, 1, 3);
+    P('#ff9cb0', x + 1, y - 5, 4, 4); P('#ffd4d8', x + 1, y - 6, 4, 1); P('#ffd4d8', x + 4, y - 5, 1, 3); P('#d85c84', x + 1, y - 4, 1, 3); P('#d85c84', x + 2, y - 2, 2, 1); return;
+  }
+  if (ty === 'cooler') {
+    // someone's picnic cooler, a lime soda sticking out of the ice
+    P('#7cc850', x + 1, y - 11, 2, 3); P('#d8f4a0', x + 1, y - 11, 1, 2); P('#e8f8ff', x - 3, y - 9, 7, 1); P('#b4dcf0', x - 1, y - 9); P('#ffffff', x - 5, y - 8, 11, 2); P('#c8d0e4', x + 3, y - 8, 3, 2); P('#f05a6c', x - 5, y - 6, 11, 6); P('#ff9494', x - 5, y - 6, 1, 6); P('#ff9494', x - 5, y - 6, 8, 1); P('#b0345c', x + 4, y - 6, 2, 6); P('#b0345c', x - 5, y - 1, 11, 1); P('#fff4e0', x - 2, y - 4, 4, 2); return;
+  }
+  if (ty === 'rooster') {
+    // a Key West rooster strutting up the dune, head bobbing
+    const leg = Math.floor(t * 6) % 2; const bob = z.hit || !z.vx ? 0 : leg;
+    P('#2c6e6c', x + 4, y - 11, 2, 6); P('#1c4464', x + 3, y - 12, 2, 3); P('#4cb09c', x + 5, y - 10, 1, 3); P('#1c4464', x + 6, y - 9, 1, 3); // the tail
+    P('#d8663c', x - 3, y - 7, 7, 4); P('#ffb45c', x - 4, y - 8, 4, 3); P('#8c3448', x - 1, y - 4, 4, 1); P('#8c3448', x + 1, y - 6, 2, 1);
+    P('#ffd078', x - 4 - bob, y - 11, 3, 4); P('#ffe8a0', x - 4 - bob, y - 11, 1, 3); P(INK, x - 4 - bob, y - 10); P('#f0384c', x - 4 - bob, y - 13, 1, 2); P('#f0384c', x - 3 - bob, y - 12, 2, 1); P('#f0384c', x - 2 - bob, y - 13); P('#f0384c', x - 5 - bob, y - 9, 1, 2); P('#ffa030', x - 6 - bob, y - 10, 1, 1);
+    P('#ffa030', x - 1 - leg, y - 3, 1, 3); P('#ffa030', x + 1 + leg, y - 3, 1, 3); return;
+  }
   if (ty === 'tumbleweed') {
     // a ball of dry twigs, rolling (it turns as it goes) and hopping on the wind
     const hop = z.hit ? 0 : Math.round(Math.abs(Math.sin(t * 5 + (z.ph || 0))) * 3);

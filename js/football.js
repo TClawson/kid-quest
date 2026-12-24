@@ -32,7 +32,7 @@ import { Player, playLook, rng, canvas, cellsCanvas, clamp, HAPPY } from './play
 import { drawPool, footballFrames, footHeading, conePic, paintGoalPost } from './propart.js';
 import { lostCanvas, keptCanvas } from './pixelkit.js';
 import { ZONE_COLORS, needle, zoneAt as zoneOf, pickZone, drawMeter, addPop, keepIn } from './meter.js';
-import { fieldLook, shadeFor, sprite } from './fieldlooks.js';
+import { fieldLook, shadeFor, sprite, drawRooster } from './fieldlooks.js';
 import { FZ, paintBack, drawSky, drawFront, paintGround } from './fieldart.js';
 import { FOOTBALL_TWISTS, twistFor } from './mapplay.js';
 import { FanWatch } from './fans.js';
@@ -340,6 +340,7 @@ export class Football {
     }
     this.stepDog(dt);
     this.stepDogs();
+    if (this.tw.roosters && dt > 0) this.stepRoosters(dt);
     this.fans.step(dt, this.phase === 'play');
     this.stepBall(dt);
   }
@@ -479,6 +480,8 @@ export class Football {
     if (tw.well) add('well', 1, 6);
     // Wild West: prairie dog holes, each dog popping up now and then on its own clock
     if (tw.dogs) { add('hole', tw.dogs, 4); for (const o of this.things) if (o.kind === 'hole') o.phase = this.r() * DOG.every; }
+    // Florida Keys: roosters strutting up and down the field
+    if (tw.roosters) { add('rooster', tw.roosters, 5); for (const o of this.things) if (o.kind === 'rooster') Object.assign(o, { y0: o.y, face: this.r() < 0.5 ? -1 : 1, way: this.r() < 0.5 ? -1 : 1, mad: -9, crow: 0, turnAt: this.t + 1 + this.r() * 2, walking: true }); }
   }
 
   /** Is the prairie dog in this hole up and looking around? */
@@ -523,9 +526,30 @@ export class Football {
       if (o.kind === 'mud') k *= tw.mudSlow;
       if (o.kind === 'ice') grip = 2.6;
       if (o.kind === 'vent' && !(p.boostUntil > this.t)) { p.boostUntil = this.t + 1.5; this.pop('Steam boost!', p.x, p.y - 30, '#ffa94d'); }
+      if (o.kind === 'rooster' && p === this.down.catcher && this.t >= o.mad + 1 && !(p.boostUntil > this.t)) { p.boostUntil = this.t + 1.5; o.mad = this.t + 1.5; o.after = p; this.pop('Bawk! Run!', p.x, p.y - 30, '#ffd43b'); this.sound = 'squeak'; }
     }
     if (p.boostUntil > this.t) k *= tw.boost;
     p.speed = RUN * k; p.grip = grip;
+  }
+
+  /** The roosters strut up and down; one that is bumped chases whoever did it for a moment. */
+  stepRoosters(dt) {
+    const f = this.f;
+    for (const o of this.things) {
+      if (o.kind !== 'rooster') continue;
+      if (this.t < o.mad) { // right at the runner's heels
+        const p = o.after; const dx = p.x - p.face * 9 - o.x; const dy = p.y - o.y; const d = Math.hypot(dx, dy) || 1; const sp = Math.min(d / dt, 88);
+        o.x += (dx / d) * sp * dt; o.y += (dy / d) * sp * dt; if (Math.abs(p.x - o.x) > 2) o.face = p.x > o.x ? 1 : -1;
+        o.y0 = clamp(o.y, f.y0 + 16, f.y1 - 14); o.walking = true;
+        continue;
+      }
+      if (this.t >= o.turnAt) {
+        // a few steps, a stop to look or crow, then the other way
+        o.walking = !o.walking; o.turnAt = this.t + (o.walking ? 1.2 + this.r() * 1.4 : 0.7 + this.r() * 0.6);
+        if (o.walking) { o.way = -o.way; if (this.r() < 0.4) o.face = -o.face; } else if (this.r() < 0.6) o.crow = o.turnAt;
+      }
+      if (o.walking) o.y = clamp(o.y + o.way * 9 * dt, Math.max(f.y0 + 12, o.y0 - 12), Math.min(f.y1 - 3, o.y0 + 12));
+    }
   }
 
   /** Rainbow Land: the fumbled ball bounces up off the candy grass for one more catch. */
@@ -710,6 +734,7 @@ export class Football {
     const things = [this.kid, this.vis].map((p) => ({ y: p.y, draw: () => this.drawPlayer(ctx, p) }));
     if (this.dog) things.push({ y: this.dog.y, draw: () => this.drawDog(ctx) });
     for (const o of this.things) if (o.kind === 'hole' && this.dogUp(o)) things.push({ y: o.y, draw: () => this.drawPrairieDog(ctx, o) });
+    for (const o of this.things) if (o.kind === 'rooster') things.push({ y: o.y, draw: () => drawRooster(ctx, this.t, o) });
     if (this.phase !== 'ready') {
       // the ball's shadow, then the ball
       ctx.fillStyle = shadeFor(this.map);
