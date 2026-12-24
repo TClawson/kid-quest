@@ -4710,12 +4710,12 @@ const fresh = keepFresh(() => ({ view: ui.view, indoors: ui.view === 'kid' && pl
 Object.assign(onlyCopy, { busy: fresh.busy, leaving: () => saysWhy('other') });
 
 // this device's record of restarts and errors (diary.js), and the version it runs, for Settings
-const inGame = () => (ui.view === 'battle' ? 'Portal Skirmish' : covering()?.matches('.playground, .little') ? covering().dataset.game : '') || '';
+const inGame = () => (ui.view === 'battle' ? 'a tabletop battle' : covering()?.matches('.playground, .little') ? covering().dataset.game : '') || '';
 startDiary(() => ({ view: ui.view, over: inGame() }));
 thisVersion().then((v) => { ui.version = v; });
 
 guardBack(() => {
-  if (inGame()) { toast(ui.view === 'battle' ? 'The game goes on. Go back again to close Kid Quest.' : 'The game goes on! To stop playing, tap the button at the top.'); return; }
+  if (inGame()) { toast(ui.view === 'battle' ? 'The game goes on! Go back again to close Kid Quest.' : 'The game goes on! To stop playing, tap the button at the top.'); return; }
   if (!$modal.hidden && !$modal.querySelector('[data-sticky]')) { closeModal(); return; }
   toast('Go back again to close Kid Quest.');
 });
