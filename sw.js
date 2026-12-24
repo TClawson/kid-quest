@@ -20,6 +20,7 @@ const SHELL = [
   'css/hud.css',
   'fonts/jersey-10-latin-400-normal.woff2',
   'js/onecopy.js',
+  'js/newversion.js',
   'js/app.js',
   'js/ctx.js',
   'js/timer-ui.js',
