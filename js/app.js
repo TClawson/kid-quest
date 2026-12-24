@@ -3680,7 +3680,7 @@ function reconcile() {
 // What a chore found shows on a card at the top of the kid's screen for a few seconds, like a
 // game's find did: the materials, then a coloring page with its sheet big (drawn by the page rack's
 // module, loaded when first needed), so the littlest sees the picture. Taps go through the card.
-// The page waits for a pop-up showing (a quest complete) to close, so the two don't overlap.
+// Both wait for a pop-up showing (a quest complete) to close, so the two don't overlap.
 const finds = { kid: null, mats: [], pages: [], timer: 0, until: 0 };
 function tellFinds(kid, got) {
   if (finds.kid !== kid.id) Object.assign(finds, { kid: kid.id, mats: [], pages: [] });
@@ -3703,6 +3703,7 @@ function showFinds() {
   const kid = kidById(finds.kid);
   if (!kid || ui.view !== 'kid' || ui.kidId !== kid.id) return;
   const next = () => { if (finds.mats.length || finds.pages.length) finds.timer = setTimeout(showFinds, Math.max(300, finds.until - Date.now() + 300)); };
+  if (!$modal.hidden && (finds.mats.length || finds.pages.length)) { finds.timer = setTimeout(showFinds, 1200); return; }
   if (finds.mats.length) {
     const ids = finds.mats.splice(0);
     const w = choreFindWords(ids);
@@ -3712,7 +3713,6 @@ function showFinds() {
     return;
   }
   if (!finds.pages.length) return;
-  if (!$modal.hidden) { finds.timer = setTimeout(showFinds, 1200); return; }
   loadRack().then((m) => {
     const now = kidById(finds.kid);
     if (!m || !now || ui.view !== 'kid' || ui.kidId !== now.id || !finds.pages.length) return;
@@ -3738,6 +3738,7 @@ function render() {
   const html = withMemo(() => { reconcile(); return (views[ui.view] || viewHome)(); });
   // the kid's screen fills the whole screen and the page doesn't scroll
   const full = ui.view === 'kid';
+  if (!full) document.querySelectorAll('.chore-find').forEach((el) => el.remove()); // the find card belongs to it
   if (document.documentElement.classList.contains('kid-full') !== full) document.documentElement.classList.toggle('kid-full', full);
   // load the sign-in code early, so a sign-in popup opens straight from the tap
   if (ui.view === 'setup' || (ui.view === 'parent' && ui.tab === 'settings')) loadCloud().catch(() => {});

@@ -99,7 +99,16 @@ try {
   // the day's finds show when Sam's screen opens: the materials, then the page; saved
   {
     const { page, ctx, errors } = await open(devices['Galaxy Tab S4']);
+    // the quest's pop-up comes first: the card waits till it is closed
+    await page.waitForSelector('#modal:not([hidden])');
+    await page.waitForTimeout(3000);
+    assert.equal(await page.locator('.chore-find').count(), 0, 'the materials wait for the pop-up');
+    const shut = async () => { while (await page.locator('#modal:not([hidden])').count()) { await page.click('#modal [data-action="modal-close"]'); await page.waitForTimeout(300); } };
+    await shut();
     await page.waitForSelector('.chore-find.cf-mats', { timeout: 15000 });
+    // clear of the name card, the family pill and the top corner
+    const over = await page.evaluate(() => { const c = document.querySelector('.chore-find').getBoundingClientRect(); return ['.k-plate', '.k-fam', '.k-tr'].filter((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && r.right > c.left && r.left < c.right && r.bottom > c.top && r.top < c.bottom; }); });
+    assert.deepEqual(over, [], 'the card is clear of the top row');
     const text = await page.locator('.chore-find').innerText();
     assert.match(text, /Your chores found .+!/);
     assert.match(text, /in your (jars|\w[\w ]* jar) at the Craft House workbench\./);
@@ -110,10 +119,8 @@ try {
     assert.equal(Object.keys(craft.chore).length, Object.keys(plan.finds).length + (plan.finds[plan.page] ? 0 : 1), 'an entry for each chore that held something');
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${out}/found-mats-tablet.png` });
-    // then the page, big, once the quest's pop-up is closed
-    await page.waitForTimeout(6000);
-    assert.equal(await page.locator('.chore-find.cf-page').count(), 0, 'the page waits for the pop-up');
-    while (await page.locator('#modal:not([hidden])').count()) { await page.click('#modal [data-action="modal-close"]'); await page.waitForTimeout(300); }
+    // then the page, big
+    await shut();
     await page.waitForSelector('.chore-find.cf-page', { timeout: 15000 });
     const pg = craft.chore[`${TEST_DAY}|${plan.page}`]?.pg;
     assert.ok(pg, 'the page chore\'s entry names the page');

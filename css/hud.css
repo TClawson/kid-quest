@@ -113,6 +113,17 @@ html.kid-full body { background: #1b1430; }
   .kid-full .h-sign { display: none; }
   .kid-full .h-gbtn, .kid-full .g-water { min-height: 44px; min-width: 44px; padding: 4px 10px; right: calc(8px + env(safe-area-inset-right)); }
 }
+/* what a chore found (style.css .chore-find) shows below the top corners: the plate's row on a wide screen,
+   the family pill under it on a narrow one, the garden's button too on a phone */
+@media (min-height: 500px) {
+  html.kid-full .chore-find { top: calc(90px + env(safe-area-inset-top)); }
+}
+@media (min-height: 500px) and (orientation: portrait), (min-height: 500px) and (max-width: 1100px) {
+  html.kid-full .chore-find { top: calc(156px + env(safe-area-inset-top)); }
+}
+@media (min-height: 500px) and (max-width: 600px) {
+  html.kid-full .chore-find { top: calc(146px + env(safe-area-inset-top)); }
+}
 /* toasts keep clear of the bottom row */
 html.kid-full .toast { bottom: calc(110px + env(safe-area-inset-bottom)); }
 
