@@ -2,7 +2,7 @@
 // in the lake's fine pixels, and the shapes the lakes share: skies, clouds, hills, mountains,
 // trees. Everything is lit from the upper left, and nothing has an ink outline: outlines are
 // for the things that matter in the game (logs, lily pads, fish), which fishing.js draws.
-import { hexRgb, vnoise, h2, bayer, clamp, rng } from './pixelkit.js';
+import { hexRgb, vnoise, h2, bayer, clamp, rng, keptCanvas } from './pixelkit.js';
 
 export const TAU = Math.PI * 2;
 
@@ -71,7 +71,7 @@ export class Pic {
   }
 
   canvas() {
-    const c = document.createElement('canvas'); c.width = this.w; c.height = this.h;
+    const c = keptCanvas(this.w, this.h); // (painted once and shown for a whole game: Chrome must not drop it)
     const x = c.getContext('2d'); const img = x.createImageData(this.w, this.h);
     img.data.set(this.d); x.putImageData(img, 0, 0);
     return c;

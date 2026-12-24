@@ -2,7 +2,7 @@
 // with its rock layers, scree, the creek, rocks, trees and landmarks), holes, the shovels,
 // and every find (bones, skulls, treasures). Sites are painted with Z fine pixels per game
 // pixel, like the fishing lake.
-import { pixelBuffer, Buf, ramp, mix, vnoise, h2, bayer } from './pixelkit.js';
+import { pixelBuffer, Buf, ramp, mix, vnoise, h2, bayer, keptCanvas } from './pixelkit.js';
 import { findInfo, DINOS } from './digfinds.js';
 
 const INK = '#1b1430';
@@ -10,7 +10,7 @@ const TIDE = 16; // how far the tide goes out on the beach (dig.js TIDE_OUT)
 const doc = () => globalThis.document;
 function canvas(w, h) { const c = doc().createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
 function bufCanvas(b) {
-  const c = canvas(b.W, b.H); const x = c.getContext('2d');
+  const c = keptCanvas(b.W, b.H); const x = c.getContext('2d');
   b.each((px, py) => { const col = b.get(px, py); if (col) { x.fillStyle = col; x.fillRect(px + b.pad, py + b.pad, 1, 1); } });
   return c;
 }
@@ -175,7 +175,7 @@ export function paintSite(look, L, W, H, Z, seed = 1) {
       px(x, y, rip < 0.025 ? 'rgba(155,231,255,0.28)' : look.tint);
     }
   }
-  const c = canvas(FW, FH); put(c.getContext('2d'));
+  const c = keptCanvas(FW, FH); put(c.getContext('2d'));
   return c;
 }
 

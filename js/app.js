@@ -1,6 +1,6 @@
 import {
   DAY_NAMES, defaultTasks, dateKey, addDays, parseKey, newId, entryFor,
-  tasksForDay, snapshotToday, dayStatus, weeklyRewardInfo, rewardsToGive, markRewardGiven, storeOpen, storeLockText, questDone, streakInfo, totalXp, totalCoins, levelFor, taskCoins,
+  tasksForDay, snapshotToday, summaryAhead, dayStatus, weeklyRewardInfo, rewardsToGive, markRewardGiven, storeOpen, storeLockText, questDone, streakInfo, totalXp, totalCoins, levelFor, taskCoins,
   defaultReward, parseReward, MAX_REWARD, isEvening,
   pendingApprovals, fallbackHash, pianoStreakInfo, kidToday, todayQuests, applyTaskChange, undoTaskChanges,
   isExercise, taskGems, totalGems, exerciseStreakInfo, DEFAULT_GEMS, EXERCISE_DAYS, EXERCISE_KEEP_DAYS,
@@ -12,7 +12,9 @@ import {
   isVacation, toggleVacationDay, switchVacation, upcomingVacation,
 } from './logic.js';
 import { onlyCopy } from './onecopy.js';
-import { keepFresh } from './newversion.js';
+import { keepFresh, covering, thisVersion } from './newversion.js';
+import { startDiary, saysWhy, diaryLines, clearDiary } from './diary.js';
+import { guardBack } from './backkey.js';
 import { sounds, confetti, setSound } from './fx.js';
 import { buddySvg, buddyLine, MOVE_ART, catchFor, ballSvg } from './avatar.js';
 import { liveHtml, live, liveStart, partyAll } from './live.js';
@@ -917,9 +919,23 @@ function openTrophies(kid) {
 
 // ---------- task actions ----------
 
+/**
+ * Keeps today's chore list and pay for the history of these kids, the ones with something ticked
+ * today. The kid's own page does it as long as it is open (reconcile); a day when chores were only
+ * ticked from the parents' screens or at the buddy station had none, and a day without one follows
+ * whatever chores the kid has later: a chore added the next week turned it into a missed day and
+ * changed its coins. (As in reconcile, not before the family's copy has come.)
+ */
+function keepTodaysLists(kids) {
+  const t = today();
+  if (cloudCfg && !cloud.gotState) return;
+  for (const k of kids) if (Object.keys(entryFor(state, k.id, t)?.tasks || {}).length) snapshotToday(state, k, t);
+}
+
 // Returns what undoTaskChanges needs to put it back (a parent's tick, approval or send-back).
 function setTask(kid, key, task, value) {
   const change = applyTaskChange(state, kid.id, key, task.id, value);
+  if (key === today()) keepTodaysLists([currentKid(kid)]);
   save();
   return change;
 }
@@ -1121,6 +1137,9 @@ function shareToday() {
     // the best exercise run, for this buddy's moves when it visits other kids' devices
     const exBest = exerciseInfo(k).best;
     if ((k.exBest || 0) < exBest) { k.exBest = exBest; changed = true; }
+    // another device is already on tomorrow (another time zone): what follows is worked out from
+    // "today", so it is left to that device, or the two would write over each other for ever
+    if (cloudCfg && summaryAhead(k, today())) continue;
     // the kid's newest milestone, for visiting buddies to mention on other maps
     const m = milestoneFor(state, k, today());
     if (stableJson(m) !== stableJson(k.milestone)) { k.milestone = m; changed = true; }
@@ -3187,6 +3206,7 @@ ${sleepCard()}
       ${backupText()}
     </div>
     ${familyCard()}
+    ${versionCard()}
     <div class="card test-tools">
       <button class="test-tools-row" data-action="test-tools" aria-expanded="${Boolean(ui.testTools)}">
         <span class="grow"><b>🧪 Test tools</b><small class="muted">Try the games, the studio, the Note-o-Matic and the seasons, test piano listening, save a test recording. The kids' progress is not touched.</small></span>
@@ -3196,6 +3216,27 @@ ${sleepCard()}
     ${ui.testTools ? testTools() : ''}`;
 }
 
+/** Settings: which version this device runs, letting a waiting one in, and the device's restarts and errors (diary.js). */
+function versionCard() {
+  const when = (d) => d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const v = ui.version;
+  const lines = diaryLines();
+  return `
+    <div class="card version-card">
+      <h2>📦 Game version</h2>
+      <p class="muted small">${v ? `This device has the version of ${esc(when(v.at))} (${esc(v.commit)}). ` : ''}New versions come by themselves, and wait until nobody is playing.</p>
+      ${fresh.ready()
+    ? '<p><b>A new version is ready.</b></p><button class="btn" data-action="version-now">Restart into it now</button>'
+    : '<button class="btn ghost" data-action="version-look">Look for a new version</button>'}
+      <details class="diary" ${ui.diaryOpen ? 'open' : ''}>
+        <summary data-action="diary-open">Restarts and errors on this device (${lines.length})</summary>
+        ${lines.length ? `
+        <ul class="diary-list">${lines.map((l) => `<li><small class="muted">${esc(when(l.when))}</small><br>${esc(l.text)}${l.small ? `<br><small class="muted">${esc(l.small)}</small>` : ''}</li>`).join('')}</ul>
+        <div class="row wrap"><button class="btn ghost" data-action="diary-copy">Copy the list</button><button class="btn ghost" data-action="diary-clear">Clear it</button></div>`
+    : '<p class="muted small">Nothing went wrong here lately. If a game restarts or the screen goes blank, what happened is written down here.</p>'}
+      </details>
+    </div>`;
+}
 /** Settings › Test tools: shown only once the row is opened. */
 function testTools() {
   return `
@@ -4102,7 +4143,8 @@ const actions = {
   'delete-task': (el) => {
     const kid = kidById(ui.editKidId);
     const task = kid.tasks.find((t) => t.id === el.dataset.task);
-    confirmModal({ title: 'Delete chore?', text: `Remove "${task.name}" for ${kid.name}?`, yes: 'Delete', danger: true, onYes: () => { kid.tasks = kid.tasks.filter((t) => t.id !== task.id); save(); render(); } });
+    // (the kid is looked up again on Yes: a family update that came while the box was open has replaced it)
+    confirmModal({ title: 'Delete chore?', text: `Remove "${task.name}" for ${kid.name}?`, yes: 'Delete', danger: true, onYes: () => { const k = currentKid(kid); k.tasks = k.tasks.filter((t) => t.id !== task.id); save(); render(); } });
   },
   'add-task': (el) => {
     const ex = el.dataset.period === 'exercise';
@@ -4124,7 +4166,7 @@ const actions = {
       remove.length ? `Takes off: ${list(remove.map((t) => t.name))}.` : '',
     ].filter(Boolean).join(' ');
     if (!what) { kid.choreSet = set.id; save(); render(); toast(`${kid.name} already has every ${set.name} chore`); return; }
-    confirmModal({ title: `Use the ${set.name} set for ${kid.name}?`, text: `${what} Past days keep the chores they had.`, yes: 'Use it', onYes: () => { applySet(kid, set.id, newId); save(); render(); } });
+    confirmModal({ title: `Use the ${set.name} set for ${kid.name}?`, text: `${what} Past days keep the chores they had.`, yes: 'Use it', onYes: () => { applySet(currentKid(kid), set.id, newId); save(); render(); } });
   },
   'add-house-task': (el) => {
     const kid = kidById(ui.editKidId);
@@ -4187,7 +4229,7 @@ const actions = {
     const entry = entryFor(state, el.dataset.kid, el.dataset.key);
     const b = entry?.bonus?.[el.dataset.id];
     if (!kid || !b) return;
-    confirmModal({ title: 'Take back this bonus?', text: `${kid.name}: +${b.coins} for “${b.reason}”`, yes: 'Take back', danger: true, onYes: () => { delete entry.bonus[el.dataset.id]; save(); render(); } });
+    confirmModal({ title: 'Take back this bonus?', text: `${kid.name}: +${b.coins} for “${b.reason}”`, yes: 'Take back', danger: true, onYes: () => { const now = entryFor(state, kid.id, el.dataset.key); if (now?.bonus) delete now.bonus[el.dataset.id]; save(); render(); } });
   },
   'modal-close': () => closeModal(),
   'modal-yes': () => { const cb = modalYes; modalYes = null; closeModal(); cb?.(); },
@@ -4595,6 +4637,7 @@ actions['game-test'] = (el) => {
     day: today(),
     season: shownSeason(today()),
     sounds,
+    onClose: () => render(), // a family update may have come during the game
   });
 };
 
@@ -4682,14 +4725,25 @@ setInterval(() => {
 
 // A new version waits until a restart interrupts nobody (newversion.js), and so does another copy
 // of the game that wants to take over from this one while it is hidden (onecopy.js).
-const fresh = keepFresh(() => ({ view: ui.view, indoors: ui.view === 'kid' && placeOf(ui.kidId, today()) !== 'out' }));
-onlyCopy.busy = fresh.busy;
+const fresh = keepFresh(() => ({ view: ui.view, indoors: ui.view === 'kid' && placeOf(ui.kidId, today()) !== 'out' }), () => saysWhy('version'));
+Object.assign(onlyCopy, { busy: fresh.busy, leaving: () => saysWhy('other') });
+
+// this device's record of restarts and errors (diary.js), and the version it runs, for Settings
+const inGame = () => (ui.view === 'battle' ? 'a tabletop battle' : covering()?.matches('.playground, .little') ? covering().dataset.game : '') || '';
+startDiary(() => ({ view: ui.view, over: inGame() }));
+thisVersion().then((v) => { ui.version = v; });
+
+guardBack(() => {
+  if (inGame()) { toast(ui.view === 'battle' ? 'The game goes on! Go back again to close Kid Quest.' : 'The game goes on! To stop playing, tap the button at the top.'); return; }
+  if (!$modal.hidden && !$modal.querySelector('[data-sticky]')) { closeModal(); return; }
+  toast('Go back again to close Kid Quest.');
+});
 navigator.storage?.persist?.().catch(() => {});
 
 // what the modules split out of app.js share (see ctx.js)
 provide({
   ui, $modal, today, esc, kidById, taskById, liveKey, dressed,
-  save, render, viewKid, markDone, askParentNowOrLater,
+  save, render, viewKid, markDone, askParentNowOrLater, keepTodaysLists,
   toast, actions, openModal, closeModal, confirmModal,
   cloud, cloudCfg, family, store, CLOUD_KEY, CLOUD_CACHE_KEY, BUDDIES_KEY,
   currentKid, buddyHtml, progressFor, mover, doMove, exerciseInfo, kidTheme,
@@ -4822,6 +4876,23 @@ Object.assign(actions, {
     const kid = kidById(el.closest('.map-visitors')?.dataset.host);
     sendCheer(kid, familyBuddies().find((b) => b.id === el.dataset.id));
   },
+});
+
+// Settings: the game's version, and this device's restarts and errors
+Object.assign(actions, {
+  'version-now': () => { toast('Restarting…'); fresh.letIn(); },
+  'version-look': async () => {
+    toast('Looking…');
+    const found = await fresh.look();
+    toast({ ready: 'A new version is ready.', none: 'This is the newest version.', offline: 'Couldn’t reach the internet. Try again later.' }[found]);
+    if (ui.view === 'parent') render();
+  },
+  'diary-open': (el, e) => { e?.preventDefault?.(); ui.diaryOpen = !ui.diaryOpen; render(); },
+  'diary-copy': () => {
+    const text = [ui.version ? `Version ${ui.version.commit}, ${navigator.userAgent}` : navigator.userAgent, ...diaryLines().map((l) => `${l.when.toLocaleString()}: ${l.text}${l.small ? ` (${l.small})` : ''}`)].join('\n');
+    navigator.clipboard?.writeText(text).then(() => toast('Copied'), () => toast('Couldn’t copy it'));
+  },
+  'diary-clear': () => { clearDiary(); render(); },
 });
 
 // the "dance earlier" slider: takes effect at once, and is kept on this tablet

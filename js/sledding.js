@@ -134,7 +134,7 @@ export class Sledding {
     this.tier = tierOf(opts.kid.gear);
     this.speed = clamp(hillSpeed(this.hill, this.snow), ...SPEED_CAP);
     this.grav = GRAVITY * this.hill.gravity;
-    this.dry = opts.dry || 0;
+    this.dryOpt = opts.dry; // runs here since the last super rare: read at the start of each run (reset)
     this.Z = FZ; // (fine pixels for the sky and the land behind the hill: js/hillart.js)
     this.vW = opts.W; this.vH = opts.H;
     this.zoom = SLED_ZOOM[this.tier - 1];
@@ -155,6 +155,7 @@ export class Sledding {
   /** A fresh run: a new hill layout, everyone back at the top. */
   reset() {
     this.phase = 'ready';
+    this.dry = (typeof this.dryOpt === 'function' ? this.dryOpt() : this.dryOpt) || 0;
     this.runs = (this.runs || 0) + 1;
     this.r = rng(hash(`${this.seed0}:${this.runs}`));
     this.points = { kid: 0, vis: 0 }; this.tricks = 0;

@@ -15,11 +15,16 @@
 // - "Play here" takes the game over from wherever it is; the other copy goes idle.
 // A browser without Web Locks plays as before.
 
+window.kqLoaded = true; // every file of the app has come (index.html waits for this)
+
 const NAME = 'kidquest.playing';
 const PATIENCE = 1500; // say "already open" after this long even if the other copy doesn't answer
 
-/** app.js sets busy(): whether giving way now would lose what the kid is doing. */
-export const onlyCopy = { busy: () => false };
+/**
+ * app.js sets busy(): whether giving way now would lose what the kid is doing, and leaving(): called
+ * just before this copy gives way.
+ */
+export const onlyCopy = { busy: () => false, leaving: () => {} };
 
 const channel = 'BroadcastChannel' in globalThis ? new BroadcastChannel(NAME) : null;
 const onScreen = () => document.visibilityState === 'visible';
@@ -44,6 +49,7 @@ function play() {
 function giveWay() {
   if (leaving) return;
   leaving = true;
+  onlyCopy.leaving();
   window.location.reload();
 }
 

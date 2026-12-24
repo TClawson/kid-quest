@@ -497,6 +497,7 @@ span.dot.other { background: #f76707; }
 /* weekly rewards a parent still has to hand over, opened from the strip at the top of Today */
 .reward-remind { display: grid; gap: 8px; margin: 0 0 12px; }
 .reward-remind .list-row { background: #fff9db; box-shadow: 0 0 0 3px #f0c040; }
+.playground ~ .toast, .little ~ .toast { z-index: 2001; } /* over a game (backkey.js) */
 .toast-btn { margin-left: 10px; background: none; border: 2px solid currentColor; color: inherit; font: inherit; border-radius: 6px; padding: 2px 14px; min-height: 44px; min-width: 64px; cursor: pointer; }
 
 /* ---------- parents: header, bottom navigation, Today ---------- */
@@ -793,3 +794,9 @@ span.bs-song { font-size: 0.9rem; color: var(--muted); padding: 0 4px 0 0; }
 .other-copy h1, .other-copy p { margin: 0; color: inherit; }
 .other-copy img { image-rendering: pixelated; border-radius: 20px; }
 .other-copy .btn { margin-top: 12px; }
+
+/* Settings: the game's version, and this device's restarts and errors (js/diary.js) */
+.version-card .diary { margin-top: 14px; }
+.version-card summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
+.diary-list { margin: 0 0 10px; padding: 0; list-style: none; max-height: 320px; overflow: auto; }
+.diary-list li { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }

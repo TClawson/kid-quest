@@ -428,7 +428,8 @@ try {
   assert.ok(done.took >= 660_000 && done.took < 700_000, `took ${done.took}`);
   const p2 = await plan(page);
   assert.equal(p2.length, 1);
-  assert.deepEqual(p2[0].fields.map(([f]) => f.join('.')), ['entry.tasks.t_bed']);
+  // (and the day's chore list, so a chore added later doesn't change this day)
+  assert.deepEqual(p2[0].fields.map(([f]) => f.join('.')), ['entry.tasks.t_bed', 'entry.scheduled']);
   st = await station(page);
   assert.equal(st.party.kidId, 'kid_ava');
   assert.equal(st.party.flourish, false, 'the song\'s time was up: no extra flourish');

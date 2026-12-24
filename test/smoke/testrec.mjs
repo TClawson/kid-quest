@@ -80,7 +80,8 @@ const button = card.locator('[data-rec="go"]');
 const micsOpen = () => page.evaluate(() => window.kqStreams.flatMap((st) => st.getTracks()).filter((t) => t.readyState !== 'ended').length);
 const lastRate = () => page.evaluate(() => window.kqACs[window.kqACs.length - 1].sampleRate);
 /** What the game keeps: localStorage and the IndexedDB databases (the studio's among them; not the sign-in code's, which Settings loads). */
-const kept = () => page.evaluate(async () => JSON.stringify([Object.entries(localStorage).sort(), (await indexedDB.databases()).map((d) => d.name).filter((n) => !n.startsWith('firebase')).sort()]));
+// (kidquest.here: where the page is, written down every few seconds for the record of restarts, diary.js)
+const kept = () => page.evaluate(async () => JSON.stringify([Object.entries(localStorage).filter(([k]) => k !== 'kidquest.here').sort(), (await indexedDB.databases()).map((d) => d.name).filter((n) => !n.startsWith('firebase')).sort()]));
 /** The WAV's header and sound: { riff, wave, format, channels, rate, byteRate, align, bits, samples (Int16Array) }. */
 function readWav(buf) {
   const v = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
