@@ -89,7 +89,7 @@ export const VILLAGE_MAPS = {
     },
     labels: { morning: [158, 216, '⬆ 🌅 Morning quests'], afternoon: [120, 351, '⬇ ☀️ After-school quests'] },
     // December (xmaslights.js, adventart.js): the advent house's doorstep, the lit tree's foot and the path lanterns, picked by hand on open ground
-    xmas: { advent: [318, 230], tree: [410, 302], lanterns: [[213, 202], [232, 271], [214, 372], [235, 438], [192, 143], [123, 141], [256, 143], [323, 141]] },
+    xmas: { advent: [318, 230], tree: [417, 311], lanterns: [[213, 202], [232, 271], [214, 372], [235, 438], [192, 143], [123, 141], [256, 143], [323, 141]] },
   },
 
   // ---------- Sunset Beach: huts on the sand, a lagoon down the middle, the sea at the bottom ----------
@@ -147,7 +147,7 @@ export const VILLAGE_MAPS = {
     },
     labels: { morning: [104, 282, '⬅ 🌅 Morning quests'], afternoon: [346, 196, '➡ ☀️ After-school quests'] },
     // December (xmaslights.js, adventart.js): the advent house's doorstep, the lit tree's foot and the path lanterns, picked by hand on open ground
-    xmas: { advent: [122, 246], tree: [118, 404], lanterns: [[96, 162], [361, 237], [313, 272], [314, 330], [311, 455]] },
+    xmas: { advent: [118, 274], tree: [105, 404], lanterns: [[96, 162], [361, 237], [313, 272], [314, 330], [311, 455]] },
     pond: { lip: '#d9a35f', water: '#3bc9db', deep: '#1098ad', light: '#66d9e8', shine: '#e3fafc', pads: false },
     clearing: { fill: ['#e5b574', '#d9a35f', '#fde3b6'], grass: '#fde3b6' },
   },
@@ -201,7 +201,7 @@ export const VILLAGE_MAPS = {
     },
     labels: { morning: [110, 330, '⬆ 🌅 Morning quests'], afternoon: [370, 410, '⬇ ☀️ After-school quests'] },
     // December (xmaslights.js, adventart.js): the advent house's doorstep, the lit tree's foot and the path lanterns, picked by hand on open ground
-    xmas: { advent: [136, 226], tree: [282, 240], lanterns: [[230, 216], [263, 305], [242, 419], [263, 485], [192, 149], [256, 149], [324, 171]] },
+    xmas: { advent: [103, 402], tree: [285, 240], lanterns: [[230, 216], [259, 305], [242, 419], [263, 485], [192, 149], [256, 149], [324, 171]] },
     pond: { lip: '#c9a35d', water: '#163e73', deep: '#0f2d57', light: '#1c5d99', shine: '#4dabf7', pads: false },
     clearing: { fill: ['#f0d9a0', '#c9a35d', '#fff4d1'], grass: '#4fa3e3' },
   },
@@ -313,7 +313,7 @@ export const VILLAGE_MAPS = {
     },
     labels: { morning: [224, 262, '⬆ 🌅 Morning quests in the castle'], afternoon: [224, 350, '⬇ ☀️ After-school quests in town'] },
     // December (xmaslights.js, adventart.js): the advent house's doorstep, the lit tree's foot and the path lanterns, picked by hand on open ground
-    xmas: { advent: [52, 108], tree: [316, 130], lanterns: [[213, 179], [236, 337], [213, 403], [235, 471], [213, 539], [168, 365], [101, 389], [269, 389]] },
+    xmas: { advent: [52, 108], tree: [321, 106], lanterns: [[213, 179], [236, 337], [213, 403], [235, 471], [213, 539], [168, 365], [101, 389], [269, 389]] },
     pond: {},
   },
 
@@ -424,7 +424,7 @@ export const VILLAGE_MAPS = {
     },
     labels: { morning: [104, 196, '⬅ 🌅 Morning quests'], afternoon: [346, 268, '➡ ☀️ After-school quests'] },
     // December (xmaslights.js, adventart.js): the advent house's doorstep, the lit tree's foot and the path lanterns, picked by hand on open ground
-    xmas: { advent: [188, 450], tree: [157, 538], lanterns: [[80, 177], [146, 311], [295, 310], [360, 311], [379, 187], [161, 365], [139, 433], [145, 491]] },
+    xmas: { advent: [78, 388], tree: [157, 538], lanterns: [[80, 177], [146, 311], [295, 310], [360, 311], [379, 187], [161, 365], [139, 433], [145, 491]] },
     pond: { lip: '#6e4b2a', water: '#1c9c8c', deep: '#127a6e', light: '#38d9a9', shine: '#96f2d7', pads: true },
     clearing: { fill: ['#8b5a2b', '#6e4b2a', '#b07443'], grass: '#2f9e44' },
   },
@@ -531,7 +531,7 @@ export const VILLAGE_MAPS = {
     },
     labels: { morning: [370, 196, '⬆ 🌅 Morning quests'], afternoon: [350, 268, '⬇ ☀️ After-school quests'] },
     // December (xmaslights.js, adventart.js): the advent house's doorstep, the lit tree's foot and the path lanterns, picked by hand on open ground
-    xmas: { advent: [181, 242], tree: [196, 440], lanterns: [[360, 165], [232, 216], [235, 307], [235, 375], [235, 443], [284, 411], [177, 160], [112, 181]] },
+    xmas: { advent: [264, 528], tree: [196, 440], lanterns: [[360, 165], [232, 216], [235, 307], [235, 375], [235, 443], [284, 411], [177, 160], [112, 181]] },
     pond: { lip: '#5f3dc4', water: '#7950f2', deep: '#5f3dc4', light: '#9775fa', shine: '#ffffff', pads: false },
     clearing: { fill: ['#5f3dc4', '#4527a0', '#7950f2'], grass: '#3a2878' },
   },
@@ -631,7 +631,7 @@ export const VILLAGE_MAPS = {
     },
     labels: { morning: [224, 214, '⬆ 🌅 Morning quests'], afternoon: [190, 484, '⬇ ☀️ After-school quests'] },
     // December (xmaslights.js, adventart.js): the advent house's doorstep, the lit tree's foot and the path lanterns, picked by hand on open ground
-    xmas: { advent: [316, 232], tree: [208, 470], lanterns: [[169, 155], [221, 140], [340, 139], [140, 140], [242, 510], [243, 652], [178, 651]] },
+    xmas: { advent: [321, 232], tree: [208, 470], lanterns: [[169, 155], [221, 140], [340, 139], [140, 140], [242, 510], [243, 652], [178, 651]] },
     pond: { lip: '#6a6676', water: '#2a8896', deep: '#1d6a82', light: '#49a7a8', shine: '#e6faf2', pads: false },
     clearing: { fill: ['#c6c0b8', '#a8a4a6', '#e0d8c8'], grass: '#78b862' },
   },
@@ -707,6 +707,8 @@ export const VILLAGE_MAPS = {
       afternoon: [[72, 676, MUSIC], [270, 640, LAUNDRY], [200, 432], [300, 532], [150, 470], [210, 560], [330, 660], [180, 600]],
     },
     labels: { morning: [236, 250, '⬆ 🌅 Morning quests'], afternoon: [236, 360, '⬇ ☀️ After-school quests'] },
+    // December (xmaslights.js, adventart.js): the advent house's doorstep and the lit tree's foot, picked by hand on open ground (the lanterns find their own places)
+    xmas: { advent: [374, 668], tree: [200, 350] },
     pond: { lip: '#c8beae', water: '#2a80cc', deep: '#1a5aa8', light: '#4aa8e2', shine: '#ffffff', pads: false },
     clearing: { fill: ['#f4d6a4', '#e8bc84', '#fcecc8'], grass: '#c4845a' },
   },

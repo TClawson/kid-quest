@@ -21,7 +21,7 @@
   box-shadow: 0 1px 0 var(--px-ink);
 }
 .v-label.home-label { background: #fff8e7; color: var(--px-ink); top: 0; }
-.v-label.period { background: rgba(42, 24, 56, 0.72); border-color: transparent; box-shadow: none; }
+.v-label.period { background: rgba(42, 24, 56, 0.72); border-color: transparent; box-shadow: none; z-index: 890; } /* over everything that stands in the village (feet up to 700) */
 
 /* villagers: feet at (left, top) */
 .villager {

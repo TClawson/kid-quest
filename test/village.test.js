@@ -1,10 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { villageLayout, VILLAGE_THEMES } from '../js/villagemaps.js';
-import { placeVillagers, folkCaps, activeQuest, makeGrid, findPath, standSpot, visitorSpots, landmarkBlock, arrowSpots, labelSpot, bubbleSpot, ARROW_BAND, arrivalStart } from '../js/village.js';
+import { placeVillagers, folkCaps, activeQuest, makeGrid, findPath, standSpot, visitorSpots, landmarkBlock, arrowSpots, labelSpot, bubbleSpot, ARROW_BAND, arrivalStart, plotSign } from '../js/village.js';
+import { xmasScene, xmasTreeArt, lanternArt } from '../js/xmaslights.js';
+import { adventSpot, adventHouseArt } from '../js/adventart.js';
 import { VILLAGER_KINDS, headRows, villagerGrid } from '../js/villageart.js';
 import { secretSize } from '../js/treasure-art.js';
 import { MAP_THEMES } from '../js/maparts.js';
+
+// what the December things block (xmasvillage.js dressLand): they stand there all month
+const decemberBlocks = (L) => {
+  const a = adventSpot(L); const { tree, lanterns } = xmasScene(L, { cells: new Map() }, null, a ? [a.box] : []);
+  return [[tree.x - 9, tree.y - 9, 18, 10], ...lanterns.map((l) => [l.x - 3, l.y - 4, 6, 5]), [a.x - a.w / 2 + 4, a.y - 30, a.w - 8, 30]];
+};
 
 const task = (i, period, name = `Chore ${i}`) => ({ id: `t${i}`, name, period, st: 'todo' });
 
@@ -28,6 +36,7 @@ for (const theme of VILLAGE_THEMES) {
       ...Object.values(spots).map((p) => [p.x - 7, p.y - 8, 14, 10]),
       [L.shop.x - 7, L.shop.y - 8, 14, 10],
       landmarkBlock(lm),
+      ...decemberBlocks(L),
     ]);
     const from = L.start;
     const reach = (what, to) => {
@@ -193,6 +202,13 @@ test('a quest-time sign moves out from under a speech bubble', () => {
   assert.equal(moved[2], 'Morning quests');
 });
 
+test('a quest-time sign with no free spot goes under a passing bubble, not onto somebody', () => {
+  const L = villageLayout('bg-meadow');
+  // bubbles come and go everywhere; somebody stands right where the sign hangs
+  const [x, y] = labelSpot([200, 300, 'Morning quests'], [[0, 0, L.W, L.H, 1], [185, 290, 30, 24, 3]], L);
+  assert.ok(Math.abs(x - 200) > 40 || Math.abs(y - 300) > 12, `off whoever stands there (${x}, ${y})`);
+});
+
 test('a quest-time sign stays whole in the view it opens with (a narrow phone)', () => {
   const L = villageLayout('bg-meadow');
   const sign = [158, 216, '⬆ 🌅 Morning quests'];
@@ -202,3 +218,51 @@ test('a quest-time sign stays whole in the view it opens with (a narrow phone)',
   assert.ok(x - 37 >= win.l && x + 37 <= win.r, `whole in the window (${x})`);
   assert.equal(text, sign[2]);
 });
+
+// The December things (hand-picked spots in villagemaps.js, or found on the open ground) and the
+// garden's sign are drawn over whoever stands behind them, so nobody may ever stand there.
+{
+  // the decorations' own pixels (xmaskit.js spriteOf keeps them in canvas.buf); no canvas needed
+  const pixels = (draw) => {
+    const was = globalThis.document;
+    globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {} }) }) };
+    try { return draw(); } finally { if (was) globalThis.document = was; else delete globalThis.document; }
+  };
+  // everyone who may stand in the village: [x, y, w, h] of the body, of a chore bubble, of a name tag
+  const folkOf = (L) => {
+    const out = [];
+    const quest = (s, what) => out.push([what, s.y, [s.x - 8, s.y - 18, 16, 18]], [`${what}'s bubble`, s.y, [s.x - 8, s.y - 38, 17, 15]]);
+    for (const half of ['morning', 'afternoon']) L.slots[half].forEach((s, i) => quest(s, `${half} quest giver ${i}`));
+    quest(L.coach, 'the coach'); quest(L.shop, 'the shopkeeper');
+    out.push(['the chest', L.chest.y, [L.chest.x - 10, L.chest.y - 14, 20, 14]], ['the buddy at the start', L.start.y, [L.start.x - 9, L.start.y - 22, 18, 22]]);
+    const guest = (s, what) => out.push([what, s.y, [s.x - 9, s.y - 22, 18, 22]], [`${what}'s name`, s.y, [s.x - 9, s.y + 1, 18, 7]]);
+    for (const side of ['left', 'right']) for (const [kind, ids] of [['pond', ['a', 'b']], ['soccer', ['a', 'b']], ['soccer', ['a']]]) Object.values(visitorSpots({ visitors: ids.map((id) => ({ id })), areas: [{ side, kind, members: ids }] }, L)).forEach((s) => guest(s, `a visitor at the ${side} ${kind}`));
+    Object.values(visitorSpots({ visitors: ['a', 'b', 'c', 'd'].map((id) => ({ id })), areas: [] }, L)).forEach((s, i) => guest(s, `idle visitor ${i}`));
+    return out;
+  };
+  for (const theme of VILLAGE_THEMES) {
+    test(`${theme}: no December thing stands in front of anybody, or on the garden`, () => {
+      const L = villageLayout(theme);
+      const advent = adventSpot(L);
+      const scene = xmasScene(L, { cells: new Map() }, null, advent ? [advent.box] : []);
+      assert.ok(advent && scene.tree && scene.lanterns.length, `${theme}: the advent house, the tree and the lanterns have their spots`);
+      const art = pixels(() => ({ advent: adventHouseArt(theme), tree: xmasTreeArt(theme), lantern: lanternArt(theme) }));
+      const things = [['the advent house', advent, art.advent], ['the Christmas tree', scene.tree, art.tree], ...scene.lanterns.map((l) => [`the lantern at ${l.x},${l.y}`, l, art.lantern])];
+      const covered = (at, a, [x, y, w, h]) => { let n = 0; for (let yy = y; yy < y + h; yy += 1) for (let xx = x; xx < x + w; xx += 1) if (a.buf.get(xx - at.x + a.ax - a.buf.pad, yy - at.y + a.ay - a.buf.pad)) n += 1; return n; };
+      for (const [what, at, a] of things) {
+        for (const [who, foot, box] of folkOf(L)) if (foot <= at.y) assert.equal(covered(at, a, box), 0, `${theme}: ${what} covers ${who} at ${box}`);
+        assert.equal(covered(at, a, [L.plot.x, L.plot.y, L.plot.w, L.plot.h]), 0, `${theme}: ${what} covers the garden`);
+      }
+    });
+
+    test(`${theme}: the garden's sign hangs over nobody`, () => {
+      const L = villageLayout(theme);
+      const { x, y } = plotSign(L, 34);
+      for (const [who, , [bx, by, bw, bh]] of folkOf(L)) assert.ok(x >= bx + bw || x + 34 <= bx || y >= by + bh || y + 18 <= by, `${theme}: the sign at ${x},${y} is on ${who}`);
+      // with a drop count it is wider: it may touch a bubble's corner, never a body
+      const wide = plotSign(L, 46);
+      for (const [who, , [bx, by, bw, bh]] of folkOf(L)) if (!who.endsWith('bubble')) assert.ok(wide.x >= bx + bw || wide.x + 46 <= bx || wide.y >= by + bh || wide.y + 18 <= by, `${theme}: the wide sign at ${wide.x},${wide.y} is on ${who}`);
+      assert.ok(wide.x >= 20 && x >= 20 && wide.x + 46 <= L.W - 20, `${theme}: the sign is inside the village`);
+    });
+  }
+}
