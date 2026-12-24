@@ -89,6 +89,13 @@ export const FANS = [
     'A roadrunner can run about 20 miles an hour, faster than most people sprint. It would rather run than fly, and it is quick enough to catch lizards, scorpions and even rattlesnakes.'),
   fan('fan-jackalope', 'bg-west', 'rare', 'Jackalope', { plan: 'hop', len: 18, fur: '#b08a5e', belly: '#f1e3c8', dark: '#2b2118', ears: 'long', horns: 'antler', tall: 0.3 },
     'Pretend! Cowboys told tall tales of a jackrabbit with antlers. Its real cousin, the black-tailed jackrabbit, has ears so big they let out heat to keep it cool in the desert.', 'Black-tailed jackrabbit'),
+  // Zion Canyon: the park's own (the tortoise is the one with the skateboard)
+  fan('fan-rocksquirrel', 'bg-zion', 'common', 'Rock squirrel', { plan: 'small', len: 17, fur: '#a08c76', belly: '#efe2cc', dark: '#4a3a30', tail: 'bushy', ears: 'round', sits: true, mark: 'speckle', accent: '#e4d8c4' },
+    'Rock squirrels are Zion\'s boldest beggars. Please say no! Chips and cookies make them sick. Their real food is seeds, nuts, berries and bugs, and a lookout whistles from a boulder when danger comes.'),
+  fan('fan-stellersjay', 'bg-zion', 'uncommon', 'Steller\'s jay', { plan: 'bird', len: 18, fur: '#2f6fd0', belly: '#4a8ae0', headTag: 'dark', dark: '#23283a', beak: '#1b1430', bill: 0.16, extra: 'crest', mark: 'wingbar', accent: '#173a80', tail: 'long', eye: '#1b1430' },
+    'A Steller\'s jay can copy the scream of a hawk. It hides pine nuts and acorns one by one for the winter, and remembers where it put them.'),
+  fan('fan-tortoise', 'bg-zion', 'rare', 'Desert tortoise', { plan: 'turtle', len: 24, fur: '#a89060', shell: '#8a6a3c', belly: '#d8b878', dark: '#4a3420', dome: 0.34, headR: 0.1, neck: 0.14, mark: 'plates' },
+    'Desert tortoises live in the dry lands around Zion. One can live more than 50 years, spends most of its life in a burrow it digs itself, and can go a whole year without a drink. (It does not really skateboard.)'),
   // Rainbow Land (pretend critters, real cousins)
   fan('fan-gumdrop', 'bg-rainbow', 'common', 'Gumdrop snail', { plan: 'snail', len: 15, fur: '#ffd8a8', accent: '#f783ac', mark: 'spots' },
     'Pretend! Its cousin, the garden snail, has thousands of tiny teeth on a tongue shaped like a ribbon, which it uses to scrape up leaves.', 'Garden snail'),

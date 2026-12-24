@@ -15,6 +15,7 @@
 // waves at Sunset Beach, sea currents under the sea, low gravity on the moon, magic
 // doors in the castle, lava vents on Volcano Island, ponds with springy lily pads in
 // the rainforest, slippery ice in the fjord, rainbow speed strips in Rainbow Land, a
+// wash that floods in Zion Canyon, a
 // gravity well in the Golden Galaxy. Each level that scrolls in brings new ones.
 //
 // Personalities follow the visiting buddy's kind, so a kid learns them:
@@ -65,6 +66,7 @@ export const MAP_TRICKS = {
   'bg-rainforest': { name: 'Lily pads', tip: 'Ponds are slow, but lily pads bounce you across!' },
   'bg-fjord': { name: 'Slippery ice', tip: 'Ice is slippery: you slide!', line: '#9fb8cc' },
   'bg-west': { name: 'Cactus patches', tip: 'Prickly cactus patches slow you down. Ouch!', line: '#b8643a' },
+  'bg-zion': { name: 'Flash flood', tip: 'Thunder? Get out of the dry wash, quick: here comes a flash flood!' },
   'bg-rainbow': { name: 'Rainbow strips', tip: 'Rainbow strips make you zoom!' },
   'bg-galaxy': { name: 'Gravity well', tip: 'The gravity well pulls you in and flings you out!', line: '#9775fa' },
 };
@@ -72,6 +74,8 @@ export const trickFor = (map) => (MAP_TRICKS[map] ? map : 'bg-meadow');
 
 /** How much faster or slower each patch of ground makes a buddy. */
 export const GROUND = { mud: 0.55, pond: 0.5, ice: 1.15, rainbow: 1.7, wet: 0.6, space: 1.05, cactus: 0.6 };
+/** Zion Canyon's wash: `dry` seconds of sand, `warn` seconds of rumbling, then `flood` seconds of water that carries off whoever is in it at `carry` px/s. */
+export const WASH = { dry: 5.5, warn: 1.8, flood: 2.4, carry: 78, slow: 0.55, ry: 9 };
 const GRIP = { ice: 1.6, space: 6 }; // how quickly a buddy can change direction (lower = slides more)
 const VENT = { period: 5.5, warn: 3.5, blow: 4.7 }; // seconds: quiet, then glowing, then blowing
 const WAVE = { every: 9, in: 1.2, stay: 1.4, out: 1.4, reach: 0.38 }; // reach: of the field's height
@@ -131,6 +135,9 @@ export function levelTricks(map, level, x0, W, y0, y1, r, avoid = []) {
       d1.twin = d2; d2.twin = d1;
       out.push(d1, d2);
     }
+  } else if (id === 'bg-zion') {
+    // one dry wash, down the whole strip in the same place on every level, so it goes on and on
+    out.push({ kind: 'wash', x: x0 + W / 2, y: Math.round(lerp(y0, y1, 0.52)), rx: W / 2, ry: WASH.ry });
   } else if (id === 'bg-ocean') {
     // two currents across the whole strip, going opposite ways
     const h = 10; const mid = (y0 + y1) / 2;
@@ -146,6 +153,14 @@ export function ventState(f, t) {
   const u = (((t + (f.phase || 0)) % VENT.period) + VENT.period) % VENT.period;
   return u < VENT.warn ? 'quiet' : u < VENT.blow ? 'glow' : 'blow';
 }
+
+/** Zion's wash at time t: 'dry', 'warn' (the rumble before it comes) or 'flood'. */
+export function washState(t) {
+  const u = t % (WASH.dry + WASH.warn + WASH.flood);
+  return u < WASH.dry ? 'dry' : u < WASH.dry + WASH.warn ? 'warn' : 'flood';
+}
+/** Is a buddy in the wash? (its bed runs right across: only up and down counts) */
+const inWash = (p, f) => Math.abs(p.x - f.x) <= f.rx && Math.abs(p.y - f.y) <= f.ry;
 
 /** How far up the field a Sunset Beach wave reaches at time t (0 to 1 of `reach`). */
 export function waveAt(t) {
@@ -324,6 +339,7 @@ export class TagFun {
     const g = this.g; const t = g.t;
     if (g.phase === 'play') {
       if (this.nextPower == null) this.nextPower = t + POWER.first;
+      if (this.map === 'bg-zion') { const w = washState(t); if (w === 'warn' && this.wash !== 'warn') { g.pop('Rumble! Flash flood!', (g.camX || 0) + g.W / 2, (g.top || 26) + 26, '#ffd8b8', true); g.sound = 'board'; } this.wash = w; }
       if (this.power && t - this.power.at > POWER.life) { this.power = null; this.nextPower = t + this.gap(); }
       if (!this.power && t >= this.nextPower && !g.scroll) this.spawn();
     }
@@ -332,6 +348,7 @@ export class TagFun {
       if (t < p.zoom) mul *= POWER.zoomBy;
       if (t < p.hidden) mul *= 0.9;
       for (const f of this.feats) {
+        if (f.kind === 'wash' && washState(t) === 'flood' && inWash(p, f)) mul *= WASH.slow;
         if (f.kind === 'current' || !GROUND[f.kind] || !inside(p, f)) continue;
         mul *= GROUND[f.kind];
         if (GRIP[f.kind]) grip = GRIP[f.kind];
@@ -356,7 +373,7 @@ export class TagFun {
       const at = { x, y };
       if ([g.kid, g.vis].some((p) => dist(p, at) < 35)) continue;
       if ((g.obstacles || []).some((o) => Math.hypot(o.x - x, o.y - y) < o.r + 8)) continue;
-      if (this.feats.some((f) => f.kind !== 'current' && inside(at, { ...f, rx: f.rx + 4, ry: f.ry + 4 }))) continue;
+      if (this.feats.some((f) => f.kind !== 'current' && f.kind !== 'wash' && inside(at, { ...f, rx: f.rx + 4, ry: f.ry + 4 }))) continue;
       this.power = { kind, x, y, at: g.t };
       this.lastKind = kind;
       return;
@@ -389,6 +406,11 @@ export class TagFun {
           const idle = Math.hypot(p.tx - p.x, p.ty - p.y) < 2;
           p.x += f.drift * dt;
           if (idle) p.tx += f.drift * dt;
+        } else if (f.kind === 'wash' && washState(t) === 'flood' && inWash(p, f)) {
+          // swept along, where it was heading too; at the edge of the field it is washed up on the bank
+          p.x += WASH.carry * dt; p.tx += WASH.carry * dt * 0.8;
+          if (p.x >= b.x1 - 2) { p.y = f.y + f.ry + 3; p.goTo(p.x, p.y); p.dest = null; }
+          if (playing && !(t < (p.swept || 0))) { p.swept = t + 3; g.pop('Whoosh!', p.x, p.y - 26, '#ffd8b8', true); g.sound = 'spout'; p.brain.impulse('surprise', 1); }
         } else if (f.kind === 'pad' && t >= p.pad && Math.hypot(p.x - f.x, (p.y - f.y) * 1.4) < 5) {
           // boing: a hop the way the buddy is going (or toward where it's headed)
           let dx = p.vx; let dy = p.vy;
@@ -510,7 +532,8 @@ export class TagFun {
           ctx.fillRect(Math.round(xx), yy, 4, 1);
           ctx.fillRect(Math.round(xx) + (f.drift > 0 ? 3 : 0), yy - 1, 1, 3);
         }
-      } else if (f.kind === 'crater') {
+      } else if (f.kind === 'wash') this.drawWash(ctx, f, t);
+      else if (f.kind === 'crater') {
         drawPool(ctx, 'crater', x, y + 0.5, f.rx, f.ry);
       } else if (f.kind === 'vent') {
         const st = ventState(f, t);
@@ -544,6 +567,38 @@ export class TagFun {
         for (let xx = x0; xx < x0 + w; xx += 1) if ((xx + Math.floor(t * 6)) % 7 < 4) ctx.fillRect(xx, Math.round(top + Math.sin((xx + t * 20) / 4)), 1, 1);
       }
     }
+  }
+
+  /**
+   * Zion Canyon's wash: a dry bed of rippled red sand between low banks. It darkens and trembles
+   * while the rumble comes, then fills with fast brown water, foam and driftwood.
+   */
+  drawWash(ctx, f, t) {
+    const st = washState(t); const u = t % (WASH.dry + WASH.warn + WASH.flood); const x0 = Math.floor(f.x - f.rx); const n = Math.ceil(f.rx * 2) + 1; const y = Math.round(f.y); const R = f.ry;
+    const edge = (x, s) => R + Math.round(Math.sin(x * 0.11 + s) * 1.2 + Math.sin(x * 0.043 + s * 2) * 1.2);
+    // the flood's front comes down the bed from the left, and it drains away the same way
+    const V = this.g.bounds; const run = V.x1 - V.x0 + 60; const f0 = WASH.dry + WASH.warn;
+    const head = st === 'flood' ? V.x0 - 30 + ((u - f0) / 0.4) * run : -1e9; const tailX = st === 'flood' && u > f0 + WASH.flood - 0.4 ? V.x0 - 30 + ((u - f0 - WASH.flood + 0.4) / 0.4) * run : -1e9;
+    const shake = st === 'warn' ? Math.floor(t * 20) % 2 : 0;
+    for (let i = 0; i < n; i += 1) {
+      const x = x0 + i; const a = edge(x, 0); const b = edge(x, 1.7);
+      ctx.fillStyle = '#8f5a3c'; ctx.fillRect(x, y - a - 1, 1, 1); ctx.fillStyle = '#f0cfa4'; ctx.fillRect(x, y + b + 1, 1, 1);
+      if (x < head && x > tailX) { // the water
+        ctx.fillStyle = '#a45a40'; ctx.fillRect(x, y - a, 1, a + b + 1); ctx.fillStyle = '#c07a54'; ctx.fillRect(x, y - a + 2, 1, 2);
+        const q = Math.round(x - t * 150); const front = head - x < 6;
+        for (let k = 0; k < 4; k += 1) { const yy = y - a + 1 + ((k * 5 + 3) % (a + b)); const m = (((q + k * 37) % 29) + 29) % 29; if (m < 7) { ctx.fillStyle = m < 5 ? '#ffe9d2' : '#d89a70'; ctx.fillRect(x, yy, 1, 1); } }
+        if (front || (x + Math.floor(t * 30)) % 5 < 3) { ctx.fillStyle = '#fff4e4'; ctx.fillRect(x, y - a, 1, 1); ctx.fillRect(x, y + b, 1, 1); }
+        if (front) { ctx.fillStyle = '#fff4e4'; ctx.fillRect(x, y - a - Math.floor(t * 15 + x) % 2, 1, a + b + 1); }
+      } else { // the sand
+        ctx.fillStyle = st === 'warn' ? '#c08a62' : '#dab084'; ctx.fillRect(x, y - a, 1, a + b + 1);
+        ctx.fillStyle = '#b07a58'; ctx.fillRect(x, y - a, 1, 1);
+        for (const k of [-5, -1, 3, 7]) { const yy = y + k + Math.round(Math.sin(x * 0.16 + k) * 1.2) + (x % 3 ? 0 : shake); if ((x + k * 7) % 23 < 14) { ctx.fillStyle = k % 2 ? '#c4966c' : '#ecc89c'; ctx.fillRect(x, yy, 1, 1); } }
+        if ((x * 7919) % 53 === 0) { ctx.fillStyle = '#8f5a3c'; ctx.fillRect(x, y - 3 + ((x * 31) % 9), 2, 1); }
+      }
+    }
+    // (logs that ride the flood)
+    if (st === 'flood') for (let i = 0; i < 3; i += 1) { const x = Math.round(V.x0 - 30 + ((t * 130 + i * 90) % run)); if (x > head - 4 || x < tailX || x < x0 || x > x0 + n - 12) continue; const yy = y - 4 + i * 4; ctx.fillStyle = '#4a2a24'; ctx.fillRect(x, yy - 1, 11, 4); ctx.fillStyle = '#9e7050'; ctx.fillRect(x + 1, yy, 9, 2); ctx.fillStyle = '#dcb888'; ctx.fillRect(x + 9, yy, 1, 2); }
+    if (st === 'warn' && Math.floor(t * 5) % 2) for (let k = 0; k < 3; k += 1) { ctx.fillStyle = '#ffffff'; const x = Math.round(V.x0 + 6 + k * 5); ctx.fillRect(x, y - 3, 1, 1); ctx.fillRect(x + 1, y - 2, 1, 1); ctx.fillRect(x + 2, y - 1, 1, 2); ctx.fillRect(x + 1, y + 1, 1, 1); ctx.fillRect(x, y + 2, 1, 1); }
   }
 
   /** Things that stand up (power-up, doors, lava), to sort with the buddies by how far down they are. */

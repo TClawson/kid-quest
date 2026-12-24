@@ -98,6 +98,8 @@ function gauss(r) {
 /** A lighter shade of a hex color: the top edge of a board. */
 const lighter = (hex) => { const n = parseInt(hex.slice(1), 16); const up = (v) => Math.round(v + (255 - v) * 0.35); return `rgb(${up(n >> 16)},${up((n >> 8) & 255)},${up(n & 255)})`; };
 
+const lerpX = (a, b, k) => a + (b - a) * k;
+
 export class Hockey {
   constructor(opts) {
     this.kind = 'hockey';
@@ -325,6 +327,7 @@ export class Hockey {
       pk.vx = pk.owner.svx; pk.vy = pk.owner.svy;
       this.ventToss(pk);
       if (this.weeds.length) this.weedBump(pk);
+      if (this.tw.goblins) this.goblinBonk(pk);
       return;
     }
     const px = pk.x;
@@ -405,6 +408,8 @@ export class Hockey {
     if (tw.bumpers) { add('bumper', this.cx - 40, midY - span * 0.18, 6); add('bumper', this.cx + 40, midY + span * 0.18, 6); }
     if (tw.seal) add('hole', this.cx + (this.r() < 0.5 ? -1 : 1) * 55, midY + span * 0.2, 6);
     if (tw.well) add('well', this.cx, midY, 7);
+    // goblin rocks: spread along the rink, off the middle line and well away from the nets
+    if (tw.goblins) for (let i = 0; i < tw.goblins.n; i += 1) { const x = lerpX(this.goalL + 58, this.goalR - 58, tw.goblins.n > 1 ? i / (tw.goblins.n - 1) : 0.5); const y = midY + (i % 2 ? -1 : 1) * span * 0.26; add('goblin', x, y, 6, { hx: x, hy: y, h: 17 + (i % 2) * 3, open: 0, hitAt: -9, seed: i }); }
     this.sealAt = tw.seal ? tw.seal.every : Infinity; this.waveAt = tw.waves ? tw.waves.every : Infinity;
     this.flow = 1; this.flowAt = tw.current ? tw.current.flip : Infinity;
     this.weeds = []; this.weedAt = tw.tumble ? tw.tumble.every * 0.5 : Infinity;
@@ -447,6 +452,7 @@ export class Hockey {
     if (tw.waves && this.t - this.waveAt > tw.waves.last) this.waveAt = this.t + tw.waves.every * (0.8 + this.r() * 0.4);
     if (tw.current && this.t > this.flowAt) { this.flow = -this.flow; this.flowAt = this.t + tw.current.flip; }
     if (tw.tumble) this.stepWeeds(dt);
+    if (tw.goblins) this.stepGoblins(dt);
     // a wave washes up the rink and carries the buddies with it, where they
     // were heading too, so you have to steer back (Taylor, 2026-11-27: the old
     // nudge was too soft to notice)
@@ -495,6 +501,73 @@ export class Hockey {
     }
   }
 
+  /** Is the kid's buddy looking at this goblin rock? (then it holds as still as a stone) */
+  watched(o) { const k = this.kid; return Math.abs(o.x - k.x) < 4 || Math.sign(o.x - k.x) === k.face; }
+
+  /**
+   * Zion Canyon: goblin rocks. Look at one and it is a rock; look away and it opens its eyes and
+   * creeps toward the puck, never far from its place, and never in front of a net.
+   */
+  stepGoblins(dt) {
+    const tw = this.tw.goblins; const pk = this.puck; const play = this.phase === 'play' && this.t >= this.dropAt && !this.celebrate;
+    for (const o of this.things) {
+      if (o.kind !== 'goblin') continue;
+      const sneak = play && !this.watched(o);
+      o.open = clamp(o.open + (sneak ? 5 : -9) * dt, 0, 1);
+      if (sneak && o.open >= 1 && this.t - o.hitAt > 0.8) {
+        const dx = pk.x - o.x; const dy = pk.y - o.y; const d = Math.hypot(dx, dy);
+        if (d > 5) {
+          let x = o.x + (dx / d) * tw.speed * dt; let y = o.y + (dy / d) * tw.speed * dt;
+          const ax = x - o.hx; const ay = y - o.hy; const a = Math.hypot(ax, ay); if (a > tw.roam) { x = o.hx + (ax / a) * tw.roam; y = o.hy + (ay / a) * tw.roam; }
+          o.walk = Math.hypot(x - o.x, y - o.y) > 0.01; o.x = clamp(x, this.goalL + 44, this.goalR - 44); o.y = clamp(y, this.rink.y0 + 10, this.rink.y1 - 6);
+        }
+      } else o.walk = false;
+      // nobody skates through a rock: a buddy slides off round it
+      for (const p of [this.kid, this.vis]) {
+        const dx = p.x - o.x; const dy = (p.y - o.y) * 1.4; const d = Math.hypot(dx, dy) || 0.01; const R = o.r + 3;
+        if (d < R) { const s = dy < 0 ? -1 : 1; p.x += (dx / d) * (R - d); p.y += (dy / d) * (R - d) / 1.4 + s * 14 * dt; }
+      }
+    }
+  }
+
+  /** The puck bounces off a goblin rock, off a stick too (one with its eyes open says Boo!). */
+  goblinBonk(pk) {
+    for (const o of this.things) {
+      if (o.kind !== 'goblin' || this.t - o.hitAt < 0.5) continue;
+      const dx = pk.x - o.x; const dy = (pk.y - o.y) * 1.3; const d = Math.hypot(dx, dy) || 0.01;
+      if (d > o.r + 1.5) continue;
+      const p = pk.owner;
+      if (p && o.open < 1) continue; // (a buddy can carry it past a rock that is only a rock)
+      o.hitAt = this.t;
+      if (p) { pk.owner = null; p.noPick = this.t + 0.5; }
+      const nx = dx / d; const ny = dy / d; const into = pk.vx * nx + pk.vy * ny; const sp = Math.max(this.tw.goblins.bounce, Math.hypot(pk.vx, pk.vy) * 0.85);
+      let vx = into < 0 ? pk.vx - 2 * into * nx : nx; let vy = into < 0 ? pk.vy - 2 * into * ny : ny; const v = Math.hypot(vx, vy) || 1; vx /= v; vy /= v;
+      pk.vx = vx * sp; pk.vy = vy * sp; pk.x = o.x + nx * (o.r + 2); pk.y = o.y + ny * (o.r + 2) / 1.3; pk.lob = null;
+      this.pop(o.open >= 1 ? 'Boo!' : 'Bonk!', o.x, o.y - 20, o.open >= 1 ? '#ffd43b' : '#ffc9a8'); this.sound = 'board';
+      return;
+    }
+  }
+
+  /** A goblin rock: a soft mushroom of red stone in bands, a cream cap, and eyes when it dares. */
+  drawGoblin(ctx, o) {
+    const x = Math.round(o.x); const hop = o.walk ? Math.round(Math.abs(Math.sin(this.t * 9 + o.seed)) * 1.4) : 0; const y = Math.round(o.y) + 1 - hop; const h = o.h;
+    const jig = this.t - o.hitAt < 0.25 ? Math.round(Math.sin(this.t * 60)) : 0;
+    const P = (c, a, b, w = 1, hh = 1) => { ctx.fillStyle = c; ctx.fillRect(a + jig, b, w, hh); };
+    ctx.fillStyle = shadeFor(this.map); ctx.fillRect(x - 6, Math.round(o.y) + 1, 14, 2);
+    // the outline half widths from its foot up: a wide foot, a waist, a round cap
+    const half = (k) => { const t = k / h; return t < 0.2 ? 6 : t < 0.42 ? 5 : t < 0.52 ? 4 : t < 0.6 ? 6 : t < 0.88 ? 7 : t < 0.96 ? 6 : 4; };
+    for (let k = -1; k <= h; k += 1) P('#43202e', x - half(clamp(k, 0, h - 1)) - 1, y - k - 1, half(clamp(k, 0, h - 1)) * 2 + 3);
+    for (let k = 0; k < h; k += 1) {
+      const w = half(k); const t = k / h; const cap = t >= 0.52; const band = (k + o.seed) % 4 === 0;
+      P(t > 0.88 ? '#f7e9ce' : cap ? (band ? '#db8f68' : '#ecb088') : band ? '#b05745' : '#c87152', x - w, y - k - 1, w * 2 + 1);
+      P(t > 0.88 ? '#fffaea' : cap ? '#f8d2ae' : '#db8f68', x - w, y - k - 1, 2); P(cap ? '#c87152' : '#8f403c', x + w - 1, y - k - 1, 2);
+    }
+    const ey = y - Math.round(h * 0.72); const look = clamp(Math.round((this.puck.x - o.x) / 14), -1, 1);
+    if (o.open > 0.4) for (const s of [-4, 2]) { P('#43202e', x + s - 1, ey - 2, 5, 5); P('#fff3bf', x + s, ey - 1, 3, 3); P('#2c1a28', x + s + 1 + look, ey, 1, 2); }
+    else { P('#8f403c', x - 4, ey, 3); P('#8f403c', x + 2, ey, 3); }
+    if (o.open > 0.4) { P('#43202e', x - 2, ey + 5, 5, 1); P('#fff3bf', x - 1, ey + 5); }
+  }
+
   /** A tumbleweed, round and twiggy, turning as it rolls (drawn by depth, with the buddies). */
   drawWeed(ctx, w) {
     const y = Math.round(w.y - w.hop); const x = Math.round(w.x);
@@ -515,6 +588,7 @@ export class Hockey {
   twistPuck(pk, dt) {
     const tw = this.tw;
     if (this.weeds.length) this.weedBump(pk);
+    if (tw.goblins) this.goblinBonk(pk);
     if (tw.current) pk.vx += tw.current.push * this.flow * dt;
     if (this.waving()) pk.vy -= tw.waves.push * dt;
     for (const o of this.things) {
@@ -722,6 +796,7 @@ export class Hockey {
     const things = [this.kid, this.vis].map((p) => ({ y: p.y, draw: () => p.draw(ctx) }));
     const hole = this.things.find((t) => t.kind === 'hole');
     if (hole) things.push({ y: hole.y, draw: () => this.drawSeal(ctx) });
+    for (const o of this.things) if (o.kind === 'goblin') things.push({ y: o.y, draw: () => this.drawGoblin(ctx, o) });
     for (const w of this.weeds) things.push({ y: w.y, draw: () => this.drawWeed(ctx, w) });
     // a lob flies up in an arc, its shadow on the ice
     const lift = pk.lob ? Math.round(Math.sin(Math.min(1, (this.t - pk.lob.t0) / pk.lob.T) * Math.PI) * 10) : 0;

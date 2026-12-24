@@ -18,7 +18,7 @@ for (const kind of kinds) {
     const { Play } = await import('./js/play.js');
     const { Hockey } = await import('./js/hockey.js');
     const { Football } = await import('./js/football.js');
-    const maps = ['bg-meadow', 'bg-sunset', 'bg-ocean', 'bg-space', 'bg-castle', 'bg-volcano', 'bg-rainforest', 'bg-fjord', 'bg-rainbow', 'bg-galaxy'];
+    const maps = ['bg-meadow', 'bg-sunset', 'bg-ocean', 'bg-space', 'bg-castle', 'bg-volcano', 'bg-rainforest', 'bg-fjord', 'bg-west', 'bg-zion', 'bg-rainbow', 'bg-galaxy'];
     const W = 213; const H = 120; const Z = 3;
     const sheet = document.createElement('canvas'); sheet.width = W * Z * 2 + 10; sheet.height = (H * Z + 10) * 5;
     const sx = sheet.getContext('2d'); sx.imageSmoothingEnabled = false;

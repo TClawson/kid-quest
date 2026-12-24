@@ -306,6 +306,7 @@ export class Play {
       this.streak = 0; this.acorn = null; this.acornAt = 4 + this.r() * 3; this.bounceAt = this.tw.bounce || 0;
       this.grav = 1; this.gravNext = null; this.playT = 0; this.bubbles = [];
       this.devilAt = this.tw.devil ? this.tw.devil.every : Infinity; this.devil = null;
+      this.echoAt = this.tw.echo ? this.tw.echo.every : Infinity; this.echo = null;
       this.ball = { state: 'held', owner: this.vis, x: this.vis.home[0], y: this.vis.home[1] + 1, h: FOOT };
     } else {
       this.it = null; this.tags = 0; this.free = 0; this.frozen = 0; this.wander = 0; this.itSince = 0;
@@ -393,7 +394,7 @@ export class Play {
       this.kick(this.vis, who, 'start', 0);
       return;
     }
-    if (this.tapAcorn(x, y)) return;
+    if (this.tapAcorn(x, y) || this.tapEcho(x, y)) return;
     if (b.state !== 'air') return;
     const w = this.windows();
     const e = this.t - b.contact;
@@ -460,6 +461,9 @@ export class Play {
       this.devil = { dir, x: b.x, y: b.y, t0: this.t, spin: this.r() * 6 };
       this.pop('Dust devil!', this.W / 2, this.top + 26, '#ffd8a8', true);
     }
+    // Zion Canyon: every so many kicks the walls echo it (see stepSoccer)
+    const echo = Boolean(tw.echo) && !wild && q !== 'start' && q !== 'bounce' && this.count >= this.echoAt;
+    if (echo) this.echoAt = this.count + tw.echo.every;
     // Moon Base: every so many kicks a moon kick, way up and slow, in low gravity
     const moon = tw.moon && q !== 'start' && q !== 'off' && this.count > 0 && this.count % tw.moon === 0;
     const g = moon ? GRAV * 0.4 : GRAV;
@@ -471,6 +475,11 @@ export class Play {
       state: 'air', owner: from, to, fx: b.x, fy: b.y, fh: b.h, tx, ty,
       t0: this.t, T, contact: this.t + T, apex: (g * T * T) / 8, moon, devil,
     });
+    if (echo) {
+      const lag = this.beat() * tw.echo.lag;
+      this.echo = { fx: b.fx, fy: b.fy, fh: b.fh, tx, ty, t0: this.t + lag, T, apex: b.apex, land: this.t + T + lag, lag };
+      this.pop('Echo... echo... echo...', this.W / 2, this.top + 26, '#c5f6fa', true);
+    }
     if (q !== 'start') this.maybeAcorn(T);
     // the ball comes down beside the receiving buddy, on the side facing the other buddy
     const face = this.other(to).home[0] > tx ? 1 : -1;
@@ -484,6 +493,7 @@ export class Play {
     if (this.phase === 'play') this.playT += dt;
     this.fans?.step(dt, this.phase === 'play');
     if (this.acorn && this.t - this.acorn.land > 0.6) this.acorn = null;
+    if (this.echo && this.t - this.echo.land > 0.35) this.echo = null;
     // the dust devil rides along under the ball, then whirls off the way it was going
     const dv = this.devil;
     if (dv) {
@@ -571,6 +581,24 @@ export class Play {
     a.got = true;
     this.count += 2;
     this.pop('Acorn! +2', a.x, a.y - 14, '#ffd43b', true);
+    this.sound = 'catch';
+    return true;
+  }
+
+  /**
+   * Zion Canyon: a tap on the echo ball as it lands: +2. It comes down between two kicks, so it
+   * never gets in the way of one; a tap on it that is a bit early is not a kick, and costs nothing.
+   */
+  tapEcho(x, y) {
+    const a = this.echo; const b = this.ball;
+    if (!a || a.got || this.t < a.land - a.lag + 0.02 || b.state !== 'air' || Math.hypot(x - a.tx, y - a.ty) > 13) return false;
+    if (b.contact - this.t < this.windows().early) return false; // the real ball is coming down: that tap is a kick
+    const e = this.t - a.land;
+    if (e < -0.2) return true;
+    if (e > 0.24) return false;
+    a.got = true;
+    this.count += this.tw.echo.plus;
+    this.pop(`Echo! +${this.tw.echo.plus}`, a.tx, a.ty - 16, '#c5f6fa', true);
     this.sound = 'catch';
     return true;
   }
@@ -882,6 +910,7 @@ export class Play {
       }
     }
     if (this.devil) this.drawDevil(ctx, this.devil);
+    if (this.echo && !this.echo.got) this.drawEcho(ctx, this.echo);
     for (const u of this.bubbles) {
       const age = this.t - u.at; if (age < 0) continue;
       ctx.fillStyle = 'rgba(208,235,255,0.85)';
@@ -894,6 +923,24 @@ export class Play {
         ctx.fillRect(Math.round(rx), Math.round(ry), 1, 3);
       }
     }
+  }
+
+  /** Zion Canyon: the echo of the ball, see-through, a beat behind it, and its own ring where it lands. */
+  drawEcho(ctx, a) {
+    const s = (this.t - a.t0) / a.T; if (s < 0) return;
+    const left = a.land - this.t; const k = Math.min(1, s);
+    // the ring closing in on its spot: river blue, gold when it is time to tap
+    const rad = 3 + 9 * Math.max(0, left) / a.T; const n = Math.round(rad * 6); const now = Math.abs(left) < 0.2;
+    for (const [dy, col] of [[1, 'rgba(27,20,48,0.55)'], [0, now ? '#ffd43b' : '#3bc9db']]) { ctx.fillStyle = col; for (let i = 0; i < n; i += 1) if (i % 4) ctx.fillRect(Math.round(a.tx + Math.cos((i / n) * Math.PI * 2) * rad), Math.round(a.ty + Math.sin((i / n) * Math.PI * 2) * rad * 0.5) + dy, 1, 1); }
+    // the ball itself, and two paler ones trailing it
+    for (const [q, al] of [[0.12, 0.22], [0.06, 0.4], [0, 0.82]]) {
+      const u = k - q; if (u < 0) continue;
+      const x = lerp(a.fx, a.tx, u); const y = lerp(a.fy, a.ty, u); const h = lerp(a.fh, FOOT, u) + a.apex * 4 * u * (1 - u);
+      ctx.globalAlpha = al * (left < 0 ? Math.max(0, 1 + left / 0.35) : 1);
+      ctx.drawImage(this.ballPic, Math.round(x - 3), Math.round(y - h - 6));
+      if (!q) { ctx.fillStyle = '#c5f6fa'; const bx = Math.round(x); const by = Math.round(y - h - 3); for (let i = 0; i < 16; i += 1) ctx.fillRect(Math.round(bx + Math.cos(i * 0.3927) * 5), Math.round(by + Math.sin(i * 0.3927) * 5), 1, 1); }
+    }
+    ctx.globalAlpha = 1;
   }
 
   /** Wild West: a dust devil, a spinning funnel of sandy dust standing on the field. */

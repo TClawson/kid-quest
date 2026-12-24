@@ -684,7 +684,7 @@ export class Fishing {
     if (!this.event && this.played >= this.evAt && this.left > EVENT.warn + 6) {
       const reach = this.reach;
       const x = this.homeX + 14 + reach * (ev.kind === 'tide' ? 0.22 : ev.drift < 0 ? 0.8 : ev.drift > 0 ? 0.3 : 0.35 + this.r() * 0.45);
-      const y = ev.kind === 'rise' || ev.look === 'fruit' || ev.look === 'sprinkles' || ev.look === 'rings' || ev.look === 'bread' ? this.surface + 8 : this.surface + (this.H - this.surface) * 0.45;
+      const y = ev.kind === 'rise' || ev.look === 'fruit' || ev.look === 'raft' || ev.look === 'sprinkles' || ev.look === 'rings' || ev.look === 'bread' ? this.surface + 8 : this.surface + (this.H - this.surface) * 0.45;
       this.event = { on: this.t + EVENT.warn, off: this.t + EVENT.warn + EVENT.last, x, y, r: ev.wide ? 70 : 34, spawned: false };
       this.pop(ev.warn, this.camX + this.fieldW / 2, this.surface - 14, '#ffd43b', true);
     }
@@ -808,6 +808,18 @@ export class Fishing {
       const bob = Math.sin(t * 3) > 0 ? 0 : 1; const fx = Math.round(e.x); const fy = S - 1 + bob;
       P('#1b1430', fx - 11, fy - 1, 22, 4); P('#2f9e44', fx - 10, fy, 20, 2); P('#8ce99a', fx - 9, fy, 6, 1);
       for (const [dx, c] of [[-8, '#ff6b6b'], [-3, '#ffd43b'], [2, '#ff922b'], [6, '#e64980']]) { P('#1b1430', fx + dx - 1, fy - 5, 5, 5); P(c, fx + dx, fy - 4, 3, 3); P('#ffffff', fx + dx, fy - 4, 1, 1); }
+    } else if (look === 'raft') {
+      // Zion Canyon: three ducks on their blue raft, paddling, and its long shade in the water under it
+      const bob = Math.sin(t * 2.6) > 0 ? 0 : 1; const rx = Math.round(e.x); const ry = S - 1 + bob; const dip = Math.floor(t * 3) % 2;
+      for (let j = 0; j < 16; j += 1) P(`rgba(18,40,66,${0.34 * (1 - j / 17)})`, rx - 13 - Math.round(j * 0.35), S + 2 + j, 27, 1);
+      for (const [dx, hat] of [[-8, '#e8503a'], [0, '#37b24d'], [8, '#4dabf7']]) {
+        const y = ry - 13 - ((dx + 8) / 8 === Math.floor(t * 2) % 3 ? 1 : 0); const pal = { k: '#1b1430', h: hat, y: '#ffe066', w: '#fff3bf', d: '#f0b429', o: '#ff922b' };
+        ['..kkk...', '.khhhk..', 'khhhhhk.', 'kwyyyyk.', 'kwyykyok', 'kyyyyook', 'kyyyydk.', '.kyydk..', '.kyydk..'].forEach((row, j) => { for (let i = 0; i < 8; i += 1) if (pal[row[i]]) P(pal[row[i]], rx + dx - 4 + i, y + j); });
+      }
+      P('#1b1430', rx - 15, ry - 5, 31, 7); P('#1c4f9c', rx - 14, ry - 4, 29, 5); P('#4d8fe0', rx - 14, ry - 4, 29, 2); P('#a5d0ff', rx - 12, ry - 4, 24, 1 / Z);
+      P('#ffd43b', rx - 6, ry - 4, 2, 5); P('#ffd43b', rx + 5, ry - 4, 2, 5);
+      for (const s of [-1, 1]) { const px = rx + s * 12; for (let j = 0; j < 9; j += 1) P(j > 5 ? '#e8503a' : '#8a5a34', px + s * Math.round(j * 0.5) + (dip ? s : 0), ry - 6 + j, 1, 1); if (dip) P('#ffffff', px + s * 5, S, 3, 1); }
+      for (let i = 0; i < 6; i += 1) P('#e7f5ff', rx - 18 - ((t * 9 + i * 4) % 14), S + (i % 2), 3, 1 / Z);
     } else if (look === 'turtle') {
       // a sea turtle seen from above: a big domed shell with plates, four flippers, a head
       const tx = Math.round(e.x); const ty = Math.round(e.y); const fl = Math.sin(t * 4) > 0 ? 2 : 0;

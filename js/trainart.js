@@ -28,6 +28,23 @@ export function trainClouds(col, skyTop) {
 
 // ---------- the far land ----------
 
+/**
+ * Zion's great walls: how high one row of them (0: far off, 1: near) stands at world x. Sheer blocks
+ * with flat, broken tops and gaps between; in the Narrows they stand close and very tall.
+ */
+function cliffTop(kind, wx, row) {
+  const slot = kind === 'narrows'; const cell = row ? (slot ? 120 : 210) : (slot ? 90 : 128);
+  const lo = row ? (slot ? 84 : 58) : (slot ? 96 : 52); const hi = row ? (slot ? 116 : 104) : (slot ? 122 : 86);
+  let best = row ? 12 + Math.sin(wx / 37) * 3 : slot ? 60 : 24 + Math.sin(wx / 53) * 6; const i0 = Math.floor(wx / cell);
+  for (let i = i0 - 1; i <= i0 + 1; i += 1) {
+    if (row && !slot && h2(i, 13) < 0.3) continue; // a gap: the valley opens up
+    const w = cell * (0.55 + 0.4 * h2(i, 11 + row)); const x0 = i * cell + (cell - w) * h2(i, 17 + row); const e = Math.min(wx - x0, x0 + w - wx); if (e < -16) continue;
+    const h = lo + (hi - lo) * h2(i, 14 + row); const step = h2(Math.floor((wx - x0) / 17), i, 5) * 9;
+    best = Math.max(best, e < 0 ? 12 + (16 + e) * 1.1 : Math.min(h - step, h * 0.72 + e * 4) + Math.sin(wx / 5) * 0.7);
+  }
+  return best;
+}
+
 /** How high the far land stands over the horizon at world x (fine pixels); null: open sea (islands). */
 export function farTop(kind, wx) {
   if (kind === 'peaks') return 46 + Math.abs(((wx * 0.9) % 180) - 90) * 0.55 + Math.sin(wx / 23) * 6;
@@ -37,6 +54,7 @@ export function farTop(kind, wx) {
   if (kind === 'volcano') { const d = Math.abs((((wx % 760) + 760) % 760) - 380); return Math.max(16 + Math.sin(wx / 23) * 5, 112 - d * 0.62); }
   if (kind === 'jungle') return 36 + Math.abs(Math.sin(wx / 11)) * 9 + Math.abs(Math.sin(wx / 29)) * 9;
   if (kind === 'spires') { const cell = Math.floor(wx / 46); const d = Math.abs((((wx % 46) + 46) % 46) - 23); return 14 + Math.sin(wx / 30) * 4 + (h2(cell, 3) > 0.4 ? Math.max(0, 40 + h2(cell, 4) * 60 - d * 5) : 0); }
+  if (kind === 'cliffs' || kind === 'narrows') return Math.max(cliffTop(kind, wx, 0), cliffTop(kind, wx, 1));
   return 26 + Math.sin(wx / 47) * 10 + Math.sin(wx / 17) * 4;
 }
 /** The nearer of the far land's two ridges: how high its top is at world x. */
@@ -55,6 +73,7 @@ const SPRINKLES = ['#ff6b6b', '#ffd43b', '#4dabf7', '#ffffff', '#b197fc'].map(C)
  * the tree tops.
  */
 export function paintFarCell(th, kind, cell) {
+  if (kind === 'cliffs' || kind === 'narrows') return paintCliffs(th, kind, cell);
   const { per, up, down } = FAR; const p = new Pic(per, up + down);
   const air = C(th.sky[1]); const thin = th.stars ? 0.3 : 1;
   const rock = ROCK.has(kind); const candy = kind === 'candy';
@@ -111,6 +130,43 @@ export function paintFarCell(th, kind, cell) {
       p.set(u, base - 1, mixc(th.hills[1], [255, 240, 210], 0.35));
       const deep = Math.round(hgt * 0.45);
       for (let k = 0; k < deep; k += 1) if ((k + (h2(wx >> 2, k, 3) > 0.5 ? 1 : 0)) % 3 !== 2 && h2(wx >> 1, k, 4) > k / (deep * 1.3)) p.set(u, base + k, mixc(sea, th.hills[1], 0.42 - (k / deep) * 0.25));
+    }
+  }
+  return p;
+}
+
+/**
+ * Zion's walls, one stretch: Navajo sandstone, cream on top and red below, the cream running down
+ * in tongues; dark streaks where rain ran down, upright cracks, thin lines of old dunes, pines on the
+ * rims and cottonwoods at the foot. The far row is hazed toward the sky.
+ */
+function paintCliffs(th, kind, cell) {
+  const { per, up, down } = FAR; const p = new Pic(per, up + down); const air = th.sky[1]; const snow = th.snow;
+  const red = ['#5a2834', '#7e3a3c', '#a44e42', '#c06a50', '#d68a66', '#e8ac86'].map(C); const cream = ['#b08c7c', '#cbab90', '#e2c8a6', '#f3e2c4', '#fdf5e2'].map(C); const wood = (th.leaf ? [lit(th.leaf[0], -0.4), lit(th.leaf[0], -0.2), C(th.leaf[0]), lit(th.leaf[0], 0.25)] : ['#2c5440', '#437848', '#649a4c', '#98c060'].map(C));
+  const haze = (cs, k) => cs.map((c) => mixc(c, air, k));
+  const rows = [{ red: haze(red, 0.42), cream: haze(cream, 0.34), wood: haze(wood, 0.38) }, { red, cream, wood }];
+  for (let u = 0; u < per; u += 1) {
+    const wx = cell * per + u;
+    for (const row of [0, 1]) {
+      const at = (x) => cliffTop(kind, x, row); const h = Math.round(at(wx)); const S = rows[row]; const y0 = up - h; const s0 = 40 * row;
+      const turn = clamp((at(wx + 4) - at(wx - 4)) / 26, -1, 1);
+      const fold = vnoise(wx, 3, 13, s0 + 2) * 0.6 + vnoise(wx, 3, 4, s0 + 3) * 0.4; const crack = h2(wx, 9, s0) < 0.045;
+      const tongue = 0.34 + 0.16 * (vnoise(wx, 0, 22, s0 + 4) - 0.5) + 0.26 * (vnoise(wx, 0, 5, s0 + 5) - 0.5); const wet = vnoise(wx, 0, 4, s0 + 6) > 0.7;
+      const talus = 9 + 5 * vnoise(wx, 0, 16, s0 + 7); // fallen rock and trees at its foot
+      for (let y = Math.max(0, y0); y < up + down; y += 1) {
+        const k = y - y0; const t = k / Math.max(30, h);
+        if (h < 34 || y > up - talus) { // the wooded foot
+          const n = vnoise(wx * 1.1, y * 1.8, 6, s0 + 8) + (k < 3 && h < 34 ? 0.15 : 0); const c = S.wood[n > 0.62 ? 3 : n > 0.46 ? 2 : n > 0.3 ? 1 : 0];
+          p.set(u, y, snow && n > 0.56 ? C('#eef3fa') : c); continue;
+        }
+        if (k < 2 && vnoise(wx, 0, 6, s0 + 9) > 0.52) { p.set(u, y, snow ? C('#ffffff') : S.wood[k ? 0 : 1]); continue; } // pines on the rim
+        if (snow && k < 4) { p.set(u, y, C('#f4f8fd')); continue; }
+        const isCream = t < tongue; const band = isCream ? S.cream : S.red;
+        let v = (isCream ? 2.7 : 2.9) - turn * -1.4 + (fold - 0.5) * 3.2 - (k < 3 ? -0.9 : 0);
+        if (crack && k > 5) v -= 1.6; if (wet && t < 0.75) v -= 1.1;
+        if ((k + Math.round(6 * vnoise(wx, 0, 40, s0 + 10))) % 17 < 1) v -= 0.9;
+        p.set(u, y, dith(band, clamp(v, 0, band.length - 1), u, y));
+      }
     }
   }
   return p;

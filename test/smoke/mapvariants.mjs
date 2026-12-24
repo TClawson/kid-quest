@@ -18,7 +18,7 @@ try {
     const { Hockey } = await import('./js/hockey.js');
     const { Football } = await import('./js/football.js');
     const { Fishing } = await import('./js/fishing.js');
-    const maps = ['bg-meadow', 'bg-sunset', 'bg-ocean', 'bg-space', 'bg-castle', 'bg-volcano', 'bg-rainforest', 'bg-fjord', 'bg-rainbow', 'bg-galaxy'];
+    const maps = ['bg-meadow', 'bg-sunset', 'bg-ocean', 'bg-space', 'bg-castle', 'bg-volcano', 'bg-rainforest', 'bg-fjord', 'bg-west', 'bg-zion', 'bg-rainbow', 'bg-galaxy'];
     const who = (g) => ({ name: 'A', buddy: { species: 'fox', outfit: {} }, gear: { soccer: 1, hockey: 1, football: 1, rod: 1 } });
     const res = { runs: [], fans: 0, bounce: 0, acorn: 0, doors: 0, banner: 0, events: 0 };
     const c = document.createElement('canvas'); c.width = 600; c.height = 400; const x = c.getContext('2d');
@@ -84,7 +84,7 @@ try {
     return res;
   });
   assert.deepEqual(errors, [], 'no errors on any map');
-  assert.equal(out.runs.length, 40);
+  assert.equal(out.runs.length, 48);
   for (const r of out.runs.filter((r) => r.kind !== 'fishing')) assert.ok(r.fan >= 1, `${r.map} ${r.kind}: a fan came to watch`);
   assert.ok(out.fans >= 15, `fans cheer when the kid does something great (${out.fans})`);
   assert.ok(out.events >= 10, `every lake has its event (${out.events})`);
