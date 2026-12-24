@@ -31,7 +31,7 @@
 import { Player, playLook, rng, canvas, cellsCanvas, clamp, HAPPY } from './play.js';
 import { drawPool, footballFrames, footHeading, conePic, paintGoalPost } from './propart.js';
 import { lostCanvas, keptCanvas } from './pixelkit.js';
-import { ZONE_COLORS, needle, zoneAt as zoneOf, pickZone, drawMeter, addPop } from './meter.js';
+import { ZONE_COLORS, needle, zoneAt as zoneOf, pickZone, drawMeter, addPop, keepIn } from './meter.js';
 import { fieldLook, shadeFor, sprite } from './fieldlooks.js';
 import { FZ, paintBack, drawSky, drawFront, paintGround } from './fieldart.js';
 import { FOOTBALL_TWISTS, twistFor } from './mapplay.js';
@@ -676,6 +676,7 @@ export class Football {
       if (k && k === d.banner) { ctx.fillStyle = '#1b1430'; ctx.fillRect(cx + 3, cy - 12, 1, 12); ctx.fillRect(cx + 4, cy - 12, 6, 5); ctx.fillStyle = Math.floor(this.t * 4) % 2 ? '#7048e8' : '#845ef7'; ctx.fillRect(cx + 4, cy - 11, 5, 3); ctx.fillStyle = '#ffd43b'; ctx.fillRect(cx + 6, cy - 10, 1, 1); }
     };
     this.drawThings(ctx);
+    this.fans.draw(ctx, Math.round(this.W * this.fans.seat), this.f.y0 - 1, this.W); // behind the players
     if (this.phase === 'play') {
       if (d.stage === 'pick') {
         const pulse = Math.floor(this.t * 3) % 2;
@@ -717,7 +718,6 @@ export class Football {
       things.push({ y: b.y + 0.6, draw: () => this.drawBall(ctx) });
     }
     things.sort((a, c) => a.y - c.y).forEach((th) => th.draw());
-    this.fans.draw(ctx, Math.round(this.W * this.fans.seat), this.f.y0 - 1, this.W);
     ctx.restore();
   }
 
@@ -777,7 +777,8 @@ export class Football {
     for (const p of this.pops) {
       const age = (this.t - p.at) / 1.1;
       ctx.globalAlpha = Math.min(1, (1 - age) * 3);
-      text(p.text, clamp(p.x * S, u * 6, W - u * 6), Math.max(u * 7.5, (p.y - age * 10) * S), u * (p.big ? 2.4 : 1.7), p.color);
+      const [px, size] = keepIn(ctx, p.text, p.x * S, u * (p.big ? 2.4 : 1.7), W);
+      text(p.text, px, Math.max(u * 7.5, (p.y - age * 10) * S), size, p.color);
       ctx.globalAlpha = 1;
     }
     if (this.phase === 'ready' && Math.floor(this.t * 2) % 3) text(this.locked ? "That's all our games today!" : 'Tap to play!', W / 2, (this.H - 7) * S, u * 1.8);

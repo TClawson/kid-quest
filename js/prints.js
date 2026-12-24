@@ -106,7 +106,7 @@ function critterFor(c, n, main = false, season = null) {
   const frame = n.pic || 'pose';
   const posed = main ? n.pose !== 0 : Boolean(n.pose);
   return {
-    c, how: n.how, layer: n.l, x: n.x, y: n.y, face: n.f ?? -1, lift: n.lift || 0, big: Boolean(n.big), far: Boolean(n.far),
+    c, how: n.how, layer: n.l, x: n.x, y: n.y, face: n.f ?? -1, lift: n.lift || 0, rise: n.up ?? null, big: Boolean(n.big), far: Boolean(n.far),
     flyX: n.fx ?? null, state: posed ? 'pose' : 'still', special: posed ? n.sp || null : null, st: -99, t0: -99, id: 1, pics: () => critterPic(look, posed && n.sp !== 'wings' ? 'pose' : frame),
   };
 }

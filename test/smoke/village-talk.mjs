@@ -1,7 +1,8 @@
 // A villager's words after a chore stay up until the kid closes them: the village is drawn again
 // a moment after a chore (the cheer ends, the family's copy comes back), and the talk box comes
-// back up each time instead of vanishing before the kid can read it. And a buddy on its way to
-// someone keeps walking when the village is drawn again.
+// back up each time instead of vanishing before the kid can read it. A buddy on its way to
+// someone keeps walking when the village is drawn again. And near the bottom of a map the box
+// never covers the two who talk.
 // Run: node test/smoke/village-talk.mjs
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
@@ -89,6 +90,38 @@ try {
   assert.ok(await box(), 'the buddy still gets there, and the villager talks');
   console.log('ok: a walk goes on when the village is drawn again');
   await ctx.close();
+
+  // the villager lowest on the map (the piano's, by the West's music house), on a tablet and a phone:
+  // the villager and the buddy both stand clear above the box
+  for (const [name, viewport] of [['tablet', { width: 800, height: 1280 }], ['phone', { width: 361, height: 801 }]]) {
+    const c = await browser.newContext({ viewport });
+    const p = await c.newPage();
+    p.on('pageerror', (e) => { throw e; });
+    await p.clock.install({ time: at(day, '16:30') });
+    await p.goto(site.url);
+    const s = family(); const [kid] = s.kids;
+    kid.tasks = [{ ...kid.tasks[0], id: 'task_piano', name: 'Piano practice', icon: '🎹', period: 'afternoon' }];
+    kid.buddy.outfit.background = 'bg-west';
+    await p.evaluate((x) => { localStorage.setItem('kidquest.v1', JSON.stringify(x)); Storage.prototype.setItem = () => {}; }, s);
+    await p.reload();
+    await openKid(p, '[data-action="open-kid"][data-id="kid_ava"]');
+    await p.clock.runFor(1500);
+    for (let i = 0; i < 5; i += 1) { await closePops(p); await p.clock.runFor(400); }
+    await p.evaluate(() => document.querySelector('.v-dialog:not([hidden]) [data-v="bye"]')?.click());
+    await p.evaluate(() => document.querySelector('.screen.kid .village').goTask('task_piano'));
+    for (let i = 0; i < 160 && !(await p.locator('.v-dialog:not([hidden]) [data-v="do"]').count()); i += 1) await p.clock.runFor(250);
+    // the view glides there: wait until it has come to rest
+    const look = () => p.evaluate(() => {
+      const bottom = (sel) => document.querySelector(sel).getBoundingClientRect().bottom;
+      return { box: document.querySelector('.v-dialog').getBoundingClientRect().top, villager: bottom('.village .villager:not(.keeper) .v-sprite'), buddy: bottom('.village .v-buddy') };
+    });
+    let now = await look(); let was;
+    for (let i = 0; i < 40; i += 1) { was = now; await p.clock.runFor(250); now = await look(); if (Math.abs(now.buddy - was.buddy) < 0.1 && i > 3) break; }
+    assert.ok(now.villager <= now.box, `${name}: the villager stands above the talk box (${now.villager} / ${now.box})`);
+    assert.ok(now.buddy <= now.box, `${name}: the buddy stands above the talk box (${now.buddy} / ${now.box})`);
+    await c.close();
+  }
+  console.log('ok: at the bottom of the map the talk box covers neither the villager nor the buddy');
 } finally {
   await browser.close();
   site.close?.();

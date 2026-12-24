@@ -939,7 +939,7 @@ export function crystalsV(px, X, Y) {
         const half = tip ? ((y - top) / (hw * 1.6)) * hw : hw;
         for (let x = Math.floor(cx - half); x <= cx + half; x += 1) {
           const u = (x + 0.5 - cx) / (hw + 0.01);
-          b.set(x, y, Math.abs(u + 0.25) < 0.18 ? OB[6] : u < -0.4 ? OB[5] : u < 0.1 ? OB[3] : OB[2], tg('glass', OB[3]));
+          b.set(x, y, Math.abs(u + 0.25) < 0.18 ? OB[6] : u < -0.4 ? OB[5] : u < 0.1 ? OB[3] : OB[2], tg('obsid', OB[3]));
         }
       }
       b.set(Math.round(cx - hw * 0.5), top + Math.round(hw * 1.6) + 1, OB[7]);
@@ -1022,10 +1022,11 @@ export function paintVolcano(canvas, L, opts = {}, lib = {}) {
 
   const mask = groundV(px, L, seed, green);
   const busy = (x, y) => L.blocked(x, y, 4) || L.onPath(x, y, 9) || L.inWater(x, y, 12) || areas.some((a) => x > a.x - 8 && x < a.x + a.w + 8 && y > a.y - 8 && y < a.y + a.h + 8) || (L.landmark && x > L.landmark.x - 4 && x < L.landmark.x + (L.landmark.w || 104) + 4 && y > L.landmark.y && y < L.landmark.y + (L.landmark.h || 108));
-  scatterV(px, L, seed + 1, mask, busy);
+  // (noted as it is painted, so the night knows the lava and the embers from an orange roof: nightfx.js)
+  out.mark('lava', () => scatterV(px, L, seed + 1, mask, busy));
   pathsV(px, L, seed + 2);
   L.plazas.forEach(([x, y, r], i) => plazaV(px, x, y, r, seed + 40 + i));
-  L.water.forEach((wa, i) => lavaV(px, L, wa, seed + 60 + i));
+  out.mark('lava', () => L.water.forEach((wa, i) => lavaV(px, L, wa, seed + 60 + i)));
   areas.forEach((a, i) => {
     if (a.kind === 'pond') springV(px, a, seed + 70 + i);
     else if (a.kind === 'hockey') rinkV(px, a, seed + 70 + i);

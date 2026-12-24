@@ -149,6 +149,33 @@ test('every hiding place hides an animal of each size it lists: a little shows o
   }
 });
 
+test('at every hiding place some of the hider really shows: no scenery standing before it is drawn over what peeks out', async () => {
+  const { HIDES } = await import('../js/preservelife.js');
+  const { hidePlace, hideOut, hideCut, hideRow, hideBehind, sceneryFoot, SIZE_BOX } = await import('../js/preserveplay.js');
+  const { HOLLOW, hollowPixels, SCENERY } = await import('../js/preserveart.js');
+  const pieces = ['oak', 'bank', 'stump', 'thicket'];   // the scenery craftpreserve.js draws again, by its foot row, over whoever stands behind it
+  for (const night of [false, true]) {
+    const { owner } = hollowPixels(night); const over = (x, y, row) => pieces.some((id) => owner[y * HOLLOW.W + x] === SCENERY[id] && sceneryFoot(id) > row);
+    for (const spot of HIDES) for (const size of spot.sizes) {
+      const [w, h] = SIZE_BOX[size]; const p = hidePlace(spot, size); const row = hideRow(spot); const what = `${spot.id} ${size}${night ? ' at night' : ''}`; let shows = 0; let lost = 0;
+      for (let y = p.y - h + 1; y <= p.y; y += 1) for (let x = Math.round(p.x - w / 2); x < Math.round(p.x - w / 2) + w; x += 1) if (!hideCut(spot, x, y)) { if (over(x, y, row)) lost += 1; else shows += 1; }
+      assert.ok(shows >= 0.008 * w * h && lost === 0, `${what}: ${shows} pixels show, ${lost} painted over`);
+      const o = hideOut(spot, size); let hid = 0;   // found, it stands beside the place in full view
+      for (let y = o.y - h + 1; y <= o.y; y += 1) for (let x = Math.ceil(o.x - w / 2); x < o.x + w / 2; x += 1) if (over(x, y, o.y)) hid += 1;
+      assert.equal(hid, 0, `${what}: found, nothing stands over it`);
+    }
+  }
+  // a colored home over the painted bush: the hider peeks out past the home's right side, at the ground, and none of it lies on the home
+  const thicket = HIDES.find((h) => h.home); const S = { w: 90, h: 80, on: new Uint8Array(90 * 80).fill(1) }; const X = 565; const Y = 77;
+  const spot = hideBehind(thicket, S, X, Y);
+  for (const size of spot.sizes) {
+    const [w, h] = SIZE_BOX[size]; const p = hidePlace(spot, size); let shows = 0;
+    for (let y = p.y - h + 1; y <= p.y; y += 1) for (let x = Math.round(p.x - w / 2); x < Math.round(p.x - w / 2) + w; x += 1) if (!hideCut(spot, x, y)) { shows += 1; assert.ok(x >= X + S.w, 'past the home\'s side'); }
+    assert.ok(shows >= 0.02 * w * h && shows <= 0.2 * w * h, `behind the home ${size}: a little shows (${shows})`);
+    assert.ok(p.y >= Y + S.h - 5, 'its feet at the ground by the home\'s foot');
+  }
+});
+
 test('a hiding animal\'s frame: what the scenery stands over and what is out of sight cleared, the rest shows on the peek side', async () => {
   const { HIDES } = await import('../js/preservelife.js');
   const { hidePlace, hideFrame, hideCut, SIZE_BOX } = await import('../js/preserveplay.js');

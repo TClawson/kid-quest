@@ -210,7 +210,7 @@ try {
     assert.match(await page.locator('.play-top').innerText(), /Keepy-uppy with Ava/);
     const field = page.locator('.play-field');
     const box = await field.boundingBox();
-    assert.ok(box.width <= device.viewport.width + 1 && box.height <= device.viewport.height + 1, 'the field fits the screen');
+    assert.ok(box.width >= device.viewport.width && box.width < device.viewport.width + 6 && box.height < device.viewport.height + 6, 'the field fills the screen from side to side, less than a game pixel over');
     // kick off by tapping the visitor (right side), then keep it up on time
     await page.mouse.click(box.x + box.width * 0.66, box.y + box.height * 0.55);
     let kicks = 0;

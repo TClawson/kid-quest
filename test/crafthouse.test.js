@@ -54,7 +54,7 @@ for (const theme of VILLAGE_THEMES) {
       const [aw, ah] = adventSize(theme);
       const [ax, ay] = L.xmas.advent;
       assert.ok(!overlap([c.x, c.y - 10, c.w, c.h + 18], [ax - aw / 2, ay - ah, aw, ah]), `${theme}: on the advent house's spot`);
-      for (const [x, y] of [L.xmas.tree, ...L.xmas.lanterns]) assert.ok(!inBox({ x, y }, [c.x, c.y - 10, c.w, c.h + 14]), `${theme}: on December's spot ${x},${y}`);
+      for (const [x, y] of [L.xmas.tree, ...(L.xmas.lanterns || [])]) assert.ok(!inBox({ x, y }, [c.x, c.y - 10, c.w, c.h + 14]), `${theme}: on December's spot ${x},${y}`);
     }
     // the Wild West's train runs round the loop, its ore cart on its own rails
     if (L.rail) for (const [x, y] of L.rail) assert.ok(!inBox({ x, y }, [c.x, c.y - 10, c.w, c.h + 18], 2), `${theme}: on the railway at ${x},${y}`);

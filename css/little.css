@@ -22,6 +22,8 @@
 .lt-home.holding::before { height: 100%; transition: height 0.9s linear; }
 
 .lt-visit { position: absolute; left: 50%; translate: -50% 0; top: 2cqw; display: flex; gap: 1cqw; z-index: 20; padding: 0.8cqw 1.4cqw; background: rgba(255, 248, 231, 0.85); border: 0.45cqw solid #2a1838; border-radius: 3cqw; }
+/* in the bakery: beside the big cookie, not over its top */
+.lt-visit.aside { left: 80%; }
 .lt-visit img { width: 4cqw; height: 4cqw; }
 .lt-visit img.left { filter: grayscale(1) brightness(1.4); opacity: 0.5; }
 
@@ -33,7 +35,7 @@
 .lt-fly { position: absolute; width: 5cqw; height: 5cqw; z-index: 20; pointer-events: none; transition: all 0.7s cubic-bezier(0.5, -0.3, 0.6, 1); }
 
 /* the hub */
-.lt-door { position: absolute; bottom: 9cqw; width: 22cqw; height: 22cqw; }
+.lt-door { isolation: isolate; position: absolute; bottom: 9cqw; width: 22cqw; height: 22cqw; }
 .lt-door canvas { width: 72%; height: auto; }
 .lt-cost { position: absolute; top: -2.2cqw; right: -2.2cqw; width: 6cqw; height: 6cqw; }
 .lt-door.empty .lt-cost { filter: grayscale(1); opacity: 0.45; }
@@ -149,7 +151,7 @@
 
 /* in the village: the bakery's sign over its door, with the stars waiting in the jar */
 .v-bakery { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; }
-.v-bakery-sign { position: absolute; display: grid; place-items: center; width: 22px; height: 22px; background: #fff8e7; border: 2px solid #2a1838; border-radius: 4px; transform: translateX(-50%); pointer-events: none; animation: v-music-sway 3.5s ease-in-out infinite; transform-origin: 50% 0; }
+.v-bakery-sign { position: absolute; display: grid; place-items: center; width: 22px; height: 22px; background: #fff8e7; border: 2px solid #2a1838; border-radius: 4px; translate: -50% 0; pointer-events: none; animation: v-music-sway 3.5s ease-in-out infinite; transform-origin: 50% 0; }
 .v-bakery-sign canvas { width: 18px; height: 18px; image-rendering: pixelated; }
 .v-bakery-stars { position: absolute; left: 14px; top: -8px; min-width: 14px; padding: 0 2px; background: #ffd43b; border: 2px solid #2a1838; border-radius: 8px; font: 700 9px/10px system-ui, sans-serif; color: #2a1838; text-align: center; }
 /* in the buddy's room: the puzzle box */
@@ -172,6 +174,8 @@
 .lt-shadow { position: absolute; z-index: 2; }
 .lt-shadow img, .lt-critter img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .lt-shadow img { filter: brightness(0); opacity: 0.45; }
+/* on a night sky (Galaxy, Space) a dark shape can't be seen: a pale one */
+.lt-shadow.light img { filter: brightness(0) invert(1); opacity: 0.5; }
 .lt-shadow.filled img { opacity: 0; }
 .lt-piece.lt-critter { box-shadow: none; }
 .lt-piece.lt-critter.picked { box-shadow: none; filter: drop-shadow(0 0 0.8cqw #ffd43b); }

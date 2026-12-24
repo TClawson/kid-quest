@@ -22,9 +22,9 @@ export const PLAYED_SECONDS = 15;
 /** Pixel size for the screen: buddies about a sixth of the short side tall. */
 function layout(vw, vh) {
   const S = Math.max(2, Math.round(Math.min(vw, vh) / 130));
-  const W = Math.floor(vw / S);
+  const W = Math.ceil(vw / S); // (a little more than fits, cut at the edges: no thin line of the edge color round the game)
   // tall phones: keep the field a sensible shape, centered on the screen
-  const H = Math.min(Math.floor(vh / S), Math.round(W * 1.15));
+  const H = Math.min(Math.ceil(vh / S), Math.round(W * 1.15));
   return { S, W, H };
 }
 
@@ -102,8 +102,8 @@ export function openPlay(opts) {
   root.played = () => round && { ...round };
   root.addPlayed = (secs) => countRound(secs);
   root.dataset.phase = game.phase; // set before the first frame too, so a test can read it right away
-  // keepy-uppy, hockey and football play on the map's own ground: the edges match it
-  if (['soccer', 'hockey', 'football'].includes(opts.kind)) root.style.background = fieldLook(opts.map).edge;
+  // above and below the field on a tall screen: the map's own edge color
+  root.style.background = fieldLook(opts.map).edge;
   // fishing draws its lake and fish with finer pixels, and a better rod shows more of the
   // lake (fieldW x fieldH lake pixels, shrunk to fit the same screen)
   if (game.Z) { field.width = (game.fieldW || W) * game.Z; field.height = (game.fieldH || H) * game.Z; }
@@ -115,6 +115,8 @@ export function openPlay(opts) {
     game.locked = n <= 0;
     // opts.leftText(n): its own words (a borrowed ball runs out before the day's games do)
     if ($left) $left.textContent = opts.leftText?.(n) ?? (Number.isFinite(n) ? `${n} ${n === 1 ? 'game' : 'games'} left today` : '');
+    // how far the title bar comes down over the field, in game pixels (0: the field starts below it)
+    game.barH = Math.max(0, root.querySelector('.play-top').getBoundingClientRect().bottom - stage.getBoundingClientRect().top) / (cssW / W);
   };
   showLeft();
   const fctx = field.getContext('2d');

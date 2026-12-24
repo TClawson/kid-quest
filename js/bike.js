@@ -1292,9 +1292,25 @@ export class Bike {
       fill('#212529', f.x - cx, gy - 2, f.w, 3); fill('#ff6b1a', f.x - cx + 3, gy - 1, f.w - 6, 1);
       if (this.venting(f)) {
         const ph = ((this.t + f.at) % f.period) / 1.1;
-        const top = 70 * Math.min(1, ph * 3);
-        for (let j = 0; j < top; j += 2) { ctx.globalAlpha = 0.25 + 0.4 * (1 - j / 70); fill('#ffffff', f.x - cx + 2 + Math.sin(j * 0.3 + this.t * 9) * 2, gy - j - 3, f.w - 4, 2); }
+        // hot water shooting up, wider toward the top (like the geyser in the fishing game), spray
+        // falling round it and puffs of steam over it
+        const top = Math.round(70 * Math.min(1, ph * 3) * Math.min(1, (1 - ph) * 6)); const mx = Math.round(f.x - cx + f.w / 2);
+        const half = (j) => 2 + Math.round((j / Math.max(1, top)) * 3) + (Math.sin(j * 0.7 + this.t * 14) > 0.6 ? 1 : 0);
+        for (let i = 0; i < 5; i += 1) {
+          const q = (this.t * 0.9 + i / 5) % 1; const r = Math.round(4 + q * 4); const px = mx + Math.round(Math.sin(i * 2.4) * 6 + q * 5); const py = gy - top - Math.round(q * 9);
+          ctx.globalAlpha = 0.6 * (1 - q);
+          for (let j = -r; j <= r; j += 1) { const w = Math.round(Math.sqrt(r * r - j * j)); fill('#ffffff', px - w, py + Math.round(j * 0.7), w * 2 + 1, 1); }
+        }
         ctx.globalAlpha = 1;
+        for (let j = 0; j < top; j += 1) {
+          const w = half(j); const y = gy - j - 3;
+          fill(j % 5 < 2 ? '#e7f5ff' : '#a5d8ff', mx - w, y, w * 2 + 1, 1); fill('#ffffff', mx - w + 1, y, 1, 1);
+        }
+        for (let j = 0; j < 4 && top > 8; j += 1) { const w = 5 - j; fill(j ? '#ffffff' : '#e7f5ff', mx - w, gy - top - 3 - j, w * 2 + 1, 1); } // the crown
+        for (let i = 0; i < 12 && top > 8; i += 1) {
+          const q = (this.t * 1.1 + i / 12) % 1; const dx = (i % 2 ? 1 : -1) * (5 + (i % 5) * 2) * (0.5 + q);
+          fill(i % 3 ? '#ffffff' : '#d0ebff', mx + dx, gy - top - 3 - q * 10 + q * q * (top + 10), 1, 2);
+        }
       } else if (((this.t + f.at) % f.period) > f.period - 0.6) fill('rgba(255,255,255,0.5)', f.x - cx + 4, gy - 5 - Math.floor(this.t * 20) % 3, 4, 2);
     }
     if (f.kind === 'ring') {
@@ -1420,8 +1436,13 @@ export class Bike {
       const age = this.t - this.called.at;
       ctx.globalAlpha = Math.min(1, (1.4 - age) * 4);
       const pop = 1 + Math.max(0, 0.25 - age) * 1.2;
-      text(this.called.name, W / 2, u * 8.6, u * 2.4 * pop, '#ffffff');
-      text(this.called.line, W / 2, u * 10.6, u * 1.7, this.called.color);
+      // a narrow screen with a new card on it: the trick's name moves to the left of the card, smaller if it must be
+      const wide = (s, px) => { ctx.font = `${Math.round(px)}px "Jersey 10", monospace`; return ctx.measureText(s).width; };
+      const room = W - u * 9.7; const w = Math.max(wide(this.called.name, u * 2.4), wide(this.called.line, u * 1.7));
+      const card = this.banner && this.t - this.banner.at < 1.8 && W / 2 + w / 2 > room;
+      const cx = card ? room / 2 : W / 2; const k = Math.min(1, ((card ? room : W) - u) / w);
+      text(this.called.name, cx, u * 8.6, u * 2.4 * Math.min(pop, card ? 1 : pop) * k, '#ffffff');
+      text(this.called.line, cx, u * 10.6, u * 1.7 * k, this.called.color);
       ctx.globalAlpha = 1;
     }
     // a new card: it pops up on the right for a moment
@@ -1450,10 +1471,12 @@ export class Bike {
       text(p.text, clamp(p.x * S, u * 8, W - u * 8), Math.max(u * 8, (p.y - age * 10) * S), u * (p.big ? 2.2 : 1.6), p.color);
       ctx.globalAlpha = 1;
     }
-    const hint = (s, y = (this.H - 5) * S) => text(s, W / 2, y, u * 1.5, '#ffffff');
+    // the hints lie along the bottom, or over the super bike's boost button
+    const low = (this.H - (this.kidTier >= 3 ? 21 : 0)) * S;
+    const hint = (s, y = low - 5 * S) => text(s, W / 2, y, u * 1.5, '#ffffff');
     if (this.phase === 'play' && this.t - this.t0 < 6) {
-      text('LEFT: hold to pedal, let go to jump, hold in the air to flip', u, (this.H - 9) * S, u * 1.2, '#ffffff', 'left');
-      text('RIGHT: tap to spin · BOTH at once: no-hander', W - u, (this.H - 4) * S, u * 1.2, '#ffffff', 'right');
+      text('LEFT: hold to pedal, let go to jump, hold in the air to flip', u, low - 9 * S, u * 1.2, '#ffffff', 'left');
+      text('RIGHT: tap to spin · BOTH at once: no-hander', W - u, low - 4 * S, u * 1.2, '#ffffff', 'right');
     } else if (this.phase === 'play' && this.t - this.t0 < 10) hint(this.event === 'golden' ? '✨ A golden ramp is on the hill today!' : this.twist.say);
     else if (this.phase === 'play' && this.t - this.t0 < 14 && this.event === 'golden') hint(this.twist.say);
     if (this.phase === 'ready' && Math.floor(this.t * 2) % 3) hint(this.locked ? "That's all our games today!" : 'Tap to ride!', (this.H - 7) * S);
@@ -1464,23 +1487,36 @@ export class Bike {
   drawEnd(ctx, S, u, text) {
     const W = this.W * S; const H = this.H * S;
     ctx.fillStyle = 'rgba(27,20,48,0.88)';
-    const bw = Math.min(W * 0.92, u * 56); const bh = Math.min(H * 0.8, u * 26);
+    const bw = Math.min(W * 0.92, u * 56);
+    // the long lines wrap on a narrow screen, and the card grows with them
+    const wrap = (s, px, sep = ' ') => {
+      ctx.font = `${Math.round(px)}px "Jersey 10", monospace`;
+      const lines = [];
+      for (const part of s.split(sep)) { const l = lines.length ? lines[lines.length - 1] + sep + part : part; if (lines.length && ctx.measureText(l).width <= bw - u * 1.6) lines[lines.length - 1] = l; else lines.push(part); }
+      return lines;
+    };
+    const hm = this.bestAir.h; const dm = this.bestAir.d;
+    const stats = wrap(`${this.landed} landed · highest ${hm.toFixed(1)} m (${likeA(hm, HEIGHTS)}) · longest ${dm.toFixed(1)} m (${likeA(dm, LENGTHS)})`, u * 1.2, ' · ');
+    // a riddle for a card whose parts the kid already has (the trick book shows how)
+    const next = this.next === undefined ? (this.next = tryNext(this.book)) : this.next;
+    const riddle = next && HINTS[next.id] ? wrap(`Try next: ${HINTS[next.id].riddle}`, u * 1.3) : [];
+    const more1 = (stats.length - 1) * u * 1.5; const more2 = Math.max(0, riddle.length - 1) * u * 1.5;
+    const bh = Math.min(H * 0.8 + more1 + more2, u * 26 + more1 + more2, H - u);
     const bx = W / 2 - bw / 2; const by = Math.max(u, (H - bh) / 2);
     ctx.fillRect(bx, by, bw, bh);
     ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = S; ctx.strokeRect(bx, by, bw, bh);
     text(`Time's up! ${this.score} points`, W / 2, by + u * 2.4, u * 2.6, '#ffd43b');
     text(this.newBest ? 'New best!' : `Best ${this.best} points`, W / 2, by + u * 4.6, u * 1.6, this.newBest ? '#b2f2bb' : '#e9ecef');
-    const hm = this.bestAir.h; const dm = this.bestAir.d;
-    text(`${this.landed} landed · highest ${hm.toFixed(1)} m (${likeA(hm, HEIGHTS)}) · longest ${dm.toFixed(1)} m (${likeA(dm, LENGTHS)})`, W / 2, by + u * 6.4, u * 1.2, '#e9ecef');
+    stats.forEach((l, i) => text(l, W / 2, by + u * (6.4 + i * 1.5), u * 1.2, '#e9ecef'));
     const cards = this.got.filter((g) => g.first || g.record);
-    if (!cards.length) text('No new trick cards this time. Try a new trick!', W / 2, by + u * 12, u * 1.4, '#e9ecef');
+    if (!cards.length) text('No new trick cards this time. Try a new trick!', W / 2, by + more1 + u * 12, u * 1.4, '#e9ecef');
     const shown = Math.min(cards.length, Math.floor((this.t - this.overAt - 0.5) / 0.45) + 1);
     const cw = u * 7.4; const ch = u * 10; const gap = u * 0.9;
     const perRow = Math.max(1, Math.floor((bw - u * 2) / (cw + gap)));
     cards.slice(0, Math.min(shown, perRow * 1)).forEach((g, i) => {
       const n = Math.min(cards.length, perRow);
       const x0 = W / 2 - (n * (cw + gap) - gap) / 2 + i * (cw + gap);
-      const y0 = by + u * 8;
+      const y0 = by + more1 + u * 8;
       const age = this.t - this.overAt - 0.5 - i * 0.45;
       const flip = clamp(age / 0.3, 0, 1);
       ctx.save();
@@ -1490,9 +1526,8 @@ export class Bike {
       ctx.restore();
     });
     if (cards.length > perRow) text(`+${cards.length - perRow} more in your trick book`, W / 2, by + bh - u * 3, u * 1.2, '#e9ecef');
-    // a riddle for a card whose parts the kid already has (the trick book shows how)
-    const next = this.next === undefined ? (this.next = tryNext(this.book)) : this.next;
-    if (next && HINTS[next.id]) text(`Try next: ${HINTS[next.id].riddle}`, W / 2, by + u * 20.4, u * 1.3, '#ffe066');
+    const ry = Math.min(by + more1 + u * 20.4, by + bh - u * 4.5 - more2); // (on a short screen: up from the line about the book)
+    riddle.forEach((l, i) => text(l, W / 2, ry + i * u * 1.5, u * 1.3, '#ffe066'));
     if (this.t - this.overAt > 1.2) text('Tap to ride again', W / 2, by + bh - u * 1.3, u * 1.4, '#ffffff');
   }
 }

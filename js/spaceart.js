@@ -738,9 +738,9 @@ export function telescopeB(px, X, Y) {
       const x = 3 + k * 0.8 + j * 0.5; const y = 12 - k * 0.7 + j * 0.8;
       b.set(Math.round(x), Math.round(y), j === -2 ? '#ffffff' : j === 1 ? '#5a6ab8' : k > 11 ? '#3a4aa0' : '#8a9ae8', 'tube');
     }
-    grid((x, y, c) => b.set(x, y, c, 'glass'), 14, 0, ['.gg', 'gGg', 'gg.'], { g: '#6ac8f0', G: '#e8f8ff' });
+    grid((x, y, c) => b.set(x, y, c, 'lens'), 14, 0, ['.gg', 'gGg', 'gg.'], { g: '#6ac8f0', G: '#e8f8ff' });
     b.set(4, 13, ST[6], 'steel'); b.set(3, 14, ST[6], 'steel'); // the eyepiece
-  }, { outline: (t, side) => (t === 'glass' ? null : t === 'tube' ? '#2a2a6a' : sel(t, side)) });
+  }, { outline: (t, side) => (t === 'lens' ? null : t === 'tube' ? '#2a2a6a' : sel(t, side)) });
 }
 
 /** The joke rock: the moon really is made of cheese here. A wedge with holes, a little mouse in a space helmet. 22 x 16. */

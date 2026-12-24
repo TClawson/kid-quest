@@ -106,6 +106,36 @@ export function doorOpening(t, long, ghost = false) {
   return { x0: x0 + pad, y0: y0 + pad, w, h, on };
 }
 
+/**
+ * A doorway's opening (doorOpening) with the outline round it left out, so whoever is in the
+ * doorway stands inside its outline, not over it: f is the home's picture { w, h, data } the opening
+ * is in, ink the outline's color [r, g, b]. The outline: the ink next to what is outside the opening,
+ * or next to what a line of ink cuts off from its middle (a strip under the sill). Ink further in (a hollow's dark
+ * top) stays in the opening. The opening's box stays the same.
+ */
+export function insideOutline(o, f, ink) {
+  const { w, h } = o; const at = (j) => 4 * ((o.y0 + Math.floor(j / w)) * f.w + o.x0 + (j % w));
+  const dark = (j) => { const i = at(j); return f.data[i + 3] > 0 && f.data[i] === ink[0] && f.data[i + 1] === ink[1] && f.data[i + 2] === ink[2]; };
+  const inner = new Uint8Array(w * h); let best = 0;   // the biggest patch of the opening without ink in it
+  const seen = new Uint8Array(w * h);
+  for (let s = 0; s < seen.length; s += 1) {
+    if (seen[s] || !o.on[s] || dark(s)) continue;
+    const patch = [s]; seen[s] = 1;
+    for (let n = 0; n < patch.length; n += 1) {
+      const j = patch[n]; const x = j % w;
+      for (const k of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) if (k >= 0 && k < seen.length && !seen[k] && o.on[k] && !dark(k)) { seen[k] = 1; patch.push(k); }
+    }
+    if (patch.length > best) { best = patch.length; inner.fill(0); for (const j of patch) inner[j] = 1; }
+  }
+  const out = (x, y) => { if (x < 0 || y < 0 || x >= w || y >= h) return true; const j = y * w + x; return !o.on[j] || (!inner[j] && !dark(j)); };
+  const on = Uint8Array.from(o.on, (v, j) => {
+    if (!v || inner[j]) return v; const x = j % w; const y = (j - x) / w;
+    for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) if (out(x + a, y + b)) return 0;
+    return 1;
+  });
+  return { ...o, on };
+}
+
 /** The widest gap (pixels at the outline's own size) a dreamed home's outline closes: a reed clump is one stroke, not a row of blades. */
 export const OUTLINE_GAP = 1;
 

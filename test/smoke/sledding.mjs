@@ -52,7 +52,12 @@ try {
     await page.waitForSelector('.playground[data-phase]');
     assert.match(await page.locator('.play-top').innerText(), /Treasure hill with Ben/);
     const box = await page.locator('.play-field').boundingBox();
-    assert.ok(box.width <= device.viewport.width + 1 && box.height <= device.viewport.height + 1, 'the hill fits the screen');
+    assert.ok(box.width >= device.viewport.width && box.width < device.viewport.width + 6 && box.height < device.viewport.height + 6, 'the hill fills the screen from side to side, less than a game pixel over');
+    // the scores start below the title bar where the bar lies over the hill, and the edges are the map's own color
+    const bar = await page.evaluate(() => { const r = document.querySelector('.playground'); const f = r.querySelector('.play-field').getBoundingClientRect(); return { barH: r.game.barH, over: r.querySelector('.play-top').getBoundingClientRect().bottom - f.top, px: f.width / r.game.vW, edge: r.style.background }; });
+    assert.ok(Math.abs(bar.barH * bar.px - Math.max(0, bar.over)) < 1, `the game knows how far the title bar comes down (${JSON.stringify(bar)})`);
+    if (name === 'tablet') assert.ok(bar.barH > 4, 'the title bar lies over the hill on a wide screen');
+    assert.ok(bar.edge, 'the edges have the map\'s own color');
     assert.equal(await page.locator('.playground').getAttribute('data-phase'), 'ready');
     if (shots) await page.screenshot({ path: `${shots}/sled-ready-${name}.png` });
     // no finds on the hill, so the only one in the book is the one this test hands over

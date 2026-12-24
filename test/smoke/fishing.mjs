@@ -254,7 +254,7 @@ try {
     assert.match(await page.locator('.play-top').innerText(), /Fishing with Ben/);
     const field = page.locator('.play-field');
     const box = await field.boundingBox();
-    assert.ok(box.width <= device.viewport.width + 1 && box.height <= device.viewport.height + 1, 'the lake fits the screen');
+    assert.ok(box.width >= device.viewport.width && box.width < device.viewport.width + 6 && box.height < device.viewport.height + 6, 'the lake fills the screen from side to side, less than a game pixel over');
     const [fw, fh] = await field.evaluate((c) => [c.width, c.height]);
     const at = (x, y) => [box.x + (x * box.width) / fw, box.y + (y * box.height) / fh];
     assert.equal(await page.locator('.playground').getAttribute('data-phase'), 'ready');

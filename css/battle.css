@@ -205,8 +205,13 @@
   .bt-under { flex-wrap: wrap; }
   .bt-play[data-view="map"] { grid-template-columns: minmax(0, 1fr); }
   .bt-play[data-view="map"] .bt-mid { flex-direction: column; }
-  .bt-play[data-view="map"] .bt-field { width: 100%; max-width: 640px; height: auto; margin: 0 auto; }
-  .bt-play[data-view="map"] .bt-panel { width: 100%; }
+  /* the map takes what the two squads (each in one row) and the panel leave of the screen */
+  .bt-play[data-view="map"] { grid-template-rows: auto auto minmax(min-content, 1fr) auto; align-content: stretch; }
+  .bt-play[data-view="map"] .bt-field, .bt-play[data-view="map"][data-game="starboard"] .bt-field { position: relative; flex: 1 1 280px; min-height: 280px; width: 100%; max-width: none; height: auto; aspect-ratio: auto; }
+  .bt-play[data-view="map"] .bt-map { position: absolute; inset: 0; }
+  .bt-play[data-view="map"] .bt-panel { width: 100%; max-width: none; min-height: 150px; }
+  .bt-play[data-view="map"] .bt-col[data-n="4"] .bt-figs { grid-template: none; }
+  .bt-play[data-view="map"] .bt-col[data-n="4"] .bt-fig { display: flex; }
   .bt-setup { overflow-y: auto; grid-template-rows: auto auto auto; }
   .bt-cols, .bt-side, .bt-pick { min-height: auto; }
   .bt-squads { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -214,5 +219,30 @@
   .bt-pick .bt-fig { min-height: 164px; }
   .bt-cols { grid-template-columns: minmax(0, 1fr); }
   .bt-vs { justify-self: center; }
+}
+/* a passing note (app.js toast) shows at the top here, clear of the panel's buttons */
+body:has(.screen.battle) .toast { top: 72px; bottom: auto; }
+/* a phone held upright: smaller figures by the map, so all of it fits */
+@media (max-width: 900px) and (max-height: 1000px) {
+  .bt-play[data-view="map"] .bt-top { gap: 6px 8px; padding: 4px 6px; }
+  .bt-play[data-view="map"] .bt-top .bt-btn { min-height: 44px; min-width: 44px; padding: 2px 10px; font-size: 1.15rem; }
+  .bt-play[data-view="map"] .bt-top .bt-chip { min-height: 40px; padding: 2px 8px; font-size: 1.05rem; }
+  .bt-play[data-view="map"] .bt-round { font-size: 1.3rem; }
+  .bt-play[data-view="map"] .bt-dots { gap: 3px; }
+  .bt-play[data-view="map"] .bt-dots i { width: 12px; height: 12px; }
+  .bt-play[data-view="map"] .bt-score { gap: 5px; font-size: 1.6rem; }
+  .bt-play[data-view="map"] .bt-score b { gap: 6px; padding: 2px 8px; }
+  .bt-play[data-view="map"] .bt-score small { font-size: 1rem; }
+  .bt-play[data-view="map"] .bt-col h3 { margin: 0 0 3px; padding: 0; font-size: 1.2rem; line-height: 1; }
+  .bt-play[data-view="map"] .bt-col .bt-fig { min-height: 92px; }
+  .bt-play[data-view="map"] .bt-col .bt-fig .bt-pic { zoom: 0.5; }
+  .bt-play[data-view="map"] .bt-col .bt-figs { grid-auto-columns: minmax(56px, 1fr); gap: 3px; }
+  .bt-play[data-view="map"] .bt-fig b { font-size: 0.8rem; }
+  .bt-play[data-view="map"] .bt-col[data-n="6"] .bt-fig b.long { font-size: 0.6rem; }
+  .bt-play[data-view="map"] .bt-field, .bt-play[data-view="map"][data-game="starboard"] .bt-field { min-height: 260px; flex-basis: 260px; }
+  .bt-play[data-view="map"] .bt-hearts i { width: 12px; height: 11px; }
+  .bt-play[data-view="map"] .bt-panel { min-height: 0; gap: 8px; padding: 6px 8px; }
+  .bt-play[data-view="map"] .bt-ask { font-size: 1.35rem; }
+  .bt-play[data-view="map"] .bt-panel .bt-btn { min-height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) { .battle * { animation: none !important; } }

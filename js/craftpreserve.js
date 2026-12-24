@@ -97,7 +97,7 @@ import { visitorOf, butterflyAt, paintButterfly, paintFireflies, AWAY } from './
 import { visit, endVisit, startVisit, hostOf, visitRow, visitLine } from './preservevisit.js';
 import { startWishes, openWish, grantWish, patSpot, findToday, takeFind, FINDS, DECOR, SPOTS, decorById, freeSpots, openGift, rewardsOpen, HEARTS_FOR_GIFT, hideRound, trickSequence, trickLength, tricksOf, trickWord, friendship, visitorToday, meetVisitor } from './preservelife.js';
 import { paintDecor, decorBox, paintDecorSilhouette, VARIANTS, paintFind, paintFindSilhouette, findSize, paintWish, paintWishIcon, paintHearts, paintHeart, paintHeartPop, HEART, paintGift, paintHomeBubble, paintNumber } from './preservedecor.js';
-import { partLook, partAt, rubStart, rubMove, STROKES, GRAVITY, arcAt, aimAt, flickSpeed, NEAR, CATCH, within, bonks, bounceOff, shrinkSprite, hidePlace, hideOut, hideFrame, hideMask, PEEK_MORE, copyTap, tapPick, trickPicture } from './preserveplay.js';
+import { partLook, partAt, rubStart, rubMove, STROKES, GRAVITY, arcAt, aimAt, flickSpeed, NEAR, CATCH, within, bonks, bounceOff, shrinkSprite, hidePlace, hideOut, hideFrame, hideRow, hideBehind, PEEK_MORE, copyTap, tapPick, trickPicture } from './preserveplay.js';
 import { doorPlace, homeOutline, paperLook } from './preservehome.js';
 import { artHere, puppetOf, canvasOf, frameCanvas, spriteCanvas, bedtime, brainSeed, allIcon, paintBackIcon, portraitCard, homePicture } from './preservekit.js';
 import { viewCove, enterCove, mountCove, leaveCove, dive, coveActions } from './cove.js';
@@ -667,10 +667,11 @@ function frame(t) {
   S.raf = requestAnimationFrame(frame);
 }
 
+const HOME_NIGHT = 0.34;   // how far a colored home leans toward the night's blue, as Coral Cove's do (cove.js drawHome): it sits in the dark scene and still shows its colors
 /** A home's canvases as drawn now: at night leaned toward the night's blue (made once). */
 function looks(art) {
   if (!S.night) return art;
-  const dim = (cv) => cv && frameCanvas({ w: cv.width, h: cv.height, data: nightTint(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data) });
+  const dim = (cv) => cv && frameCanvas({ w: cv.width, h: cv.height, data: nightTint(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, HOME_NIGHT) });
   art.dark ||= { cv: dim(art.cv), front: dim(art.front) };
   return art.dark;
 }
@@ -689,8 +690,9 @@ function draw() {
   const things = [...life.decor.filter((d) => d.on !== 'tree').map((d) => ({ y: d.y, z: 0, d })), ...(life.find && !wide ? [{ y: life.find.y, z: 2, find: life.find }] : []), ...(life.gift ? [{ y: life.gift.y, z: 2, gift: life.gift }] : [])];
   const signs = Object.keys(HOLLOW.signs).filter((id) => !S.homes.some((h) => h.id === id && h.look === 'color')).map((id) => ({ y: HOLLOW.signs[id].y, z: 0.5, sign: id }));   // in front of whoever stands behind it
   const scenery = OCCLUDERS.map((id) => ({ y: occluder(id, S.night).foot, z: 0.5, scenery: id }));   // the stump, the bank, the old oak, the thicket: over whoever stands behind them
-  const rowOf = (a) => (a.hideAt ? hideRow(a.hideAt) : a.place ? where(a)[1] : a.row ?? a.y);
-  const items = [...S.homes.map((h) => ({ y: h.y, z: 0, h })), ...signs, ...scenery, ...everyone().filter((a) => !a.inHome && !(wide && a.wild && a.hideAt)).map((a) => ({ y: rowOf(a), z: 1, a })), ...things].sort((u, v) => u.y - v.y || u.z - v.z);
+  const rowOf = (a) => (a.hideAt ? hideRow(a.hideAt, S.homes) : a.place ? where(a)[1] : a.row ?? a.y);
+  const ducked = (a) => a.wild && a.hideAt && (wide || life.hide?.spots.some((s) => s.id === a.hideAt.id));   // a hiding wild visitor keeps down while hide and seek uses its place, so it does not cover the one looked for
+  const items = [...S.homes.map((h) => ({ y: h.y, z: 0, h })), ...signs, ...scenery, ...everyone().filter((a) => !a.inHome && !ducked(a)).map((a) => ({ y: rowOf(a), z: 1, a })), ...things].sort((u, v) => u.y - v.y || u.z - v.z);
   S.drawn = [];
   for (const it of items) {
     if (it.d) { decorAt(cx, put, it.d); continue; }
@@ -749,17 +751,6 @@ function signArt(id, night) {
     }
   }
   const g = { cv: frameCanvas({ w, h, data }), x: x0, y: y0 }; signArts.set(key, g); return g;
-}
-
-/**
- * The row an animal hiding at a spot is drawn by: just behind its scenery's foot, so whatever stands
- * in front of the scenery stands in front of it too; just in front of a home standing over the
- * hiding place, so the home's picture does not hide it whole.
- */
-function hideRow(spot) {
-  let y = hideMask(spot).foot - 0.5;
-  for (const h of S.homes) if (spot.x >= h.box[0] && spot.x <= h.box[2] && spot.y >= h.box[1] && spot.y <= h.box[3]) y = Math.max(y, h.y + 0.25);
-  return y;
 }
 
 /**
@@ -1023,12 +1014,18 @@ function popOut(a, then) {
 
 // ---------- hide and seek ----------
 
+/** A hiding place as it is in this panel: behind the colored home that stands on it, if there is one. */
+function spotNow(spot) {
+  const h = spot.home && S.homes.find((x) => x.id === spot.home && x.look === 'color' && x.art.solid); if (!h) return spot;
+  const [x0, , x1, y1] = h.art.box; return hideBehind(spot, h.art.solid, h.x - Math.round((x0 + x1) / 2), h.y - y1);
+}
+
 /** The hide wish begins: the animal dashes to the first of today's three hiding places. */
 function hideStart() {
   const w = life.wish; const kid = kidById(S.kidId); if (!w || !kid) return;
   const a = w.a; a.size = bodyBox(a.live);
   if (a.home?.visit) { a.home.visit = null; a.inHome = null; a.inDoor = false; a.bubble = null; }
-  life.hide = { a, spots: hideRound(kid.id, a.id, life.day, a.t.size), i: 0, found: 0 };
+  life.hide = { a, spots: hideRound(kid.id, a.id, life.day, a.t.size).map(spotNow), i: 0, found: 0 };
   hideAt(a, life.hide.spots[0]);
   say(`Hide and seek! Find the ${nameOf(a.id)}.`, 5000);
 }
@@ -1123,10 +1120,10 @@ function wildStart(kid) {
   const v = visitorToday(kid, life.day); const t = v && pageFor(v.id); if (!t || t.kind !== 'animal') return;
   const long = hollowLong(t); let live = null; try { live = livePuppet(paperLook(partMasks(t, long)), t, long); } catch { live = null; }
   if (!live) return;
-  const moves = t.moves === 'hop' || t.moves === 'perch' ? t.moves : 'walk'; const size = bodyBox(live); const out = hideOut(v.hide, size);
+  const moves = t.moves === 'hop' || t.moves === 'perch' ? t.moves : 'walk'; const size = bodyBox(live); const spot = spotNow(v.hide); const out = hideOut(spot, size);
   const a = { id: v.id, wild: true, moves, spot: 'wild', lane: 0, x: out.x, y: out.y, room: [0, 0], travels: moves !== 'perch', t, live, brain: new LiveBrain(live, brainSeed(kid.id, v.id, S.salt)), out: null, tile: canvasOf(1, 1), box: null, foot: footOf(drawLive(live)), asleep: sleeps(v.id, new Date()), poke: false, born: 0, size };
   roam(a);
-  if (!v.met) { const p = hidePlace(v.hide, size); Object.assign(a, { place: [p.x, p.y], face: p.face, hideAt: v.hide, peekAt: performance.now() + 1500 }); }
+  if (!v.met) { const p = hidePlace(spot, size); Object.assign(a, { place: [p.x, p.y], face: p.face, hideAt: spot, peekAt: performance.now() + 1500 }); }
   S.wild = a;
 }
 /** How far a wild visitor wanders round where it stands. */
@@ -1522,10 +1519,10 @@ function drawLife(cx, put) {
     life.bubble = [inn.x - 3, inn.y - 3, 15, 22];
   }
   if (life.placing && !wide) {
-    const glow = (0.75 + 0.25 * Math.sin(now / 160)).toFixed(2); const dashes = outlineOf(life.placing.id).filter(([x, y]) => !((x + y) & 2));
-    for (const s of life.placing.spots) {   // dashes of light, each with a dark pixel under it so it reads on any ground
-      for (const [x, y] of dashes) put(s.x + x, s.y + y + 1, 'rgba(42,32,51,0.45)');
-      for (const [x, y] of dashes) put(s.x + x, s.y + y, `rgba(255,248,206,${glow})`);
+    const glow = (0.75 + 0.25 * Math.sin(now / 160)).toFixed(2); const line = outlineOf(life.placing.id);
+    for (const s of life.placing.spots) {   // its whole outline in light (dashes broke small shapes up into scribbles), a dark pixel under each so it reads on any ground
+      for (const [x, y] of line) put(s.x + x, s.y + y + 1, 'rgba(42,32,51,0.45)');
+      for (const [x, y] of line) put(s.x + x, s.y + y, `rgba(255,248,206,${glow})`);
     }
   }
   const toss = life.toss;

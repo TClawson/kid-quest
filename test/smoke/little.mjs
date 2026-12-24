@@ -82,6 +82,8 @@ try {
     assert.equal(await page.locator('.lt-counter').count(), 1, 'the bakery starts right away');
     assert.equal((await saved(page)).little.spent, 1, 'one star was used for the visit');
     await shot(page, '2-bakery-customer');
+    assert.ok(await page.evaluate(() => document.querySelector('.lt-customer').offsetLeft + document.querySelector('.lt-customer').offsetWidth <= document.querySelector('.lt-plate').offsetLeft), 'the customer has room beside the cake plate');
+    assert.ok(await page.evaluate(() => { const v = document.querySelector('.lt-visit').getBoundingClientRect(); const c = document.querySelector('.lt-cookie').getBoundingClientRect(); return v.left >= c.right; }), 'the progress stars are clear of the big cookie');
     await page.locator('.lt-tray .lt-btn').nth(1).click();
     await page.locator('.lt-tray .lt-btn').nth(0).click();
     const bb = await page.locator('.lt-cookie canvas').boundingBox();

@@ -324,6 +324,23 @@ function bakeryDoor(L, little) {
     </button>`;
 }
 
+/**
+ * Where the sign hangs on the garden plot (its top left corner), w wide: over the back fence, in the
+ * middle, or as little to a side as it takes to cover nobody who may stand behind the garden (the
+ * quest givers with their chore bubbles, on any of the map's spots and not only today's, the
+ * shopkeeper, the coach, a visitor).
+ */
+export function plotSign(L, w) {
+  const P = L.plot; const mid = Math.round(P.x + P.w / 2 - w / 2); const y = P.y - 15;
+  const over = (x, [bx, by, bw, bh]) => Math.max(0, Math.min(x + w, bx + bw) - Math.max(x, bx)) * Math.max(0, Math.min(y + 18, by + bh) - Math.max(y, by));
+  const folk = [...L.slots.morning, ...L.slots.afternoon, L.shop, L.coach, ...(L.green?.idle || [])].filter(Boolean);
+  // on somebody is far worse than on the corner of a bubble, and that worse than a step to the side
+  const cost = (x) => folk.reduce((n, s) => n + over(x, [s.x - 8, s.y - 22, 16, 22]) * 100 + over(x, [s.x - 8, s.y - 40, 16, 18]) * 10, 0) + Math.abs(x - mid);
+  let best = mid;
+  for (let x = Math.max(20, P.x - 14); x + w <= P.x + P.w + 24; x += 1) if (cost(x) < cost(best)) best = x;
+  return { x: best, y };
+}
+
 // The kid's garden beside the house (a 'garden' prop on the land, villageplot.js): the garden is a
 // button the buddy walks to and goes in at its fence, with a sign on its back edge. A drop count
 // shows when plants there are waiting for water. A map without a plot keeps the sign beside
@@ -334,9 +351,9 @@ function gardenSign(L, garden, people = []) {
   const board = `<span class="v-garden-post"></span><span class="v-garden-board">${icon('sprout-t')} Garden${n ? `<i class="v-garden-n">${icon('drop-t')}${n}</i>` : ''}</span>`;
   const w = n ? 46 : 34;
   if (L.plot) {
-    const P = L.plot;
+    const P = L.plot; const at = plotSign(L, w);
     return `<button class="v-plot" style="left:${P.x}px;top:${P.y - 6}px;width:${P.w}px;height:${P.h + P.fence + 6}px;z-index:${P.y + P.h}" aria-label="${label}"></button>
-      <button class="v-garden on-plot" style="left:${Math.round(P.x + P.w / 2 - w / 2)}px;top:${P.y - 15}px;z-index:450" aria-label="${label}">${board}</button>`;
+      <button class="v-garden on-plot" style="left:${at.x}px;top:${at.y}px;z-index:450" aria-label="${label}">${board}</button>`;
   }
   const h = L.home;
   // beside the house, on the side with room: not off the map and not on a villager (or their chore bubble)
@@ -358,10 +375,14 @@ function gardenSign(L, garden, people = []) {
 /** The id the coach goes by among the quest givers. */
 export const COACH = 'coach';
 
-/** What the signs keep clear of, as [x, y, w, h] in village pixels: the visitors' bubbles and the villagers (with their chore bubbles). */
+/**
+ * What the signs keep clear of, as [x, y, w, h, how bad it is to sit there] in village pixels: the
+ * visitors' bubbles (there only now and then), and worse, the visitors themselves (with their names)
+ * and the villagers (with their chore bubbles).
+ */
 const signAvoid = (spots, people) => [
-  ...Object.values(spots).map((sp) => [sp.x - 39, sp.y - 60, 78, 36]),
-  ...people.map((p) => [p.x - 10, p.y - 38, 20, 38]),
+  ...Object.values(spots).flatMap((sp) => [[sp.x - 39, sp.y - 60, 78, 36], [sp.x - 11, sp.y - 24, 22, 34, 3]]),
+  ...people.map((p) => [p.x - 10, p.y - 38, 20, 38, 3]),
 ];
 
 // The signs' words are the map's (villagemaps.js labels); their pictures, the time of day and the
@@ -379,7 +400,7 @@ export function labelSpot(label, avoid, L, { w: width = 0, win = null } = {}) {
   const [x, y, text] = label;
   // a little wider than the sign itself, so it never touches a bubble
   const w = (width || text.length * 4 + 10) + 4;
-  const hits = (cx, cy) => avoid.filter(([bx, by, bw, bh]) => cx - w / 2 < bx + bw && cx + w / 2 > bx && cy - 1 < by + bh && cy + 12 > by).length;
+  const hits = (cx, cy) => avoid.reduce((n, [bx, by, bw, bh, bad = 1]) => n + (cx - w / 2 < bx + bw && cx + w / 2 > bx && cy - 1 < by + bh && cy + 12 > by ? bad : 0), 0);
   // win ({ l, r }, in village pixels): where the view looks when the village opens; the sign
   // should be whole in it (on a phone the view is narrower than the village)
   const inWin = (cx, cy) => !win || (cx - w / 2 >= win.l && cx + w / 2 <= win.r && (win.t === undefined || (cy >= win.t && cy + 12 <= win.b)));
@@ -476,7 +497,7 @@ export function villageHtml(v) {
         <div class="village-world" style="width:${L.W}px;height:${L.H}px">
           <canvas class="village-land" width="${L.W}" height="${L.H}" aria-hidden="true"></canvas>
           <canvas class="v-life" width="${L.W}" height="${L.H}" style="width:${L.W}px;height:${L.H}px" aria-hidden="true"></canvas>
-          <div class="v-label home-label" style="left:${L.home.x + L.home.w / 2}px;top:${L.home.y + 10}px">${esc(v.kidName)}'s house</div>
+          <div class="v-label home-label" style="left:${L.home.x + L.home.w / 2}px;top:${L.home.y + 10}px;z-index:${L.home.y + L.home.h - 3}">${esc(v.kidName)}'s house</div>
           <button class="v-home${home ? ' has-quests' : ''}${home?.now ? ' now' : ''}" style="left:${L.home.x}px;top:${L.home.y - 12}px;width:${L.home.w}px;height:${L.home.h + 12}px;z-index:${L.home.y + L.home.h - 2}" aria-label="Go into ${esc(v.kidName)}'s house${home ? ` (${home.left} to do inside)` : ''}"><span class="v-home-door" style="left:${L.home.w / 2}px">${icon('door')}</span>${homeBubble}</button>
           ${musicDoor(L, data.music)}
           ${craftDoor(L)}
@@ -901,6 +922,19 @@ function spriteUrl(kind, happy) {
 // land beyond it (more forest, the sky, the moat...), painted and tinted as one picture so
 // nothing is cut at the edge, then kept apart (beyond) to show where the view goes past the top.
 let landCache = { key: '', canvas: null };
+/** The color most of a painted land's bottom edge is (in its season and its night, as shown), or '' when it can't tell. */
+function edgeColor(land, id) {
+  // the galaxy's edge is a row of golden crystals: its ground is the dark of space between and above them
+  const n = id === 'bg-galaxy' ? 28 : 3; const d = land.getContext('2d').getImageData(0, land.height - n, land.width, n).data;
+  const bins = new Map();
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 255) continue;
+    const k = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+    const b = bins.get(k) || [0, 0, 0, 0]; b[0] += 1; b[1] += d[i]; b[2] += d[i + 1]; b[3] += d[i + 2]; bins.set(k, b);
+  }
+  const best = [...bins.values()].sort((a, b) => b[0] - a[0])[0];
+  return best ? `rgb(${best.slice(1).map((v) => Math.round(v / best[0])).join(', ')})` : '';
+}
 function land(L, color, areas = [], se = null) {
   const key = `${L.id}|${color}|${areas.map((a) => `${a.side}:${a.kind}`).join(',')}|${se ? `${se.season}${Math.round(se.progress * 20)}` : ''}`;
   // a kept picture the tablet dropped (pixelkit.js lostCanvas) is painted again
@@ -916,7 +950,7 @@ function land(L, color, areas = [], se = null) {
     const cut = (src, y, h) => { const c = keptCanvas(L.W, h); c.getContext('2d').drawImage(src, 0, -y); return c; };
     const shown = se && !own ? tintLand(tall, se, L.id, FRINGE) : tall;
     const base = cut(tall, FRINGE, L.H);
-    landCache = { key, canvas: shown === tall ? base : cut(shown, FRINGE, L.H), base, beyond: cut(shown, 0, FRINGE), probe: { cells }, smoke };
+    landCache = { key, canvas: shown === tall ? base : cut(shown, FRINGE, L.H), base, beyond: cut(shown, 0, FRINGE), probe: { cells, marks: tall.kqMarks ? tall.kqMarks.subarray(FRINGE * L.W) : null }, smoke };
   }
   return landCache.canvas;
 }
@@ -1065,8 +1099,9 @@ function mount(section, handlers) {
   let S = 3;
   let cam = { x: 0, y: 0 };
   let vw = 0; let vh = 0;
-  // beyond the edges of the village (when the view goes past them, see below), its own ground
-  const ground = MAP_THEMES[L.id]?.ground?.[0];
+  // beyond the bottom edge of the village (the view goes past it a little for the HUD, and further
+  // while someone down there talks, see below), its ground carries on, as it looks right now
+  const ground = edgeColor(dressed.land, L.id) || MAP_THEMES[L.id]?.ground?.[0];
   if (ground) view.style.background = ground;
 
   // The "Morning quests" signs again, now that the view's size is known: each is whole in the view
@@ -1074,7 +1109,8 @@ function mount(section, handlers) {
   // arrows along the edges, and clear of the visitors' bubbles and the villagers. Once, not per frame.
   {
     const S0 = baseScale(); const ww = view.clientWidth / S0; const wh = view.clientHeight / S0;
-    const avoid = signAvoid(data.spots, people);
+    // in December also clear of the advent house (its door and its 25) and the village tree
+    const avoid = [...signAvoid(data.spots, people), ...(dressed.advent ? [[...dressed.advent.box, 3]] : []), ...(dressed.scene?.tree ? [[dressed.scene.tree.x - 15, dressed.scene.tree.y - 40, 30, 40, 3]] : [])];
     if (ww && (ww < W || wh < H)) {
       for (const el of section.querySelectorAll('.v-label.period[data-sign]')) {
         const label = L.labels[el.dataset.sign];
@@ -1119,6 +1155,9 @@ function mount(section, handlers) {
   ];
   let bands = { top: 0, bottom: 0, bl: null, br: null, boxes: [] };
   let pad = { lo: 0, hi: 0 };
+  // while a talk box is up: top, where it starts in the view with all its words in it (screen pixels);
+  // low, the lowest village row that must show above it (the feet of the buddy and of whoever talks)
+  let talk = { top: 0, low: 0 };
 
   const showLand = section.querySelector('.v-show canvas.map-land');
   const measure = () => {
@@ -1141,7 +1180,10 @@ function mount(section, handlers) {
     // while someone is talking, the buddy sits higher up, above the talk box
     const at = dialog.hidden ? 0.5 : 0.3;
     const x = camAxis(W, vw, S, left);
-    const y = camAxis(H, vh, S, me.y - 12 - (vh / S) * at, pad.lo, pad.hi);
+    let y = camAxis(H, vh, S, me.y - 12 - (vh / S) * at, pad.lo, pad.hi);
+    // ...and always clear of it, the speaker too: near the bottom of the village the view goes past
+    // the edge by what that takes
+    if (!dialog.hidden) y = Math.max(y, talk.low - talk.top / S);
     // The step aside from the HUD (below) waits until the buddy stands still. Worked out on every
     // frame of a walk, it held the view still, then let it jump when the step ran out, again and
     // again: the screen shook instead of following the buddy.
@@ -1200,7 +1242,11 @@ function mount(section, handlers) {
     dialog.hidden = false;
     dialog.dataset.vid = vid;
     section.classList.add('talking');
-    if (quiet) { dialog.querySelector('.v-text').textContent = text; return; }
+    dialog.querySelector('.v-text').textContent = text; // all the words in, to see how tall the box gets
+    const who = vid === 'shop' ? L.shop : personById(vid);
+    talk = { top: dialog.offsetTop, low: Math.max(me.y, who ? who.y : 0) + 5 };
+    if (quiet) return;
+    dialog.querySelector('.v-text').textContent = '';
     handlers.sound?.('talk');
     typeText(text);
   };
@@ -1730,7 +1776,7 @@ function mount(section, handlers) {
     requestAnimationFrame(tick);
   };
   // removed with the screen (tick stops then too), so redraws don't pile up listeners
-  const onResize = () => { if (section.isConnected) measure(); else window.removeEventListener('resize', onResize); };
+  const onResize = () => { if (section.isConnected) { measure(); if (!dialog.hidden) talk.top = dialog.offsetTop; } else window.removeEventListener('resize', onResize); };
   window.addEventListener('resize', onResize, { passive: true });
   startLife(section, L, data, people, {
     night: se.night ? nightSpec(L.id).m : null, // the critters in the night's colors (maplife.js)

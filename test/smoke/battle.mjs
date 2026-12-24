@@ -306,6 +306,23 @@ await press('start:');
 await press('sbgo:1');
 await shot('7-phone-turn');
 
+// ---- the map on an upright screen: the map, the panel and both squads all show without scrolling ----
+await press('menu:'); await press('quit:'); await press('quit2:');
+await page.waitForSelector('.bt-setup');
+await press('leave:');
+await shelf('portal-skirmish');
+await press('who:0:kid_ava');
+await press('who:1:kid_ben');
+await press('start:');
+await page.waitForSelector('.bt-play[data-view="map"]');
+for (const [width, height] of [[720, 1280], [800, 1280], [412, 915]]) {
+  await page.setViewportSize({ width, height });
+  const box = await page.evaluate(() => Object.fromEntries(['.bt-col.s1', '.bt-map', '.bt-panel', '.bt-col.s0'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, [Math.round(r.top), Math.round(r.bottom)]]; })));
+  const tops = Object.values(box); tops.forEach((b, i) => assert.ok(b[1] <= height + 1 && (!i || b[0] >= tops[i - 1][1]), `${width}x${height}: one under the other, all on the screen (${JSON.stringify(box)})`));
+  assert.ok(box['.bt-map'][1] - box['.bt-map'][0] >= 250, `${width}x${height}: a map big enough to tap`);
+}
+await shot('8-phone-map');
+
 assert.deepEqual(errors, []);
 await browser.close();
 site.close?.();

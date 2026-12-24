@@ -299,7 +299,7 @@ const MOUTH = [11.5, 16];
 
 // ---------- little props shared by the scenes ----------
 
-const NOTE = ['.KK', '.KK', '.K.', 'KK.', 'KK.'];
+const NOTE = ['..K..', '..KK.', '..K.K', '..K.K', '..K..', 'KKK..', 'KKK..'];   // an eighth note, drawn with no outline: at this size one would fill it in
 /** Humming: a note rises from the head every period frames, drifting a little, gone after life frames. */
 function notes(px, b, f, o = {}) {
   const period = o.period || 18; const life = o.life || 30;
@@ -311,9 +311,9 @@ function notes(px, b, f, o = {}) {
     const x = hx + side * (5 + Math.round(age / 10)) + Math.round(Math.sin(age / 4));
     const y = hy - 3 - Math.round(age / 3);
     const col = k % 3 === 2 ? '#c2255c' : '#5f3dc4';
-    const a = art(`note${col}`, NOTE, { K: col });
+    const a = art(`note${col}`, NOTE, { K: col }, { edges: false });
     if (age > life - 6 && age % 2) continue; // fading out: every other frame (calm, a few frames only)
-    put(px, a, x - 1, y - 4);
+    put(px, a, x - 2, y - 6);
   }
 }
 const SPARK = ['..Y..', '.YWY.', 'YWWWY', '.YWY.', '..Y..'];
@@ -2239,7 +2239,8 @@ VACUUM_SCENE.draw = function vacuumDraw(px, st, look, o) {
   const cf = st.canFace ?? (hand[0] < cx ? -1 : 1);
   const sock = [cf > 0 ? cx + 4 : cx - 5, cy - 4];
   const ctl = [(sock[0] + hand[0]) / 2, Math.max(sock[1], hand[1]) + (st.riding ? 2 : 6)];
-  for (let i = 0; i <= 28; i += 1) { const t = i / 28; const u = 1 - t; px(Math.round(u * u * sock[0] + 2 * u * t * ctl[0] + t * t * hand[0]), Math.round(u * u * sock[1] + 2 * u * t * ctl[1] + t * t * hand[1]), HOSE); }
+  const steps = 2 * Math.ceil(Math.hypot(ctl[0] - sock[0], ctl[1] - sock[1]) + Math.hypot(hand[0] - ctl[0], hand[1] - ctl[1])) + 1;   // no gaps however far the canister is
+  for (let i = 0; i <= steps; i += 1) { const t = i / steps; const u = 1 - t; px(Math.round(u * u * sock[0] + 2 * u * t * ctl[0] + t * t * hand[0]), Math.round(u * u * sock[1] + 2 * u * t * ctl[1] + t * t * hand[1]), HOSE); }
   const can = () => put(px, art(`can${look.color}`, CAN_ROWS, canPal(look.color)), cx - 5, cy - 7, cf < 0);
   const front = b.y >= st.can.y || st.riding;
   if (front) can();

@@ -618,7 +618,8 @@ export class Sledding {
     for (const f of this.finds) {
       if (f.got || !f.rich || this.looked.has(f) || f.x < R.x + 40 || f.x > R.x + this.fieldW * 0.65) continue;
       this.looked.add(f);
-      if (this.r() < 0.5) this.pop(`${this.visP.name}: Look, up there!`, R.x + 20, R.y - 46, '#ffffff');
+      const words = `${this.visP.name}: Look, up there!`; // (once for finds that come up together)
+      if (this.r() < 0.5 && !this.pops.some((p) => p.text === words)) this.pop(words, R.x + 20, R.y - 46, '#ffffff');
     }
   }
 
@@ -1097,8 +1098,9 @@ export class Sledding {
     const u = S * 4;
     const R = this.rider;
     // points and the way down
-    ctx.textAlign = 'left'; text(`${this.kidP.name} ${this.points.kid}`, u, u * 1.4, u * 1.5, '#ffd43b');
-    ctx.textAlign = 'right'; text(`${this.visP.name} ${this.points.vis}`, W - u, u * 1.4, u * 1.5, '#ffffff');
+    const top = (this.barH || 0) * S; // clear of the title bar and the Done button
+    ctx.textAlign = 'left'; text(`${this.kidP.name} ${this.points.kid}`, u, top + u * 1.4, u * 1.5, '#ffd43b');
+    ctx.textAlign = 'right'; text(`${this.visP.name} ${this.points.vis}`, W - u, top + u * 1.4, u * 1.5, '#ffffff');
     ctx.textAlign = 'center';
     const bw = W * 0.36; const bx = W / 2 - bw / 2; const by = u * 0.9; const bh = u * 0.9;
     ctx.fillStyle = 'rgba(27,20,48,0.55)'; ctx.fillRect(bx, by, bw, bh);
@@ -1111,7 +1113,7 @@ export class Sledding {
     if (C && this.phase === 'play' && (C.phase === 'appear' || C.phase === 'chase')) {
       const pulse = Math.floor(this.t * 4) % 2;
       text(`${C.c.name} chase! 2x speed  +${this.chasePts}`, W / 2, by + bh + u * 3.4, u * 1.3, pulse ? '#ff8787' : '#ffc9c9');
-      if (C.attack === 'tell') text('JUMP!', W / 2, H * 0.8, u * 3, pulse ? '#ffffff' : '#ffe066');
+      if (C.attack === 'tell') text('JUMP!', W / 2, W > u * 40 ? H * 0.8 : Math.min(H * 0.8, H - u * 8.6), u * 3, pulse ? '#ffffff' : '#ffe066');
       // still off the left edge: an arrow so it can be seen coming
       if (X(this.ch.x) < u) text('◀ !', u * 2.2, Y(this.groundAt(this.camX)) - u * 2, u * 1.8, '#ff8787');
     }
@@ -1121,10 +1123,17 @@ export class Sledding {
       const ahead = [...this.finds, ...(this.big ? [this.big.find] : [])].find((f) => !f.got && !f.taken && f.rich && f.x > this.camX + this.fieldW && f.x < this.camX + this.fieldW * 1.8);
       if (ahead && Math.floor(this.t * 3) % 2) { const yy = clamp(Y(this.thingY(ahead.surf, ahead.x, ahead.h)), u * 4, H - u * 3); text('✦ ▶', W - u * 2.2, yy, u * 1.6, '#ffd43b'); }
     }
+    // words said over the riders: never up in the score bar, and one that would lie on an older one goes under it
+    const said = [];
     for (const p of this.pops) {
-      const age = (this.t - p.at) / 1.4;
+      const age = (this.t - p.at) / 1.4; const px = u * (p.big ? 1.9 : 1.3);
+      ctx.font = `${Math.round(px)}px "Jersey 10", monospace`;
+      const x = clamp(X(p.x), 26 * S, W - 26 * S); const half = ctx.measureText(p.text).width / 2 + u * 0.3;
+      let y = Math.max(u * (C ? 6.9 : 5.5), top + u * 3.4, Y(p.y) - age * 8 * S);
+      for (const q of said.sort((a, b) => a.y - b.y)) if (Math.abs(q.x - x) < q.half + half && Math.abs(q.y - y) < (q.px + px) * 0.45) y = q.y + (q.px + px) * 0.45;
+      said.push({ x, y, half, px });
       ctx.globalAlpha = Math.min(1, (1 - age) * 3);
-      text(p.text, clamp(X(p.x), 26 * S, W - 26 * S), Math.max(u * 5.5, Y(p.y) - age * 8 * S), u * (p.big ? 1.9 : 1.3), p.color);
+      text(p.text, x, y, px, p.color);
       ctx.globalAlpha = 1;
     }
     // the landing meter
@@ -1134,21 +1143,27 @@ export class Sledding {
       drawMeter(ctx, (v) => zoneAt(v, 0.12, 0.3), m, mx, my, mw, mh, S);
       text(this.meter.zone ? { green: 'Perfect!', yellow: 'Good', red: 'Oops!' }[this.meter.zone] : 'TAP to land!', W / 2, my - u * 1.2, u * 1.6, this.meter.zone === 'green' ? '#b2f2bb' : '#ffffff');
     }
-    // a find card
+    // a find card, down on the snow: off the hill's name, the streak and the riders
     const c = this.showFind;
     if (c && this.phase === 'play') {
-      const cw = Math.min(W * 0.46, u * 25); const ch = u * 5; const cx = u * 0.6; const cy = u * 2.8;
+      const ch = u * 5; const cx = u * 0.6; const cy = H - ch - u * 1.8; const z = Math.floor(ch * 0.8 / 12);
+      const name = `${c.find.name}${c.find.rarity === 'super' ? ' · SUPER RARE!' : c.find.rarity === 'rare' ? ' · RARE!' : ''}`;
+      const how = `${CONDITIONS[c.q].stars} ${CONDITIONS[c.q].name} · ${fmtSize(c.inches)}${c.cls === 'trophy' ? ' 🏆' : ''} · +${c.points}`;
+      // as wide as its words (smaller words if they still don't fit; on a wide screen it stays left of "JUMP!")
+      const wide = (s, px) => { ctx.font = `${Math.round(px)}px "Jersey 10", monospace`; return ctx.measureText(s).width; };
+      const pre = 12 * z + u * 1.2; const most = W > u * 40 ? W / 2 - u * 5.2 : W - u * 1.6;
+      const cw = clamp(pre + Math.max(wide(name, u * 1.2), wide(how, u)) + u * 0.8, Math.min(W * 0.46, most), most);
+      const fit = (s, px) => px * Math.min(1, (cw - pre - u * 0.6) / wide(s, px));
       ctx.fillStyle = 'rgba(27,20,48,0.95)'; ctx.fillRect(cx, cy, cw, ch);
       ctx.strokeStyle = c.find.rarity === 'super' ? '#ff8cc6' : c.find.rarity === 'rare' ? '#ffd43b' : '#74c0fc'; ctx.lineWidth = S; ctx.strokeRect(cx, cy, cw, ch);
-      const z = Math.floor(ch * 0.8 / 12);
       ctx.imageSmoothingEnabled = false;
       const pics = this.pics || (this.pics = new Map());
       if (!pics.has(c.key)) pics.set(c.key, cellsPic(findCells(c.find)));
       ctx.drawImage(pics.get(c.key), cx + u * 0.6, cy + ch / 2 - 6 * z, 12 * z, 12 * z);
       ctx.textAlign = 'left';
-      const tx = cx + u * 0.6 + 12 * z + u * 0.6;
-      text(`${c.find.name}${c.find.rarity === 'super' ? ' · SUPER RARE!' : c.find.rarity === 'rare' ? ' · RARE!' : ''}`, tx, cy + ch * 0.32, u * 1.2, c.find.rarity === 'common' ? '#ffffff' : '#ffd43b');
-      text(`${CONDITIONS[c.q].stars} ${CONDITIONS[c.q].name} · ${fmtSize(c.inches)}${c.cls === 'trophy' ? ' 🏆' : ''} · +${c.points}`, tx, cy + ch * 0.7, u * 1.0, '#e9ecef');
+      const tx = cx + pre;
+      text(name, tx, cy + ch * 0.32, fit(name, u * 1.2), c.find.rarity === 'common' ? '#ffffff' : '#ffd43b');
+      text(how, tx, cy + ch * 0.7, fit(how, u), '#e9ecef');
       ctx.textAlign = 'center';
       if (c.record) {
         const label = { new: 'NEW FIND!', better: 'BETTER ★!', bigger: 'BIGGEST YET!' }[c.record];
@@ -1173,7 +1188,7 @@ export class Sledding {
     // the end of the run: everything found
     if (this.phase === 'over' && this.t - this.overAt > 0.3) {
       const mine = this.haul.filter((h) => !h.dropped);
-      const cw = Math.min(W * 0.9, u * 44); const ch = u * ((mine.length ? 15 : 10) + (this.chase ? 1.8 : 0)); const cx = W / 2 - cw / 2; const cy = H * 0.45 - ch / 2;
+      const cw = Math.min(W * 0.9, u * 44); const ch = u * ((mine.length ? 16.2 : 10) + (this.chase ? 1.8 : 0)); const cx = W / 2 - cw / 2; const cy = H * 0.45 - ch / 2;
       ctx.fillStyle = 'rgba(27,20,48,0.96)'; ctx.fillRect(cx, cy, cw, ch);
       ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = S; ctx.strokeRect(cx, cy, cw, ch);
       text(`Bottom of the hill! ${this.points.kid} points`, W / 2, cy + u * 1.8, u * 2.1, '#ffd43b');

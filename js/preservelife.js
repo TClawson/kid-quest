@@ -305,11 +305,11 @@ export function trickSequence(kidId, pageId, day, moves, n) {
  * hide none of them, so nobody hides there).
  */
 export const HIDES = [
-  { id: 'oak', x: 22, y: 148, peek: 'right', sizes: 'sml' },      // behind the old oak's trunk at the left edge
+  { id: 'oak', x: 22, y: 148, peek: 'right', sizes: 'sml', front: 'bank' },   // behind the old oak's trunk at the left edge, in front of the earth bank
   { id: 'bank', x: 140, y: 140, peek: 'up', sizes: 'sml' },       // behind the den's earth bank, where it slopes down
   { id: 'sign', x: 350, y: 154, peek: 'left', sizes: '' },        // behind the great oak plot's sign
   { id: 'stump', x: 452, y: 148, peek: 'right', sizes: 'sml' },   // behind the stump
-  { id: 'thicket', x: 616, y: 142, peek: 'up', sizes: 'sml' },    // behind the thicket's big bush
+  { id: 'thicket', x: 616, y: 142, peek: 'up', sizes: 'sml', home: 'oak-thicket' },   // behind the thicket's big bush; behind the home there once it is colored (preserveplay.js hideBehind)
   { id: 'reeds', x: 842, y: 176, peek: 'left', sizes: '' },       // in the near reeds at the pond's left end
 ];
 

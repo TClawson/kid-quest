@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { SkiRules, PACE } from '../js/skirules.js';
 import { CHASE, CHASE_HILLS, chaseRoom, LAUGH_AT, followFor, laneX } from '../js/skichase.js';
 import { chaserBack, BACK_IDS, BACK_KS, BACK_FRAMES, BACK_USE, LUNGE_HW } from '../js/chaserbacks.js';
+import { chaserBuf, FRAMES } from '../js/chaserart.js';
 import { SIZES } from '../js/skiart.js';
 import { wordBeside, liftClear } from '../js/skihud.js';
 
@@ -603,5 +604,14 @@ test('skis: the chaser\'s rule in play: a chase of N seconds takes N/2 off the k
     h.kid.place = h.ch.lane; skiTo(h, () => h.chase.hits === 1);
     assert.equal(h.penalty, hit);
     assert.ok(Math.abs(h.kidTime() - (h.raceT + hit - (slow ? h.chasedT / 2 : 0))) < 1e-9, JSON.stringify(rule));
+  }
+});
+
+test('no chaser is cut off at the edge of its drawing', () => {
+  for (const id of Object.keys(CHASERS)) for (const f of FRAMES) {
+    const { b } = chaserBuf(id, f);
+    let edge = 0;
+    b.each((x, y) => { if (b.get(x, y) && (x === -b.pad || y === -b.pad || x === b.W - b.pad - 1)) edge += 1; });
+    assert.equal(edge, 0, `${id} ${f} touches the edge`);
   }
 });

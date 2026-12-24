@@ -21,7 +21,7 @@
   box-shadow: 0 1px 0 var(--px-ink);
 }
 .v-label.home-label { background: #fff8e7; color: var(--px-ink); top: 0; }
-.v-label.period { background: rgba(42, 24, 56, 0.72); border-color: transparent; box-shadow: none; }
+.v-label.period { background: rgba(42, 24, 56, 0.72); border-color: transparent; box-shadow: none; z-index: 890; } /* over everything that stands in the village (feet up to 700) */
 
 /* villagers: feet at (left, top) */
 .villager {
@@ -321,8 +321,8 @@ button.v-deco { pointer-events: auto; padding: 0; border: 0; background: none; c
    critters, the trees, the villagers) take the night's colors in their own pixels (nightfx.js). */
 .village.night :is(.v-landmark > svg, .v-chest, .v-critter, .v-bowl, .v-show) { filter: var(--night-filter); }
 /* the characters stay readable at night: moonlit, and warm in a pool of light (xmasvillage.js marks .v-lit) */
-.village.night :is(.v-vbuddy, .v-flip) { filter: var(--night-folk); }
-.village.night :is(.v-visitor.v-lit .v-vbuddy, .v-buddy.v-lit .v-flip) { filter: var(--night-folk-lit); }
+.village.night :is(.v-vbuddy, .v-flip, .v-line, .v-bobber, .v-catch, .v-ball) { filter: var(--night-folk); } /* (the last four, a visitor's line, float and catch and the ball: spans, no canvas in them) */
+.village.night :is(.v-visitor.v-lit :is(.v-vbuddy, .v-line, .v-bobber, .v-catch), .v-buddy.v-lit .v-flip) { filter: var(--night-folk-lit); }
 .v-advent-wall { position: absolute; inset: 0; z-index: 9800; display: grid; place-items: center; background: rgba(20, 16, 40, 0.55); }
 .v-advent-card { background: #fff6e0; border: 3px solid #3b2235; border-radius: 6px; padding: 10px 12px; text-align: center; font-family: var(--px-font); color: #3b2235; max-height: 96%; overflow: auto; }
 .v-advent-card h2 { margin: 0 0 6px; font-size: 26px; font-weight: 400; }

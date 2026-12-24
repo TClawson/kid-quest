@@ -127,7 +127,7 @@ try {
     assert.match(await page.locator('.play-top').innerText(), /Football with Ben/);
     const field = page.locator('.play-field');
     const box = await field.boundingBox();
-    assert.ok(box.width <= device.viewport.width + 1 && box.height <= device.viewport.height + 1, 'the field fits the screen');
+    assert.ok(box.width >= device.viewport.width && box.width < device.viewport.width + 6 && box.height < device.viewport.height + 6, 'the field fills the screen from side to side, less than a game pixel over');
     // (the game's own pixels: the field's canvas is painted finer than that)
     const [fw, fh] = await page.evaluate(() => { const g = document.querySelector('.playground').game; return [g.W, g.H]; });
     const at = (x, y) => [box.x + (x * box.width) / fw, box.y + (y * box.height) / fh];

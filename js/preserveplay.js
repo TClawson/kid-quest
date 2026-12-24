@@ -164,6 +164,7 @@ const masks = new Map();
  * in each row (W and -1 where none), foot its lowest row }.
  */
 export function hideMask(spot) {
+  if (spot.behind) return spot.behind;
   if (masks.has(spot.id)) return masks.get(spot.id);
   const { W, H } = HOLLOW; const own = hollowPixels(false).owner; const id = SCENERY[spot.id];
   const on = new Uint8Array(W * H); const top = new Int16Array(W).fill(H); const left = new Int16Array(H).fill(W); const right = new Int16Array(H).fill(-1); let foot = -1;
@@ -176,6 +177,41 @@ export function hideMask(spot) {
   const m = { on, top, left, right, foot };
   masks.set(spot.id, m);
   return m;
+}
+
+/**
+ * A hiding place as it is now that the home on it is colored: its picture covers the painted bush,
+ * so the animal hides behind the home and peeks out past its right side, at the ground. solid: the
+ * home's picture { w, h, on (1 where it is painted) }, its top left corner at panel pixel (X, Y).
+ * The spot with its own mask (hideMask) in `behind`.
+ */
+export function hideBehind(spot, solid, X, Y) {
+  const { W, H } = HOLLOW;
+  const on = new Uint8Array(W * H); const top = new Int16Array(W).fill(H); const left = new Int16Array(H).fill(W); const right = new Int16Array(H).fill(-1); let foot = -1;
+  for (let v = 0; v < solid.h; v += 1) for (let u = 0; u < solid.w; u += 1) {
+    const x = X + u; const y = Y + v; if (!solid.on[v * solid.w + u] || x < 0 || y < 0 || x >= W || y >= H) continue;
+    on[y * W + x] = 1; top[x] = Math.min(top[x], y); left[y] = Math.min(left[y], x); right[y] = Math.max(right[y], x); foot = Math.max(foot, y);
+  }
+  return { ...spot, y: foot - 2, peek: 'right', behind: { on, top, left, right, foot } };
+}
+
+const feet = new Map();
+/** The lowest row of a piece of scenery (SCENERY) in the painting: what stands behind it is drawn before it. */
+export function sceneryFoot(id) {
+  if (!feet.has(id)) feet.set(id, Math.floor(hollowPixels(false).owner.lastIndexOf(SCENERY[id]) / HOLLOW.W));
+  return feet.get(id);
+}
+/**
+ * The row an animal hiding at a spot is drawn by: just behind its scenery's foot, so whatever stands
+ * in front of the scenery stands in front of it too; just in front of the scenery it peeks out in
+ * front of (spot.front: the earth bank behind the old oak) and of a home ({ box, y }) standing over
+ * the hiding place, so neither is drawn over what shows of it.
+ */
+export function hideRow(spot, homes = []) {
+  let y = hideMask(spot).foot - 0.5;
+  if (spot.front) y = Math.max(y, sceneryFoot(spot.front) + 0.25);
+  for (const h of homes) if (spot.x >= h.box[0] && spot.x <= h.box[2] && spot.y >= h.box[1] && spot.y <= h.box[3]) y = Math.max(y, h.y + 0.25);
+  return y;
 }
 
 /**
@@ -221,10 +257,10 @@ export function hidePlace(spot, size, more = 0) {
   return { x: x + dir * more, y, face: dir };
 }
 
-/** Where an animal steps out to beside a hiding place, standing in full view on the scenery's foot row: { x, y }. */
+/** Where an animal steps out to beside a hiding place, standing in full view just under the scenery's foot row: { x, y }. */
 export function hideOut(spot, size) {
   const [w] = boxOf(size); const m = hideMask(spot); const p = hidePlace(spot, size);
-  const y = Math.min(HOLLOW.ground[1], Math.max(HOLLOW.ground[0], m.foot + 2));
+  const y = Math.min(HOLLOW.ground[1], Math.max(HOLLOW.ground[0], Math.max(m.foot, spot.front ? sceneryFoot(spot.front) : 0) + 2));
   if (spot.peek === 'up') { const side = p.face > 0 ? 1 : -1; let end = side > 0 ? -1 : HOLLOW.W; for (let c = 0; c < HOLLOW.W; c += 1) if (m.top[c] < HOLLOW.H) end = side > 0 ? Math.max(end, c) : Math.min(end, c); return { x: Math.max(w / 2, Math.min(HOLLOW.W - w / 2, end + side * (w / 2 + 2))), y }; }
   return { x: Math.max(w / 2, Math.min(HOLLOW.W - w / 2, p.x + p.face * (w - SHOWS + 4))), y };
 }

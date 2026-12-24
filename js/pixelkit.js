@@ -255,7 +255,7 @@ function rgba(c) {
 }
 
 /** What a painter can say a pixel is (pixelBuffer mark()). */
-export const MARKS = { house: 1, trees: 2, built: 3 };
+export const MARKS = { house: 1, trees: 2, built: 3, lava: 4 };
 // the kinds of village things that are leaves all over (the rest that stands up is 'built')
 const LEAFY = new Set(['tree', 'bush', 'palm', 'jungletree', 'fern', 'candytree', 'kelp', 'garden', 'bigflower', 'dragonfruit', 'bromeliad', 'orchids']);
 
@@ -288,7 +288,8 @@ export function pixelBuffer(W, H) {
    * seasons, which can't always tell a thing from the ground by its colors: a roof from the
    * grass behind it, a canopy from a forest floor of the same greens, a wall's walk from a yard.
    * kind: 'house', 'trees' (leaves: snow lies on them as on a crown) or 'built' (walls, cliffs,
-   * rails: nothing drifts over them). put() leaves the notes on the canvas as kqMarks (one byte
+   * rails: nothing drifts over them); or 'lava' (the volcano's flow and embers), which the night
+   * keeps bright (nightfx.js) and the seasons take no notice of. put() leaves the notes on the canvas as kqMarks (one byte
    * a pixel: MARKS, 0 for the rest); soft shadows on the ground don't count.
    */
   const mark = (kind, draw) => {

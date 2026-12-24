@@ -656,7 +656,7 @@ export function scopeGX(px, X, Y) {
       }
     }
     // the lens catching the starlight, the eyepiece
-    grid((x, y, c) => b.set(x, y, c, tg('glass', '#7090c8')), 0, 2, ['.ll.', 'lWbl', 'lbbl', '.ll.'], { l: GD[4], W: '#ffffff', b: '#a8c8ff' });
+    grid((x, y, c) => b.set(x, y, c, tg('lens', '#7090c8')), 0, 2, ['.ll.', 'lWbl', 'lbbl', '.ll.'], { l: GD[4], W: '#ffffff', b: '#a8c8ff' });
     grid((x, y, c) => b.set(x, y, c, tg('metal', BR[1])), 17, 17, ['bb', 'bB'], { b: BR[2], B: BR[1] });
   }, { outline: edgeOf });
 }

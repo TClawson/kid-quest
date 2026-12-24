@@ -40,7 +40,7 @@ const WD = WW.wood; const GY = WW.gray; const ST = WW.steel; const WA = WW.water
 const EDGE = {
   wood: [WD[1], WD[0]], gray: [GY[1], GY[0]], roof: [WW.roofR[1], WW.roofR[0]], steel: [ST[1], ST[0]], cactus: [CA[1], CA[0]],
   sage: [SG[1], SG[0]], rock: [R[2], R[1]], cream: [CR[0], R[1]], cloth: ['#a89a8a', '#7a6a62'], red: ['#6e2430', '#4a1a28'],
-  bone: ['#a89c8c', '#7a6e66'], gold: ['#8a5a1e', '#6a4018'], hay: ['#9a7a3a', '#6a5030'], dark: [INK, INK], glass: [WD[1], WD[0]],
+  bone: ['#a89c8c', '#7a6e66'], gold: ['#8a5a1e', '#6a4018'], hay: ['#9a7a3a', '#6a5030'], dark: [INK, INK], glass: [WD[1], WD[0]], water: [WD[1], WD[0]],
   horse: ['#5a3428', '#3a2024'], white: [GY[2], GY[1]], blue: ['#2c3e6a', '#22304e'], green: ['#285a3a', '#1e4430'],
 };
 const GROUNDED = new Set(['wood', 'gray', 'steel', 'cactus', 'rock', 'red', 'bone', 'hay', 'horse', 'white', 'blue', 'green', 'cream']);
@@ -1275,7 +1275,7 @@ function troughF(px, X, Y) {
   spr(px, X, Y, 26, 12, (b) => {
     // a hitching rail with a water trough
     b.rect(0, 0, 26, 2, WD[4], 'wood'); b.rect(1, 2, 2, 10, WD[3], 'wood'); b.rect(23, 2, 2, 10, WD[2], 'wood');
-    b.rect(4, 6, 18, 5, WD[3], 'wood'); b.rect(5, 6, 16, 2, WA[3], 'glass'); b.rect(6, 6, 6, 1, WA[5], 'glass');
+    b.rect(4, 6, 18, 5, WD[3], 'wood'); b.rect(5, 6, 16, 2, WA[3], 'water'); b.rect(6, 6, 6, 1, WA[5], 'water');
   });
 }
 function lanternF(px, X, Y) {

@@ -64,7 +64,7 @@ export function openDigBook(kid, tab = 'skeletons', scrollTo = 0) {
       return `<button class="fb-fish dig-dino ${p.have ? '' : 'none'} ${p.have === p.total ? 'done' : ''}" data-action="dig-dino" data-id="${esc(d.id)}">
           <img src="${img(`s:${d.id}:${progressKey(bones, d)}`, () => skeletonPic(d.id, bones), 1)}" alt="">
           <b>${esc(d.short || d.name)}</b>
-          <small>${p.have === p.total ? '✓ Finished!' : `${p.have} of ${p.total} bones`}${canAskDino(kid, d.id) && !dinoPrint(kid, d.id) ? ' 🖨️ Print it!' : ''}${d.common ? '' : ` · skull: ${esc(mapName(d.skullMap))}`}</small>
+          <small>${p.have === p.total ? '✓ Finished!' : `${p.have} of ${p.total} bones`}${canAskDino(kid, d.id) && !dinoPrint(kid, d.id) ? ' 🖨️ Print it!' : ''}${d.common ? '' : `<br>Skull: ${esc(mapName(d.skullMap))}`}</small>
         </button>`;
     }).join('')}</div></div>`;
   } else {
