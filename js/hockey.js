@@ -136,6 +136,7 @@ export class Hockey {
 
   reset() {
     this.phase = 'ready'; this.score = 0; this.newBest = false; this.overAt = 0;
+    this.fans.newGame();
     this.goals = { kid: 0, vis: 0 };
     this.left = GAME_SECONDS;
     this.charge = null; this.ai = { charge: null, stealAt: 0, plan: 0 };

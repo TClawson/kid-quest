@@ -297,6 +297,7 @@ export class Play {
 
   reset() {
     this.phase = 'ready'; this.score = 0; this.newBest = false; this.overAt = 0;
+    this.fans?.newGame();
     for (const p of [this.kid, this.vis]) { p.goTo(...p.home); p.brain.set(HAPPY); }
     if (this.kind === 'soccer') {
       this.count = 0; this.wob = 0;

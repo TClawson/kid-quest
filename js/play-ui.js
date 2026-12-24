@@ -205,7 +205,7 @@ export function playWith(kid, v, kind) {
       save();
     },
     // fans: the map's critters that watch keepy-uppy, hockey and football (fans book in the house)
-    fanDry: kid.fanDry?.[map0] || 0,
+    fanDry: () => currentKid(kid0).fanDry?.[map0] || 0, // read at the start of each game
     onFanSeen: (f) => {
       const kid = currentKid(kid0);
       if (f.rarity === 'rare') { kid.fanDry = { ...(kid.fanDry || {}), [f.map]: 0 }; save(); }

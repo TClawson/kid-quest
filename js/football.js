@@ -158,6 +158,7 @@ export class Football {
 
   reset() {
     this.phase = 'ready'; this.score = 0; this.newBest = false; this.overAt = 0;
+    this.fans.newGame();
     this.left = GAME_SECONDS; this.plays = 0; this.caught = 0;
     this.ball = { x: 0, y: 0, h: 0, state: 'held', spin: 0 };
     this.lineUp(this.kid);
