@@ -1213,6 +1213,20 @@ export function todaySummary(state, kid, today) {
 }
 
 /**
+ * Whether another device of the family is already on tomorrow for this kid: the summary it wrote
+ * (kid.today) is dated the day after this device's today. Two devices can be a calendar day apart
+ * for hours (a tablet taken to another time zone while the station stays home, a clock that is
+ * ahead). If each then wrote the summary for its own day, they would write over each other on
+ * every redraw for as long as both are on: hundreds of saves in a few minutes. So the device that
+ * is behind leaves the summary, and what else it works out from "today" for the other devices,
+ * alone until its own day turns. Only one day ahead counts (time zones are never further apart):
+ * a summary dated later than that came from a wrong clock, and is replaced as before.
+ */
+export function summaryAhead(kid, today) {
+  return kid?.today?.day === addDays(today, 1);
+}
+
+/**
  * How the family is doing today. kids: [{ id, today: summary }] (a kid with no summary for
  * today has done nothing yet, but how much they have to do is unknown, so they keep the goal
  * out of reach until their device has been opened today).

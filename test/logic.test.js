@@ -594,6 +594,33 @@ test('the family day is happy at 85% once every kid has reported today', async (
   assert.equal(L.familyDay(kids, day).happy, true);
 });
 
+test('two devices a calendar day apart do not write the day summary over each other', async () => {
+  const L = await import('../js/logic.js');
+  const { state, kid } = setup('2026-12-01');
+  // what each device does on every redraw (shareToday in app.js), on the kid they both sync
+  let writes = 0;
+  const redraw = (today) => {
+    if (L.summaryAhead(kid, today)) return;
+    const now = L.todaySummary(state, kid, today);
+    if (JSON.stringify(now) !== JSON.stringify(kid.today)) { kid.today = now; writes += 1; }
+  };
+  // the station at home is still on the 24th, a tablet abroad is on the 25th: each redraws when the other saves
+  for (let i = 0; i < 20; i += 1) { redraw('2026-12-24'); redraw('2026-12-25'); }
+  assert.equal(writes, 2, 'one save each, then they agree to leave it');
+  assert.equal(kid.today.day, '2026-12-25', 'the device that is ahead keeps its summary');
+  // midnight at home: the station writes again as usual
+  writes = 0;
+  entryFor(state, kid.id, '2026-12-25', true).tasks[kid.tasks[0].id] = { status: 'done' };
+  for (let i = 0; i < 5; i += 1) { redraw('2026-12-25'); redraw('2026-12-25'); }
+  assert.equal(writes, 1);
+  assert.equal(kid.today.done, 1);
+  // a new day always replaces an older one, and so does a date from a wrong clock, further ahead
+  assert.equal(L.summaryAhead({ today: { day: '2026-12-24' } }, '2026-12-25'), false);
+  assert.equal(L.summaryAhead({ today: { day: '2027-01-01' } }, '2026-12-31'), true, 'over the year end too');
+  assert.equal(L.summaryAhead({ today: { day: '2027-03-01' } }, '2026-12-25'), false);
+  assert.equal(L.summaryAhead({}, '2026-12-25'), false);
+});
+
 test('the weekly look-back counts last week and four weeks before', async () => {
   const L = await import('../js/logic.js');
   const { state, kid } = setup('2026-09-28');

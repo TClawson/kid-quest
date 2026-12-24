@@ -1,6 +1,6 @@
 import {
   DAY_NAMES, defaultTasks, dateKey, addDays, parseKey, newId, entryFor,
-  tasksForDay, snapshotToday, dayStatus, weeklyRewardInfo, rewardsToGive, markRewardGiven, storeOpen, storeLockText, questDone, streakInfo, totalXp, totalCoins, levelFor, taskCoins,
+  tasksForDay, snapshotToday, summaryAhead, dayStatus, weeklyRewardInfo, rewardsToGive, markRewardGiven, storeOpen, storeLockText, questDone, streakInfo, totalXp, totalCoins, levelFor, taskCoins,
   defaultReward, parseReward, MAX_REWARD, isEvening,
   pendingApprovals, fallbackHash, pianoStreakInfo, kidToday, todayQuests, applyTaskChange, undoTaskChanges,
   isExercise, taskGems, totalGems, exerciseStreakInfo, DEFAULT_GEMS, EXERCISE_DAYS, EXERCISE_KEEP_DAYS,
@@ -1123,6 +1123,9 @@ function shareToday() {
     // the best exercise run, for this buddy's moves when it visits other kids' devices
     const exBest = exerciseInfo(k).best;
     if ((k.exBest || 0) < exBest) { k.exBest = exBest; changed = true; }
+    // another device is already on tomorrow (another time zone): what follows is worked out from
+    // "today", so it is left to that device, or the two would write over each other for ever
+    if (cloudCfg && summaryAhead(k, today())) continue;
     // the kid's newest milestone, for visiting buddies to mention on other maps
     const m = milestoneFor(state, k, today());
     if (stableJson(m) !== stableJson(k.milestone)) { k.milestone = m; changed = true; }
