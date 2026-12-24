@@ -4,7 +4,8 @@
 //
 // Every map has its own hill, and it slides all year in its own way: grass in the meadow
 // summer, sand dunes on the beach, a mud slide in the rainforest, black ash on the volcano,
-// moon dust in space, a glacier on the fjord, red sand dunes in the west. Winter brings snow to the maps that get it
+// moon dust in space, a glacier on the fjord, red sand dunes in the west, bare red
+// slickrock in Zion. Winter brings snow to the maps that get it
 // (hillFor). Each day has one "snow kind" for everybody (snowOfDay), like the fishing bait of
 // the day: fast, soft or slow, with words that fit the hill (icy snow, packed sand...).
 //
@@ -55,6 +56,7 @@ export const SURFACES = {
   grass: { id: 'grass', name: 'grass', friction: 0.85, kinds: [['Dry, slick grass', '🌾'], ['Long, soft grass', '🌿'], ['Dewy grass', '💧']], spray: '#69db7c' },
   leaves: { id: 'leaves', name: 'fallen leaves', friction: 0.9, kinds: [['Crunchy leaves', '🍂'], ['Deep leaf piles', '🍁'], ['Wet leaves', '💧']], spray: '#f08c00' },
   sand: { id: 'sand', name: 'sand dunes', friction: 0.9, kinds: [['Hard-packed sand', '🏜️'], ['Soft, deep sand', '🌬️'], ['Wet sand', '💧']], spray: '#ffe8a3' },
+  slickrock: { id: 'slickrock', name: 'smooth slickrock', friction: 0.95, kinds: [['Rain-slick rock', '🌧️'], ['Soft red sand', '🏜️'], ['Warm, grippy rock', '☀️']], spray: '#f0b890' },
   seafloor: { id: 'seafloor', name: 'the sandy sea floor', friction: 0.8, kinds: [['Fast current', '🌊'], ['Soft silt', '🫧'], ['Kelp tangles', '🌿']], spray: '#d0ebff' },
   mud: { id: 'mud', name: 'a mud slide', friction: 1.05, kinds: [['Slick mud', '🟫'], ['Deep, gooey mud', '🫠'], ['Sticky clay', '💧']], spray: '#8b5a2b' },
   ash: { id: 'ash', name: 'volcanic ash', friction: 0.95, kinds: [['Glassy cinders', '🪨'], ['Fluffy ash', '🌫️'], ['Warm, sticky ash', '♨️']], spray: '#868e96' },
@@ -125,6 +127,12 @@ export const HILLS = {
     name: 'Red Rock Dunes', surface: 'sand', winter: null, gravity: 1,
     pal: { sky: ['#5fa8e0', '#fde2b8'], far: ['#dca08a', '#c98466'], ground: ['#f8c088', '#e0905e', '#b05a44'], props: ['#2e704a', '#9aac80', '#82343a'] },
     props: ['saguaro', 'sagebrush', 'rock'], hazards: ['cactus', 'barrel', 'cowskull'],
+  },
+  'bg-zion': {
+    name: 'Slickrock Slide', surface: 'slickrock', winter: 'snow', gravity: 1,
+    pal: { sky: ['#6fb4e4', '#dff0f4'], far: ['#c8785e', '#7c9e50'], ground: ['#f8d8b8', '#dc9a78', '#a4544a'], props: ['#3a6e42', '#76ac50', '#8c6852'] },
+    winterPal: { sky: ['#8fbce0', '#eef4fa'], far: ['#d49a8a', '#c5d6e6'], ground: ['#ffffff', '#e8eef6', '#b8685a'], props: ['#387048', '#8fae9a', '#6a4a42'] },
+    props: ['ponderosa', 'cottonwood', 'juniper'], hazards: ['cairn', 'redrock', 'dinobone'],
   },
   'bg-space': {
     name: 'Crater Rim', surface: 'dust', winter: null, gravity: 0.45,

@@ -43,6 +43,8 @@ export const G = 240;
 export const PX_PER_M = 10;
 /** How wide the west's gorges are (px): a good pop off a red rock ramp clears one. */
 const GORGE_W = 110;
+/** How wide Zion's Narrows are here (px): a slot between two walls, a little easier than a gorge. */
+const NARROWS_W = 96;
 /** Pop timing: release within this many seconds of the lip. Anything else is a small hop. */
 export const POP_WIN = { perfect: 0.08, good: 0.28 };
 /** How hard each pop throws the bike up (pixels per second). */
@@ -53,6 +55,8 @@ export const BIKES = [
   { tier: 2, pop: 1.15, flip: 430, top: 118, gold: 0.18 },
   { tier: 3, pop: 1.3, flip: 460, top: 126, gold: 0.3 },
 ];
+/** What the canyon shouts back when somebody clears the Narrows. */
+const ECHOES = ['WOO-HOO!', 'YEEEHAW!', 'AGAIN!', 'WHO SAID THAT?'];
 /** Seconds one 360 spin takes. */
 export const SPIN_TIME = 0.42;
 /** The landing assist eases the bike level within this many degrees; then the grades. */
@@ -143,6 +147,7 @@ export const TRICKS = [
   { id: 'geyser', map: 'bg-volcano', name: 'Geyser boost', rarity: 'map', note: 'Ride a steam vent up and land a trick. Geysers shoot hot water and steam heated by magma underground.' },
   { id: 'mudskipper', map: 'bg-rainforest', name: 'Mud skipper', rarity: 'map', note: 'Land a no-hander in a mud puddle. Mudskippers are real fish that hop around on mud!' },
   { id: 'gorgejump', map: 'bg-west', name: 'Gorge jumper', rarity: 'map', note: 'Fly clear across the gorge. The Grand Canyon is about a mile deep, and the Colorado River carved it.' },
+  { id: 'narrowsleap', map: 'bg-zion', name: 'Narrows leap', rarity: 'map', note: 'Fly right over the Narrows. In the real Narrows of Zion the walls are up to 1,000 feet tall, and the river is the trail!' },
   { id: 'icecomet', map: 'bg-fjord', name: 'Ice comet', rarity: 'map', note: 'Fly 25 meters off the glacier. Alaska has about 100,000 glaciers.' },
   { id: 'moonwalk', map: 'bg-space', name: 'Moonwalk', rarity: 'map', note: 'Stay in the air for 3 seconds. The moon pulls only a sixth as hard as Earth, so you float.' },
   { id: 'rainbowloop', map: 'bg-rainbow', name: 'Rainbow loop', rarity: 'map', note: 'Ride all the way around the loop. Go fast enough and you stick to it upside down.' },
@@ -206,6 +211,7 @@ export const HINTS = {
   geyser: { riddle: 'Steam pushes you up.', how: ['Fly over a puffing vent and land a trick'] },
   mudskipper: { riddle: 'Hands up, splash down.', how: [['B', 'hold'], 'and land in a mud puddle'] },
   gorgejump: { riddle: 'Don’t fall in the canyon!', how: ['A perfect pop off a red rock ramp'] },
+  narrowsleap: { riddle: 'Leap where the walls nearly touch, and listen.', how: ['A perfect pop off a slickrock fin'] },
   icecomet: { riddle: 'Go far on the glacier.', how: ['Fly 25 meters off a glacier ramp'] },
   moonwalk: { riddle: 'Float like an astronaut.', how: ['Stay in the air for 3 seconds'] },
   rainbowloop: { riddle: 'Too slow and you can’t go round.', how: [['L', 'hold'], 'to pedal hard into the loop'] },
@@ -301,6 +307,8 @@ export function likeA(m, list) {
  * to pop off when it curls (and floatier water); volcano geysers that lift you in mid-air;
  * rainforest mud puddles to land in; fjord no braking and a giant glacier lip to finish;
  * west red rock ramps over gorges (miss the jump and you roll over the old train trestle);
+ * Zion slickrock fins over the Narrows, a deep slot with a river in it (clear it and the canyon
+ * cheers back; miss and you roll over a natural stone bridge);
  * space low gravity; rainbow a loop; galaxy star rings in the air.
  */
 export const TWISTS = {
@@ -312,6 +320,7 @@ export const TWISTS = {
   'bg-rainforest': { feature: 'puddle', say: 'Land in the mud puddles!' },
   'bg-fjord': { feature: 'glacier', say: 'Fast ice, and a giant glacier jump at the end!' },
   'bg-west': { feature: 'gorge', say: 'Jump the gorges off the red rock ramps!' },
+  'bg-zion': { feature: 'narrows', say: 'Leap the Narrows off the slickrock! The canyon shouts back.' },
   'bg-space': { feature: 'moon', say: 'Low gravity: big floaty air!' },
   'bg-rainbow': { feature: 'loop', say: 'Pedal fast for the loop!' },
   'bg-galaxy': { feature: 'ring', say: 'Fly through the star rings!' },
@@ -490,7 +499,7 @@ export class Bike {
     this.onTrick = opts.onTrick || null;
     this.book = { ...(opts.book || {}) };
     this.best = opts.best || 0;
-    this.t = 0; this.pops = []; this.left = GAME_SECONDS;
+    this.t = 0; this.pops = []; this.left = GAME_SECONDS; this.echoes = null;
     this.points = { kid: 0, vis: 0 }; this.visK = 0.85;
     this.chain = 0; this.newBest = false; this.locked = false;
     this.phase = 'ready';
@@ -533,13 +542,15 @@ export class Bike {
         k = { kind: 'dune', x, w: 90 + Math.round(r() * 30), h: 16 + Math.round(r() * 6) };
         k.lip = k.x + k.w / 2;
       } else {
-        k = { kind: gold ? 'gold' : f === 'drawbridge' && n % 2 === 0 ? 'drawbridge' : f === 'wave' && n % 2 === 0 ? 'wave' : f === 'glacier' && n % 4 === 0 ? 'glacier' : f === 'gorge' && n % 3 === 0 ? 'mesa' : 'kicker', x, w: 34 + Math.round(r() * 10), h: 13 + Math.round(r() * 5) };
+        k = { kind: gold ? 'gold' : f === 'drawbridge' && n % 2 === 0 ? 'drawbridge' : f === 'wave' && n % 2 === 0 ? 'wave' : f === 'glacier' && n % 4 === 0 ? 'glacier' : f === 'gorge' && n % 3 === 0 ? 'mesa' : f === 'narrows' && n % 3 === 0 ? 'fin' : 'kicker', x, w: 34 + Math.round(r() * 10), h: 13 + Math.round(r() * 5) };
         if (k.kind === 'gold') { k.w = 60; k.h = 30; }
-        if (k.kind === 'glacier' || k.kind === 'mesa') { k.w = 56; k.h = 26; }
+        if (k.kind === 'glacier' || k.kind === 'mesa' || k.kind === 'fin') { k.w = 56; k.h = 26; }
         k.lip = k.x + k.w;
       }
       // the west: a gorge past each red rock ramp, with the old train trestle across it
       if (k.kind === 'mesa') { k.gorge = { kind: 'gorge', x: k.lip + 6, w: GORGE_W }; this.features.push(k.gorge); }
+      // Zion: the Narrows past each slickrock fin, with a natural stone bridge across them
+      if (k.kind === 'fin') { k.gorge = { kind: 'narrows', x: k.lip + 6, w: NARROWS_W }; this.features.push(k.gorge); }
       k.n = n;
       this.kickers.push(k);
       this.features.push(k);
@@ -707,7 +718,7 @@ export class Bike {
 
   restart() {
     const keep = { book: this.book, best: Math.max(this.best, this.score) };
-    Object.assign(this, { pops: [], left: GAME_SECONDS, points: { kid: 0, vis: 0 }, chain: 0, newBest: false, got: [], landed: 0, crashes: 0, bestAir: { h: 0, d: 0 }, fingers: new Map(), dust: [], sparks: [] });
+    Object.assign(this, { pops: [], echoes: null, left: GAME_SECONDS, points: { kid: 0, vis: 0 }, chain: 0, newBest: false, got: [], landed: 0, crashes: 0, bestAir: { h: 0, d: 0 }, fingers: new Map(), dust: [], sparks: [] });
     this.best = keep.best;
     this.seed += 1;
     this.event = this.r() < BIKES[this.kidTier - 1].gold ? 'golden' : this.r() < 0.4 ? 'tailwind' : null;
@@ -729,6 +740,16 @@ export class Bike {
     if (tt >= 0 && tt <= POP_WIN.good + 0.05) { k.pending = { k: kk, grade: popGrade(tt) }; return; }
     // away from the ramps, letting go is a bunny hop (over a log, say)
     if (tt > HOP_CLEAR) this.hop(k);
+  }
+
+  /** After a leap over the Narrows the canyon says it back, smaller each time. */
+  echo() {
+    const e = this.echoes; if (!e) return;
+    const n = e.n || 0;
+    if (this.t - e.at < 0.45 + n * 0.45) return;
+    const x = [0.22, 0.78, 0.5][n] * this.W; const y = this.H * [0.42, 0.34, 0.26][n];
+    addPop(this, n === 2 ? `…${e.word.toLowerCase().split(/[ -]/).pop()}` : n ? `…${e.word.toLowerCase()}` : `…${e.word}`, x, y, ['#ffe8c0', '#f6c49a', '#d99a7a'][n], n === 0);
+    e.n = n + 1; if (e.n > 2) this.echoes = null;
   }
 
   /** A bunny hop on flat ground: about a meter up, enough to clear a log. */
@@ -773,7 +794,7 @@ export class Bike {
     const a = k.air;
     a.popped = true;
     const v = POP_V[grade] * k.bike.pop * (this.snow === 'slushy' ? 0.95 : 1);
-    k.vy -= v * (a.k?.kind === 'gold' ? 1.25 : a.k?.kind === 'glacier' || a.k?.kind === 'mesa' ? 1.1 : 1);
+    k.vy -= v * (a.k?.kind === 'gold' ? 1.25 : a.k?.kind === 'glacier' || a.k?.kind === 'mesa' || a.k?.kind === 'fin' ? 1.1 : 1);
     a.pop = grade;
     if (k === this.kid) {
       const word = grade === 'perfect' ? 'Perfect pop!' : grade === 'good' ? 'Good pop' : 'Hop';
@@ -1033,7 +1054,10 @@ export class Bike {
     if (a.vent && trick) ids.push('geyser');
     if (puddle && grab && this.map === 'bg-rainforest') ids.push('mudskipper');
     if (d >= 25 && this.hill.id === 'bg-fjord') ids.push('icecomet');
-    if (kk?.gorge && k.x > kk.gorge.x + kk.gorge.w) ids.push('gorgejump');
+    if (kk?.gorge && k.x > kk.gorge.x + kk.gorge.w) {
+      const slot = kk.gorge.kind === 'narrows'; ids.push(slot ? 'narrowsleap' : 'gorgejump');
+      if (slot) this.echoes = { at: this.t, x: kk.gorge.x + kk.gorge.w / 2, word: ECHOES[this.landed % ECHOES.length] }; // the canyon answers
+    }
     if (a.t >= 3 && this.hill.id === 'bg-space') ids.push('moonwalk');
     if (a.rings && trick) ids.push('starcatcher');
     if (this.snow === 'powder' && flips >= 1) ids.push('powderbomb');
@@ -1145,6 +1169,7 @@ export class Bike {
   // ---------- the clock ----------
   step(dt) {
     this.t += dt;
+    this.echo();
     if (this.stop > 0) { this.stop -= dt; return; } // hit-stop on a landing
     if (this.shake > 0) this.shake -= dt;
     const k = this.kid;
@@ -1251,7 +1276,7 @@ export class Bike {
       const h = (wx * 2246822519) >>> 0;
       if (h % 3 === 0) continue;
       const at = wx + (h % 30);
-      if (this.features.some((f) => f.kind === 'gorge' && at > f.x - 10 && at < f.x + f.w + 10)) continue; // (nothing grows on the trestle)
+      if (this.features.some((f) => (f.kind === 'gorge' || f.kind === 'narrows') && at > f.x - 10 && at < f.x + f.w + 10)) continue; // (nothing grows on the trestle)
       drawHillProp(ctx, this.back, kinds[h % kinds.length], h % 1000, (at - cx) * Z, Math.round(this.base.at(at) - cy) * Z, this.t);
     }
   }
@@ -1260,7 +1285,7 @@ export class Bike {
     const fill = (col, x, y, w, h) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
     if (f.lip !== undefined) {
       // a ramp: wood, or what the map makes them of
-      const look = f.kind === 'gold' ? ['#ffe066', '#fab005', '#e67700'] : f.kind === 'dune' ? null : f.kind === 'glacier' ? ['#ffffff', '#a5d8ff', '#4dabf7'] : f.kind === 'mesa' ? ['#fcecc8', '#e8a070', '#a84a42'] : f.kind === 'wave' ? ['#e7f5ff', '#4dabf7', '#1971c2'] : f.kind === 'drawbridge' ? ['#c98a4b', '#8b5a2b', '#5c3a1e'] : this.rampLook();
+      const look = f.kind === 'gold' ? ['#ffe066', '#fab005', '#e67700'] : f.kind === 'dune' ? null : f.kind === 'glacier' ? ['#ffffff', '#a5d8ff', '#4dabf7'] : f.kind === 'fin' ? ['#fff0dc', '#ebb692', '#c47a60'] : f.kind === 'mesa' ? ['#fcecc8', '#e8a070', '#a84a42'] : f.kind === 'wave' ? ['#e7f5ff', '#4dabf7', '#1971c2'] : f.kind === 'drawbridge' ? ['#c98a4b', '#8b5a2b', '#5c3a1e'] : this.rampLook();
       if (!look) { // a dune: the ground, with a pale crest and a little flag on top
         for (let x = Math.floor(f.x + f.w * 0.3); x <= f.x + f.w * 0.7; x += 1) fill('#fff3bf', x - cx, this.ground(x) - cy, 1, 2);
         const ty = this.ground(f.lip) - cy;
@@ -1285,6 +1310,7 @@ export class Bike {
       return;
     }
     if (f.kind === 'gorge') { this.drawGorge(ctx, f, cx, cy); return; }
+    if (f.kind === 'narrows') { this.drawNarrows(ctx, f, cx, cy); return; }
     const gy = this.base.at(f.x) - cy;
     if (f.kind === 'log') { fill('#5c3a1e', f.x - cx, gy - f.h, f.w, f.h); fill('#8b5a2b', f.x - cx, gy - f.h, f.w, 2); fill('#c98a4b', f.x - cx + f.w - 2, gy - f.h + 1, 2, f.h - 2); }
     if (f.kind === 'puddle') { for (let x = 0; x < f.w; x += 1) fill(x % 7 === 3 ? '#8b6a4b' : '#6b4a2b', f.x + x - cx, this.base.at(f.x + x) - cy, 1, 2); }
@@ -1359,9 +1385,51 @@ export class Bike {
     }
   }
 
+  /**
+   * Zion's Narrows: a deep slot, its walls worn into waves by the river and glowing orange where the
+   * sun bounces down, ferns where water seeps out, the river at the foot with somebody wading up it,
+   * and a natural stone bridge across the top.
+   */
+  drawNarrows(ctx, f, cx, cy) {
+    const fill = (col, x, y, w, h) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+    const GLOW = ['#2c1428', '#43202e', '#6e2e34', '#9a4438', '#c4643e', '#e89058', '#fcc484']; const H = this.H; const S = this.hill.snowy;
+    const x0 = Math.max(Math.floor(f.x), cx - 2); const x1 = Math.min(Math.ceil(f.x + f.w), cx + this.W + 2);
+    const pic = f.pic || (f.pic = new Map()); // (each column's stone, worked out once)
+    const level = Math.round(this.base.at(f.x + f.w / 2)) + 52; // water lies flat, whatever the hill does
+    for (let x = x0; x <= x1; x += 1) {
+      const i = x - Math.floor(f.x); const sx = x - cx; const deck = Math.round(this.base.at(x) - cy); const river = Math.round(level - cy) - deck;
+      let col = pic.get(i);
+      if (!col) {
+        col = [];
+        for (let d = 3; d < 130; d += 1) {
+          const L = 6 + 5 * Math.sin(d / 9 + 1) + 3 * Math.sin(d / 4.3) + d * 0.16; const R = 7 + 5 * Math.sin(d / 8 + 3.4) + 3 * Math.sin(d / 5 + 2) + d * 0.14; const r = f.w - i;
+          const near = i < L || r < R; const t = i < L ? i / L : r < R ? r / R : 0; // the near walls: lit at the lip of each wave
+          const far = Math.sin(d / 7 + i / 13) + Math.sin(i / 6 + d / 21) * 0.7; const mid = 1 - Math.abs(i / f.w - 0.5) * 2; // the walls behind: sunlight from above, brightest in the middle
+          col.push(near ? ((d + Math.round(3 * Math.sin(i / 5))) % 7 === 0 ? '#8f403c' : t > 0.82 ? '#f8d2ae' : t > 0.4 ? '#d88a68' : '#b8604a') : GLOW[clamp(Math.round(1.1 + far * 0.95 + mid * 2.7 - Math.max(0, d - 30) * 0.03), 0, 6)]);
+        }
+        pic.set(i, col);
+      }
+      for (let y = deck + 3; y < H; y += 1) {
+        const d = y - deck; let c = col[d - 3] || GLOW[0];
+        const wall = i < 5 + d * 0.16 || f.w - i < 5 + d * 0.14;
+        if (d >= river && !wall) c = d === river ? '#b4e6da' : (i * 3 + d * 5 + Math.floor(this.t * 7)) % 17 === 0 ? '#7accc0' : d < river + 5 ? '#2f8e98' : '#1c5468';
+        fill(c, sx, y, 1, 1);
+      }
+      // the stone bridge, thickest at its feet; ferns hang from it where it drips (icicles in the snow)
+      const u = Math.abs(i / f.w - 0.5) * 2; const th = 4 + Math.round(u * u * u * 12);
+      fill(INK, sx, deck - 1, 1, 1); fill(S ? '#ffffff' : '#fce6cc', sx, deck, 1, 1); fill(S ? '#e8eef6' : '#ebb692', sx, deck + 1, 1, 1); fill('#dc9a78', sx, deck + 2, 1, Math.max(1, th - 3)); fill('#a45a4c', sx, deck + th - 1, 1, 1); fill('#692c36', sx, deck + th, 1, 1);
+      const fern = (i * 7) % 23; if (u < 0.85 && fern < 9) { const n = 2 + ((i * 5) % 4) + (fern === 4 ? 3 : 0); fill(S ? (i % 2 ? '#ffffff' : '#bfe0f4') : i % 2 ? '#76ac50' : '#3a6e42', sx, deck + th + 1, 1, n); if (fern === 4 && !S) fill(i % 3 ? '#e8483a' : '#fadc74', sx, deck + th + n + 1, 1, 1); }
+      if (u < 0.6 && i % 19 === 6) { const q = ((this.t * 1.1 + i * 0.37) % 1.4) / 1.4; const y = deck + th + 8 + q * q * (river - th - 9); if (y < H) fill('#d8f4f0', sx, y, 1, 2); } // drips
+    }
+    // a hiker wading up the river with a stick, looking up at the bikes
+    const hx = Math.round(f.x + f.w * 0.52 - cx + Math.sin(this.t * 0.3) * 6); const hy = Math.round(level - cy);
+    if (hy - 10 < H) { const st = Math.floor(this.t * 2) % 2; fill(INK, hx - 4, hy - 15, 8, 15); fill('#fadc74', hx - 2, hy - 14, 4, 1); fill('#fadc74', hx - 3, hy - 13, 6, 1); fill('#e8b088', hx - 2, hy - 12, 4, 3); fill(INK, hx, hy - 11, 1, 1); fill(INK, hx + 2, hy - 11, 1, 1); fill('#3b8e4c', hx - 3, hy - 8, 2, 4); fill('#e8590c', hx - 1, hy - 8, 4, 5); fill('#1c4a72', hx - 1, hy - 3, 4, 3); fill('#e8b088', hx + 3, hy - 7 + st, 2, 1); fill('#e8c08a', hx + 5, hy - 13 + st, 1, 13 - st); fill('#b4e6da', hx - 4, hy, 8, 1); }
+  }
+
   rampLook() {
     switch (this.hill.surface) {
       case 'sand': return ['#ffe8a3', '#e9c46a', '#c9965a'];
+      case 'slickrock': return ['#fce6cc', '#dc9a78', '#a45a4c'];
       case 'glacier': case 'snow': return ['#ffffff', '#d0ebff', '#a5d8ff'];
       case 'ash': return ['#868e96', '#495057', '#ff6b1a'];
       case 'dust': return ['#e9ecef', '#adb5bd', '#868e96'];

@@ -12,7 +12,11 @@
 //   Red Rock Dunes  saguaros, sagebrush, hoodoos; red buttes far off. In the way: small cacti (tall),
 //                   barrels on their sides (round), cow skulls (low and wide). The wind's flags (two
 //                   frames, blowing left or right) and the tumbleweed (two frames, rolling)
-import { Pic, pal, mixc, lit, C, bareTree, palmTree, saguaro } from './lakekit.js';
+//   Slickrock Slide cottonwoods, ponderosas, junipers, goblin rocks with a face; Zion's cream and
+//                   red cliffs far off. In the way: cairns (tall), red boulders (round), dinosaur
+//                   bones (low and wide). The Narrows' walls: sculpted red rock, hanging gardens that
+//                   drip (two frames) and flowers on them, a stone arch where each begins
+import { Pic, pal, mixc, lit, C, bareTree, palmTree, pineTree, crownTree, crownSteps, saguaro } from './lakekit.js';
 import { PALM } from './lakelooks.js';
 import { h2, rng } from './pixelkit.js';
 
@@ -533,6 +537,159 @@ function crossbuckPic(w, h, seed) {
   return p;
 }
 
+// ---------- Slickrock Slide (Zion Canyon) ----------
+const ZRED = pal('#f8d2ae', '#ecb088', '#db8f68', '#c4644a', '#a44e42', '#7c3638', '#542430'); // the walls' foot, light to deep
+const ZCREAM = pal('#fffaea', '#f7e9ce', '#ebd6b6', '#d8bc9c', '#bf9c86', '#a07c70'); // their crown
+const ZBONE = pal('#fffaea', '#ead9ba', '#c4ac90', '#8c7264');
+const ZLEAF = pal('#d8ec94', '#a8d068', '#7cb054', '#548c48', '#3a6e42'); const ZGOLD = pal('#fff2a8', '#fadc74', '#eebe48', '#d09a34', '#a8702a');
+const ZPINE = pal('#a2c670', '#6c9c54', '#46804a', '#2c5e42', '#1c3c36'); const ZJUNI = pal('#b8d0a0', '#86a87c', '#5e8a68', '#426c58', '#2c4e46');
+/** Snow on every ledge's top (n px deep), blue on the shaded right. */
+function whiten(p, n, seed = 0) {
+  for (let x = 0; x < p.w; x += 1) { let y0 = 0; while (y0 < p.h && !p.on(x, y0)) y0 += 1; const k0 = Math.max(1, Math.round(n * (0.6 + 0.7 * h2(x >> 1, 3, seed)))); for (let k = 0; k < k0; k += 1) if (p.on(x, y0 + k)) p.set(x, y0 + k, x > p.w * 0.66 ? C('#d6e2f2') : WHITE); }
+  return p;
+}
+/** Zion's red rock at a place: thin sweeping layers, lit on the left (s: across, -1 to 1). */
+const zrock = (x, y, s, h, seed) => { const e = Math.max(3, Math.round(h / 9)); const b = (((y + Math.round(x * 0.25 * (h2(Math.floor(y / (e * 3)), 5, seed) - 0.5) * 2)) % e) + e) % e; const k = (s < -0.5 ? 1 : s < 0.1 ? 2 : s < 0.6 ? 3 : 4) + (b === 0 && h > 12 ? 1 : 0); return ZRED[CLAMP(k, 0, 6)]; };
+/** A great wall far off: cream at the crown, red at the foot, split by joints, streaked with dark varnish; trees on its top. */
+function cliffPic(w, h, seed, o) {
+  const p = new Pic(w, h); const r = rng(seed); const nb = 4; const cuts = [0]; for (let i = 1; i < nb; i += 1) cuts.push(i / nb + (r() - 0.5) * 0.12); cuts.push(1);
+  const tops = Array.from({ length: nb }, (_, i) => h * (0.06 + (i === 0 || i === nb - 1 ? 0.14 : 0) + r() * 0.1));
+  for (let x = 0; x < w; x += 1) {
+    const u = (x + 0.5) / w; let i = 0; while (i < nb - 1 && u > cuts[i + 1]) i += 1;
+    const v = (u - cuts[i]) / (cuts[i + 1] - cuts[i]); const slope = Math.max(0, 0.05 - Math.min(u, 1 - u)) * 14 * h; const top = Math.round(tops[i] + (Math.abs(v - 0.5) * 2) ** 4 * h * 0.06 + slope);
+    const streak = h2(Math.round(x / Math.max(1, w / 60)), 1, seed);
+    for (let y = Math.max(0, top); y < h; y += 1) {
+      const t = (y - tops[i]) / (h - tops[i]); const line = 0.46 + (h2(x >> 1, 2, seed) - 0.5) * 0.16 + (streak < 0.2 ? 0.14 : 0); const side = v > 0.8 ? 2 : v > 0.55 ? 1 : 0;
+      let c = t < line ? ZCREAM[Math.min(5, 1 + side + (streak > 0.86 ? 1 : 0))] : ZRED[Math.min(6, 2 + side + (streak > 0.8 ? 1 : 0) + (t > 0.9 ? 1 : 0))];
+      if (v > 0.97 && w > 24) c = ZRED[5];
+      p.set(x, y, y === top ? ZCREAM[0] : c);
+    }
+    if (!o.snow && w > 16 && h2(x, 7, seed) < 0.3) for (let k = 1; k <= Math.max(1, Math.round(h * 0.035)); k += 1) p.set(x, top - k, ZPINE[k % 2 ? 3 : 2]);
+  }
+  return o.snow ? whiten(p, h * 0.05, seed) : p;
+}
+/** A goblin rock: a fat round cap on a waist, two sleepy eyes that look at the piste (as on the sled hill). */
+function goblinPic(w, h, seed, o) {
+  const p = new Pic(w, h); const cap = h * 0.5;
+  for (let y = Math.round(cap * 0.7); y < h; y += 1) { const t = (y - cap * 0.7) / (h - cap * 0.7); const half = w * (0.25 + 0.16 * t * t + 0.03 * Math.sin(t * 9 + seed)); for (let x = Math.round(w / 2 - half); x < Math.round(w / 2 + half); x += 1) p.set(x, y, zrock(x, y, (x + 0.5 - w / 2) / half + 0.25, h, seed)); }
+  ell(p, w / 2, cap / 2, w / 2, cap / 2, (dx, dy) => { const L = -(dx * 0.6 + dy * 0.85); return L > 0.62 ? ZRED[0] : L > 0.2 ? ZRED[1] : L > -0.3 ? ZRED[2] : L > -0.7 ? ZRED[3] : ZRED[5]; });
+  if (w > 9) {
+    const e = Math.max(1.2, w * 0.13); const ey = cap * 0.56;
+    for (const sx of [-1, 1]) { ell(p, w / 2 + sx * w * 0.19, ey, e, e, (dx, dy) => (dy < (o.v % 2 && sx > 0 ? 0.1 : -0.25) ? ZRED[4] : C('#fffaea'))); if (w > 14) p.rect(Math.round(w / 2 + sx * w * 0.19 - e * 0.3), Math.round(ey), Math.max(1, Math.round(e * 0.7)), Math.max(1, Math.round(e * 0.7)), C('#2a1a26')); }
+    const mw = Math.max(1, Math.round(w * 0.12)); p.rect(Math.round(w / 2 - mw), Math.round(cap * 1.12), mw * 2, Math.max(1, Math.round(h * 0.03)), C('#542430'));
+  }
+  return o.snow ? whiten(p, h * 0.08, seed) : p;
+}
+/** A cairn: flat stones stacked, each a little smaller, the top one crooked. */
+function cairnPic(w, h, seed, o) {
+  const p = new Pic(w, h); const n = h > 12 ? 5 : 3; let y1 = h;
+  for (let i = 0; i < n; i += 1) { const sh = (h * (1.25 - i * 0.12)) / n; const y0 = i === n - 1 ? 0 : y1 - sh * 0.92; const sw = w * (1 - i * 0.15) * (0.92 + h2(i, 1, seed) * 0.08); const cx = w / 2 + (h2(i, 2, seed) - 0.5) * w * 0.14; const T = i % 2 ? ZCREAM : ZRED; ell(p, cx, (y0 + y1) / 2, sw / 2, (y1 - y0) / 2, (dx, dy) => { const L = -(dx * 0.4 + dy * 0.9); return L > 0.45 ? T[1] : L > -0.1 ? T[2] : L > -0.6 ? T[3] : T[5]; }); y1 = y0 + (y1 - y0) * 0.1; }
+  return o.snow ? whiten(p, h * 0.07, seed) : p;
+}
+/** Dinosaur bones poking out of the ground: a cage of ribs, a great leg bone with knobbly ends lying before it (low and wide). */
+function dinoBonePic(w, h, seed, o) {
+  const p = new Pic(w, h); const th = Math.max(1, Math.round(w / 16)); const n = w > 14 ? 4 : 3;
+  for (let i = 0; i < n; i += 1) { const x0 = w * (0.16 + (i / (n - 1)) * 0.5); const top = h * (i === 0 ? 0.2 : i === n - 1 ? 0.16 : 0.02); const m = Math.ceil(h * 2); for (let k = 0; k <= m; k += 1) { const t = k / m; const x = x0 + w * 0.2 * (1 - t) ** 2.2; const y = top + (h - top) * t ** 1.5; for (let j = 0; j < th; j += 1) p.set(Math.round(x) + j, Math.round(y), j === 0 ? ZBONE[0] : j === th - 1 ? ZBONE[3] : ZBONE[1]); } }
+  const y0 = Math.round(h * 0.66); const bh = Math.max(2, Math.round(h * 0.22));
+  for (let x = Math.round(w * 0.1); x < w * 0.9; x += 1) for (let k = 0; k < bh; k += 1) p.set(x, y0 + k, k === 0 ? ZBONE[0] : k > bh * 0.7 ? ZBONE[2] : ZBONE[1]);
+  for (const cx of [0.08, 0.92]) for (const cy of [0.64, 0.86]) ell(p, w * cx, h * cy, w * 0.085, h * 0.16, (dx, dy) => { const L = -(dx * 0.6 + dy * 0.8); return L > 0.2 ? ZBONE[0] : L > -0.5 ? ZBONE[1] : ZBONE[2]; });
+  return o.snow ? whiten(p, 1, seed) : p;
+}
+/**
+ * A wall of the Narrows, a few px of it end on: red rock scooped by the river into waves, pale at each
+ * wave's lip, wet and dark at its foot. o.garden: a hanging garden of ferns whose drips fall (o.f: the
+ * frame); o.bloom: red and yellow flowers on it.
+ */
+function narrowsWallPic(w, h, seed, o) {
+  const p = new Pic(w, h); const top = o.tall ? 0 : Math.round(h * 0.07); const wv = Math.max(4, h / 5);
+  for (let y = top; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const s = x / Math.max(1, w - 1); const inner = o.side < 0 ? s : 1 - s; const q = ((((y + inner * wv * 0.16 + (h2(seed, 6, 1) - 0.5) * wv * 0.3) % wv) + wv) % wv) / wv; // where in its wave: 0 the lip, then the hollow
+    let k = (o.side > 0 ? 2 : 3) + (q < 0.14 ? -1 : q > 0.42 && q < 0.86 ? 1 : 0) + (inner < 0.3 ? 1 : 0); if (y > h * 0.88) k += 1;
+    p.set(x, y, y === top || (y === top + 1 && h > 24) ? ZCREAM[1] : y < h * 0.16 ? ZCREAM[CLAMP(k, 1, 5)] : ZRED[CLAMP(k, 0, 6)]);
+  }
+  if (o.snow) whiten(p, h / 22, seed);
+  if (o.garden || o.bloom) {
+    const y0 = h * 0.34; const n = Math.max(3, Math.round(w * 0.9));
+    for (let i = 0; i < n; i += 1) { const x = Math.round((i / Math.max(1, n - 1)) * (w - 1)); const len = Math.round(h * (0.1 + 0.14 * h2(i, 4, seed)) * (1 - Math.abs(i / n - 0.5) * 0.7)); for (let k = -Math.round(h * 0.03); k < len; k += 1) p.set(x + (k > len * 0.6 ? (i % 2 ? 1 : -1) : 0), Math.round(y0 + k), o.snow ? (k > len * 0.7 ? C('#ffffff') : C('#a5d8ff')) : ZLEAF[k > len * 0.7 ? 1 : (i + k) % 3 ? 3 : 2]); }
+    if (o.bloom && !o.snow) for (let i = 0; i < Math.max(3, Math.round(w / 2.5)); i += 1) { const u = Math.max(1, Math.round(w / 12)); p.rect(Math.round(h2(i, 8, seed) * (w - u)), Math.round(y0 + h * 0.16 * h2(i, 9, seed)), u, u, C(i % 3 ? '#ff5a3c' : '#ffd43b')); }
+    if (o.garden) for (let i = 0; i < 3; i += 1) { const x = Math.round(w * (0.2 + i * 0.3)); const y = Math.round(h * (0.56 + ((i * 0.37 + (o.f ? 0.5 : 0)) % 1) * 0.36)); for (let k = 0; k < Math.max(1, Math.round(h / 28)); k += 1) p.set(x, y + k, C('#d8f4f0')); }
+  }
+  return p;
+}
+/** Where the Narrows begin: a natural arch of red and cream rock from wall to wall, ferns hanging from it, the sky through it. */
+function narrowsArchPic(w, h, seed, o) {
+  const p = new Pic(w, h); const leg = Math.max(2, Math.round(w * 0.065)); const mid = w / 2;
+  for (let x = 0; x < w; x += 1) {
+    const u = (x + 0.5 - mid) / (mid - leg); const top = Math.round(h * (0.08 + 0.1 * u * u + 0.05 * (h2(x >> 3, 1, seed) - 0.5) + (Math.abs(u) > 0.93 ? -0.04 : 0)));
+    const under = Math.abs(u) >= 1 ? h : Math.round(h * (0.36 + 0.5 * (1 - Math.sqrt(1 - Math.abs(u) ** 2.6)) + 0.02 * Math.sin(x / Math.max(2, w / 30))));
+    for (let y = Math.max(0, top); y < under; y += 1) { const c = y < h * 0.2 ? ZCREAM[CLAMP(1 + (u > 0.3 ? 1 : 0) + ((y - top) % Math.max(3, Math.round(h / 16)) === 0 ? 1 : 0), 0, 5)] : zrock(x, y, u * 0.8, h * 0.5, seed); p.set(x, y, y === top ? ZCREAM[0] : y >= under - Math.max(1, h / 40) && Math.abs(u) < 1 ? ZRED[6] : c); }
+    if (Math.abs(u) < 0.9 && w > 20 && h2(x, 5, seed) < 0.6) { const n = Math.round(h * (0.03 + 0.07 * h2(x, 6, seed))); for (let k = 0; k < n; k += 1) p.set(x, under + k, o.snow ? C(k % 2 ? '#dff3ff' : '#a5d8ff') : ZLEAF[k === n - 1 ? 1 : 2 + (x % 2)]); if (!o.snow && h2(x, 9, seed) < 0.12) p.set(x, under + n, C('#ff5a3c')); }
+  }
+  return o.snow ? whiten(p, h * 0.03, seed) : p;
+}
+/** A slab of red rock, end on: a chute's side. */
+function redWallPic(w, h, seed, o) {
+  const p = new Pic(w, h); const top = o.tall ? 0 : Math.round(h * 0.18);
+  for (let y = top; y < h; y += 1) for (let x = 0; x < w; x += 1) { const s = x / Math.max(1, w - 1); const inner = o.side < 0 ? s : 1 - s; p.set(x, y, y === top ? ZRED[0] : zrock(x, y, o.side > 0 ? (inner > 0.6 ? -0.6 : 0) : (inner > 0.6 ? 0.3 : 0.8), h, seed)); }
+  return o.snow ? whiten(p, h / 14, seed) : p;
+}
+/** The Narrows' way in: two tall walls that lean together, cream above and red below, blue-green river coming out of the slit. */
+function narrowsMouthPic(w, h, seed, o) {
+  const p = new Pic(w, h);
+  for (let y = 0; y < h; y += 1) {
+    const t = y / Math.max(1, h - 1); const bend = Math.sin(t * 7 + 1) * w * 0.035; const gap = w * (0.05 + 0.16 * t);
+    for (let x = 0; x < w; x += 1) {
+      const d = x + 0.5 - w / 2 - bend; const edge = (w / 2) * (0.66 + 0.34 * t); if (Math.abs(x + 0.5 - w / 2) > edge || (y < h * 0.05 * h2(x >> 2, 1, seed) * 2)) continue;
+      const a = Math.abs(d); let c = t < 0.3 + (h2(x >> 1, 2, seed) - 0.5) * 0.12 ? ZCREAM[d < 0 ? 2 : 3] : zrock(x, y, d < 0 ? -0.2 : 0.4, h, seed);
+      if (a < gap / 2) c = t > 0.86 ? C(a < gap * 0.2 ? '#7accc0' : '#2f8e98') : C(t < 0.5 ? '#6e2e34' : '#2c1428'); else if (a < gap / 2 + Math.max(1, w / 28)) c = d < 0 ? ZRED[4] : ZRED[0];
+      p.set(x, y, c);
+    }
+  }
+  return o.snow ? whiten(p, h * 0.04, seed) : p;
+}
+/** A dome of slickrock, its old dune layers sweeping over it, a painted white bike dash on it. */
+function slickDomePic(w, h, seed, o) {
+  const p = new Pic(w, h); const T = pal('#fce6cc', '#f5d0b0', '#ebb692', '#dc9a78', '#c47a60', '#a45a4c');
+  ell(p, w / 2, h, w / 2, h, (dx, dy) => { const L = -(dx * 0.6 + (dy + 0.5) * 0.9); const line = w > 9 && (((dy * h + dx * dx * h * 0.7 + dx * 3) % 4) + 4) % 4 < 1; return T[CLAMP((L > 0.45 ? 0 : L > 0 ? 2 : L > -0.45 ? 3 : 4) + (line ? 1 : 0), 0, 5)]; });
+  if (w > 12) p.rect(Math.round(w * 0.42), Math.round(h * 0.4), Math.max(2, Math.round(w * 0.16)), Math.max(1, Math.round(h * 0.07)), WHITE);
+  return o.snow ? whiten(p, h * 0.1, seed) : p;
+}
+/** The footbridge over the Virgin River, end on: two stone piers, big timber beams, a rail each side, the river under it. */
+function footbridgePic(w, h, seed) {
+  const p = new Pic(w, h); const W5 = pal('#f0d8ac', '#dcb888', '#c09468', '#9e7050', '#573a36'); const dk = Math.round(h * 0.56);
+  for (let y = Math.round(h * 0.8); y < h; y += 1) for (let x = Math.round(w * 0.1); x < w * 0.9; x += 1) p.set(x, y, C(h2(x >> 2, y, seed) < 0.16 ? '#b4e6da' : y % 3 ? '#2f8e98' : '#4cacaa'));
+  for (const x0 of [0, w * 0.82]) for (let y = dk; y < h; y += 1) for (let x = 0; x < w * 0.18; x += 1) p.set(x0 + x, y, h2(Math.floor((x + (Math.floor(y / 4) % 2) * 2) / 5), y >> 2, seed) < 0.5 ? C('#c69474') : C('#a8765e'));
+  for (let x = 0; x < w; x += 1) for (let k = 0; k < Math.max(2, h * 0.14); k += 1) p.set(x, dk + k, k === 0 ? W5[0] : k < h * 0.08 ? W5[2] : W5[4]);
+  const t = Math.max(1, Math.round(w / 26));
+  for (const [a, b] of [[0.02, 0.24], [0.76, 0.98]]) { for (const x0 of [a, b]) for (let y = Math.round(h * 0.04); y < dk; y += 1) for (let i = 0; i < t * 1.5; i += 1) p.set(w * x0 + i - (x0 > 0.9 ? t : 0), y, i ? W5[3] : W5[1]); for (const v of [0.12, 0.32]) for (let x = Math.round(w * a); x < w * b; x += 1) for (let k = 0; k < t; k += 1) p.set(x, h * v + k, k ? W5[3] : W5[0]); }
+  return p;
+}
+/** An Emerald Pool: water falling over a red lip hung with ferns, into a green pool. */
+function emeraldPic(w, h, seed, o) {
+  const p = new Pic(w, h); const lip = Math.round(h * 0.22);
+  for (let y = 0; y < h * 0.86; y += 1) for (let x = 0; x < w; x += 1) { const u = (x + 0.5 - w / 2) / (w / 2); if (y < h * 0.12 * u * u) continue; p.set(x, y, y > lip && Math.abs(u) < 0.75 ? C(y < lip * 1.5 ? '#542430' : '#7c3638') : zrock(x, y, u, h, seed)); }
+  for (let x = Math.round(w * 0.16); x < w * 0.84; x += 1) { if (h2(x, 2, seed) < 0.55) { const n = h * (0.05 + 0.1 * h2(x, 3, seed)); for (let k = 0; k < n; k += 1) p.set(x, lip + k, o.snow ? C('#dff3ff') : ZLEAF[1 + (x % 3)]); } }
+  for (let x = Math.round(w * 0.4); x < w * 0.62; x += 1) for (let y = lip - 1; y < h * 0.84; y += 1) if (h2(x, y >> 1, seed) < 0.72) p.set(x, y, C(h2(x, 1, seed) < 0.5 ? '#ffffff' : '#b4e6da'));
+  ell(p, w / 2, h * 0.86, w / 2, h * 0.14, (dx, dy) => (Math.hypot(dx + 0.05, dy + 0.4) < 0.4 ? C('#d8f4e4') : dy < -0.5 ? C('#1f7a5a') : (Math.round(dy * 5) + 9) % 2 ? C('#38b27c') : C('#2a9668')));
+  return o.snow ? whiten(p, h * 0.05, seed) : p;
+}
+/** Angels Landing: a tall thin fin of rock, a zigzag of trail up it, the chain on its posts. */
+function finPic(w, h, seed, o) {
+  const p = new Pic(w, h);
+  for (let y = 0; y < h; y += 1) { const t = y / h; const half = (w / 2) * (0.2 + 0.8 * t ** 0.8) * (0.94 + 0.06 * Math.sin(y * 0.8 + seed)); for (let x = Math.round(w / 2 - half); x < Math.round(w / 2 + half); x += 1) { const s = (x + 0.5 - w / 2) / half; p.set(x, y, t < 0.36 + (h2(x, 1, seed) - 0.5) * 0.14 ? ZCREAM[s < -0.3 ? 1 : s < 0.4 ? 2 : 4] : zrock(x, y, s, h, seed)); } }
+  if (w > 9) for (let i = 0; i < 4; i += 1) { const y = h * (0.9 - i * 0.2); const a = w * (0.5 - 0.3 * (0.95 - i * 0.2)); const b = w - a; p.line(i % 2 ? a : b, y, i % 2 ? b : a, y - h * 0.18, ZCREAM[0], Math.max(1, Math.round(w / 16))); }
+  return o.snow ? whiten(p, h * 0.04, seed) : p;
+}
+/** A slab of stone standing on end with a dinosaur's three-toed footprint in it. */
+function trackSlabPic(w, h, seed, o) {
+  const p = new Pic(w, h);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { const top = h * (0.05 + 0.1 * h2(Math.floor(x / Math.max(2, w / 5)), 1, seed)); const half = (w / 2) * (0.86 + 0.14 * (y / h)); if (y < top || Math.abs(x + 0.5 - w / 2) > half) continue; p.set(x, y, x < w * 0.12 || y < top + 1.5 ? ZRED[0] : x > w * 0.86 ? ZRED[4] : h2(x >> 1, y >> 1, seed) < 0.1 ? ZRED[3] : ZRED[2]); }
+  const cx = w / 2; const cy = h * 0.6; const d = C('#692c36'); const th = Math.max(1, Math.round(w * 0.15));
+  for (const [ax, ay] of [[-0.33, -0.17], [0, -0.36], [0.33, -0.17]]) { p.line(cx - th / 2, cy, cx - th / 2 + ax * w * 0.7, cy + ay * h * 0.7, d, th); if (th > 1) p.line(cx - th / 4, cy, cx - th / 4 + ax * w, cy + ay * h, d, Math.ceil(th / 2)); }
+  ell(p, cx, cy + th * 0.4, th * 1.05, th * 1.15, () => d);
+  return o.snow ? whiten(p, h * 0.05, seed) : p;
+}
+
 /** A kapok's stump on its buttress roots (the fallen kapok bridge's way in). */
 /** A big kapok's stump, cut flat (the log bridge's ends): a broad pale trunk on flaring buttress fins,
  * its cut face an ellipse of pale wood with rings and a dark rim of bark. */
@@ -644,6 +801,42 @@ export const MORE_LOOKS = {
     floors: { trestle: { under: 'canyon', deck: 'plank', hi: 'plankHi' }, 'salt-flat': { ice: 'salt', bank: 'salt', bankLo: 'tex0' }, 'mine-rails': { ice: 'tex0', line: 'rail' }, 'golden-spike': { ice: 'rail', line: 'gold' } },
     side: 'canyonwall',
   },
+  'bg-zion': {
+    kinds(L, T) {
+      const snow = L.snow; const bark = pal('#c87c58', '#7a4438');
+      const wall = (o2) => ({ life: () => [14, 66], paint: (w, h, s, o) => narrowsWallPic(w, h, s, { side: o.v % 2 ? 1 : -1, tall: o.v >= 2, snow, ...o2(o) }), sink: 0, n: 4 });
+      return {
+        ponderosa: { life: (v) => [36 + v * 5, 92 + v * 14], paint: (w, h, s) => pineTree(w, h, s, { leaf: ZPINE, trunk: bark }, { snow }), sink: 1, n: 3 },
+        cottonwood: snow
+          ? { life: (v) => [62 + v * 6, 78 + v * 8], paint: (w, h, s, o) => bareTree(w, h, s, pal('#c8b094', '#8c6852'), { snow: true, depth: T.SIZES[o.k] < 0.3 ? 2 : T.SIZES[o.k] < 0.6 ? 3 : 4 }), sink: 1, n: 3 }
+          : { life: (v) => [62 + v * 6, 78 + v * 8], paint: (w, h, s) => crownSteps(w, h, s, { leaf: L.autumn ? ZGOLD : ZLEAF, trunk: pal('#d0b490', '#8c6852') }, {}), sink: 1, n: 3 },
+        juniper: { life: (v) => [40 + v * 5, 36 + v * 5], paint: (w, h, s) => { const p = crownTree(w, h, s, { leaf: ZJUNI, trunk: pal('#9c7a62', '#5a3e38') }, { crown: 0.84, trunk: 0.12 }); return snow ? whiten(p, h * 0.12, s) : p; }, sink: 1, n: 3 },
+        goblin: { life: (v) => [34 + v * 4, 46 + v * 7], paint: (w, h, s, o) => goblinPic(w, h, s, { snow, v: o.v }), sink: 1, n: 3 },
+        cliff: { life: (v) => [170 + v * 24, 112 + v * 12], paint: (w, h, s) => cliffPic(w, h, s, { snow }), sink: 1, n: 2 },
+        // in the way: tall, round, low and wide
+        cairn: { life: (v) => [22 + v * 2, 34 + v * 3], paint: (w, h, s) => cairnPic(w, h, s, { snow }), ink: 4, sink: 1, n: 3 },
+        redrock: { life: (v) => [28 + v * 3, 25 + v * 2], paint: (w, h, s) => { const p = domePic(w, h, s, [ZRED[0], ZRED[2], ZRED[3], ZRED[5]]); return snow ? whiten(p, h * 0.12, s) : p; }, ink: 4, sink: 1, n: 3 },
+        dinobone: { life: (v) => [46 + v * 4, 22 + v * 2], paint: (w, h, s) => dinoBonePic(w, h, s, { snow }), ink: 4, sink: 1, n: 3 },
+        post: { life: () => [14, 40], paint: (w, h, s) => redWallPic(w, h, s, { side: 1, tall: true, snow }), sink: 1 },
+        redwall: { life: () => [16, 46], paint: (w, h, s, o) => redWallPic(w, h, s, { side: o.v % 2 ? 1 : -1, tall: o.v >= 2, snow }), sink: 0, n: 4 },
+        // the Narrows (the alleys' names are Castle Hill's: js/skislope.js): walls, hanging gardens that drip (two frames), flowers, the arch
+        wall: wall(() => ({})),
+        torch: { ...wall((o) => ({ garden: true, f: o.f || 0 })), n: 2, frames: 2, fps: 3 },
+        wallflag: { ...wall(() => ({ bloom: true })), n: 2 },
+        gatearch: { life: () => [2 * 2 * 44 + 2 * 2 * 6 + 2, 122], paint: (w, h, s) => narrowsArchPic(w, h, s, { snow }), sink: 0 },
+      };
+    },
+    wayins: {
+      narrows: (o) => ({ life: [96, 104], paint: (w, h, s) => narrowsMouthPic(w, h, s, o) }),
+      slickrock: (o, T) => ({ life: [96, 40], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.36, paint: (a, b, q) => slickDomePic(a, b, q, o) }) }),
+      'river-bridge': () => ({ life: [100, 58], paint: (w, h, s) => footbridgePic(w, h, s) }),
+      'emerald-pools': (o, T) => ({ life: [104, 62], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.36, paint: (a, b, q) => emeraldPic(a, b, q, o) }) }),
+      'angels-landing': (o, T) => ({ life: [96, 100], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.3, paint: (a, b, q) => finPic(a, b, q, o) }), launch: { life: [64, 32], paint: (w, h, s) => T.kickerPic(w, h, s, { face: pal('#fce6cc', '#ebb692', '#dc9a78', '#a45a4c', '#692c36'), mark: '#ffffff', dark: '#692c36' }) } }),
+      'dino-tracks': (o, T) => ({ life: [92, 58], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.28, paint: (a, b, q) => trackSlabPic(a, b, q, o) }) }),
+    },
+    floors: { slickrock: { ice: 'salt', bank: 'streakHi', bankLo: 'tex2' }, 'river-bridge': { under: 'river', deck: 'plank', hi: 'plankHi' }, 'emerald-pools': { ice: 'spring', line: 'riverHi' }, 'dino-tracks': { ice: 'crust', line: 'scorch' } },
+    side: 'redwall',
+  },
 };
 
 /**
@@ -654,5 +847,12 @@ export function moreGround(map, season, L, common) {
   if (map === 'bg-volcano') return { tones: { ...common, lava: '#ff6b1a', lavaHi: '#ffd43b', lavaHot: '#fff3bf', crust: '#2b1a14', crustHi: '#6e4232', scorch: '#5a3a30', basalt: '#5e5866', basaltLo: '#2a2630', obsidian: '#2e283e', spring: '#22b8cf', lavaRiver: '#ff6b1a', tex0: '#57504c', tex1: '#8a8480', tex2: '#9c2a1a', hazeTo: '#6a4640' }, tex: { mats: ['tex0', 'tex1', 'tex0', 'tex1', 'tex2'], n: 7, cz: 3, len: [1, 3], piste: true, dz: 2 } };
   if (map === 'bg-rainforest') return { tones: { ...common, smear: '#5a3a1e', smearHi: '#8a5a30', river: '#3a8a8a', riverHi: '#d0ebff', bark: '#7a5a3a', barkHi: '#b08a5a', temple: '#a19e8e', tex0: '#6e4a28', tex1: '#e6fcf5', tex2: '#5a3a1e' }, tex: { mats: ['tex0', 'tex2', 'tex0', 'tex1'], n: 7, cz: 3, len: [1, 4], piste: true, dz: 2 } };
   if (map === 'bg-west') return { tones: { ...common, streak: '#fff0d8', streakHi: '#ffffff', canyon: '#5a2430', salt: '#f8f9fa', rail: '#6a5a50', gold: '#fcc419', tex0: '#d9805a', tex1: '#ffe0c0', tex2: '#d9805a' }, tex: { mats: ['tex0', 'tex1'], n: 8, cz: 4, len: [10, 24], piste: true, dz: 2.6, thin: 1.4 } };
+  if (map === 'bg-zion') {
+    const z = { ...common, plank: '#9e7050', plankHi: '#dcb888', river: '#2f8e98', riverHi: '#b4e6da', spring: '#38b27c', salt: '#ebb692', streakHi: '#fce6cc', crust: '#dc9a78', scorch: '#8f403c', tex0: '#c47a60', tex1: '#fce6cc', tex2: '#a45a4c' };
+    if (L.hill.snowy) return { tones: { ...z, tex0: '#dc9a78', tex1: '#b0c4de' }, tex: { mats: ['tex0', 'tex1', 'tex1'], n: 3, cz: 5, len: [4, 12], piste: false, dz: 2.6, thin: 2 } };
+    // (the valley's grass under its trees, and slickrock's old dune layers on the piste)
+    const g = season === 'autumn' ? ['#a8a454', '#8a8444'] : ['#94b45a', '#7c9e50'];
+    return { tones: { ...z, floor: g[0], floorDark: g[1] }, tex: { mats: ['tex0', 'tex1'], n: 8, cz: 4, len: [10, 24], piste: true, dz: 2.6, thin: 1.4 } };
+  }
   return null;
 }
