@@ -130,6 +130,8 @@ const MAPS = {
   'bg-fjord': { snow: 1, pal: 'plain', autumn: 0.3, ground: 'grass', blossom: 0, leaves: 0.2, ice: true },
   // the high desert: a dusting of snow in winter, cottonwoods turning gold, a few spring blooms
   'bg-west': { snow: 0.7, pal: 'sand', autumn: 0.45, ground: 'sand', blossom: 0.3, leaves: 0.3, ice: true },
+  // the Keys never see snow: winter is only a little paler, the leaves stay green all year
+  'bg-keys': { snow: 0, pal: 'sand', autumn: 0.12, ground: 'grass', blossom: 0.5, leaves: 0 },
   'bg-sunset': { snow: 0.6, pal: 'sand', autumn: 0.35, ground: 'sand', blossom: 0, leaves: 0.25, ice: true },
   'bg-volcano': { snow: 0.95, pal: 'ashy', autumn: 0.9, ground: 'ash', blossom: 0.8, leaves: 0.7, lava: true, band: 38 },
   'bg-rainbow': { snow: 1, pal: 'sugar', autumn: 1, ground: 'candy', blossom: 0.8, leaves: 1, candy: true, band: 30 },

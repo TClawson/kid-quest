@@ -348,7 +348,7 @@ function palmSprite(lean, v) {
   palmSprites.set(id, cells);
   return cells;
 }
-function palmB(px, p) {
+export function palmB(px, p) {
   const k = h2(p.x, p.y, 13);
   const lean = [-5, -3, 3, 5, 6][Math.floor(k * 5)];
   palmSprite(lean, Math.floor(h2(p.y, p.x, 17) * 3)).forEach(([x, y, c, w, h]) => px(p.x + x, p.y + y, c, w, h));
@@ -505,7 +505,7 @@ function hutB(px, X, Y, w, h, o = {}) {
 // ---------- the stall ----------
 
 /** The buddy shop's beach stall, 44 x 33: bamboo posts, a scalloped striped awning, shirts hanging inside, a sign with a shirt, hats and flip-flops on a woven counter. */
-function stallB(px, X, Y, pal = {}) {
+export function stallB(px, X, Y, pal = {}) {
   groundShadow(px, X + 23, Y + 31, 22, 2.4, 0.2);
   const R = ramp(pal.a || '#22b8cf', 2, 2); const C = ['#c8b8a0', '#ece0c4', '#fffbe8', '#ffffff'];
   propB(px, X, Y, 44, 33, (b, put) => {
@@ -771,7 +771,7 @@ export function coconutsB(px, X, Y) {
 // ---------- the green on the sand ----------
 
 /** The fishing pool on the green: a rock pool with a rim of stones, turquoise water, a starfish. */
-function poolB(px, Z, seed) {
+export function poolB(px, Z, seed) {
   const mid = Z.y + Z.h / 2;
   for (let y = Z.y - 6; y < Z.y + Z.h + 6; y += 1) for (let x = Z.x - 6; x < Z.x + Z.w + 6; x += 1) {
     const k = oval(Z, x, y); const north = y + 0.5 < mid; const b = bayer(x, y);
@@ -821,7 +821,7 @@ function cornerFlag(px, x, y, c) {
  * A game court on the sand: smooth raked sand, its lines drawn in the sand with a stick, shells along
  * the edge, flags at the corners, and goals of driftwood and fishing net (or tall yellow posts for football).
  */
-function courtB(px, Z, kind, seed) {
+export function courtB(px, Z, kind, seed) {
   if (kind === 'hockey') { rinkB(px, Z, seed); return; }
   const P = { x: Z.x - 4, y: Z.y - 3, w: Z.w + 8, h: Z.h + 6 };
   for (let y = P.y - 2; y < P.y + P.h + 2; y += 1) for (let x = P.x - 2; x < P.x + P.w + 2; x += 1) {
