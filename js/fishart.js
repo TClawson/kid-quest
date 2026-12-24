@@ -10,7 +10,7 @@
 // The deep water's giants (fishing.js DEEP_FISH) have a few looks of their own: hammer (a
 // hammerhead's wide head, seen side on as a bar across the nose, an eye at its top end), barbels
 // (a sturgeon's four whiskers under its snout), and the marks 'scutes' (a sturgeon's bony plates
-// along its back and side), 'bigscales' (a tarpon's big round scales), 'redscale' (an arapaima's
+// along its back and side), hump (a razorback sucker's keel behind its head), 'bigscales' (a tarpon's big round scales), 'redscale' (an arapaima's
 // scales turning red toward the tail), 'crest' (an oarfish's red plumes on its head) and
 // 'sprinkles' (candy sprinkles).
 // shape: 'fish' (default), 'eel', 'shark', 'angel', 'puffer', 'sword', 'box'
@@ -19,7 +19,8 @@
 // little pine inside), 'cane' (candy-cane stripes and a crook for a tail), 'present' (wrapping
 // paper, a ribbon and a bow), 'lights' (a string of fairy lights), 'jester' (harlequin diamonds,
 // a fin of three points with bells), 'cocoa' (marshmallows and steam), 'poinsettia', 'aurora'
-// (northern lights), 'mint' (a peppermint swirl, its tail the wrapper's twist) and 'tree' (a
+// (northern lights), 'mint' (a peppermint swirl, its tail the wrapper's twist), 'choir' (banded like
+// slickrock, three goblin rocks in Santa hats singing on its back) and 'tree' (a
 // Christmas tree: garlands, baubles and a star on its top fin). Their trimmings are drawn on the
 // same fine pixels, each with an outline in a dark shade of its own color.
 import { canvas } from './play.js';
@@ -68,8 +69,8 @@ export function fishPic(look, len, Z = 1) {
   const finUp = shape === 'angel' ? 0.66 : shape === 'shark' || shape === 'sword' ? 0.7 : shape === 'eel' ? 0.3 : 0.32;
   const finDown = shape === 'angel' ? 0.66 : shape === 'shark' ? 0.5 : shape === 'eel' ? 0.3 : 0.22;
   // room above the body for what sits on top: a horn, a crown, and the December trimmings
-  const trim = { cane: D * 1.95, present: 6 * Z, jester: D * 0.72 + 3 * Z, cocoa: 8 * Z, tree: D * 0.62 + 4 * Z }[mk] || 0;
-  const head = look.mark === 'horn' ? D * 0.7 : look.mark === 'crown' ? D * 0.4 + 2 * Z : look.mark === 'crest' ? D * 1.6 : look.hammer ? D * 0.9 : look.mark === 'scutes' ? D * 0.62 : trim;
+  const trim = { cane: D * 1.95, present: 6 * Z, jester: D * 0.72 + 3 * Z, cocoa: 8 * Z, choir: 7 * Z, tree: D * 0.62 + 4 * Z }[mk] || 0;
+  const head = look.mark === 'horn' ? D * 0.7 : look.mark === 'crown' ? D * 0.4 + 2 * Z : look.mark === 'crest' ? D * 1.6 : look.hammer ? D * 0.9 : look.mark === 'scutes' ? D * 0.62 : look.hump ? D * 0.56 : trim;
   const up = Math.round(Math.max(D * finUp, head, tail === 'shark' ? D * 0.5 : 0)) + pad;
   const down = Math.round(D * Math.max(finDown, look.mark === 'whiskers' || look.barbels ? 0.45 : 0, look.hammer ? 0.62 : 0)) + pad;
   const tailRoom = cane ? Math.round(D * 1.6) : 0; // the candy cane's crook curls out past the tail end
@@ -99,7 +100,7 @@ export function fishPic(look, len, Z = 1) {
       const a = k / front;
       half = (D / 2) * (look.snout || shape === 'shark' || shape === 'sword' ? 0.28 + 0.72 * Math.sin((Math.PI / 2) * a) : Math.sqrt(Math.sin((Math.PI / 2) * a)));
     } else half = D / 2 - (D / 2 - neck) * ((k - front) / (1 - front)) ** (shape === 'puffer' ? 0.8 : 1.4);
-    const t = look.flat ? half * 0.82 : half;
+    const t = (look.flat ? half * 0.82 : half) + (look.hump && u > 0.2 && u < 0.62 ? D * 0.38 * (u < 0.32 ? Math.sin((Math.PI / 2) * (u - 0.2) / 0.12) : ((0.62 - u) / 0.3) ** 1.2) : 0);
     const b = look.flat ? half * 1.04 : half;
     return [t, b];
   };
@@ -130,6 +131,8 @@ export function fishPic(look, len, Z = 1) {
       if (cane) return u > 0.1 && u < CANE_END - 0.05 ? D * 0.44 * Math.min(1, (u - 0.1) / 0.08) * (0.8 + 0.2 * Math.sin(u * 60)) : 0; // a frilly fin ridge all along its back
       if (shape === 'eel') return u > 0.28 && u < 0.98 ? D * 0.22 * Math.min(1, (u - 0.28) / 0.1) : 0;
       if (shape === 'box') return 0; // the bow sits where its back fin would be
+      if (look.hump) return tri(0.44, 0.64, D * 0.3, 0.1);
+      if (mk === 'choir') return 0; // goblins instead of a back fin
       if (mk === 'cocoa') return 0; // marshmallows instead of a back fin
       if (mk === 'jester') return JESTER.reduce((a, c) => a + tri(c - 0.06, c + 0.05, D * 0.72, 0.62), 0);
       if (shape === 'shark') return tri(0.3, 0.5, D * 0.65, 0.25) + tri(0.6, 0.68, D * 0.22, 0.3);
@@ -297,6 +300,7 @@ export function fishPic(look, len, Z = 1) {
   }
   // extras
   const m = look.mark;
+  if (look.slash) for (let k = 0; k < Math.max(3, Math.round(L * 0.09)); k += 1) for (let d = 0; d < 2; d += 1) px(X(0.09) + k, Math.round(bot(0.1 + k / L)) - 2 - d, look.slash); // a cutthroat's red slash under its jaw
   if (look.barbels) { // four little whiskers hanging under the snout
     const n = Math.max(2, Math.round(D * 0.34));
     for (const bu of [0.05, 0.075, 0.1, 0.125]) { const bx = X(bu); const by = Math.round(bot(bu)) + 1; for (let k = 0; k < n; k += 1) px(bx - Math.round(k * 0.3), by + k, INK); }
@@ -389,7 +393,7 @@ export function fishPic(look, len, Z = 1) {
 // Each December fish's mark: its trimmings (kind 3 in the mask, each pixel's color in deco, drawn
 // with a 1-pixel outline in a dark shade of its own color), its own colors for the body and fins
 // (color() gives a pixel's color, or null for the fish's usual one), and pixels drawn last (after).
-const DEC_MARKS = new Set(['globe', 'cane', 'present', 'lights', 'jester', 'cocoa', 'poinsettia', 'aurora', 'mint', 'tree']);
+const DEC_MARKS = new Set(['globe', 'cane', 'present', 'lights', 'jester', 'cocoa', 'poinsettia', 'aurora', 'mint', 'tree', 'choir']);
 
 function december(look, g) {
   const mk = look.mark;
@@ -584,6 +588,24 @@ function december(look, g) {
     });
   }
 
+  if (mk === 'choir') {
+    // slickrock: cream on top, then peach and red, in wavy layers; and three goblin rocks along its
+    // back in Santa hats, singing
+    const LAYERS = ['#f7e9ce', '#ebd6b6', '#ecb088', '#db8f68', '#ebb692', '#c87152', '#db8f68', '#b05745', '#8f403c'];
+    color = (i, j, u, v, k, dith) => {
+      if (k === 2) return null;
+      const q = v * LAYERS.length + 0.55 * Math.sin(u * 17 + 0.8) + (dith ? 0.12 : -0.12);
+      return LAYERS[Math.max(0, Math.min(LAYERS.length - 1, Math.floor(q)))];
+    };
+    const pal = { W: '#ffffff', R: '#e03131', r: '#a61e1e', L: '#f8d2ae', S: '#db8f68', D: '#b05745', K: '#2c1a28', O: '#6a1c2c' };
+    const spots = big ? [0.31, 0.46, 0.61] : [0.34, 0.54];
+    spots.forEach((u, n) => {
+      const mx = X(u); const my = Math.round(top(u)); const up = n === 1 ? 2 : 0;
+      if (big) stamp(mx - 3, my - 9 - up, ['...RRW.', '..RRRr.', '.WWWWW.', '.LSSSD.', 'LSKSKSD', 'LSSSSSD', '.LSOOD.', '..SOO..', '.LSSSD.', '.LSSSD.', '.LSSSD.', '.LSSSD.'], pal, '#4a1c28', true);
+      else stamp(mx - 2, my - 6 - up, ['..RW.', '.RRR.', 'WWWWW', 'LKSKD', 'LSOSD', '.SSD.', '.SSD.', '.SSD.'], pal, '#4a1c28', true);
+    });
+  }
+
   if (mk === 'poinsettia') {
     // a poinsettia on its green side: six red bracts round a little yellow-green middle
     const fx = X(0.47); const fy = top(0.47) + (bot(0.47) - top(0.47)) * 0.4; const R = D * 0.4; const sector = TAU / 6;
@@ -697,6 +719,10 @@ const BAITS = {
   lolly: [['.KKK..', 'KPWPK.', 'KWPWK.', 'KPWPK.', '.KKK..', '..W...'], { K: INK, P: '#f06595', W: '#ffffff' }],
   stardust: [['......', '.YY...', 'Y..W..', '...Y.Y', '....WY', '......'], { Y: '#ffe066', W: '#ffffff' }],
   moonjig: [['..KK..', '.KSSK.', '.KSWK.', '..KSSS', '..SSSS', '...S.S'], { K: INK, S: '#e9ecef', W: '#adb5bd' }],
+  // trail mix: a nut, a raisin, a red and a blue candy; a feathery mayfly; a camp spoon
+  trailmix: [['.TT...', 'TWTR..', '.TTRR.', 'BB.PP.', 'BB.PP.', '......'], { T: '#d09a58', W: '#f8dca8', R: '#e8483a', B: '#3a8ad8', P: '#6a3a5a' }],
+  dryfly: [['..WW..', '.WWW..', 'K.WBBT', 'KBBYBT', '.O.O..', 'O...O.'], { K: INK, W: '#dfeef2', B: '#8c6852', Y: '#eebe48', T: '#c4ac90', O: '#c87152' }],
+  campspoon: [['.KKK..', 'KSWSK.', 'KSSSK.', '.KSK..', '..KSK.', '...KSK'], { K: INK, S: '#ced4da', W: '#ffffff' }],
   star: [['..Y...', '.YYY..', 'YYWYY.', '.YYY..', '.Y.Y..', '..R...'], { Y: '#fcc419', W: '#ffffff', R: '#e03131' }],
 };
 export const BAIT_ART = Object.keys(BAITS);
