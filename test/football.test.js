@@ -61,3 +61,28 @@ test('throw speed is random per throw, within a modest range', async () => {
   const { FLIGHT_MIN, FLIGHT_MAX } = await import('../js/football.js');
   assert.ok(FLIGHT_MIN < 1 && FLIGHT_MAX > 1 && FLIGHT_MAX - FLIGHT_MIN >= 0.3 && FLIGHT_MIN >= 0.8 && FLIGHT_MAX <= 1.3);
 });
+
+test('Forest Village: the last dropped ball is fetched before the round ends, so its points are in the score and the best', async () => {
+  const ctx2d = new Proxy({}, { get: (t, k) => (k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k === 'canvas' ? { width: 1, height: 1 } : () => {}) });
+  globalThis.document ??= { createElement: () => ({ getContext: () => ctx2d }) };
+  const { Football } = await import('../js/football.js');
+  const who = (name) => ({ buddy: { species: 'fox', outfit: {} }, name, gear: {} });
+  let fetched = 0;
+  for (let seed = 1; seed <= 12; seed += 1) {
+    const g = new Football({ W: 246, H: 120, map: 'bg-meadow', seed, kid: who('Sam'), visitor: who('Max') });
+    g.tap(1, 1);
+    // the kid's buddy never catches a thing
+    for (let i = 0; i < 200 * 30 && g.phase !== 'over'; i += 1) {
+      if (g.down.stage === 'pick') g.tap(g.down.cones.short[0], g.down.cones.short[1]);
+      else if (g.down.stage === 'aim' && g.down.thrower === g.kid && i % 20 === 0) g.tap(5, 5);
+      if (g.dog?.got) fetched += 1;
+      g.step(1 / 30);
+    }
+    assert.equal(g.phase, 'over');
+    const score = g.score;
+    for (let i = 0; i < 90; i += 1) g.step(1 / 30);
+    assert.equal(g.score, score, 'nothing is added after the end');
+    assert.equal(g.best, score, 'the best is what the end screen says');
+  }
+  assert.ok(fetched, 'the dog did fetch');
+});
