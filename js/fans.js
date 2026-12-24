@@ -134,11 +134,21 @@ export const fanCount = (fans = {}) => ({ got: FANS.filter((f) => fans[f.id]).le
  * 'new' (a brand new fan) or anything else.
  */
 export class FanWatch {
+  /** dry: games here since the rare fan came, or a function that says so at the start of each game. */
   constructor({ map, r, dry = 0, onFan = null, onSeen = null }) {
-    this.map = map; this.r = r; this.dry = dry; this.onFan = onFan; this.onSeen = onSeen;
+    this.dryNow = typeof dry === 'function' ? dry : null;
+    this.map = map; this.r = r; this.dry = this.dryNow ? this.dryNow() : dry; this.onFan = onFan; this.onSeen = onSeen;
     this.t = 0; this.fan = null; this.seen = [];
     this.nextAt = FAN_FIRST[0] + r() * (FAN_FIRST[1] - FAN_FIRST[0]);
     this.cheerAt = -9; this.cheered = false;
+  }
+
+  /** Playing again on the same screen: the last game's fans don't count, so one or two come in this one too. */
+  newGame() {
+    if (this.dryNow) this.dry = this.dryNow();
+    if (!this.seen.length) return; // none came yet: the wait for the first goes on (keepy-uppy's rounds can be short)
+    this.seen = [];
+    if (!this.fan) this.nextAt = Math.max(this.nextAt, this.t + FAN_FIRST[0]);
   }
 
   /** dt seconds of play (not counted while the game isn't being played). */

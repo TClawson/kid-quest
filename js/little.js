@@ -275,6 +275,7 @@ export function openLittle(opts) {
   let visit = null;
   let firstHub = true; // the hub shown as it opens
   let live = null; // a counted round that's still going, { kind, stage, ... } (for "left in the middle")
+  let puzzle = null; // the puzzle being done: its plan and animal, and the pieces put in so far
 
   // the stage fills the screen at 16:10
   const fit = () => {
@@ -283,7 +284,9 @@ export function openLittle(opts) {
     stage.style.width = `${Math.floor(w)}px`; stage.style.height = `${Math.floor(w / 1.6)}px`;
   };
   fit();
-  const onResize = () => { fit(); if (cur === 'puzzle') showPuzzle(); };
+  // (a puzzle's pieces are placed by the pixel, so it is laid out again, the same one with the same
+  // pieces in; once it's done it's left alone to finish its little celebration)
+  const onResize = () => { fit(); if (cur === 'puzzle' && live) showPuzzle(puzzle); };
   window.addEventListener('resize', onResize);
 
   // ---- idle hint: a hand points at the next thing to tap ----
@@ -334,7 +337,7 @@ export function openLittle(opts) {
     };
     if (!hold) { b.onclick = leave; return b; }
     let t = null;
-    b.addEventListener('pointerdown', () => { b.classList.add('holding'); t = setTimeout(leave, 900); });
+    b.addEventListener('pointerdown', () => { b.classList.add('holding'); clearTimeout(t); t = setTimeout(leave, 900); }); // (two fingers: one hold)
     const stop = () => { b.classList.remove('holding'); clearTimeout(t); };
     b.addEventListener('pointerup', stop); b.addEventListener('pointerleave', stop); b.addEventListener('pointercancel', stop);
     b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') leave(); });
@@ -657,20 +660,24 @@ export function openLittle(opts) {
     later(() => { hand.remove(); done(); }, 2050);
   };
 
-  function showPuzzle() {
+  /** again: the puzzle that was on the screen, to lay out anew (the tablet was turned). */
+  function showPuzzle(again = null) {
     reset(); cur = 'puzzle'; jar.hidden = true; dress('puzzle');
-    paintOutdoor(sceneCv, theme); screen.appendChild(backBtn()); screen.appendChild(visitBar());
-    const plan = opts.nextPuzzle?.(visit ? visit.done : 0) || { stage: '1', ...stageLayout('1', opts.puzzles?.() || 0) };
-    if (plan.shadow) { showShadows(plan); return; }
-    const { id, theme: from } = nextFor(); // a visitor's picture is of its own map
-    const gold = Math.random() < GOLD_CHANCE;
+    const back = backBtn();
+    paintOutdoor(sceneCv, theme); screen.appendChild(back); screen.appendChild(visitBar());
+    const plan = again?.plan || opts.nextPuzzle?.(visit ? visit.done : 0) || { stage: '1', ...stageLayout('1', opts.puzzles?.() || 0) };
+    // (placed: the pieces in their spots; wrong: a piece put on another piece's spot; helped: placed after its spot glowed)
+    const now = again || { plan, ...nextFor(), gold: Math.random() < GOLD_CHANCE, placed: new Set(), wrong: 0, helped: 0 };
+    puzzle = now;
+    if (plan.shadow) { showShadows(now); return; }
+    const { id, theme: from, gold } = now; // a visitor's picture is of its own map
     live = { kind: 'puzzle', stage: plan.stage, ...(plan.familiar ? { familiar: true } : {}) };
     const PW = 120; const PH = 80;
     const pic = mk(PW, PH); const bare = mk(PW, PH);
     for (const c of [pic, bare]) paintPuzzleScene(c, from);
     const a = new Image();
     a.onload = () => {
-      if (cur !== 'puzzle') return;
+      if (!back.isConnected) return; // left, or laid out again, before the picture was ready
       const x = pic.getContext('2d'); x.imageSmoothingEnabled = false;
       // the animal fills most of the picture
       const s = Math.max(1, Math.floor(Math.min(PH * 0.78 / a.height, PW * 0.8 / a.width)));
@@ -705,10 +712,9 @@ export function openLittle(opts) {
       slotsEl.style.gridTemplate = `repeat(${rows}, 1fr) / repeat(${cols}, 1fr)`; slotsEl.style.inset = `${bd}px`;
       board.appendChild(slotsEl); screen.appendChild(board);
       const pieces = []; let done = 0; let demoing = false;
-      // how it went: wrong = a piece put on another piece's spot, helped = placed after its spot glowed
-      let wrong = 0; let helped = 0;
       // more help when it's hard: after 2 wrong drops a picked piece's spot glows sooner, after 4 the picture comes back
-      const oops = () => { wrong += 1; if (wrong >= 4 && full) full.classList.add('on'); };
+      const oops = (n = 1) => { now.wrong += n; if (now.wrong >= 4 && full) full.classList.add('on'); };
+      oops(0);
       const { pk, spots } = trayCells(cols * rows, fw, fh, sw, sh);
       let picked = null; let helpTimer = null;
       const unpick = () => { if (picked) picked.classList.remove('picked'); picked = null; clearTimeout(helpTimer); slotsEl.querySelectorAll('.pulse').forEach((d) => d.classList.remove('pulse')); };
@@ -753,11 +759,14 @@ export function openLittle(opts) {
         c.style.left = `${x0}px`; c.style.top = `${y0}px`;
         screen.appendChild(c); pieces.push(c);
         let ox = 0; let oy = 0; let drag = false; let sx = 0; let sy = 0;
+        const put = () => { c.classList.remove('flying'); c.classList.add('done'); c.style.left = `${tx}px`; c.style.top = `${ty}px`; done += 1; };
         c.snap = () => {
-          c.classList.remove('flying'); c.classList.add('done'); c.style.left = `${tx}px`; c.style.top = `${ty}px`; SFX.snap();
-          if (c.dataset.helped) helped += 1;
-          done += 1; if (done === pieces.length) finish();
+          if (!c.isConnected) return; // it was still flying to its spot when the screen changed
+          put(); SFX.snap(); now.placed.add(n);
+          if (c.dataset.helped) now.helped += 1;
+          if (done === pieces.length) finish();
         };
+        if (now.placed.has(n)) { c.style.setProperty('--s', 1); put(); } // it was in already, before the tablet was turned
         c.addEventListener('pointerdown', (e) => {
           if (demoing || c.classList.contains('done') || c.classList.contains('flying')) return;
           drag = true; sx = e.clientX; sy = e.clientY; try { c.setPointerCapture(e.pointerId); } catch { /* fine */ } c.classList.add('dragging');
@@ -773,7 +782,7 @@ export function openLittle(opts) {
             // a tap picks the piece up; then she taps the spot where it goes
             const was = picked === c; unpick();
             c.style.left = `${c.dataset.hx}px`; c.style.top = `${c.dataset.hy}px`; c.style.setProperty('--s', pk);
-            if (!was) { picked = c; c.classList.add('picked'); helpTimer = setTimeout(() => { slotsEl.children[Number(c.dataset.idx)].classList.add('pulse'); c.dataset.helped = '1'; }, wrong >= 2 ? 4000 : 8000); }
+            if (!was) { picked = c; c.classList.add('picked'); helpTimer = setTimeout(() => { slotsEl.children[Number(c.dataset.idx)].classList.add('pulse'); c.dataset.helped = '1'; }, now.wrong >= 2 ? 4000 : 8000); }
             return;
           }
           unpick();
@@ -791,13 +800,13 @@ export function openLittle(opts) {
       });
       hint(() => pieces.find((p) => !p.classList.contains('done')));
       // the first jigsaws: the buddy's hand puts one piece in to show how
-      if (plan.demo) {
+      if (plan.demo && !now.placed.size) {
         demoing = true; const c = pieces[0];
         demoMove(c, Number(c.dataset.tx), Number(c.dataset.ty), fw * pk, fh * pk, () => { demoing = false; c.snap(); });
       }
       function finish() {
         hint(null); clearTimeout(helpTimer);
-        opts.onResult?.({ ...live, ok: cleanPuzzle({ pieces: pieces.length, wrong, helped }), pieces: pieces.length });
+        opts.onResult?.({ ...live, ok: cleanPuzzle({ pieces: pieces.length, wrong: now.wrong, helped: now.helped }), pieces: pieces.length });
         live = null;
         later(() => {
           call(id); confetti(26);
@@ -818,11 +827,11 @@ export function openLittle(opts) {
   }
 
   // ---- the shadow match: four of the map's animals go into their dark shadows in the scene ----
-  function showShadows(plan) {
-    const { id, theme: from } = nextFor(); // the round's own animal (its sticker) is one of the four
-    const gold = Math.random() < GOLD_CHANCE;
+  function showShadows(now) {
+    const { plan, id, theme: from, gold } = now; // the round's own animal (its sticker) is one of the four
     const others = littleMap(from).animals.filter((x) => x !== id).sort(() => Math.random() - 0.5).slice(0, 3);
-    const four = [id, ...others].sort(() => Math.random() - 0.5);
+    now.four ||= [id, ...others].sort(() => Math.random() - 0.5);
+    const { four } = now;
     live = { kind: 'puzzle', stage: plan.stage, shadow: true };
     const sw = screen.clientWidth; const sh = screen.clientHeight; const bd = 0.6 * sw / 100;
     const PW = 120; const PH = 80;
@@ -840,7 +849,7 @@ export function openLittle(opts) {
       return { d, x: hx, y: hy };
     });
     const { pk, spots } = trayCells(4, boxW, boxH, sw, sh);
-    let wrong = 0; let done = 0; let picked = null; let demoing = false;
+    let done = 0; let picked = null; let demoing = false;
     const animals = [];
     const home = (c) => { c.classList.add('flying'); c.style.setProperty('--s', pk); c.style.left = `${c.dataset.hx}px`; c.style.top = `${c.dataset.hy}px`; setTimeout(() => c.classList.remove('flying'), 460); };
     const unpick = () => { if (picked) picked.classList.remove('picked'); picked = null; };
@@ -849,7 +858,7 @@ export function openLittle(opts) {
       const c = picked; unpick();
       c.style.setProperty('--s', 1); c.classList.add('flying'); c.style.left = `${holes[n].x}px`; c.style.top = `${holes[n].y}px`;
       if (Number(c.dataset.idx) === n) { setTimeout(c.snap, 460); return; }
-      wrong += 1;
+      now.wrong += 1;
       setTimeout(() => { c.animate([{ rotate: '0deg' }, { rotate: '-8deg' }, { rotate: '8deg' }, { rotate: '0deg' }], 350); SFX.soft(); }, 460);
       setTimeout(() => home(c), 900);
     };
@@ -862,11 +871,13 @@ export function openLittle(opts) {
       Object.assign(c.dataset, { idx: n, hx: x0, hy: y0 });
       c.style.setProperty('--s', pk); c.style.left = `${x0}px`; c.style.top = `${y0}px`;
       screen.appendChild(c); animals.push(c);
+      const put = () => { c.classList.remove('flying'); c.classList.add('done'); c.style.left = `${holes[n].x}px`; c.style.top = `${holes[n].y}px`; holes[n].d.classList.add('filled'); done += 1; };
       c.snap = () => {
-        c.classList.remove('flying'); c.classList.add('done'); c.style.left = `${holes[n].x}px`; c.style.top = `${holes[n].y}px`;
-        holes[n].d.classList.add('filled'); SFX.snap(); call(a);
-        done += 1; if (done === 4) finish();
+        if (!c.isConnected) return; // it was still flying to its shadow when the screen changed
+        put(); SFX.snap(); call(a); now.placed.add(n);
+        if (done === 4) finish();
       };
+      if (now.placed.has(n)) { c.style.setProperty('--s', 1); put(); } // it was in already, before the tablet was turned
       let ox = 0; let oy = 0; let drag = false; let sx = 0; let sy = 0;
       c.addEventListener('pointerdown', (e) => {
         if (demoing || c.classList.contains('done') || c.classList.contains('flying')) return;
@@ -889,18 +900,18 @@ export function openLittle(opts) {
         const cx = c.offsetLeft + boxW / 2; const cy = c.offsetTop + boxH / 2;
         const near = holes.findIndex((h) => Math.abs(cx - (h.x + boxW / 2)) < boxW * 0.5 && Math.abs(cy - (h.y + boxH / 2)) < boxH * 0.5);
         if (near === n) c.snap();
-        else { if (near >= 0 && !holes[near].d.classList.contains('filled')) wrong += 1; home(c); }
+        else { if (near >= 0 && !holes[near].d.classList.contains('filled')) now.wrong += 1; home(c); }
       };
       c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
     });
     hint(() => animals.find((p) => !p.classList.contains('done')));
-    if (plan.demo) {
+    if (plan.demo && !now.placed.size) {
       demoing = true; const c = animals[0]; const h = holes[Number(c.dataset.idx)];
       demoMove(c, h.x, h.y, boxW * pk, boxH * pk, () => { demoing = false; c.snap(); });
     }
     function finish() {
       hint(null);
-      opts.onResult?.({ ...live, ok: wrong <= 1, pieces: 4 });
+      opts.onResult?.({ ...live, ok: now.wrong <= 1, pieces: 4 });
       live = null;
       later(() => {
         confetti(26);

@@ -158,6 +158,7 @@ export class Football {
 
   reset() {
     this.phase = 'ready'; this.score = 0; this.newBest = false; this.overAt = 0;
+    this.fans.newGame();
     this.left = GAME_SECONDS; this.plays = 0; this.caught = 0;
     this.ball = { x: 0, y: 0, h: 0, state: 'held', spin: 0 };
     this.lineUp(this.kid);
@@ -314,9 +315,10 @@ export class Football {
         if (this.t >= d.catchAt && (d.catcher === this.vis || d.tried) && !d.landed) this.land();
       }
       if (d.stage === 'result' && this.t >= d.nextAt) {
-        if (this.left <= 0) this.end(); else this.lineUp(d.thrower === this.kid ? this.vis : this.kid);
+        if (this.left <= 0) { if (!this.dog) this.end(); } else this.lineUp(d.thrower === this.kid ? this.vis : this.kid);
       }
-      if (this.left <= 0 && (d.stage === 'pick' || d.stage === 'aim')) this.end();
+      // (a village dog still fetching brings its points in first)
+      if (this.left <= 0 && !this.dog && (d.stage === 'pick' || d.stage === 'aim')) this.end();
     }
     for (const p of [this.kid, this.vis]) {
       this.footing(p);
@@ -438,7 +440,7 @@ export class Football {
     } else {
       if (why !== 'slow') { b.state = 'loose'; b.vh = -30; b.vx = (b.tx - b.x0) / b.T * 0.25; b.vy = (b.ty - b.y0) / b.T * 0.25; }
       // the village dog fetches a dropped ball
-      if (this.tw.dog && why !== 'slow') { this.dog = { t0: this.t, x: this.W + 6, y: b.ty, to: [b.tx, b.ty], got: false }; d.nextAt = this.t + 2.2; }
+      if (this.tw.dog && why !== 'slow') { this.dog = { t0: this.t, x: this.W + 6, y: b.ty, to: [b.tx, b.ty], got: false }; }
       d.catcher.brain.impulse('surprise', 1);
       d.nextAt = this.t + 1.3;
       this.sound = 'drop';

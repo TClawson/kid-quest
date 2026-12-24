@@ -174,6 +174,10 @@ try {
     for (let i = 0; i < 20 && !(await page.locator('.little').count()); i += 1) await page.clock.runFor(300);
     await page.clock.runFor(2200);
     assert.equal(await page.locator('.lt-counter').count(), 1, 'the bakery opens with no star on a vacation day');
+    // a hand on the house button (two fingers at once, up again right away) doesn't leave the game
+    await page.evaluate(() => { const b = document.querySelector('.lt-home'); for (const [type, id] of [['pointerdown', 5], ['pointerdown', 6], ['pointerup', 5], ['pointerup', 6]]) b.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id })); });
+    await page.clock.runFor(1200);
+    assert.equal(await page.locator('.lt-counter').count(), 1, 'a quick tap with two fingers stays in the bakery');
     const home = await page.locator('.lt-home').boundingBox();
     await page.mouse.move(home.x + 10, home.y + 10); await page.mouse.down(); await page.clock.runFor(1000); await page.mouse.up();
     assert.equal(await page.locator('.lt-door.free').count(), 2, 'free doors at the hub');
@@ -435,6 +439,38 @@ try {
     await page.clock.runFor(600);
     const r = (await saved(page)).little.rounds.puzzle.at(-1);
     assert.equal(r.shadow, true); assert.equal(r.ok, true);
+    await ctx.close();
+  }
+  for (const shadow of [false, true]) {
+    // the tablet is turned in the middle of a puzzle: the same one, with the same pieces in, still to finish once
+    const { ctx, page } = await open(lvl('2a', 6), { inside: true, ...(shadow ? { lowRolls: true } : { roll: 0.9 }) });
+    await openBox(page);
+    await page.clock.runFor(2400);
+    const piece = shadow ? '.lt-critter' : '.lt-piece'; const spot = shadow ? '.lt-shadow' : '.lt-slots div';
+    const of = shadow ? 4 : 6;
+    const p = page.locator(`${piece}:not(.done)`).first(); const idx = await p.getAttribute('data-idx');
+    await p.click({ force: true });
+    await page.locator(spot).nth(Number(idx)).dispatchEvent('pointerdown');
+    await page.clock.runFor(700);
+    const inNow = () => page.locator(`${piece}.done`).evaluateAll((els) => els.map((e) => e.dataset.idx).sort().join());
+    const before = await inNow();
+    assert.ok(before, 'a piece is in');
+    await page.setViewportSize({ width: 800, height: 1280 });
+    await page.setViewportSize({ width: 790, height: 1280 }); // (Android says so more than once)
+    await page.clock.runFor(700);
+    assert.equal(await page.locator('.lt-board').count(), 1, 'one board after turning');
+    assert.equal(await page.locator(piece).count(), of, 'all the pieces');
+    assert.equal(await inNow(), before, 'the same pieces are in');
+    await shot(page, shadow ? '19b-shadow-turned' : '17b-jigsaw-turned');
+    await solve(page, piece, spot);
+    await page.clock.runFor(600);
+    await page.setViewportSize({ width: 1280, height: 800 }); // turned back while the animal hops about
+    await page.clock.runFor(200);
+    const { rounds, puzzles } = (await saved(page)).little;
+    assert.equal(rounds.puzzle.length, 7, 'one more round, once');
+    assert.equal(rounds.puzzle.at(-1).ok, true); assert.equal(puzzles, 21);
+    await page.clock.runFor(4300);
+    assert.equal(await page.locator('.lt-visit img:not(.left)').count(), 1, 'the round counted toward the visit');
     await ctx.close();
   }
   {
