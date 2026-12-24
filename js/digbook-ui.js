@@ -151,9 +151,10 @@ function printHtml(kid, d) {
           <ol>
             <li>Try the pieces together with no glue first.</li>
             <li>With a grown-up, glue the two halves of the body together.</li>
-            <li>Slide the long square pins through the holes, side to side.</li>
-            <li>${d.id === 'mosa' ? 'Glue on the flippers: the big pair goes in front. Then set it on its post.' : 'Glue the legs and arms onto the pins, and stand the feet in the base before the glue dries.'}</li>
-            ${d.id === 'trike' ? '<li>Glue in the two brow horns, tips pointing up.</li>' : ''}
+            ${d.id === 'mosa' ? '<li>Glue on the flippers: the big pair goes in front. Then set it on its post.</li>' : `<li>Slide the square pin through the hip hole, side to side.</li>
+            <li>Glue the legs onto the pin, and stand the feet in the base before the glue dries.</li>
+            <li>Glue each arm flat onto its shoulder.</li>`}
+            ${d.id === 'trike' ? '<li>Glue on the two brow horns with the tiny pins, tips pointing up.</li>' : ''}
           </ol></details>` : ''}
       </section>`;
 }
@@ -164,7 +165,7 @@ export function dinoAsksCardHtml(kids) {
   if (!rows.length) return '';
   return `<section class="card craft-seen dino-asks">
       <h2>🦴 Dinosaurs to 3D print</h2>
-      <p class="muted small">A kid dug up every bone of a dinosaur and asks for its skeleton, about 17 cm long. It comes as a kit of flat pieces to glue together: supports off, about 3 to 6 hours and 19 to 44 g. Once you say yes, the card names its print file: a zip in the project files (${esc(PRINT_FOLDER)}) with a README.</p>
+      <p class="muted small">A kid dug up every bone of a dinosaur and asks for its skeleton, about 18 cm long, its bones shaped after real fossils. It comes as a kit of flat pieces to glue together: supports off, brim on, about 2 to 6½ hours and 13 to 41 g with a 0.4 mm nozzle (a 0.2 mm nozzle shows more bone texture but takes about 2½ times as long). Once you say yes, the card names its print file: a zip in the project files (${esc(PRINT_FOLDER)}) with a README.</p>
       ${rows.map(({ kid, dino, s: st }) => {
     const what = `${esc(kid.name)}'s ${esc(dino.name)}`; const at = `data-kid="${esc(kid.id)}" data-id="${esc(dino.id)}"`; const file = esc(dinoPrintFile(dino.id));
     return `
