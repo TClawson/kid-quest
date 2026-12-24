@@ -28,7 +28,7 @@
 import { buildRig, render, Brain, CALM } from './rig.js';
 import { SPRITE_Y } from './avatar.js';
 import { clamp, keptCanvas } from './pixelkit.js';
-import { addPop } from './meter.js';
+import { addPop, keepIn } from './meter.js';
 import { TagFun, personalityFor, MAP_TRICKS, trickFor } from './tagfun.js';
 import { fieldLook, shadeFor } from './fieldlooks.js';
 import { propBallCells } from './propart.js';
@@ -984,7 +984,8 @@ export class Play {
     for (const p of this.pops) {
       const age = (this.t - p.at) / 1.1;
       ctx.globalAlpha = Math.min(1, (1 - age) * 3);
-      text(p.text, (p.x - (this.camX || 0)) * S, (p.y - age * 10) * S, u * (p.big ? 2.2 : 1.7), p.color);
+      const [px, size] = keepIn(ctx, p.text, (p.x - (this.camX || 0)) * S, u * (p.big ? 2.2 : 1.7), W);
+      text(p.text, px, (p.y - age * 10) * S, size, p.color);
       ctx.globalAlpha = 1;
     }
     if (this.phase === 'ready') {
@@ -1009,7 +1010,7 @@ export class Play {
       ctx.fillRect(W / 2 - bw / 2, cy - bh / 2, bw, bh);
       ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = S; ctx.strokeRect(W / 2 - bw / 2, cy - bh / 2, bw, bh);
       const line = this.kind === 'soccer' ? `${this.score} ${this.score === 1 ? 'kick' : 'kicks'}!` : `Free for ${this.score.toFixed(1)} s · level ${this.level}!`;
-      text(line, W / 2, cy - u * 2.3, u * 2.6, '#ffd43b');
+      text(line, W / 2, cy - u * 2.3, keepIn(ctx, line, W / 2, u * 2.6, bw)[1], '#ffd43b');
       text(this.newBest ? 'New best!' : `Best ${this.kind === 'soccer' ? this.best : `${this.best.toFixed(1)} s`}`, W / 2, cy + u * 0.4, u * 1.8, this.newBest ? '#b2f2bb' : '#e9ecef');
       if (this.t - this.overAt > 1.2) text('Tap to play again', W / 2, cy + u * 2.8, u * 1.5, '#ffffff');
     }

@@ -100,6 +100,18 @@ try {
     }
     // a phone's field
     out.phone = ['soccer', 'tag', 'hockey', 'football'].map((kind) => { const g = make(kind, 'bg-fjord', { W: 137, H: 158 }); return blank(shot(g)); });
+    // hockey: the hardest shot stays in the net it went into, at a slow tablet's frame rate too
+    out.puck = [1, -1].flatMap((dir) => [30, 60].map((fps) => {
+      const g = make('hockey', 'bg-fjord'); g.phase = 'play'; g.left = 60; g.dropAt = -9; for (const p of [g.kid, g.vis]) { p.x = p.tx = g.cx; p.y = p.ty = g.bounds.y0; p.noPick = 1e9; }
+      const line = dir > 0 ? g.goalR : g.goalL;
+      Object.assign(g.puck, { x: line - dir * 10, y: g.cy, vx: dir * 300, vy: 0, owner: null });
+      for (let i = 0; i < fps; i += 1) g.stepPuck(1 / fps);
+      return [g.goals.kid + g.goals.vis, Math.round(Math.abs(g.puck.x - line)) <= 5];
+    }));
+    // floating words stay on the screen, both sides (a long name is written smaller)
+    const { keepIn } = await import('./js/meter.js');
+    const x = document.createElement('canvas').getContext('2d'); x.textAlign = 'center';
+    out.words = ['Huff puff!', 'New fan: Hermit crab!', 'New fan: Black-tailed jackrabbit!'].flatMap((t) => [10, 400].map((at) => { const [mx, px] = keepIn(x, t, at, 38, 411); x.font = `${Math.round(px)}px "Jersey 10", monospace`; const w = x.measureText(t).width / 2; return mx - w >= 0 && mx + w <= 411; }));
     return out;
   });
 
@@ -131,6 +143,8 @@ try {
     assert.deepEqual(r.far, [0, 0, 0, 0, 0], `tag on ${map}: painted whole far along the field`);
   }
   assert.deepEqual(res.phone, [0, 0, 0, 0], 'a phone: the whole view is painted in every game');
+  assert.deepEqual(res.puck, Array(4).fill([1, true]), 'hockey: a goal stays in the net');
+  assert.ok(res.words.every(Boolean), `floating words stay on the screen: ${res.words}`);
   assert.deepEqual(errors, []);
   console.log(`fields test passed (${n} maps, 4 games)`);
 } finally {

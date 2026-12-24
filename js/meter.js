@@ -39,3 +39,11 @@ export function addPop(game, text, x, y, color = '#ffffff', big = false, max = 8
   game.pops.push({ text, x, y, at: game.t, color, big });
   if (game.pops.length > max) game.pops.shift();
 }
+
+/** A floating word's middle and letter height so that all of it stays on a screen W wide (a long name is written smaller). */
+export function keepIn(ctx, text, x, px, W) {
+  ctx.font = `${Math.round(px)}px "Jersey 10", monospace`;
+  const edge = px * 0.4; const w = ctx.measureText(text).width; const k = Math.min(1, (W - edge * 2) / w);
+  const half = (w * k) / 2 + edge;
+  return [half * 2 >= W ? W / 2 : Math.max(half, Math.min(W - half, x)), px * k];
+}

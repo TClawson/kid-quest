@@ -183,23 +183,23 @@ export class FanWatch {
   /** Where the fan sits, as a share of the screen width (0 left, 1 right): beside the score. */
   get seat() { return this.side < 0 ? 0.16 : 0.84; }
 
-  /** Draws the fan with its feet at (x, by), walking in from the screen edge, then sitting. */
-  draw(ctx, x, by, W) {
+  /** Draws the fan with its feet at (x, by), walking in from the screen edge (the view starts at cam), then sitting. */
+  draw(ctx, x, by, W, cam = 0) {
     const f = this.fan; if (!f) return;
     const age = this.t - this.came; const left = FAN_STAY - age;
-    const edge = this.side < 0 ? -12 : W + 12;
-    const k = Math.min(1, age, Math.max(0, left));
-    const fx = Math.round(edge + (x - edge) * k);
     const moving = age < 1 || left < 1;
     const step = Math.floor(this.t * 8) % 2;
     // birds' 'walk' frame is a wings-out flying pose, so they hop in standing, with a little bob
     const bird = f.look.plan === 'bird' || f.look.plan === 'big-bird';
     const frame = moving ? (step && !bird ? 'walk' : 'stand') : 'pose';
     const pic = critterPic(f.look, frame);
+    const out = Math.ceil(pic.width / 2) + 1; const edge = this.side < 0 ? cam - out : cam + W + out;
+    const k = Math.min(1, age, Math.max(0, left));
+    const fx = Math.round(edge + (x - edge) * k);
     const cheer = this.t - this.cheerAt < 1.2;
     const hop = (cheer ? Math.round(Math.abs(Math.sin((this.t - this.cheerAt) * 10)) * 3) : 0) + (moving && bird && step ? 1 : 0);
-    // it faces left; turn it to face the field when it sits on the left
-    const faceRight = moving ? this.side > 0 === (age < 1) : this.side < 0;
+    // it faces left; turn it to face the field when it sits on the left, and the way it walks
+    const faceRight = moving ? this.side < 0 === (age < 1) : this.side < 0;
     ctx.save();
     ctx.translate(fx, by - pic.feet - hop);
     if (faceRight) ctx.scale(-1, 1);

@@ -20,7 +20,7 @@
 // Same interface as Play in play.js (tap, drag, step, draw, drawHud), plus
 // press() / release() for the button.
 import { Player, playLook, rng, canvas, cellsCanvas, clamp, HAPPY } from './play.js';
-import { ZONE_COLORS, needle as sweepAt, zoneAt as zoneOf, pickZone, drawMeter, addPop } from './meter.js';
+import { ZONE_COLORS, needle as sweepAt, zoneAt as zoneOf, pickZone, drawMeter, addPop, keepIn } from './meter.js';
 import { fieldLook, shadeFor, sprite } from './fieldlooks.js';
 import { drawPool, propBallCells, paintNet, rimmed } from './propart.js';
 import { FZ, paintBack, drawSky, drawFront, paintGround, paintIce, oval } from './fieldart.js';
@@ -331,7 +331,7 @@ export class Hockey {
     pk.x += pk.vx * dt; pk.y += pk.vy * dt;
     const keep = Math.pow(this.keep, dt);
     pk.vx *= keep; pk.vy *= keep;
-    if (pk.inNet) { pk.vx *= 0.5; pk.vy *= 0.5; return; }
+    if (pk.inNet) { pk.vx *= 0.5; pk.vy *= 0.5; this.netStop(pk); return; }
     if (pk.lob && this.t - pk.lob.t0 >= pk.lob.T) pk.lob = null;
     this.twistPuck(pk, dt);
     // goals: crossing a goal line between the posts
@@ -367,9 +367,15 @@ export class Hockey {
     }
   }
 
+  /** A puck in the net stays in it: the mesh at the back and sides stops it. */
+  netStop(pk) {
+    pk.x = pk.x < this.cx ? clamp(pk.x, this.goalL - 3, this.goalL) : clamp(pk.x, this.goalR, this.goalR + 3);
+    pk.y = clamp(pk.y, this.cy - this.mouth + 3, this.cy + this.mouth - 3);
+  }
+
   goal(scorer) {
     const pk = this.puck;
-    pk.inNet = true;
+    pk.inNet = true; this.netStop(pk);
     if (scorer === this.kid) {
       this.goals.kid += 1;
       const w = this.fans.great(); if (w) this.pop(w, this.camX + this.W * this.fans.seat, this.rink.y0 + 8, '#ff8fa3', true);
@@ -709,6 +715,8 @@ export class Hockey {
     ctx.scale(Z, Z);
     ctx.translate(-cam, 0);
     this.drawThings(ctx);
+    // a fan watching from above the boards, where the view is (behind the players)
+    this.fans.draw(ctx, Math.round(this.camX + this.W * this.fans.seat), this.rink.y0 - 2, this.W, this.camX);
     for (const p of [this.kid, this.vis]) p.paint(this.t);
     const pk = this.puck;
     const things = [this.kid, this.vis].map((p) => ({ y: p.y, draw: () => p.draw(ctx) }));
@@ -723,8 +731,6 @@ export class Hockey {
     things.sort((a, b) => a.y - b.y).forEach((th) => th.draw());
     // who has the puck: a little marker under their feet
     if (pk.owner) { ctx.fillStyle = pk.owner === this.kid ? '#ffd43b' : '#ff8787'; ctx.fillRect(Math.round(pk.owner.x) - 3, Math.round(pk.owner.y) + 2, 7, 1); }
-    // a fan watching from above the boards, where the view is
-    this.fans.draw(ctx, Math.round(this.camX + this.W * this.fans.seat), this.rink.y0 - 2, this.W);
     ctx.restore();
   }
 
@@ -775,7 +781,8 @@ export class Hockey {
     for (const p of this.pops) {
       const age = (this.t - p.at) / 1.1;
       ctx.globalAlpha = Math.min(1, (1 - age) * 3);
-      text(p.text, sx(p.x), (p.y - age * 10) * S, u * (p.big ? 2.4 : 1.7), p.color);
+      const [px, size] = keepIn(ctx, p.text, sx(p.x), u * (p.big ? 2.4 : 1.7), W);
+      text(p.text, px, Math.max(u * 7.5, (p.y - age * 10) * S), size, p.color); // (clear of the score and the clock)
       ctx.globalAlpha = 1;
     }
     if (this.phase === 'play' && this.t < this.dropAt) text(this.t > this.dropAt - 0.5 ? 'GO!' : 'Ready…', W / 2, (this.cy - 22) * S, u * 2.4, '#ffffff');
