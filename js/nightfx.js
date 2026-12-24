@@ -16,7 +16,7 @@
 // plum on the volcano), the same in nightLand, nightColor and the SVG filter, so a villager and the
 // ground under it agree.
 
-import { hexRgb, rgbHex, bayer, h2, Buf, lostCanvas } from './pixelkit.js';
+import { hexRgb, rgbHex, bayer, h2, Buf, lostCanvas, MARKS } from './pixelkit.js';
 import { waterDepth, waterBody, openWater, skyline, nightSky } from './villageprops.js';
 import { BEYOND } from './villagemaps.js';
 
@@ -148,7 +148,7 @@ const POOL = ['#5a3448', '#94503e', '#c8783e', '#e8a050', '#f8c878'].map(hexRgb)
 
 // ---------- what the painter drew where ----------
 
-const KEEP = new Set(['glass', 'glow', 'light', 'lamp', 'fire', 'shine', 'flame', 'door', 'thatch', 'roof', 'cap', 'hull', 'pearl', 'brass']);
+const KEEP = new Set(['glass', 'glow', 'light', 'lamp', 'fire', 'shine', 'flame', 'door', 'thatch', 'roof', 'cap', 'spot', 'hull', 'pearl', 'brass']);
 /**
  * Runs paint() (a village painter) and notes every sprite cell it put down with one of the
  * tags above (the house painters tag their windows 'glass' or 'glow', roofs 'thatch', 'roof',
@@ -199,6 +199,8 @@ const SPOT = ['#d4fff2', '#96dcd8'].map(hexRgb);
 // which tags are a house's windows on each map, and which maps' houses are glass domes lit from inside
 const WINDOW_TAGS = { 'bg-meadow': ['glass'], 'bg-sunset': ['glass'], 'bg-fjord': ['glass'], 'bg-west': ['glass'], 'bg-castle': ['glow'], 'bg-volcano': ['glow'], 'bg-rainforest': ['glow'], 'bg-rainbow': ['glow'], 'bg-galaxy': ['glow'], 'bg-ocean': ['brass'], 'bg-space': ['light'] };
 const DOMES = { 'bg-ocean': ['glass'], 'bg-space': ['glass'] };
+// what shines away from the houses. A thing that only looks glassy (water in a trough, a lens, a crystal)
+// must not carry one of these tags, or it is a lamp at night
 const LAMP_TAGS = ['glass', 'glow', 'light', 'lamp', 'fire', 'shine', 'flame'];
 const houseBox = (h) => [h.x - 8, h.y - 30, h.w + 16, h.h + 32];
 const inBox = (x, y, [bx, by, bw, bh]) => x >= bx && y >= by && x < bx + bw && y < by + bh;
@@ -335,7 +337,9 @@ export function nightLand(land, L, probe, lights = [], key = '') {
     if (!e) continue;
     for (let i = 0; i < e.x.length; i += 1) { const x = e.x[i]; const y = e.y[i]; if (x >= 0 && y >= 0 && x < W && y < H && !em[y * W + x] && !houses.some((h) => inBox(x, y, houseBox(h)))) em[y * W + x] = 2; }
   }
-  const lava = L.water.some((wa) => wa.kind === 'lava') || L.id === 'bg-volcano';
+  // the lava flow and the embers: what their painter noted as lava (pixelkit.js MARKS), never by color
+  // alone (an orange roof, a shirt or an autumn tree is no lava); fires and the crater are tagged 'glow'
+  const marks = probe.marks && probe.marks.length === W * H ? probe.marks : null;
   // Rainbow Land glows in the dark: 4 the rainbow river, 5 the white spots on its mushrooms
   const glowing = L.water.filter((wa) => wa.kind === 'rainbow');
   for (const wa of glowing) {
@@ -345,12 +349,12 @@ export function nightLand(land, L, probe, lights = [], key = '') {
     for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) if (!em[y * W + x] && waterDepth(wa, x + 0.5, y + 0.5) > 0 && !L.onBridge(x, y)) em[y * W + x] = 4;
   }
   if (GLOW_SPOTS.has(L.id)) {
-    const e = probe.cells.get('cap');
+    const e = probe.cells.get('spot');
     for (let k = 0; e && k < e.x.length; k += 1) {
       const x = e.x[k]; const y = e.y[k];
       if (x < 0 || y < 0 || x >= W || y >= H || em[y * W + x]) continue;
       const [cr, cg, cb] = hexRgb(e.c[k]);
-      if (Math.min(cr, cg, cb) < 215) continue; // a spot is white or nearly; the cap around it is not
+      if (Math.min(cr, cg, cb) < 215) continue; // the lit part of a spot
       const j = (y * W + x) * 4;
       if (Math.min(d[j], d[j + 1], d[j + 2]) < 170) continue; // something darker stands in front of it now (the season's tint and its snow leave a spot light)
       em[y * W + x] = 5;
@@ -388,7 +392,7 @@ export function nightLand(land, L, probe, lights = [], key = '') {
         [o[i], o[i + 1], o[i + 2]] = GLOW[kk];
         continue;
       }
-      if (e === 2 || (lava && r > 190 && g > 60 && b < 90 && r - b > 130)) {
+      if (e === 2 || (marks && marks[j] === MARKS.lava && r > 190 && g > 60 && b < 90 && r - b > 130)) {
         // kept bright, a touch warmer
         o[i] = Math.min(255, r * 1.02 + 6); o[i + 1] = g; o[i + 2] = b * 0.92;
         continue;
@@ -446,8 +450,8 @@ export function nightLand(land, L, probe, lights = [], key = '') {
 const beyondCache = new WeakMap();
 /**
  * The land beyond the village's top edge at night (village.js paints it along with the land and
- * shows it where the view goes past the top): the same night colors as the land below it, and
- * lava kept bright; nothing up there is lit.
+ * shows it where the view goes past the top): the same night colors as the land below it;
+ * nothing up there is lit.
  */
 export function nightBeyond(strip, L) {
   const kept = beyondCache.get(strip);
@@ -457,13 +461,11 @@ export function nightBeyond(strip, L) {
   const ctx = c.getContext('2d', { willReadFrequently: true }); // kept in memory, not on the GPU (pixelkit.js lostCanvas)
   if (W && H) {
     const M = nightSpec(L.id).m;
-    const lava = L.water.some((wa) => wa.kind === 'lava') || L.id === 'bg-volcano';
     const img = strip.getContext('2d').getImageData(0, 0, W, H); const d = img.data;
     const S = nightSkyOf(L, H);
     for (let i = 0, p = 0; i < d.length; i += 4, p += 1) {
       if (!d[i + 3]) continue;
       const r = d[i]; const g = d[i + 1]; const b = d[i + 2];
-      if (lava && r > 190 && g > 60 && b < 90 && r - b > 130) { d[i] = Math.min(255, r * 1.02 + 6); d[i + 2] = b * 0.92; continue; }
       const n = nightRgb(r, g, b, M);
       if (S && skyPixel(S, p % W, Math.floor(p / W) - H, d, i, n)) continue;
       d[i] = n[0]; d[i + 1] = n[1]; d[i + 2] = n[2];

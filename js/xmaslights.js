@@ -43,7 +43,7 @@ export const XMAS = {
   'bg-space': { modes: ['outline', 'eave'], roof: ['glass'], bulbs: ['#bff4ff', '#e0b8ff', '#ffffff', '#9ae8ff'], shape: 'crystal', wire: '#5a5a7a', wreath: 'tinsel', tree: 'crystal', lantern: 'crystal' },
   'bg-volcano': { modes: ['eave'], roof: ['thatch'], bulbs: ['#ff7a2a', '#ffc840', '#ff4a3a', '#ffe080'], shape: 'flame', wire: '#3a2a2a', wreath: 'lei', tree: 'norfolk', lantern: 'lava' },
   'bg-rainforest': { modes: ['eave'], roof: ['thatch'], bulbs: ['#d8ff6a', '#ffe85a', '#ff8ad8', '#a8ff8a'], shape: 'firefly', wire: '#3a4a2a', wreath: 'leaf', tree: 'fern', lantern: 'paper' },
-  'bg-rainbow': { modes: ['eave'], roof: ['cap'], bulbs: ['#ff8ab8', '#7af0c0', '#fff08a', '#c8a8ff', '#8ad0ff'], shape: 'candy', wire: 'candy', wreath: 'candy', tree: 'candy', lantern: 'cane' },
+  'bg-rainbow': { modes: ['eave'], roof: ['cap', 'spot'], bulbs: ['#ff8ab8', '#7af0c0', '#fff08a', '#c8a8ff', '#8ad0ff'], shape: 'candy', wire: 'candy', wreath: 'candy', tree: 'candy', lantern: 'cane' },
   'bg-galaxy': { modes: ['eave'], roof: ['cap'], bulbs: ['#ffe07a', '#fff8e0', '#d8c0ff', '#ffc84a'], shape: 'star', wire: '#8a6a3a', wreath: 'star', tree: 'nebula', lantern: 'star' },
 };
 const look = (mapId) => XMAS[mapId] || XMAS['bg-meadow'];

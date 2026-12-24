@@ -916,7 +916,7 @@ function land(L, color, areas = [], se = null) {
     const cut = (src, y, h) => { const c = keptCanvas(L.W, h); c.getContext('2d').drawImage(src, 0, -y); return c; };
     const shown = se && !own ? tintLand(tall, se, L.id, FRINGE) : tall;
     const base = cut(tall, FRINGE, L.H);
-    landCache = { key, canvas: shown === tall ? base : cut(shown, FRINGE, L.H), base, beyond: cut(shown, 0, FRINGE), probe: { cells }, smoke };
+    landCache = { key, canvas: shown === tall ? base : cut(shown, FRINGE, L.H), base, beyond: cut(shown, 0, FRINGE), probe: { cells, marks: tall.kqMarks ? tall.kqMarks.subarray(FRINGE * L.W) : null }, smoke };
   }
   return landCache.canvas;
 }

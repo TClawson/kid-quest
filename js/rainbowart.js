@@ -515,14 +515,14 @@ function cottageRB(px, X, Y, w, h, o = {}) {
           const l = -(u * 0.65) + (v - 0.5) * 0.9;
           const t = (bayer(x, y) - 0.5) * 0.25;
           const i = l > 0.45 + t ? 5 : l > 0.1 + t ? 4 : l > -0.3 + t ? 3 : l > -0.62 + t ? 2 : 1;
-          let c = cap[clamp(i, 0, 6)];
+          let c = cap[clamp(i, 0, 6)]; let spot = false;
           const s = spots.find(([qx, qy, r]) => Math.hypot(x + 0.5 - qx, (y + 0.5 - qy) * 1.25) < r);
           if (s) {
             const dd = Math.hypot(x + 0.5 - s[0] - 0.8, (y + 0.5 - s[1] + 0.8) * 1.25);
-            c = l < -0.35 ? '#ecdcee' : dd > s[2] - 0.6 && x + 0.5 > s[0] ? '#f2e2f0' : '#ffffff';
+            c = l < -0.35 ? '#ecdcee' : dd > s[2] - 0.6 && x + 0.5 > s[0] ? '#f2e2f0' : '#ffffff'; spot = true;
           }
-          if (v < 0.07) c = cap[1];
-          set(x, y, c, tg('cap', cap[1]));
+          if (v < 0.07) { c = cap[1]; spot = false; }
+          set(x, y, c, tg(spot ? 'spot' : 'cap', cap[1])); // the night lights the spots only (nightfx.js), however pale the cap
         } else if (y >= top + cry && y <= rimY + 3 && Math.abs(u) < 0.9) {
           // the frilly gills under the rim
           const g = (x + 1) % 3 === 0;
@@ -581,7 +581,7 @@ function stallRB(px, X, Y, pal = {}) {
       const top = y < 22;
       b.set(x, y, top ? (y === 20 ? WD[5] : WD[4]) : (x - 3) % 6 < 3 ? CANDY[5][3] : CANDY[5][2], tg('wood', WD[2]));
     }
-    grid((x, y, c) => b.set(x, y, c, tg('glass', '#a898c8')), 5, 11, [
+    grid((x, y, c) => b.set(x, y, c, tg('jar', '#a898c8')), 5, 11, [
       '.gg....gg....gg....gg....gg....gg.',
       'gaag..gbbg..gccg..gddg..geeg..gaag',
       'gaAg..gbBg..gcCg..gdDg..geEg..gaAg',
@@ -632,10 +632,10 @@ function mushroomRB(px, X, Y, c = '#ff6b6b') {
       const u = (x + 0.5 - 11) / 11; const v = (12 - y - 0.5) / 12;
       if (v < 0 || u * u + v * v > 1) continue;
       const l = -u * 0.6 + (v - 0.5) * 0.8;
-      let col = P[l > 0.35 ? 5 : l > 0 ? 4 : l > -0.35 ? 3 : 2];
-      if ([[6, 5, 2.4], [14, 4, 2], [11, 9, 1.8], [3, 9, 1.4], [18, 9, 1.4]].some(([qx, qy, r]) => Math.hypot(x + 0.5 - qx, y + 0.5 - qy) < r)) col = l > -0.2 ? '#ffffff' : '#ece0f0';
-      if (y === 12) col = P[1];
-      b.set(x, y, col, tg('cap', P[2]));
+      let col = P[l > 0.35 ? 5 : l > 0 ? 4 : l > -0.35 ? 3 : 2]; let spot = false;
+      if ([[6, 5, 2.4], [14, 4, 2], [11, 9, 1.8], [3, 9, 1.4], [18, 9, 1.4]].some(([qx, qy, r]) => Math.hypot(x + 0.5 - qx, y + 0.5 - qy) < r)) { col = l > -0.2 ? '#ffffff' : '#ece0f0'; spot = true; }
+      if (y === 12) { col = P[1]; spot = false; }
+      b.set(x, y, col, tg(spot ? 'spot' : 'cap', P[2]));
     }
   }, { outline: sel });
 }
