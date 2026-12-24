@@ -278,7 +278,9 @@ function mount(section, handlers) {
   }
   if (V.critters.bird && Y.spots.water) {
     const s = Y.spots.water;
-    spawn([0, 1], (f) => A.birdArt(f), (t) => ({ x: s.x + 5, y: s.y - 12, z: s.y + 2, frame: Math.floor(t / 1.3) % 4 === 0 ? 1 : 0 }));
+    // on the birdbath's near rim, or at the pond's edge
+    const up = decorById(V.layout.water)?.art === 'pond' ? 12 : 19;
+    spawn([0, 1], (f) => A.birdArt(f), (t) => ({ x: s.x + 5, y: s.y - up, z: s.y + 2, frame: Math.floor(t / 1.3) % 4 === 0 ? 1 : 0 }));
   }
 
   // the dome some maps put over the garden: the topmost layer, taps go through it

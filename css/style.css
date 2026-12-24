@@ -17,6 +17,9 @@
 }
 
 * { box-sizing: border-box; }
+/* hidden is hidden: a rule that gives an element a display (display: block and the like) would
+   otherwise beat the hidden attribute, and the thing would still show */
+[hidden] { display: none !important; }
 html, body { margin: 0; background: var(--bg); min-height: 100%; }
 /* No page zoom: a small pinch (or a double tap) by a kid used to leave the whole app zoomed in,
    so the next screen showed a giant buddy. Scrolling still works. */

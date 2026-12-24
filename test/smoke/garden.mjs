@@ -99,6 +99,8 @@ for (const [label, viewport] of [['tablet', { width: 1280, height: 800 }], ['pho
   assert.equal(await page.locator('.g-plant.droopy').count(), 1, 'one droopy plant');
   assert.equal(await page.locator('.g-thirst').count(), 3, 'three thirsty plants');
   assert.ok(await page.locator('.g-critter').count() >= 1, 'critters');
+  // one drawing of each at a time: css may not beat the hidden attribute
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll('.garden [hidden]')].filter((e) => getComputedStyle(e).display !== 'none').length), 0, 'hidden frames are hidden');
   assert.ok(await page.locator('.h-piece[data-piece="water"]').count(), 'the birdbath stands in the garden');
   await shot('1-garden');
 
