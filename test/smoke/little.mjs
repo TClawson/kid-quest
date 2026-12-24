@@ -437,6 +437,38 @@ try {
     assert.equal(r.shadow, true); assert.equal(r.ok, true);
     await ctx.close();
   }
+  for (const shadow of [false, true]) {
+    // the tablet is turned in the middle of a puzzle: the same one, with the same pieces in, still to finish once
+    const { ctx, page } = await open(lvl('2a', 6), { inside: true, ...(shadow ? { lowRolls: true } : { roll: 0.9 }) });
+    await openBox(page);
+    await page.clock.runFor(2400);
+    const piece = shadow ? '.lt-critter' : '.lt-piece'; const spot = shadow ? '.lt-shadow' : '.lt-slots div';
+    const of = shadow ? 4 : 6;
+    const p = page.locator(`${piece}:not(.done)`).first(); const idx = await p.getAttribute('data-idx');
+    await p.click({ force: true });
+    await page.locator(spot).nth(Number(idx)).dispatchEvent('pointerdown');
+    await page.clock.runFor(700);
+    const inNow = () => page.locator(`${piece}.done`).evaluateAll((els) => els.map((e) => e.dataset.idx).sort().join());
+    const before = await inNow();
+    assert.ok(before, 'a piece is in');
+    await page.setViewportSize({ width: 800, height: 1280 });
+    await page.setViewportSize({ width: 790, height: 1280 }); // (Android says so more than once)
+    await page.clock.runFor(700);
+    assert.equal(await page.locator('.lt-board').count(), 1, 'one board after turning');
+    assert.equal(await page.locator(piece).count(), of, 'all the pieces');
+    assert.equal(await inNow(), before, 'the same pieces are in');
+    await shot(page, shadow ? '19b-shadow-turned' : '17b-jigsaw-turned');
+    await solve(page, piece, spot);
+    await page.clock.runFor(600);
+    await page.setViewportSize({ width: 1280, height: 800 }); // turned back while the animal hops about
+    await page.clock.runFor(200);
+    const { rounds, puzzles } = (await saved(page)).little;
+    assert.equal(rounds.puzzle.length, 7, 'one more round, once');
+    assert.equal(rounds.puzzle.at(-1).ok, true); assert.equal(puzzles, 21);
+    await page.clock.runFor(4300);
+    assert.equal(await page.locator('.lt-visit img:not(.left)').count(), 1, 'the round counted toward the visit');
+    await ctx.close();
+  }
   {
     // just moved up: a party at the hub, and a ribbon on the puzzle door
     const { ctx, page } = await open(lvl('2a', 0, { pNew: '2a' }));
