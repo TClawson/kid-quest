@@ -18,6 +18,7 @@ import { paintCastle, skyOfCastle, nightSkyOfCastle, dummyK, rackK, targetK, anv
 import { paintSpace, skyOfSpace, roverB, solarB, satelliteB, telescopeB, cheeseB, robotB, greenhouseB, printsB } from './spaceart.js';
 import { paintSunset, hammockB, rowboatB, gullB, tidepoolB, driftwoodB, tikiB, coconutsB } from './sunsetart.js';
 import { paintWest, skyOfWest, nightSkyOfWest } from './westart.js';
+import { paintZion, skyOfZion, nightSkyOfZion, ZION_PROPS } from './zionart.js';
 import { paintFjord, peakBlocks, spruceF, cratesF, barrelsF, ropecoilF, trawlerF, skiffF, boulderF, crabpotsF, fishrackF, netrackF, kayaksF, woodpileF, huskyF, firepitF, buoypostF, lampF, benchF, driftlogF, snowmanF, beachboatF, fjordSeason } from './fjordart.js';
 import { craftSign } from './craftart.js';
 
@@ -501,6 +502,7 @@ export function house(px, hs) {
 // sorts (its feet); flat: drawn on the ground before anything stands up.
 
 export const PROPS = {
+  ...ZION_PROPS, // Zion Canyon's trees, tents, signs... (drawn by its own painter)
   tree: { w: 32, h: 40, foot: [6, 14, 20, 24], base: 36, draw: (px, p) => bigTree(px, p.x, p.y, p.pal) },
   bush: { w: 18, h: 13, foot: [1, 2, 16, 10], base: 12, draw: (px, p) => bush(px, p.x, p.y, p.berries) },
   well: { w: 26, h: 30, foot: [0, 14, 26, 16], base: 28, draw: (px, p) => well(px, p.x, p.y) },
@@ -894,6 +896,7 @@ export function skyline(L) {
   if (L.id === 'bg-castle') return skyOfCastle(L);
   if (L.id === 'bg-space') return skyOfSpace(L);
   if (L.id === 'bg-west') return skyOfWest(L);
+  if (L.id === 'bg-zion') return skyOfZion(L);
   return null;
 }
 
@@ -906,6 +909,7 @@ export function skyline(L) {
 export function nightSky(L, up) {
   if (L.id === 'bg-castle') return nightSkyOfCastle(L, up);
   if (L.id === 'bg-west') return nightSkyOfWest(L, up);
+  if (L.id === 'bg-zion') return nightSkyOfZion(L, up);
   return null;
 }
 
@@ -936,6 +940,8 @@ export function paintVillage(canvas, L, opts = {}) {
   if (L.id === 'bg-fjord') return paintFjord(canvas, L, opts, { waterDepth, PROPS });
   // ...and so does the Wild West (westart.js)
   if (L.id === 'bg-west') return paintWest(canvas, L, opts, { waterDepth, PROPS });
+  // ...and so does Zion Canyon (zionart.js)
+  if (L.id === 'bg-zion') return paintZion(canvas, L, opts, { waterDepth, PROPS });
   canvas.width = L.W;
   canvas.height = L.H;
   const ctx = canvas.getContext('2d');
