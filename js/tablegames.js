@@ -822,7 +822,7 @@ export const GUNS = {
   leader: { dice: 2, reach: 1 }, line: { dice: 3, reach: 2 },
   heavy: { dice: 4, reach: 2 }, sharp: { dice: 3, reach: 2 }, spec: { dice: 2, reach: 1 },
 }; // reach: 0 is 1 hex, 1 is 2, 2 is 3
-export const HERO_GUNS = { rangers: { dice: 2, reach: 2 }, ember: { dice: 4, reach: 1 }, tide: { dice: 3, reach: 1 }, wild: { dice: 4, reach: 0 }, castle: { dice: 3, reach: 2 } };
+export const HERO_GUNS = { rangers: { dice: 2, reach: 2 }, ember: { dice: 4, reach: 1 }, tide: { dice: 3, reach: 1 }, wild: { dice: 4, reach: 0 }, castle: { dice: 4, reach: 2 } };
 export const OWN_GUNS = { tide: { spec: { dice: 3, reach: 1 } }, wild: { spec: { dice: 3, reach: 1 } }, castle: { spec: { dice: 3, reach: 1 } } }; // a squad's trooper with another gun than its job's: the Moving wave, the Lifting tree and the Two doors help less than the Shield dome
 export const HEAVY_MOVED = 2; // a Heavy that moves, then shoots, rolls this many dice fewer
 export const LINE_MOVED = 1; // and a Line figure this many more
@@ -867,7 +867,7 @@ export const SK_SQUAD = {
   },
   wild: {
     spec: [['Lifting tree', 'Free, once a turn: lift a friend up to 2 hexes away. While it stays there, until her next turn, it shoots over rocks and rolls 1 die more.', 'lift']],
-    hero: [['Wild run', 'Once a game, free: the hero gets 2 extra actions this turn.', 'run']],
+    hero: [['Wild run', 'Once a game, free: the hero gets 1 extra action this turn.', 'run']],
   },
   castle: {
     spec: [['Two doors', 'Free, once a turn: put a door on a hex up to 3 away, not on a gate. Until its next turn, that hex and its own are next to each other when friends move.', 'door']],

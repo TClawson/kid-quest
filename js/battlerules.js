@@ -279,7 +279,7 @@ export function doJob(b, hex = null) {
   if (j.once) f.used.job = true;
   if (['dome', 'wall', 'wave'].includes(j.kind)) { f.up = j.name; if (hex) f.wall = hex; return out; }
   if (j.kind === 'lift' || j.kind === 'door') { f.up = j.name; f[j.kind] = hex; return out; }
-  if (j.kind === 'run') { b.turn.left += 2; return out; }
+  if (j.kind === 'run') { b.turn.left += 1; return out; }
   if (j.kind === 'tunnel') { f.at = hex; b.turn.moved = true; }
   for (const x of j.kind === 'fire' ? burned(b, f, hex) : blasted(b, f)) {
     const need = hitNeed(f, 0, x);

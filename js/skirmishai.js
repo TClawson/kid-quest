@@ -160,7 +160,7 @@ function plan(b, f, left, w, rnd, deep = false) {
     const base = worth(here) + (left > 1 && s0 ? s0.v : 0);
     const hit = R.blasted(b, f);
     if (j.kind === 'fire') for (const c of here.near) { const hot = R.burned(b, f, c.id); if (hot.length) offer(base + 0.6 * hot.reduce((n, x) => n + 3 * sticks(f, x, 0, false), 0) - 0.3, { do: 'job', hex: c.id }); }
-    if (j.kind === 'run' && b.turn?.f === f.id && !deep) { const more = plan(b, f, left + 2, w, rnd, true); if (more.v - best.v > 0.9) offer(more.v, { do: 'job' }); }
+    if (j.kind === 'run' && b.turn?.f === f.id && !deep) { const more = plan(b, f, left + 1, w, rnd, true); if (more.v - best.v > 0.9) offer(more.v, { do: 'job' }); }
     if (!['tunnel', 'fire', 'run'].includes(j.kind) && hit.length) offer(base + 0.6 * hit.reduce((n, x) => n + (j.kind === 'quake' ? 2 : 1) * sticks(f, x, 0, false), 0) - 0.3, { do: 'job' });
     if (j.kind === 'tunnel' && b.turn?.f === f.id) for (const c of R.jobHexes(b)) offer(worth(c) + (left > 1 ? bestShot(b, f, c, true, w)?.v || 0 : 0) + 0.45 * R.blasted(b, { ...f, at: c.id }).reduce((n, x) => n + sticks(f, x, 0, false), 0) - 0.35, { do: 'job', hex: c.id });
   }

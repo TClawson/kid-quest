@@ -265,10 +265,10 @@ test('two doors: friends step from one to the other, enemies don\'t', () => {
   g.out = true; assert.ok(!R.stepsFrom(b, pal, 2).some((x) => x.id === far.id));
 });
 
-test('the new heroes: a wild run gives 2 more actions, dragon fire burns along a straight line until a rock', () => {
+test('the new heroes: a wild run gives 1 more action, dragon fire burns along a straight line until a rock', () => {
   const w = battle('portal', 7, JOBS, ['wild', 'castle']);
   up(w, 0, 'hero', 'D1');
-  assert.deepEqual(R.doJob(w).hits, []); assert.equal(w.turn.left, 5, 'free, and two more');
+  assert.deepEqual(R.doJob(w).hits, []); assert.equal(w.turn.left, 4, 'free, and one more');
   assert.equal(R.whyNot(w, 'job'), 'Once a turn'); R.endTurn(w);
   up(w, 0, 'hero'); assert.equal(R.whyNot(w, 'job'), 'Once a game');
   const L = R.board(w);
