@@ -49,8 +49,8 @@ export const CREW_KINDS = Object.keys(CREW);
 
 const FISH = ['....gg....', '.gggGGGg.g', 'gkGGGppGgg', '.wwwwwww.g', '...ww.....'];
 export const trout = () => picture(FISH, { g: '#6a8a5a', G: '#8cb070', k: '#1a1a20', p: '#f07a8a', w: '#f4ecd0' }, '#3a5a44', '#223a34', false);
-const BEAVER = ['......bb....', '.....bBBBb..', '....bBkBBBn.', 'bbbbBBBBBBt.', 'BBBBBBBddt..'];
-export const beaver = () => picture(BEAVER, { b: '#a8744a', B: '#8a5a3a', k: '#1a1218', n: '#3a2420', t: '#fff4d8', d: '#6a4230' }, '#5a3a2a', '#2c1c20', false);
+const BEAVER = ['.bb......bb.', 'bBBbbbbbbBBb', 'bBBBBBBBBBBb', 'bBkBBBBBBkBb', 'bBBBBnnBBBBb', 'bBBBdnndBBBb', '.BBBdttdBBB.', '..BBBttBBB..'];
+export const beaver = () => picture(BEAVER, { b: '#a8744a', B: '#8a5a3a', k: '#1a1218', n: '#3a2420', t: '#fff4d8', d: '#c8946a' }, '#5a3a2a', '#2c1c20', false);
 export const beaverTail = () => picture(['..tttt..', '.tTtTtTt', '.TtTtTtT', '.tTtTtTt', '..TtTt..', '...tt...', '...tt...'], { t: '#6a5450', T: '#4a3a3c' }, '#3a2a2c', '#1e1418', false);
 
 // ---------- the slickrock ----------
@@ -83,12 +83,12 @@ export const tortoise = () => sheet(32, 24, (px) => {
 // ---------- on the rocks ----------
 
 const RAM = {
-  stand: ['.................hhhh....', '................hHHHHh...', '...............hHdddHHff.', '...............hHd.dHHfkf', '...............hHdffdHfffw', '....llllllllllllhHdhHhfwww', '..lllllllllllllllhHHhffw..', '.wllllllllllllllffhhf.....', 'wwlllllmmmmmmmllfff.......', 'ww.llmmmmmmmmmmmff........', '...mmmm......mmmm.........', '...mm.mm.....mm.mm........', '...ww.ww.....ww.ww........', '...ww.ww.....ww.ww........', '...kk.kk.....kk.kk........'],
-  charge: ['..........................', '....llllllllllll..hhhh....', '..llllllllllllllllHHHHh...', '.wlllllllllllllllhHdddHh..', 'wwllllllmmmmmmlllhHdffdHh.', 'ww.llmmmmmmmmmmmffhHdhHfkf', '...mmmmm....mmmmmffhhhffff', '..mm...mm..mm...mm....fwww', '.mm.....mmmm.....mm....ww.', 'ww.......ww.......ww......', 'k........k.........kk.....'],
-  dizzy: ['................hhhh......', '...............hHHHHh.....', '..............hHdddHHff...', '..............hHd.dHHxfx..', '....llllllllllhHdffdHfffw.', '..llllllllllllllHdhHhfwww.', '.wllllllllllllllhHHhffwr..', 'wwlllllmmmmmmmllfhhfff.r..', 'ww.llmmmmmmmmmmmff........', '...mmmm......mmmm.........', '..mm...mm...mm...mm.......', '.ww.....ww.ww.....ww......', '.ww.....wwww......ww......', '.kk.....kk.k......kk......'],
+  stand: ['..............hhhhhh.......', '............hhhHHHHhh......', '...........hhHHddddHhh.....', '...........hHHdffffdHhff...', '...........hHdfffffffhfff..', '...........hHdffffhh.ffkff.', '...........hHHdffhh..fffwww', '...llllll..hhHHdHh..ffffwwk', '.lllllllllllhhHHHh.ffffww..', 'wlllllllllllllhhh.ffff.....', 'wwllllllllllllllfffff......', 'wwlllllmmmmmmllllfff.......', '.wllmmmmmmmmmmmllff........', '...mmmm.....mmmmm..........', '...mm.mm.....mm.mm.........', '...ww.ww.....ww.ww.........', '...kk.kk.....kk.kk.........'],
+  charge: ['...........................', '...llllllllll..hhhhhh......', '.lllllllllllllhhHHHHhh.....', 'wllllllllllllhhHddddHhh....', 'wwlllllllllllhHdffffdHh....', 'wwllllmmmmmmlhHdffffffhff..', '.wllmmmmmmmmmhHHdffhh.fkff.', '...mmmm...mmmmhHHdHh.fffwww', '..mm..mm.mm..mmhHHh.ffffwwk', '.mm....mmm....mm.....fww...', 'ww.....ww......ww..........', 'kk.....kk......kk..........'],
+  dizzy: ['..............hhhhhh.......', '............hhhHHHHhh......', '...........hhHHddddHhh.....', '...........hHHdffffdHhff...', '...........hHdfffffffhfff..', '...........hHdffffhh.fxfxf.', '...........hHHdffhh..ffxfww', '...llllll..hhHHdHh..fxfxwwk', '.lllllllllllhhHHHh.ffffwr..', 'wlllllllllllllhhh.ffff.rr..', 'wwllllllllllllllfffff......', 'wwlllllmmmmmmllllfff.......', '.wllmmmmmmmmmmmllff........', '..mmmm.......mmmmm.........', '..mm..mm....mm...mm........', '.ww....ww..ww.....ww.......', '.kk....kk..kk.....kk.......'],
 };
 /** A desert bighorn ram, facing east: pose 'stand', 'charge' or 'dizzy'. */
-export const ram = (pose = 'stand') => picture(RAM[pose], { h: '#8a6048', H: '#6a4438', d: '#44282a', f: '#b88a64', l: '#c8a07a', m: '#9c7454', w: '#fbf3e4', k: '#2a1c20', x: '#2a1c20', r: '#f07a8a' }, '#7a5640', '#3e2a2a');
+export const ram = (pose = 'stand') => picture(RAM[pose], { h: '#f0dca8', H: '#cfa968', d: '#8a6238', f: '#a87a58', l: '#b88c66', m: '#94684a', w: '#fbf3e4', k: '#2a1c20', x: '#2a1c20', r: '#f07a8a' }, '#7a5640', '#3e2a2a');
 
 const CONDOR_FLY = [
   ['w.w.................................w.w', 'kwkwk.............................kwkwk', '.kkkkkk.........................kkkkkk.', '..kkkkkkkk.......rr.........kkkkkkkk...', '....kwwwwkkkkkk.rrroo.kkkkkkwwwwk......', '.......wwwwwwkkkkkkkkkkkwwwwww.........', '............kkTTkkkkkkkk...............', '..............TTkkkkkk.................', '................kkkk...................'],
@@ -117,9 +117,9 @@ export const loot = (what) => picture(LOOT[what], { b: '#f0d49a', g: '#6ab04a', 
 const TK = { b: '#5a3e38', B: '#7a5444', c: '#b0683e', C: '#e0a060', w: '#f6e6c4', r: '#e8483a', h: '#8ab4d4', k: '#1e1418', o: '#f0b04a', g: '#4a7a66' };
 /** A wild turkey: walking (0, 1), or 2 with her tail fanned out, very pleased with herself. */
 export const turkey = (frame = 0) => picture(frame === 2 ? [
-  '....w.w.w.w.w.......', '..wCcCcCcCcCcw......', '.wCcbcbcbcbcCcw.....', 'wCcbBbBbBbBbcbCw....', 'wcbBbBbBbBbBbbcw.hh.', 'CcbBbbBBBBBbbBcChhkh', 'wcbbBBBBBBBBBbcwhhoo', '.cbBBBgBgBBBBBc.rr..', '..bBBgBgBgBBBBBBr...', '...bBBBBBBBBBBb.....', '....bbBBBBBbbb......', '.......o..o.........', '......oo.oo.........',
+  '......wwwwwwww.........', '....wwCCCCCCCCww.......', '...wCCcbcbcbcbCCw......', '..wCcbcbcbcbcbcbCw.....', '.wCcbcbBBBBBBbcbcCw....', '.wCbcbBBBBBBBBbcbCw.hh.', 'wCcbcBBBBBBBBBBbcbChkh.', 'wCbcbBBBgBgBBBBBbcChhoo', 'wCcbBBBgBgBgBBBBBbCrr..', '.wCbBBBBBBBBBBBBBBwr...', '..wwbBBBBBBBBBBBbw.....', '.....bbBBBBBBbbb.......', '........o...o..........', '.......oo..oo..........',
 ] : ['...............hh...', '...............hkh..', '..............hhhoo.', '..............hrr...', 'cC....bBBBBb..hr....', 'cCcbbBBgBgBBBbbB....', 'wcCbBBgBgBgBBBBB....', '.wcbbBBBBBBBBBb.....', '....bbbBBBBbbb......', frame ? '......o.....o.......' : '........o.o.........', frame ? '.....o.......o......' : '........o.o.........', frame ? '....oo.......oo.....' : '.......oo.oo........'], TK, '#3e2a2a', '#1e1418');
-export const poult = (frame = 0) => picture(['....yy.', '....yko', 'yy.yyy.', 'yYYYyy.', '.yYYy..', frame ? '..o.o..' : '...oo..'], { y: '#d8b070', Y: '#a87c4a', k: '#1e1418', o: '#f0a04a' }, '#6a4a34', '#3a2624');
+export const poult = (frame = 0) => picture(['....yyy.', '...yyyky', '...yyyyoo', '.yyyyyy.', 'yYYYYyy.', '.yYYYy..', frame ? '..o..o..' : '...oo...'], { y: '#e8c47c', Y: '#b8884e', k: '#1e1418', o: '#f0a04a' }, '#6a4a34', '#3a2624');
 
 // ---------- the bones get up ----------
 
@@ -130,7 +130,7 @@ export const poult = (frame = 0) => picture(['....yy.', '....yko', 'yy.yyy.', 'y
 export function skeleton(beat = 0) {
   const W = [ZN.bone[3], ZN.bone[2], ZN.bone[1]];
   return sheet(52, 46, (px) => {
-    px(12, 44, SHADE, 26, 1);
+    px(9, 43, 'rgba(60,30,50,0.35)', 32, 1); px(7, 44, 'rgba(60,30,50,0.35)', 36, 1); px(10, 45, 'rgba(60,30,50,0.35)', 30, 1);
     zspr(px, 0, 0, 52, 46, (b) => {
       const up = beat % 2 ? 0 : 2; const side = beat < 2 ? 1 : -1;
       const bone = (x0, y0, x1, y1, fat = 2) => line(x0, y0, x1, y1, (x, y) => { for (let k = 0; k < fat; k += 1) b.set(x, y + k, k === 0 ? W[0] : W[2], 'bone'); });
@@ -150,7 +150,7 @@ export function skeleton(beat = 0) {
       // legs: one down, one kicking
       const leg = (foot, knee) => { bone(hip[0], hip[1] + 2, knee[0], knee[1], 2); knob(knee[0], knee[1]); bone(knee[0], knee[1], foot[0], foot[1], 2); b.rect(foot[0], foot[1] + 1, 6, 2, W[1], 'bone'); b.set(foot[0] + 6, foot[1], W[0], 'bone'); };
       if (side > 0) { leg([19, 40], [27, 32 + up]); leg([32, 34 + up], [30, 29 + up]); } else { leg([24, 40], [29, 32 + up]); leg([9, 36 + up], [17, 31 + up]); }
-    }, { pad: 2 });
+    }, { pad: 2, outline: () => '#4a2a3a' });
   });
 }
 /** A goblin rock up and about, eyes open and mouth wide (the secret show's conga line): 20 x h + 6. */

@@ -81,9 +81,12 @@
 /* riding in the Wild West train's open car, or a mine cart: only the top of the buddy shows over its side */
 .v-buddy.v-riding .v-flip { clip-path: inset(0 0 42% 0); }
 .v-buddy.v-riding::after, .v-buddy.v-afloat::after, .v-buddy.v-atop::after { display: none; }
+/* the buddy leads the goblins' conga line in the show (mapshow.js), so it isn't standing by as well */
+.village:has(.map-show.goblins-out) .v-buddy { visibility: hidden; }
 /* Zion Canyon: sitting in a raft (v-afloat: only the feet are down in it), up on the cliff trail or the bike (v-atop, nothing hides them), and over the jump */
 .v-buddy.v-afloat .v-flip { clip-path: inset(0 0 22% 0); }
 .v-buddy.v-backflip .v-flip .buddy { animation: v-backflip 1.1s linear infinite; }
+.v-buddy.v-spinfast .v-flip .buddy { animation-duration: 0.45s; } /* tapped in the air: more flips */
 @keyframes v-backflip { to { transform: rotate(-360deg); } }
 .v-buddy.walking .buddy { animation: v-walk 0.28s steps(2, end) infinite; }
 @keyframes v-walk { 50% { transform: translateY(-1.5px); } }

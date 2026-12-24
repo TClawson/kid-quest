@@ -355,8 +355,8 @@ function slotF(px, m, S, seed) {
       const lightDown = (1 - t) * 0.9 + (u > 0 ? 0.25 : 0);
       let c = au < 0.34 ? (t < 0.3 ? '#5a3258' : '#2e1c3e') : v * lightDown > 0.5 ? '#d8855a' : v * lightDown > 0.28 ? '#a8544c' : v > 0.4 ? '#6e3448' : '#4a2640';
       if (au > 0.34 && au < 0.5 && b < 0.5) c = '#3a2040';
-      if (t > 0.86) c = au < 0.8 ? (b < 0.3 ? WA[2] : WA[0]) : '#4a2640'; // the river's floor, in shade
-      if (t > 0.86 && au < 0.8 && (y + (x >> 2)) % 4 === 0) c = WA[3];
+      if (t > 0.86) c = au < 0.8 ? mix(WA[1], '#1e2a4a', 0.6 - 0.1 * b) : '#4a2640'; // the river's floor, in shade
+      if (t > 0.86 && au < 0.8 && h2(x >> 2, y, seed + 9) > 0.88) c = WA[3];
       px(x, y, c);
     }
   }
@@ -414,6 +414,7 @@ function riverF(px, L, depth, seed) {
       else if (h2(x, y, seed + 5) < w * 0.09) c = WA[6];
       else if (wave < -0.5 && d > 2) c = WA[1]; else if (d > 2 && wave > 0.2) c = WA[3];
     } else if (d > 4 && h2(x, y, seed + 4) > 0.993) c = WA[6];
+    if (y < narrows + 36) c = mix(c, '#1e2a4a', 0.55 * clamp((narrows + 36 - y) / 18, 0, 1)); // still in the shade of the Narrows
     px(x, y, c);
   }
 }
@@ -676,7 +677,10 @@ const BONES = {
   claw: ['....www..', '..wwwwd..', '.wwwd....', 'wwd...ww.', 'wd...wwd.', 'w...ww...', '....w....'],
   track: ['..k...k...k', '..k...k..kk', '..kk..k.kk.', '...kk.kkk..', '....kkkk...', '....kkk....', '.....k.....'],
 };
-function boneF(px, p) { const rows = BONES[p.part]; rows.forEach((r, y) => { for (let x = 0; x < r.length; x += 1) { const ch = r[x]; if (ch === '.') continue; if (p.part === 'track') { px(p.x + x, p.y + y, R[2]); px(p.x + x, p.y + y + 1, SL[5]); } else { px(p.x + x, p.y + y + 1, 'rgba(67,32,46,0.5)'); } } }); if (p.part !== 'track') rows.forEach((r, y) => { for (let x = 0; x < r.length; x += 1) { const c = { w: y === 0 || rows[y - 1][x] === '.' || !rows[y - 1][x] ? BN[3] : BN[2], d: BN[1], k: R[1] }[r[x]]; if (c) px(p.x + x, p.y + y, c); } }); }
+function boneF(px, p, o = 0) {
+  // a footprint is one of three: it walked this way
+  if (p.part === 'track' && !o) { boneF(px, { ...p, x: p.x - 15, y: p.y + 7 }, 1); boneF(px, { ...p, x: p.x - 30, y: p.y + 1 }, 1); }
+  const rows = BONES[p.part]; rows.forEach((r, y) => { for (let x = 0; x < r.length; x += 1) { const ch = r[x]; if (ch === '.') continue; if (p.part === 'track') { px(p.x + x, p.y + y, R[2]); px(p.x + x, p.y + y + 1, SL[5]); } else { px(p.x + x, p.y + y + 1, 'rgba(67,32,46,0.5)'); } } }); if (p.part !== 'track') rows.forEach((r, y) => { for (let x = 0; x < r.length; x += 1) { const c = { w: y === 0 || rows[y - 1][x] === '.' || !rows[y - 1][x] ? BN[3] : BN[2], d: BN[1], k: R[1] }[r[x]]; if (c) px(p.x + x, p.y + y, c); } }); }
 
 // ---------- the painter ----------
 

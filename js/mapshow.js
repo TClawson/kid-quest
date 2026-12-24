@@ -17,6 +17,7 @@ import { outlined, CHEST_CLOSED, CHEST_PALS } from './treasure-art.js';
 import { owlFrames, parrotFrames, ghostShipPic, octoFrames, paintArms, paintWorm, phoenixFrames, showTikis, whaleFrames } from './showart.js';
 
 import { wokenGoblin } from './zionsprites.js';
+import { VILLAGE_MAPS } from './villagemaps.js';
 
 const FPS = 20;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -986,6 +987,7 @@ SHOWS['bg-zion'] = {
   sfx: [[0, 'whoosh'], [0.9, 'thunder'], [1.4, 'rain'], [2.2, 'thunder'], [2.6, 'rain'], [3.4, 'rain'], [4.4, 'sparkle'], [5.0, 'boing'], [5.4, 'bikeBonk'], [5.8, 'boing'], [6.2, 'bikeBonk'], [6.6, 'boing'], [7.0, 'bikeBonk'], [7.4, 'whee'], [7.8, 'boing'], [8.8, 'sparkle']],
   quake: [[0.9, 1.4], [2.2, 2.6]],
   init(S, V) {
+    const Z = VILLAGE_MAPS['bg-zion']; S.rocks = Z.props.filter((p) => p.kind === 'goblin').map((p) => ({ x: p.x, y: p.y, h: p.h })); S.giant = { x: Z.landmark.x + Z.landmark.w / 2, y: Z.landmark.y + Z.landmark.h / 2 };
     zionGoblins ||= [22, 17, 26, 19, 24, 18].map((h, k) => [wokenGoblin(h, k + 3, 0), wokenGoblin(h, k + 3, 2)]);
     S.drops = Array.from({ length: 170 }, () => [Math.random(), Math.random(), rand(0.7, 1.3)]);
     S.puffs = Array.from({ length: 34 }, (_, k) => [(k / 34) + rand(-0.03, 0.03), rand(0, 1), rand(11, 20) * (V.big > 2 ? 1.25 : 1)]);
@@ -1001,10 +1003,10 @@ SHOWS['bg-zion'] = {
       ctx.fillStyle = `rgba(200, 232, 255, ${(storm * 0.75).toFixed(3)})`;
       for (const [x, y, v] of S.drops) { const yy = (y + t * v * 1.9) % 1; ctx.fillRect(Math.round(((x - yy * 0.12 + 1) % 1) * V.aw), Math.round(V.top + yy * V.h), 1, 5); }
     }
-    const pour = span(t, 1.6, 2.6) - span(t, 5.4, 6.6);
-    if (pour > 0) for (const [dx, y0, w, h] of [[-54, 2, 7, 38], [-34, -14, 6, 52], [-8, -16, 8, 54], [12, -8, 5, 46]]) {
+    const pour = span(t, 1.6, 2.6) - span(t, 4.4, 5.2);
+    if (pour > 0) for (const [dx, y0, w, h] of [[-54, 2, 4, 38], [-34, -14, 3, 52], [-8, -16, 4, 54], [12, -8, 3, 46]]) {
       const len = h * span(t, 1.6, 2.4);
-      for (let y = 0; y < len; y += 1) for (let x = 0; x < w; x += 1) { const n = (((x * 13 + Math.floor(y - t * 60) * 7) % 11) + 11) % 11; ctx.fillStyle = `rgba(${n < 4 ? '255, 255, 255' : n < 8 ? '190, 228, 240' : '110, 180, 204'}, ${(pour * 0.9).toFixed(2)})`; ctx.fillRect(Math.round(spot.x + dx + x + Math.sin(y * 0.2) * 1.2), Math.round(spot.y + y0 + y), 1, 1); }
+      for (let y = 0; y < len; y += 1) for (let x = 0; x < w; x += 1) { const n = (((x * 13 + Math.floor(y - t * 60) * 7) % 11) + 11) % 11; ctx.fillStyle = `rgba(${n < 4 ? '255, 255, 255' : n < 8 ? '190, 228, 240' : '110, 180, 204'}, ${(pour * 0.55).toFixed(2)})`; ctx.fillRect(Math.round(spot.x + dx + x + Math.sin(y * 0.2) * 2), Math.round(spot.y + y0 + y), 1, 1); }
       if (len >= h - 1 && frame % 2 === 0) S.parts.add({ x: spot.x + dx + rand(0, w), y: spot.y + y0 + h, vx: rand(-1.4, 1.4), vy: rand(-1.8, -0.6), g: 0.14, max: 12, c: '#f0fcff' });
     }
     // the clouds over the rim
@@ -1012,6 +1014,15 @@ SHOWS['bg-zion'] = {
     if (slide < 1) for (const [u, d, r] of S.puffs) {
       const x = u * V.aw * 1.1 + (u < 0.5 ? -1 : 1) * slide * V.aw * 0.7; const y = V.top + 4 + d * 16;
       for (const [k, c] of [[0, '#4a4668'], [-3, '#6e6a8c'], [-6, '#9490b0']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(Math.round(x + k * 0.6), Math.round(y + k), Math.round(r + k * 0.8), 0, Math.PI * 2); ctx.fill(); }
+    }
+    // the goblins are off their pitch while they dance (a patch of the ground from below each), and
+    // the buddy is at the head of the line, not standing by (.goblins-out, village.css)
+    const out = t > 4.6 && t < 9.6; ctx.canvas.classList.toggle('goblins-out', out);
+    const village = ctx.canvas.closest('.village')?.querySelector('.village-land');
+    if (village && S.rocks) for (const g of S.rocks) {
+      const x = Math.round(spot.x + g.x - S.giant.x); const y = Math.round(spot.y + g.y - S.giant.y);
+      if (out) { ctx.save(); ctx.beginPath(); ctx.ellipse(x + 9, y + g.h * 0.3, 10, g.h * 0.36 + 2, 0, 0, Math.PI * 2); ctx.ellipse(x + 9, y + g.h * 0.75, 10, g.h * 0.32 + 1, 0, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(village, g.x - 3, g.y + 35, 24, g.h + 7, x - 3, y - 3, 24, g.h + 7); ctx.restore(); }
+      if ((t > 4.55 && t < 4.75) || (t > 9.5 && t < 9.7)) for (let k = 0; k < 3; k += 1) S.parts.add({ x: x + rand(0, 16), y: y + g.h, vx: rand(-1, 1), vy: rand(-1, -0.2), g: 0.03, max: 14, size: 2, c: k % 2 ? '#e8a884' : '#f4dcc0' });
     }
     // the rainbow
     const bow = span(t, 4.4, 5.6) - span(t, 9, 9.8);

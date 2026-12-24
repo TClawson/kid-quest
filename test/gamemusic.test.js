@@ -143,7 +143,7 @@ function heardIn(sounds, from, len, unit) {
 }
 
 test('every bar of the long loops fits its section', () => {
-  assert.deepEqual(Object.keys(LOOPS).sort(), ['bg-fjord', 'bg-meadow', 'bg-ocean', 'bg-west']);
+  assert.deepEqual(Object.keys(LOOPS).sort(), ['bg-fjord', 'bg-meadow', 'bg-ocean', 'bg-west', 'bg-zion']);
   for (const [id, song] of Object.entries(LOOPS)) {
     for (const sec of song.sections) {
       const beat = sec.beat || song.beat || 8;

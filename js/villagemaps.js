@@ -745,12 +745,12 @@ export const VILLAGE_MAPS = {
       { x0: -12, x1: 28, top: 588, rim: 602, base: 676, amp: 10, crown: 9, drop: [0, 12], cream: 0.4 },
     ],
     hike: smoothPts([[100, 301], [70, 293], [44, 284], [52, 274], [92, 268], [96, 259], [66, 252], [40, 243], [50, 235], [80, 229], [82, 221], [56, 214], [50, 206], [68, 199], [70, 190], [62, 180]], false, 5),
-    zones: [{ kind: 'slick', x: 322, y: 472, rx: 84, ry: 62 }, { kind: 'sand', x: 330, y: 152, rx: 22, ry: 20 }, { kind: 'sand', x: 96, y: 646, rx: 20, ry: 18 }],
+    zones: [{ kind: 'slick', x: 322, y: 472, rx: 84, ry: 62 }, { kind: 'sand', x: 330, y: 152, rx: 22, ry: 20 }, { kind: 'sand', x: 96, y: 646, rx: 20, ry: 18 }, { kind: 'sand', x: 312, y: 516, rx: 15, ry: 8 }],
     domes: [[290, 446, 24, 15], [364, 432, 22, 13], [334, 474, 27, 17], [286, 500, 22, 13], [372, 500, 24, 14], [326, 520, 20, 10]],
     bikeTrail: smoothPts([[268, 448], [292, 424], [336, 416], [374, 430], [386, 462], [372, 494], [340, 512], [304, 500], [286, 476], [300, 458], [330, 462], [350, 476], [332, 490], [306, 522], [272, 512], [256, 480]], true, 8),
     bones: [
       { part: 'skull', x: 312, y: 80, wall: 0 }, { part: 'ribs', x: 14, y: 270, wall: 1 }, { part: 'leg', x: 428, y: 270, wall: 2 },
-      { part: 'tail', x: 10, y: 470, wall: 3 }, { part: 'claw', x: 404, y: 456, wall: 4 }, { part: 'track', x: 352, y: 450, ground: true },
+      { part: 'tail', x: 10, y: 470, wall: 3 }, { part: 'claw', x: 404, y: 456, wall: 4 }, { part: 'track', x: 380, y: 508, ground: true },
     ],
     paths: [
       [[82, 130], [96, 146], [150, 150], [214, 146]], [[249, 120], [240, 138], [214, 146]],
@@ -761,16 +761,16 @@ export const VILLAGE_MAPS = {
     plazas: [[214, 146, 16], [222, 398, 15], [224, 622, 15]],
     props: [
       p('stall', 158, 146), p('parklamp', 192, 128), p('parklamp', 232, 150), p('parklamp', 200, 384), p('parklamp', 240, 604),
-      p('cottonwood', 136, 178), p('juniper', 290, 122), p('ponderosa', 20, 112), p('ponderosa', 136, 34), p('yucca', 196, 262), p('brush', 306, 252), p('brush', 236, 262), p('pear', 126, 262),
-      p('raft', 284, 168), p('parksign', 306, 128, { icon: 'raft' }), p('parksign', 118, 284, { icon: 'hike' }), p('parksign', 316, 230, { icon: 'echo' }),
+      p('cottonwood', 136, 178), p('juniper', 290, 122), p('ponderosa', 20, 112), p('ponderosa', 136, 34), p('yucca', 196, 262), p('brush', 286, 262), p('brush', 236, 262), p('pear', 126, 262),
+      p('raft', 302, 152), p('parksign', 306, 128, { icon: 'raft' }), p('parksign', 118, 284, { icon: 'hike' }), p('parksign', 294, 222, { icon: 'echo' }),
       // the campground
       p('picnic', 128, 396), p('tent', 116, 436, { col: '#e8843a' }), p('tent', 160, 446, { col: '#4a9ab0' }), p('campfire', 146, 476), p('parksign', 176, 380, { icon: 'nofeed' }), p('ponderosa', 104, 384), p('ponderosa', 184, 430), p('cottonwood', 98, 476), p('juniper', 190, 488),
       // the slickrock and the goblins
       p('bikerack', 240, 418), p('parksign', 276, 400, { icon: 'bike' }), p('kicker', 340, 454), p('juniper', 398, 486), p('juniper', 246, 520), p('yucca', 300, 540), 
       p('goblin', 270, 556, { h: 22 }), p('goblin', 294, 566, { h: 17 }), p('goblin', 322, 552, { h: 26 }), p('goblin', 350, 564, { h: 19 }), p('goblin', 378, 552, { h: 24 }), p('goblin', 402, 566, { h: 18 }),
       p('parksign', 246, 640, { icon: 'dino' }),
-      p('cottonwood', 86, 506), p('cottonwood', 196, 520), p('cottonwood', 84, 702), p('cairn', 250, 712), p('sandrock', 416, 690, { r: 7 }), p('juniper', 412, 620), p('pear', 206, 700), p('brush', 160, 530), p('brush', 400, 300), p('juniper', 408, 356), p('ponderosa', 412, 306), p('sandrock', 292, 318, { r: 5 }),
-      p('cottonwood', 4, 706), p('juniper', 420, 712), p('brush', 300, 726), p('brush', 340, 728), p('juniper', 270, 722), p('ponderosa', -2, 520), p('cottonwood', -6, 326), p('juniper', 6, 370), p('ponderosa', 424, 498), p('ponderosa', 426, 564), p('brush', 424, 650), p('juniper', 430, 366),
+      p('cottonwood', 86, 506), p('cottonwood', 196, 520), p('cottonwood', 84, 702), p('cottonwood', 240, 694), p('cairn', 300, 706), p('sandrock', 416, 690, { r: 7 }), p('juniper', 412, 620), p('pear', 206, 700), p('brush', 160, 530), p('brush', 400, 300), p('juniper', 408, 356), p('ponderosa', 412, 306), p('sandrock', 292, 318, { r: 5 }),
+      p('cottonwood', 4, 706), p('juniper', 420, 712), p('brush', 300, 726), p('brush', 340, 728), p('juniper', 270, 722), p('ponderosa', -2, 520), p('cottonwood', -6, 302), p('juniper', 6, 370), p('ponderosa', 424, 498), p('ponderosa', 426, 564), p('brush', 424, 650), p('juniper', 430, 366),
     ],
     shop: { x: 180, y: 192 },
     green: {
