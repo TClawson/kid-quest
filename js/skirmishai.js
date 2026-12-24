@@ -12,8 +12,8 @@ import { distance, walk, homeRim, MIDDLE } from './hexmap.js';
 /** How each level plays: what it cares about, how careful it is, and how often it just does something else. */
 export const LEVELS = {
   easy: { goal: 0.8, hurt: 0.5, home: 0.5, safe: 0, slip: 1.9 },
-  normal: { goal: 1.2, hurt: 0.5, home: 0.8, safe: 0.3, slip: 1 },
-  hard: { goal: 1.6, hurt: 0.6, home: 0.9, safe: 0.3, slip: 0.01, beacons: { safe: 0 } }, // in Beacons a bold player does better
+  normal: { goal: 1.2, hurt: 0.5, home: 0.8, safe: 0.3, slip: 1, ahead: 0.3 },
+  hard: { goal: 1.6, hurt: 0.6, home: 0.9, safe: 0.3, slip: 0.01, ahead: 0.8, beacons: { safe: 0 } }, // in Beacons a bold player does better
 };
 
 // ---------- the map as steps to walk ----------
@@ -42,7 +42,7 @@ const choose = (n, k) => { let r = 1; for (let i = 0; i < k; i += 1) r = (r * (n
 const atLeast = (n, k, p) => { let s = 0; for (let i = k; i <= n; i += 1) s += choose(n, i) * p ** i * (1 - p) ** (n - i); return s; };
 
 /** How much the mission wants a figure to stand on a cell (about 0 to 2). */
-function goalAt(b, f, c, L) {
+function goalAt(b, f, c, L, ahead = 0) {
   const near = (ids, reach = 9) => { const n = ids.length ? field(L, ids).get(c) : undefined; return n === undefined ? 0 : Math.max(0, 1 - n / reach); };
   const friends = R.standing(b, f.side).filter((x) => x !== f && x.at);
   const closer = (id) => { const F = field(L, [id]); return friends.filter((x) => !x.sparks && F.get(L.cells[x.at]) < F.get(c)).length; };
@@ -53,7 +53,9 @@ function goalAt(b, f, c, L) {
     const on = (list) => list.reduce((n, x) => n + (L.cells[x.at].place === place ? (x.job === 'hero' ? 2 : 1) : 0), 0);
     const lead = on(friends) - on(foes);
     const w = lead > 2 ? 0.45 : 1; // enough there already
-    return c.place === place ? 1.5 * w : near([L.gates[place].id]) * w;
+    const now = c.place === place ? 1.5 * w : near([L.gates[place].id]) * w;
+    // where the runaway portal goes next: worth being on the way there already, most of all when the side doesn't need the figure here
+    return b.nextSpot == null || !ahead ? now : now + ahead * (lead > 2 ? 2 : 1) * near([L.gates[MIDDLE[b.nextSpot]].id]);
   }
   if (b.mission === 'sparks' || b.mission === 'rescue') {
     if (f.sparks || b.buddy === f.id) return 1.2 + 1.2 * near(rimIds(L, f.side));
@@ -114,7 +116,7 @@ function plan(b, f, left, w, rnd) {
   const step1 = R.stepOf(b, f);
   let best = { v: -9, step: null };
   const offer = (v, step) => { const u = v + slip(); if (u > best.v) best = { v: u, step }; };
-  const worth = (c) => w.goal * 0.9 * goalAt(b, f, c, L) - w.safe * danger(b, f, c, L);
+  const worth = (c) => w.goal * 0.9 * goalAt(b, f, c, L, w.ahead) - w.safe * danger(b, f, c, L);
   const s0 = here && left > 0 ? bestShot(b, f, here, moved, w) : null;
   const does = (c) => { // the mission's thing on a cell
     const g = R.middleGates(b);
@@ -194,7 +196,7 @@ export function nextStep(b, level = 'normal', rnd = Math.random) {
     const left = f.job === 'hero' ? 3 : 2;
     const p = plan(b, f, left, w, rnd);
     const L = R.board(b);
-    const stay = f.at ? w.goal * 0.9 * goalAt(b, f, L.cells[f.at], L) - w.safe * danger(b, f, L.cells[f.at], L) : 0;
+    const stay = f.at ? w.goal * 0.9 * goalAt(b, f, L.cells[f.at], L, w.ahead) - w.safe * danger(b, f, L.cells[f.at], L) : 0;
     const v = p.v - stay * 0.8;
     if (!best || v > best.v) best = { v, f, step: p.step };
   }

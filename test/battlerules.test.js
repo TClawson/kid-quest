@@ -299,6 +299,13 @@ test('the runaway portal jumps to one of the three middle gates each round', () 
   for (let n = 0; n < 40; n += 1) seen.add(battle('runaway', n * 31).spot);
   assert.deepEqual([...seen].sort(), [0, 1, 2]);
   assert.equal(battle('portal').spot, 1, 'the other portal stays in the center');
+  const b = battle('runaway', 5);
+  for (let round = 1; round <= R.ROUNDS; round += 1) {
+    const next = b.nextSpot;
+    assert.equal(next === undefined, round === R.ROUNDS, 'every round but the last says where it jumps next');
+    b.round += 1; b.phase = 'roll'; R.rollFirst(b);
+    if (next !== undefined) assert.equal(b.spot, next, 'and there it goes');
+  }
 });
 
 test('Starboard: takes, ranks, the quiet turns and the two ways to win', () => {

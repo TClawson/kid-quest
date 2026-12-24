@@ -249,7 +249,7 @@ function figHtml(f) {
     f.at ? `<i class="bt-at">${f.at}</i>` : '',
     f.sparks ? '<i class="bt-spk">✦</i>' : '', B.buddy === f.id ? '<i>🤖</i>' : '', f.rank ? '<i title="Ranked up">⭐</i>' : '',
   ].join('');
-  return `<button class="bt-fig ${cls}" data-b="tap:${f.id}" data-id="${f.id}" ${can ? '' : 'disabled'}><i class="bt-pic" style="${spriteCss(f.r, f.p, 1.5)}"></i><span class="bt-marks">${marks}</span><b${short(f.r).split(' ').some((w) => w.length > 9) ? ' class="long"' : ''}>${nameOf(f)}</b>${f.out ? `<small>${B.game === 'starboard' ? 'beamed home' : 'back next round'}</small>` : f.away ? '<small>got away!</small>' : hits}</button>`;
+  return `<button class="bt-fig ${cls}" data-b="tap:${f.id}" data-id="${f.id}" ${can ? '' : 'disabled'}><i class="bt-pic" style="${spriteCss(f.r, f.p, 1.5)}"></i><span class="bt-marks">${marks}</span><b${short(f.r).split(' ').some((w) => w.length > 8) ? ' class="long"' : ''}>${nameOf(f)}</b>${f.out ? `<small>${B.game === 'starboard' ? 'beamed home' : 'back next round'}</small>` : f.away ? '<small>got away!</small>' : hits}</button>`;
 }
 
 // ---------- the panel under the stage: what the screen asks now ----------
@@ -280,7 +280,12 @@ const PLACES = ['top', 'center', 'bottom'];
 /** The portal missions: where it is, and who is on its tile. */
 function portalWords() {
   const [a, b] = R.portalCount(B);
-  return `The portal is on ${R.middleGates(B)[B.spot].id}, the ${PLACES[B.spot]} tile. On that tile: ${who(0)} ${a}, ${who(1)} ${b}.`;
+  return `The portal is on ${R.middleGates(B)[B.spot].id}, the ${PLACES[B.spot]} tile. On that tile: ${who(0)} ${a}, ${who(1)} ${b}.${nextWords()}`;
+}
+/** Where the runaway portal goes next round. */
+function nextWords() {
+  if (B.nextSpot == null) return '';
+  return B.nextSpot === B.spot ? ' Next round it stays there.' : ` Next round it jumps to ${R.middleGates(B)[B.nextSpot].id}, the ${PLACES[B.nextSpot]} tile.`;
 }
 const dots = (t) => `<span class="bt-left" aria-label="${t.left} actions left">${Array.from({ length: Math.max(t.left + t.acts, 1) }, (_, i) => `<i class="${i < t.left ? 'on' : ''}"></i>`).join('')}</span>`;
 
@@ -585,10 +590,10 @@ const does = {
     const [a, b] = R.rollFirst(B);
     keep();
     B.phase = 'roll'; // the picture waits for the dice
-    const ok = await tumble(me, { words: `${who(0)} and ${who(1)} roll`, list: [a, b], after: `${who(B.side)} goes first!${B.mission !== 'runaway' ? '' : ` The portal jumps to ${R.middleGates(B)[B.spot].id}!`}${sky() ? `<br>${sky()[1]}! ${sky()[2]}` : ''}` }, 900);
+    const ok = await tumble(me, { words: `${who(0)} and ${who(1)} roll`, list: [a, b], after: `${who(B.side)} goes first!${B.mission !== 'runaway' ? '' : ` The portal is on ${R.middleGates(B)[B.spot].id}!${nextWords()}`}${sky() ? `<br>${sky()[1]}! ${sky()[2]}` : ''}` }, 900);
     B.phase = 'turn';
     if (!ok) return;
-    await pause(sky() ? 3200 : 1100); if (me !== run) return; // a tap goes on sooner
+    await pause(sky() || B.nextSpot != null ? 3200 : 1100); if (me !== run) return; // a tap goes on sooner
     M = {}; keep(); music(); draw();
   },
   // a figure's turn
