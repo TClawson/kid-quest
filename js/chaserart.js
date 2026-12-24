@@ -35,8 +35,8 @@ export function chaserPic(id, frame = 'run0') {
   return c;
 }
 
-/** A chaser's frame as game pixels, before it becomes a canvas: { b (a Buf), feet, mid } (also for js/chaserbacks.js; pad: room round the drawing). */
-export function chaserBuf(id, frame = 'run0', pad = 4) {
+/** A chaser's frame as game pixels, before it becomes a canvas: { b (a Buf), feet, mid } (also for js/chaserbacks.js; pad: room round the drawing, 20 is enough for raised arms, horns and wing tips). */
+export function chaserBuf(id, frame = 'run0', pad = 20) {
   const ch = CHASERS[id] || CHASERS.yeti;
   const b = new Buf(64, 52, pad);
   const shade = BODIES[ch.body](b, ch.pal, frame, ch) || {};
