@@ -154,7 +154,11 @@ async function stir(page, x, y, dx, dy, { hold = 500, steps = 24 } = {}) {
 {
   const { ctx, page } = await open(PHONE, { night: 'night', time: at(day, '05:30') }); await toCove(page); await page.clock.runFor(1500); const s = await cove(page);
   assert.equal(s.bed, true); for (const a of s.animals) assert.equal(a.act === 'sleep', a.id !== 'reef-jelly', `${a.id}: ${a.act}`); assert.equal(await text(page, '.pv-hint'), COVE_HINTS.bed);
-  const j = s.animals.find((a) => a.id === 'reef-jelly'); const lit = async (x) => { const p = (await pixels(page, [x, Math.round(j.y), 1, 1])).split(',').map(Number); return p[0] + p[1] + p[2]; }; assert.ok(await lit(Math.round(j.x + j.box[2] / 2 + 6)) > 1.15 * await lit(Math.min(COVE.W - 2, Math.round(j.x + 110))), 'the water round it is lit');
+  const j = s.animals.find((a) => a.id === 'reef-jelly');
+  // the middle brightness of a small patch, on both sides of it: one pixel can be a speck of light in the water
+  const lit = async (x) => { const p = (await pixels(page, [x - 4, Math.round(j.y) - 12, 9, 25])).split(',').map(Number); return Array.from({ length: p.length / 4 }, (_, i) => p[4 * i] + p[4 * i + 1] + p[4 * i + 2]).sort((q, r) => q - r)[p.length >> 3]; };
+  const beside = async (d) => await lit(Math.round(j.x - d)) + await lit(Math.round(j.x + d));
+  assert.ok(await beside(j.box[2] / 2 + 6) > 1.1 * await beside(110), 'the water round it is lit');
   await page.evaluate((x) => { const st = document.querySelector('#craft-cove'); st.scrollLeft = x * (document.querySelector('.pv-canvas').getBoundingClientRect().width / 960) - st.clientWidth / 2; }, j.x); await page.clock.runFor(300); await shot(page, 'cove-phone-bedtime'); await ctx.close();
 }
 // ---------- a phone by day ----------
