@@ -46,6 +46,7 @@ export function openPlay(opts) {
   const root = document.createElement('div');
   root.className = 'playground';
   root.setAttribute('role', 'dialog');
+  root.dataset.game = GAME_NAMES[opts.kind]; // for this device's record of restarts (diary.js)
   root.setAttribute('aria-label', `${GAME_NAMES[opts.kind]} with ${opts.visitor.name}`);
   root.innerHTML = `
     <div class="play-stage"><canvas class="play-field"></canvas><canvas class="play-hud"></canvas></div>

@@ -106,10 +106,8 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html manifest.webmanifest sw.js css js icons fonts sheets _site/
-      - name: Name the offline cache after this commit
-        run: |
-          sed -i "s/const CACHE = 'kid-quest-dev';/const CACHE = 'kid-quest-${GITHUB_SHA::12}';/" _site/sw.js
-          grep -q "kid-quest-${GITHUB_SHA::12}" _site/sw.js
+      - name: Name this version and list its files' checksums (sw.js)
+        run: node scripts/stamp-sw.mjs _site "$GITHUB_SHA"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
 
@@ -123,3 +121,6 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      - uses: actions/checkout@v4
+      - name: Check that the live site is whole
+        run: node scripts/check-live.mjs "${{ steps.deployment.outputs.page_url }}" "$GITHUB_SHA"

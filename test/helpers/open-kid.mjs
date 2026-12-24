@@ -23,7 +23,8 @@ export async function openMenu(page) {
   // a start-of-day pop-up (on a Saturday, the free games) can open a moment after the village does
   for (let i = 0; i < 5; i += 1) {
     await closePops(page);
-    await page.click('.k-hud [data-action="menu"]');
+    // (it can also open between these two lines, and then it is in the way of the button)
+    if (!await page.click('.k-hud [data-action="menu"]', { timeout: 3000 }).then(() => true, () => false)) continue;
     if (await page.waitForSelector('#modal .menu-pop', { timeout: 2000 }).then(() => true, () => false)) return;
   }
   await page.waitForSelector('#modal .menu-pop');

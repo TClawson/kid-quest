@@ -247,6 +247,7 @@ export function openLittle(opts) {
   // (and what shows later on one: the say bubble, the oven) are painted the first time they show
   const root = document.createElement('div');
   root.className = 'little';
+  root.dataset.game = 'Little games'; // for this device's record of restarts (diary.js)
   const dressed = new Set();
   const dress = (part) => {
     if (dressed.has(part)) return;
