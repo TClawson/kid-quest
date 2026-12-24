@@ -4129,7 +4129,8 @@ const actions = {
   'delete-task': (el) => {
     const kid = kidById(ui.editKidId);
     const task = kid.tasks.find((t) => t.id === el.dataset.task);
-    confirmModal({ title: 'Delete chore?', text: `Remove "${task.name}" for ${kid.name}?`, yes: 'Delete', danger: true, onYes: () => { kid.tasks = kid.tasks.filter((t) => t.id !== task.id); save(); render(); } });
+    // (the kid is looked up again on Yes: a family update that came while the box was open has replaced it)
+    confirmModal({ title: 'Delete chore?', text: `Remove "${task.name}" for ${kid.name}?`, yes: 'Delete', danger: true, onYes: () => { const k = currentKid(kid); k.tasks = k.tasks.filter((t) => t.id !== task.id); save(); render(); } });
   },
   'add-task': (el) => {
     const ex = el.dataset.period === 'exercise';
@@ -4151,7 +4152,7 @@ const actions = {
       remove.length ? `Takes off: ${list(remove.map((t) => t.name))}.` : '',
     ].filter(Boolean).join(' ');
     if (!what) { kid.choreSet = set.id; save(); render(); toast(`${kid.name} already has every ${set.name} chore`); return; }
-    confirmModal({ title: `Use the ${set.name} set for ${kid.name}?`, text: `${what} Past days keep the chores they had.`, yes: 'Use it', onYes: () => { applySet(kid, set.id, newId); save(); render(); } });
+    confirmModal({ title: `Use the ${set.name} set for ${kid.name}?`, text: `${what} Past days keep the chores they had.`, yes: 'Use it', onYes: () => { applySet(currentKid(kid), set.id, newId); save(); render(); } });
   },
   'add-house-task': (el) => {
     const kid = kidById(ui.editKidId);
@@ -4214,7 +4215,7 @@ const actions = {
     const entry = entryFor(state, el.dataset.kid, el.dataset.key);
     const b = entry?.bonus?.[el.dataset.id];
     if (!kid || !b) return;
-    confirmModal({ title: 'Take back this bonus?', text: `${kid.name}: +${b.coins} for “${b.reason}”`, yes: 'Take back', danger: true, onYes: () => { delete entry.bonus[el.dataset.id]; save(); render(); } });
+    confirmModal({ title: 'Take back this bonus?', text: `${kid.name}: +${b.coins} for “${b.reason}”`, yes: 'Take back', danger: true, onYes: () => { const now = entryFor(state, kid.id, el.dataset.key); if (now?.bonus) delete now.bonus[el.dataset.id]; save(); render(); } });
   },
   'modal-close': () => closeModal(),
   'modal-yes': () => { const cb = modalYes; modalYes = null; closeModal(); cb?.(); },
