@@ -823,7 +823,7 @@ export const GUNS = {
   heavy: { dice: 4, reach: 2 }, sharp: { dice: 3, reach: 2 }, spec: { dice: 2, reach: 1 },
 }; // reach: 0 is 1 hex, 1 is 2, 2 is 3
 export const HERO_GUNS = { rangers: { dice: 2, reach: 2 }, ember: { dice: 4, reach: 1 }, tide: { dice: 3, reach: 1 }, wild: { dice: 4, reach: 0 }, castle: { dice: 3, reach: 2 } };
-export const OWN_GUNS = { tide: { spec: { dice: 3, reach: 1 } } }; // a squad's trooper with another gun than its job's: the Moving wave helps less than the Shield dome
+export const OWN_GUNS = { tide: { spec: { dice: 3, reach: 1 } }, wild: { spec: { dice: 3, reach: 1 } }, castle: { spec: { dice: 3, reach: 1 } } }; // a squad's trooper with another gun than its job's: the Moving wave, the Lifting tree and the Two doors help less than the Shield dome
 export const HEAVY_MOVED = 2; // a Heavy that moves, then shoots, rolls this many dice fewer
 export const LINE_MOVED = 1; // and a Line figure this many more
 const gunWords = (g) => `${g.dice} dice · up to ${g.reach + 1} ${g.reach ? 'hexes' : 'hex'}`;

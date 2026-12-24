@@ -68,7 +68,8 @@ test('the "What you need" card names each paint once, with a swatch', () => {
     assert.ok(names.includes(p.edge), `${id}: the dry brush colour is on the list`);
     const card = paintGuide(id).steps[0].svg;
     assert.equal((card.match(/<circle /g) || []).length, names.length, id);
-    for (const n of names) assert.ok(card.includes(`>${n}</text>`), `${id}: ${n}`);
+    const words = card.split('<circle ').slice(1).map((c) => [...c.matchAll(/>([^<]+)<\/text>/g)].map((m) => m[1]).join(' ').replace('- ', '-'));
+    assert.deepEqual(words, names, id); // a long one on two lines
     assert.ok(paintList(p).endsWith(` and ${names[names.length - 1]}`), id);
   }
 });

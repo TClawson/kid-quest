@@ -398,12 +398,15 @@ function needCard(id, p, name) {
   const per = Math.min(6, n);
   const rows = Math.ceil(n / per);
   const cw = 560 / per;
+  // a long name on two lines, so it stays under its own swatch: "bright / green", "red- / brown"
+  const lines = (paint) => (per === 6 && paint.length > 8 ? paint.split(/ |(?<=-)/) : [paint]);
+  const rh = p.paints.some(([paint]) => lines(paint).length > 1) ? 108 : 92;
   const sw = p.paints.map(([paint, hex], i) => {
     const x = (i % per) * cw + cw / 2;
-    const y = 470 + Math.floor(i / per) * 92;
-    return `<circle cx="${x}" cy="${y}" r="26" fill="${esc(hex)}" stroke="#2a1838" stroke-width="3"/><text x="${x}" y="${y + 50}" text-anchor="middle" font-size="19" font-weight="700" fill="#2a1838" font-family="Nunito, system-ui, sans-serif">${esc(paint)}</text>`;
+    const y = 470 + Math.floor(i / per) * rh;
+    return `<circle cx="${x}" cy="${y}" r="26" fill="${esc(hex)}" stroke="#2a1838" stroke-width="3"/>${lines(paint).map((line, k) => `<text x="${x}" y="${y + 50 + k * 19}" text-anchor="middle" font-size="19" font-weight="700" fill="#2a1838" font-family="Nunito, system-ui, sans-serif">${esc(line)}</text>`).join('')}`;
   }).join('');
-  const h = 440 + rows * 92;
+  const h = 440 + rows * rh;
   return `<svg class="pg-photo pg-need" viewBox="0 0 560 ${h}" role="img" aria-label="${esc(`${name}, bare and painted, and its paints: ${paintList(p)}`)}"><rect width="560" height="${h}" fill="#e4ddd0"/><image href="icons/paint/${esc(id)}/need.webp" width="560" height="420"/><text x="140" y="34" text-anchor="middle" font-size="22" font-weight="800" fill="#2a1838" font-family="Nunito, system-ui, sans-serif">bare print</text><text x="420" y="34" text-anchor="middle" font-size="22" font-weight="800" fill="#2a1838" font-family="Nunito, system-ui, sans-serif">painted</text>${sw}</svg>`;
 }
 
