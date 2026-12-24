@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { villageLayout, VILLAGE_THEMES } from '../js/villagemaps.js';
+import { villageLayout, VILLAGE_THEMES, BEYOND } from '../js/villagemaps.js';
+import { paintVillage } from '../js/villageprops.js';
+import { landBuffer, liveSmoke } from '../js/pixelkit.js';
+import { coverBoxes, clipAround, behind } from '../js/behind.js';
 import { placeVillagers, folkCaps, activeQuest, makeGrid, findPath, standSpot, visitorSpots, landmarkBlock, arrowSpots, labelSpot, bubbleSpot, ARROW_BAND, arrivalStart, plotSign } from '../js/village.js';
 import { xmasScene, xmasTreeArt, lanternArt } from '../js/xmaslights.js';
 import { adventSpot, adventHouseArt } from '../js/adventart.js';
@@ -265,4 +268,85 @@ test('a quest-time sign stays whole in the view it opens with (a narrow phone)',
       assert.ok(wide.x >= 20 && x >= 20 && wide.x + 46 <= L.W - 20, `${theme}: the sign is inside the village`);
     });
   }
+}
+
+// ---------- behind things (js/behind.js) ----------
+
+// a village painted without a browser: only what the painter keeps for itself is looked at
+globalThis.ImageData ??= class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } };
+const feetMap = (L) => {
+  const ctx = new Proxy({}, { get: (o, k) => o[k] ?? (() => ({})) });
+  const canvas = { getContext: () => ctx };
+  ctx.canvas = canvas;
+  liveSmoke(() => paintVillage(canvas, L, { homeRoof: '#e03131', areas: [], above: BEYOND })); // (as the village does: the smoke rises for real)
+  return { feet: canvas.kqFeet.subarray(BEYOND * L.W), W: L.W, H: L.H };
+};
+/** How much of somebody w x h with their feet at (x, y) is out of sight. */
+const hiddenShare = (map, { x, y }, w = 16, h = 21) => {
+  const fx = Math.round(x); const fy = Math.round(y);
+  return coverBoxes(map, { x: fx - w / 2, y: fy - h + 1, w, h }, fy).reduce((n, b) => n + b[2] * b[3], 0) / (w * h);
+};
+
+test('the feet map: what stands is noted with its foot, the ground and soft shadows are not', () => {
+  const canvas = {}; const { px, at, put } = landBuffer(20, 20, 10);
+  px(0, 0, '#00ff00', 20, 20);
+  at(12, () => px(4, 2, '#884400', 4, 10)); // a post
+  at(16, () => { px(4, 11, '#ff0000', 2, 5); px(0, 15, '#00000040', 12, 1); }); // a barrel before it, with a soft shadow
+  px(6, 2, '#00ff00', 1, 1); // the ground again
+  at((row) => (row > 17 ? 20 : 0), () => px(0, 16, '#006600', 3, 4)); // a hedge painted in one go
+  put({ canvas, putImageData() {} });
+  const foot = (x, y) => canvas.kqFeet[(y + 10) * 20 + x];
+  assert.deepEqual([foot(4, 2), foot(5, 10), foot(4, 11), foot(4, 15), foot(6, 2), foot(0, 15), foot(9, 9), foot(1, 17), foot(1, 18)], [12, 12, 16, 16, 0, 0, 0, 0, 20]);
+});
+
+test('who stands behind a thing is hidden by it, who stands before or beside it is not', () => {
+  const W = 40; const H = 40; const feet = new Uint16Array(W * H); const map = { feet, W, H };
+  for (let y = 10; y < 30; y += 1) feet.fill(30, y * W + 18, y * W + 22); // a post with its foot on row 30
+  const box = { x: 8, y: 1, w: 24, h: 24 };
+  assert.deepEqual(coverBoxes(map, box, 24), [[18, 10, 4, 15]], 'behind it');
+  assert.deepEqual(coverBoxes(map, { ...box, y: 5 }, 28), [], 'on its doorstep');
+  assert.deepEqual(coverBoxes(map, { ...box, y: 12 }, 35), [], 'before it');
+  assert.deepEqual(coverBoxes(map, { x: -30, y: -10, w: 24, h: 24 }, 13), [], 'off the map');
+  assert.equal(clipAround([[18, 10, 4, 15]], 8, 1.5), 'path(evenodd,"M-99-99H199V199H-99ZM10 8.5h4v15h-4Z")');
+  // on the element: a clip only behind it, no shadow when the feet are out of sight, and nothing done twice
+  const pic = { style: {} }; const on = new Set();
+  const host = { querySelector: () => pic, classList: { toggle: (c, v) => (v ? on.add(c) : on.delete(c)) } };
+  const hide = behind(host, map, { w: 24, h: 24, under: 1 });
+  hide(20, 36); assert.ok(!pic.style.clipPath && !on.size, 'before it: whole');
+  hide(20, 24); assert.match(pic.style.clipPath, /^path\(evenodd/); assert.ok(on.has('v-hid'));
+  hide(20, 24, true); assert.equal(pic.style.clipPath, '', 'riding the train: whole'); assert.ok(!on.size);
+  hide(12, 24); assert.match(pic.style.clipPath, /^path\(evenodd/); assert.ok(!on.has('v-hid'), 'its feet show beside the post');
+});
+
+// Nobody may vanish where the game itself puts them. (Up to 45%: looked at one by one, 2026-12-24. The most
+// is a fjord visitor behind the kayak rack, its head and shoulders over it, and buddies half round a
+// roof's edge or a kelp.)
+for (const theme of VILLAGE_THEMES) {
+  test(`${theme}: nobody is hidden where the game makes them stand`, () => {
+    const L = villageLayout(theme); const map = feetMap(L);
+    assert.ok(map.feet.some((v) => v > L.home.y), 'the map says what stands where');
+    const slots = [...L.slots.morning, ...L.slots.afternoon]; const lm = L.landmark; const advent = adventSpot(L);
+    const areas = ['pond', 'soccer'].flatMap((kind) => [['a'], ['a', 'b']].flatMap((members) => ['left', 'right'].map((side) => ({ visitors: members.map((id) => ({ id })), areas: [{ side, kind, members }] }))));
+    const visits = [...areas, { visitors: ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id })), areas: [] }];
+    const grid = makeGrid(L, [...slots, L.coach], [[L.shop.x - 7, L.shop.y - 8, 14, 10], landmarkBlock(lm), ...decemberBlocks(L)]);
+    // (a tapped spot in the water or a hedge: the buddy goes to the nearest one it can stand on)
+    const walked = (to) => { const e = findPath(grid, L.start, to).at(-1); return e || to; };
+    const spots = [];
+    const add = (what, at, w, h) => { if (at) spots.push([what, at, w, h]); };
+    // at home: the villagers, the coach, the shopkeeper and the visitors
+    slots.forEach((s, i) => add(`villager ${i}`, s, 16, 17)); add('the coach', L.coach, 16, 18); add('the shopkeeper', L.shop, 16, 15);
+    visits.forEach((v, i) => Object.entries(visitorSpots(v, L)).forEach(([id, s]) => {
+      add(`visitor ${id} (${i})`, s);
+      add(`the buddy by visitor ${id} (${i})`, s.role === 'fish' ? walked({ x: s.x - s.face * 22, y: s.y + 2 }) : standSpot(grid, s.x, s.y, 0));
+    }));
+    // the buddy talking to each of them, from either side, and at the chest
+    [...slots, L.coach, L.shop, L.chest].forEach((s, i) => [0, L.W].forEach((from) => add(`talk spot ${i} from ${from}`, standSpot(grid, s.x, s.y, from))));
+    // every door, going in and coming out again
+    for (const [what, d, out] of [['home', L.start, 4], ['the music house', L.music?.door, 4], ['the Craft House', L.craft?.door, 4], ['the bakery', L.bakery?.door, 0], ['the garden', L.plot?.gate, 2]]) { add(what, d); if (d) add(`out of ${what}`, { x: d.x, y: d.y + out }); }
+    add('the landmark', lm.stand); add('the advent house', advent?.stand); add('the chest', L.chest, 20, 14);
+    for (const side of ['left', 'right']) { const a = L.green[side]; add(`the ${side} play patch`, { x: a.x + a.w / 2, y: a.y + a.h + 12 }); }
+    if (theme === 'bg-west') { add('the train platform', { x: 206, y: 198 }); add('the mine', { x: 311, y: 500 }); }
+    const bad = spots.map(([what, at, w, h]) => [what, at, hiddenShare(map, at, w, h)]).filter(([, , n]) => n > 0.45);
+    assert.deepEqual(bad.map(([what, at, n]) => `${what} at ${Math.round(at.x)},${Math.round(at.y)}: ${Math.round(n * 100)}% hidden`), []);
+  });
 }
