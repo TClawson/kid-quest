@@ -24,6 +24,8 @@ import { paintOutdoor, paintPuzzleScene, paintKitchen, paintGhost, paintBookStri
 
 const INK = '#2a1838';
 const N = 48; // the cookie's pixels
+const CUST_WIDE = 34; // cqw: the most a customer takes at the counter, clear of the cake plate (css/little.css .lt-customer, .lt-plate)
+const DARK_SCENES = ['bg-galaxy', 'bg-space']; // their puzzle scenes have a night sky, where a dark shadow can't be seen
 const RAINBOW = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#74c0fc', '#b197fc'];
 const BASE_FROST = ['#ff9ec4', '#74c0fc', '#ffe066'];
 const SHAPES = ['circle', 'heart', 'star'];
@@ -344,7 +346,7 @@ export function openLittle(opts) {
     return b;
   };
   const visitBar = () => {
-    const v = document.createElement('div'); v.className = 'lt-visit';
+    const v = document.createElement('div'); v.className = `lt-visit${cur === 'bakery' ? ' aside' : ''}`;
     for (let i = 0; i < VISIT_ROUNDS; i += 1) { const s = img(A.star); if (i >= visit.done) s.classList.add('left'); v.appendChild(s); }
     return v;
   };
@@ -436,16 +438,18 @@ export function openLittle(opts) {
     hint(() => (opts.stars() || free ? $('.lt-door') : bud));
   }
   function puzzleIcon() {
-    const pi = mk(40, 28); const tmp = mk(40, 28);
-    paintIcon(tmp, theme);
     const p = animalPic(LM.animals[0]);
+    const n = Math.max(4, Math.ceil((p.w + 2) / 10), Math.ceil((p.h + 3) / 7)); const W = 10 * n; const H = 7 * n;   // a big animal gets a picture of more pixels, so the whole of it shows at one pixel a pixel
+    const pi = mk(W, H); const tmp = mk(W, H); const small = mk(40, 28);
+    paintIcon(small, theme);
     const ai = new Image();
     ai.onload = () => {
-      const tx = tmp.getContext('2d'); const s = Math.max(1, Math.floor(22 / Math.max(ai.width, ai.height)));
-      tx.drawImage(ai, 20 - ai.width * s / 2, 26 - ai.height * s, ai.width * s, ai.height * s);
-      const px = pi.getContext('2d');
-      [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([i, j]) => px.drawImage(tmp, i * 20, j * 14, 20, 14, i * 20 + (i ? 1 : -1) * (j ? 1 : 0), j * 14, 20, 14));
-      px.fillStyle = INK; px.fillRect(19, 0, 1, 28); px.fillRect(0, 13, 40, 1);
+      const tx = tmp.getContext('2d'); tx.imageSmoothingEnabled = false; const s = Math.max(1, Math.floor(22 / Math.max(ai.width, ai.height)));
+      tx.drawImage(small, 0, 0, W, H);
+      tx.drawImage(ai, Math.round((W - ai.width * s) / 2), H - 2 - ai.height * s, ai.width * s, ai.height * s);
+      const px = pi.getContext('2d'); const w = W / 2; const h = Math.floor(H / 2); const line = Math.round(n / 4);
+      [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([i, j]) => px.drawImage(tmp, i * w, j * h, w, j ? H - h : h, i * w + (i ? line : -line) * (j ? 1 : 0), j * h, w, j ? H - h : h));
+      px.fillStyle = INK; px.fillRect(w - line, 0, line, H); px.fillRect(0, h - line, W, line);
     };
     ai.src = p.url;
     return pi;
@@ -468,8 +472,9 @@ export function openLittle(opts) {
     let cimg;
     if (free) { cust.innerHTML = opts.buddy || ''; cimg = cust; } else {
       const pic = animalPic(id);
-      const tall = Math.max(26, Math.min(40, pic.h / 1.3));
+      const tall = Math.min(Math.max(26, Math.min(40, pic.h / 1.3)), (CUST_WIDE * 1.6 * pic.h) / pic.w);   // a long, low one is no wider than the room beside the plate (the stage is 16:10)
       cust.style.height = `${tall}%`;
+      if (tall < 26) cust.style.bottom = '31%';   // low ones stand on the counter's edge, so it does not hide a face near the ground (the dolphin's)
       cimg = img(pic.url); cust.appendChild(cimg);
       // a gold one glows: a stepped halo the size of its box and 3 cqw (7.2 pixels) round it
       if (gold) { const h = tall * 1.5; cust.style.setProperty('--lt-glow', `url("${glowUrl(Math.round(h * pic.w / pic.h + 14.4), Math.round(h + 14.4))}")`); }
@@ -575,7 +580,7 @@ export function openLittle(opts) {
         // the cookie goes to the animal's mouth, then three crunchy bites
         const cr = cust.getBoundingClientRect(); const wr = cw.getBoundingClientRect();
         cw.classList.add('to-mouth');
-        cw.style.transform = `translate(${cr.right - wr.left - wr.width * 0.25}px, ${cr.top + cr.height * 0.25 - wr.top - wr.height * 0.3}px) scale(.55)`;
+        cw.style.transform = `translate(${cr.right - wr.left - wr.width * 0.25}px, ${cr.top + Math.min(cr.height * 0.25 + wr.height * 0.2, cr.height * 0.6) - wr.top - wr.height * 0.5}px) scale(.55)`;
         bub.remove();
         const match = Boolean(wish) && ck.shape === wish.shape && ck.frost === wish.frost;
         if (wish) { live = null; opts.onResult?.({ kind: 'bakery', ok: match }); }
@@ -843,7 +848,7 @@ export function openLittle(opts) {
     const boxW = bw * 0.42; const boxH = bh * 0.42;
     const holes = four.map((a, n) => {
       const hx = bx + bd + (n % 2) * bw / 2 + (bw / 2 - boxW) / 2; const hy = by + bd + Math.floor(n / 2) * bh / 2 + (bh / 2 - boxH) / 2;
-      const d = document.createElement('div'); d.className = 'lt-shadow'; d.dataset.idx = n;
+      const d = document.createElement('div'); d.className = `lt-shadow${DARK_SCENES.includes(from) ? ' light' : ''}`; d.dataset.idx = n;
       Object.assign(d.style, { left: `${hx}px`, top: `${hy}px`, width: `${boxW}px`, height: `${boxH}px` });
       const im = img(animalPic(a).url); im.className = 'lt-pix'; d.appendChild(im); screen.appendChild(d);
       return { d, x: hx, y: hy };
