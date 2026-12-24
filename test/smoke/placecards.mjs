@@ -188,11 +188,12 @@ try {
         assert.ok(c.inside, `${where}: ${c.id}'s picture and buddy are in the card's picture box`);
         assert.ok(c.room >= 3, `${where}: ${c.id}'s buddy is inside the frame (${c.room} village pixels to spare)`);
       }
-      // a locked card is grey, picture and buddy alike (a streak prize: the Castle)
-      const castle = cards.find((c) => c.id === 'bg-castle');
-      assert.ok(castle.locked && !castle.shop && /grayscale\(1\)/.test(castle.filter), `${where}: the locked Castle is grey`);
+      // a locked card is grey, picture and buddy alike (a streak prize: Golden galaxy)
+      const galaxy = cards.find((c) => c.id === 'bg-galaxy');
+      assert.ok(galaxy.locked && !galaxy.shop && /grayscale\(1\)/.test(galaxy.filter), `${where}: the locked Golden galaxy is grey`);
       if (dpr === 1.5) {
-        const grey = await page.locator('.item[data-id="bg-castle"] .item-art').screenshot({ animations: 'disabled' });
+        const grey = await page.locator('.item[data-id="bg-galaxy"] .item-art').screenshot({ animations: 'disabled' });
+        await page.evaluate(() => window.scrollTo(0, 0)); // the picture scrolled down to its card
         const spread = await page.evaluate(async (png) => {
           const i = new Image(); await new Promise((r) => { i.onload = r; i.src = `data:image/png;base64,${png}`; });
           const c = Object.assign(document.createElement('canvas'), { width: i.naturalWidth, height: i.naturalHeight }); const x = c.getContext('2d'); x.drawImage(i, 0, 0);
@@ -200,7 +201,7 @@ try {
           for (let k = 0; k < d.length; k += 4) m = Math.max(m, Math.max(d[k], d[k + 1], d[k + 2]) - Math.min(d[k], d[k + 1], d[k + 2]));
           return m;
         }, grey.toString('base64'));
-        assert.ok(spread <= 3, `${where}: the locked Castle's picture and buddy are grey (colour spread ${spread})`);
+        assert.ok(spread <= 3, `${where}: the locked Golden galaxy's picture and buddy are grey (colour spread ${spread})`);
       }
       // the meadow's card (Esther's own place): the postcard in whole device pixels
       const card = await proof(page, '.item[data-id="bg-meadow"] .item-art', dpr);

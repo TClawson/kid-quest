@@ -56,7 +56,10 @@ export function restoreFromRecord(kid) {
     changed = true;
   };
   const buddy = kid.buddy || {};
-  for (const id of Object.values(buddy.outfit || {})) give(id, buddy.species);
+  // a map a little kid only visits (a guest map; kid.homeMap is their own) was never bought
+  const place = buddy.outfit?.background;
+  const visiting = Boolean(place) && ((kid.guestMaps || []).includes(place) || Boolean(kid.homeMap && kid.homeMap !== place));
+  for (const id of Object.values(buddy.outfit || {})) if (!(visiting && id === place)) give(id, buddy.species);
   for (const [species, worn] of Object.entries(buddy.closet || {})) for (const id of Object.values(worn || {})) give(id, species);
   for (const id of Object.values(kid.home || {})) give(id);
   for (const id of Object.values(kid.gardenDecor || {})) give(id);
