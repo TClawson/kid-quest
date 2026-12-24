@@ -1244,7 +1244,7 @@ export function paintCastle(canvas, L, opts = {}, lib = {}) {
     ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => out.house(() => { townK(px, hs.x, hs.y, hs.w, hs.h, { roof: hs.roof, shutter: hs.shutter, sign: hs.sign }); if (hs.craft) craftSign(px, hs); }) })),
     ...L.props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
   ].sort((a, b) => a.y - b.y);
-  things.forEach((t) => t.draw());
+  things.forEach((t) => out.at(t.y, t.draw)); // (each with its foot's row, for who walks behind it: behind.js)
   out.put(ctx);
   return canvas;
 }

@@ -1292,7 +1292,7 @@ function signpostF(px, X, Y) {
   });
 }
 /** A rail fence round the corral. */
-function fenceF(px, x0, y0, w, h, gap) {
+function fenceF(px, x0, y0, w, h, gap, at) {
   // the ground inside, trampled: churned darker dirt, hoof prints, wisps of straw
   for (let y = y0 - 4; y < y0 + h - 1; y += 1) for (let x = x0 + 1; x < x0 + w - 1; x += 1) {
     const ex = Math.min(x - x0, x0 + w - 1 - x, y - (y0 - 5), y0 + h - 1 - y);
@@ -1308,12 +1308,14 @@ function fenceF(px, x0, y0, w, h, gap) {
   const post = (x, y) => spr(px, x, y - 9, 3, 10, (b) => { b.rect(0, 0, 3, 10, WD[3], 'wood'); b.rect(0, 0, 1, 10, WD[5], 'wood'); b.rect(0, 0, 3, 1, WD[6], 'wood'); });
   const railH = (x, y, len) => { for (let k = 0; k < len; k += 1) { px(x + k, y - 7, WD[5]); px(x + k, y - 6, WD[2]); px(x + k, y - 3, WD[5]); px(x + k, y - 2, WD[2]); } };
   const railV = (x, y, len) => { for (let k = 0; k < len; k += 1) { px(x, y + k - 6, WD[4]); px(x + 1, y + k - 6, WD[2]); } };
-  railH(x0, y0, w); railV(x0, y0, h); railV(x0 + w - 2, y0, h);
-  for (let x = x0; x <= x0 + w; x += 16) post(x - 1, y0);
+  at(y0, () => railH(x0, y0, w)); railV(x0, y0, h); railV(x0 + w - 2, y0, h);
+  at(y0, () => { for (let x = x0; x <= x0 + w; x += 16) post(x - 1, y0); });
   for (let y = y0 + 16; y < y0 + h; y += 16) { post(x0 - 1, y); post(x0 + w - 2, y); }
   // the front rail, with a gate gap
+  at(y0 + h, () => {
   for (let k = 0; k < w; k += 1) { if (gap && k > gap[0] && k < gap[1]) continue; px(x0 + k, y0 + h - 7, WD[5]); px(x0 + k, y0 + h - 6, WD[2]); px(x0 + k, y0 + h - 3, WD[5]); px(x0 + k, y0 + h - 2, WD[2]); }
   for (let x = x0; x <= x0 + w; x += 16) if (!gap || x - x0 <= gap[0] || x - x0 >= gap[1]) post(x - 1, y0 + h);
+  });
 }
 
 // ---------- horses ----------
@@ -1686,7 +1688,7 @@ export function paintWest(canvas, L, opts = {}, lib = {}) {
     vulture: (p) => vultureF(px, p.x, p.y),
     hoodoo: (p) => hoodooF(px, p.x, p.y, p.h || 26, p.x),
     mound: (p) => moundF(px, p.x, p.y),
-    corral: (p) => fenceF(px, p.x, p.y, p.w, p.h, p.gap),
+    corral: (p) => fenceF(px, p.x, p.y, p.w, p.h, p.gap, out.at),
   };
   const BASE = { saguaro: 30, prickly: 11, sage: 8, rock: 6, deadtree: 34, skull: 6, wagon: 24, hay: 9, barrel: 10, trough: 12, lantern: 22, signpost: 20, depot: 48, watertower: 50, windmill: 51, barn: 54, geyser: 0, snag: 19, orecart: 11, horse: 28, bison: 16, vulture: 10, corral: 0, mound: 0 };
   const baseH = (p) => (p.kind === 'hoodoo' ? p.h || 26 : null);
@@ -1703,11 +1705,12 @@ export function paintWest(canvas, L, opts = {}, lib = {}) {
   const stand = [
     { y: home.y + home.h, draw: () => out.house(() => ranchF(px, home.x, home.y, home.w, home.h, { roof: opts.homeRoof || '#c84a3a', door: opts.homeRoof || '#e03131' })) },
     ...L.houses.map((hs, i) => ({ y: hs.y + hs.h, draw: () => out.house(() => { frontF(px, hs.x, hs.y, hs.w, hs.h, { ...looks[i % looks.length], ...hs }); if (hs.craft) craftSign(px, hs); }) })),
-    ...L.props.filter((p) => !flat(p)).map((p) => ({ y: baseOf(p), draw: () => out.mark(STANDS[p.kind] || 'built', () => draw(p)) })),
+    // (the depot's own foot is its wall's: people walk on the platform before it)
+    ...L.props.filter((p) => !flat(p)).map((p) => ({ y: baseOf(p), foot: p.kind === 'depot' ? p.y + 40 : undefined, draw: () => out.mark(STANDS[p.kind] || 'built', () => draw(p)) })),
     ...mesas.map((m, i) => ({ y: m.base, draw: () => out.mark('built', () => { mesaF(px, m, seed + 200 + i * 17); (m.holes || []).forEach((hh) => portalF(px, hh.x, hh.y, hh.w, hh.h, hh.kind)); }) })),
     ...(L.buttes || []).map((m, i) => ({ y: m.base, draw: () => out.mark('built', () => butte(px, m.x0, m.x1, m.top, m.rim, m.base, seed + 300 + i * 13)) })),
   ].sort((a, b) => a.y - b.y);
-  stand.forEach((t) => t.draw());
+  stand.forEach((t) => out.at(t.foot ?? t.y, t.draw)); // (each with its foot's row, for who walks behind it: behind.js)
 
   out.put(ctx);
   canvas.west = { L, opts, lib };

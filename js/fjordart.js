@@ -1492,7 +1492,8 @@ export function paintFjord(canvas, L, opts = {}, lib = {}) {
     // beyond the top edge the spruce forest goes on, row behind row, bluer and darker the deeper in
     ...(up ? farSpruce(up, seed + 14, (x, y) => !upstream.some((wa) => depth(wa, x, y) > -7)) : []).map((t) => ({ y: t.y, draw: () => spruceAt(deepPx(pxUp, '#14323e', t.deep), t.x, t.y, t.size, se, t.v) })),
   ].sort((a, b) => a.y - b.y);
-  back.forEach((t) => t.draw(px));
+  // (the forest along the bottom edge stands in front of whoever comes near; nobody goes in behind the rest)
+  back.forEach((t) => out.at(t.y >= H ? t.y : 0, () => t.draw(px)));
 
   // decks over the water, the creek's footbridge, boats and things that lie flat
   L.props.filter((p) => flat(p) && p.under).forEach(draw);
@@ -1513,7 +1514,7 @@ export function paintFjord(canvas, L, opts = {}, lib = {}) {
     // the spruce stand the moose and the bear come out from behind (fjordlife.js draws it again over them)
     ...(L.life?.shore?.cover || []).map(([x, y, size, v]) => ({ y, draw: () => spruceAt(px, x, y, size, se, v) })),
   ].sort((a, b) => a.y - b.y);
-  stand.forEach((t) => t.draw());
+  stand.forEach((t) => out.at(t.y, t.draw)); // (each with its foot's row, for who walks behind it: behind.js)
 
   out.put(ctx);
   // kept on the canvas, so the season can be painted again (see seasonfx.js)

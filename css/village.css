@@ -28,6 +28,7 @@
   position: absolute; width: 16px; height: 22px; padding: 0; border: 0; background: none;
   transform: translate(-50%, -100%); cursor: pointer; display: block;
 }
+.villager .v-behind { position: absolute; inset: 0; }
 .villager .v-sprite { position: absolute; left: 0; bottom: 0; width: 16px; height: auto; }
 .villager::after { content: ''; position: absolute; left: 2px; right: 2px; bottom: -1px; height: 2px; background: rgba(27, 20, 48, 0.22); border-radius: 50%; z-index: -1; }
 .villager .v-sprite { animation: v-idle 1.6s steps(2, end) infinite; transform-origin: 50% 100%; }
@@ -73,6 +74,10 @@
 .v-buddy canvas { image-rendering: pixelated; }
 .v-buddy::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: 0; height: 2px; background: rgba(27, 20, 48, 0.22); border-radius: 50%; z-index: -1; }
 .v-buddy.v-gone { visibility: hidden; }
+/* the plain box round somebody's picture: what they stand behind is cut out of it (js/behind.js), and
+   with their feet out of sight they have no shadow on the ground */
+.v-behind { display: block; }
+.v-hid::after { display: none; }
 /* riding in the Wild West train's open car, or a mine cart: only the top of the buddy shows over its side */
 .v-buddy.v-riding .v-flip { clip-path: inset(0 0 42% 0); }
 .v-buddy.v-riding::after { display: none; }

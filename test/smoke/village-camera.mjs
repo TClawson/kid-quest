@@ -1,12 +1,14 @@
 // The village's view follows the walking buddy smoothly: while a walk goes on, the view moves
 // one way along each axis, and doesn't keep turning back and forth (it shook like an earthquake
 // when the step aside from the HUD buttons was worked out on every frame of a walk).
+// And the buddy is hidden by a tree it stands behind, and whole in front of it (js/behind.js).
 // Run: node test/smoke/village-camera.mjs
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { serve } from '../helpers/serve.mjs';
 import { at } from '../helpers/clock.mjs';
 import { emptyState, defaultTasks, addDays, fallbackHash } from '../../js/logic.js';
+import { villageLayout } from '../../js/villagemaps.js';
 import { openKid, closePops } from '../helpers/open-kid.mjs';
 
 const day = '2026-11-09'; // a Monday
@@ -40,6 +42,23 @@ try {
     await page.clock.runFor(1500);
     for (let i = 0; i < 5; i += 1) { await closePops(page); await page.clock.runFor(400); }
     const box = await page.locator('.village-view').boundingBox();
+    // behind the tree left of the kid's house, then in front of it
+    const tree = villageLayout('bg-meadow').props.find((p) => p.kind === 'tree' && Math.abs(p.x - 118) < 6 && Math.abs(p.y - 66) < 6);
+    const foot = tree.y + 36;
+    const standAt = async (x, y) => {
+      await page.evaluate(([x, y]) => {
+        const world = document.querySelector('.village-world'); const r = world.getBoundingClientRect(); const S = r.width / parseFloat(world.style.width);
+        document.querySelector('.village-view').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + x * S, clientY: r.top + y * S }));
+      }, [x, y]);
+      // (the clock is the page's own: this ends when the walk does)
+      do await page.clock.runFor(100); while (await page.locator('.village .v-buddy.walking').count());
+      return page.evaluate(() => { const b = document.querySelector('.village .v-buddy'); return { y: parseFloat(b.style.top), clip: getComputedStyle(b.querySelector('.v-behind')).clipPath, canvas: [...b.querySelectorAll('canvas')].some((c) => getComputedStyle(c).clipPath !== 'none') }; });
+    };
+    const back = await standAt(tree.x + 25, foot - 16); const front = await standAt(tree.x + 16, foot + 14);
+    assert.ok(back.y < foot - 2 && front.y > foot, `${label}: behind the tree at ${back.y}, before it at ${front.y} (its foot is on ${foot})`);
+    assert.match(back.clip, /^path\(/, `${label}: the tree hides the buddy behind it`);
+    assert.ok(!back.canvas, 'the clip is never on a canvas');
+    assert.equal(front.clip, 'none', `${label}: the buddy before the tree is whole`);
     let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const bad = [];
     for (let w = 0; w <= 20; w += 1) {

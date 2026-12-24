@@ -93,11 +93,18 @@ async function closeModals(page) {
     await page.clock.runFor(400);
   }
 }
-/** Runs the page's clock on in small steps until check() holds in the page (or `limit` ms of its time pass). */
+/**
+ * Runs the page's clock on in small steps until check() holds in the page (or `limit` ms of its time pass).
+ * Some of what is waited for takes real time, which the page's clock doesn't run: the preserve's code
+ * (25 files) is fetched when the back door first opens, and the 30 s of page time go by in about 7 s of
+ * real time. So it also waits at least 20 s by the real clock before it gives up.
+ */
 async function until(page, check, arg, what, limit = 30000) {
-  for (let t = 0; t < limit; t += 250) {
+  const t0 = Date.now();
+  for (let t = 0; t < limit || Date.now() - t0 < 20000; t += 250) {
     if (await page.evaluate(check, arg)) return;
     await page.clock.runFor(250);
+    if (t >= limit) await new Promise((r) => { setTimeout(r, 100); });
   }
   assert.fail(`never happened: ${what}`);
 }

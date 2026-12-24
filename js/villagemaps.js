@@ -697,6 +697,8 @@ export const VILLAGE_MAPS = {
       left: { x: 52, y: 156, w: 52, h: 26 }, right: { x: 130, y: 608, w: 88, h: 38 },
       idle: [{ x: 160, y: 200 }, { x: 290, y: 200 }, { x: 260, y: 600 }, { x: 180, y: 560 }],
     },
+    // the depot (up to its platform) and the barn: nobody walks through them
+    walls: [[150, 156, 70, 36], [300, 594, 64, 48]],
     // the red rock arch on its slickrock, between the head of the gorge and the geyser basin
     landmark: { x: 40, y: 276, w: ARCH.w, h: ARCH.h, art: 'arch', foot: [6, 80, 112, 26], stand: { x: 172, y: 354 } },
     coach: { x: 230, y: 188 },

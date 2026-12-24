@@ -204,6 +204,7 @@ const SHELL = [
   'js/listen-tap.js',
   'js/hear.js',
   'js/beat.js',
+  'js/behind.js',
   'js/rig.js',
   'js/live.js',
   'js/idlesleep.js',

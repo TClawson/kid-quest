@@ -12,7 +12,7 @@
 // One canvas pixel per village pixel, painted into one ImageData and shown with a single
 // putImageData. villageprops.js calls paintGalaxy() for 'bg-galaxy' only.
 
-import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, pathField, landBuffer, clamp, line, roundRect } from './pixelkit.js';
+import { ramp, mix, rng, h2, vnoise, bayer, Buf, grid, inEll, pathField, landBuffer, wallFoot, clamp, line, roundRect } from './pixelkit.js';
 import { propB, groundShadow, laundryB } from './meadowart.js';
 import { sel, tg } from './castleart.js';
 import { craftSign } from './craftart.js';
@@ -852,7 +852,7 @@ export function paintGalaxy(canvas, L, opts = {}, lib = {}) {
     else dustFieldGX(px, a, a.kind, seed + 70 + i);
   });
   L.crossings.forEach((c) => bridgeGX(px, c));
-  wallGX(px, L, seed + 100, (x, y) => riverF(x, y).d < 20, up);
+  out.at(wallFoot(L.H), () => wallGX(px, L, seed + 100, (x, y) => riverF(x, y).d < 20, up));
 
   // the border spires are the crystal ridge itself: only the ones inside it are drawn
   const border = (p) => (p.kind === 'spire' || p.kind === 'crystal') && (p.x < 0 || p.x + PROPS[p.kind].w > L.W || p.y < 12 || p.y + PROPS[p.kind].h > L.H);
@@ -874,7 +874,7 @@ export function paintGalaxy(canvas, L, opts = {}, lib = {}) {
     ...L.houses.map((hs) => ({ y: hs.y + hs.h, draw: () => out.house(() => { domeGX(px, hs.x, hs.y, hs.w, hs.h, { accent: hs.roof, sign: hs.sign }); if (hs.craft) craftSign(px, hs); }) })),
     ...props.filter((p) => !PROPS[p.kind]?.flat).map((p) => ({ y: p.y + (PROPS[p.kind]?.base ?? 0), draw: () => out.stand(p.kind, () => draw(p)) })),
   ].sort((a, b) => a.y - b.y);
-  stand.forEach((t) => t.draw());
+  stand.forEach((t) => out.at(t.y, t.draw)); // (each with its foot's row, for who walks behind it: behind.js)
   out.put(ctx);
   return canvas;
 }
