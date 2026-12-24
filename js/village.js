@@ -901,6 +901,19 @@ function spriteUrl(kind, happy) {
 // land beyond it (more forest, the sky, the moat...), painted and tinted as one picture so
 // nothing is cut at the edge, then kept apart (beyond) to show where the view goes past the top.
 let landCache = { key: '', canvas: null };
+/** The color most of a painted land's bottom edge is (in its season and its night, as shown), or '' when it can't tell. */
+function edgeColor(land, id) {
+  // the galaxy's edge is a row of golden crystals: its ground is the dark of space between and above them
+  const n = id === 'bg-galaxy' ? 28 : 3; const d = land.getContext('2d').getImageData(0, land.height - n, land.width, n).data;
+  const bins = new Map();
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 255) continue;
+    const k = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+    const b = bins.get(k) || [0, 0, 0, 0]; b[0] += 1; b[1] += d[i]; b[2] += d[i + 1]; b[3] += d[i + 2]; bins.set(k, b);
+  }
+  const best = [...bins.values()].sort((a, b) => b[0] - a[0])[0];
+  return best ? `rgb(${best.slice(1).map((v) => Math.round(v / best[0])).join(', ')})` : '';
+}
 function land(L, color, areas = [], se = null) {
   const key = `${L.id}|${color}|${areas.map((a) => `${a.side}:${a.kind}`).join(',')}|${se ? `${se.season}${Math.round(se.progress * 20)}` : ''}`;
   // a kept picture the tablet dropped (pixelkit.js lostCanvas) is painted again
@@ -1065,8 +1078,9 @@ function mount(section, handlers) {
   let S = 3;
   let cam = { x: 0, y: 0 };
   let vw = 0; let vh = 0;
-  // beyond the edges of the village (when the view goes past them, see below), its own ground
-  const ground = MAP_THEMES[L.id]?.ground?.[0];
+  // beyond the bottom edge of the village (the view goes past it a little for the HUD, and further
+  // while someone down there talks, see below), its ground carries on, as it looks right now
+  const ground = edgeColor(dressed.land, L.id) || MAP_THEMES[L.id]?.ground?.[0];
   if (ground) view.style.background = ground;
 
   // The "Morning quests" signs again, now that the view's size is known: each is whole in the view
@@ -1119,6 +1133,9 @@ function mount(section, handlers) {
   ];
   let bands = { top: 0, bottom: 0, bl: null, br: null, boxes: [] };
   let pad = { lo: 0, hi: 0 };
+  // while a talk box is up: top, where it starts in the view with all its words in it (screen pixels);
+  // low, the lowest village row that must show above it (the feet of the buddy and of whoever talks)
+  let talk = { top: 0, low: 0 };
 
   const showLand = section.querySelector('.v-show canvas.map-land');
   const measure = () => {
@@ -1141,7 +1158,10 @@ function mount(section, handlers) {
     // while someone is talking, the buddy sits higher up, above the talk box
     const at = dialog.hidden ? 0.5 : 0.3;
     const x = camAxis(W, vw, S, left);
-    const y = camAxis(H, vh, S, me.y - 12 - (vh / S) * at, pad.lo, pad.hi);
+    let y = camAxis(H, vh, S, me.y - 12 - (vh / S) * at, pad.lo, pad.hi);
+    // ...and always clear of it, the speaker too: near the bottom of the village the view goes past
+    // the edge by what that takes
+    if (!dialog.hidden) y = Math.max(y, talk.low - talk.top / S);
     // The step aside from the HUD (below) waits until the buddy stands still. Worked out on every
     // frame of a walk, it held the view still, then let it jump when the step ran out, again and
     // again: the screen shook instead of following the buddy.
@@ -1200,7 +1220,11 @@ function mount(section, handlers) {
     dialog.hidden = false;
     dialog.dataset.vid = vid;
     section.classList.add('talking');
-    if (quiet) { dialog.querySelector('.v-text').textContent = text; return; }
+    dialog.querySelector('.v-text').textContent = text; // all the words in, to see how tall the box gets
+    const who = vid === 'shop' ? L.shop : personById(vid);
+    talk = { top: dialog.offsetTop, low: Math.max(me.y, who ? who.y : 0) + 5 };
+    if (quiet) return;
+    dialog.querySelector('.v-text').textContent = '';
     handlers.sound?.('talk');
     typeText(text);
   };
@@ -1730,7 +1754,7 @@ function mount(section, handlers) {
     requestAnimationFrame(tick);
   };
   // removed with the screen (tick stops then too), so redraws don't pile up listeners
-  const onResize = () => { if (section.isConnected) measure(); else window.removeEventListener('resize', onResize); };
+  const onResize = () => { if (section.isConnected) { measure(); if (!dialog.hidden) talk.top = dialog.offsetTop; } else window.removeEventListener('resize', onResize); };
   window.addEventListener('resize', onResize, { passive: true });
   startLife(section, L, data, people, {
     night: se.night ? nightSpec(L.id).m : null, // the critters in the night's colors (maplife.js)
