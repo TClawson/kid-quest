@@ -7,7 +7,7 @@
 // icons/paint/<recipe>/<stage>.webp, made from the figure's painted Blender model and a few passes
 // of it (white clay for the light, crease shading, edges, one code per paint), so the kids see where
 // each step is going: bare, primer, the base colours a group at a time, wash, dry brush, grime (or
-// rock and ash, or green copper), the visor and the glow (or the lava, or the sea glass), and the finished figure from another side.
+// rock and ash, or green copper), the visor and the glow (or the lava, the sea glass, the seeds, the colored glass), and the finished figure from another side.
 // The "What you need" card shows the bare print beside the finished one, with the paints to get.
 // The methods are common miniature painting ones (the workshop plan's "Figure painting guide"),
 // written from general knowledge: try them on a test print first.
@@ -203,6 +203,127 @@ export const PAINT = {
       { title: 'The base', words: 'Planks grey-brown, the sea blue, foam and barnacles white. Leave see-through parts.' },
     ],
   },
+  'wild-outrunner': {
+    shot: 'Flat out', edge: 'bone',
+    paints: [['leaf green', '#3f7d2c'], ['brown', '#7b5233'], ['yellow', '#e8ae1c'], ['skin tone', '#c08a6a'], ['dark brown', '#47301f'], ['red-brown', '#8a4a2a'], ['cream', '#e6d9b0'], ['brass', '#c9a24a'], ['pink', '#e0568c'], ['white', '#f4f2ec'], ['black-brown', '#33251c'], ['moss green', '#7a8f2e'], ['orange', '#d9772b'], ['yellow-green', '#b4e61e'], ['bone', '#d8cfb8']],
+    groups: [
+      { title: 'Big parts', words: 'Jacket and plant leaf green, trousers brown, sash yellow. Thin coats, like milk.' },
+      { title: 'Skin, hair and fur', words: 'Skin any tone you like, hair dark brown, the animal red-brown and cream.' },
+      { title: 'Wood and small parts', words: 'Bark armor red-brown, wraps cream, straps brown, buckles brass, flower pink. Seeds white.' },
+      { title: 'The base', words: 'Bark dark brown, soil black-brown, moss and leaves green, mushrooms orange.' },
+    ],
+  },
+  'wild-trailbreaker': {
+    shot: 'This way', edge: 'bone',
+    paints: [['leaf green', '#3f7d2c'], ['brown', '#7b5233'], ['yellow', '#e8ae1c'], ['skin tone', '#c08a6a'], ['dark brown', '#47301f'], ['dark grey', '#4b4b4d'], ['tan', '#c49a63'], ['black-brown', '#33251c'], ['brass', '#c9a24a'], ['red-brown', '#8a4a2a'], ['pink', '#e0568c'], ['white', '#f4f2ec'], ['moss green', '#7a8f2e'], ['orange', '#d9772b'], ['yellow-green', '#b4e61e'], ['bone', '#d8cfb8']],
+    groups: [
+      { title: 'Big parts', words: 'Leaf wings and vest leaf green, trousers brown, sash yellow. Thin coats, like milk.' },
+      { title: 'Skin, hair and eagle', words: 'Skin any tone you like, hair dark brown. Eagle dark grey, feet yellow.' },
+      { title: 'Wood and small parts', words: 'Pole tan, blade black-brown, its edge brass, bark armor red-brown, flower pink. Seeds white.' },
+      { title: 'The base', words: 'Bark dark brown, soil black-brown, moss and leaves green, mushrooms orange.' },
+    ],
+  },
+  'wild-deadfall': {
+    shot: 'Let go', edge: 'bone',
+    paints: [['leaf green', '#3f7d2c'], ['brown', '#7b5233'], ['yellow', '#e8ae1c'], ['grey', '#9a95a3'], ['skin tone', '#c08a6a'], ['dark brown', '#47301f'], ['tan', '#c49a63'], ['cream', '#e6d9b0'], ['red-brown', '#8a4a2a'], ['pink', '#e0568c'], ['white', '#f4f2ec'], ['black-brown', '#33251c'], ['moss green', '#7a8f2e'], ['orange', '#d9772b'], ['yellow-green', '#b4e61e'], ['bone', '#d8cfb8']],
+    groups: [
+      { title: 'Big parts', words: 'Vest leaf green, trousers brown, sash yellow, stone fist and boulder grey. Thin coats.' },
+      { title: 'Skin, hair and sloth', words: 'Skin any tone you like, hair dark brown, sloth tan with a cream face.' },
+      { title: 'Wood and small parts', words: 'Bark armor red-brown, ropes and wraps cream, straps brown, flower pink. Seeds white.' },
+      { title: 'The base and the leaves', words: 'Bark dark brown, soil black-brown, moss and leaves green, old leaves orange.' },
+    ],
+  },
+  'wild-hush': {
+    shot: 'Turn and shoot', edge: 'bone',
+    paints: [['bright green', '#4fa83a'], ['brown', '#7b5233'], ['yellow', '#e8ae1c'], ['skin tone', '#c08a6a'], ['dark brown', '#47301f'], ['cream', '#e6d9b0'], ['tan', '#c49a63'], ['leaf green', '#3f7d2c'], ['orange', '#d9772b'], ['pink', '#e0568c'], ['white', '#f4f2ec'], ['black-brown', '#33251c'], ['moss green', '#7a8f2e'], ['yellow-green', '#b4e61e'], ['bone', '#d8cfb8']],
+    groups: [
+      { title: 'Big parts', words: 'Snake and scaly arms bright green, trousers brown, sash yellow. Thin coats, like milk.' },
+      { title: 'Skin and snake face', words: 'Skin any tone, beard dark brown. Snake belly and teeth cream, horns tan.' },
+      { title: 'Cloak and crossbow', words: 'Cloak leaves green, some orange. Crossbow tan, straps brown, flower pink. Seeds white.' },
+      { title: 'The base', words: 'Bark dark brown, soil black-brown, moss and leaves green, mushrooms orange.' },
+    ],
+  },
+  'wild-seedkeeper': {
+    shot: 'Not one step', edge: 'bone',
+    paints: [['bright green', '#4fa83a'], ['leaf green', '#3f7d2c'], ['brown', '#7b5233'], ['yellow', '#e8ae1c'], ['skin tone', '#c08a6a'], ['grey', '#9a95a3'], ['orange', '#d9772b'], ['blue', '#3f7fc4'], ['red', '#c23a2e'], ['tan', '#c49a63'], ['pink', '#e0568c'], ['white', '#f4f2ec'], ['dark brown', '#47301f'], ['black-brown', '#33251c'], ['moss green', '#7a8f2e'], ['red-brown', '#8a4a2a'], ['yellow-green', '#b4e61e'], ['bone', '#d8cfb8']],
+    groups: [
+      { title: 'Big parts', words: 'Frog bright green, vest leaf green, trousers brown, sash yellow. Thin coats, like milk.' },
+      { title: 'Skin, hair and frog', words: 'Skin any tone, hair grey. Frog toes orange, sides blue, eyes red.' },
+      { title: 'Wood and small parts', words: 'Staff and gourds tan, straps brown, flower pink. Antlers and seeds white.' },
+      { title: 'The base and the thorns', words: 'Bark dark brown, soil black-brown, moss green. Brambles moss green, thorns red-brown.' },
+    ],
+  },
+  'wild-hero': {
+    shot: 'Ride the jaguar', edge: 'bone',
+    paints: [['golden brown', '#c98a35'], ['cream', '#e6d9b0'], ['black-brown', '#33251c'], ['pink', '#e0568c'], ['red', '#c23a2e'], ['gold', '#dba520'], ['skin tone', '#c08a6a'], ['white', '#f4f2ec'], ['leaf green', '#3f7d2c'], ['brown', '#7b5233'], ['orange', '#d9772b'], ['tan', '#c49a63'], ['dark brown', '#47301f'], ['grey', '#9a95a3'], ['moss green', '#7a8f2e'], ['yellow-green', '#b4e61e'], ['bone', '#d8cfb8']],
+    groups: [
+      { title: 'The jaguar', words: 'Fur golden brown, belly and chin cream. Thin coats, like milk.' },
+      { title: 'Spots and face', words: 'Spots black-brown, nose pink, tongue red, teeth cream, eyes gold. Tiny brush.' },
+      { title: 'The First Runner', words: 'Skin any tone you like, hair and beard white, vest leaf green, trousers brown.' },
+      { title: 'Leaves, horns and sword', words: 'Leaf mane green, some orange. Horns tan, sword dark brown. Glowing spots white.' },
+      { title: 'The base', words: 'Stones grey, roots dark brown, soil black-brown, moss green.' },
+    ],
+  },
+  'castle-gatewarden': {
+    shot: 'No further', edge: 'silver',
+    paints: [['black', '#222222'], ['dark blue', '#2c3d6b'], ['bronze', '#a5712f'], ['silver', '#b9bcc4'], ['white', '#f4f2ec'], ['skin tone', '#c08a6a'], ['dark brown', '#47301f'], ['grey', '#9a95a3'], ['brown', '#7b5233'], ['dark grey', '#4b4b4d'], ['green', '#2f6b5a'], ['amber ink', '#f5a01c'], ['red ink', '#d8263a'], ['violet ink', '#7a3fd0'], ['blue ink', '#2f9bdc']],
+    groups: [
+      { title: 'Black iron', words: 'Armor, gloves and trousers black, with a drop of blue. Thin coats, like milk.' },
+      { title: 'Cloth and bronze', words: 'Cape dark blue. Sword guard, buckle and rims bronze. Blade edges silver. Glass white.' },
+      { title: 'Face, beard and belts', words: 'Skin any tone, hair and beard dark brown with grey streaks. Belts brown.' },
+      { title: 'The base', words: 'Stones grey, some darker. Dark brown in the gaps.' },
+    ],
+  },
+  'castle-shieldbearer': {
+    shot: 'Bite', edge: 'silver',
+    paints: [['black', '#222222'], ['dark blue', '#2c3d6b'], ['blue-green', '#3d7f86'], ['bronze', '#a5712f'], ['silver', '#b9bcc4'], ['white', '#f4f2ec'], ['skin tone', '#c08a6a'], ['red-brown', '#8a4a2a'], ['dark brown', '#47301f'], ['brown', '#7b5233'], ['grey', '#9a95a3'], ['dark grey', '#4b4b4d'], ['green', '#2f6b5a'], ['amber ink', '#f5a01c'], ['red ink', '#d8263a'], ['violet ink', '#7a3fd0'], ['blue ink', '#2f9bdc']],
+    groups: [
+      { title: 'Black iron', words: 'Armor, shield and trousers black, with a drop of blue. Thin coats, like milk.' },
+      { title: 'Scales, cloth and bronze', words: 'Arm scales blue-green, cloth dark blue, rims bronze, spear tip silver. Glass white.' },
+      { title: 'Face, hair and wood', words: 'Skin any tone you like, hair red-brown. Spear shaft dark brown, belts brown.' },
+      { title: 'The base', words: 'Stones grey, some darker. Dark brown in the gaps.' },
+    ],
+  },
+  'castle-bellringer': {
+    shot: 'Wind up', edge: 'silver',
+    paints: [['black', '#222222'], ['dark blue', '#2c3d6b'], ['bronze', '#a5712f'], ['silver', '#b9bcc4'], ['white', '#f4f2ec'], ['skin tone', '#c08a6a'], ['bone', '#d8cfb8'], ['brown', '#7b5233'], ['dark brown', '#47301f'], ['grey', '#9a95a3'], ['dark grey', '#4b4b4d'], ['green', '#2f6b5a'], ['amber ink', '#f5a01c'], ['red ink', '#d8263a'], ['violet ink', '#7a3fd0'], ['blue ink', '#2f9bdc']],
+    groups: [
+      { title: 'Black iron', words: 'Helmet, armor and trousers black, with a drop of blue. Thin coats, like milk.' },
+      { title: 'The bell', words: 'Bell and rims bronze, nose ring silver, torn cloth dark blue. Glass white.' },
+      { title: 'Skin, horns and rope', words: 'Skin any tone you like, horns and rope bone, straps brown, hair dark brown.' },
+      { title: 'The base', words: 'Stones grey, some darker. Dark brown in the gaps.' },
+    ],
+  },
+  'castle-wingbow': {
+    shot: 'Loosed', edge: 'silver',
+    paints: [['black', '#222222'], ['dark blue', '#2c3d6b'], ['bronze', '#a5712f'], ['silver', '#b9bcc4'], ['white', '#f4f2ec'], ['skin tone', '#c08a6a'], ['golden brown', '#c98a35'], ['cream', '#e6d9b0'], ['brown', '#7b5233'], ['grey', '#9a95a3'], ['dark grey', '#4b4b4d'], ['green', '#2f6b5a'], ['amber ink', '#f5a01c'], ['red ink', '#d8263a'], ['violet ink', '#7a3fd0'], ['blue ink', '#2f9bdc']],
+    groups: [
+      { title: 'Black iron', words: 'Armor, iron feathers and trousers black, with a drop of blue. Thin coats.' },
+      { title: 'Crest and bronze', words: 'Crest and cloth dark blue, helmet rims bronze, claws silver. Glass white.' },
+      { title: 'Face, braid and string', words: 'Skin any tone you like, braid golden brown, bowstring cream, belts brown.' },
+      { title: 'The base', words: 'Stones grey, some darker. Dark brown in the gaps.' },
+    ],
+  },
+  'castle-glassbinder': {
+    shot: 'Fly', edge: 'silver',
+    paints: [['dark blue', '#2c3d6b'], ['black', '#222222'], ['silver', '#b9bcc4'], ['bronze', '#a5712f'], ['white', '#f4f2ec'], ['skin tone', '#c08a6a'], ['brown', '#7b5233'], ['grey', '#9a95a3'], ['dark grey', '#4b4b4d'], ['green', '#2f6b5a'], ['amber ink', '#f5a01c'], ['red ink', '#d8263a'], ['violet ink', '#7a3fd0'], ['blue ink', '#2f9bdc']],
+    groups: [
+      { title: 'Robe and iron', words: 'Robe dark blue, armor, trousers and boots black. Thin coats, like milk.' },
+      { title: 'Chain, book and bronze', words: 'Chain silver, book corners and rims bronze. Pages and glass feathers white.' },
+      { title: 'Face, beard and belts', words: 'Skin any tone you like, hair and beard black, belts brown. Tiny brush.' },
+      { title: 'The base', words: 'Stones grey, some darker. Dark brown in the gaps.' },
+    ],
+  },
+  'castle-hero': {
+    shot: 'Ride the dragon', edge: 'silver',
+    paints: [['black', '#222222'], ['dark blue', '#2c3d6b'], ['bone', '#d8cfb8'], ['silver', '#b9bcc4'], ['white', '#f4f2ec'], ['skin tone', '#c08a6a'], ['dark brown', '#47301f'], ['bronze', '#a5712f'], ['grey', '#9a95a3'], ['dark grey', '#4b4b4d'], ['green', '#2f6b5a'], ['amber ink', '#f5a01c'], ['red ink', '#d8263a'], ['violet ink', '#7a3fd0'], ['blue ink', '#2f9bdc']],
+    groups: [
+      { title: 'The dragon', words: 'Scales black with a drop of blue, horns and claws bone. Thin coats.' },
+      { title: 'Wings and teeth', words: 'Wing bones and the lead lines black, teeth silver. Every pane of glass white.' },
+      { title: 'The Queen', words: 'Skin any tone you like, hair dark brown, cloth dark blue, crown bronze.' },
+      { title: 'The base', words: 'Tower stones grey, some darker. Dark brown in the gaps.' },
+    ],
+  },
 };
 
 // the steps that are the same for a whole squad, its guides' last words in the shelf's blurb, and its badge
@@ -237,6 +358,28 @@ const SQUAD = {
       { key: 'grime', title: 'Green copper and salt', words: 'Watery green in the copper\'s creases. Dab a little white salt on the boots.' },
       { key: 'detail', title: 'Make the sea glass glow', words: 'Glass blue-green, nearly white in the middle. Thin blue-green glaze on parts nearby.' },
       { key: 'done', title: 'Varnish, and done!', words: 'A grown-up sprays matte varnish. Then gloss on the water and the glass.' },
+    ],
+  },
+  wild: {
+    end: 'Wild Runner with glowing seeds',
+    badge: { cloth: '#2f5420', pic: ['...GP', '..GG.', '.WW..', 'WW...', 'W....'], pal: { G: '#b4e61e', P: '#f7ffd6', W: '#c9a66b' } },
+    clean: 'Snap off supports, sand bumps, wash, dry. Keep the see-through parts off until last.',
+    prime: 'A grown-up sprays light grey primer outside, or brush on white gesso.',
+    after: () => [
+      { key: 'grime', title: 'Mud and scratches', words: 'Dab tan mud on boots and trousers. Pick out the scratches with bone.' },
+      { key: 'detail', title: 'Make the seeds glow', words: 'Seeds and light yellow-green, nearly white in the middle. Thin green glaze nearby.' },
+      { key: 'done', title: 'Varnish, and done!', words: 'A grown-up sprays matte varnish. Then gloss on the glowing parts and eyes.' },
+    ],
+  },
+  castle: {
+    end: 'knight of the Castle Guard with a beast of colored glass',
+    badge: { cloth: '#33305a', pic: ['...VR', '..AV.', '.WW..', 'WW...', 'W....'], pal: { V: '#9775fa', R: '#ff6b6b', A: '#ffc34d', W: '#c9a66b' } },
+    clean: 'Snap off supports, sand bumps, wash, dry. Keep the glass parts off until last.',
+    prime: 'A grown-up sprays light grey primer outside, or brush on white gesso.',
+    after: () => [
+      { key: 'grime', title: 'Dents and old bronze', words: 'Sponge silver on the iron\'s corners. Watery green in the bronze. Dust the stones.' },
+      { key: 'detail', title: 'Color the glass', words: 'Paint each shard with ink or thinned paint. Change colors from shard to shard.' },
+      { key: 'done', title: 'Varnish, and done!', words: 'A grown-up sprays matte varnish. Then gloss on every piece of glass.' },
     ],
   },
 };

@@ -14,12 +14,13 @@ import { MATERIALS, matById, addMaterial, jar, STARTER_BAGS, STARTER_FIRST } fro
 import { splitState, migrate, planWrites, diffDocs, Increase } from '../js/store.js';
 
 const DAY = '2026-12-21';
+const HERE = ['rangers', 'ember', 'tide', 'wild', 'castle'];
 const fresh = () => ({ id: 'k1', name: 'Ava', craft: {} });
 const sumOf = (list) => list.reduce((acc, r) => { for (const [id, n] of Object.entries(r.mix)) acc[id] = (acc[id] || 0) + n; return acc; }, {});
 
-test('three squads here now, each with five troopers of five materials and a hero', () => {
-  assert.deepEqual(SQUADS.filter((s) => !s.later).map((s) => s.id), ['rangers', 'ember', 'tide']);
-  for (const squad of ['rangers', 'ember', 'tide']) {
+test('five squads, each with five troopers of five materials and a hero', () => {
+  assert.deepEqual(SQUADS.filter((s) => !s.later).map((s) => s.id), HERE);
+  for (const squad of HERE) {
     const troopers = squadRecipes(squad).filter((r) => r.kind === 'trooper');
     assert.equal(troopers.length, 5, squad);
     for (const r of troopers) {
@@ -29,7 +30,7 @@ test('three squads here now, each with five troopers of five materials and a her
     }
     assert.equal(mixTotal(sumOf(troopers)), 25, 'a squad is 25: the starter bag');
   }
-  for (const squad of ['rangers', 'ember', 'tide']) {
+  for (const squad of HERE) {
     const troopers = squadRecipes(squad).filter((r) => r.kind === 'trooper');
     assert.deepEqual(sumOf(troopers), STARTER_BAGS[squad], `${squad}: the starter bag is its five troopers`);
     assert.deepEqual(sumOf([{ mix: Object.fromEntries(STARTER_FIRST[squad].map((id, i, a) => [id, a.filter((x) => x === id).length])) }]), troopers[0].mix, 'the first draws are its first trooper');
@@ -37,6 +38,8 @@ test('three squads here now, each with five troopers of five materials and a her
   assert.deepEqual(recipeById('ranger-hero').mix, { clay: 5, starmetal: 3, prism: 1 });
   assert.deepEqual(recipeById('ember-hero').mix, { clay: 5, ember: 3, prism: 1 }, 'the Ash King costs as much as the other hero');
   assert.deepEqual(recipeById('tide-hero').mix, { clay: 5, seaglass: 3, prism: 1 }, 'and so does the Lighthouse Keeper');
+  assert.deepEqual(recipeById('wild-hero').mix, { clay: 5, vine: 3, prism: 1 });
+  assert.deepEqual(recipeById('castle-hero').mix, { clay: 5, iron: 3, prism: 1 });
   assert.ok(!recipeById('ember-hero').later, 'the Ash King can be found now');
   assert.deepEqual(recipeById('ember-hero').poses.map(([id]) => id), ['stride']);
 });
@@ -51,7 +54,7 @@ test('every open mix is its own, uses materials here now, at most four kinds', (
     for (const id of Object.keys(r.mix)) assert.ok(matById(id) && !matById(id).later, `${r.id}: ${id}`);
     assert.equal(matchMix({ ...r.mix }, openRecipes()), r);
   }
-  assert.equal(openRecipes().length, 18);
+  assert.equal(openRecipes().length, 30);
 });
 
 test('the book never says an amount, and each riddle gets clearer', () => {
@@ -154,7 +157,7 @@ test('finds and tries sync: tries are counts, so two devices both count', () => 
 });
 
 test('the picture sheets have a row per recipe and a column per pose', () => {
-  for (const squad of ['rangers', 'ember', 'tide']) {
+  for (const squad of HERE) {
     const png = readFileSync(`icons/workshop/${squad}.png`);
     const w = png.readUInt32BE(16); const h = png.readUInt32BE(20);
     const rows = squadRecipes(squad).filter((r) => !r.later);
@@ -199,13 +202,15 @@ test('making it: the ask spends the jars, Not now gives them back, Printed puts 
   assert.equal(troopersMade(kid, 'rangers'), 1);
 });
 
-test('every pose has its print file, and the Stone Shaper\'s wall and the Wavewright\'s wave too', () => {
+test('every pose has its print file, and so have the Specialists\' own pieces', () => {
   const names = openRecipes().flatMap((r) => r.poses.map(([p]) => printFile(r, p)));
-  assert.equal(names.length, 48);
-  assert.equal(new Set(names).size, 48);
+  assert.equal(names.length, 80);
+  assert.equal(new Set(names).size, 80);
   assert.ok(names.includes('ranger-rifleman-fire.zip') && names.includes('ranger-hero-ride.zip') && names.includes('ember-shaper-march.zip') && names.includes('ember-hero-stride.zip') && names.includes('tide-captain-gale.zip') && names.includes('tide-hero-ride.zip'));
   assert.deepEqual(extraPrints(recipeById('ember-shaper')), [['ember-shaper-wall.zip', 'His wall (three pieces)']]);
   assert.deepEqual(extraPrints(recipeById('tide-wavewright')), [['tide-wavewright-wave.zip', 'His moving wave']]);
+  assert.deepEqual(extraPrints(recipeById('wild-seedkeeper')), [['wild-seedkeeper-tree.zip', 'Her lifting tree']]);
+  assert.deepEqual(extraPrints(recipeById('castle-glassbinder')), [['castle-glassbinder-doors.zip', 'His two doors']]);
   assert.deepEqual(extraPrints(recipeById('ember-warrior')), []);
 });
 

@@ -24,7 +24,7 @@ function play(levels, mission, seed, squads, jobs = JOBS.slice(1, 4)) {
 
 test('it plays every mission with every squad, by the rules, to the end', () => {
   assert.deepEqual(Object.keys(LEVELS), ['easy', 'normal', 'hard']);
-  R.MISSION_IDS.forEach((m, i) => { for (let n = 0; n < 2; n += 1) play(['normal', 'hard'], m, 100 * i + n, [KIT_SQUADS[(i + n) % 3], KIT_SQUADS[(i + n + 1) % 3]], n ? JOBS : undefined); });
+  R.MISSION_IDS.forEach((m, i) => { for (let n = 0; n < 2; n += 1) play(['normal', 'hard'], m, 100 * i + n, [KIT_SQUADS[(i + 2 * n) % 5], KIT_SQUADS[(i + 3 * n + 1) % 5]], n ? JOBS : undefined); });
 });
 
 test('hard beats easy nearly always', () => {

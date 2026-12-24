@@ -22,7 +22,7 @@
 import { state, ui, esc, kidById, save, render, today, toast } from './ctx.js';
 import * as R from './battlerules.js';
 import { makeStage, spriteCss } from './battleart.js';
-import { battleMap, orderWords } from './battlemap.js';
+import { battleMap, orderWords, upName } from './battlemap.js';
 import { robotStep, doStep } from './skirmishai.js';
 import * as SB from './starboard.js';
 import { robotMove, randomSetup, robotCrater, random } from './starboardai.js';
@@ -116,14 +116,13 @@ function setupHtml() {
     const kid = s.kid && kidById(s.kid);
     const taken = S.sides[1 - i];
     return `<section class="bt-side s${i}" style="${sideVars(i)}">
-      <div class="bt-who">${state.kids.map((k) => `<button class="bt-chip${s.kid === k.id ? ' on' : ''}" data-b="who:${i}:${esc(k.id)}" ${taken.kid === k.id ? 'disabled' : ''}>${esc(k.name)}</button>`).join('')}<button class="bt-chip${!s.kid && !s.ai && s.name ? ' on' : ''}" data-b="who:${i}:">Guest</button><button class="bt-chip${s.ai ? ' on' : ''}" data-b="robot:${i}" ${taken.ai ? 'disabled' : ''}>🤖 Robot</button></div>
-      ${s.ai ? `<div class="bt-who bt-levels">${LEVELS.map((l) => `<button class="bt-chip${s.ai === l ? ' on' : ''}" data-b="level:${i}:${l}">${l[0].toUpperCase()}${l.slice(1)}</button>`).join('')}</div>` : ''}
-      <div class="bt-squads">${KIT_SQUADS.map((q) => `<button class="bt-chip${s.squad === q ? ' on' : ''}" data-b="squad:${i}:${q}">${esc(squadById(q).name)}</button>`).join('')}</div>
+      <div class="bt-who">${state.kids.map((k) => `<button class="bt-chip${s.kid === k.id ? ' on' : ''}" data-b="who:${i}:${esc(k.id)}" ${taken.kid === k.id ? 'disabled' : ''}>${esc(k.name)}</button>`).join('')}<button class="bt-chip${!s.kid && !s.ai && s.name ? ' on' : ''}" data-b="who:${i}:">Guest</button><button class="bt-chip${s.ai ? ' on' : ''}" data-b="robot:${i}" ${taken.ai ? 'disabled' : ''}>🤖 Robot</button>${s.ai ? `<span class="bt-levels">${LEVELS.map((l) => `<button class="bt-chip${s.ai === l ? ' on' : ''}" data-b="level:${i}:${l}">${l[0].toUpperCase()}${l.slice(1)}</button>`).join('')}</span>` : ''}</div>
+      <div class="bt-squads">${KIT_SQUADS.map((q) => `<button class="bt-chip${s.squad === q ? ' on' : ''}" data-b="squad:${i}:${q}"><span>${esc(squadById(q).name)}</span></button>`).join('')}</div>
       <div class="bt-pick">${JOBS.map((j) => {
     const r = SQUAD_JOBS[s.squad][j];
     const on = picksOf(s).includes(r);
     const made = kid && printedList(kid).some((m) => m.r === r);
-    return `<button class="bt-fig${on ? ' on' : ''}" data-b="fig:${i}:${r}" ${sb ? 'disabled' : ''} aria-pressed="${on}">${on ? '<span class="bt-tick">✔</span>' : ''}<i class="bt-pic" style="${spriteCss(r, poseOfKid(kid, r), 1.5)}"></i><b>${esc(short(r))}</b><small>${(kid && R.recordOf(kid, r).title) || JOB_NAME[j]}${made ? ' ★' : ''}</small></button>`;
+    return `<button class="bt-fig${on ? ' on' : ''}" data-b="fig:${i}:${r}" ${sb ? 'disabled' : ''} aria-pressed="${on}">${on ? '<span class="bt-tick">✔</span>' : ''}<i class="bt-pic" style="${spriteCss(r, poseOfKid(kid, r), 1.5)}"></i><b${longName(r)}>${esc(short(r))}</b><small>${(kid && R.recordOf(kid, r).title) || JOB_NAME[j]}${made ? ' ★' : ''}</small></button>`;
   }).join('')}</div>
     </section>`;
   };
@@ -252,6 +251,8 @@ function tapFor(f) {
   if (B.turn && !R.whyNot(B, 'shoot') && R.targets(B).some((t) => t.id === f.id)) return 'target';
   return B.turn && B.turn.left < 1 && !f.done ? 'next' : '';
 }
+/** A long word in a figure's name is written smaller, so it stays on one line. */
+const longName = (r) => { const n = Math.max(...short(r).split(' ').map((w) => w.length)); return n > 9 ? ' class="longer"' : n > 8 ? ' class="long"' : ''; };
 function figHtml(f) {
   const can = tapFor(f);
   const up = B.turn?.f === f.id || M.pick === f.id || (onBoard() && M.order && SB.figAt(B, M.order.i) === f);
@@ -261,7 +262,7 @@ function figHtml(f) {
     f.at ? `<i class="bt-at">${f.at}</i>` : '', f.sq != null && !(B.step === 'mine' && B.sides[f.side].ai) ? `<i class="bt-at">${SB.squareName(f.sq, seat())}</i>` : '',
     f.sparks ? '<i class="bt-spk">✦</i>' : '', B.buddy === f.id ? '<i>🤖</i>' : '',
   ].join('');
-  return `<button class="bt-fig ${cls}" data-b="tap:${f.id}" data-id="${f.id}" ${can ? '' : 'disabled'}><i class="bt-pic" style="${spriteCss(f.r, f.p, 1.5)}"></i><span class="bt-marks">${marks}</span><b${short(f.r).split(' ').some((w) => w.length > 8) ? ' class="long"' : ''}>${nameOf(f)}</b>${f.out ? `<small>${B.game === 'starboard' ? 'beamed home' : 'back next round'}</small>` : f.away ? `<small>${B.game === 'starboard' ? 'got across!' : 'got away!'}</small>` : hits}</button>`;
+  return `<button class="bt-fig ${cls}" data-b="tap:${f.id}" data-id="${f.id}" ${can ? '' : 'disabled'}><i class="bt-pic" style="${spriteCss(f.r, f.p, 1.5)}"></i><span class="bt-marks">${marks}</span><b${longName(f.r)}>${nameOf(f)}</b>${f.out ? `<small>${B.game === 'starboard' ? 'beamed home' : 'back next round'}</small>` : f.away ? `<small>${B.game === 'starboard' ? 'got across!' : 'got away!'}</small>` : hits}</button>`;
 }
 
 // ---------- the panel under the stage: what the screen asks now ----------
@@ -270,6 +271,9 @@ const leads = () => { const [a, b] = [points(0), points(1)]; return a === b ? `I
 /** Who comes back this round. */
 const backWords = () => (B.back?.length ? `Back beside the map: ${B.back.map((id) => nameOf(R.figOf(B, id))).join(', ')}.` : '');
 const ask = (words, inner = '', small = '') => `<p class="bt-ask">${words}</p>${small ? `<p class="bt-small">${small}</p>` : ''}${inner}`;
+
+/** What to tap for a job action that needs a hex. */
+const JOB_TAP = { tunnel: 'Tap the hex it comes up on.', lift: 'Tap the friend the tree lifts.', door: 'Tap the hex for the other door.', fire: 'Tap a hex next to it: the fire flies that way.' };
 
 function panelHtml() {
   if (M.dice) return diceHtml();
@@ -284,7 +288,7 @@ function panelHtml() {
   if (M.order) return orderHtml();
   const f = B.turn && R.figOf(B, B.turn.f);
   if (!f) return ask(`${who(B.side)}, tap the figure that goes now.`, '', B.spot == null ? '' : portalWords());
-  if (M.mode === 'job') return ask(R.jobAction(f).kind === 'tunnel' ? 'Tap the hex it comes up on.' : 'Tap the hex for it.', `<div class="bt-row">${btn('back:', '← Back')}</div>`);
+  if (M.mode === 'job') return ask(JOB_TAP[R.jobAction(f).kind] || 'Tap the hex for it.', `<div class="bt-row">${btn('back:', '← Back')}</div>`);
   if (M.mode === 'shot') return shotHtml(f);
   return turnHtml(f);
 }
@@ -308,8 +312,8 @@ function turnHtml(f) {
   const t = B.turn;
   const j = R.jobAction(f);
   const go = !R.whyNot(B, 'move'); const aim = !R.whyNot(B, 'shoot');
-  const words = f.up && !t.acts ? `Take its ${f.wall ? (R.jobAction(f).kind === 'wave' ? 'wave' : 'wall') : 'dome'} off the map now.`
-    : t.left < 1 ? 'No actions left.'
+  const words = f.up && !t.acts ? `Take its ${upName(f)} off the map now.`
+    : t.left < 1 ? (go ? 'It may slip away: tap a green hex, free.' : 'No actions left.')
       : !f.at ? 'Tap a green hex: it steps onto the map there.'
         : go && aim ? 'Tap a green hex to move, or a red enemy to shoot.' : go ? 'Tap a green hex to move.' : aim ? 'Tap a red enemy to shoot.' : '';
   const why = j && R.whyNot(B, 'job');
@@ -326,10 +330,11 @@ function shotHtml(f) {
   const x = R.figOf(B, M.target);
   const s = R.targets(B).find((t) => t.id === x.id);
   const n = R.gunDice(B);
-  const save = R.saveNeed(f, x, s.range, s.cover);
-  const helped = save < R.saveNeed(f, x, s.range, false);
+  const save = R.saveNeed(f, x, s.range, s.cover, s.wall);
+  const helped = save < R.saveNeed(f, x, s.range, false, s.wall);
+  const why = [helped ? 'in cover' : '', s.wall ? 'shield wall' : ''].filter(Boolean).join(', ');
   return `<p class="bt-ask">${nameOf(f)} shoots ${nameOf(x)}</p>
-    <p class="bt-small">${n} dice${B.turn.moved && f.job === 'heavy' ? ' (it moved: 2 fewer)' : B.turn.moved && f.job === 'line' ? ' (Charge: 1 more)' : ''}, ${s.range + 1} ${s.range ? 'hexes' : 'hex'} away.<br>Hits on <b>${orMore(R.hitNeed(f, s.range, x))}</b>.<br>It saves on <b>${orMore(save)}</b>${helped ? ' (in cover)' : ''}.</p>
+    <p class="bt-small">${n} dice${B.turn.moved && f.job === 'heavy' ? ' (it moved: 2 fewer)' : B.turn.moved && f.job === 'line' ? ' (Charge: 1 more)' : ''}${R.lifted(B, f) ? ' (up in the tree: 1 more)' : ''}, ${s.range + 1} ${s.range ? 'hexes' : 'hex'} away.<br>Hits on <b>${orMore(R.hitNeed(f, s.range, x))}</b>.<br>It saves on <b>${orMore(save)}</b>${why ? ` (${why})` : ''}.</p>
     ${btn('fire:', '🎲 Shoot!', 'go')}${btn('back:', '← Back')}`;
 }
 
@@ -641,7 +646,7 @@ async function jobDone(hex = null, marked = false) {
   keep();
   if (!res.hits.length) {
     sounds.whoosh();
-    if (!B.sides[f.side].ai) toast(j.kind === 'tunnel' ? `Move it to ${hex}.` : j.kind === 'dome' ? 'Put the dome marker next to it.' : `Put its marker on ${hex}.`);
+    if (!B.sides[f.side].ai) toast({ tunnel: `Move it to ${hex}.`, dome: 'Put the dome marker next to it.', lift: `Put the tree marker next to the figure on ${hex}.`, door: `Put one door next to it and the other on ${hex}.`, run: 'Two more actions!' }[j.kind] || `Put its marker on ${hex}.`);
     M = {};
     came(before, f.side);
     ended(); keep(); draw();
@@ -821,7 +826,7 @@ function onTapped(e) {
 
 // ---------- music ----------
 
-const WORLD_SONG = { rangers: 'bg-space', ember: 'bg-volcano', tide: 'bg-fjord' };
+const WORLD_SONG = { rangers: 'bg-space', ember: 'bg-volcano', tide: 'bg-fjord', wild: 'bg-rainforest', castle: 'bg-castle' };
 const musicOn = () => { try { return (localStorage.getItem(`${KEY}.music`) || (state.settings.music === false ? 'off' : 'on')) === 'on'; } catch { return true; } };
 /** The song for the battle now: the world of the side that went first this round; '' for quiet (app.js syncMusic). */
 export function battleSong() {

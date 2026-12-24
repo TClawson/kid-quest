@@ -33,12 +33,17 @@ test('each guide is short steps with a picture, from "What you need" to "Varnish
     assert.ok(PAINT[id].groups.length >= 2, id);
     assert.match(PAINT[id].groups[PAINT[id].groups.length - 1].title, /base/i, id);
     // the Star Rangers get a glass visor and glowing bits; the Ember Clan the lava;
-    // the Tide Watch the sea glass
+    // the Tide Watch the sea glass, the Wild Runners the seeds, the Castle Guard the glass beasts
     const titles = g.steps.map((s) => s.title).join('|');
     if (recipeById(id).squad === 'rangers') {
       assert.match(titles, /A glass visor\|Glowing bits/, id);
       assert.ok(PAINT[id].glow, id);
-    } else assert.match(titles, recipeById(id).squad === 'tide' ? /Green copper and salt\|Make the sea glass glow/ : /Make the lava glow/, id);
+    } else {
+      assert.match(titles, {
+        ember: /Make the lava glow/, tide: /Green copper and salt\|Make the sea glass glow/,
+        wild: /Mud and scratches\|Make the seeds glow/, castle: /Dents and old bronze\|Color the glass/,
+      }[recipeById(id).squad], id);
+    }
   }
 });
 

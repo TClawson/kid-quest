@@ -91,9 +91,9 @@ test('a find not from the bag: a Prism one in twenty, the map\'s material a thir
   assert.ok(Math.abs(space.clay - (1 - PRISM_SHARE) * (2 / 3) * 0.6) < 0.01, `clay ${space.clay}`);
   assert.ok(Math.abs(space.stone - space.wood) < 0.01);
   assert.equal(space.ember, undefined, 'not another map\'s');
-  const meadow = tally('bg-meadow');
-  assert.ok(Math.abs(meadow.clay - (1 - PRISM_SHARE) * 0.6) < 0.01, 'a map with no material now: everyday ones');
-  assert.ok(Math.abs(tally('bg-rainbow').prism - 2 * PRISM_SHARE) < 0.008, 'twice the Prisms on the Rainbow map');
+  const rainbow = tally('bg-rainbow');
+  assert.ok(Math.abs(rainbow.clay - (1 - 2 * PRISM_SHARE) * 0.6) < 0.01, 'a map with no material of its own: everyday ones');
+  assert.ok(Math.abs(rainbow.prism - 2 * PRISM_SHARE) < 0.008, 'twice the Prisms on the Rainbow map');
 });
 
 test('done chores give their finds once; a chore waiting for a parent finds nothing until it is approved', () => {

@@ -90,14 +90,14 @@ export function blocked(L, a, b, stops) {
   return n > 1 && along(1e-4) && along(-1e-4);
 }
 
-/** Every hex reached in so many steps: Map of cell to steps. from: a cell, or cells that each cost a step (coming on). */
-export function walk(from, steps, open) {
+/** Every hex reached in so many steps: Map of cell to steps. more(cell): other cells one step away (a pair of doors). from: a cell, or cells that each cost a step (coming on). */
+export function walk(from, steps, open, more = null) {
   const out = new Map();
   let edge = [];
   if (Array.isArray(from)) { for (const c of from) if (open(c)) { out.set(c, 1); edge.push(c); } } else { out.set(from, 0); edge = [from]; }
   for (let n = Array.isArray(from) ? 2 : 1; n <= steps; n += 1) {
     const next = [];
-    for (const c of edge) for (const d of c.near) if (!out.has(d) && open(d)) { out.set(d, n); next.push(d); }
+    for (const c of edge) for (const d of more ? [...c.near, ...more(c)] : c.near) if (!out.has(d) && open(d)) { out.set(d, n); next.push(d); }
     edge = next;
   }
   return out;

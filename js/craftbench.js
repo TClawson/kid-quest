@@ -287,10 +287,11 @@ function bookHtml(kid) {
   const tab = (id, label) => `<button class="bn-stab${b.squad === id ? ' on' : ''}" data-action="bench-squad" data-squad="${id}" aria-pressed="${b.squad === id}">${esc(label)}</button>`;
   let page;
   if (b.squad === 'more') {
-    page = `
+    const later = SQUADS.filter((s) => s.later);
+    page = `${later.length ? `
       <p class="bn-help">More squads come later, each with its own map material.</p>
-      <div class="bn-grid">${SQUADS.filter((s) => s.later).map((s) => `<div class="bn-card later"><span class="bn-q" aria-hidden="true">?</span><b>${esc(s.name)}</b><small>Comes later</small></div>`).join('')}</div>
-      <p class="bn-help">Wood and print kits come later too: a few printed parts and a little woodworking.</p>
+      <div class="bn-grid">${later.map((s) => `<div class="bn-card later"><span class="bn-q" aria-hidden="true">?</span><b>${esc(s.name)}</b><small>Comes later</small></div>`).join('')}</div>` : ''}
+      <p class="bn-help">Wood and print kits come later: a few printed parts and a little woodworking.</p>
       <div class="bn-grid">${KITS_LATER.map((k) => `<div class="bn-card later kit"><span class="bn-q" aria-hidden="true">?</span><b>${esc(k)}</b><small>Comes later</small></div>`).join('')}</div>`;
   } else {
     const squad = squadById(b.squad);

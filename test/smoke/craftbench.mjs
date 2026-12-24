@@ -3,7 +3,7 @@
 // kinds that go together spark; a near miss says how it went; the right mix finds the Ranger
 // Rifleman, shows its three poses drawn from the picture sheet, and is saved without spending a
 // thing; the recipe book shows it in full and the rest as shadows with riddles, the hero asleep and
-// the squads still to come; a swap gives three of one kind for one of another. Making it for
+// the kits still to come; a swap gives three of one kind for one of another. Making it for
 // real: pick a pose, ask a grown-up (the jars give it up, it waits on the bench), and in Parents ›
 // Today the grown-up says Yes, gets the print file's name, and taps Printed: it moves to the kid's
 // shelf of things made (the Craft House's shelf spot opens it). Not now gives the materials back.
@@ -71,9 +71,9 @@ async function drawn(page, scope) {
 try {
   {
     const { ctx, page, errors } = await atBench({ width: 1280, height: 800 }, { ...OLD_START, got: { clay: 6, starmetal: 3, stone: 1, ember: 2, prism: 1 } });
-    // the shelf: what's here now first, the covered jars last
+    // the shelf: every material's jar, none covered any more
     const shelf = await page.$$eval('.bn-shelf .jar', (els) => els.map((e) => (e.classList.contains('later') ? 'later' : `${e.dataset.mat}:${e.querySelector('b').textContent}`)));
-    assert.deepEqual(shelf, ['wood:0', 'stone:1', 'clay:6', 'ember:2', 'seaglass:0', 'starmetal:3', 'prism:1', 'later', 'later']);
+    assert.deepEqual(shelf, ['wood:0', 'stone:1', 'clay:6', 'iron:0', 'ember:2', 'seaglass:0', 'starmetal:3', 'vine:0', 'prism:1']);
     assert.equal(await page.locator('.bn-shelf .jar[data-mat="wood"]').isDisabled(), true, 'an empty jar can\'t be tapped');
     assert.equal(await page.locator('.bn-try').isDisabled(), true, 'nothing to try yet');
     // three Clay and one Star Metal: they spark together; a tap on a pile takes one back
@@ -133,25 +133,27 @@ try {
     await page.waitForSelector('#modal:not([hidden]) .bn-poses');
     assert.equal(await page.locator('#modal h2').innerText(), 'Ranger Rifleman');
     await page.click('#modal [data-action="modal-close"]');
-    // the Ember Clan: all shadows and the Ash King asleep; still to come: two squads and the kits
+    // the Ember Clan: all shadows and the Ash King asleep; still to come: the kits
     await tap(page, '.bn-stab[data-squad="ember"]');
     assert.deepEqual(await page.$$eval('.bn-grid .bn-card', (els) => els.map((e) => [...e.classList].filter((c) => c !== 'bn-card').join(' '))), ['shadow', 'shadow', 'shadow', 'shadow', 'shadow', 'asleep']);
     await drawn(page, '.bn-grid');
     await page.screenshot({ path: `${out}/book-ember-tablet.png` });
-    // the Tide Watch: the same, its own pictures
-    await tap(page, '.bn-stab[data-squad="tide"]');
-    assert.deepEqual(await page.$$eval('.bn-grid .bn-card', (els) => els.map((e) => [...e.classList].filter((c) => c !== 'bn-card').join(' '))), ['shadow', 'shadow', 'shadow', 'shadow', 'shadow', 'asleep']);
-    await drawn(page, '.bn-grid');
-    await page.screenshot({ path: `${out}/book-tide-tablet.png` });
+    // the other squads: the same, each its own pictures
+    for (const sq of ['tide', 'wild', 'castle']) {
+      await tap(page, `.bn-stab[data-squad="${sq}"]`);
+      assert.deepEqual(await page.$$eval('.bn-grid .bn-card', (els) => els.map((e) => [...e.classList].filter((c) => c !== 'bn-card').join(' '))), ['shadow', 'shadow', 'shadow', 'shadow', 'shadow', 'asleep'], sq);
+      await drawn(page, '.bn-grid');
+      await page.screenshot({ path: `${out}/book-${sq}-tablet.png` });
+    }
     await tap(page, '.bn-stab[data-squad="more"]');
-    assert.equal(await page.locator('.bn-card.later').count(), 2 + 5);
+    assert.equal(await page.locator('.bn-card.later').count(), 5);
     assert.equal(await page.locator('canvas').count() - await page.locator('.craft-house canvas').count(), 0, 'nothing drawn for what is still to come');
 
     // a swap: three Clay for one Ember
     await tap(page, '.bn-tab[data-tab="swap"]');
     assert.deepEqual(await page.$$eval('.bn-shelf .jar', (els) => els.map((e) => e.dataset.mat)), ['clay', 'starmetal'], 'only a jar with three or more can be given');
     await tap(page, '.jar[data-action="swap-give"][data-mat="clay"]');
-    assert.deepEqual(await page.$$eval('.jar[data-action="swap-get"]', (els) => els.map((e) => e.dataset.mat)), ['wood', 'stone', 'ember', 'seaglass', 'starmetal'], 'never a Prism');
+    assert.deepEqual(await page.$$eval('.jar[data-action="swap-get"]', (els) => els.map((e) => e.dataset.mat)), ['wood', 'stone', 'iron', 'ember', 'seaglass', 'starmetal', 'vine'], 'never a Prism');
     await tap(page, '.jar[data-action="swap-get"][data-mat="ember"]');
     await page.screenshot({ path: `${out}/swap-tablet.png` });
     await tap(page, '[data-action="swap-go"]');
@@ -249,7 +251,7 @@ try {
     await page.waitForSelector('.craft-house');
     await page.evaluate(() => document.querySelector('.c-station[data-spot="shelf"]').click());
     for (let t = 0; t < 30000 && !await page.locator('.bn-tab.on[data-tab="made"]').count(); t += 250) await page.clock.runFor(250);
-    assert.deepEqual(await page.$$eval('.bn-shelfpage .bn-h', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim())), ['Star Rangers 1 of 5 troopers', 'Ember Clan 1 of 5 troopers', 'Tide Watch 0 of 5 troopers']);
+    assert.deepEqual(await page.$$eval('.bn-shelfpage .bn-h', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim())), ['Star Rangers 1 of 5 troopers', 'Ember Clan 1 of 5 troopers', 'Tide Watch 0 of 5 troopers', 'Wild Runners 0 of 5 troopers', 'Castle Guard 0 of 5 troopers']);
     assert.equal(await page.locator('.bn-made .bn-pose').count(), 2);
     await drawn(page, '.bn-made');
     await page.screenshot({ path: `${out}/made-phone.png`, fullPage: true });
@@ -276,7 +278,7 @@ try {
   {
     const { ctx, page, errors } = await atBench({ width: 412, height: 915 }, {});
     assert.equal(await page.locator('.bn-tabs').count(), 0, 'no bench before a squad is picked');
-    assert.deepEqual(await page.$$eval('.bn-squad b', (els) => els.map((e) => e.textContent)), ['Star Rangers', 'Ember Clan', 'Tide Watch']);
+    assert.deepEqual(await page.$$eval('.bn-squad b', (els) => els.map((e) => e.textContent)), ['Star Rangers', 'Ember Clan', 'Tide Watch', 'Wild Runners', 'Castle Guard']);
     await drawn(page, '.bn-starter');
     await page.screenshot({ path: `${out}/starter-pick-phone.png`, fullPage: true });
     await tap(page, '[data-action="bench-starter"][data-squad="ember"]');
@@ -305,7 +307,7 @@ try {
     for (let i = 0; i < 5; i += 1) log[addDays(monday, i)] = { kid_ava: { tasks: Object.fromEntries(tasks.filter((t) => t.period !== 'exercise').map((t) => [t.id, { status: 'done' }])), excused: false } };
     const { ctx, page, errors } = await atBench({ width: 1280, height: 800 }, { ...OLD_START }, { tasks, log, start: addDays(monday, -7) });
     await page.waitForSelector('.bn-week');
-    assert.deepEqual(await page.$$eval('.bn-week [data-action="bench-week"]', (els) => els.map((e) => e.dataset.mat)), ['ember', 'seaglass', 'starmetal']);
+    assert.deepEqual(await page.$$eval('.bn-week [data-action="bench-week"]', (els) => els.map((e) => e.dataset.mat)), ['iron', 'ember', 'seaglass', 'starmetal', 'vine']);
     await page.screenshot({ path: `${out}/week-pick-tablet.png` });
     await tap(page, '.bn-week [data-mat="starmetal"]');
     const craft = await saved(page);

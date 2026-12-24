@@ -36,15 +36,19 @@ export const SQUAD_JOBS = {
   rangers: { hero: 'ranger-hero', leader: 'ranger-veteran', line: 'ranger-rifleman', heavy: 'ranger-heavy', sharp: 'ranger-sharpshooter', spec: 'ranger-engineer' },
   ember: { hero: 'ember-hero', leader: 'ember-flamecaller', line: 'ember-warrior', heavy: 'ember-hauler', sharp: 'ember-stalker', spec: 'ember-shaper' },
   tide: { hero: 'tide-hero', leader: 'tide-captain', line: 'tide-harpooner', heavy: 'tide-diver', sharp: 'tide-lookout', spec: 'tide-wavewright' },
+  wild: { hero: 'wild-hero', leader: 'wild-trailbreaker', line: 'wild-outrunner', heavy: 'wild-deadfall', sharp: 'wild-hush', spec: 'wild-seedkeeper' },
+  castle: { hero: 'castle-hero', leader: 'castle-gatewarden', line: 'castle-shieldbearer', heavy: 'castle-bellringer', sharp: 'castle-wingbow', spec: 'castle-glassbinder' },
 };
 /** The squads in the kit, in order. */
 export const KIT_SQUADS = Object.keys(SQUAD_JOBS);
 
-/** A squad's colors on paper: blue for the Star Rangers, orange for the Ember Clan, green for the Tide Watch. */
+/** A squad's colors on paper: blue for the Star Rangers, orange for the Ember Clan, sea green for the Tide Watch, leaf green for the Wild Runners, violet for the Castle Guard. */
 export const LOOK = {
   rangers: { fill: '#3b6fd4', light: '#dfe9ff', dark: '#1f3f86', side: 'blue' },
   ember: { fill: '#e8590c', light: '#ffe4d1', dark: '#8a3208', side: 'orange' },
   tide: { fill: '#0c8577', light: '#d3f5ee', dark: '#07584f', side: 'sea green' },
+  wild: { fill: '#74a312', light: '#eef8cf', dark: '#476608', side: 'leaf green' },
+  castle: { fill: '#7048c8', light: '#ece3ff', dark: '#432580', side: 'violet' },
 };
 // the two sides in the step pictures
 const SIDE = { a: LOOK.rangers, b: LOOK.ember };
@@ -818,11 +822,11 @@ export const GUNS = {
   leader: { dice: 2, reach: 1 }, line: { dice: 3, reach: 2 },
   heavy: { dice: 4, reach: 2 }, sharp: { dice: 3, reach: 2 }, spec: { dice: 2, reach: 1 },
 }; // reach: 0 is 1 hex, 1 is 2, 2 is 3
-export const HERO_GUNS = { rangers: { dice: 2, reach: 2 }, ember: { dice: 4, reach: 1 }, tide: { dice: 3, reach: 1 } };
+export const HERO_GUNS = { rangers: { dice: 2, reach: 2 }, ember: { dice: 4, reach: 1 }, tide: { dice: 3, reach: 1 }, wild: { dice: 4, reach: 0 }, castle: { dice: 3, reach: 2 } };
 export const OWN_GUNS = { tide: { spec: { dice: 3, reach: 1 } } }; // a squad's trooper with another gun than its job's: the Moving wave helps less than the Shield dome
 export const HEAVY_MOVED = 2; // a Heavy that moves, then shoots, rolls this many dice fewer
 export const LINE_MOVED = 1; // and a Line figure this many more
-const gunWords = (g) => `${g.dice} dice · up to ${g.reach + 1} hexes`;
+const gunWords = (g) => `${g.dice} dice · up to ${g.reach + 1} ${g.reach ? 'hexes' : 'hex'}`;
 /** The portals' weather, from round 2 on, by the die: [id, name, words]. It keeps every round a new puzzle. */
 export const SKIES = [
   ['clear', 'Clear', 'Nothing special.'], ['clear', 'Clear', 'Nothing special.'],
@@ -832,7 +836,7 @@ export const SKIES = [
   ['mend', 'Mending light', 'Every figure on the map clears 1 hit right now.'],
 ];
 export const HERO_BOXES = 4;
-export const TRAIT_FX = { rangers: { hit: 1 }, ember: { save: 1, saveBest: 3 }, tide: { dodge: 1 } }; // one easier to hit; to save, never better than 3; to be hit, one harder
+export const TRAIT_FX = { rangers: { hit: 1 }, ember: { save: 1, saveBest: 3 }, tide: { dodge: 1 }, wild: { slip: true }, castle: { wall: true } }; // one easier to hit; to save, never better than 3; to be hit, one harder; a free hex after a shot; one easier to save with a friend up to 2 hexes away
 /**
  * Each squad's one trait (Taylor 2026-12-21: a kid asked for squads that play more differently, kept
  * simple and even). The Rangers' guns hit one easier; the Ember Clan's saves are one easier. scripts/skirmish-sim.mjs lets
@@ -843,6 +847,8 @@ export const SQUAD_TRAITS = {
   rangers: ['Ray guns', 'Every shot hits one easier: 2 or more next door, 3 at 2 hexes, 4 at 3.'],
   ember: ['Rock armor', 'Troopers save one easier: 4 or more, 3 in forest.'],
   tide: ['Sea fog', 'Shots at it hit one worse: 4 or more next door, 5 at 2 hexes, 6 at 3.'],
+  wild: ['Slip away', 'After it shoots, a figure may move 1 hex more, free.'],
+  castle: ['Shield wall', 'Troopers save one easier with a friend up to 2 hexes away: 4 or more, 3 in forest.'],
 };
 
 /** The squads' own Specialist and hero moves: [name, what it does, its kind for battlerules.js]. */
@@ -858,6 +864,14 @@ export const SK_SQUAD = {
   tide: {
     spec: [['Moving wave', 'Free, once a turn: put the wave on a hex up to 2 away, not on a gate. It is a rock until its next turn.', 'wave']],
     hero: [['Light the lamp', 'Once a game, an action: roll 1 die at every enemy up to 2 hexes away.', 'lamp']],
+  },
+  wild: {
+    spec: [['Lifting tree', 'Free, once a turn: lift a friend up to 2 hexes away. While it stays there, until her next turn, it shoots over rocks and rolls 1 die more.', 'lift']],
+    hero: [['Wild run', 'Once a game, free: the hero gets 2 extra actions this turn.', 'run']],
+  },
+  castle: {
+    spec: [['Two doors', 'Free, once a turn: put a door on a hex up to 3 away, not on a gate. Until its next turn, that hex and its own are next to each other when friends move.', 'door']],
+    hero: [['Dragon fire', 'Once a game, an action: roll 3 dice at every enemy on a straight line of 3 hexes. Rocks stop it.', 'fire']],
   },
 };
 
@@ -981,13 +995,16 @@ function skRulesPage2() {
     </div>`;
 }
 
-function skFiguresPage() {
+/** The paper figures, three squads a page. */
+function skFiguresPages() {
   const calib = '<div class="tg-calib"><i></i><span>This line is 10 cm. If it isn\'t, print again at 100% (actual size).</span></div>';
   const squad = (sq) => `<h3 class="tg-sqh" style="--sq:${LOOK[sq].fill}">${esc(squadById(sq).name)} (${LOOK[sq].side})</h3>
       <div class="tg-pieces tg-tight">${JOBS.map((j) => `<div class="tg-cutout tg-p30">${pieceSvg(sq, j)}</div>`).join('')}</div>`;
-  return `${top('🌀', 'Paper figures', 'Portal Skirmish. Cut out a paper figure for each one you have not printed yet.')}
+  const pages = [];
+  for (let i = 0; i < KIT_SQUADS.length; i += 3) pages.push(KIT_SQUADS.slice(i, i + 3));
+  return pages.map((p) => `${top('🌀', 'Paper figures', 'Portal Skirmish. Cut out a paper figure for each one you have not printed yet.')}
     ${calib}
-    ${KIT_SQUADS.map(squad).join('')}`;
+    ${p.map(squad).join('')}`);
 }
 
 /** The stones of a paper wall: three rows on each half, every other row shifted half a stone. */
@@ -1020,13 +1037,15 @@ function skMarkersPage() {
   const robotM = `${ring('#e7f5ff')}${robot(50, 52, 26)}${word('buddy', 92, 11)}`;
   const portalM = `${portal(50, 50, 44)}`;
   const domeM = `${ring('#d0ebff')}<path d="M18 66a32 32 0 0 1 64 0z" fill="#a5d8ff" stroke="#1c7ed6" stroke-width="4"/><path d="M14 66h72" stroke="${INK}" stroke-width="4"/>${word('dome', 88, 13)}`;
+  const treeM = `${ring('#d8f5a2')}<path d="M44 72q3 -18 -2 -30h16q-5 12 -2 30z" fill="#8a5a33" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 10q-26 2 -30 20q14 10 30 4q16 6 30 -4q-4 -18 -30 -20z" fill="#74a312" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>${word('tree', 88, 13)}`;
+  const doorM = `${ring('#ece3ff')}<path d="M30 74V36a20 20 0 0 1 40 0V74Z" fill="#7048c8" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M37 68V37a13 13 0 0 1 13 -13V68Z" fill="#4dabf7"/><path d="M63 68V37a13 13 0 0 0 -13 -13V68Z" fill="#ffd43b"/><path d="M37 46l13 -8 13 8M37 60l13 -8 13 8M50 24V68" fill="none" stroke="${INK}" stroke-width="2.5"/>${word('door', 89, 13)}`;
   const wall = `<div class="tg-cutout tg-wall"><svg viewBox="0 0 160 80" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Wall to fold"><rect x="1" y="1" width="158" height="78" fill="#a8a29e" stroke="${INK}" stroke-width="1.5"/>${wallBricks()}<path d="M0 40H160" stroke="${INK}" stroke-width="1.2" stroke-dasharray="4 3"/></svg></div>`;
   const wave = `<div class="tg-cutout tg-wall"><svg viewBox="0 0 160 80" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Wave to fold"><rect width="160" height="80" fill="#0b7285"/>${waveHalves()}<rect x="1" y="1" width="158" height="78" fill="none" stroke="${INK}" stroke-width="1.5"/><path d="M0 40H160" stroke="${INK}" stroke-width="1.2" stroke-dasharray="4 3"/></svg></div>`;
-  return `${top('🌀', 'Markers', 'Portal Skirmish. The dome, wall and wave stay out until the Specialist\'s next turn. Cut them all out. Fold the walls and the wave along their dashed lines so they stand up.')}
+  return `${top('🌀', 'Markers', 'Portal Skirmish. The Specialists\' markers stay out until that Specialist\'s next turn. Cut them all out. Fold the walls and the wave along their dashed lines so they stand up.')}
     <h3 class="tg-sqh">For the missions: Sparks, beacons, the robot buddy and the portal</h3>
     <div class="tg-pieces">${disc(sparkM, 'tg-p22', 3, 'Spark')}${disc(beaconM, 'tg-p26', 3, 'Beacon')}${disc(robotM, 'tg-p30', 1, 'Robot buddy')}${disc(portalM, 'tg-p40', 1, 'Portal')}</div>
-    <h3 class="tg-sqh">For the Specialists: the Rangers' shield dome, the Stone Shaper's walls and the Wavewright's wave</h3>
-    <div class="tg-pieces">${disc(domeM, 'tg-p26', 1, 'Shield dome')}${wall}${wall}${wave}</div>`;
+    <h3 class="tg-sqh">For the Specialists: shield dome, lifting tree, two doors, walls and wave</h3>
+    <div class="tg-pieces">${disc(domeM, 'tg-p26', 1, 'Shield dome')}${disc(treeM, 'tg-p26', 1, 'Lifting tree')}${disc(doorM, 'tg-p26', 2, 'Door')}${wall}${wall}${wave}</div>`;
 }
 
 const skTilePage = (tile, i) => `${top('🌀', `Map tile ${tile}`, `Portal Skirmish, tile ${i + 1} of ${TILE_IDS.length}. Print at 100% (actual size) and cut along the thick line. Glued onto card, it lasts longer.`)}
@@ -1034,5 +1053,5 @@ const skTilePage = (tile, i) => `${top('🌀', `Map tile ${tile}`, `Portal Skirm
 
 /** Portal Skirmish's extra printed pages: rules, missions, the squads' cards, paper figures, markers, the seven map tiles. */
 export function skirmishPages() {
-  return [skRulesPage1(), skRulesPage2(), ...KIT_SQUADS.map(skCardsPage), skFiguresPage(), skMarkersPage(), ...TILE_IDS.map(skTilePage)];
+  return [skRulesPage1(), skRulesPage2(), ...KIT_SQUADS.map(skCardsPage), ...skFiguresPages(), skMarkersPage(), ...TILE_IDS.map(skTilePage)];
 }
