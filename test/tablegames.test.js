@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   JOBS, SQUAD_JOBS, KIT_SQUADS, PERKS, perksOf, starboardGuide, skirmishGuide, starboardPages, skirmishPages,
-  moveDiagram, figureCard, pieceSvg, rangeStickSvg, MISSIONS, SB_RULES, SK_JOBS, SK_SQUAD, SQUAD_TRAITS,
+  moveDiagram, figureCard, pieceSvg, MISSIONS, SB_RULES, SK_JOBS, SK_SQUAD, SQUAD_TRAITS,
 } from '../js/tablegames.js';
+import { tileSvg, HEX_MM } from '../js/hexart.js';
+import { TILE_IDS } from '../js/hexmap.js';
 import { checkGuide, wordCount } from '../js/guidekit.js';
 import { GUIDES, guideInfo, printPagesHtml, finishGuide } from '../js/craftguides.js';
 import { SQUADS, squadRecipes, recipeById, picCell, sheetUrl } from '../js/craftrecipes.js';
@@ -17,7 +19,7 @@ test('both games are guides of short steps, "What you need" first', () => {
   for (const g of [starboardGuide(), skirmishGuide()]) {
     assert.deepEqual(checkGuide(g), [], g.id);
     assert.equal(g.steps[0].title, 'What you need');
-    assert.equal(g.steps.length, 13, `${g.id}: twelve steps after the card`);
+    assert.equal(g.steps.length, g.id === 'starboard' ? 13 : 12, g.id);
     for (const s of g.steps) {
       assert.ok(wordCount(s.words) <= 14, `${g.id}: "${s.words}"`);
       assert.match(s.svg, /^<svg class="gk-pic gk-game" viewBox="0 0 260 170"/);
@@ -36,7 +38,7 @@ test('the shelf has both games, with "We played it!" and their extra pages', () 
     assert.ok(info.need);
   }
   assert.equal(printPagesHtml({ name: 'Ava' }, guideInfo('starboard')).length, 1 + 2 + Math.ceil(KIT_SQUADS.length / 2), 'steps, rules, piece cards, paper pieces two squads a page');
-  assert.equal(printPagesHtml({ name: 'Ava' }, guideInfo('portal-skirmish')).length, 1 + 2 + KIT_SQUADS.length + 2, 'steps, rules, missions, a card page per squad, sticks and figures, markers');
+  assert.equal(printPagesHtml({ name: 'Ava' }, guideInfo('portal-skirmish')).length, 1 + 2 + KIT_SQUADS.length + 2 + 7, 'steps, rules, missions, a card page per squad, paper figures, markers, seven map tiles');
   // the other guides keep "I did it!"
   assert.equal(GUIDES.filter((g) => g.did && !g.paint).map((g) => g.id).sort().join(), 'portal-skirmish,starboard');
   // playing a game is kept like doing a guide
@@ -83,7 +85,7 @@ test('the move pictures show each piece\'s steps', () => {
   assert.deepEqual(Object.fromEntries(JOBS.map((j) => [j, dots(j)])), { hero: 8, leader: 16, line: 3, heavy: 3, sharp: 4, spec: 8 });
   const rays = (job) => count(moveDiagram(job), /stroke="#f59f00" stroke-width="2.6"/g);
   assert.deepEqual(Object.fromEntries(JOBS.map((j) => [j, rays(j)])), { hero: 0, leader: 0, line: 4, heavy: 1, sharp: 4, spec: 0 });
-  for (const j of JOBS) assert.ok(SB_RULES[j]?.length === 2 && SK_JOBS[j]?.gun, j);
+  for (const j of JOBS) assert.ok(SB_RULES[j]?.length === 2 && SK_JOBS[j], j);
 });
 
 test('a figure card: its own picture from its squad\'s sheet, its gun, its job and its hit boxes', () => {
@@ -92,7 +94,7 @@ test('a figure card: its own picture from its squad\'s sheet, its gun, its job a
       const r = recipeById(SQUAD_JOBS[sq][job]);
       const card = figureCard(sq, job);
       assert.equal(count(card, /class="tg-box"/g), job === 'hero' ? 4 : 2, `${r.id}: hit boxes`);
-      assert.ok(card.includes(SK_JOBS[job].gun.replace(/·/, '·')), `${r.id}: gun`);
+      assert.ok(card.includes(SK_JOBS[job].gun || 'dice · up to'), `${r.id}: gun`);
       const cell = picCell(r, 0);
       if (cell) {
         assert.ok(card.includes(`viewBox="${cell[0]} ${cell[1]} 64 80"`), `${r.id}: cropped to its own cell`);
@@ -126,8 +128,6 @@ test('each squad has one trait, on every one of its cards and on the missions pa
   const missions = skirmishPages()[1];
   assert.match(missions, /<h2>Squad traits<\/h2>/);
   for (const sq of KIT_SQUADS) assert.ok(missions.includes(SQUAD_TRAITS[sq][0]), sq);
-  // the Clan's saves stop at 3, so cover and Take cover never make a save of 2
-  assert.match(SQUAD_TRAITS.ember[1], /Never better than 3/);
   // Starboard stays the same for every squad
   for (const page of starboardPages()) for (const sq of KIT_SQUADS) assert.ok(!page.includes(SQUAD_TRAITS[sq][0]));
 });
@@ -143,26 +143,30 @@ test('the printed pages: rules with a name line and "try" marks, a card per figu
   assert.equal(count(pieces.join(''), /aria-label="Crater tile"/g), 4);
   assert.equal(count(pieces.join(''), /aria-label="Rank-up badge"/g), 8);
   const sk = skirmishPages();
-  assert.equal(sk.length, 2 + KIT_SQUADS.length + 2);
+  assert.equal(sk.length, 2 + KIT_SQUADS.length + 2 + 7);
   assert.match(sk[0], /Our name for this game/);
-  assert.equal(count(sk[1], /class="tg-die"/g), 6, 'a mission for each number');
+  assert.equal(count(sk[1].split('Squad traits')[0], /class="tg-die"/g), 6, 'a mission for each number');
+  assert.equal(count(sk[1].split('Portal weather')[1], /class="tg-die"/g), 5, 'the weather for each number, 1 and 2 together');
   assert.equal(MISSIONS.length, 6);
   KIT_SQUADS.forEach((sq, i) => assert.equal(count(sk[2 + i], /class="tg-card"/g), 6, `${sq}: six cards`));
-  assert.equal(count(sk.at(-2), /class="tg-stick"/g), 2, 'two range sticks');
-  assert.equal(count(sk.at(-2), /class="tg-piece"/g), 6 * KIT_SQUADS.length);
-  assert.equal(count(sk.at(-1), /aria-label="Rattled marker"/g), 12);
-  assert.equal(count(sk.at(-1), /aria-label="Spark"/g), 5, 'five Sparks for Spark grab');
-  assert.equal(count(sk.at(-1), /aria-label="Beacon"/g), 3);
+  const [figures, markers] = sk.slice(-9);
+  assert.equal(count(figures, /class="tg-piece"/g), 6 * KIT_SQUADS.length);
+  assert.equal(count(markers, /aria-label="Spark"/g), 3, 'a Spark for each middle gate');
+  assert.equal(count(markers, /aria-label="Beacon"/g), 3);
+  // one set of rules: nothing is left of the range stick version
+  for (const page of [...sk, JSON.stringify(skirmishGuide())]) assert.ok(!/range stick|Rattled|Rally|Splash|Aimed|\bLong range|\bcm\b.*stick/.test(page), page.slice(0, 80));
 });
 
-test('the range stick is 18 cm with Short, Mid and Long at 6, 12 and 18, printed at its real size', () => {
-  const svg = rangeStickSvg();
-  assert.match(svg, /viewBox="0 0 1800 160"/, 'tenths of a millimeter');
-  for (const t of ['Short', 'Mid', 'Long']) assert.ok(svg.includes(`>${t}</text>`));
-  assert.match(svg, /<path d="M600 0v160"/);
-  assert.match(svg, /<path d="M1200 0v160"/);
+test('the map tiles: a page each, seven hexes with their names, printed at their real size', () => {
+  const tiles = skirmishPages().slice(-7);
+  TILE_IDS.forEach((t, i) => {
+    assert.equal(count(tiles[i], /class="tg-bigtile"/g), 1, t);
+    for (let n = 1; n <= 7; n += 1) assert.ok(tiles[i].includes(`>${t}${n}</text>`), `${t}${n}`);
+  });
   const css = readFileSync(new URL('../css/craft.css', import.meta.url), 'utf8');
-  assert.match(css, /\.tg-stickcut \{ width: 180mm; height: 16mm; \}/, 'the stick prints 180 mm long');
+  const [, w, h] = tileSvg('A').match(/viewBox="-1 -1 ([\d.]+) ([\d.]+)"/);
+  assert.equal(HEX_MM, 60, 'the biggest hero\'s base just fits');
+  assert.ok(css.includes(`.tg-bigtile { display: block; width: ${w}mm; height: ${h}mm; }`), `${w} by ${h} mm`);
   assert.match(css, /\.tg-calib i \{[^}]*width: 100mm;/, 'the 10 cm check line');
   assert.match(css, /\.tg-p40 \{ width: 40mm; height: 40mm; \}/, 'the chess pieces fit 2-inch squares');
   // a piece names its squad and job for a screen reader

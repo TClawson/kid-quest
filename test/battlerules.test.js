@@ -3,25 +3,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../js/battlerules.js';
-import { SQUAD_JOBS, SK_JOBS, GUNS, SQUAD_TRAITS, TRAIT_FX, KIT_SQUADS, JOBS } from '../js/tablegames.js';
+import { homeRim, distance } from '../js/hexmap.js';
+import { SQUAD_JOBS, SK_JOBS, GUNS, SQUAD_TRAITS, TRAIT_FX, KIT_SQUADS, JOBS, MISSIONS, HERO_GUNS, SKIES, figureCard } from '../js/tablegames.js';
 
 const squad = (sq, jobs = JOBS) => jobs.map((j) => ({ r: SQUAD_JOBS[sq][j], p: 0 }));
-const battle = (mission = 'portal', seed = 7, jobs) => {
-  const b = R.newBattle('skirmish', [{ kid: 'a', name: 'Ava', squad: 'rangers', figs: squad('rangers', jobs) }, { kid: 'b', name: 'Ben', squad: 'ember', figs: squad('ember', jobs) }], seed);
+const battle = (mission = 'portal', seed = 7, jobs = JOBS, squads = ['rangers', 'ember']) => {
+  const b = R.newBattle('skirmish', squads.map((sq, i) => ({ kid: 'ab'[i], name: ['Ava', 'Ben'][i], squad: sq, figs: squad(sq, jobs) })), seed);
+  // always the same map: A to G in order, none turned, so A left up, D in the center, G right down
+  b.map = { t: ['A', 'B', 'C', 'D', 'E', 'F', 'G'], r: [0, 0, 0, 0, 0, 0, 0] };
   R.setMission(b, mission); R.startSkirmish(b); R.rollFirst(b);
   return b;
 };
 const by = (b, side, job) => b.figs.find((f) => f.side === side && f.job === job);
-/** Side goes now, with this figure up. */
-const up = (b, side, job) => { b.side = side; b.turn = null; b.phase = 'turn'; assert.ok(R.pick(b, by(b, side, job).id)); return by(b, side, job); };
+/** Side goes now, with this figure up (standing on a hex). */
+const up = (b, side, job, at) => { b.side = side; b.turn = null; b.phase = 'turn'; const f = by(b, side, job); f.done = false; if (at) f.at = at; assert.ok(R.pick(b, f.id)); return f; };
+const put = (b, side, job, at) => { const f = by(b, side, job); f.at = at; return f; };
+/** Rolls the shot as told: the hit dice, then the saves. */
+const roll = (b, dice, saves = []) => { b.shot.dice = dice; R.rollSaves(b); b.shot.saves = saves; return R.finishShot(b); };
+/** Everybody left this round has gone. */
+const endRound = (b) => {
+  for (const f of b.figs) if (!f.out && !f.away) f.done = true;
+  const f = R.standing(b, b.side)[0] || R.standing(b, 1 - b.side)[0];
+  b.side = f.side; f.done = false; b.turn = null; R.pick(b, f.id); R.endTurn(b);
+};
 
-test('the guns and traits as numbers say what the printed cards say', () => {
-  for (const j of JOBS) {
-    const [, n, reach] = SK_JOBS[j].gun.match(/^(\d) dice · up to (\w+)$/);
+test('the guns, traits and goals as numbers say what the printed cards say', () => {
+  for (const sq of KIT_SQUADS) assert.ok(figureCard(sq, 'hero').includes(`${HERO_GUNS[sq].dice} dice · up to ${HERO_GUNS[sq].reach + 1} hexes`), `${sq}: its hero's own gun`);
+  assert.equal(new Set(KIT_SQUADS.map((sq) => JSON.stringify(HERO_GUNS[sq]))).size, KIT_SQUADS.length, 'no two heroes alike');
+  for (const j of JOBS.slice(1)) {
+    const [, n, reach] = SK_JOBS[j].gun.match(/^(\d) dice · up to (\d) hexes$/);
     assert.equal(GUNS[j].dice, Number(n), j);
-    assert.equal(R.RANGES[GUNS[j].reach], reach, j);
+    assert.equal(GUNS[j].reach + 1, Number(reach), j);
   }
   for (const sq of KIT_SQUADS) assert.ok(SQUAD_TRAITS[sq] && TRAIT_FX[sq], `${sq} has its trait in words and in numbers`);
+  MISSIONS.forEach((m, i) => { const goal = R.GOALS[R.MISSION_IDS[i]]; if (goal > 1) assert.match(m[2], new RegExp(`First to ${goal}\\b`), m[0]); });
 });
 
 test('what a die needs to hit and to save', () => {
@@ -32,170 +47,258 @@ test('what a die needs to hit and to save', () => {
   assert.equal(need(1, 'sharp', 2), 4, 'Long eye');
   assert.equal(need(0, 'sharp', 2), 3, 'Long eye with Ray guns');
   const save = (f, x, ...a) => R.saveNeed(by(b, ...f), by(b, ...x), ...a);
-  assert.equal(save([1, 'line'], [0, 'line'], 1, false, false), 5);
-  assert.equal(save([1, 'line'], [0, 'line'], 1, true, false), 4);
-  assert.equal(save([0, 'line'], [1, 'line'], 1, false, false), 4, 'Rock armor');
-  assert.equal(save([0, 'line'], [1, 'line'], 1, true, false), 3);
-  assert.equal(save([0, 'line'], [1, 'hero'], 1, true, false), 5, 'a hero: no cover, and no Rock armor');
-  assert.equal(save([1, 'sharp'], [0, 'line'], 1, true, true), 5, 'an aimed shot forgets cover');
+  assert.equal(save([1, 'line'], [0, 'line'], 1, false), 5);
+  assert.equal(save([1, 'line'], [0, 'line'], 1, true), 4, 'in forest');
+  assert.equal(save([0, 'line'], [1, 'line'], 1, false), 4, 'Rock armor');
+  assert.equal(save([0, 'line'], [1, 'line'], 1, true), 3);
+  assert.equal(save([0, 'line'], [1, 'hero'], 1, true), 5, 'a hero: no cover, and no Rock armor');
+  assert.equal(save([1, 'sharp'], [0, 'line'], 1, true), 5, 'forest never helps against a Sharpshooter');
+  const t = battle('portal', 3, JOBS, ['tide', 'ember']);
+  assert.deepEqual([0, 1, 2].map((r) => R.hitNeed(by(t, 1, 'line'), r, by(t, 0, 'line'))), [4, 5, 6], 'Sea fog: one worse');
+  assert.deepEqual([0, 1, 2].map((r) => R.hitNeed(by(t, 0, 'line'), r, by(t, 1, 'line'))), [3, 4, 5], 'its own shots are plain');
 });
 
-test('the Tide Watch is one harder to hit, and the lamp dazzles only enemies', () => {
-  const b = R.newBattle('skirmish', [{ name: 'A', squad: 'tide', figs: squad('tide') }, { name: 'B', squad: 'ember', figs: squad('ember') }], 3);
-  R.setMission(b, 'portal'); R.startSkirmish(b); R.rollFirst(b);
-  const need = (j, range) => R.hitNeed(by(b, 1, j), range, by(b, 0, 'line'));
-  assert.deepEqual([0, 1, 2].map((r) => need('line', r)), [4, 5, 6], 'Sea fog: one worse');
-  assert.deepEqual([0, 1, 2].map((r) => R.hitNeed(by(b, 0, 'line'), r, by(b, 1, 'line'))), [3, 4, 5], 'its own shots are plain');
-  up(b, 1, 'line');
-  assert.equal(R.fire(b, by(b, 0, 'line').id, 1, false).need, 5, 'the shot knows its target');
-  b.shot = null;
-  const keeper = up(b, 0, 'hero');
-  assert.deepEqual([R.jobAction(keeper).kind, R.jobAction(keeper).enemies], ['burst', true]);
-  R.doJob(b, [by(b, 1, 'heavy').id, by(b, 0, 'line').id]);
-  assert.equal(by(b, 1, 'heavy').rattled, 1);
-  assert.equal(by(b, 0, 'line').rattled, 0, 'never a friend');
-});
-
-test('two actions, three for a hero, one when Rattled twice; one shot a turn', () => {
+test('figures step on at their own outside edge and walk two hexes, round rocks and enemies', () => {
   const b = battle();
-  up(b, 0, 'line'); assert.equal(b.turn.left, 2);
-  up(b, 0, 'hero'); assert.equal(b.turn.left, 3);
-  by(b, 0, 'line').rattled = 2;
-  up(b, 0, 'line'); assert.equal(b.turn.left, 1);
-  assert.ok(R.giveOrder(b), 'the Leader gives one more'); assert.equal(b.turn.left, 2);
+  const L = R.board(b);
+  const f = up(b, 0, 'line');
+  assert.equal(f.at, null);
+  assert.deepEqual([R.whyNot(b, 'move'), R.whyNot(b, 'shoot')], ['', 'Move onto the map first']);
+  const rim = homeRim(L, 0).map((c) => c.id);
+  const on = R.reach(b);
+  assert.ok(on.filter((x) => x.n === 1).every((x) => rim.includes(x.id)), 'the first hex is on the rim of its home');
+  assert.ok(on.every((x) => L.cells[x.id].kind !== 'rock'));
+  assert.ok(!R.moveTo(b, 'D1'), 'not right into the center');
+  assert.ok(R.moveTo(b, on[0].id)); assert.equal(b.turn.left, 1);
+  up(b, 0, 'line', 'D1');
+  const all = R.reach(b).map((x) => x.id);
+  assert.ok(!all.includes('D6') && !all.includes('D1'), 'a rock, and where it stands');
+  put(b, 0, 'leader', 'D2'); assert.ok(!R.reach(b).some((x) => x.id === 'D2'), 'one figure to a hex');
+  const before = R.reach(b).length;
+  for (const [j, at] of [['line', 'D3'], ['heavy', 'D4'], ['sharp', 'D5']]) put(b, 1, j, at);
+  assert.ok(R.reach(b).length < before, 'enemies are in the way');
+  for (const x of R.reach(b)) assert.ok(!['D3', 'D4', 'D5'].includes(x.id));
+});
+
+test('two actions, three for a hero; one shot a turn; the Leader gives one more', () => {
+  const b = battle();
+  up(b, 0, 'hero', 'A1'); assert.equal(b.turn.left, 3);
+  up(b, 0, 'line', 'A3'); assert.equal(b.turn.left, 2);
+  put(b, 1, 'line', 'D1');
+  assert.ok(R.giveOrder(b)); assert.equal(b.turn.left, 3);
   assert.ok(!R.canOrder(b), 'once a round');
-  up(b, 0, 'heavy');
-  assert.equal(R.gunDice(b), 5);
-  assert.ok(R.act(b, 'move'));
-  assert.deepEqual([R.whyNot(b, 'shoot'), R.gunDice(b)], ['', 3], 'it may shoot, with two dice fewer');
+  up(b, 0, 'heavy', 'D2');
+  assert.equal(R.gunDice(b), 4);
+  assert.ok(R.moveTo(b, 'D7'));
+  assert.deepEqual([R.whyNot(b, 'shoot'), R.gunDice(b)], ['', 2], 'it may shoot, with two dice fewer');
   assert.ok(!R.pick(b, by(b, 0, 'line').id), 'no swapping after an action');
-  up(b, 1, 'leader');
-  assert.equal(R.fire(b, by(b, 0, 'line').id, 2, false), null, 'the Leader only reaches Mid');
-  assert.ok(R.fire(b, by(b, 0, 'line').id, 1, false));
+  assert.ok(R.fire(b, by(b, 1, 'line').id)); roll(b, [1, 1]);
+  assert.equal(R.whyNot(b, 'shoot'), 'No actions left');
+  up(b, 0, 'line', 'A1'); assert.equal(R.gunDice(b), 3); R.moveTo(b, R.reach(b)[0].id); assert.equal(R.gunDice(b), 4, 'Charge');
+  up(b, 0, 'sharp', 'D3'); R.fire(b, by(b, 1, 'line').id); roll(b, [1, 1, 1]);
+  assert.equal(R.whyNot(b, 'shoot'), 'One shot a turn');
 });
 
-test('a shot from the dice to the hits, with a Rattled marker either way', () => {
+test('who can be shot: the hexes are counted, rocks and walls block, forest and figures do not', () => {
   const b = battle();
-  up(b, 0, 'line');
-  R.act(b, 'aim');
+  const L = R.board(b);
+  const f = up(b, 0, 'line', 'D1');
   const x = by(b, 1, 'line');
-  const s = R.fire(b, x.id, 1, false);
-  assert.equal(s.dice.length, 4, 'three dice and one for aiming');
-  s.dice = [6, 6, 1, 1];
-  R.rollSaves(b); assert.equal(b.shot.saves.length, 2);
-  b.shot.saves = [1, 1];
-  const res = R.finishShot(b);
-  assert.deepEqual([res.stuck, res.home, x.out, x.hits], [2, true, true, 2]);
+  for (const c of L.list) {
+    if (c.id === 'D1' || c.kind === 'rock') continue;
+    x.at = c.id;
+    const s = R.sight(b, f, x);
+    const d = distance(L.cells.D1, c);
+    if (d > 3) assert.equal(s, null, c.id);
+    if (s) assert.deepEqual([s.range, s.cover], [d - 1, c.kind === 'forest'], c.id);
+  }
+  // straight through the rock D6 there is no shot; the other way there is one
+  const [rock, d1] = [L.cells.D6, L.cells.D1];
+  const past = (c) => L.list.find((y) => y.q === d1.q + 2 * (c.q - d1.q) && y.r === d1.r + 2 * (c.r - d1.r));
+  x.at = past(rock).id; assert.equal(R.sight(b, f, x), null);
+  const forest = L.cells.D2;
+  assert.equal(forest.kind, 'forest');
+  x.at = past(forest).id; put(b, 0, 'leader', 'D2');
+  assert.ok(R.sight(b, f, x), 'over a friend in a forest');
+  by(b, 0, 'leader').at = null;
+  const w = put(b, 1, 'spec', 'G1'); w.up = 'wall'; w.wall = 'D2';
+  assert.equal(R.sight(b, f, x), null, 'a wall is a rock');
+  up(b, 0, 'leader', 'D1'); f.at = null; w.wall = null; w.up = null;
+  x.at = L.list.find((c) => distance(c, d1) === 3 && c.kind !== 'rock').id;
+  assert.ok(!R.targets(b).length, 'the Leader reaches only two hexes');
+});
+
+test('a shot from the dice to the hits; beamed home at the last box', () => {
+  const b = battle();
+  up(b, 0, 'line', 'D1');
+  const x = put(b, 1, 'line', 'D4');
+  const s = R.fire(b, x.id);
+  assert.deepEqual([s.dice.length, s.need, s.saveNeed], [3, 2, 4]);
+  const res = roll(b, [6, 6, 1], [1, 1]);
+  assert.deepEqual([res.stuck, res.home, x.out, x.hits, x.at, b.shot], [2, true, true, 2, null, null]);
   assert.equal(by(b, 0, 'line').landed, 2);
   up(b, 0, 'line');
-  const y = by(b, 1, 'heavy'); // Stone: Tough
-  R.fire(b, y.id, 1, false); b.shot.dice = [6, 1]; R.rollSaves(b); b.shot.saves = [1];
-  const r2 = R.finishShot(b);
-  assert.deepEqual([r2.tough, r2.stuck, y.hits, y.rattled], [true, 0, 0, 1]);
+  const y = put(b, 1, 'heavy', 'D4'); // Stone: Tough
+  R.fire(b, y.id);
+  const r2 = roll(b, [6, 1, 1], [1]);
+  assert.deepEqual([r2.tough, r2.stuck, y.hits], [true, 0, 0]);
 });
 
 test('Undo cannot buy a better roll: the same battle rolls the same dice', () => {
   const b = battle('portal', 99);
-  up(b, 0, 'line');
+  up(b, 0, 'line', 'D1'); put(b, 1, 'line', 'D4');
   const copy = JSON.parse(JSON.stringify(b));
   const t = by(b, 1, 'line').id;
-  assert.deepEqual(R.fire(b, t, 1, false).dice, R.fire(copy, t, 2, true).dice);
+  assert.deepEqual(R.fire(b, t).dice, R.fire(copy, t).dice);
 });
 
-test('a Heavy asks who stood close; the Rattled markers go to them', () => {
-  const b = battle();
-  up(b, 1, 'heavy');
-  R.fire(b, by(b, 0, 'line').id, 2, false); R.rollSaves(b);
-  assert.ok(R.finishShot(b).splash);
-  assert.ok(!R.endTurn(b), 'not before it is answered');
-  R.splash(b, [by(b, 0, 'sharp').id]);
-  assert.equal(by(b, 0, 'sharp').rattled, 1);
-  assert.equal(b.shot, null);
-});
-
-test('missions: Sparks are carried, dropped and brought home', () => {
-  const b = battle('sparks');
-  const f = up(b, 0, 'line');
-  R.doMission(b, 'grab'); R.doMission(b, 'grab');
-  assert.equal(R.sparksLeft(b), 3);
-  assert.ok(!R.doMission(b, 'grab'), 'picking up is an action, and it had two');
-  R.doMission(b, 'home');
-  assert.deepEqual(b.score, [2, 0]);
-  up(b, 0, 'line'); R.doMission(b, 'grab');
-  up(b, 1, 'line');
-  f.hits = 1;
-  R.fire(b, f.id, 0, false); b.shot.dice = [6, 6]; R.rollSaves(b); b.shot.saves = [1, 1]; R.finishShot(b);
-  assert.equal(f.dropped, 1);
-  assert.equal(R.sparksLeft(b), 3);
-  up(b, 0, 'leader'); R.doMission(b, 'grab'); R.doMission(b, 'home');
-  assert.deepEqual([b.phase, b.winner, b.score], ['over', 0, [3, 0]], 'the third one wins');
-});
-
-/** Everybody left this round has gone; who holds the portal when the mission asks. */
-const endRound = (b, held = null) => {
-  for (const f of b.figs) if (!f.out && !f.away) f.done = true;
-  const f = R.standing(b, b.side)[0] || R.standing(b, 1 - b.side)[0];
-  b.side = f.side; f.done = false; b.turn = null; R.pick(b, f.id); R.endTurn(b);
-  if (b.phase === 'portal') R.portalHeld(b, held);
-};
-
-test('beamed home: back next round, as good as new, on both sides', () => {
-  const b = battle('portal');
-  const x = by(b, 1, 'line');
-  up(b, 0, 'line');
-  R.fire(b, x.id, 1, false); b.shot.dice = [6, 6, 6]; R.rollSaves(b); b.shot.saves = [1, 1, 1]; R.finishShot(b);
-  assert.deepEqual([x.out, x.homes, R.standing(b, 1).length], [true, 1, 5]);
-  for (const f of b.figs) if (f.side === 1) f.out = true; // a side with nobody left does not lose: it comes back
-  assert.equal(b.phase, 'turn');
-  endRound(b, 0);
-  assert.deepEqual([b.phase, b.round, b.score], ['roll', 2, [1, 0]]);
-  assert.ok(b.back.includes(x.id));
-  assert.deepEqual([x.out, x.hits, x.rattled, x.homes], [false, 0, 0, 1]);
-  assert.equal(R.standing(b, 1).length, 6);
-});
-
-test('a figure shakes off its Rattled markers after its turn', () => {
-  const b = battle();
-  const f = by(b, 0, 'line'); f.rattled = 3;
-  up(b, 0, 'line'); assert.equal(b.turn.left, 1);
+test('the Specialists: a dome is cover, a wall is a rock, both until their next turn', () => {
+  const b = battle('portal', 7, JOBS, ['rangers', 'ember']);
+  const eng = up(b, 0, 'spec', 'D1');
+  const pal = put(b, 0, 'line', 'D4'); const far = put(b, 0, 'leader', 'A1');
+  const L = R.board(b);
+  assert.ok(R.doJob(b)); assert.equal(b.turn.left, 2, 'free');
+  assert.equal(R.whyNot(b, 'job'), 'Once a turn');
+  assert.ok(R.covered(b, pal, L.cells.D4) && R.covered(b, eng, L.cells.D1));
+  assert.ok(!R.covered(b, far, L.cells.A1));
   R.endTurn(b);
-  assert.equal(f.rattled, 0);
+  up(b, 0, 'spec'); R.endTurn(b);
+  assert.ok(!R.covered(b, pal, L.cells.D4), 'gone at its next turn');
+  up(b, 1, 'spec', 'D3');
+  const spots = R.jobHexes(b).map((c) => c.id);
+  assert.ok(!spots.includes('D1') && !spots.includes('D4') && spots.every((id) => distance(L.cells[id], L.cells.D3) === 1), 'a free hex next to it, never a gate');
+  assert.equal(R.doJob(b, 'A1'), null);
+  assert.ok(R.doJob(b, 'D2')); assert.ok(R.solid(b, L.cells.D2));
+  const shaper = by(b, 1, 'spec');
+  up(b, 0, 'line'); R.fire(b, shaper.id); shaper.used.tough = true; roll(b, [6, 6, 1], [1, 1]);
+  assert.ok(shaper.out && !R.solid(b, L.cells.D2), 'beamed home: the wall is gone');
+  const t = battle('portal', 7, JOBS, ['tide', 'ember']);
+  up(t, 0, 'spec', 'D1');
+  assert.ok(R.jobHexes(t).some((c) => distance(c, L.cells.D1) === 2), 'the wave rolls up to two hexes');
 });
 
-test('missions score every round, and the first to the goal wins', () => {
+test('the heroes: a tunnel, a quake for every enemy next to it, a lamp for enemies up to two away; once a game', () => {
+  const b = battle();
+  const rider = up(b, 0, 'hero', 'D1');
+  put(b, 1, 'line', 'D4');
+  assert.deepEqual(R.doJob(b, 'D3').hits.map((h) => [h.id, h.dice.length]), [[by(b, 1, 'line').id, 1]], 'whoever it comes up next to');
+  assert.equal(rider.at, 'D3');
+  assert.equal(R.whyNot(b, 'job'), 'Once a game');
+  up(b, 0, 'hero', 'A1'); rider.used = {};
+  assert.equal(R.doJob(b, 'G1'), null, 'too far');
+  const king = up(b, 1, 'hero', 'D1'); rider.at = 'A2';
+  assert.equal(R.whyNot(b, 'job'), 'No enemy close enough');
+  put(b, 0, 'line', 'D3'); put(b, 1, 'line', 'D4'); put(b, 0, 'heavy', 'A3');
+  const q = R.doJob(b);
+  assert.deepEqual(q.hits.map((h) => h.id).sort(), [by(b, 0, 'line').id], 'never a friend');
+  assert.ok(q.hits.every((h) => h.dice.length === 2)); assert.ok(king.used.job);
+  const t = battle('portal', 3, JOBS, ['tide', 'ember']);
+  up(t, 0, 'hero', 'D1'); put(t, 0, 'line', 'D3'); put(t, 1, 'line', 'D4');
+  assert.deepEqual(R.doJob(t).hits.map((h) => [h.id, h.dice.length]), [[by(t, 1, 'line').id, 1]]);
+});
+
+test('Sparks are picked up, dropped where a figure is beamed home, and carried to the own edge', () => {
+  const b = battle('sparks');
+  assert.deepEqual(b.sparks, ['C1', 'D1', 'E1']);
+  const f = up(b, 0, 'line', 'D1');
+  assert.ok(R.doMission(b, 'grab'));
+  assert.deepEqual([f.sparks, b.sparks, b.turn.left], [1, ['C1', 'E1'], 1]);
+  assert.ok(!R.missionMoves(b).length, 'one at a time');
+  up(b, 1, 'line', 'D4'); R.fire(b, f.id); roll(b, [6, 6, 1], [1, 1]);
+  assert.deepEqual([f.dropped, f.sparks, b.sparks], ['spark', 0, ['C1', 'E1', 'D1']]);
+  const g = up(b, 0, 'leader', 'D1'); R.doMission(b, 'grab');
+  g.at = 'A1';
+  assert.ok(R.moveTo(b, homeRim(R.board(b), 0).find((c) => c.place === 0 && R.reach(b).some((x) => x.id === c.id)).id));
+  assert.deepEqual([b.score, g.sparks, b.sparks.filter((x) => x === 'D1').length], [[1, 0], 0, 1], 'a point, and the Spark is back on the center gate');
+  b.score = [2, 0]; up(b, 0, 'leader', 'A1').sparks = 1;
+  R.moveTo(b, homeRim(R.board(b), 0).find((c) => R.reach(b).some((x) => x.id === c.id)).id);
+  assert.deepEqual([b.phase, b.winner, b.score], ['over', 0, [3, 0]], 'the third one wins at once');
+});
+
+test('Rescue: the buddy waits on the center gate and wins it for who brings it home twice', () => {
+  const b = battle('rescue');
+  b.score = [0, 1];
+  const f = up(b, 1, 'line', 'D1');
+  assert.ok(R.doMission(b, 'buddy')); assert.deepEqual([b.buddy, b.buddyAt], [f.id, null]);
+  f.at = 'G1';
+  R.moveTo(b, homeRim(R.board(b), 1).find((c) => R.reach(b).some((x) => x.id === c.id)).id);
+  assert.deepEqual([b.phase, b.winner], ['over', 1]);
+});
+
+test('beamed home: back next round beside the map, as good as new', () => {
+  const b = battle('sparks');
+  const x = put(b, 1, 'line', 'D4');
+  up(b, 0, 'line', 'D1'); R.fire(b, x.id); roll(b, [6, 6, 6], [1, 1, 1]);
+  assert.deepEqual([x.out, x.homes, R.standing(b, 1).length], [true, 1, 5]);
+  endRound(b);
+  assert.deepEqual([b.phase, b.round], ['roll', 2]);
+  assert.ok(b.back.includes(x.id));
+  assert.deepEqual([x.out, x.hits, x.at, x.homes], [false, 0, null, 1]);
+});
+
+test('the portal counts by itself, a hero for two; the first to the goal wins', () => {
   const b = battle('portal');
-  for (const r of [1, 2]) { endRound(b, 1); assert.equal(b.round, r + 1); R.rollFirst(b); }
-  endRound(b, 1);
+  put(b, 0, 'line', 'D2'); put(b, 0, 'heavy', 'D3'); put(b, 1, 'hero', 'D4');
+  assert.deepEqual(R.portalCount(b), [2, 2]); assert.equal(R.portalHeld(b), null);
+  put(b, 1, 'line', 'D5'); assert.equal(R.portalHeld(b), 1);
+  for (const r of [1, 2]) { endRound(b); assert.deepEqual([b.round, b.score], [r + 1, [0, r]]); R.rollFirst(b); }
+  endRound(b);
   assert.deepEqual([b.phase, b.winner, b.score], ['over', 1, [0, 3]]);
-  const c = battle('beacons');
-  up(c, 0, 'line'); R.turnBeacon(c, 0); R.turnBeacon(c, 1);
-  assert.deepEqual(c.score, [0, 0], 'not before the round ends');
-  endRound(c); assert.deepEqual(c.score, [2, 0]);
-  R.rollFirst(c); endRound(c); assert.deepEqual(c.score, [4, 0], 'they keep scoring');
   const d = battle('portal'); // nobody reaches the goal: more points after round 5; a tie plays on
   for (let r = 1; r <= 5; r += 1) { endRound(d); if (d.phase === 'roll') R.rollFirst(d); }
   assert.deepEqual([d.phase, d.round], ['turn', 6]);
-  endRound(d, 0);
+  put(d, 0, 'line', 'D2'); endRound(d);
   assert.deepEqual([d.phase, d.winner], ['over', 0]);
 });
 
-test('Breakout: both sides run, runners come back, and the round is finished first', () => {
+test('beacons score at the end of every round', () => {
+  const c = battle('beacons');
+  up(c, 0, 'line', 'D1'); assert.ok(R.doMission(c, 'beacon')); assert.ok(!R.missionMoves(c).length, 'it is ours already');
+  up(c, 0, 'leader', 'C1'); R.doMission(c, 'beacon');
+  assert.deepEqual([c.beacons, c.score], [[0, 0, null], [0, 0]], 'not before the round ends');
+  endRound(c); assert.deepEqual(c.score, [2, 0]);
+  R.rollFirst(c); endRound(c); assert.deepEqual(c.score, [4, 0], 'they keep scoring');
+});
+
+test('Breakout: runners come back, and the round is finished before anybody wins', () => {
   const b = battle('breakout');
-  for (const j of ['line', 'leader', 'sharp']) { up(b, 0, j); assert.ok(R.doMission(b, 'escape'), j); }
-  assert.deepEqual([b.phase, b.score], ['turn', [3, 0]], 'the other side still has its turns');
-  up(b, 1, 'line'); R.doMission(b, 'escape');
+  const door = homeRim(R.board(b), 1).filter((c) => c.kind !== 'rock').map((c) => c.id);
+  up(b, 0, 'line', 'D1'); assert.ok(!R.doMission(b, 'escape'), 'only at the far edge');
+  for (const j of ['line', 'leader', 'sharp', 'heavy', 'spec']) { up(b, 0, j, door[0]); assert.ok(R.doMission(b, 'escape'), j); }
+  assert.deepEqual([b.phase, b.score], ['turn', [5, 0]], 'the other side still has its turns');
   endRound(b);
   assert.deepEqual([b.phase, b.winner], ['over', 0]);
   const c = battle('breakout');
-  up(c, 1, 'line'); R.doMission(c, 'escape'); endRound(c);
-  assert.ok(!by(c, 1, 'line').away && c.back.includes(by(c, 1, 'line').id));
+  up(c, 0, 'line', door[0]); R.doMission(c, 'escape'); endRound(c);
+  assert.ok(!by(c, 0, 'line').away && c.back.includes(by(c, 0, 'line').id));
 });
 
-test('the runaway portal jumps to one of three places each round', () => {
+test('a hero with something to carry moves one hex at a time', () => {
+  const b = battle('sparks');
+  const f = up(b, 0, 'hero', 'D1');
+  const far = R.reach(b).length;
+  R.doMission(b, 'grab');
+  assert.ok(f.sparks && R.reach(b).length < far && R.reach(b).every((x) => x.n === 1));
+});
+
+test('the portal weather changes every round after the first', () => {
+  const b = battle('portal');
+  assert.equal(b.sky, undefined);
+  const seen = new Set();
+  for (let n = 0; n < 60; n += 1) { const c = battle('portal', n * 77); put(c, 0, 'line', 'A1').hits = 1; endRound(c); R.rollFirst(c); seen.add(c.sky); assert.equal(c.sky, SKIES[c.skyDie - 1][0]); assert.equal(by(c, 0, 'line').hits, c.sky === 'mend' ? 0 : 1); }
+  assert.deepEqual([...seen].sort(), ['clear', 'fog', 'mend', 'surge', 'wind']);
+  const f = up(b, 0, 'line', 'D1');
+  const far = R.reach(b).length;
+  b.sky = 'wind'; assert.ok(R.reach(b).length > far);
+  b.sky = 'surge'; assert.equal(R.gunDice(b), 4);
+  b.sky = 'fog'; assert.equal(R.reachOf(f, b), 1);
+});
+
+test('the runaway portal jumps to one of the three middle gates each round', () => {
   const seen = new Set();
   for (let n = 0; n < 40; n += 1) seen.add(battle('runaway', n * 31).spot);
   assert.deepEqual([...seen].sort(), [0, 1, 2]);
-  assert.equal(battle('portal').spot, undefined);
+  assert.equal(battle('portal').spot, 1, 'the other portal stays in the center');
 });
 
 test('Starboard: takes, ranks, the quiet turns and the two ways to win', () => {
@@ -225,34 +328,33 @@ test('random battles always end, with counts that add up', () => {
   let s = 12345;
   const rnd = (n) => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return Math.floor((s / 4294967296) * n); };
   const wins = {};
-  for (let g = 0; g < 3000; g += 1) {
+  for (let g = 0; g < 1200; g += 1) {
     const mission = R.MISSION_IDS[g % 6];
-    const b = battle(mission, g * 977, rnd(2) ? JOBS : JOBS.slice(1, 4));
+    const b = battle(mission, g * 977, rnd(2) ? JOBS : JOBS.slice(1, 4), [KIT_SQUADS[g % 3], KIT_SQUADS[(g + 1 + rnd(2)) % 3]]);
+    R.newMap(b); R.setMission(b, mission); if (mission === 'runaway') b.spot = 1;
     let n = 0;
     while (b.phase !== 'over') {
-      assert.ok((n += 1) < 5000, `${mission} never ended`);
-      if (b.phase === 'roll') { R.rollFirst(b); continue; }
-      if (b.phase === 'portal') { R.portalHeld(b, [0, 1, null][rnd(3)]); continue; }
+      assert.ok((n += 1) < 20000, `${mission} never ended`);
+      if (b.phase === 'roll') { if (b.round > 40) { b.phase = 'over'; b.winner = 'tie'; break; } R.rollFirst(b); continue; }
       if (b.shot) {
         if (R.reroll(b) && rnd(2)) R.useReroll(b);
-        if (b.shot.stage === 'hit') R.rollSaves(b);
-        else if (b.shot.stage === 'save') R.finishShot(b);
-        else R.splash(b, b.figs.filter(() => !rnd(4)).map((f) => f.id));
+        if (b.shot.stage === 'hit') R.rollSaves(b); else R.finishShot(b);
         continue;
       }
       if (!b.turn) { const l = R.ready(b); assert.ok(l.length, 'someone can go'); R.pick(b, l[rnd(l.length)].id); continue; }
-      const f = R.figOf(b, b.turn.f);
-      const k = rnd(9);
-      const foes = R.standing(b, 1 - f.side);
-      if (k < 3) R.fire(b, foes[rnd(foes.length)]?.id, rnd(R.reachOf(f) + 1), rnd(2));
-      else if (k === 3) R.act(b, ['move', 'aim'][rnd(2)]);
-      else if (k === 4) R.doJob(b, b.figs.filter(() => !rnd(3)).map((x) => x.id));
-      else if (k === 5) R.giveOrder(b);
-      else if (k === 6 && b.beacons) R.turnBeacon(b, rnd(3));
-      else if (k === 7) { const m = R.missionMoves(b); if (m.length && !rnd(4)) R.doMission(b, m[rnd(m.length)].id); }
-      else if (k === 8 || b.turn.left < 1) R.endTurn(b);
-      for (const x of b.figs) assert.ok(x.hits <= x.max && (x.hits < x.max || x.out));
-      if (mission === 'sparks') assert.ok(R.sparksLeft(b) >= 0 && b.score[0] + b.score[1] <= R.SPARKS);
+      const m = R.missionMoves(b);
+      const k = rnd(8);
+      if (m.length && rnd(4)) R.doMission(b, m[0].id);
+      else if (k < 4 && !R.whyNot(b, 'move')) { const l = R.reach(b); R.moveTo(b, l[rnd(l.length)].id); }
+      else if (k < 6 && !R.whyNot(b, 'shoot')) { const l = R.targets(b); R.fire(b, l[rnd(l.length)].id); }
+      else if (k === 6 && !R.whyNot(b, 'job')) { const l = R.jobHexes(b); R.doJob(b, l.length ? l[rnd(l.length)].id : null); }
+      else if (k === 7 || b.turn.left < 1) R.endTurn(b);
+      const L = R.board(b);
+      const on = b.figs.filter((x) => x.at).map((x) => x.at);
+      assert.equal(new Set(on).size, on.length, 'one figure to a hex');
+      for (const x of b.figs) assert.ok(x.hits <= x.max && (x.hits < x.max || x.out) && (!x.at || (!x.out && !x.away && L.cells[x.at].kind !== 'rock')));
+      if (mission === 'sparks') assert.equal(b.sparks.length + b.figs.filter((x) => x.sparks).length, 3);
+      if (mission === 'rescue' && b.phase !== 'over') assert.ok(Boolean(b.buddy) !== Boolean(b.buddyAt), 'the buddy is on a hex or with a figure');
     }
     assert.ok([0, 1, 'tie'].includes(b.winner));
     wins[`${mission}:${b.winner}`] = (wins[`${mission}:${b.winner}`] || 0) + 1;

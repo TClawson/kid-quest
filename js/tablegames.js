@@ -3,7 +3,7 @@
 // 2026-12-17 to 2026-12-20:
 // - Starboard: a short battle on an ordinary chess or checkers board, no dice. One squad a side:
 //   the hero and five troopers, each with its own move, firing rays and jumping like checkers.
-// - Portal Skirmish: a battle on the kitchen table with terrain, a printed range stick and dice.
+// - Portal Skirmish: a battle on the kitchen table, on a map of big hex tiles that is new every game, with dice.
 //   Each figure acts on its own with two actions; the materials in its recipe give a small perk.
 // Both names are working names: the kids name the games (the printed rules have a line for it).
 //
@@ -18,6 +18,8 @@
 
 import { squadById, squadRecipes, recipeById, picCell, PIC_W, PIC_H, sheetUrl } from './craftrecipes.js';
 import { matById } from './craftmats.js';
+import { corners, hexSvg, tileSvg, mapSvg, MAP_BOX } from './hexart.js';
+import { TILE_IDS, layout } from './hexmap.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const f = (n) => Math.round(n * 10) / 10;
@@ -61,8 +63,8 @@ const DARK_SQ = '#c49a6c';
 export const PERKS = {
   stone: ['Tough', 'Shrug off the first hit that sticks each game.'],
   ember: ['Hot shot', 'Once a game, reroll all misses.'],
-  seaglass: ['Sharp eye', 'Hits at Long on a 4 or more.'],
-  vine: ['Hidden', 'Counts as in cover at Long range.'],
+  seaglass: ['Sharp eye', 'Hits from 3 hexes away on a 4 or more.'],
+  vine: ['Hidden', 'Counts as in forest when shot from 3 hexes away.'],
   prism: ['Veteran', 'One reroll every round.'],
 };
 
@@ -379,26 +381,10 @@ function fig(x, y, side, { a = -90, r = 7, i = null, dim = false } = {}) {
 }
 /** Where a figure's gun tip is. */
 const gunTip = (x, y, a, r = 7) => [x + Math.cos((a * Math.PI) / 180) * r * 1.7, y + Math.sin((a * Math.PI) / 180) * r * 1.7];
-/** A book or a box seen from above. */
-const box = (x, y, w, h, color = '#c0392b', rot = 0) => `<g transform="rotate(${rot} ${f(x + w / 2)} ${f(y + h / 2)})"><rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="2" fill="${color}" stroke="${INK}" stroke-width="1.5"/><rect x="${f(x + w - 4)}" y="${f(y + 2)}" width="2.5" height="${f(h - 4)}" fill="#fff" fill-opacity="0.55"/></g>`;
-/** The tabletop: a light wood rectangle. */
-const table = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#ecd7b0" stroke="${INK}" stroke-width="1.6"/><path d="M${x + 6} ${f(y + h * 0.3)}h${w - 30}M${x + 20} ${f(y + h * 0.62)}h${w - 40}M${x + 10} ${f(y + h * 0.85)}h${w - 60}" stroke="#d9bf8f" stroke-width="1.2"/>`;
-/** The range stick from x, y along angle a (degrees), len long: Short, Mid and Long bands. */
-function stickSvg(x, y, a, len, w, { i = null, labels = false } = {}) {
-  let out = `<g${i === null ? '' : fresh(i)} transform="translate(${f(x)} ${f(y)}) rotate(${f(a)})">`;
-  const bands = [['#b2f2bb', 'Short'], ['#ffec99', 'Mid'], ['#ffc9c9', 'Long']];
-  bands.forEach(([c], n) => { out += `<rect x="${f((n * len) / 3)}" y="${f(-w / 2)}" width="${f(len / 3)}" height="${w}" fill="${c}"/>`; });
-  out += `<rect x="0" y="${f(-w / 2)}" width="${f(len)}" height="${w}" fill="none" stroke="${INK}" stroke-width="1.3"/>`;
-  out += `<path d="M${f(len / 3)} ${f(-w / 2)}v${w}M${f((2 * len) / 3)} ${f(-w / 2)}v${w}" stroke="${INK}" stroke-width="1.3"/>`;
-  if (labels) bands.forEach(([, t], n) => { out += label(((n + 0.5) * len) / 3, w * 0.3, t, { size: Math.min(9, w * 0.8) }); });
-  return `${out}</g>`;
-}
 const check = (x, y, s = 10, i = null) => `<path${i === null ? '' : fresh(i)} d="M${f(x - s * 0.6)} ${f(y)}L${f(x - s * 0.15)} ${f(y + s * 0.45)}L${f(x + s * 0.65)} ${f(y - s * 0.5)}" fill="none" stroke="${GREEN}" stroke-width="${f(s * 0.3)}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const nope = (x, y, s = 10, i = null) => `<path${i === null ? '' : fresh(i)} d="M${f(x - s / 2)} ${f(y - s / 2)}L${f(x + s / 2)} ${f(y + s / 2)}M${f(x + s / 2)} ${f(y - s / 2)}L${f(x - s / 2)} ${f(y + s / 2)}" stroke="${RED}" stroke-width="${f(s * 0.3)}" stroke-linecap="round"/>`;
-/** A shield sign (cover). */
+/** A shield sign. */
 const shield = (x, y, s, i = null) => `<path${i === null ? '' : fresh(i)} d="M${f(x)} ${f(y - s)}L${f(x + s * 0.85)} ${f(y - s * 0.6)}V${f(y)}Q${f(x + s * 0.8)} ${f(y + s * 0.75)} ${f(x)} ${f(y + s)}Q${f(x - s * 0.8)} ${f(y + s * 0.75)} ${f(x - s * 0.85)} ${f(y)}V${f(y - s * 0.6)}Z" fill="#a5d8ff" stroke="${INK}" stroke-width="${f(s * 0.16)}" stroke-linejoin="round"/>`;
-/** A Rattled marker: a yellow disc with a zigzag. */
-const rattled = (x, y, r, i = null) => `<g${i === null ? '' : fresh(i)}><circle cx="${f(x)}" cy="${f(y)}" r="${r}" fill="#ffe066" stroke="${INK}" stroke-width="${f(r * 0.14)}"/><path d="M${f(x - r * 0.6)} ${f(y + r * 0.1)}l${f(r * 0.3)} ${f(-r * 0.4)}l${f(r * 0.3)} ${f(r * 0.6)}l${f(r * 0.3)} ${f(-r * 0.6)}l${f(r * 0.3)} ${f(r * 0.4)}" fill="none" stroke="${INK}" stroke-width="${f(r * 0.16)}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
 /** A Spark: a glowing four-point star. */
 const spark = (x, y, r, i = null) => `<path${i === null ? '' : fresh(i)} d="M${f(x)} ${f(y - r)}Q${f(x + r * 0.15)} ${f(y - r * 0.15)} ${f(x + r)} ${f(y)}Q${f(x + r * 0.15)} ${f(y + r * 0.15)} ${f(x)} ${f(y + r)}Q${f(x - r * 0.15)} ${f(y + r * 0.15)} ${f(x - r)} ${f(y)}Q${f(x - r * 0.15)} ${f(y - r * 0.15)} ${f(x)} ${f(y - r)}Z" fill="#ffd43b" stroke="#9c36b5" stroke-width="${f(r * 0.14)}" stroke-linejoin="round"/>`;
 /** A little robot buddy's face. */
@@ -408,28 +394,41 @@ const beacon = (x, y, r) => `<g><path d="M${f(x - r * 0.35)} ${f(y + r * 0.7)}L$
 /** The portal: rings of light. */
 const portal = (x, y, r) => `<g><circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="#e5dbff" stroke="#7048e8" stroke-width="${f(r * 0.14)}"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 0.62)}" fill="#b197fc" stroke="#7048e8" stroke-width="${f(r * 0.1)}"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 0.28)}" fill="#fff"/></g>`;
 
+// a few hexes for a step picture: [q, r, kind] around (cx, cy), s a side
+const hexAt = (cx, cy, s) => (q, r) => [cx + 1.5 * q * s, cy + Math.sqrt(3) * s * (r + q / 2)];
+const hexes = (list, at, s) => list.map(([q, r, kind = 'open', tile = 'A']) => hexSvg(tile, kind, ...at(q, r), s, { name: false })).join('');
+const lit = (at, s, q, r, color, i = null) => `<polygon${i === null ? '' : fresh(i)} points="${corners(...at(q, r), s * 0.9)}" fill="${color}" fill-opacity="0.35" stroke="${color}" stroke-width="2"/>`;
+/** A small map with its seven tiles where a guide's picture wants them. */
+const GUIDE_MAP = { t: ['B', 'C', 'D', 'F', 'G', 'A', 'E'], r: [2, 0, 5, 1, 3, 4, 2] };
+const smallMap = (x, y, h, o = {}) => mapSvg(GUIDE_MAP, { s: 10, names: false, edge: [SIDE.a.fill, SIDE.b.fill], ...o }).replace('<svg ', `<svg x="${x}" y="${y}" width="${h}" height="${h}" `);
+
 function skNeed() {
-  let out = svgOpen('Figures or paper figures, a range stick, dice, and books for cover') + paper();
-  out += fig(34, 46, 'a', { r: 12, a: -45 }) + fig(76, 46, 'b', { r: 12, a: -135 });
-  out += label(55, 80, 'figures');
-  out += die(140, 44, 28, 5) + die(176, 50, 28, 3);
-  out += label(158, 80, 'dice');
-  out += box(206, 18, 36, 48, '#2f6b4f', 6);
-  out += label(224, 80, 'books');
-  out += stickSvg(18, 112, 0, 224, 18, { labels: true });
-  out += label(130, 140, 'a range stick (printed)');
-  out += label(130, 152, '18 cm: Short, Mid and Long', { size: 8, weight: 400 });
+  let out = svgOpen('Figures or paper figures, seven big map tiles and dice') + paper();
+  out += fig(40, 44, 'a', { r: 13, a: -45 }) + fig(84, 44, 'b', { r: 13, a: -135 });
+  out += label(62, 78, 'figures');
+  out += die(48, 112, 28, 5) + die(84, 118, 28, 3) + label(66, 150, 'dice');
+  const at = hexAt(188, 80, 21);
+  out += hexes([[0, 0, 'gate'], [0, -1, 'forest'], [1, -1], [1, 0], [0, 1, 'rock'], [-1, 1], [-1, 0]], at, 21);
+  out += label(188, 152, 'seven big map tiles (printed)');
   return `${out}</svg>`;
 }
 
 function skSetup() {
-  let out = svgOpen('A table about 70 centimeters square, with books and boxes spread for cover') + paper();
-  out += table(56, 8, 154, 154);
-  out += box(76, 54, 30, 20, '#c0392b', -12) + box(150, 40, 26, 34, '#2f6b4f', 8) + box(112, 88, 34, 22, '#5f3dc4', 4) + box(70, 108, 22, 28, '#e67700', -6) + box(166, 104, 30, 20, '#1c7ed6', 14);
-  [90, 120, 150, 180].forEach((x, k) => { out += fig(x, 150, 'a', { a: -90, i: k }) + fig(x, 20, 'b', { a: 90 }); });
-  out += `<path d="M42 8V162M38 8H46M38 162H46" stroke="${INK}" stroke-width="1.4"/>`;
-  out += label(22, 80, 'about', { size: 8 }) + label(22, 90, '70 cm', { size: 8 });
-  out += label(236, 24, 'their', { size: 8 }) + label(236, 33, 'edge', { size: 8 }) + label(236, 146, 'your', { size: 8 }) + label(236, 155, 'edge', { size: 8 });
+  let out = svgOpen('Shuffle the seven big tiles, turn them any way, put one in the middle and six around it') + paper();
+  out += smallMap(100, 5, 160);
+  const at = hexAt(48, 52, 13);
+  out += hexes([[0, 0, 'gate', 'E'], [0, -1, 'open', 'E'], [1, -1, 'rock'], [1, 0, 'open', 'E'], [0, 1, 'forest'], [-1, 1, 'open', 'E'], [-1, 0, 'open', 'E']], at, 13);
+  out += arrow(18, 104, 80, 104, { bend: 16, w: 2.6, i: 0 });
+  out += label(49, 132, 'shuffle and turn', { size: 9 });
+  return `${out}</svg>`;
+}
+
+function skHome() {
+  let out = svgOpen('Your home is your own two tiles; figures step on from the outside edge') + paper();
+  out += smallMap(50, 5, 160);
+  out += fig(20, 56, 'a', { a: 0, r: 9 }) + fig(20, 100, 'a', { a: 0, r: 9 }) + fig(240, 70, 'b', { a: 180, r: 9 }) + fig(240, 114, 'b', { a: 180, r: 9 });
+  out += arrow(36, 56, 70, 58, { w: 2.8, i: 0, color: SIDE.a.fill }) + arrow(36, 100, 58, 98, { w: 2.8, i: 1, color: SIDE.a.fill }) + arrow(224, 70, 202, 72, { w: 2.8, i: 2, color: SIDE.b.fill }) + arrow(224, 114, 190, 112, { w: 2.8, i: 3, color: SIDE.b.fill });
+  out += label(24, 148, 'your home', { size: 8.5 }) + label(234, 148, 'their home', { size: 8.5 });
   return `${out}</svg>`;
 }
 
@@ -443,7 +442,7 @@ const MISSION_ICONS = [
 ];
 const MISSION_SHORT = ['Spark grab', 'Hold the portal', 'Rescue', 'Beacons', 'Breakout', 'Runaway portal'];
 
-/** A mission's sign (0 to 5) and an action's (0 to 3: move, shoot, aim, job), for the battle screen. */
+/** A mission's sign (0 to 5) and an action's (0 to 3: move, shoot, mission, job), for the battle screen. */
 export const missionPic = (i) => `<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${MISSION_ICONS[i](20, 20)}</svg>`;
 export const actionPic = (i) => `<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${ACTIONS[i][1](20, 20)}</svg>`;
 
@@ -467,11 +466,17 @@ function skRound() {
   let out = svgOpen('High roll goes first, then take turns: one figure each until every figure has gone') + paper();
   out += die(26, 50, 26, 5, { color: SIDE.a.light }) + die(26, 96, 26, 2, { color: SIDE.b.light });
   out += label(26, 76, 'goes first', { size: 7.5 });
-  out += table(56, 12, 196, 146);
-  const order = [['a', 96, 134], ['b', 110, 36], ['a', 154, 128], ['b', 168, 42], ['a', 210, 136], ['b', 222, 34]];
-  order.forEach(([s, x, y], k) => {
-    out += fig(x, y, s, { a: s === 'a' ? -90 : 90, r: 8 });
-    out += `<g${fresh(k)}><circle cx="${x + 13}" cy="${y - 11}" r="7" fill="#fff" stroke="${INK}" stroke-width="1.4"/>${label(x + 13, y - 7.6, String(k + 1), { size: 9 })}</g>`;
+  const [x0, y0, size] = [78, 4, 164];
+  out += smallMap(x0, y0, size);
+  const L = layout(GUIDE_MAP);
+  const [bx, by, bw] = MAP_BOX(10);
+  const free = (from, to) => L.list.filter((c) => c.kind === 'open' && c.x > from && c.x < to).sort((a, b) => a.y - b.y);
+  const [left, right] = [free(-6, -2), free(2, 6)];
+  const spots = [0, 0.45, 0.99].flatMap((t) => [['a', left[Math.floor(t * left.length)]], ['b', right[Math.floor(t * right.length)]]]);
+  spots.forEach(([s, c], k) => {
+    const x = x0 + ((c.x * 10 - bx) * size) / bw; const y = y0 + ((c.y * 10 - by) * size) / bw;
+    out += fig(x, y, s, { a: s === 'a' ? 0 : 180, r: 7 });
+    out += `<g${fresh(k)}><circle cx="${f(x)}" cy="${f(y - 13)}" r="6.5" fill="#fff" stroke="${INK}" stroke-width="1.3"/>${label(x, y - 9.8, String(k + 1), { size: 8.5 })}</g>`;
   });
   return `${out}</svg>`;
 }
@@ -479,12 +484,12 @@ function skRound() {
 const ACTIONS = [
   ['Move', (x, y) => arrow(x - 12, y + 6, x + 12, y - 6, { w: 3, cls: false })],
   ['Shoot', (x, y) => ray(x - 13, y + 6, x + 13, y - 6, 5)],
-  ['Aim', (x, y) => `<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="${INK}" stroke-width="2.4"/><path d="M${x} ${y - 15}V${y - 5}M${x} ${y + 5}V${y + 15}M${x - 15} ${y}H${x - 5}M${x + 5} ${y}H${x + 15}" stroke="${INK}" stroke-width="2.4"/>`],
+  ['Mission', (x, y) => portal(x, y, 11)],
   ['Job', (x, y) => `<g transform="translate(${x} ${y}) scale(15)">${glyph('hero', GOLD)}</g>`],
 ];
 
 function skActions() {
-  let out = svgOpen('Each figure does two things: move, shoot, aim, or its job') + paper();
+  let out = svgOpen('Each figure does two things: move, shoot, a mission action or its job') + paper();
   ACTIONS.forEach(([t, draw], k) => {
     const x = 22 + k * 57;
     const on = k < 2;
@@ -498,70 +503,51 @@ function skActions() {
 }
 
 function skMove() {
-  let out = svgOpen('Move up to the Mid mark on the stick; climbing counts double') + paper();
-  out += table(6, 10, 248, 150);
-  out += stickSvg(30, 120, 0, 150, 14, { labels: true });
-  out += fig(30, 92, 'a', { a: 0, r: 11, dim: true });
-  out += arrow(44, 80, 126, 80, { w: 2.8, i: 0 });
-  out += fig(130, 92, 'a', { a: 0, r: 11, i: 1 });
-  out += `<path d="M130 106V128" stroke="${INK}" stroke-width="1.4" stroke-dasharray="3 2"/>`;
-  out += box(186, 40, 52, 44, '#5f3dc4', 0) + fig(210, 60, 'b', { a: 180, r: 9 });
-  out += label(212, 104, 'climbing:', { size: 8 }) + label(212, 114, 'counts double', { size: 8 });
+  let out = svgOpen('A move goes up to two hexes, not through rocks or enemies') + paper();
+  const at = hexAt(84, 86, 28);
+  out += hexes([[0, -1], [0, 0], [0, 1], [1, -1], [1, 0, 'rock'], [2, -2], [2, -1], [2, 0], [3, -2, 'forest'], [3, -1], [-1, 0], [-1, 1]], at, 28);
+  for (const [q, r] of [[1, -1], [2, -2], [2, -1]]) out += lit(at, 28, q, r, GREEN, 0);
+  out += fig(...at(0, 0), 'a', { a: -30, r: 10 });
+  const [x1, y1] = at(0, 0); const [x2, y2] = at(1, -1); const [x3, y3] = at(2, -1);
+  out += arrow(x1 + 12, y1 - 8, x2 - 6, y2 + 4, { w: 3, i: 1 }) + arrow(x2 + 6, y2 + 4, x3 - 8, y3 - 5, { w: 3, i: 2 });
+  out += fig(...at(3, -1), 'b', { a: 180, r: 10 });
+  return `${out}</svg>`;
+}
+
+function skRange() {
+  let out = svgOpen('Count the hexes: next to it hits on 3 or more, two away on 4, three away on 5') + paper();
+  const at = hexAt(30, 66, 28);
+  out += hexes([[0, 0], [0, 1], [1, 0], [2, -1], [2, 0], [3, -1]], at, 28);
+  const row = [[1, 0, '3+'], [2, -1, '4+'], [3, -1, '5+']];
+  row.forEach(([q, r, n], k) => { const [x, y] = at(q, r); out += `<g${fresh(k)}><circle cx="${f(x)}" cy="${f(y)}" r="15" fill="#fff" stroke="${INK}" stroke-width="1.8"/>${label(x, y + 5, n, { size: 13 })}</g>`; });
+  out += fig(...at(0, 0), 'a', { a: 10, r: 11 });
+  out += die(222, 48, 34, 5, { i: 3 }) + check(222, 86, 16, 4) + label(222, 112, 'a 5 hits', { size: 8 }) + label(222, 122, 'at 2 hexes', { size: 8 });
+  out += label(100, 162, '1, 2 or 3 hexes away', { size: 9 });
   return `${out}</svg>`;
 }
 
 function skSight() {
-  let out = svgOpen('Hold the stick from the gun to the target: through a wall means no shot') + paper();
-  out += table(6, 10, 120, 150) + table(134, 10, 120, 150);
-  // clear: the stick reaches the target
-  const a1 = -42;
-  const [g1x, g1y] = gunTip(28, 132, a1, 9);
-  out += stickSvg(g1x, g1y, a1, 112, 9, { i: 0 }) + fig(28, 132, 'a', { a: a1, r: 9 }) + fig(96, 72, 'b', { a: 135, r: 9 });
-  out += check(66, 34, 16, 1);
-  // a wall in the way
-  out += `<rect x="186" y="70" width="12" height="44" rx="2" fill="#868e96" stroke="${INK}" stroke-width="1.5"/>`;
-  const a2 = -42;
-  const [g2x, g2y] = gunTip(156, 132, a2, 9);
-  out += stickSvg(g2x, g2y, a2, 112, 9, { i: 2 }) + fig(156, 132, 'a', { a: a2, r: 9 }) + `<rect x="186" y="70" width="12" height="44" rx="2" fill="#868e96" stroke="${INK}" stroke-width="1.5"/>` + fig(226, 72, 'b', { a: 135, r: 9 });
-  out += nope(208, 34, 16, 3);
-  return `${out}</svg>`;
-}
-
-function skCover() {
-  let out = svgOpen('If the stick brushes something on the way, the target is in cover') + paper();
-  out += table(6, 10, 248, 150);
-  const a = -19.5;
-  const [gx, gy] = gunTip(30, 132, a, 10);
-  out += stickSvg(gx, gy, a, 170, 11, { i: 0 });
-  out += box(82, 97, 40, 34, '#e67700', 0);
-  out += fig(30, 132, 'a', { a, r: 10 }) + fig(196, 74, 'b', { a: 160, r: 10 });
-  out += shield(196, 40, 12, 1);
-  out += label(232, 44, 'in cover', { size: 8.5 });
-  out += `<circle${fresh(2)} cx="121" cy="98" r="9" fill="none" stroke="${RED}" stroke-width="2.4"/>`;
-  return `${out}</svg>`;
-}
-
-function skHit() {
-  let out = svgOpen('Roll the gun’s dice: 4 or more hits, 3 at Short, 5 at Long') + paper();
-  out += stickSvg(20, 30, 0, 220, 22);
-  [['Short', '3+'], ['Mid', '4+'], ['Long', '5+']].forEach(([t, n], k) => { out += label(20 + (k + 0.5) * (220 / 3), 28, t, { size: 8 }) + label(20 + (k + 0.5) * (220 / 3), 39, `hits on ${n}`, { size: 8 }); });
-  [[5, true], [2, false], [4, true]].forEach(([n, hit], k) => {
-    const x = 78 + k * 52;
-    out += die(x, 92, 36, n, { i: k });
-    out += hit ? check(x, 134, 16, 3 + k) : nope(x, 134, 14, 3 + k);
-  });
-  out += label(130, 162, 'a target at Mid: two hits', { size: 8, weight: 400 });
+  let out = svgOpen('A string from the middle of one hex to the middle of the other: a rock in the way means no shot') + paper();
+  const half = (cx, kind, i, ok) => {
+    const at = hexAt(cx, 84, 25);
+    let s = hexes([[0, 1], [0, 0, kind], [0, -1], [-1, 0], [-1, 1], [1, 0], [1, -1]], at, 25);
+    const [x1, y1] = at(0, 1); const [x2, y2] = at(0, -1);
+    s += `<path${fresh(i)} d="M${f(x1)} ${f(y1)}L${f(x2)} ${f(ok ? y2 : 84 + 12)}" stroke="${RAY}" stroke-width="4" stroke-linecap="round"/>`;
+    s += fig(x1, y1, 'a', { a: -90, r: 9 }) + fig(x2, y2, 'b', { a: 90, r: 9 });
+    return s + (ok ? check(cx + 48, 26, 16, i + 1) : nope(cx + 48, 26, 16, i + 1));
+  };
+  out += half(66, 'forest', 0, true) + half(192, 'rock', 2, false);
   return `${out}</svg>`;
 }
 
 function skSave() {
-  let out = svgOpen('The target rolls a die for each hit: 5 or more saves it, 4 in cover') + paper();
+  let out = svgOpen('The target rolls a die for each hit: 5 or more saves it, 4 in forest') + paper();
   out += fig(40, 82, 'b', { a: 180, r: 16 });
   out += label(40, 118, 'the target', { size: 8 });
   out += die(118, 62, 36, 6, { color: SIDE.b.light, i: 0 }) + die(196, 62, 36, 2, { color: SIDE.b.light, i: 1 });
   out += shield(118, 112, 12, 2) + label(118, 140, 'saved!', { size: 9 });
   out += `<g${fresh(3)}><rect x="186" y="100" width="20" height="20" fill="#fff" stroke="${INK}" stroke-width="1.8"/>${check(196, 110, 14)}</g>` + label(196, 140, 'it sticks', { size: 9 });
-  out += label(157, 160, '5+ saves · 4+ in cover', { size: 8, weight: 400 });
+  out += label(157, 160, '5+ saves · 4+ in forest', { size: 8, weight: 400 });
   return `${out}</svg>`;
 }
 
@@ -580,19 +566,6 @@ function skHits() {
   out += `<g${fresh(4)}><path d="M64 150V102M58 146V110M70 146V110" stroke="#74c0fc" stroke-width="2.4" stroke-dasharray="4 3" stroke-linecap="round"/>${spark(52, 108, 5)}${spark(78, 116, 4)}</g>`;
   out += fig(64, 152, 'a', { a: -90, r: 9, dim: true });
   out += label(150, 132, 'last box ticked:', { size: 9 }) + label(150, 144, 'beamed home', { size: 9 }) + label(150, 156, 'back next round', { size: 8, weight: 400 });
-  return `${out}</svg>`;
-}
-
-function skRattled() {
-  let out = svgOpen('A figure that is shot at takes a Rattled marker; with two it gets only one action') + paper();
-  out += fig(60, 84, 'a', { a: -60, r: 20 });
-  out += rattled(96, 64, 12, 0) + rattled(98, 102, 12, 1);
-  out += label(72, 140, 'two Rattled markers', { size: 8.5 });
-  out += arrow(124, 84, 150, 84, { w: 2.4, cls: false });
-  out += `<rect x="164" y="50" width="44" height="66" rx="5" fill="#fff3bf" stroke="#e8a400" stroke-width="3"/>`;
-  out += ACTIONS[0][1](186, 76) + label(186, 108, 'Move', { size: 8.5 });
-  out += `<rect x="214" y="50" width="38" height="66" rx="5" fill="#fff" stroke="#adb5bd" stroke-width="1.4" stroke-dasharray="4 3"/>`;
-  out += label(208, 140, 'only one action', { size: 8.5 });
   return `${out}</svg>`;
 }
 
@@ -634,23 +607,22 @@ export function starboardGuide() {
   };
 }
 
-/** "Portal Skirmish": a battle on the table with a range stick and dice (the plan's Game 1). */
+/** "Portal Skirmish": a battle on a map of hexes with dice (the plan's Game 1). */
 export function skirmishGuide() {
   return {
     id: 'portal-skirmish', title: 'Portal Skirmish', icon: '🌀',
     steps: [
-      { title: 'What you need', words: 'Figures or paper ones, a range stick, dice, and books for cover.', svg: skNeed() },
-      { title: 'Set up', words: 'Clear a table about 70 cm square. Spread books and boxes for cover.', svg: skSetup() },
-      { title: 'Pick a mission', words: 'Roll a die for the mission. Start up to Mid from your own edge.', svg: skMission() },
+      { title: 'What you need', words: 'Figures or paper ones, the seven map tiles, some dice and the markers.', svg: skNeed() },
+      { title: 'Build the map', words: 'Shuffle and turn the tiles. One in the middle, six around it.', svg: skSetup() },
+      { title: 'Your home', words: 'Two tiles are your home. Your figures step on from their outside edge.', svg: skHome() },
+      { title: 'Pick a mission', words: 'Roll a die for the mission. Reach its goal first and you win.', svg: skMission() },
       { title: 'Take turns', words: 'High roll goes first. Take turns: one figure each, until every figure has gone.', svg: skRound() },
-      { title: 'Two actions', words: 'Each figure does two things: move, shoot, aim or its job.', svg: skActions() },
-      { title: 'Move', words: 'Move up to Mid. Climbing counts double. You can still shoot after.', svg: skMove() },
-      { title: 'Can you see it?', words: 'Stick from the gun to the target. Through a wall? No shot.', svg: skSight() },
-      { title: 'Cover', words: 'Stick brushes something on the way? The target is in cover.', svg: skCover() },
-      { title: 'Roll to hit', words: "Roll the gun's dice. 4 or more hits; 3 at Short, 5 at Long.", svg: skHit() },
-      { title: 'Save', words: 'Target rolls a die per hit: 5 or more saves, 4 in cover.', svg: skSave() },
-      { title: 'Hits stick', words: "Troopers take 2 hits, heroes 4. Beamed home? Back at your edge next round.", svg: skHits() },
-      { title: 'Rattled', words: 'Shot at? Take a marker. Two means one action. They go after its turn.', svg: skRattled() },
+      { title: 'Two actions', words: 'Each figure does two things: move, shoot, a mission action or its job.', svg: skActions() },
+      { title: 'Move', words: 'A move is up to 2 hexes. Not through rocks or enemies.', svg: skMove() },
+      { title: 'Roll to hit', words: "Count the hexes, roll the gun's dice: 3 or more hits next door.", svg: skRange() },
+      { title: 'Rocks block', words: 'String from middle to middle. A rock in the way? No shot.', svg: skSight() },
+      { title: 'Save', words: 'Target rolls a die per hit: 5 or more saves, 4 in forest.', svg: skSave() },
+      { title: 'Hits stick', words: 'Troopers take 2 hits, heroes 4. Beamed home? Step on again next round.', svg: skHits() },
       { title: 'Who wins', words: "Reach the mission's goal first, or lead after five rounds. Shake hands!", svg: skWin() },
     ],
   };
@@ -825,50 +797,57 @@ export function starboardPages() {
 
 /** Each job's gun and its own rules: [name, words, a playtest rule?]. */
 export const SK_JOBS = {
-  hero: { gun: '3 dice · up to Mid', gunTry: true },
-  leader: { gun: '2 dice · up to Mid', gunTry: true, rules: [['Rally', 'Job action: friends within Short drop their Rattled markers.'], ['Orders', 'Once a round, one friend gets an extra action.']] },
-  line: { gun: '3 dice · up to Long', gunTry: true },
-  heavy: { gun: '5 dice · up to Long', gunTry: true, rules: [['Heavy gun', 'If it moves and then shoots, it rolls 2 dice fewer.', true], ['Splash', 'Every figure within 4 cm of the target gets a Rattled marker too.']] },
-  sharp: { gun: '3 dice · up to Long', gunTry: true, rules: [['Long eye', 'Hits at Long on a 4 or more.'], ['Aimed shot', "When it aims, cover doesn't help the target."]] },
-  spec: { gun: '2 dice · up to Mid', gunTry: true },
+  hero: {}, // its own, from its squad (HERO_GUNS)
+  leader: { gun: '2 dice · up to 2 hexes', rules: [['Orders', 'Once a round, one friend gets an extra action.']] },
+  line: { gun: '3 dice · up to 3 hexes', rules: [['Charge', 'If it moves and then shoots, it rolls 1 die more.']] },
+  heavy: { gun: '4 dice · up to 3 hexes', rules: [['Heavy gun', 'If it moves and then shoots, it rolls 2 dice fewer.']] },
+  sharp: { gun: '3 dice · up to 3 hexes', rules: [['Long eye', 'Hits from 3 hexes away on a 4 or more.'], ['Keen shot', "Forest doesn't help its target."]] },
+  spec: { gun: '2 dice · up to 2 hexes' },
 };
 /** The same guns and traits as numbers, for the battle screen's dice (battlerules.js): keep both in step. */
 export const GUNS = {
-  hero: { dice: 3, reach: 1 }, leader: { dice: 2, reach: 1 }, line: { dice: 3, reach: 2 },
-  heavy: { dice: 5, reach: 2 }, sharp: { dice: 3, reach: 2 }, spec: { dice: 2, reach: 1 },
-}; // reach: 0 Short, 1 Mid, 2 Long
+  leader: { dice: 2, reach: 1 }, line: { dice: 3, reach: 2 },
+  heavy: { dice: 4, reach: 2 }, sharp: { dice: 3, reach: 2 }, spec: { dice: 2, reach: 1 },
+}; // reach: 0 is 1 hex, 1 is 2, 2 is 3
+export const HERO_GUNS = { rangers: { dice: 2, reach: 2 }, ember: { dice: 4, reach: 1 }, tide: { dice: 3, reach: 1 } };
 export const HEAVY_MOVED = 2; // a Heavy that moves, then shoots, rolls this many dice fewer
+export const LINE_MOVED = 1; // and a Line figure this many more
+const gunWords = (g) => `${g.dice} dice · up to ${g.reach + 1} hexes`;
+/** The portals' weather, from round 2 on, by the die: [id, name, words]. It keeps every round a new puzzle. */
+export const SKIES = [
+  ['clear', 'Clear', 'Nothing special.'], ['clear', 'Clear', 'Nothing special.'],
+  ['wind', 'Tailwind', 'Every move goes 1 hex farther this round.'],
+  ['fog', 'Fog', 'Nobody can shoot farther than 2 hexes this round.'],
+  ['surge', 'Power surge', 'Every gun rolls 1 die more this round.'],
+  ['mend', 'Mending light', 'Every figure on the map clears 1 hit right now.'],
+];
 export const HERO_BOXES = 4;
 export const TRAIT_FX = { rangers: { hit: 1 }, ember: { save: 1, saveBest: 3 }, tide: { dodge: 1 } }; // one easier to hit; to save, never better than 3; to be hit, one harder
 /**
  * Each squad's one trait (Taylor 2026-12-21: a kid asked for squads that play more differently, kept
- * simple and even). The Rangers' guns hit one easier; the Ember Clan's saves are one easier, never
- * better than 3 (else a Clan figure in cover that takes cover would save on a 2). A dice simulation
- * of five troopers a side, with and without heroes, at close, middle and open tables, put the Rangers
- * at 43 to 51 wins in 100. The Tide Watch is one harder to hit (a 6 always hits): the same kind of
- * simulation with the battle screen's own rules put it at 47 to 53 wins in 100 against the Rangers and
- * 41 to 57 against the Clan. With the rules of 2026-12-23 (moving players, all six missions) every
- * pair of squads stays at 43 to 53. Printed on every card of the squad and on the missions page.
+ * simple and even). The Rangers' guns hit one easier; the Ember Clan's saves are one easier. scripts/skirmish-sim.mjs lets
+ * computer players play thousands of whole games: every pair of squads came out near even in every mission
+ * (2026-12-23). Printed on every card of the squad and on the missions page.
  */
 export const SQUAD_TRAITS = {
-  rangers: ['Ray guns', 'Every shot hits one easier: 3 or more, 2 at Short, 4 at Long. A 1 always misses.'],
-  ember: ['Rock armor', 'Troopers save one easier: 4 or more, 3 in cover. Never better than 3.'],
-  tide: ['Sea fog', 'Shots at it hit one worse: 5 or more, 4 at Short. A 6 always hits.'],
+  rangers: ['Ray guns', 'Every shot hits one easier: 2 or more next door, 3 at 2 hexes, 4 at 3.'],
+  ember: ['Rock armor', 'Troopers save one easier: 4 or more, 3 in forest.'],
+  tide: ['Sea fog', 'Shots at it hit one worse: 4 or more next door, 5 at 2 hexes, 6 at 3.'],
 };
 
-/** The squads' own Specialist and hero moves. */
+/** The squads' own Specialist and hero moves: [name, what it does, its kind for battlerules.js]. */
 export const SK_SQUAD = {
   rangers: {
-    spec: [['Shield dome', 'Job action: put the dome marker touching it. Figures within 4 cm of the marker are in cover until its next turn.']],
-    hero: [['Tunnel', 'Once a game, job action: it burrows and bursts up anywhere within Long. Every figure touching it gets a Rattled marker.']],
+    spec: [['Shield dome', 'Free, once a turn: until its next turn, it and friends next to it count as in forest.', 'dome']],
+    hero: [['Tunnel', 'Once a game, an action: it burrows to any free hex up to 3 away, even past rocks. Roll 1 die at every enemy next to it there.', 'tunnel']],
   },
   ember: {
-    spec: [['Raise a wall', 'Job action: stand a wall within Short. It blocks moves and the stick until the Shaper\'s next turn.', true]],
-    hero: [['Quake stomp', 'Once a game, job action: every figure within Short gets a Rattled marker, and the hero rolls 1 die at each.', true]],
+    spec: [['Raise a wall', 'Free, once a turn: put a wall on a hex next to it, not on a gate. It is a rock until its next turn.', 'wall']],
+    hero: [['Quake stomp', 'Once a game, an action: roll 2 dice at every enemy next to it.', 'quake']],
   },
   tide: {
-    spec: [['Moving wave', 'Job action: stand the wave within Short. It blocks moves and the stick until his next turn. Once, a friend who moves may roll it along, up to Short.', true]],
-    hero: [['Light the lamp', 'Once a game, job action: every enemy within Short is dazzled and gets a Rattled marker.', true]],
+    spec: [['Moving wave', 'Free, once a turn: put the wave on a hex up to 2 away, not on a gate. It is a rock until its next turn.', 'wave']],
+    hero: [['Light the lamp', 'Once a game, an action: roll 1 die at every enemy up to 2 hexes away.', 'lamp']],
   },
 };
 
@@ -877,6 +856,7 @@ export function figureCard(squad, job) {
   const look = LOOK[squad];
   const recipe = recipeById(SQUAD_JOBS[squad][job]);
   const jd = SK_JOBS[job];
+  const gun = jd.gun || gunWords(HERO_GUNS[squad]);
   const rules = [...(jd.rules || []), ...(SK_SQUAD[squad]?.[job] || [])];
   const hero = job === 'hero';
   const perks = perksOf(recipe);
@@ -884,8 +864,8 @@ export function figureCard(squad, job) {
   const trait = SQUAD_TRAITS[squad];
   const lines = [
     trait ? `<li class="tg-trait"><b>${esc(trait[0])}:</b> ${esc(trait[1])} ${TRY}</li>` : '',
-    hero ? `<li><b>Actions</b> 3 a turn</li><li><b>Big:</b> counts as two figures, and is never in cover. ${TRY}</li>` : '',
-    `<li><b>Gun</b> ${esc(jd.gun)}${jd.gunTry ? ` ${TRY}` : ''}</li>`,
+    hero ? `<li><b>Actions</b> 3 a turn</li><li><b>Big:</b> counts as two figures. Forest never helps it. When it carries something, a move is only 1 hex.</li>` : '',
+    `<li><b>Gun</b> ${esc(gun)}${jd.gunTry ? ` ${TRY}` : ''}</li>`,
     ...rules.map(([n, w, t]) => `<li><b>${esc(n)}:</b> ${esc(w)}${t ? ` ${TRY}` : ''}</li>`),
     ...perks.map((p) => `<li class="tg-perk"><b>${esc(p.name)}</b> (${esc(p.matName)}): ${esc(p.words)}</li>`),
   ].join('');
@@ -905,62 +885,67 @@ function skCardsPage(squad) {
 
 /** The plan's missions, for a die roll: [name, set up, how to win]. */
 export const MISSIONS = [
-  ['Spark grab', 'Put the 5 Sparks across the middle of the table.', 'Touch a Spark and use an action to pick it up, then carry it to your own edge: 1 point. Beamed home? The Spark stays where the figure stood. First to 3.'],
-  ['Hold the portal', 'Put the portal in the middle.', 'At the end of every round, the side with more figures within Short of it scores 1. First to 3.'],
-  ['Rescue', 'Put the robot buddy in the middle.', 'Touch the buddy and use an action to take it along. Beamed home? The buddy stays where the figure stood. Walk it off your own edge to win.'],
-  ['Beacons', 'Put the 3 beacons across the middle, arrows pointing sideways.', 'Touch a beacon and use an action to turn its arrow to your edge. At the end of every round, each beacon pointing at you scores 1. First to 7.'],
-  ['Breakout', 'Nothing to put out.', 'Run! Each figure that gets off the far edge scores 1, and is back at your own edge next round. First to 3, but finish the round.'],
-  ['Runaway portal', 'Keep the portal ready.', 'At the start of every round roll a die for where the portal jumps: 1 or 2 left, 3 or 4 middle, 5 or 6 right. At the end of the round, more figures within Short of it scores 1. First to 3.'],
+  ['Spark grab', 'Put a Spark on each of the 3 middle gates.', 'Stand on a Spark and use an action to pick it up. Carry it to the outside edge of your home: 1 point, and the Spark goes to the center gate. Beamed home? It stays on that hex. First to 3.'],
+  ['Hold the portal', 'Put the portal on the center gate.', 'At the end of every round, the side with more figures on the center tile scores 1. First to 3.'],
+  ['Rescue', 'Put the robot buddy on the center gate.', 'Stand on the buddy and use an action to take it along. Carry it to the outside edge of your home: 1 point, and it goes back to the center gate. Beamed home? It stays on that hex. First to 2.'],
+  ['Beacons', 'Put a beacon on each of the 3 middle gates.', 'Stand on a beacon and use an action to turn it to you. At the end of every round, each beacon turned to you scores 1. First to 7.'],
+  ['Breakout', 'Nothing to put out.', 'Get to the outside edge of their home and use an action to run off: 1 point, and it steps on again next round. First to 5, but finish the round.'],
+  ['Runaway portal', 'Keep the portal ready.', 'At the start of every round roll a die for its gate: 1 or 2 top, 3 or 4 center, 5 or 6 bottom. At the end of the round, more figures on that tile scores 1. First to 3.'],
 ];
 
 function skRulesPage1() {
-  return `${top('🌀', 'Portal Skirmish: rules', 'Portals have opened between the worlds. Squads race to grab the glowing Sparks that spill out. The mission decides who wins, so keep moving: shooting alone never scores. Portal Skirmish is only a working name.')}
+  return `${top('🌀', 'Portal Skirmish: rules', 'Portals have opened between the worlds. Squads race to grab the glowing Sparks that spill out. Only the mission scores, so keep moving. Portal Skirmish is only a working name.')}
     ${nameLine}
     <div class="tg-rules">
-      <h2>Set up</h2>
+      <h2>Build the map</h2>
       <ul>
-        <li>A table about 70 cm square, with 3 to 6 books and boxes for cover.</li>
-        <li>Both sides bring the same number of figures, 3 to 6. <b>A hero counts as two.</b> A younger player may take one extra trooper, or play 2 against 2 with a grown-up.</li>
-        <li>No figure printed yet? Use its paper figure. A paper figure shoots from its edge, and the stick only needs to touch its edge. ${TRY}</li>
-        <li>Roll a die for the mission (next page) and put out what it needs. Each side starts anywhere up to Mid from its own table edge. ${TRY}</li>
-        <li>Same squad on both sides? One side puts a paper marker by each of its figures.</li>
+        <li>Shuffle the seven big tiles, turn each any way you like, and put one in the middle and six around it. A new map every game.</li>
+        <li>The players sit left and right. The two tiles on your side are your <b>home</b>. The three tiles between the homes have the <b>middle gates</b>: top, center and bottom.</li>
+        <li>Every hex has a name, like C4. One figure to a hex.</li>
+        <li><b>Forest:</b> a figure in it is harder to hurt. <b>Rock:</b> nobody can stand on it or shoot through it.</li>
+      </ul>
+      <h2>The squads</h2>
+      <ul>
+        <li>Both sides bring the same number of figures, 3 to 6. <b>A hero counts as two.</b> A younger player may take one extra trooper.</li>
+        <li>No figure printed yet? Use its paper figure. Same squad on both sides? One side puts a paper marker by each of its figures.</li>
+        <li>Roll a die for the mission (next page). The figures start beside the map.</li>
       </ul>
       <h2>A round</h2>
       <ul>
-        <li>Both players roll a die. The high roll goes first.</li>
+        <li>Both players roll a die. The high roll goes first. From round 2 on, one more die says the <b>portal weather</b> (next page).</li>
         <li>Take turns: use one figure, then the other side uses one, until every figure has gone. If one side runs out, the other finishes its figures.</li>
-        <li>At the end of the round, count the mission's points. Then every figure that was beamed home comes back, touching its own edge anywhere its player likes, with all its boxes clear. ${TRY}</li>
-        <li>The first side to reach the mission's goal wins. Nobody has after round 5? More points wins.</li>
+        <li>Then count the mission's points. The first side to reach the goal wins. Nobody has after round 5? More points wins. A tie? One more round.</li>
+        <li>Figures that were beamed home are ready again, with all their boxes clear.</li>
       </ul>
       <h2>Two actions</h2>
-      <p>Each figure does two of these on its turn (a hero does three):</p>
+      <p>Each figure does two of these on its turn, in any order (a hero does three):</p>
       <ul>
-        <li><b>Move</b> up to Mid (12 cm). Climbing and rough ground count double.</li>
+        <li><b>Move</b> up to 2 hexes. Friends let you through, enemies and rocks don't.</li>
         <li><b>Shoot</b>, once a turn.</li>
-        <li><b>Aim:</b> add one die to this turn's shot.</li>
-        <li><b>Job action:</b> see its card.</li>
+        <li><b>A mission action</b>, like picking up a Spark.</li>
+        <li><b>A hero's big move:</b> see its card.</li>
       </ul>
-      <p>Moving never spoils a shot. Only the Heavy rolls 2 dice fewer when it moves and then shoots. ${TRY}</p>
+      <p>A figure beside the map steps on at the <b>outside edge</b> of your home: a hex on the rim of the map. That hex is the first one of its move.</p>
       <h2>Shooting</h2>
       <ol>
-        <li>Hold the range stick from the tip of the gun to the target. If it can touch any part of the target without going through terrain, the shot is on. Because it starts at the real gun, the pose matters: a raised rifle fires over a low wall.</li>
-        <li>The stick brushes terrain or another figure on the way? The target is <b>in cover</b>.</li>
-        <li>The stick shows the range: Short to 6 cm, Mid to 12 cm, Long to 18 cm. Farther is out of range.</li>
-        <li>Roll the gun's dice. Each die <b>hits on a 4 or more</b>: 3 or more at Short, 5 or more at Long.</li>
-        <li>The target rolls a die for each hit and <b>saves it on a 5 or more</b>, or a 4 or more in cover.</li>
-        <li>Each hit not saved <b>sticks</b>: tick a box on its card. A trooper has 2 boxes, a hero 4. At its last box it is <b>beamed home</b>: off the table until next round. Nobody is ever killed.</li>
+        <li>Count the hexes to the target, the target's hex too. The card says how far the gun reaches.</li>
+        <li>Lay a string from the middle of one hex to the middle of the other. If it crosses a rock, there is no shot. Running along the edge of one rock is fine; between two rocks is not. Figures and forest never block.</li>
+        <li>Roll the gun's dice. A die hits on <b>3 or more next door, 4 at 2 hexes, 5 at 3 hexes</b>.</li>
+        <li>The target rolls a die for each hit and saves it on a <b>5 or more, or a 4 in forest</b>.</li>
+        <li>Each hit not saved <b>sticks</b>: tick a box on its card. A trooper has 2 boxes, a hero 4. At its last box it is <b>beamed home</b>: off the map until next round. Nobody is ever killed.</li>
       </ol>
-      <h2>Rattled</h2>
-      <p>A figure that is shot at gets a Rattled marker, hit or not. With two it gets only one action. After its turn it drops them all; a Leader's Rally takes them off sooner. ${TRY}</p>
       <h2>Heroes</h2>
-      <p>A hero has three actions, four hit boxes and a move of its own. It is too big to hide, so it is never in cover, and it counts as two figures: when you match the sides and when you count who is near a portal. ${TRY} It joins once its squad has three troopers printed, so most games start without one.</p>
-    </div>`;
+      <p>A hero is too big to hide, so forest never helps it. It counts as two figures when you match the sides and when you count who is on a portal's tile. When it carries a Spark or the buddy, its moves are only 1 hex each.</p>
+    </div>
+    <figure class="tg-map">${mapSvg(GUIDE_MAP, { s: 40, edge: [SIDE.a.fill, SIDE.b.fill] })}
+      <figcaption><b>One way the map can come out.</b> Blue line: the left player's home. Orange line: the right player's home. The three tiles between them have the top, center and bottom gates.</figcaption></figure>`;
 }
 
 function skRulesPage2() {
   const missions = MISSIONS.map(([n, set, win], i) => `<tr><td class="tg-die">${i + 1}</td><th>${esc(n)}</th><td>${esc(set)} ${esc(win)}</td></tr>`).join('');
   const perks = Object.entries(PERKS).map(([m, [n, w]]) => `<tr><th>${esc(matById(m)?.name || m)}</th><td><b>${esc(n)}:</b> ${esc(w)}${m === 'prism' ? ' A Prism figure counts as two when the sides are matched.' : ''}</td></tr>`).join('');
   const traits = KIT_SQUADS.filter((sq) => SQUAD_TRAITS[sq]).map((sq) => `<tr><th>${esc(squadById(sq).name)}</th><td><b>${esc(SQUAD_TRAITS[sq][0])}:</b> ${esc(SQUAD_TRAITS[sq][1])}</td></tr>`).join('');
+  const skies = SKIES.slice(1).map(([, n, w], i) => `<tr><td class="tg-die">${i ? i + 2 : '1, 2'}</td><td><b>${esc(n)}:</b> ${esc(w)}</td></tr>`).join('');
   const track = [1, 2, 3, 4, 5, 6].map((r) => `<tr><th>Round ${r}</th><td></td><td></td></tr>`).join('');
   return `${top('🌀', 'Missions and perks', 'Portal Skirmish. Roll a die before the game for the mission. Reach its goal first and you win. If nobody has after round 5, the side with more points wins. A tie? One more round.')}
     <table class="tg-tab tg-missions"><thead><tr><th>🎲</th><th>Mission</th><th>Set up and how to win</th></tr></thead><tbody>${missions}</tbody></table>
@@ -975,6 +960,9 @@ function skRulesPage2() {
         <p>The pose is only a look: pick the one you like best.</p>
       </div>
       <div>
+        <h2>Portal weather</h2>
+        <p>From round 2 on, roll one more die when the round starts. ${TRY}</p>
+        <table class="tg-tab">${skies}</table>
         <h2>Score</h2>
         <table class="tg-tab tg-track"><thead><tr><th></th><th>Side 1</th><th>Side 2</th></tr></thead><tbody>${track}</tbody></table>
         <p class="tg-note">This is a test game. Rules marked ${TRY} are new. If a rule doesn't work, cross it out, write what worked, and tell a grown-up, so it can be fixed before more figures are printed.</p>
@@ -982,27 +970,12 @@ function skRulesPage2() {
     </div>`;
 }
 
-/** The range stick: 18 cm, Short, Mid and Long, with a tick every centimeter. */
-export function rangeStickSvg() {
-  let out = `<svg class="tg-stick" viewBox="0 0 1800 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Range stick, 18 centimeters">`;
-  [['#b2f2bb', 'Short'], ['#ffec99', 'Mid'], ['#ffc9c9', 'Long']].forEach(([c, t], n) => {
-    out += `<rect x="${n * 600}" y="0" width="600" height="160" fill="${c}"/>`;
-    out += `<text x="${n * 600 + 300}" y="100" font-size="64" font-family="sans-serif" font-weight="800" text-anchor="middle" fill="${INK}">${t}</text>`;
-  });
-  for (let cm = 1; cm < 18; cm += 1) out += `<path d="M${cm * 100} 0v${cm % 6 ? 26 : 160}" stroke="${INK}" stroke-width="${cm % 6 ? 4 : 8}"/>`;
-  out += `<path d="M400 160v-40" stroke="${INK}" stroke-width="6"/><text x="412" y="150" font-size="26" font-family="sans-serif" font-weight="700" fill="${INK}">4 cm</text>`;
-  out += `<text x="16" y="150" font-size="26" font-family="sans-serif" font-weight="700" fill="${INK}">gun end</text>`;
-  out += `<rect x="2" y="2" width="1796" height="156" fill="none" stroke="${INK}" stroke-width="4"/>`;
-  return `${out}</svg>`;
-}
-
 function skFiguresPage() {
-  const sticks = `<div class="tg-sticks"><div class="tg-cutout tg-stickcut">${rangeStickSvg()}</div><div class="tg-cutout tg-stickcut">${rangeStickSvg()}</div></div>`;
   const calib = '<div class="tg-calib"><i></i><span>This line is 10 cm. If it isn\'t, print again at 100% (actual size).</span></div>';
   const squad = (sq) => `<h3 class="tg-sqh" style="--sq:${LOOK[sq].fill}">${esc(squadById(sq).name)} (${LOOK[sq].side})</h3>
       <div class="tg-pieces tg-tight">${JOBS.map((j) => `<div class="tg-cutout tg-p30">${pieceSvg(sq, j)}</div>`).join('')}</div>`;
-  return `${top('🌀', 'Sticks and paper figures', 'Portal Skirmish. Glue the sticks onto card so they stay straight. Cut out a paper figure for each one you have not printed yet.')}
-    ${sticks}${calib}
+  return `${top('🌀', 'Paper figures', 'Portal Skirmish. Cut out a paper figure for each one you have not printed yet.')}
+    ${calib}
     ${KIT_SQUADS.map(squad).join('')}`;
 }
 
@@ -1031,7 +1004,6 @@ function skMarkersPage() {
   const disc = (inner, cls, n, what) => Array.from({ length: n }, () => `<div class="tg-cutout ${cls}"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${what}">${inner}</svg></div>`).join('');
   const ring = (fill) => `<circle cx="50" cy="50" r="48" fill="${fill}" stroke="${INK}" stroke-width="2"/>`;
   const word = (t, y = 88, size = 12) => `<text x="50" y="${y}" font-size="${size}" font-family="sans-serif" font-weight="800" text-anchor="middle" fill="${INK}">${t}</text>`;
-  const rattledM = `${ring('#ffe066')}<path d="M18 52l12 -16l12 24l12 -24l12 24l12 -16" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>${word('Rattled', 84, 13)}`;
   const sparkM = `${ring('#f3d9fa')}${spark(50, 46, 32)}`;
   const beaconM = `${ring('#e9ecef')}<path d="M50 4L60 20H40Z" fill="${INK}"/>${beacon(50, 52, 40)}${word('beacon', 92, 11)}`;
   const robotM = `${ring('#e7f5ff')}${robot(50, 52, 26)}${word('buddy', 92, 11)}`;
@@ -1039,15 +1011,17 @@ function skMarkersPage() {
   const domeM = `${ring('#d0ebff')}<path d="M18 66a32 32 0 0 1 64 0z" fill="#a5d8ff" stroke="#1c7ed6" stroke-width="4"/><path d="M14 66h72" stroke="${INK}" stroke-width="4"/>${word('dome', 88, 13)}`;
   const wall = `<div class="tg-cutout tg-wall"><svg viewBox="0 0 160 80" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Wall to fold"><rect x="1" y="1" width="158" height="78" fill="#a8a29e" stroke="${INK}" stroke-width="1.5"/>${wallBricks()}<path d="M0 40H160" stroke="${INK}" stroke-width="1.2" stroke-dasharray="4 3"/></svg></div>`;
   const wave = `<div class="tg-cutout tg-wall"><svg viewBox="0 0 160 80" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Wave to fold"><rect width="160" height="80" fill="#0b7285"/>${waveHalves()}<rect x="1" y="1" width="158" height="78" fill="none" stroke="${INK}" stroke-width="1.5"/><path d="M0 40H160" stroke="${INK}" stroke-width="1.2" stroke-dasharray="4 3"/></svg></div>`;
-  return `${top('🌀', 'Markers', 'Portal Skirmish. Cut them all out. Fold the walls and the wave along their dashed lines so they stand up.')}
-    <h3 class="tg-sqh">Rattled markers</h3><div class="tg-pieces">${disc(rattledM, 'tg-p20', 12, 'Rattled marker')}</div>
+  return `${top('🌀', 'Markers', 'Portal Skirmish. The dome, wall and wave stay out until the Specialist\'s next turn. Cut them all out. Fold the walls and the wave along their dashed lines so they stand up.')}
     <h3 class="tg-sqh">For the missions: Sparks, beacons, the robot buddy and the portal</h3>
-    <div class="tg-pieces">${disc(sparkM, 'tg-p22', 5, 'Spark')}${disc(beaconM, 'tg-p26', 3, 'Beacon')}${disc(robotM, 'tg-p30', 1, 'Robot buddy')}${disc(portalM, 'tg-p40', 1, 'Portal')}</div>
+    <div class="tg-pieces">${disc(sparkM, 'tg-p22', 3, 'Spark')}${disc(beaconM, 'tg-p26', 3, 'Beacon')}${disc(robotM, 'tg-p30', 1, 'Robot buddy')}${disc(portalM, 'tg-p40', 1, 'Portal')}</div>
     <h3 class="tg-sqh">For the Specialists: the Rangers' shield dome, the Stone Shaper's walls and the Wavewright's wave</h3>
     <div class="tg-pieces">${disc(domeM, 'tg-p26', 1, 'Shield dome')}${wall}${wall}${wave}</div>`;
 }
 
-/** Portal Skirmish's extra printed pages: rules, missions, the squads' cards, sticks and figures, markers. */
+const skTilePage = (tile, i) => `${top('🌀', `Map tile ${tile}`, `Portal Skirmish, tile ${i + 1} of ${TILE_IDS.length}. Print at 100% (actual size) and cut along the thick line. Glued onto card, it lasts longer.`)}
+    <div class="tg-tilebox">${tileSvg(tile)}</div>`;
+
+/** Portal Skirmish's extra printed pages: rules, missions, the squads' cards, paper figures, markers, the seven map tiles. */
 export function skirmishPages() {
-  return [skRulesPage1(), skRulesPage2(), ...KIT_SQUADS.map(skCardsPage), skFiguresPage(), skMarkersPage()];
+  return [skRulesPage1(), skRulesPage2(), ...KIT_SQUADS.map(skCardsPage), skFiguresPage(), skMarkersPage(), ...TILE_IDS.map(skTilePage)];
 }
