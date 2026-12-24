@@ -11,7 +11,7 @@ export let state;
 export function setState(next) { state = next; }
 
 export let ui, $modal, today, esc, kidById, taskById, liveKey, dressed;
-export let save, render, viewKid, markDone, askParentNowOrLater;
+export let save, render, viewKid, markDone, askParentNowOrLater, keepTodaysLists;
 export let toast, actions, openModal, closeModal, confirmModal;
 export let cloud, cloudCfg, family, store, CLOUD_KEY, CLOUD_CACHE_KEY, BUDDIES_KEY;
 export let currentKid, buddyHtml, progressFor, mover, doMove, exerciseInfo, kidTheme;
@@ -21,7 +21,7 @@ export let todaysVisitors, dressedVisitor;
 /** app.js hands over its shared things, by name. */
 export function provide(parts) {
   ({ ui, $modal, today, esc, kidById, taskById, liveKey, dressed } = parts);
-  ({ save, render, viewKid, markDone, askParentNowOrLater } = parts);
+  ({ save, render, viewKid, markDone, askParentNowOrLater, keepTodaysLists } = parts);
   ({ toast, actions, openModal, closeModal, confirmModal } = parts);
   ({ cloud, cloudCfg, family, store, CLOUD_KEY, CLOUD_CACHE_KEY, BUDDIES_KEY } = parts);
   ({ currentKid, buddyHtml, progressFor, mover, doMove, exerciseInfo, kidTheme } = parts);

@@ -167,6 +167,15 @@ test('the Big Jump holds a rare find, a super rare one after a dry spell', () =>
   assert.ok(['rare', 'super'].includes(ALL_FINDS.find((f) => f.key === g2.big.find.key).rarity));
 });
 
+test('playing again asks anew how long it has been since a super rare', () => {
+  let dry = 7;
+  const { g } = run('bg-meadow', { dry: () => dry });
+  assert.equal(g.dry, 7);
+  dry = 0; // the first run found one
+  g.reset();
+  assert.equal(g.dry, 0, 'so the next run on the same screen is an ordinary one');
+});
+
 test('better sleds: they see more, pull finds in, shrug off a bump, and jump twice', () => {
   assert.deepEqual(SLED_ZOOM.map((z) => z > 1), [false, true, true]);
   assert.ok(MAGNET[1] > MAGNET[0]);

@@ -1,6 +1,7 @@
 // A villager's words after a chore stay up until the kid closes them: the village is drawn again
 // a moment after a chore (the cheer ends, the family's copy comes back), and the talk box comes
-// back up each time instead of vanishing before the kid can read it.
+// back up each time instead of vanishing before the kid can read it. And a buddy on its way to
+// someone keeps walking when the village is drawn again.
 // Run: node test/smoke/village-talk.mjs
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
@@ -72,6 +73,21 @@ try {
   await page.clock.runFor(500);
   assert.equal(await box(), null, 'and it stays closed after a redraw');
   console.log('ok: a villager\'s thank-you stays up through redraws until the kid closes it');
+
+  // on the way to the next villager a family update draws the village again: the buddy walks on
+  await page.evaluate(() => { const v = document.querySelector('.screen.kid .village'); v.dataset.probe = 'old'; v.goTask('task_cat'); });
+  await page.clock.runFor(400);
+  assert.equal(await box(), null, 'still walking there');
+  await page.evaluate(async () => {
+    const { applyRemote } = await import('./js/sync-ui.js');
+    const next = JSON.parse(JSON.stringify(window.kidQuest.state));
+    next.kids[0].name = 'Ava B'; // something on the screen changed
+    applyRemote(next);
+  });
+  assert.equal(await page.locator('.village[data-probe="old"]').count(), 0, 'the village was drawn again on the way');
+  for (let i = 0; i < 40 && !(await box()); i += 1) await page.clock.runFor(250);
+  assert.ok(await box(), 'the buddy still gets there, and the villager talks');
+  console.log('ok: a walk goes on when the village is drawn again');
   await ctx.close();
 } finally {
   await browser.close();

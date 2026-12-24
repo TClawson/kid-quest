@@ -139,18 +139,19 @@ export function playWith(kid, v, kind) {
     treasures: kid.digTreasures || {},
     maps: [...new Set([kidTheme(kid), 'bg-meadow', ...(kid.owned || []).filter((id) => id.startsWith('bg-'))])],
     // rounds on this map without its key piece (dig) or since its super rare (treasure hill)
-    dry: (kind === 'dig' ? kid.digDry : kid.sledDry)?.[kidTheme(kid)] || 0,
+    // (the hill asks at the start of each run; the dig counts on by itself)
+    dry: kind === 'dig' ? kid.digDry?.[map0] || 0 : () => currentKid(kid0).sledDry?.[map0] || 0,
     // the trick book (trick jumps) or the shortcut book (the ski race)
     book: kind === 'race' ? (kid.skiBook || {}) : (kid.trickBook || {}),
     // a bike bought in the last day guarantees a golden ramp on its first ride
     newBike: kind === 'tricks' && !kid.trickBook,
     sounds,
     // the photo train: clues the kid has found toward each map's legend
-    clues: (map) => kid.critterClues?.[map] || 0,
+    clues: (map) => currentKid(kid0).critterClues?.[map] || 0,
     // the photo train: villagers' photo requests (photoreq.js), shown on the ride
     requests: kind === 'train' ? requestsOf(kid, today()).open.map((q) => ({ c: q.c, want: q.want, text: `${villagerName(q.by)}: ${askText(q)}` })) : [],
     // the photo train: this map's animals in the album (ROUTE_AT of them opens its side track)
-    found: (map) => Object.keys(kid.critterAlbum || {}).filter((id) => critterById(id)?.map === map).length,
+    found: (map) => Object.keys(currentKid(kid0).critterAlbum || {}).filter((id) => critterById(id)?.map === map).length,
     // the photo train: a ride after dark in Denver (or after 7 PM) is a night ride
     night: kind === 'train' && rideIsNight(),
     // the photo train's zoomers: the first ride on a map always brings one, then about 1 ride in 2,
@@ -205,7 +206,7 @@ export function playWith(kid, v, kind) {
       save();
     },
     // fans: the map's critters that watch keepy-uppy, hockey and football (fans book in the house)
-    fanDry: kid.fanDry?.[map0] || 0,
+    fanDry: () => currentKid(kid0).fanDry?.[map0] || 0, // read at the start of each game
     onFanSeen: (f) => {
       const kid = currentKid(kid0);
       if (f.rarity === 'rare') { kid.fanDry = { ...(kid.fanDry || {}), [f.map]: 0 }; save(); }

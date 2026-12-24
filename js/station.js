@@ -71,11 +71,12 @@
 // each redraw and whenever the reader or the permission changes). On the NFC test page the
 // game's listener stops, as that page keeps its own reader; it starts again after.
 // Every tap comes in through onTap(serial), so a WiFi reader can feed the same screen later.
-// The rules live in stationrules.js. One tap saves only that chore's record for the day.
+// The rules live in stationrules.js. A tap saves only that chore's record for the day,
+// and a finished chore the day's chore list with it (for the history).
 // Station mode and the chores in play are kept in this module only: nothing about the station
 // goes to the family, and closing the app ends it (in-play chores come back from the records).
 
-import { state, ui, save, render, today, esc, kidById, taskById, liveKey, dressed, toast, cloud, cloudCfg, kidTheme, $modal } from './ctx.js';
+import { state, ui, save, render, keepTodaysLists, today, esc, kidById, taskById, liveKey, dressed, toast, cloud, cloudCfg, kidTheme, $modal } from './ctx.js';
 import { applyTaskChange, entryFor, tasksForDay } from './logic.js';
 import { sounds, confetti } from './fx.js';
 import { liveHtml, live } from './live.js';
@@ -627,6 +628,7 @@ export function onTap(serial, now = Date.now()) {
  */
 function finishChore(kid, t, taskId, saveRec, now) {
   applyTaskChange(state, kid.id, t, taskId, saveRec);
+  keepTodaysLists([kid]); // the day's list, for the history (app.js)
   save();
   const p = S.playing.get(kid.id);
   const flourish = Boolean(p) && songProgress(p, now).left > 0;

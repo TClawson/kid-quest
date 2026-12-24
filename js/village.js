@@ -1048,7 +1048,20 @@ function mount(section, handlers) {
     ...(lm ? [landmarkBlock(lm)] : []),
     ...dressed.blocks, // the December tree, lanterns and advent house
   ]);
-  const me = { x: mem.x, y: mem.y, path: [], goal: null, face: mem.face || 1 };
+  // a walk the buddy was in the middle of goes on when the village is drawn again (a family update),
+  // as it does in the rooms (roomwalk.js); one left for another screen a while ago doesn't
+  const walkOn = mem.path?.length && Date.now() - mem.at < 2000;
+  // what it was walking to, as it is in this drawing: a visitor, a play patch or the landmark is
+  // another element now, and a walk the map's own life had asked for ended with the old drawing
+  const goalNow = (g) => {
+    if (!g || g.life || g.flee || (g.person && !people.some((p) => p.id === g.person))) return null;
+    const el = g.visitor || g.landmark;
+    if (!el) return g;
+    const same = [...section.querySelectorAll(`.${el.classList[0]}`)].find((o) => (el.dataset.id ? o.dataset.id === el.dataset.id : o.style.left === el.style.left));
+    return same ? { ...g, [g.visitor ? 'visitor' : 'landmark']: same } : null;
+  };
+  const me = { x: mem.x, y: mem.y, path: walkOn ? mem.path : [], goal: walkOn ? goalNow(mem.goal) : null, face: mem.face || 1 };
+  if (me.path.length) buddyEl.classList.add('walking');
   let S = 3;
   let cam = { x: 0, y: 0 };
   let vw = 0; let vh = 0;
@@ -1710,6 +1723,7 @@ function mount(section, handlers) {
     const k = Math.min(1, dt * 5);
     cam.x += (t.x - cam.x) * k; cam.y += (t.y - cam.y) * k;
     mem.x = me.x; mem.y = me.y; mem.cam = cam; mem.S = S; mem.face = me.face;
+    mem.path = me.path; mem.goal = me.goal; mem.at = Date.now();
     place();
     drawArrows();
     artStep?.(now);

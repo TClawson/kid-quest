@@ -1609,6 +1609,9 @@ export class Fishing {
 
   press() { const L = this.lines.kid; L.held = true; L.downAt = this.t; }
 
+  /** A finger that slides while it holds changes nothing: it just goes on reeling. */
+  drag() {}
+
   release() {
     const L = this.lines.kid;
     this.row = 0;

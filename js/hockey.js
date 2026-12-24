@@ -27,6 +27,7 @@ import { FZ, paintBack, drawSky, drawFront, paintGround, paintIce, oval } from '
 import { HOCKEY_TWISTS, twistFor } from './mapplay.js';
 import { FanWatch } from './fans.js';
 import { SPRITES } from './maparts.js';
+import { keptCanvas } from './pixelkit.js';
 
 export const GAME_SECONDS = 60;
 export const SHOT_ODDS = { red: 0.05, yellow: 0.25, green: 0.55 };
@@ -136,6 +137,7 @@ export class Hockey {
 
   reset() {
     this.phase = 'ready'; this.score = 0; this.newBest = false; this.overAt = 0;
+    this.fans.newGame();
     this.goals = { kid: 0, vis: 0 };
     this.left = GAME_SECONDS;
     this.charge = null; this.ai = { charge: null, stealAt: 0, plan: 0 };
@@ -639,7 +641,7 @@ export class Hockey {
    * the rink does, so it is drawn each frame, under this picture.
    */
   paintRink() {
-    const Z = this.Z; const c = canvas(this.RW * Z, this.H * Z); const x = c.getContext('2d');
+    const Z = this.Z; const c = keptCanvas(this.RW * Z, this.H * Z); const x = c.getContext('2d');
     const rk = this.rink; const R = this.look.rink; const top = rk.y0 - 2;
     this.back = paintBack(this.map, { W: this.W, wide: this.RW, h: top });
     x.drawImage(paintGround(this.map, this.RW, this.H - top, { dim: 0.45, shade: 0 }), 0, top * Z);
