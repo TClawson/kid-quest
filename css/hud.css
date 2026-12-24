@@ -71,7 +71,7 @@ html.kid-full body { background: #1b1430; }
 .k-burger i { display: block; height: 4px; background: var(--px-ink); border-radius: 1px; }
 
 .k-hud .v-hud { left: calc(var(--in) + env(safe-area-inset-left)); bottom: calc(var(--in) + env(safe-area-inset-bottom)); }
-.k-hud .today-btn { min-height: 76px; min-width: 250px; }
+.k-hud .today-btn { min-height: 76px; min-width: 250px; color: #fff; }
 .k-hud .today-btn b { font-size: 1.7rem; }
 .k-hud .hud-chest { width: 76px; height: 76px; }
 .k-hud .hud-chest svg { width: 40px; }
