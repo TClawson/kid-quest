@@ -980,6 +980,172 @@ const west = {
   icon: { sky: ['#8cc2e6', '#c8dee4'], ground: ['#ebc894', '#dcb07a'] },
 };
 
+// ---------- Zion Canyon ----------
+
+export const ZION = {
+  sky: ['#6fb4e4', '#86c2ea', '#9fd0ee', '#b9ddf0', '#d2e8f0', '#e8f0ea'],
+  cloud: ['#c8dcec', '#e0ecf5', '#f3f8fb', '#ffffff'],
+  wall: ['#fff4dc', '#f8e2c2', '#f0c4a0', '#e4a482', '#d48a70', '#c47660'], // the rim's light, cream, then down to red
+  giant: ['#a45448', '#c06e56', '#d88a68', '#e8a884', '#f6cfae'], // shade..light
+  moss: ['#4f8a4c', '#68a656', '#8cc266', '#b0d882'],
+  grass: ['#bcd888', '#a8cc70', '#98be60', '#88b054'], // far to near
+  river: ['#f0d8b0', '#4fb0b0', '#b4ece2'], // its sandy bank, the water, the light on it
+  leaf: ['#4a8a48', '#62a650', '#84c25c', '#aedb78'],
+  pine: ['#2f6a4c', '#3f8256', '#56a05e', '#6cb468', '#94cc7c'],
+  bark: ['#6a4a42', '#8e6a56', '#b08c70'],
+  rock: ['#a45448', '#c87258', '#e09a78', '#f6c8a4'],
+  flowers: [['#c8402a', '#ff7a5a', '#ffe08a'], ['#d08a1a', '#ffd23f', '#fff4a8'], ['#6a4ab0', '#b494ec', '#ffffff']],
+};
+/**
+ * The Stone Giant far off, asleep: a long-necked dinosaur of banded sandstone, curled up on the grass
+ * with its chin on the ground, its eye shut and a small garden on its back (s * 66 wide, s * 34 tall).
+ */
+function farGiant(px, cx, base, s, P) {
+  const G = P.giant; const M = P.moss; const r = (v) => v * s;
+  // [x, up, rx, ry] of each lump, back to front; the neck and the tail are rows of small ones
+  const row = (n, f) => Array.from({ length: n }, (_, i) => f(i / (n - 1)));
+  const bez = (t, a, b, c, d) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d;
+  const parts = [
+    ...row(14, (t) => [-16 - 15 * t, 6.5 - 5 * t, 7 - 5.2 * t, 6 - 4.4 * t]),
+    [-6, 12, 18.5, 17.5],
+    ...row(22, (t) => [bez(t, 6, 13, 27, 23), bez(t, 14, 29, 29, 8), 7 - 2.4 * t, 7 - 2.4 * t]),
+    [-14, 7, 9.5, 9], [8, 6, 8.5, 8.5], [26.5, 5.6, 8.4, 5.8],
+  ];
+  const at = (x, y) => { for (let i = parts.length - 1; i >= 0; i -= 1) { const [a, b, c, d] = parts[i]; const u = ((x + 0.5 - cx) / s - a) / c; const v = ((base - y - 0.5) / s - b) / d; if (u * u + v * v <= 1) return [i, u, v]; } return null; };
+  for (let y = Math.floor(base - r(36)); y < base; y += 1) for (let x = Math.floor(cx - r(36)); x <= cx + r(38); x += 1) {
+    const h = at(x, y); if (!h) continue;
+    const [i, u, v] = h; const big = i > 38; const lit = -0.5 * u + 0.8 * v;
+    let k = lit > 0.62 ? 4 : lit > 0.12 ? 3 : lit > -0.5 ? 2 : 1;
+    const band = Math.floor((base - y + 2 * Math.sin(x / r(9))) / Math.max(2, r(3))) % 3 === 0; // its layers
+    if (i > 36 && i < 39) k = u * u + v * v > 0.84 && v > 0 ? 1 : Math.min(3, Math.max(2, k)); // the hip and the shoulder: part of the body
+    if (band && k > 1) k -= 1;
+    if (big && u * u + v * v > 0.86 && v > -0.3 && (at(x, y - 1) || [i])[0] !== i) k = 1; // a soft line where one lump lies on the next
+    px(x, y, G[k]);
+  }
+  // the garden on its back, a little tree in it
+  const tops = [[-18, 25.5, 3.6], [-12.5, 29, 4.2], [-6, 31.5, 5], [0, 29.5, 3.6]];
+  crown(px, tops.map(([x, up, rr]) => [cx + r(x), base - r(up), r(rr)]), M, 181);
+  // asleep: an eye shut in a smile, a nostril, a cheek
+  if (s < 0.45) return;
+  const ex = Math.round(cx + r(25)); const ey = Math.round(base - r(6.6)); const n = Math.max(1, Math.round(r(1)));
+  px(ex - n, ey - 1, P.ink, n, 1); px(ex, ey, P.ink, 2 * n, 1); px(ex + 2 * n, ey - 1, P.ink, n, 1);
+  if (s >= 0.8) { px(ex + 7, ey - 1, G[1], 1, 1); px(ex + 3, ey + 4, G[0], 5, 1); px(ex + 2, ey + 3, G[0], 1, 1); px(ex - 3, ey + 1, '#f29a86', 3, 2); }
+}
+/** The canyon's walls: [x0, x1, height, seed] each: rounded cream crowns going down to red, soft streaks, a green foot. */
+function canyonWalls(px, list, hz, Z) {
+  for (const [x0, x1, h, sd] of list) {
+    const foot = h * 0.5; const n = noiser(9, 190 + sd);
+    for (let x = Math.floor(x0 - foot); x < x1 + foot; x += 1) {
+      const side = x < x0 ? (x0 - x) / foot : x >= x1 ? (x - x1) / foot : 0; const u = clamp01((x - x0) / (x1 - x0));
+      const step = side ? 0.5 * (1 - side) ** 1.6 : u < 0.16 || u > 0.86 ? 0.72 : 0.9 + 0.1 * Math.sin(u * Math.PI); // shoulders, then the crown
+      const top = Math.round(hz - h * step - (side ? 0 : 2 * (n(x, 0) - 0.5)));
+      for (let y = top; y < hz + 1; y += 1) {
+        const t = 1 - (hz - y) / h; let k = y - top < 2 ? 0 : 1 + Math.floor(clamp01(t + (n(x, 40) - 0.5) * 0.16) * 4.4);
+        if (y - top >= 2 && k < 5 && cell(x, 3, 191 + sd) > 0.72 && t < 0.4 + 0.5 * cell(x, 5, 192 + sd)) k += 1; // streaks down from the rim
+        if (u > 0.82 && y - top >= 2) k = Math.min(5, k + 1);
+        px(x, y, Z.wall[k]);
+      }
+    }
+  }
+}
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+/** A cottonwood (h high): a pale trunk under a round bright crown. */
+function cottonwood(px, x, base, h) {
+  const B = ZION.bark; const R = h * 0.26; const tw = Math.max(2, Math.round(h / 12));
+  px(x - tw, base - Math.round(h * 0.5), B[1], tw * 2, Math.round(h * 0.5)); px(x - tw, base - Math.round(h * 0.5), B[2], Math.max(1, tw - 1), Math.round(h * 0.5)); px(x - tw - 1, base - 2, B[1], tw * 2 + 2, 2);
+  crown(px, [[x - R * 0.9, base - h * 0.52, R * 0.8], [x + R * 0.9, base - h * 0.54, R * 0.8], [x - R * 0.5, base - h * 0.74, R * 0.85], [x + R * 0.55, base - h * 0.72, R * 0.8], [x, base - h * 0.6, R]], ZION.leaf, 183);
+}
+/** A goblin rock (10 x 14): a round head on a stubby body, two sleepy friendly eyes. */
+function goblin(px, x, y) {
+  const R = ZION.rock;
+  px(x + 1, y - 14, R[2], 8, 7); px(x, y - 13, R[2], 10, 5); px(x + 1, y - 14, R[3], 6, 2); px(x, y - 13, R[3], 2, 3); px(x + 8, y - 12, R[1], 2, 4); px(x + 2, y - 7, R[0], 6, 1);
+  px(x + 2, y - 6, R[2], 6, 2); px(x + 1, y - 4, R[2], 8, 4); px(x + 1, y - 4, R[3], 2, 3); px(x + 7, y - 6, R[1], 2, 6); px(x + 1, y - 1, R[1], 8, 1);
+  px(x + 2, y - 11, '#fff6e4', 2, 2); px(x + 6, y - 11, '#fff6e4', 2, 2); px(x + 3, y - 11, '#5a2a2e', 1, 2); px(x + 7, y - 11, '#5a2a2e', 1, 2); px(x + 4, y - 9, R[0], 2, 1);
+}
+/** A yucca: a fan of blue-green blades and a tall stalk of cream bells. */
+function yucca(px, x, y, tall) {
+  for (const [dx, h] of [[-4, 3], [-3, 5], [-1, 7], [1, 7], [3, 5], [4, 3]]) for (let i = 0; i < h; i += 1) px(x + Math.round(dx * i / h), y - i, i > h / 2 ? '#a8cc98' : '#6e9c78', 1, 1);
+  if (tall) { px(x, y - 15, '#a8b878', 1, 9); for (const [dx, dy] of [[-1, -16], [1, -14], [-2, -13], [1, -11]]) px(x + dx, y + dy, dy % 2 ? '#fffaf0' : '#f2e4c4', 2, 2); }
+}
+/** A low prickly pear in flower. */
+function pricklyPear(px, x, y) {
+  const C = ZION.pine;
+  for (const [dx, dy] of [[0, -4], [5, -4], [2, -8], [7, -8]]) { px(x + dx, y + dy, C[2], 4, 4); px(x + dx, y + dy, C[4], 1, 3); px(x + dx + 3, y + dy + 1, C[1], 1, 3); }
+  px(x + 3, y - 10, '#f58cb0', 2, 2); px(x + 8, y - 10, '#ffd23f', 2, 2); px(x + 3, y - 10, '#ffd2e2', 1, 1);
+}
+/** The river's middle [x, y] at t (0 at the fall, 1 at the front), and how wide it is there: it winds round behind the buddy. */
+const riverAt = ([a, b, c, d], t) => { const k = (i) => (1 - t) ** 3 * a[i] + 3 * (1 - t) ** 2 * t * b[i] + 3 * (1 - t) * t * t * c[i] + t ** 3 * d[i]; const y = k(1); return [k(0), y, 2.4 + 7.6 * clamp01((y - a[1]) / (d[1] - a[1]))]; };
+const inRiver = (P, x, y, g) => { for (let t = 0; t <= 1; t += 0.02) { const [cx, cy, w] = riverAt(P, t); if (Math.abs(x + 2 - cx) < w + g && Math.abs(y - 1 - cy) < w * 0.4 + g) return true; } return false; };
+const HUB_RIVER = [[56, 67], [112, 71], [186, 60], [158, 156]];
+const zionMap = {
+  skyC: ZION.sky, seed: 180, ground: ZION.grass,
+  near(T, px, W, H, hz, o) {
+    if (!o.river) return;
+    const [bank, water, light] = ZION.river;
+    T('river', (p) => {
+      for (const [c, g] of [[bank, 1.6], [water, 0]]) for (let t = 0; t <= 1; t += 0.004) {
+        const [cx, cy, w] = riverAt(o.river, t); const hh = Math.max(1, w * 0.4 + g * 0.5);
+        for (let y = Math.round(cy - hh); y < Math.min(H, cy + hh); y += 1) { const k = Math.sqrt(Math.max(0, 1 - ((y + 0.5 - cy) / hh) ** 2)); const x0 = Math.round(cx - (w + g) * k); const x1 = Math.round(cx + (w + g) * k); if (y > hz && x1 > x0) p(x0, y, c, x1 - x0, 1); }
+      }
+      // light on the ripples: strokes here and there across it (never down the middle, like a road's)
+      for (let t = 0.3, i = 0; t < 0.98; t += 0.026, i += 1) { const [cx, cy, w] = riverAt(o.river, t); const u = [-0.6, 0.35, -0.1, 0.62, -0.42, 0.1][i % 6]; const n = 2 + Math.round(h2(i, 1, 187) * w * 0.45); p(Math.round(cx + u * w - n / 2), Math.round(cy + h2(i, 2, 187) * 2), light, n, 1); if (w > 5 && i % 3 === 0) p(Math.round(cx + u * w), Math.round(cy) + 3, mix(water, light, 0.5), n, 1); }
+    });
+  },
+  sky(T, px, W, hz, o) {
+    for (const [cx, cy, w, h, s] of o.clouds || []) T('cloud', (p) => cloud(p, cx, cy, w, h, ZION.cloud, s));
+    for (const [x, y] of o.birds || []) T('bird', (p) => bird(p, x, y, '#5a7a9a'));
+  },
+  // the canyon's walls, a thin fall down one of them, green hills; the giant asleep on its own rise
+  far(T, px, W, hz, o) {
+    const haze = (o.skyC || ZION.sky)[4]; const t = o.haze ?? 0.3;
+    canyonWalls(px, o.back || [], hz, { wall: fade(ZION.wall, haze, t + 0.26) }); canyonWalls(px, o.walls || [], hz, { wall: fade(ZION.wall, haze, t) });
+    if (o.fall) T('fall', (p) => { const [x, y0] = o.fall; for (let y = y0; y < hz - 2; y += 1) p(x, y, (y >> 1) % 3 === 0 ? '#dceff4' : '#ffffff', 2, 1); p(x - 2, hz - 4, '#f4fbfb', 6, 2); });
+    treeRow(px, -4, W + 6, hz + 1, fade(ZION.moss, haze, t), 184, o.trees ?? 0.5);
+    if (o.lm) {
+      ridge(px, W, (x) => rise(x, hz, o.lm, 26), hz + 1, [ZION.grass[0], mix(ZION.grass[0], ZION.grass[1], 0.5), ZION.grass[1]].map((c) => mix(c, haze, t * 0.4)));
+      T('landmark', (p) => farGiant(p, o.lm[0], o.lm[1] + 2, o.lm[2], { giant: fade(ZION.giant, haze, t * 0.8), moss: fade(ZION.moss, haze, t * 0.8), ink: mix('#5a2a2e', haze, t * 0.5) }));
+    }
+    for (const [x, y, k] of o.zs || []) T('zzz', (p) => { p(x, y, '#ffffff', k, 1); for (let i = 1; i < k - 1; i += 1) p(x + k - 1 - i, y + i, '#ffffff', 1, 1); p(x, y + k - 1, '#ffffff', k, 1); });
+  },
+  items: {
+    cottonwood: (p, x, base, h) => cottonwood(p, x, base, h),
+    pine: (p, x, base, h) => spruce(p, x, base, h, ZION.pine),
+    goblin: (p, x, y) => goblin(p, x, y),
+    yucca: (p, x, y, tall) => yucca(p, x, y, tall),
+    pear: (p, x, y) => pricklyPear(p, x, y),
+    rock: (p, x, y, w) => rock(p, x, y, w, ZION.rock, 57),
+    bloom: (p, x, y, k) => flower(p, x, y, ZION.flowers[k], false),
+  },
+  names: { bloom: 'flower' },
+  small(T, x, y, near, j) {
+    if (j < 0.03 * near + 0.008) T('tuft', (p) => tuft(p, x, y, '#74a04a', '#6a9444'));
+    else if (j > 1 - 0.04 * near * near) T('flower', (p) => flower(p, x, y, ZION.flowers[Math.floor(h2(x, y, 186) * 3)], near < 0.4));
+    else if (j > 0.5 && j < 0.5 + 0.02 * near) T('pebble', (p) => { p(x, y, ZION.rock[3], 2, 1); p(x, y + 1, ZION.rock[2], 2, 1); });
+  },
+};
+const zion = {
+  hub: (px, W, H, o = {}) => land(px, W, H, {
+    ...o, hz: 66, lm: [178, 64, 1], back: [[92, 126, 28, 3]], walls: [[14, 74, 44, 1], [226, 262, 48, 2]], fall: [56, 26],
+    clouds: [[84, 14, 24, 5, 1], [146, 10, 32, 6, 2], [34, 10, 18, 4, 3]], birds: [[92, 40], [98, 37]], zs: [[210, 46, 5], [217, 38, 7]],
+    river: HUB_RIVER, ok: (x, y) => hubOk(x, y) && !inRiver(HUB_RIVER, x, y, 5) && !(x > 214 && y > 98) && !(x > 74 && x < 92 && y > 128),
+    items: [['cottonwood', 7, 146, 44], ['pine', 234, 146, 40], ['goblin', 80, 147], ['yucca', 94, 147, false], ['pear', 206, 148], ['rock', 18, 150, 12], ['bloom', 34, 144, 0], ['bloom', 48, 146, 1], ['bloom', 176, 143, 2], ['bloom', 188, 146, 0]],
+  }, zionMap),
+  // the puzzle picture: the giant small in the top right corner, a ponderosa at the left edge, the
+  // canyon's green floor under the animal
+  puzzle: (px, W, H, o = {}) => land(px, W, H, {
+    ...o, hz: 42, lm: [107, 41, 0.38], walls: [[-4, 12, 24, 1]], back: [[28, 56, 14, 3], [62, 80, 11, 5]], haze: 0.26, trees: 0.35, bands: [3, 12, 26],
+    clouds: [[34, 4, 22, 5, 5], [72, 9, 14, 3, 6]],
+    items: [['pine', 4, 78, 30], ['bloom', 30, 77, 0], ['bloom', 66, 78, 1], ['bloom', 100, 77, 2], ['pear', 106, 79]],
+    ok: clearOf([o.keep || [24, 9, 96, 75]], 0),
+  }, zionMap),
+  view: (px, W, H) => land(px, W, H, {
+    hz: 32, lm: [42, 32, 0.5], walls: [[2, 20, 20, 1]], back: [[30, 58, 14, 3]], haze: 0.24, trees: 0.4, bands: [3, 10, 20],
+    clouds: [[24, 5, 16, 4, 7]], items: [['cottonwood', 7, 50, 24], ['bloom', 30, 44, 0], ['bloom', 50, 46, 1]], ok: () => false,
+  }, zionMap),
+  strip: 44,
+  icon: { sky: ['#9fd0ee', '#d2e8f0'], ground: ['#a8cc70', '#88b054'] },
+};
+
 // ---------- the Fjord ----------
 
 export const FJORD = {
@@ -1685,6 +1851,7 @@ export const SCENES = {
   'bg-ocean': ocean,
   'bg-sunset': sunset,
   'bg-west': west,
+  'bg-zion': zion,
   'bg-fjord': fjord,
   'bg-castle': castle,
   'bg-volcano': volcano,

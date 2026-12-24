@@ -285,6 +285,50 @@ export const REAL_FISH = {
     eats: 'Live fish, crayfish and frogs. Flatheads like their food alive, not old.',
     wow: 'A flathead has a wide, flat head like a shovel, and a big one can weigh more than a grown-up! Some people catch them by hand: they reach into a hole in the riverbank and let the catfish bite their arm. That\'s called noodling.',
   },
+  // Zion Canyon: the Virgin River's own fish
+  spinedace: {
+    name: 'Virgin spinedace', w: [0.01, 0.02, 0.04, 0.07, 0.12],
+    where: 'Virgin spinedace live only in the Virgin River and the streams that run into it, in Utah, Arizona and Nevada. They like cool pools under banks and rocks. You can see them flash by in the river in Zion National Park.',
+    eats: 'Mostly insects. It darts up to grab bugs from the top of the water, like a tiny trout.',
+    wow: 'It is named for the two sharp spines in the fin on its back. A spinedace is only about as long as your hand and lives about three years, but it is tough: its river can turn from a trickle to a roaring brown flood in one afternoon.',
+  },
+  virginchub: {
+    name: 'Virgin River chub', w: [0.05, 0.2, 0.5, 1.2, 3],
+    where: 'This chub lives in just one river system on Earth: the Virgin River and the Muddy River that joined it, in Utah, Arizona and Nevada. It hides in deep, fast water by big boulders.',
+    eats: 'Almost anything: insects, bits of plants, algae and smaller fish. It is the top hunter among the river\'s own fish.',
+    wow: 'It is built like a little torpedo, with a tail as thin as a pencil just before the fin, so the current slides right past it. In spring the dads turn bright orange on their fins and bellies. It is endangered, so people work hard to keep its river safe.',
+  },
+  bonneville: {
+    name: 'Bonneville cutthroat trout', w: [0.2, 0.6, 1.5, 4, 16],
+    where: 'Bonneville cutthroats live in cold, clear streams and lakes, most of them in Utah. A few swim in the streams of Zion National Park.',
+    eats: 'Insects that drift by or fall in. Big ones eat smaller fish too.',
+    wow: 'This is Utah\'s state fish! It is named after Lake Bonneville, a huge Ice Age lake that once covered much of Utah. Long ago people thought there were hardly any left. Then in the 1970s some were found hiding in small mountain streams, and now they are back in many rivers.',
+  },
+  browntrout: {
+    name: 'Brown trout', w: [0.3, 0.8, 2, 7, 44],
+    biggest: '44 lb 5 oz, New Zealand, 2020',
+    where: 'Brown trout come from Europe and western Asia. People carried them to rivers all over the world, and a few live in the Virgin River in Zion. They hide under banks and logs and come out when it gets dark.',
+    eats: 'Insects when they are small. Big ones hunt fish, crayfish, frogs and even mice that fall in!',
+    wow: 'A trout\'s spots are like freckles: no two brown trout have the same ones. In fall the big males grow a hooked jaw called a kype, to show off and to push each other around.',
+  },
+  desertsucker: {
+    name: 'Desert sucker', w: [0.1, 0.3, 0.7, 1.5, 3],
+    where: 'Desert suckers live in rocky rivers of the American Southwest. In Utah they live only in the Virgin River and its streams, and there are lots of them in Zion.',
+    eats: 'Algae, the green slime on rocks, and the little bugs in it. Its bottom lip has a hard edge like a spatula, and it scrapes its dinner right off the stones.',
+    wow: 'A desert sucker brushes the river\'s rocks clean all day long. Its mouth is on the bottom of its head, so it can eat without ever looking up. In spring it puts on orange and black racing stripes!',
+  },
+  woundfin: {
+    name: 'Woundfin', w: [0.01, 0.012, 0.016, 0.025, 0.045],
+    where: 'Woundfins live in only one place in the whole world: a short piece of the Virgin River where Utah, Arizona and Nevada meet. They like shallow, fast, sandy, muddy water that other fish can\'t stand.',
+    eats: 'Insects, algae, seeds and little bits of plants.',
+    wow: 'This tiny silver fish is one of the rarest fish on Earth, and only about as long as a finger. It has no scales, just smooth, leathery skin, and a sharp spine in its back fin that gave it its name. Helpers raise baby woundfins and let them go in the river, so if you meet one, let it go gently!',
+  },
+  razorback: {
+    name: 'Razorback sucker', w: [1, 2, 4, 8, 13],
+    where: 'Razorback suckers live in the big rivers of the Colorado River country, and in Lake Mead, where the Virgin River ends. They have been there for more than 3 million years.',
+    eats: 'Insects, plankton and bits of plants, picked up from the river bottom with a mouth that points down.',
+    wow: 'It has a sharp hump behind its head, like the keel of a boat turned upside down. It can grow 3 feet long and live more than 40 years, so an old one may be older than your mom or dad! It is endangered, so people raise baby razorbacks and put them back in the rivers.',
+  },
   opah: {
     name: 'Opah (moonfish)', w: [20, 40, 100, 150, 220],
     where: 'Opah live in the open ocean all around the world, in cool water hundreds of feet down. They are round and flat like a big dinner plate.',
@@ -376,16 +420,17 @@ const REAL_OF = {
   'ocean-bluegill': 'bluetang', 'ocean-smallmouth': 'parrotfish', 'ocean-largemouth': 'angelfish', 'ocean-pike': 'moray', 'ocean-catfish': 'nurseshark', 'ocean-sword': 'swordfish',
   'rainforest-bluegill': 'piranha', 'rainforest-smallmouth': 'pacu', 'rainforest-largemouth': 'oscar', 'rainforest-pike': 'payara', 'rainforest-catfish': 'redtail', 'rainforest-peacock': 'peacockbass',
   'west-bluegill': 'rainbowtrout', 'west-smallmouth': 'roundtail', 'west-largemouth': 'cutthroat', 'west-pike': 'longnosegar', 'west-catfish': 'channelcat', 'west-pikeminnow': 'pikeminnow',
+  'zion-bluegill': 'spinedace', 'zion-smallmouth': 'virginchub', 'zion-largemouth': 'bonneville', 'zion-pike': 'browntrout', 'zion-catfish': 'desertsucker', 'zion-woundfin': 'woundfin',
   'fjord-bluegill': 'herring', 'fjord-smallmouth': 'dollyvarden', 'fjord-largemouth': 'sockeye', 'fjord-pike': 'lingcod', 'fjord-catfish': 'halibut', 'fjord-king': 'kingsalmon',
   // the deep water's giants
-  'meadow-sturgeon': 'sturgeon', 'castle-wels': 'wels', 'sunset-tarpon': 'tarpon', 'ocean-hammerhead': 'hammerhead', 'rainforest-arapaima': 'arapaima', 'fjord-greenland': 'greenlandshark', 'west-flathead': 'flathead',
+  'meadow-sturgeon': 'sturgeon', 'castle-wels': 'wels', 'sunset-tarpon': 'tarpon', 'ocean-hammerhead': 'hammerhead', 'rainforest-arapaima': 'arapaima', 'fjord-greenland': 'greenlandshark', 'west-flathead': 'flathead', 'zion-razorback': 'razorback',
 };
 /** The pretend maps' fish take after a real cousin: the same kind of fish at Forest Lake, but for these. */
 const COUSIN_OF = {
   'space-moon': 'opah', 'rainbow-unicorn': 'unicornfish',
   // the December fish (fishing.js HOLIDAY_FISH) are all pretend, each with a real cousin
   'meadow-globe': 'bluegill', 'sunset-cane': 'moray', 'ocean-present': 'puffer', 'space-lights': 'midshipman', 'castle-jester': 'pike',
-  'volcano-cocoa': 'carp', 'rainforest-poinsettia': 'piranha', 'fjord-aurora': 'dollyvarden', 'west-lantern': 'rainbowtrout', 'rainbow-mint': 'puffer', 'galaxy-tree': 'angelfish',
+  'volcano-cocoa': 'carp', 'rainforest-poinsettia': 'piranha', 'fjord-aurora': 'dollyvarden', 'west-lantern': 'rainbowtrout', 'zion-choir': 'desertsucker', 'rainbow-mint': 'puffer', 'galaxy-tree': 'angelfish',
   // the pretend lakes' deep water giants
   'space-serpent': 'oarfish', 'volcano-magma': 'coelacanth', 'rainbow-mallow': 'mola', 'galaxy-constellation': 'whaleshark',
 };
@@ -411,6 +456,7 @@ export const DECEMBER_FACTS = {
   'volcano-cocoa': 'Lava Lake keeps it just the right warmth: not too hot, not too cold. Its marshmallows never melt, and it shares them with the ember minnows.',
   'rainforest-poinsettia': 'Its flower opens a little more each day of December and is all the way open on Christmas morning. It has piranha teeth, but it only nibbles fruit in December.',
   'west-lantern': 'It glows like a ranch lantern on the darkest December nights, so the cowboys camped by the gorge always know where the river bends.',
+  'zion-choir': 'Three goblin rocks ride on its back and sing carols all December. They only know one word, and it is "Ooooo". Hum along on the bank and they sing louder.',
   'fjord-aurora': 'On the longest nights its stripes glow just like the northern lights above the fjord. Eagles swoop down to look, thinking the sky fell into the water.',
   'rainbow-mint': 'When it puffs up, Candy Pond smells like peppermint for a whole day. Its tail is the twist of its own wrapper.',
   'galaxy-tree': 'It decorates itself! Every year it picks up a new bauble from the stars at Star Lake, and its star topper shines brightest on Christmas Eve.',
