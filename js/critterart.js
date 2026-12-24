@@ -37,9 +37,9 @@ const cache = new Map();
 export function critterPic(look, frame = 'stand') {
   const key = `${JSON.stringify(look)}|${frame}`;
   if (cache.has(key) && !lostCanvas(cache.get(key))) return cache.get(key);
-  // room all round: a moose's palms and the December trimmings (a lantern, stardust) reach out past
-  // the box. (Other animals keep the old 4 for now: a few of them get clipped at the edge, see NOTES.)
-  const pad = look.xmas || look.horns === 'palm' ? 16 : 4;
+  // room all round: a mane, a raised wing, a moose's palms and the December trimmings (a lantern,
+  // stardust) reach out past the box, and with too little room they are cut off flat
+  const pad = Math.max(16, Math.ceil(look.len * 0.6));
   const b = new Buf(Math.ceil(look.len * 2.4), Math.ceil(look.len * 2.4), pad);
   const draw = PLANS[look.plan] || PLANS.quad;
   b.hd = null; b.neck = null; b.palms = []; b.lit = null;
