@@ -79,6 +79,22 @@ export function openPlay(opts) {
     for (const c of [field, hud]) { c.style.width = `${cssW}px`; c.style.height = `${cssH}px`; }
     stage.style.width = `${cssW}px`; stage.style.height = `${cssH}px`;
   }
+  // The tablet turned (or the window changed) in the middle of a game: the canvases keep the size
+  // the game was laid out for, and the whole stage shrinks to fit, in the middle, so no button ends
+  // up off the screen. Back at the first size it is as it was, pixel for pixel. (at() reads the
+  // field's place on the screen, so taps still land where they look.)
+  const opened = { w: window.innerWidth, h: window.innerHeight, css: stage.style.cssText };
+  const onResize = () => {
+    const w = window.innerWidth; const h = window.innerHeight;
+    stage.style.cssText = opened.css;
+    if (w === opened.w && h === opened.h) return;
+    const k = Math.min(1, w / cssW, h / cssH);
+    Object.assign(stage.style, {
+      position: 'absolute', left: '0', top: '0', width: `${cssW}px`, height: `${cssH}px`,
+      transformOrigin: '0 0', transform: `translate(${(w - cssW * k) / 2}px, ${(h - cssH * k) / 2}px) scale(${k})`,
+    });
+  };
+  window.addEventListener('resize', onResize);
   // fishing: the lake for the kid's map, and today's bait odds
   const game = new Game({ W, H, kind: opts.kind, kid: opts.kid, visitor: opts.visitor, best: opts.best, map: opts.map, day: opts.day, seed: Date.now() % 100000, onCatch: opts.onCatch, onFind: opts.kind === 'dig' ? opts.onDigFind : opts.onFind, onRun: opts.onRun, onBook: opts.onBook, snow: opts.snow, dry: opts.dry, season: opts.season, weather: opts.weather, clues: opts.clues, found: opts.found, requests: opts.requests, night: opts.night, onPhoto: opts.onPhoto, onClue: opts.onClue, zoomer: opts.zoomer, onTrick: opts.onTrick, book: opts.book, newBike: opts.newBike, onRound: opts.onRound, bones: opts.bones, treasures: opts.treasures, maps: opts.maps, fanDry: opts.fanDry, onFan: opts.onFan, onFanSeen: opts.onFanSeen, chase: opts.chase });
   root.game = game; // for tests
@@ -297,6 +313,7 @@ export function openPlay(opts) {
     document.removeEventListener('visibilitychange', onVis);
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('keyup', onKey);
+    window.removeEventListener('resize', onResize);
     root.remove();
     open = null;
     opts.onClose?.();
