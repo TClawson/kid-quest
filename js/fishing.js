@@ -740,9 +740,13 @@ export class Fishing {
     if (this.ev.kind === 'tide') {
       // the tide: the water rises up the shore, with foam rolling in along the top
       const up = Math.round(Math.min(1, (t - e.on) / 1.5, (e.off - t) / 1.5) * 8);
-      const x0 = this.leftLimit; const x1 = this.W;
-      P('rgba(21,170,191,0.8)', x0, S - up, x1 - x0, up);
-      for (let x = Math.floor(x0); x < x1; x += 1) if ((x + Math.floor(t * 12)) % 6 < 4) P('#ffffff', x, S - up - (Math.sin(x * 0.4 + t * 5) > 0.3 ? 1 : 0), 1, 1);
+      // it lies against the bank level with its top, and stands higher further out
+      const x0 = this.bankX; const x1 = this.W; const hAt = (x) => Math.min(up, 3 + Math.floor((x - x0) / 5));
+      const water = shade(this.spot.water[0], 0.1);
+      for (let x = Math.max(x0, Math.floor(this.camX)); x < Math.min(x1, this.camX + this.fieldW + 1); x += 1) {
+        P(water, x, S - hAt(x), 1, hAt(x) + 1 / Z);
+        if ((x + Math.floor(t * 12)) % 6 < 4) P('#ffffff', x, S - hAt(x) - (x > x0 && Math.sin(x * 0.4 + t * 5) > 0.3 ? 1 : 0), 1, 1);
+      }
     }
     if (look === 'geyser') {
       // the geyser: a column of hot water shoots up out of the river, spray falling all round
@@ -979,9 +983,10 @@ export class Fishing {
     const sp = this.spot; const S = this.surface; const t = this.t; const Z = this.Z;
     const P = (col, a, b, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(a / Z, b / Z, w / Z, h / Z); };
     const FS = S * Z;
-    // the water's top: little crests that rise and settle
+    // the water's top: little crests that rise and settle (the high tide has its own foam)
+    const tide = this.eventOn && this.ev.kind === 'tide';
     const x0 = Math.floor((this.camX * Z) / 13) * 13; const from = (this.bankX + (this.snowy ? 28 : 1)) * Z;
-    for (let i = x0; i < x0 + this.fieldW * Z + 13; i += 13) {
+    for (let i = x0; !tide && i < x0 + this.fieldW * Z + 13; i += 13) {
       const n = i / 13; const a = i + ((n * 5) % 7); if (a < from) continue;
       const ph = Math.sin(t * 1.5 + n * 2.3); const len = 3 + ((n * 3) % 4);
       if (ph > 0.25) { P(this.crest, a, FS, len + 2, 1); P(this.crest, a + 1, FS - 1, len, 1); } else if (ph > -0.5) P(this.crest, a + 1, FS, len, 1);
@@ -1704,10 +1709,10 @@ export class Fishing {
     }
     // buddies (in the boat: between its far side and its near side)
     if (this.boat) this.drawBoat(ctx, 'back');
-    for (const p of [this.vis, this.kid]) { p.paint(this.t); p.draw(ctx); }
+    // (the visitor's line runs out behind the kid's buddy, who stands in front)
+    for (const p of [this.vis, this.kid]) { p.paint(this.t); p.draw(ctx); if (p === this.vis) this.drawLine(ctx, this.lines.vis); }
     if (this.boat) this.drawBoat(ctx, 'front');
-    // lines and bait
-    for (const L of [this.lines.vis, this.lines.kid]) this.drawLine(ctx, L);
+    this.drawLine(ctx, this.lines.kid);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
@@ -1764,6 +1769,7 @@ export class Fishing {
       const k = i / n;
       const lx = rx + (bx - rx) * k; let ly = ry + (by - ry) * k + Math.sin(Math.PI * k) * sag;
       if (ly > this.surface && L.state !== 'air' && lx < bx) ly = Math.max(ly, this.surface);
+      ly = Math.min(ly, lx <= this.bankX ? this.surface - 3 : this.bedAt(lx)); // over the bank, not through it
       P(col, Math.round(lx * Z), Math.round(ly * Z));
     }
     if (L.state !== 'fight') ctx.drawImage(this.baitPics[L.bait], bx - 3, by - 3, 6, 6);
@@ -1816,10 +1822,11 @@ export class Fishing {
     const X = (x) => (x - cam) * k; const Y = (y) => y * k; const SY = Y(this.surface);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const text = (s, x, y, px, color = '#ffffff') => {
+    const text = (s, x, y, px, color = '#ffffff', rim = true) => {
       ctx.font = `${Math.round(px)}px "Jersey 10", monospace`;
       ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, px / 7); ctx.strokeStyle = '#1b1430';
-      ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y);
+      if (rim) ctx.strokeText(s, x, y);
+      ctx.fillStyle = color; ctx.fillText(s, x, y);
     };
     const u = S * 4;
     const L = this.lines.kid;
@@ -1836,7 +1843,7 @@ export class Fishing {
       const nm = this.baitName[c.bait]; let fs = u * 0.75;
       ctx.font = `${Math.round(fs)}px "Jersey 10", monospace`;
       const tw = ctx.measureText(nm).width; if (tw > (c.w - 1.5) * S) fs *= ((c.w - 1.5) * S) / tw;
-      text(nm, (c.x + c.w / 2) * S, (c.y + 9.5) * S, fs, on ? '#1b1430' : '#ffffff');
+      text(nm, (c.x + c.w / 2) * S, (c.y + 9.5) * S, fs, on ? '#1b1430' : '#ffffff', !on); // (dark words on the gold chip need no dark rim)
     }
     // clock
     const secs = Math.ceil(this.left);
@@ -1888,7 +1895,11 @@ export class Fishing {
     for (const p of this.pops) {
       const age = (this.t - p.at) / 1.4;
       ctx.globalAlpha = Math.min(1, (1 - age) * 3);
-      text(p.text, clamp(X(p.x), 20 * S, W - 20 * S), Y(p.y) - age * 8 * S, u * (p.big ? 2 : 1.4), p.color);
+      let y = Y(p.y) - age * 8 * S;
+      // the kid is casting: a word that would lie on the cast meter is said in the water below it, and stays there
+      if (L.state === 'aim' && Math.abs(y - (SY - 18 * S)) < u * 3) p.low = true;
+      if (p.low) y = SY + u * 1.8;
+      text(p.text, clamp(X(p.x), 20 * S, W - 20 * S), y, u * (p.big ? 2 : 1.4), p.color);
       ctx.globalAlpha = 1;
     }
     // a catch: the fish up close
