@@ -31,7 +31,7 @@ export function openSkiBook(kid) {
           ${COURSES[map].shortcuts.map((s) => {
             const f = book[map]?.found?.[s.id];
             const only = s.snow ? `Only on ${snowWords(s.snow, hill.surface).emoji} ${esc(snowWords(s.snow, hill.surface).name.toLowerCase())} days` : '';
-            if (!f) return `<div class="sb-card none ${s.rarity}"><b>???</b><small>${RARE[s.rarity] || 'Not found yet'}${only ? `. ${only}` : ''}</small></div>`;
+            if (!f) return `<div class="sb-card none ${s.rarity}"><b>???</b><small>${RARE[s.rarity] || 'Not found yet'}${only ? `${RARE[s.rarity]?.endsWith('!') ? '' : '.'} ${only}` : ''}</small></div>`;
             const stamps = (f.snows || []).map((k) => snowWords(k, hill.surface).emoji).join('');
             return `<div class="sb-card ${s.rarity}">
               <b>${MEDAL[f.badge] || ''} ${esc(s.name)}</b>
