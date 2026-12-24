@@ -1,6 +1,7 @@
 // Browser test: turning the tablet in the middle of a visitor game. The whole game stays on the
 // screen (every corner, where the big buttons are), taps still land where they look, and turned
-// back it is as it was, pixel for pixel. And sliding a finger is fine in every game.
+// back it is as it was, pixel for pixel. And sliding a finger is fine in every game, and a
+// button lets go when the fingers do.
 // Run: node test/smoke/play-turn.mjs
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -47,6 +48,26 @@ try {
       await page.click('.play-close');
     }
   }
+  // Android may cancel a thumb still held on the big button. Then the other hand touches the ice:
+  // the button still lets go once no finger is left (it stayed held till the next press before)
+  await page.setViewportSize(FLAT);
+  const told = await page.evaluate(async () => {
+    const { openPlay } = await import('./js/playground.js');
+    const who = (species, name) => ({ buddy: { species, outfit: {} }, name, gear: {}, moves: [] });
+    openPlay({ kind: 'hockey', best: 0, kid: who('panda', 'Ben'), visitor: who('fox', 'Ava'), map: 'bg-meadow', day: '2026-12-24', season: 'winter', sounds: {} });
+    const root = document.querySelector('.playground'); const g = root.game; const out = [];
+    for (const k of ['press', 'release', 'up']) { const was = g[k]; g[k] = function f(...a) { out.push(k); return was.apply(this, a); }; }
+    g.phase = 'play'; g.onButton = (x) => x > g.W / 2; // the right half is the button here
+    const finger = (type, pointerId, x) => (type === 'pointerdown' ? root : window).dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'touch', pointerId, clientX: x, clientY: 400 }));
+    const lift = (touches) => { const e = new Event('touchend', { bubbles: true }); Object.defineProperty(e, 'touches', { value: Array(touches).fill({ clientX: 200, clientY: 400 }) }); window.dispatchEvent(e); };
+    finger('pointerdown', 5, 1000); finger('pointercancel', 5, 1000);
+    finger('pointerdown', 6, 200); // the other hand steers
+    lift(1); // the thumb lifts: Android says so only with a touchend
+    finger('pointerup', 6, 200); lift(0);
+    root.querySelector('.play-close').click();
+    return out;
+  });
+  assert.deepEqual(told, ['press', 'up', 'release']);
   await ctx.close();
   console.log('play-turn test passed (10 games, both ways)');
 } finally {

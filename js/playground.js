@@ -166,12 +166,13 @@ export function openPlay(opts) {
     if (e.target.closest('.play-close')) return;
     e.preventDefault();
     try { root.setPointerCapture(e.pointerId); } catch { /* old browsers */ }
-    lost = null;
     const p = at(e);
     lastXY = [e.clientX, e.clientY];
     // games that take every finger (trick jumps: one thumb each side)
     if (game.multi) { fingers.set(e.pointerId, e.clientX); game.down(e.pointerId, ...p); listen(); return; }
-    if (!game.holdAnywhere && game.press && game.onButton?.(...p) && game.phase === 'play') { button = e.pointerId; game.press(); listen(); return; }
+    if (!game.holdAnywhere && game.press && game.onButton?.(...p) && game.phase === 'play') { lost = lost?.down ? { down: true } : null; button = e.pointerId; game.press(); listen(); return; }
+    // (this finger takes over the steering only: a cancelled one still holding the button lets go when it lifts)
+    lost = lost?.button ? { button: true } : null;
     down = e.pointerId;
     game.tap(...p);
     listen();
