@@ -6,7 +6,7 @@
 // from side 0. squareName() gives the name a kid reads, a1 to h8, from that kid's own seat.
 //
 // A position is small and fast to change and change back: { b: 64 squares (EMPTY, CRATER or a piece's
-// number), at: each piece's square or -1, plain: which pieces are only a checker, up: whose turn, quiet, over }. Pieces are numbered 0 to 5 for
+// number), at: each piece's square or -1, up: whose turn, quiet, over }. Pieces are numbered 0 to 5 for
 // side 0 and 6 to 11 for side 1, in the order of JOBS (tablegames.js). A move is { i: piece, to: square,
 // take: [pieces], via: the squares of a jump, ray: true for a shot (the piece stays) }.
 
@@ -45,8 +45,8 @@ export const squareName = (s, seat = 0) => { const q = seat ? 63 - s : s; return
 // ---------- positions ----------
 
 /** A position from the two sides' squares (in the order of JOBS, -1 for a piece that is gone) and the craters. */
-export function position(at, craters, up = 0, plain = NONE) {
-  const p = { b: new Int8Array(64).fill(EMPTY), at: Int8Array.from(at), plain: Array.from({ length: 12 }, (_, i) => Boolean(plain[i])), up, quiet: 0, across: [0, 0], lost: [0, 0], over: null };
+export function position(at, craters, up = 0) {
+  const p = { b: new Int8Array(64).fill(EMPTY), at: Int8Array.from(at), up, quiet: 0, across: [0, 0], lost: [0, 0], over: null };
   for (const c of craters) p.b[c] = CRATER;
   p.at.forEach((s, i) => { if (s >= 0) p.b[s] = i; });
   return p;
@@ -54,14 +54,11 @@ export function position(at, craters, up = 0, plain = NONE) {
 export const copy = (p) => ({ ...p, b: p.b.slice(), at: p.at.slice(), across: [...p.across], lost: [...p.lost] });
 
 const friendBeside = (p, i) => KING[p.at[i]].some((s) => p.b[s] >= 0 && sideOf(p.b[s]) === sideOf(i));
-// A plain piece is a checker (a king for the hero) for a figure its kid has not made yet: it steps and
-// jumps like every piece, a hero still takes by stepping, but it has no power of its own.
-
 /** Whether rays can't hit a piece: a hero beside any friend (Bodyguard), a trooper beside its Specialist (Shield). */
 export function raySafe(p, i) {
-  if (i % 6 === HERO) return !p.plain[i] && friendBeside(p, i);
+  if (i % 6 === HERO) return friendBeside(p, i);
   const spec = sideOf(i) * 6 + SPEC;
-  return i !== spec && !p.plain[spec] && p.at[spec] >= 0 && KING[p.at[i]].includes(p.at[spec]);
+  return i !== spec && p.at[spec] >= 0 && KING[p.at[i]].includes(p.at[spec]);
 }
 /** The enemy piece a ray takes, or -1: it stops at the first thing in its way. */
 function rayHits(p, i, dir, reach) {
@@ -85,8 +82,7 @@ export function moves(p, loud = false) {
     const i = me * 6 + j;
     const from = p.at[i];
     if (from < 0) continue;
-    const own = !p.plain[i]; // its own power
-    const lands = j === HERO || (own && (j === LEADER || j === SPEC)); // these take by landing on an enemy
+    const lands = j === HERO || j === LEADER || j === SPEC; // these take by landing on an enemy
     const go = (s) => {
       const x = b[s];
       if (x === EMPTY) { if (!loud || isFar(s, me)) out.push({ i, to: s, take: NONE }); } else if (lands && x >= 0 && sideOf(x) !== me) out.push({ i, to: s, take: [x] });
@@ -95,10 +91,10 @@ export function moves(p, loud = false) {
       const s = NEXT[from][d];
       if (s < 0) continue;
       go(s);
-      if (own && j === LEADER && b[s] === EMPTY && NEXT[s][d] >= 0) go(NEXT[s][d]);
+      if (j === LEADER && b[s] === EMPTY && NEXT[s][d] >= 0) go(NEXT[s][d]);
     }
-    if (own && j === SPEC) for (const s of KNIGHT[from]) go(s);
-    if (own && RAYS[j]) for (const d of RAYS[j][me]) { const x = rayHits(p, i, d, REACH[j]); if (x >= 0) out.push({ i, to: from, take: [x], ray: true }); }
+    if (j === SPEC) for (const s of KNIGHT[from]) go(s);
+    if (RAYS[j]) for (const d of RAYS[j][me]) { const x = rayHits(p, i, d, REACH[j]); if (x >= 0) out.push({ i, to: from, take: [x], ray: true }); }
     if (j === HERO) continue;
     // jumps like checkers, on and on; a piece that gets across is picked up there
     const jump = (at, take, via) => {
@@ -162,7 +158,7 @@ export const numberOf = (f) => f.side * 6 + JOBS.indexOf(f.job);
 /** The battle as a position. */
 export function positionOf(b) {
   const at = Array.from({ length: 12 }, (_, i) => { const f = figAt(b, i); return f && !f.out && !f.away && f.sq != null ? f.sq : -1; });
-  const p = position(at, b.craters || [], b.side, at.map((_, i) => figAt(b, i)?.plain));
+  const p = position(at, b.craters || [], b.side);
   p.quiet = b.quiet || 0;
   p.across = [0, 1].map((s) => b.figs.filter((f) => f.side === s && f.away).length);
   p.lost = [0, 1].map((s) => R.beamed(b, s));

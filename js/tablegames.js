@@ -41,6 +41,8 @@ export const SQUAD_JOBS = {
 };
 /** The squads in the kit, in order. */
 export const KIT_SQUADS = Object.keys(SQUAD_JOBS);
+/** The clans everybody can play with paper figures (Taylor, 2026-12-24). The others have to be made. */
+export const PAPER_SQUADS = ['rangers', 'ember'];
 
 /** A squad's colors on paper: blue for the Star Rangers, orange for the Ember Clan, sea green for the Tide Watch, leaf green for the Wild Runners, violet for the Castle Guard. */
 export const LOOK = {
@@ -615,7 +617,7 @@ export function skirmishGuide() {
   return {
     id: 'portal-skirmish', title: 'Portal Skirmish', icon: '🌀',
     steps: [
-      { title: 'What you need', words: 'Figures you made, the seven map tiles, some dice and the markers.', svg: skNeed() },
+      { title: 'What you need', words: 'Your figures (paper ones too), the seven map tiles, some dice and the markers.', svg: skNeed() },
       { title: 'Build the map', words: 'Shuffle and turn the tiles. One in the middle, six around it.', svg: skSetup() },
       { title: 'Your home', words: 'Two tiles are your home. Your figures step on from their outside edge.', svg: skHome() },
       { title: 'Pick a mission', words: 'Roll a die for the mission. Reach its goal first and you win.', svg: skMission() },
@@ -683,12 +685,6 @@ export const SB_RULES = {
   spec: ['1 square any way, or a jump like a chess knight, even over pieces and craters.', `${LANDS} <b>Shield:</b> friends next to it can't be hit by rays. It doesn't shield itself.`],
 };
 
-/** A paper piece for a figure nobody has made yet: it steps and jumps, but has no power of its own. */
-export const SB_PLAIN = {
-  hero: ['1 square any way.', `${LANDS} It is only paper: no Bodyguard until you make the real one.`],
-  trooper: ['1 square any way.', 'Only by jumping over an enemy, like checkers. It is only paper: make the real one to get its power.'],
-};
-
 function sbRulesPage() {
   const rows = JOBS.map((j) => `<tr><td>${jobSign(j)}</td><th>${JOB_NAME[j]}</th><td>${SB_RULES[j][0]}</td><td>${SB_RULES[j][1]}</td></tr>`).join('');
   const tally = Array.from({ length: 30 }, (_, i) => `<i>${i + 1}</i>`).join('');
@@ -733,7 +729,7 @@ function sbRulesPage() {
       <div>
         <ul class="tg-nohead">
           <li><b>Same squad on both sides?</b> One player puts a paper marker under each of their pieces.</li>
-          <li><b>Paper pieces</b> stand in for figures. One you haven't made yet only steps and jumps: no rays or other power. ${TRY}</li>
+          <li><b>Paper pieces</b> stand in for figures. Paper Star Rangers or Ember Clan can fill up any squad. ${TRY}</li>
           <li><b>Play against the robot:</b> choose Robot on the battle screen. It calls out its moves, you do them. Paper letters go along your edge from the left, numbers up the left side.</li>
           <li><b>Duel rule, if you like:</b> when a hero is attacked, both players roll a die. The attacker must roll equal or higher, or the attacking piece is taken instead.</li>
         </ul>
@@ -939,7 +935,7 @@ function skRulesPage1() {
       <h2>The squads</h2>
       <ul>
         <li>Both sides bring the same number of figures, 3 to 6. <b>A hero counts as two.</b> A younger player may take one extra trooper.</li>
-        <li>Bring figures you have made. One that is still being printed fights as its paper figure. Same squad on both sides? One side puts a paper marker by each of its figures.</li>
+        <li>Bring figures you have made. Paper Star Rangers or Ember Clan can fill up any squad. Same squad on both sides? One side puts a paper marker by each of its figures.</li>
         <li>Roll a die for the mission (next page). The figures start beside the map.</li>
       </ul>
       <h2>A round</h2>
@@ -1009,7 +1005,7 @@ function skFiguresPages() {
       <div class="tg-pieces tg-tight">${JOBS.map((j) => `<div class="tg-cutout tg-p30">${pieceSvg(sq, j)}</div>`).join('')}</div>`;
   const pages = [];
   for (let i = 0; i < KIT_SQUADS.length; i += 3) pages.push(KIT_SQUADS.slice(i, i + 3));
-  return pages.map((p) => `${top('🌀', 'Paper figures', 'Portal Skirmish. Cut out a paper figure for each one that is still being printed, and for the robot.')}
+  return pages.map((p) => `${top('🌀', 'Paper figures', 'Portal Skirmish. Cut out a paper figure for each one you have no print of, and for the robot.')}
     ${calib}
     ${p.map(squad).join('')}`);
 }

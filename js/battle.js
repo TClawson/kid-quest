@@ -5,9 +5,10 @@
 //   figure stands: the kids look at the table, move the real figure, and say where it went (said()).
 //   The robot calls out its moves by the names of the hexes or squares.
 // - The kids roll real dice, the robot's too, and tap how many were good enough. Nothing is rolled here.
-// - Only figures a kid has made at the workbench fight (makers()); a paper one fights until its print is
-//   done. In Starboard, which needs all six pieces, a figure not made yet is a paper piece without its
-//   own power (plain). The robot brings the same jobs as the kid, so a small squad has a small enemy.
+// - The first two clans always play, with paper figures for what a kid has not made (Taylor, 2026-12-24:
+//   most kids have one printed figure). A newer clan's figure has to be made at the workbench first
+//   (isMade()); paper ones of the first two clans fill the rest of its squad (slotOf()). Only a figure
+//   its kid made keeps a record. The robot brings the same jobs as the kid.
 // The screen counts the hits, the rounds, whose turn it is, the mission and the score, and shows each
 // shot on its stage (battleart.js). The rules are battlerules.js; the robots skirmishai.js, starboardai.js.
 //
@@ -32,7 +33,7 @@ import { robotStep, doStep } from './skirmishai.js';
 import * as SB from './starboard.js';
 import { robotMove, randomSetup, robotCrater, random } from './starboardai.js';
 import { starboardMap, moveWords } from './starboardview.js';
-import { SQUAD_JOBS, KIT_SQUADS, LOOK, JOBS, JOB_NAME, MISSIONS, SQUAD_TRAITS, SKIES, SB_RULES, SB_PLAIN, SB_ACROSS, jobSign, figureCard, moveDiagram, missionPic } from './tablegames.js';
+import { SQUAD_JOBS, KIT_SQUADS, PAPER_SQUADS, LOOK, JOBS, JOB_NAME, MISSIONS, SQUAD_TRAITS, SKIES, SB_RULES, SB_ACROSS, jobSign, figureCard, moveDiagram, missionPic } from './tablegames.js';
 import { GROUND } from './hexart.js';
 import { recipeById, squadById, printedList, madeList } from './craftrecipes.js';
 import { finishGuide } from './craftguides.js';
@@ -94,25 +95,37 @@ const dieHtml = (n) => `<span class="bt-die" data-n="${n}">${PIPS[n].map((p) => 
 
 /** Whose figures a side can bring: a kid's own; for a guest, whatever somebody in the family has made. */
 const makers = (s) => (s.kid ? [kidById(s.kid)] : state.kids).filter(Boolean);
-/** Whether a side has a figure: made at the workbench (its print may still be on the way). The robot needs none: paper ones do. */
-const has = (s, r) => Boolean(s.ai) || (Boolean(s.name) && makers(s).some((k) => madeList(k).some((m) => m.recipe.id === r)));
-const JOB_LIST = (squad) => JOBS.map((j) => SQUAD_JOBS[squad][j]);
-/** The squad a side has most figures of; the one it has now when that is as good. */
-function bestSquad(s) {
-  const n = (q) => JOB_LIST(q).filter((r) => has(s, r)).length;
-  return [s.squad, ...KIT_SQUADS].reduce((a, q) => (n(q) > n(a) ? q : a));
+/** Whether a side's figure was made at the workbench (its print may still be on the way). */
+const isMade = (s, r) => Boolean(s.name) && makers(s).some((k) => madeList(k).some((m) => m.recipe.id === r));
+const madeOf = (s, squad) => Object.values(SQUAD_JOBS[squad]).filter((r) => isMade(s, r)).length;
+/** Whether a side can play a clan: one of the paper ones, or any it has made a figure of. The robot plays them all. */
+const canPlay = (s, squad) => Boolean(s.ai) || PAPER_SQUADS.includes(squad) || madeOf(s, squad) > 0;
+/** The figure that does a job for a side: its clan's, or, where that one is not made and has no paper one, a paper clan's (a made one first). */
+function slotOf(s, job) {
+  const own = SQUAD_JOBS[s.squad][job];
+  if (s.ai || !canPlay(s, s.squad) || PAPER_SQUADS.includes(s.squad) || isMade(s, own)) return own;
+  const fill = PAPER_SQUADS.map((q) => SQUAD_JOBS[q][job]);
+  return fill.find((r) => isMade(s, r)) || fill[0];
 }
-/** The figures a side starts with: every trooper it has, else its hero. */
+const slotsOf = (s) => JOBS.map((j) => slotOf(s, j));
+/** The squad a side has made most figures of; the one it has now when that is as good. */
+function bestSquad(s) {
+  const now = canPlay(s, s.squad) ? s.squad : PAPER_SQUADS[0];
+  return [now, ...KIT_SQUADS].reduce((a, q) => (madeOf(s, q) > madeOf(s, a) ? q : a));
+}
+/** The figures a side starts with: its troopers. When its hero is the only one it made: the hero and three troopers, as strong as five. */
 function firstPicks(s) {
-  const own = JOB_LIST(s.squad).filter((r) => has(s, r));
-  return own.length > 1 ? own.filter((r) => R.weight(r) < 2) : own;
+  if (!canPlay(s, s.squad)) return [];
+  const all = slotsOf(s);
+  const [heroes, troopers] = [all.filter((r) => R.weight(r) > 1), all.filter((r) => R.weight(r) < 2)];
+  return heroes.some((r) => isMade(s, r)) && !troopers.some((r) => isMade(s, r)) ? [...heroes, ...troopers.slice(0, 3)] : troopers;
 }
 /** The robot brings the same jobs as the kid. */
 function mirror() {
   const i = S.sides.findIndex((s) => s.ai);
   if (i < 0) return;
   const kid = S.sides[1 - i];
-  S.sides[i].picks = JOBS.filter((j) => kid.picks.includes(SQUAD_JOBS[kid.squad][j])).map((j) => SQUAD_JOBS[S.sides[i].squad][j]);
+  S.sides[i].picks = JOBS.filter((j) => kid.picks.includes(slotOf(kid, j))).map((j) => SQUAD_JOBS[S.sides[i].squad][j]);
 }
 /** Somebody sits down on a side. */
 function sit(s, who) {
@@ -133,9 +146,7 @@ function poseOfKid(kid, r) {
   const m = kid && printedList(kid).filter((x) => x.r === r).pop();
   return Math.max(0, recipeById(r).poses.findIndex((p) => p[0] === m?.p));
 }
-const picksOf = (s) => (S.game === 'starboard' ? JOB_LIST(s.squad) : s.picks);
-/** Starboard: whether a side's piece is only paper, without its power. The robot's is when the kid's is. */
-const isPlain = (i, j) => { const s = S.sides[S.sides[i].ai ? 1 - i : i]; return S.game === 'starboard' && !has(s, SQUAD_JOBS[s.squad][j]); };
+const picksOf = (s) => (S.game === 'starboard' ? slotsOf(s) : s.picks);
 
 function setupHtml() {
   const sb = S.game === 'starboard';
@@ -146,16 +157,16 @@ function setupHtml() {
       <div class="bt-who">${state.kids.map((k) => `<button class="bt-chip${s.kid === k.id ? ' on' : ''}" data-b="who:${i}:${esc(k.id)}" ${taken.kid === k.id ? 'disabled' : ''}>${esc(k.name)}</button>`).join('')}<button class="bt-chip${!s.kid && !s.ai && s.name ? ' on' : ''}" data-b="who:${i}:">Guest</button><button class="bt-chip${s.ai ? ' on' : ''}" data-b="robot:${i}" ${taken.ai ? 'disabled' : ''}>🤖 Robot</button>${s.ai ? `<span class="bt-levels">${LEVELS.map((l) => `<button class="bt-chip${s.ai === l ? ' on' : ''}" data-b="level:${i}:${l}">${l[0].toUpperCase()}${l.slice(1)}</button>`).join('')}</span>` : ''}</div>
       <div class="bt-squads">${KIT_SQUADS.map((q) => `<button class="bt-chip${s.squad === q ? ' on' : ''}" data-b="squad:${i}:${q}"><span>${esc(squadById(q).name)}</span></button>`).join('')}</div>
       <div class="bt-pick">${JOBS.map((j) => {
-    const r = SQUAD_JOBS[s.squad][j];
+    const r = slotOf(s, j);
     const on = picksOf(s).includes(r);
     const made = kid && printedList(kid).some((m) => m.r === r);
-    const own = has(s, r); const plain = sb && isPlain(i, j) && Boolean(s.name);
-    const note = !s.name ? JOB_NAME[j] : plain ? 'paper, no power' : !own ? 'not made yet' : `${(kid && R.recordOf(kid, r).title) || JOB_NAME[j]}${made ? ' ★' : ''}`;
-    return `<button class="bt-fig${on && !plain ? ' on' : ''}" data-b="fig:${i}:${r}" ${sb || !own ? 'disabled' : ''} aria-pressed="${on}">${on && !plain ? '<span class="bt-tick">✔</span>' : ''}<i class="bt-pic" style="${spriteCss(r, poseOfKid(kid, r), 1.5)}"></i><b${longName(r)}>${esc(short(r))}</b><small>${note}</small></button>`;
+    const can = Boolean(s.name) && canPlay(s, s.squad);
+    const note = !s.name || s.ai ? JOB_NAME[j] : !can ? 'not made yet' : !isMade(s, r) ? 'paper' : `${(kid && R.recordOf(kid, r).title) || JOB_NAME[j]}${made ? ' ★' : ''}`;
+    return `<button class="bt-fig${on ? ' on' : ''}" data-b="fig:${i}:${r}" ${sb || !can ? 'disabled' : ''} aria-pressed="${on}">${on ? '<span class="bt-tick">✔</span>' : ''}<i class="bt-pic" style="${spriteCss(r, poseOfKid(kid, r), 1.5)}"></i><b${longName(r)}>${esc(short(r))}</b><small>${note}</small></button>`;
   }).join('')}</div>
     </section>`;
   };
-  const off = S.sides.some((s) => !s.name) ? 'Tap who is playing on each side.' : sb ? '' : notMatched();
+  const off = S.sides.some((s) => !s.name) ? 'Tap who is playing on each side.' : notMatched();
   return `<div class="bt-setup">
     <header class="bt-top"><button class="bt-btn plain" data-b="leave:">← Back</button><b class="bt-title">${esc(NAME[S.game])}</b><span class="bt-sp"></span>${Object.keys(NAME).map((g) => `<button class="bt-chip${S.game === g ? ' on' : ''}" data-b="game:${g}">${esc(NAME[g])}</button>`).join('')}</header>
     <div class="bt-cols">${S.sides.map(col).join('<b class="bt-vs">VS</b>')}</div>
@@ -165,14 +176,15 @@ function setupHtml() {
 /** What the kids need to know before they start. */
 function footWords() {
   const robot = S.sides.some((s) => s.ai);
-  if (S.game === 'starboard') return `You need the chess board. ${S.sides.some((s, i) => JOBS.some((j) => isPlain(i, j))) ? 'A figure you haven’t made yet plays as paper: it steps and jumps, but has no power.' : 'Paper pieces are fine for prints on the way.'}`;
-  return `You need the map tiles and real dice.${robot ? ' The robot brings the same jobs as you. Paper ones are fine for it.' : ' A figure still being printed fights as paper.'}`;
+  if (S.game === 'starboard') return 'You need the chess board. Use paper pieces for figures you haven’t made yet.';
+  return `You need the map tiles and real dice.${robot ? ' The robot brings the same jobs as you.' : ''} Use paper figures for the ones you haven’t made yet.`;
 }
 /** What is wrong with the two squads, '' when they can play ("extra": allowed, with a word). */
 function notMatched() {
   const [a, b] = S.sides.map((s) => s.picks);
-  const bare = S.sides.find((s) => !s.ai && !JOB_LIST(s.squad).some((r) => has(s, r)));
-  if (bare) return KIT_SQUADS.some((q) => JOB_LIST(q).some((r) => has(bare, r))) ? `${esc(bare.name)} hasn’t made any ${esc(squadById(bare.squad).name)} yet. Try another squad.` : `${esc(bare.name)} has no figures yet. Make one at the workbench first!`;
+  const bare = S.sides.find((s) => !canPlay(s, s.squad));
+  if (bare) return `${esc(bare.name)} hasn’t made any ${esc(squadById(bare.squad).name)} yet. The ${PAPER_SQUADS.map((q) => esc(squadById(q).name)).join(' and the ')} can play with paper figures.`;
+  if (S.game === 'starboard') return '';
   if (a.length < 1 || b.length < 1) return 'Each side needs a figure.';
   const d = R.mismatch(a, b);
   if (d > 1) return 'Match the sides: a hero counts as two troopers.';
@@ -180,9 +192,9 @@ function notMatched() {
 }
 
 function startBattle() {
-  B = R.newBattle(S.game, S.sides.map((s, i) => {
+  B = R.newBattle(S.game, S.sides.map((s) => {
     const kid = s.kid && kidById(s.kid);
-    return { kid: s.kid, name: s.name, ai: s.ai || '', squad: s.squad, figs: JOBS.filter((j) => picksOf(s).includes(SQUAD_JOBS[s.squad][j])).map((j) => ({ r: SQUAD_JOBS[s.squad][j], p: poseOfKid(kid, SQUAD_JOBS[s.squad][j]), plain: isPlain(i, j) })) };
+    return { kid: s.kid, name: s.name, ai: s.ai || '', squad: s.squad, figs: slotsOf(s).filter((r) => picksOf(s).includes(r)).map((r) => ({ r, p: poseOfKid(kid, r), paper: !isMade(s, r) })) };
   }), (Math.random() * 2 ** 31) | 0);
   if (S.game === 'starboard' && B.sides.some((s) => s.ai)) SB.startSetup(B, randomSetup(B.sides[0].ai ? 0 : 1, random(B.seed)));
   past = [];
@@ -286,13 +298,13 @@ const longName = (r) => { const n = Math.max(...short(r).split(' ').map((w) => w
 function figHtml(f) {
   const can = tapFor(f);
   const up = B.phase === 'turn' && front() === f;
-  const cls = [f.out ? 'out' : '', f.away ? 'away' : '', f.done ? 'done' : '', f.plain ? 'plain' : '', up ? 'up' : '', can ? `can to-${can}` : '', M.target === f.id ? 'aimed' : '', M.hurt === f.id ? 'hurt' : ''].join(' ');
+  const cls = [f.out ? 'out' : '', f.away ? 'away' : '', f.done ? 'done' : '', up ? 'up' : '', can ? `can to-${can}` : '', M.target === f.id ? 'aimed' : '', M.hurt === f.id ? 'hurt' : ''].join(' ');
   const hits = B.game === 'starboard' ? '' : `<span class="bt-hearts" aria-label="${f.max - f.hits} hits left">${Array.from({ length: f.max }, (_, i) => `<i class="${i < f.max - f.hits ? 'full' : ''}"></i>`).join('')}</span>`;
   const marks = [
     B.phase === 'place' && f.sq != null && !(B.step === 'mine' && B.sides[f.side].ai) ? `<i class="bt-at">${SB.squareName(f.sq, seat())}</i>` : '',
     f.sparks ? '<i class="bt-spk">✦</i>' : '', B.buddy === f.id ? '<i>🤖</i>' : '',
   ].join('');
-  return `<button class="bt-fig ${cls}" data-b="tap:${f.id}" data-id="${f.id}" ${can ? '' : 'disabled'}><i class="bt-pic" style="${spriteCss(f.r, f.p, 1.5)}"></i><span class="bt-marks">${marks}</span><b${longName(f.r)}>${nameOf(f)}</b>${f.out ? `<small>${B.game === 'starboard' ? 'beamed home' : 'back next round'}</small>` : f.away ? `<small>${B.game === 'starboard' ? 'got across!' : 'got away!'}</small>` : hits || (f.plain ? '<small>paper, no power</small>' : '')}</button>`;
+  return `<button class="bt-fig ${cls}" data-b="tap:${f.id}" data-id="${f.id}" ${can ? '' : 'disabled'}><i class="bt-pic" style="${spriteCss(f.r, f.p, 1.5)}"></i><span class="bt-marks">${marks}</span><b${longName(f.r)}>${nameOf(f)}</b>${f.out ? `<small>${B.game === 'starboard' ? 'beamed home' : 'back next round'}</small>` : f.away ? `<small>${B.game === 'starboard' ? 'got across!' : 'got away!'}</small>` : hits}</button>`;
 }
 
 // ---------- the panel under the stage: what the screen asks now ----------
@@ -543,14 +555,12 @@ function settleUp() {
 
 // ---------- Starboard ----------
 
-/** How a piece moves and takes: a paper one without its power only steps and jumps. */
-const sbRules = (f) => (f.plain ? SB_PLAIN[f.job === 'hero' ? 'hero' : 'trooper'] : SB_RULES[f.job]);
 const sbReadyHtml = () => ask('Hide your setup behind a book. Then lift the books and place two craters each.', `<div class="bt-row">${[0, 1].map((s) => `<button class="bt-btn side" style="${sideVars(s)}" data-b="sbgo:${s}">${who(s)} starts</button>`).join('')}</div>`, 'The younger player goes first.');
 function sbTurnHtml() {
   const f = B.turn && R.figOf(B, B.turn.f);
   if (!f) return ask(`${who(B.side)}, tap the piece you move or fire.`);
-  const [moves, takes] = sbRules(f);
-  return `<div class="bt-sb">${f.plain ? '' : moveDiagram(f.job)}<div><p class="bt-small"><b>${jobSign(f.job)} ${JOB_NAME[f.job]}.</b> ${moves}</p><p class="bt-small">${takes}</p>
+  const [moves, takes] = SB_RULES[f.job];
+  return `<div class="bt-sb">${moveDiagram(f.job)}<div><p class="bt-small"><b>${jobSign(f.job)} ${JOB_NAME[f.job]}.</b> ${moves}</p><p class="bt-small">${takes}</p>
     <p class="bt-ask">Took a piece? Tap it.</p></div></div>
     <div class="bt-row bt-under">${f.away ? '' : btn('far:', f.job === 'hero' ? '🚀 On their back row!' : '🚀 It got across!')}<span class="bt-sp"></span>${btn('sbdone:', 'Turn done', 'go')}</div>`;
 }
@@ -866,8 +876,8 @@ const does = {
   far: () => { mark(); R.sbAcross(B); sounds.fanfare(); stage.glow(B.side, '#ffd43b'); ended(); draw(); },
   sbdone: () => { mark(); R.sbDone(B); M = {}; ended(); draw(); },
   // over the screen
-  card: (id) => { const f = R.figOf(B, id); const sq = B.sides[f.side].squad; openSheet(`${B.game === 'starboard' ? `<div class="bt-sb">${f.plain ? '' : moveDiagram(f.job)}<div><p class="bt-ask">${nameOf(f)}</p>${sbRules(f).map((t) => `<p class="bt-small">${t}</p>`).join('')}</div></div>` : figureCard(sq, f.job)}<div class="bt-row">${btn('close:', 'OK', 'go')}</div>`); },
-  mission: () => { const m = MISSIONS[R.MISSION_IDS.indexOf(B.mission)]; openSheet(`<p class="bt-ask">${esc(m[0])}</p><p class="bt-small">${esc(m[1])} ${esc(m[2])}</p>${sky() ? `<p class="bt-small"><b>${sky()[1]}:</b> ${sky()[2]}</p>` : ''}${KIT_SQUADS.filter((q) => B.sides.some((s) => s.squad === q)).map((q) => `<p class="bt-small"><b>${esc(squadById(q).name)}, ${esc(SQUAD_TRAITS[q][0])}:</b> ${esc(SQUAD_TRAITS[q][1])}</p>`).join('')}<div class="bt-row">${btn('close:', 'OK', 'go')}</div>`); },
+  card: (id) => { const f = R.figOf(B, id); const sq = recipeById(f.r).squad; openSheet(`${B.game === 'starboard' ? `<div class="bt-sb">${moveDiagram(f.job)}<div><p class="bt-ask">${nameOf(f)}</p>${SB_RULES[f.job].map((t) => `<p class="bt-small">${t}</p>`).join('')}</div></div>` : figureCard(sq, f.job)}<div class="bt-row">${btn('close:', 'OK', 'go')}</div>`); },
+  mission: () => { const m = MISSIONS[R.MISSION_IDS.indexOf(B.mission)]; openSheet(`<p class="bt-ask">${esc(m[0])}</p><p class="bt-small">${esc(m[1])} ${esc(m[2])}</p>${sky() ? `<p class="bt-small"><b>${sky()[1]}:</b> ${sky()[2]}</p>` : ''}${KIT_SQUADS.filter((q) => B.figs.some((f) => recipeById(f.r).squad === q)).map((q) => `<p class="bt-small"><b>${esc(squadById(q).name)}, ${esc(SQUAD_TRAITS[q][0])}:</b> ${esc(SQUAD_TRAITS[q][1])}</p>`).join('')}<div class="bt-row">${btn('close:', 'OK', 'go')}</div>`); },
   menu: () => openSheet(`<p class="bt-ask">${esc(NAME[B.game])}</p><div class="bt-menu">${btn('close:', 'Back to the battle', 'go')}${B.phase === 'turn' && (B.game === 'skirmish' || onBoard()) && !B.shot && !M.busy ? btn('fix:', '📍 Fix where a figure stands') : ''}${btn('music:', musicOn() ? '♪ Music: on' : '♪ Music: off')}${btn('leave:', 'Pause and leave')}${btn('quit:', 'End this battle')}</div><p class="bt-small">A paused battle waits here for you. Leave the table as it is!</p>`),
   music: () => { try { localStorage.setItem(`${KEY}.music`, musicOn() ? 'off' : 'on'); } catch { /* as it was */ } music(); does.menu(); },
   quit: () => openSheet(`<p class="bt-ask">End this battle for good?</p><p class="bt-small">Nobody wins and nothing is kept.</p><div class="bt-row">${btn('close:', 'Keep playing', 'go')}${btn('quit2:', 'End it')}</div>`),

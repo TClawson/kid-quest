@@ -494,7 +494,7 @@ export function makeStage(canvas, { squads, sound = () => {}, still = false }) {
       worldOf(squads[side]).halo?.(put, x + dx);
       put(x + dx - 24, FEET - 4, 'rgba(0,0,0,0.35)', 48, 4);
       const fl = f.flash && f.flash.until > t ? f.flash : null;
-      drawFig(f, x + dx, FEET - hop, { flip: side === 1, rim: worldOf(squads[side]).rim, tint: fl && Math.floor(t * 16) % 2 ? fl.color : f.plain ? '#fffdf6' : null, amount: f.plain && !fl ? 0.6 : undefined, cut: f.gone ? Math.min(1, (t - f.gone) / 1.3) : null });
+      drawFig(f, x + dx, FEET - hop, { flip: side === 1, rim: worldOf(squads[side]).rim, tint: fl && Math.floor(t * 16) % 2 ? fl.color : null, cut: f.gone ? Math.min(1, (t - f.gone) / 1.3) : null });
     });
     if (held && figs[held.side]) drawHeld(t);
     for (const e of fx) if (t >= e.t0) e.draw(Math.min(1, (t - e.t0) / e.len), t);
@@ -514,11 +514,14 @@ export function makeStage(canvas, { squads, sound = () => {}, still = false }) {
   }
   const effect = (len, drawIt, wait = 0) => new Promise((done) => { fx.push({ t0: now() + wait, len, draw: drawIt, done }); });
 
+  /** How the figure standing on a side shoots: like its own clan, also in a mixed squad. */
+  const lookOf = (side) => shotOf(recipeById(figs[side]?.r)?.squad || squads[side]);
+
   /**
    * One die's shot from side to the other. how: 'miss', 'save' or 'hit'; big: a heavy's.
    */
   function shoot(side, how, { big = false, wait = 0, n = 0, from = null } = {}) {
-    const look = shotOf(squads[side]);
+    const look = lookOf(side);
     const dir = side ? -1 : 1;
     const gun = aimOf(figs[side]);
     const [x0, y0] = from || [CX[side] + dir * gun.dx, FEET - gun.up];
@@ -560,7 +563,7 @@ export function makeStage(canvas, { squads, sound = () => {}, still = false }) {
   let held = null; // { side, n, big, t0 }
   const heldAt = (i, t) => { const dir = held.side ? -1 : 1; return [CX[1 - held.side] - dir * (40 + (i % 2) * 7), 44 + ((i * 13) % 36) + Math.sin(t * 7 + i * 2) * 1.5]; };
   function drawHeld(t) {
-    const look = shotOf(squads[held.side]);
+    const look = lookOf(held.side);
     const gun = aimOf(figs[held.side]);
     const x0 = CX[held.side] + (held.side ? -1 : 1) * gun.dx; const y0 = FEET - gun.up;
     for (let i = 0; i < held.n; i += 1) {
@@ -579,7 +582,7 @@ export function makeStage(canvas, { squads, sound = () => {}, still = false }) {
   }
   function hold(side, n, big) {
     held = { side, n, big, t0: now() };
-    for (let i = 0; i < n; i += 1) setTimeout(() => sound(shotOf(squads[side]).sound), i * 100);
+    for (let i = 0; i < n; i += 1) setTimeout(() => sound(lookOf(side).sound), i * 100);
   }
   /** The held hits strike, one after another: 'save' or 'hit' each. */
   async function strike(side, hows, big) {
@@ -667,7 +670,7 @@ export function makeStage(canvas, { squads, sound = () => {}, still = false }) {
       const was = figs[side];
       if (!f) { if (!was?.gone) figs[side] = null; return; }
       if (was && was.id === f.id && !was.gone) return;
-      figs[side] = { id: f.id, r: f.r, p: f.p, plain: f.plain, at: now() - (still ? 1 : 0) };
+      figs[side] = { id: f.id, r: f.r, p: f.p, at: now() - (still ? 1 : 0) };
     },
     shoot, hold, strike, home, glow, celebrate,
     /** The whole stage shakes; a figure hops for joy; everything still going is put away (Undo). */

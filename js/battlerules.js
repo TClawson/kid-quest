@@ -61,7 +61,7 @@ export const weight = (recipeId) => (perkSet(recipeId).includes('prism') ? 2 : 1
 export const mismatch = (a, b) => Math.abs(a.reduce((n, r) => n + weight(r), 0) - b.reduce((n, r) => n + weight(r), 0));
 
 /**
- * A new battle. sides: two of { kid: id or null, name, squad, ai: '' or a level (skirmishai.js), figs: [{ r: recipe id, p: pose number, plain: a checker stands in for it (Starboard) }] }.
+ * A new battle. sides: two of { kid: id or null, name, squad, ai: '' or a level (skirmishai.js), figs: [{ r: recipe id, p: pose number, paper: its kid has not made it, so it keeps no record }] }.
  */
 export function newBattle(game, sides, seed) {
   const b = {
@@ -75,7 +75,7 @@ export function newBattle(game, sides, seed) {
     sides: sides.map((s) => ({ kid: s.kid || null, name: s.name, squad: s.squad, ...(s.ai ? { ai: s.ai } : {}) })), // ai: the computer player's level
     figs: sides.flatMap((s, side) => s.figs.map((f, i) => {
       const job = jobOf(f.r);
-      return { id: `${side}${i}`, side, r: f.r, p: f.p || 0, job, hits: 0, max: job === 'hero' ? HERO_BOXES : 2, done: false, out: false, homes: 0, used: {}, landed: 0, ...(f.plain ? { plain: true } : {}) };
+      return { id: `${side}${i}`, side, r: f.r, p: f.p || 0, job, hits: 0, max: job === 'hero' ? HERO_BOXES : 2, done: false, out: false, homes: 0, used: {}, landed: 0, ...(f.paper ? { paper: true } : {}) };
     })),
     turn: null, // the figure up now: { f, left, moved, shot, acts, orders }
     shot: null, // a shot being rolled
@@ -643,7 +643,7 @@ export function keepRecords(b, kids) {
   const titles = [];
   for (const f of b.figs) {
     const kid = kids.find((k) => k.id === b.sides[f.side].kid);
-    if (!kid || f.plain) continue;
+    if (!kid || f.paper) continue;
     const was = recordOf(kid, f.r).title;
     kid.craft ||= {};
     for (const [key, n] of [['fgames', 1], ['fwins', b.winner === f.side ? 1 : 0], ['fhits', f.landed], ['fhome', f.homes || (f.out ? 1 : 0)]]) {
@@ -658,5 +658,5 @@ export function keepRecords(b, kids) {
 }
 /** The battle's star: the figure with the most hits that stuck, the winners' first. */
 export function starOf(b) {
-  return b.figs.filter((f) => !f.plain).sort((x, y) => y.landed - x.landed || (y.side === b.winner) - (x.side === b.winner) || x.out - y.out)[0] || null;
+  return [...b.figs].sort((x, y) => y.landed - x.landed || (y.side === b.winner) - (x.side === b.winner) || x.out - y.out)[0] || null;
 }

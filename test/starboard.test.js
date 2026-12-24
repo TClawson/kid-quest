@@ -138,17 +138,6 @@ test('the robot takes a hero it can take and sees a win; every level is better t
   assert.ok(wins({ ...LEVELS.hard, most: 4000 }, 'normal') > 9, 'hard beats normal');
 });
 
-test('a paper piece for a figure not made yet only steps and jumps', () => {
-  const plain = (p, ...jobs) => { for (const j of jobs) p.plain[JOBS.indexOf(j)] = true; return p; };
-  assert.deepEqual(shots(plain(pos({ hero: 'a1', line: 'd1' }, { hero: 'h8', heavy: 'd4' }), 'line'), 0, 'line'), []);
-  assert.equal(steps(of(plain(pos({ hero: 'a1', leader: 'h1' }, { hero: 'h8' }), 'leader'), 0, 'leader')), 'g1 g2 h2');
-  assert.equal(steps(of(plain(pos({ hero: 'a1', spec: 'h1' }, { hero: 'h8' }), 'spec'), 0, 'spec')), 'g1 g2 h2');
-  assert.deepEqual(of(plain(pos({ hero: 'a1', leader: 'c3' }, { hero: 'h8', line: 'd4' }), 'leader'), 0, 'leader').filter((m) => m.take.length).map((m) => m.via.length), [1], 'by jumping, not by landing');
-  const p = pos({ hero: 'd4', spec: 'e4' }, { hero: 'h8', line: 'd6' }, [], 1);
-  assert.deepEqual(shots(p, 1, 'line'), []);
-  assert.deepEqual(shots(plain(p, 'hero'), 1, 'line'), ['hero'], 'no Bodyguard');
-});
-
 test('a kid says the squares: one move, a jump that may go on, or no move at all; a piece can be put right', () => {
   const b = battle('easy', 1);
   R.startStarboard(b, 0);
