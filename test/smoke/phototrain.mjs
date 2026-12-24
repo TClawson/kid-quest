@@ -155,6 +155,31 @@ try {
     }
     assert.ok(results.filter((r) => r.perfect > 0).length > results.length / 2, `perfect photos happen: ${JSON.stringify(results.map((r) => r.perfect))}`);
     assert.deepEqual(errors, []);
+    // "play again" on the same screen is a whole new ride: the third clue found in the last ride
+    // brings the legend in this one, and the Rainforest's afternoon rain comes again later on
+    const two = await page.evaluate(async () => {
+      const { PhotoTrain, GAME_SECONDS } = await import('./js/phototrain.js');
+      const out = {};
+      for (const map of ['bg-castle', 'bg-rainforest']) {
+        let clues = 2;
+        const g = new PhotoTrain({ W: 213, H: 120, map, season: 'summer', day: '2026-07-04', seed: 5, weather: 'sunny', clues: () => clues, kid: { name: 'A', buddy: { species: 'fox', outfit: {} }, gear: { camera: 3 } }, visitor: { name: 'B', buddy: { species: 'bear', outfit: {} } } });
+        out[map] = [];
+        for (let n = 0; n < 2; n += 1) {
+          g.reset(); g.phase = 'play'; g.t0 = g.t;
+          const weather = [g.weather]; let legend = false;
+          for (let i = 0; i < (GAME_SECONDS + 20) * 30 && g.phase !== 'over'; i += 1) {
+            g.step(1 / 30);
+            legend = legend || g.critters.some((k) => k.c.rarity === 'legend');
+            if (g.weather !== weather.at(-1)) weather.push(g.weather);
+          }
+          out[map].push({ legend, weather: weather.join('>') });
+          clues = 3;
+        }
+      }
+      return out;
+    });
+    assert.ok(two['bg-castle'][1].legend, 'the third clue brings the legend in the next ride');
+    assert.deepEqual(two['bg-rainforest'].map((r) => r.weather), ['sunny>rain', 'sunny>rain'], 'the downpour comes in the second ride too');
     await page.close();
   }
 

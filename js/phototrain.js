@@ -291,13 +291,12 @@ export class PhotoTrain {
     this.weather = opts.weather || weatherOf(this.day, this.season);
     if (this.weather === 'snow' && this.theme.warm) this.weather = 'rain'; // no snow on warm maps
     if (this.theme.downpour && this.weather === 'rain' && this.season !== 'winter') this.weather = 'mist'; // the rain comes later, in the ride
+    this.baseWeather = this.weather;
     this.wanted = wantedOf(this.day, this.map, this.season);
     // a night ride (after dark in Denver, or after 7 PM: js/nightfx.js rideIsNight): darker, with
     // stars and the moon, and the map's night animal can come (critters.js NIGHT_SHARE)
     this.night = Boolean(opts.night);
-    this.clues = (typeof opts.clues === 'function' ? opts.clues(this.map) : opts.clues) || 0;
-    // the side track: how many of this map's animals are in the album (ROUTE_AT opens it)
-    this.found = (typeof opts.found === 'function' ? opts.found(this.map) : opts.found) || 0;
+    this.cluesOpt = opts.clues; this.foundOpt = opts.found; // read at the start of each ride (reset)
     this.baseTheme = this.theme;
     // villagers' photo requests (js/photoreq.js): [{ c: critterId, want, text }]
     this.requests = opts.requests || [];
@@ -331,6 +330,11 @@ export class PhotoTrain {
   }
 
   reset() {
+    // the clues found so far, and the side track: how many of this map's animals are in the album
+    // (ROUTE_AT opens it). Read for each ride: the last one, on this same screen, may have added some
+    this.clues = (typeof this.cluesOpt === 'function' ? this.cluesOpt(this.map) : this.cluesOpt) || 0;
+    this.found = (typeof this.foundOpt === 'function' ? this.foundOpt(this.map) : this.foundOpt) || 0;
+    this.legendCame = false; this.weather = this.baseWeather; // the last ride's legend and downpour are over
     this.left = GAME_SECONDS; this.film = this.cam.film; this.points = 0; this.newBest = false;
     this.dist = 0; this.speed = SPEED; this.brake = null; this.tunnel = null;
     this.props = []; this.nextProp = { mid: -20, fore: 60 };

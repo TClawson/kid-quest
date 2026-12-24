@@ -146,11 +146,11 @@ export function playWith(kid, v, kind) {
     newBike: kind === 'tricks' && !kid.trickBook,
     sounds,
     // the photo train: clues the kid has found toward each map's legend
-    clues: (map) => kid.critterClues?.[map] || 0,
+    clues: (map) => currentKid(kid0).critterClues?.[map] || 0,
     // the photo train: villagers' photo requests (photoreq.js), shown on the ride
     requests: kind === 'train' ? requestsOf(kid, today()).open.map((q) => ({ c: q.c, want: q.want, text: `${villagerName(q.by)}: ${askText(q)}` })) : [],
     // the photo train: this map's animals in the album (ROUTE_AT of them opens its side track)
-    found: (map) => Object.keys(kid.critterAlbum || {}).filter((id) => critterById(id)?.map === map).length,
+    found: (map) => Object.keys(currentKid(kid0).critterAlbum || {}).filter((id) => critterById(id)?.map === map).length,
     // the photo train: a ride after dark in Denver (or after 7 PM) is a night ride
     night: kind === 'train' && rideIsNight(),
     // the photo train's zoomers: the first ride on a map always brings one, then about 1 ride in 2,
