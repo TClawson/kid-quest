@@ -16,6 +16,8 @@ import { ORCA_LEAP, FJORD_PAL } from './fjordlife.js';
 import { outlined, CHEST_CLOSED, CHEST_PALS } from './treasure-art.js';
 import { owlFrames, parrotFrames, ghostShipPic, octoFrames, paintArms, paintWorm, phoenixFrames, showTikis, whaleFrames } from './showart.js';
 
+import { wokenGoblin } from './zionsprites.js';
+
 const FPS = 20;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -972,6 +974,63 @@ SHOWS['bg-west'] = {
       const sx = rand(V.aw * 0.2, V.aw); const sy = V.top + rand(4, V.h * 0.3);
       for (let k = 0; k < 6; k += 1) S.parts.add({ x: sx - k * 2, y: sy + k, vx: -2.6, vy: 1.3, max: 10 + k, star: k === 0, c: k ? '#ffe8b0' : '#ffffff' });
     }
+  },
+};
+
+// Zion Canyon: a summer storm. Clouds roll over the rim, thunder wakes the Stone Giant, and the rain
+// pours off its back in waterfalls. Then the sun is out, there is a rainbow from rim to rim, and
+// the goblin rocks, who thought nobody was looking, come through in a conga line with the buddy.
+let zionGoblins = null;
+SHOWS['bg-zion'] = {
+  dur: 10,
+  sfx: [[0, 'whoosh'], [0.9, 'thunder'], [1.4, 'rain'], [2.2, 'thunder'], [2.6, 'rain'], [3.4, 'rain'], [4.4, 'sparkle'], [5.0, 'boing'], [5.4, 'bikeBonk'], [5.8, 'boing'], [6.2, 'bikeBonk'], [6.6, 'boing'], [7.0, 'bikeBonk'], [7.4, 'whee'], [7.8, 'boing'], [8.8, 'sparkle']],
+  quake: [[0.9, 1.4], [2.2, 2.6]],
+  init(S, V) {
+    zionGoblins ||= [22, 17, 26, 19, 24, 18].map((h, k) => [wokenGoblin(h, k + 3, 0), wokenGoblin(h, k + 3, 2)]);
+    S.drops = Array.from({ length: 170 }, () => [Math.random(), Math.random(), rand(0.7, 1.3)]);
+    S.puffs = Array.from({ length: 34 }, (_, k) => [(k / 34) + rand(-0.03, 0.03), rand(0, 1), rand(11, 20) * (V.big > 2 ? 1.25 : 1)]);
+  },
+  step(ctx, t, V, S, frame) {
+    const spot = V.now();
+    const storm = span(t, 0, 1.3) - span(t, 4, 5);
+    ctx.fillStyle = `rgba(40, 34, 78, ${(storm * 0.5).toFixed(3)})`; ctx.fillRect(0, V.top, V.aw, V.h);
+    const bolt = (t > 0.9 && t < 1.0) || (t > 1.1 && t < 1.18) || (t > 2.2 && t < 2.32);
+    if (bolt) { ctx.fillStyle = 'rgba(255, 250, 220, 0.55)'; ctx.fillRect(0, V.top, V.aw, V.h); let x = V.aw * (t < 2 ? 0.24 : 0.78); ctx.fillStyle = '#fffbe0'; for (let y = V.top; y < V.top + V.h * 0.5; y += 4) { x += (((y * 7) % 11) - 5) * 1.1; ctx.fillRect(Math.round(x), y, 3, 5); } }
+    // the rain, and the falls off the giant's back
+    if (storm > 0.05) {
+      ctx.fillStyle = `rgba(200, 232, 255, ${(storm * 0.75).toFixed(3)})`;
+      for (const [x, y, v] of S.drops) { const yy = (y + t * v * 1.9) % 1; ctx.fillRect(Math.round(((x - yy * 0.12 + 1) % 1) * V.aw), Math.round(V.top + yy * V.h), 1, 5); }
+    }
+    const pour = span(t, 1.6, 2.6) - span(t, 5.4, 6.6);
+    if (pour > 0) for (const [dx, y0, w, h] of [[-54, 2, 7, 38], [-34, -14, 6, 52], [-8, -16, 8, 54], [12, -8, 5, 46]]) {
+      const len = h * span(t, 1.6, 2.4);
+      for (let y = 0; y < len; y += 1) for (let x = 0; x < w; x += 1) { const n = (((x * 13 + Math.floor(y - t * 60) * 7) % 11) + 11) % 11; ctx.fillStyle = `rgba(${n < 4 ? '255, 255, 255' : n < 8 ? '190, 228, 240' : '110, 180, 204'}, ${(pour * 0.9).toFixed(2)})`; ctx.fillRect(Math.round(spot.x + dx + x + Math.sin(y * 0.2) * 1.2), Math.round(spot.y + y0 + y), 1, 1); }
+      if (len >= h - 1 && frame % 2 === 0) S.parts.add({ x: spot.x + dx + rand(0, w), y: spot.y + y0 + h, vx: rand(-1.4, 1.4), vy: rand(-1.8, -0.6), g: 0.14, max: 12, c: '#f0fcff' });
+    }
+    // the clouds over the rim
+    const slide = 1 - span(t, 0, 1.2) + span(t, 4, 5.4);
+    if (slide < 1) for (const [u, d, r] of S.puffs) {
+      const x = u * V.aw * 1.1 + (u < 0.5 ? -1 : 1) * slide * V.aw * 0.7; const y = V.top + 4 + d * 16;
+      for (const [k, c] of [[0, '#4a4668'], [-3, '#6e6a8c'], [-6, '#9490b0']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(Math.round(x + k * 0.6), Math.round(y + k), Math.round(r + k * 0.8), 0, Math.PI * 2); ctx.fill(); }
+    }
+    // the rainbow
+    const bow = span(t, 4.4, 5.6) - span(t, 9, 9.8);
+    if (bow > 0) ['224, 60, 60', '255, 150, 50', '255, 216, 70', '90, 206, 110', '60, 160, 240', '140, 100, 246'].forEach((c, i) => {
+      ctx.strokeStyle = `rgba(${c}, ${(bow * 0.62).toFixed(3)})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(V.aw / 2, V.top + V.h * 0.72, V.aw * 0.47 - i * 4, V.h * 0.6 - i * 4, 0, Math.PI, Math.PI + Math.PI * span(t, 4.4, 5.8)); ctx.stroke();
+    });
+    // the conga line: hop, hop, hop, STOMP
+    if (t > 4.8 && t < 9.6) {
+      const u = (t - 4.8) / 4.8; const gap = 27; const run = V.aw + gap * 8; const foot = V.bottom - 26;
+      for (let k = 6; k >= 0; k -= 1) {
+        const x = -20 + u * run - k * gap; const beat = (t * 2.5 - k * 0.12); const hop = Math.abs(Math.sin(beat * Math.PI)); const big3 = Math.floor(beat) % 4 === 3 ? 20 : 9;
+        ctx.fillStyle = 'rgba(40, 20, 50, 0.3)'; ctx.fillRect(Math.round(x - 8 + hop * 2), Math.round(foot), Math.round(16 - hop * 4), 2);
+        if (k === 0) { buddyAt(ctx, S, x - 12, foot - 24 - hop * big3, 24); continue; }
+        const g = zionGoblins[k - 1][Math.floor(beat) % 2]; const tilt = Math.floor(beat) % 2 ? 0.14 : -0.14;
+        ctx.save(); ctx.translate(Math.round(x), Math.round(foot - hop * big3)); ctx.rotate(tilt); ctx.drawImage(g, -10, -g.height + 3); ctx.restore();
+        if (hop < 0.2 && frame % 2 === 0) S.parts.add({ x: x + rand(-7, 7), y: foot, vx: rand(-1, 1), vy: rand(-1.2, -0.3), g: 0.06, max: 12, c: k % 2 ? '#e8a884' : '#f4dcc0' });
+      }
+    }
+    if (t > 8.4 && frame % 3 === 0) S.parts.add({ x: rand(0, V.aw), y: V.top + rand(0, V.h * 0.7), vy: 0.5, max: 16, star: true, c: pick(['#fff4c0', '#c8f0ff', '#ffd0c0']) });
   },
 };
 

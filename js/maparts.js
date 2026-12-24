@@ -310,6 +310,25 @@ export const MAP_THEMES = {
     sparkle: { colors: ['#ffd43b', '#ff922b', '#ffffff'], every: 220, flowers: true }, // desert marigolds and globemallow
   },
 
+  'bg-zion': {
+    name: 'Zion Canyon',
+    life: 'zion',
+    ground: ['#94b45a', '#7c9e50', '#b0c86a'],
+    walls: [[BOULDER, { L: '#c4644a', l: '#e8a884', d: '#8a3a34' }], [TREE, { G: '#5c9a48', g: '#8cc05c', d: '#3a6e3c', T: '#7a5a44' }], [BOULDER, { L: '#e2b48e', l: '#f8e2c2', d: '#a8604a' }]],
+    scenery: [[TREE, { G: '#5c9a48', g: '#8cc05c', d: '#3a6e3c', T: '#7a5a44' }], [BOULDER, { L: '#c4644a', l: '#e8a884', d: '#8a3a34' }], [SPRUCE, SPRUCE_PAL]],
+    rocks: [ROCK, { L: '#d88a68', d: '#8a3a34' }],
+    road: { layers: [[9, '#ac6050'], [7, '#e2a88e']], walked: '#f4cdb4', pebble: '#a8584a' },
+    river: { bank: '#dab084', water: '#2f8e98', deep: '#237084', shine: '#f0fcf6' },
+    pond: 'rocks',
+    bridge: { plank: '#a8784c', dark: '#5c3a2e', rail: '#7a5238' },
+    house: HOUSE,
+    housePals: [{ R: '#4a7a5e', r: '#6a9a78' }, { R: '#7a5a96', r: '#9a7ab4' }, { R: '#c0803a', r: '#dca45a' }],
+    houseBase: { W: '#c98a4b', B: '#ffd43b', D: '#5c3a1e' },
+    fence: '#6e4b2a',
+    goal: (px, cx, cy) => drawFort(px, cx, cy, { stone: '#d88a68', hi: '#f4cdb4', lo: '#a8584a', flag: '#2f8e98' }, false),
+    sparkle: { colors: ['#ff8a5a', '#fff4e0', '#c88af0'], every: 220, flowers: true }, // paintbrush, sacred datura and penstemon
+  },
+
   'bg-rainbow': {
     name: 'Rainbow Land',
     life: 'unicorn',

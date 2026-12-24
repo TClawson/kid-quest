@@ -910,6 +910,19 @@ export const SECRETS = {
       return layers;
     },
   },
+  'bg-zion': {
+    name: 'The Stone Giant',
+    lines: ['Mmmmm... five more centuries...', 'WHO tickled my nose? Oh. Hello, small one.', 'I lay down for a nap. Then trees grew on me.', 'Tell the goblins to stop giggling.'],
+    w: 26, h: 19,
+    // the stone dinosaur: asleep, then with its long neck up
+    frames: (i) => {
+      const pal = { c: '#f4cdb4', R: '#d88a68', r: '#b45c48', d: '#7a3038', g: '#5c9a48', G: '#8cc05c', Y: '#ffd23a', K: '#2a1420', Z: '#fffaea' };
+      const body = ['......gG...gG.....', '....cgGGgcgGGc....', '..ccRRRRRRRRRRcc..', '.cRRRRRRRRRRRRRRr.', 'cRRcccRRRRccRRRRr.', 'cRRRRRrRRRRRRrRRrr', 'RRrRRRrRRRRRRrRRrr', 'RRRrrrRRRRRRRRrrrr', 'cRRRRRRRRRRrRRrrrd', '.rrrrrrrrrr.ddddd.'];
+      if (!i) return [[1, 8, body, pal], [16, 12, ['...cc..', '..cRRr.', '.cRRRr.', 'cKKRRr.', 'RRRRr..', '.rrr...'], pal], [18, 4, ['ZZZ', '..Z', '.Z.', 'ZZZ'], pal, false]];
+      const up = i === 1 ? 1 : 0;
+      return [[1, 8, body, pal], [14, up, ['..cccc..', 'cRRYKRc.', 'RRRRRRR.', '.rr.cRRr', '....cRRr', '....cRRr', '...cRRRr', '...cRRr.', '..cRRRr.', '..cRRr..', '.cRRRr..'], pal]];
+    },
+  },
   'bg-galaxy': {
     name: 'The star whale',
     lines: ['A space whale! It spouts stars. WHOOSH!', 'The whale sings a long, low song.', 'The whale winks. Splash!'],

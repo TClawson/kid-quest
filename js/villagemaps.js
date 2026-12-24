@@ -28,6 +28,7 @@ import { STARWHALE } from './starwhaleart.js';
 import { peakBlocks } from './fjordart.js';
 import { LIGHTHOUSE } from './lighthouseart.js';
 import { ARCH } from './archart.js';
+import { GIANT } from './giantart.js';
 import { PLOT, plotGate } from './villageplot.js';
 
 const W = 448;
@@ -760,7 +761,7 @@ export const VILLAGE_MAPS = {
     plazas: [[214, 146, 16], [222, 398, 15], [224, 622, 15]],
     props: [
       p('stall', 158, 146), p('parklamp', 192, 128), p('parklamp', 232, 150), p('parklamp', 200, 384), p('parklamp', 240, 604),
-      p('cottonwood', 136, 178), p('cottonwood', 264, 186), p('cottonwood', 292, 214), p('cottonwood', 124, 196), p('juniper', 290, 122), p('ponderosa', 20, 112), p('ponderosa', 136, 34), p('yucca', 196, 262), p('brush', 306, 252), p('brush', 236, 262), p('pear', 126, 262),
+      p('cottonwood', 136, 178), p('juniper', 290, 122), p('ponderosa', 20, 112), p('ponderosa', 136, 34), p('yucca', 196, 262), p('brush', 306, 252), p('brush', 236, 262), p('pear', 126, 262),
       p('raft', 284, 168), p('parksign', 306, 128, { icon: 'raft' }), p('parksign', 118, 284, { icon: 'hike' }), p('parksign', 316, 230, { icon: 'echo' }),
       // the campground
       p('picnic', 128, 396), p('tent', 116, 436, { col: '#e8843a' }), p('tent', 160, 446, { col: '#4a9ab0' }), p('campfire', 146, 476), p('parksign', 176, 380, { icon: 'nofeed' }), p('ponderosa', 104, 384), p('ponderosa', 184, 430), p('cottonwood', 98, 476), p('juniper', 190, 488),
@@ -768,7 +769,7 @@ export const VILLAGE_MAPS = {
       p('bikerack', 240, 418), p('parksign', 276, 400, { icon: 'bike' }), p('kicker', 340, 454), p('juniper', 398, 486), p('juniper', 246, 520), p('yucca', 300, 540), 
       p('goblin', 270, 556, { h: 22 }), p('goblin', 294, 566, { h: 17 }), p('goblin', 322, 552, { h: 26 }), p('goblin', 350, 564, { h: 19 }), p('goblin', 378, 552, { h: 24 }), p('goblin', 402, 566, { h: 18 }),
       p('parksign', 246, 640, { icon: 'dino' }),
-      p('cottonwood', 86, 506), p('cottonwood', 196, 520), p('cottonwood', 88, 672), p('cairn', 250, 712), p('sandrock', 416, 690, { r: 7 }), p('juniper', 412, 620), p('pear', 206, 700), p('brush', 160, 530), p('brush', 400, 300), p('juniper', 408, 356), p('cottonwood', 262, 336), p('ponderosa', 412, 306), p('sandrock', 292, 318, { r: 5 }),
+      p('cottonwood', 86, 506), p('cottonwood', 196, 520), p('cottonwood', 84, 702), p('cairn', 250, 712), p('sandrock', 416, 690, { r: 7 }), p('juniper', 412, 620), p('pear', 206, 700), p('brush', 160, 530), p('brush', 400, 300), p('juniper', 408, 356), p('ponderosa', 412, 306), p('sandrock', 292, 318, { r: 5 }),
       p('cottonwood', 4, 706), p('juniper', 420, 712), p('brush', 300, 726), p('brush', 340, 728), p('juniper', 270, 722), p('ponderosa', -2, 520), p('cottonwood', -6, 326), p('juniper', 6, 370), p('ponderosa', 424, 498), p('ponderosa', 426, 564), p('brush', 424, 650), p('juniper', 430, 366),
     ],
     shop: { x: 180, y: 192 },
@@ -776,13 +777,15 @@ export const VILLAGE_MAPS = {
       left: { x: 206, y: 206, w: 66, h: 30 }, right: { x: 112, y: 670, w: 86, h: 36 },
       idle: [{ x: 150, y: 226 }, { x: 246, y: 180 }, { x: 212, y: 660 }, { x: 180, y: 540 }],
     },
-    landmark: { x: 266, y: 596, w: 150, h: 92, art: 'giant', foot: [6, 46, 138, 44], stand: { x: 256, y: 700 } },
+    landmark: { x: 266, y: 596, w: GIANT.w, h: GIANT.h, art: 'giant', foot: [6, 46, 138, 44], stand: { x: 256, y: 700 } },
     coach: { x: 290, y: 246 },
+    // December (xmaslights.js, adventart.js): the advent house's doorstep, the lit tree's foot and the path lanterns, picked by hand on open ground
+    xmas: { advent: [268, 380], tree: [252, 596], lanterns: [[104, 142], [234, 126], [184, 230], [196, 284], [238, 372], [250, 516], [206, 500], [254, 664], [168, 622]] },
     chest: { x: 224, y: 640 },
     start: { x: 82, y: 134 },
     slots: {
-      morning: [[118, 156], [260, 140], [236, 172], [300, 196], [146, 206], [190, 236], [260, 258], [150, 250]],
-      afternoon: [[126, 634, MUSIC], [262, 384, LAUNDRY], [176, 424], [252, 484], [202, 464], [206, 556], [330, 402], [190, 624]],
+      morning: [[118, 156], [260, 140], [250, 174], [300, 196], [164, 236], [190, 236], [260, 258], [146, 260]],
+      afternoon: [[126, 634, MUSIC], [300, 394, LAUNDRY], [176, 424], [252, 484], [217, 468], [204, 566], [330, 402], [190, 624]],
     },
     labels: { morning: [214, 272, '⬆ 🌅 Morning quests'], afternoon: [214, 344, '⬇ ☀️ After-school quests'] },
     pond: { lip: '#a8745a', water: '#2f8e98', deep: '#237084', light: '#4cacaa', shine: '#f0fcf6', pads: true },
