@@ -994,6 +994,7 @@ const twice = (img, flip = false) => { // a sprite's canvas at two map pixels a 
 };
 SHOWS['bg-keys'] = {
   dur: 9,
+  lights: true, // a sun and fireworks: they shine at night too, not in the night's colors
   sfx: [[0, 'whoosh'], [1.1, 'whee'], [1.7, 'whee'], [2.3, 'whee'], [2.9, 'whee'], [3.9, 'sparkle'], [4.6, 'boing'], [5.0, 'whee'], [5.4, 'sparkle'], [5.9, 'whee'], [6.6, 'sparkle'], [7.6, 'sparkle']],
   init(S) {
     S.cats = [0, 1, 2, 3].map((c) => KEYS.cat(c, 'walk1'));
@@ -1100,6 +1101,7 @@ export function playShow(section, theme, { buddy = null, spot = null, spotNow = 
   canvas.style.width = `${aw * scale}px`;
   canvas.style.height = `${ah * scale}px`;
   section.append(canvas);
+  section.classList.toggle('own-light', Boolean(def.lights));
   const ctx = canvas.getContext('2d');
   // the part of the map on screen
   const r = section.getBoundingClientRect();

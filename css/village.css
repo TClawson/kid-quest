@@ -324,7 +324,7 @@ button.v-deco { pointer-events: auto; padding: 0; border: 0; background: none; c
 /* Never on a <canvas> itself: on the family's Android tablet that drew nothing at all (villagers gone,
    their fishbowls left; the vine and the garden's trees gone). The canvases (the landmark's art, the
    critters, the trees, the villagers) take the night's colors in their own pixels (nightfx.js). */
-.village.night :is(.v-landmark > svg, .v-chest, .v-critter, .v-bowl, .v-show) { filter: var(--night-filter); }
+.village.night :is(.v-landmark > svg, .v-chest, .v-critter, .v-bowl, .v-show:not(.own-light)) { filter: var(--night-filter); }
 /* the characters stay readable at night: moonlit, and warm in a pool of light (xmasvillage.js marks .v-lit) */
 .village.night :is(.v-vbuddy, .v-flip, .v-line, .v-bobber, .v-catch, .v-ball) { filter: var(--night-folk); } /* (the last four, a visitor's line, float and catch and the ball: spans, no canvas in them) */
 .village.night :is(.v-visitor.v-lit :is(.v-vbuddy, .v-line, .v-bobber, .v-catch), .v-buddy.v-lit .v-flip) { filter: var(--night-folk-lit); }
