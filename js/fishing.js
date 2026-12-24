@@ -296,6 +296,12 @@ export const SPOTS = {
     odds: { bluegill: 34, smallmouth: 22, largemouth: 16, pike: 10, catfish: 18 },
     special: { id: 'pikeminnow', name: 'Colorado pikeminnow', as: 'pike', look: { back: '#4a5a3a', side: '#a8b48a', belly: '#f0ecd8', fin: '#8a7a50', depth: 0.22, snout: true, mouth: 'big' }, like: { worm: 0.3, jig: 0.8, spoon: 0.9 }, odds: 4 },
   },
+  'bg-zion': {
+    name: 'Emerald Pool', water: ['#48b8a4', '#23808a', '#154a5e'], bed: ['#e2a47c', '#a8604a'],
+    land: ['#94b45a', '#5f8446', '#b05745'], weed: ['#3a7e4a', '#8ec862'], log: ['#a8835f', '#6a4a42', '#dcc09a'], far: 'emerald', top: 'shine',
+    odds: { bluegill: 32, smallmouth: 18, largemouth: 14, pike: 8, catfish: 28 },
+    special: { id: 'woundfin', name: 'Woundfin', as: 'largemouth', look: { back: '#8fa0a4', side: '#e6eef0', belly: '#ffffff', fin: '#e8c890', depth: 0.25, mark: 'stripe', bar: '#b4c4cc', lenK: 0.55, spiny: true }, like: { worm: 0.9, jig: 0.6, spoon: 0.2 }, odds: 4 },
+  },
   'bg-keys': {
     name: 'Old Bridge', water: ['#4cd0cc', '#22a4b8', '#12688e'], bed: ['#f6ead2', '#d4bc98'],
     land: ['#fdf6e4', '#e4d2b0', '#b49c84'], weed: ['#2a8a5c', '#7cc85e'], log: ['#b2a490', '#7c6c64', '#e8dcc4'], far: 'keys', top: 'shine',
@@ -401,6 +407,16 @@ const SKINS = {
     },
     baits: { worm: ['Hopper', 'grub'], jig: ['Hair jig', 'feather'], spoon: ['Gold spoon', 'gold'] },
   },
+  'bg-zion': {
+    fish: {
+      bluegill: { name: 'Virgin spinedace', look: look('#6a8478', '#d4dede', '#fbfaf4', '#e89a5a', { depth: 0.32, mark: 'glow', spot: '#8aa09a', spiny: true }) },
+      smallmouth: { name: 'Virgin River chub', look: look('#46606a', '#a4b8b4', '#f2ece0', '#f08c3a', { depth: 0.29, mark: 'scales' }) },
+      largemouth: { name: 'Bonneville cutthroat', look: look('#6a6a34', '#d8b878', '#f6d4b4', '#d8603a', { depth: 0.3, mark: 'spots', spot: '#2e2818', slash: '#e8402a' }) },
+      pike: { name: 'Brown trout', look: look('#5a4022', '#c8923e', '#f8e4a8', '#a8642a', { depth: 0.22, mark: 'spots', spot: '#a82a20', mouth: 'big' }) },
+      catfish: { name: 'Desert sucker', look: look('#5a5a34', '#a89a5e', '#f0dc9a', '#c07a3e', { depth: 0.24, mark: 'blotch', bar: '#6e6a40', flat: true }) },
+    },
+    baits: { worm: ['Trail mix', 'trailmix'], jig: ['Dry fly', 'dryfly'], spoon: ['Camp spoon', 'campspoon'] },
+  },
   'bg-keys': {
     fish: {
       bluegill: { name: 'Yellowtail snapper', look: look('#5a86c4', '#f4dce4', '#fff8f4', '#ffd23a', { depth: 0.34, mark: 'stripe', bar: '#ffc81e' }) },
@@ -449,6 +465,7 @@ export const HOLIDAY_FISH = {
   'bg-rainforest': { id: 'poinsettia', name: 'Poinsettia piranha', as: 'largemouth', look: { back: '#1e6b30', side: '#40c057', belly: '#e03131', fin: '#e03131', mark: 'poinsettia', depth: 0.52, fangs: true, eye: '#ffe3e3' }, like: { worm: 0.7, jig: 0.8, spoon: 0.5 }, odds: 6 },
   'bg-fjord': { id: 'aurora', name: 'Northern-lights char', as: 'largemouth', look: { back: '#1b2a4a', side: '#69db7c', belly: '#ff8787', fin: '#24365e', mark: 'aurora', depth: 0.3 }, like: { worm: 0.5, jig: 0.8, spoon: 0.8 }, odds: 6 },
   'bg-west': { id: 'lantern', name: 'Lantern trout', as: 'largemouth', look: { back: '#4a3a2a', side: '#c88a3a', belly: '#ffe8a8', fin: '#8a5a2a', mark: 'lights', depth: 0.3, eye: '#fff3bf' }, like: { worm: 0.6, jig: 0.8, spoon: 0.7 }, odds: 6 },
+  'bg-zion': { id: 'choir', name: 'Goblin choir fish', as: 'largemouth', look: { back: '#ebd6b6', side: '#db8f68', belly: '#b05745', fin: '#94b45a', mark: 'choir', depth: 0.36 }, like: { worm: 0.8, jig: 0.6, spoon: 0.7 }, odds: 6 },
   'bg-keys': { id: 'parade', name: 'Boat-parade cowfish', as: 'largemouth', look: { back: '#0c6a78', side: '#16909a', belly: '#a8ece0', fin: '#ffc46a', mark: 'lights', shape: 'box', depth: 0.52, eye: '#fff3bf' }, like: { worm: 0.8, jig: 0.6, spoon: 0.5 }, odds: 6 },
   'bg-rainbow': { id: 'mint', name: 'Peppermint puffer', as: 'largemouth', look: { back: '#f8f9fa', side: '#ffffff', belly: '#f1f3f5', fin: '#e03131', mark: 'mint', shape: 'puffer', depth: 0.7 }, like: { worm: 0.7, jig: 0.7, spoon: 0.7 }, odds: 6 },
   'bg-galaxy': { id: 'tree', name: 'Christmas-tree angelfish', as: 'largemouth', look: { back: '#2f9e44', side: '#2f9e44', belly: '#2b8a3e', fin: '#2f9e44', mark: 'tree', shape: 'angel', depth: 0.6 }, like: { worm: 0.5, jig: 0.8, spoon: 0.7 }, odds: 6 },
@@ -468,6 +485,7 @@ export const DEEP_FISH = {
   'bg-rainforest': { id: 'arapaima', name: 'Arapaima', as: 'largemouth', inches: [50, 120], look: { back: '#2f3a2a', side: '#5f6b48', belly: '#e9d8b0', fin: '#7a2a1a', mark: 'redscale', tail: 'fan', depth: 0.2 }, like: { worm: 0.6, jig: 0.85, spoon: 0.6 } },
   'bg-fjord': { id: 'greenland', name: 'Greenland shark', as: 'catfish', inches: [96, 200], look: { shape: 'shark', back: '#4a4842', side: '#6a665c', belly: '#a39d90', fin: '#3e3c36', mark: 'blotch', bar: '#3c3a34', eye: '#c5d8e0', depth: 0.2 }, like: { worm: 0.9, jig: 0.4, spoon: 0.3 } },
   'bg-west': { id: 'flathead', name: 'Flathead catfish', as: 'catfish', inches: [36, 61], look: { back: '#5a4a2a', side: '#9a8450', belly: '#efe4c0', fin: '#5a4a2a', mark: 'blotch', bar: '#3e321c', flat: true, mouth: 'big', depth: 0.24 }, like: { worm: 0.9, jig: 0.5, spoon: 0.2 } },
+  'bg-zion': { id: 'razorback', name: 'Razorback sucker', as: 'largemouth', inches: [24, 36], look: { back: '#5a4a34', side: '#b08a4e', belly: '#f6dc8e', fin: '#c8783a', hump: true, flat: true, depth: 0.24 }, like: { worm: 0.9, jig: 0.5, spoon: 0.2 } },
   'bg-keys': { id: 'goliath', name: 'Goliath grouper', as: 'catfish', inches: [36, 98], look: { back: '#6a5234', side: '#a88a54', belly: '#e8d8a8', fin: '#5c4630', mark: 'blotch', bar: '#4a3824', tail: 'fan', mouth: 'big', spiny: true, depth: 0.36 }, like: { worm: 0.9, jig: 0.6, spoon: 0.3 } },
   'bg-space': { id: 'serpent', name: 'Goo serpent', as: 'pike', inches: [80, 300], look: { shape: 'eel', back: '#2b8a3e', side: '#8ce99a', belly: '#e6fcf5', fin: '#e03131', mark: 'crest', depth: 0.1, lenK: 1.25 }, like: { worm: 0.6, jig: 0.6, spoon: 0.85 } },
   'bg-volcano': { id: 'magma', name: 'Magma coelacanth', as: 'largemouth', inches: [48, 78], look: { back: '#1a1210', side: '#3d3330', belly: '#6b5a52', fin: '#3d3330', mark: 'spots', spot: '#ff922b', tail: 'fan', mouth: 'big', depth: 0.3 }, like: { worm: 0.5, jig: 0.85, spoon: 0.7 } },
@@ -703,7 +721,7 @@ export class Fishing {
     if (!this.event && this.played >= this.evAt && this.left > EVENT.warn + 6) {
       const reach = this.reach;
       const x = this.homeX + 14 + reach * (ev.kind === 'tide' ? 0.22 : ev.drift < 0 ? 0.8 : ev.drift > 0 ? 0.3 : 0.35 + this.r() * 0.45);
-      const y = ev.kind === 'rise' || ev.look === 'fruit' || ev.look === 'sprinkles' || ev.look === 'rings' || ev.look === 'bread' ? this.surface + 8 : this.surface + (this.H - this.surface) * 0.45;
+      const y = ev.kind === 'rise' || ev.look === 'fruit' || ev.look === 'raft' || ev.look === 'sprinkles' || ev.look === 'rings' || ev.look === 'bread' ? this.surface + 8 : this.surface + (this.H - this.surface) * 0.45;
       this.event = { on: this.t + EVENT.warn, off: this.t + EVENT.warn + EVENT.last, x, y, r: ev.wide ? 70 : 34, spawned: false };
       this.pop(ev.warn, this.camX + this.fieldW / 2, this.surface - 14, '#ffd43b', true);
     }
@@ -846,6 +864,18 @@ export class Fishing {
       const bob = Math.sin(t * 3) > 0 ? 0 : 1; const fx = Math.round(e.x); const fy = S - 1 + bob;
       P('#1b1430', fx - 11, fy - 1, 22, 4); P('#2f9e44', fx - 10, fy, 20, 2); P('#8ce99a', fx - 9, fy, 6, 1);
       for (const [dx, c] of [[-8, '#ff6b6b'], [-3, '#ffd43b'], [2, '#ff922b'], [6, '#e64980']]) { P('#1b1430', fx + dx - 1, fy - 5, 5, 5); P(c, fx + dx, fy - 4, 3, 3); P('#ffffff', fx + dx, fy - 4, 1, 1); }
+    } else if (look === 'raft') {
+      // Zion Canyon: three ducks on their blue raft, paddling, and its long shade in the water under it
+      const bob = Math.sin(t * 2.6) > 0 ? 0 : 1; const rx = Math.round(e.x); const ry = S - 1 + bob; const dip = Math.floor(t * 3) % 2;
+      for (let j = 0; j < 16; j += 1) P(`rgba(18,40,66,${0.34 * (1 - j / 17)})`, rx - 13 - Math.round(j * 0.35), S + 2 + j, 27, 1);
+      for (const [dx, hat] of [[-8, '#e8503a'], [0, '#37b24d'], [8, '#4dabf7']]) {
+        const y = ry - 13 - ((dx + 8) / 8 === Math.floor(t * 2) % 3 ? 1 : 0); const pal = { k: '#1b1430', h: hat, y: '#ffe066', w: '#fff3bf', d: '#f0b429', o: '#ff922b' };
+        ['..kkk...', '.khhhk..', 'khhhhhk.', 'kwyyyyk.', 'kwyykyok', 'kyyyyook', 'kyyyydk.', '.kyydk..', '.kyydk..'].forEach((row, j) => { for (let i = 0; i < 8; i += 1) if (pal[row[i]]) P(pal[row[i]], rx + dx - 4 + i, y + j); });
+      }
+      P('#1b1430', rx - 15, ry - 5, 31, 7); P('#1c4f9c', rx - 14, ry - 4, 29, 5); P('#4d8fe0', rx - 14, ry - 4, 29, 2); P('#a5d0ff', rx - 12, ry - 4, 24, 1 / Z);
+      P('#ffd43b', rx - 6, ry - 4, 2, 5); P('#ffd43b', rx + 5, ry - 4, 2, 5);
+      for (const s of [-1, 1]) { const px = rx + s * 12; for (let j = 0; j < 9; j += 1) P(j > 5 ? '#e8503a' : '#8a5a34', px + s * Math.round(j * 0.5) + (dip ? s : 0), ry - 6 + j, 1, 1); if (dip) P('#ffffff', px + s * 5, S, 3, 1); }
+      for (let i = 0; i < 6; i += 1) P('#e7f5ff', rx - 18 - ((t * 9 + i * 4) % 14), S + (i % 2), 3, 1 / Z);
     } else if (look === 'turtle') {
       // a sea turtle seen from above: a big domed shell with plates, four flippers, a head
       const tx = Math.round(e.x); const ty = Math.round(e.y); const fl = Math.sin(t * 4) > 0 ? 2 : 0;

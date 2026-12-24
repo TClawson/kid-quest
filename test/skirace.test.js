@@ -30,7 +30,7 @@ test('every hill has six shortcuts: four common, one uncommon, one legendary on 
       assert.ok(['tracks', 'sparkle', 'sign', 'gap'].includes(s.clue), `${id}/${s.id} clue`);
     }
   }
-  assert.equal(ALL_SHORTCUTS.length, 72);
+  assert.equal(ALL_SHORTCUTS.length, 78);
 });
 
 test('three shortcuts open a race, the legendary one only on its snow kind', () => {
@@ -344,29 +344,30 @@ test('the Keys: Shave Ice Mountain, skied the whole width all year, a syrup rive
 });
 
 // ---------- Castle Hill's alleys, Glacier Run's crevasses, Sunset Dunes' tide ----------
-const OWN3A = ['bg-castle', 'bg-fjord', 'bg-sunset'];
+const OWN3A = ['bg-castle', 'bg-fjord', 'bg-sunset', 'bg-zion'];
+const ALLEYS = ['bg-castle', 'bg-zion']; // (stone walls; the Narrows)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const twistDigest = (S) => JSON.stringify({ all: digest(S), alleys: S.alleys.map((a) => [a.z0, a.za, a.z1, a.ze, a.hw]), cracks: S.cracks, tide: S.tide && [0, 400, 1200, 2500, 4000].map((z) => S.tide.at(z)) });
 const each3a = (fn, seeds = 2) => { for (const map of OWN3A) for (const season of ['winter', 'summer']) for (const snow of SNOW_IDS) for (let seed = 1; seed <= seeds; seed += 1) fn(map, season, snow, seed); };
 
-test('the castle, the glacier and the dunes: the same seed gives the same slope, its twist too', () => {
+test('the castle, the glacier, the dunes and Zion: the same seed gives the same slope, its twist too', () => {
   for (const map of OWN3A) for (const season of ['winter', 'summer']) {
     const o = { map, season, snow: 'powder', tier: 2, found: new Set(), seed: '2026-12-07|42' };
     const S = makeSlope(o);
     assert.equal(twistDigest(S), twistDigest(makeSlope({ ...o })), `${map} ${season}`);
     assert.notEqual(twistDigest(S), twistDigest(makeSlope({ ...o, seed: '2026-12-07|43' })), `${map} ${season}: another seed, another slope`);
     // each its own twist, and only its own
-    assert.equal(S.alleys.length > 0, map === 'bg-castle', `${map}: alleys`);
+    assert.equal(S.alleys.length > 0, ALLEYS.includes(map), `${map}: alleys`);
     assert.equal(S.cracks.length > 0, map === 'bg-fjord', `${map}: crevasses`);
     assert.equal(!!S.tide, map === 'bg-sunset', `${map}: the tide`);
   }
   for (const map of ['bg-meadow', 'bg-ocean', 'bg-west']) { const S = makeSlope({ map, season: 'winter', snow: 'powder', tier: 2, seed: 1 }); assert.ok(!S.alleys.length && !S.cracks.length && !S.tide, `${map}: no twist of theirs`); }
 });
 
-test('Castle Hill: alleys between stone walls, a gate arch at each, never across a chute, two ways through between the walls', () => {
+test('Castle Hill and the Narrows: alleys between stone walls, a gate arch at each, never across a chute, two ways through between the walls', () => {
   let n = 0; let rows = 0;
   each3a((map, season, snow, seed) => {
-    if (map !== 'bg-castle') return;
+    if (!ALLEYS.includes(map)) return;
     const S = makeSlope({ map, season, snow, tier: 2, seed }); const F = S.F;
     assert.ok(S.alleys.length >= 2, `${season} ${snow} ${seed}: ${S.alleys.length} alleys`);
     for (const a of S.alleys) {
@@ -406,10 +407,10 @@ test('Castle Hill: alleys between stone walls, a gate arch at each, never across
   assert.ok(n > 60 && rows > 20, `${n} alleys, ${rows} things in them`);
 });
 
-test('Castle Hill: a wall keeps a rider inside, slows it once in an alley ("Clunk!"), never a tumble', () => {
+test('Castle Hill and the Narrows: a wall keeps a rider inside, slows it once in an alley ("Clunk!"), never a tumble', () => {
   let n = 0;
-  for (const season of ['winter', 'summer']) for (let seed = 1; seed <= 3; seed += 1) for (const a of [-0.95, 0.95]) {
-    const g = atGo({ seed, map: 'bg-castle', season, snow: 'powder' });
+  for (const map of ALLEYS) for (const season of ['winter', 'summer']) for (let seed = 1; seed <= 3; seed += 1) for (const a of [-0.95, 0.95]) {
+    const g = atGo({ seed, map, season, snow: 'powder' });
     const S = g.S; const k = g.kid; g.vis.z = -1e6;
     // the finger held near the piste's edge on one side, the whole race: every alley's wall holds it
     k.place = a; k.x = S.xAt(a, k.z);
@@ -429,7 +430,7 @@ test('Castle Hill: a wall keeps a rider inside, slows it once in an alley ("Clun
     assert.ok(!g.log.some((e) => e.what === 'hit' && e.kind !== 'wall' && S.alleyAt(e.z) && e.z > S.alleyAt(e.z).za - 4 && e.z < S.alleyAt(e.z).z1), `${season} ${seed} ${a}: nothing else hit along a wall`);
     n += 1;
   }
-  assert.equal(n, 12);
+  assert.equal(n, 24);
 });
 
 test('Glacier Run: a crevasse across the whole hill, one bridge marked by two poles, a kicker before about every third', () => {
@@ -537,7 +538,7 @@ test('Sunset Dunes: the tide\'s wet strip winds down the piste, things on it too
 });
 const S0 = (season) => makeSlope({ map: 'bg-sunset', season, snow: 'powder', tier: 1, seed: 2 });
 
-test('the castle, the glacier and the dunes: every chute is entered along the forest\'s edge, no wall, crack or tide in the way', () => {
+test('the castle, the glacier, the dunes and Zion: every chute is entered along the forest\'s edge, no wall, crack or tide in the way', () => {
   let n = 0;
   for (const map of OWN3A) for (const season of ['winter', 'summer']) for (const snow of SNOW_IDS) for (let seed = 1; seed <= 3; seed += 1) {
     for (let i = 0; i < SECTIONS.length; i += 1) {
@@ -559,7 +560,7 @@ test('the castle, the glacier and the dunes: every chute is entered along the fo
 });
 
 // (with Good skis, as the pace was set; the test above has Regular skis on every map)
-test('the castle, the glacier and the dunes: the autopilot finishes in 27 to 45 s, winter and summer', () => {
+test('the castle, the glacier, the dunes and Zion: the autopilot finishes in 27 to 45 s, winter and summer', () => {
   for (const map of OWN3A) for (const season of ['winter', 'summer']) {
     const times = [];
     for (const snow of SNOW_IDS) for (let seed = 1; seed <= 3; seed += 1) {

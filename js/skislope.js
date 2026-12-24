@@ -27,7 +27,7 @@
 //
 // Where each map's own twist (COURSES[map].mech) lives: speed, air, drift and ramps are used here,
 // width is the piste's (pw) and turn the grip (skirules.js). The finished hills' own twists:
-//   walls   (Castle Hill) alleys: stretches where the piste runs between two stone walls, a funnel
+//   walls   (Castle Hill, and Zion's Narrows) alleys: stretches where the piste runs between two stone walls, a funnel
 //           from the forest's edge in to a gate arch, then narrower than the open piste with few
 //           things inside, then a funnel back out; a wall scrapes like a chute's wall (slows once).
 //           Never across a chute's way in, the chute itself or its way out. The walls are scenery
@@ -81,6 +81,7 @@ export const LOOKS = {
   'bg-volcano': { woods: 'lava rock and ash', len: 0.9, lenBand: 0.84, skill: 1, skillBand: 0.95, own: true, obstacle: ['deadtree', 'spire', 'clump'], forest: ['deadtree', 'spire', 'fern', 'deadtree', 'palm', 'steam'], edge: ['fern', 'spire', 'deadtree', 'steam'], far: ['spire', 'deadtree', 'cone', 'spire'], big: ['cone'], hazards: ['lavarock', 'boulder', 'obsidian'], side: 'basaltwall', under: 'lavarock' },
   'bg-rainforest': { woods: 'kapoks and ferns', len: 0.9, lenBand: 0.88, skill: 1, skillBand: 0.966, own: true, obstacle: ['bigleaf', 'bigleaf', 'kapok'], forest: ['kapok', 'bigleaf', 'kapok', 'fern', 'vine', 'kapok'], edge: ['fern', 'bigleaf', 'vine', 'fern'], far: ['kapok', 'kapok', 'vine', 'kapok'], big: ['kapok'], side: 'rootwall', under: 'log' },
   'bg-west': { wind: true, woods: 'saguaros and red rock', len: 0.9, lenBand: 0.78, skill: 1, skillBand: 0.93, own: true, obstacle: ['saguaro', 'saguaro', 'clump'], forest: ['saguaro', 'sagebrush', 'saguaro', 'sagebrush', 'hoodoo', 'saguaro'], edge: ['sagebrush', 'saguaro', 'sagebrush'], far: ['butte', 'saguaro', 'hoodoo', 'sagebrush'], big: ['butte', 'hoodoo'], side: 'canyonwall', under: 'cowskull' },
+  'bg-zion': { woods: 'cottonwoods', len: 0.9, lenBand: 0.84, skill: 1.01, skillBand: 0.92, own: true, obstacle: ['ponderosa', 'ponderosa', 'clump'], forest: ['ponderosa', 'cottonwood', 'juniper', 'cottonwood', 'ponderosa', 'goblin'], edge: ['juniper', 'goblin', 'cottonwood', 'ponderosa'], far: ['cottonwood', 'ponderosa', 'cliff', 'cottonwood', 'ponderosa'], big: ['cliff'], side: 'redwall', under: 'dinobone' },
   'bg-keys': { flavors: 3, woods: 'straws', len: 0.9, lenBand: 0.9, skill: 0.98, skillBand: 0.98, own: true, obstacle: ['straw', 'straw', 'clump'], forest: ['straw', 'parasol', 'straw', 'limeslice', 'straw', 'parasol'], edge: ['limeslice', 'parasol', 'straw'], far: ['parasol', 'scoop', 'straw', 'spoon'], big: ['scoop', 'spoon'], side: 'shavewall', under: 'limewedge' },
   'bg-sunset': { woods: 'palms', len: 0.9, lenBand: 0.86, skill: 0.95, skillBand: 0.95, own: true, obstacle: ['palm', 'palm', 'clump'], forest: ['palm', 'palm', 'dunegrass', 'palm', 'dunegrass', 'palm'], edge: ['dunegrass', 'umbrella', 'palm'], far: ['palm', 'hut', 'palm', 'dunegrass'], big: ['hut'], side: 'dunewall', under: 'driftwood' },
 };
@@ -101,12 +102,13 @@ export const BODY = {
   lavarock: { r: 3, hw: 9 }, obsidian: { r: 4 }, deadtree: { r: 4 }, spire: { r: 5 },
   root: { r: 5 }, puddle: { r: 6 }, bigleaf: { r: 5 }, kapok: { r: 7 },
   cactus: { r: 4 }, barrel: { r: 5 }, cowskull: { r: 3, hw: 7 }, saguaro: { r: 4 },
+  cairn: { r: 4 }, redrock: { r: 5 }, dinobone: { r: 3, hw: 8 }, ponderosa: { r: 4 },
   crater: { r: 3, hw: 8 }, moonrock: { r: 5 }, antenna: { r: 3 }, crystal: { r: 4 },
   gumdrop: { r: 5 }, cloudpuff: { r: 3, hw: 9 }, candycane: { r: 4 }, lollipop: { r: 4 },
   cherry: { r: 5 }, limewedge: { r: 3, hw: 8 }, icecube: { r: 5 }, straw: { r: 4 },
   asteroid: { r: 5 }, starburst: { r: 4 }, ring: { r: 3, hw: 8 }, starstalk: { r: 4 },
 };
-/** Castle Hill's alleys (game px): the inner faces' half width, the funnel's length (x F), a wall's thickness, how close a rider's middle comes to a wall. */
+/** Castle Hill's (and the Narrows') alleys (game px): the inner faces' half width, the funnel's length (x F), a wall's thickness, how close a rider's middle comes to a wall. */
 export const ALLEY = { hw: 44, fun: 40, wall: 6, body: 6, step: 8 };
 /** Glacier Run's crevasses: a crack this deep down the hill (half), its bridge's half width; the warning (s at 2x) in which a bridge can be reached from anywhere. */
 export const CRACK = { hz: 6, bw: 14, warn: 1.5 };
@@ -219,7 +221,7 @@ export function makeSlope(o = {}) {
   // (never across a chute's way in, from where a rider riding the forest's edge heads for it, to just
   // past its gate; nor where a chute comes back out)
   const nearMouth = (za, zb, before = 170, after = 60) => raw.some((s) => (zb > s.z0 - before * F && za < s.z0 + after * F) || (zb > s.z0 + s.len - 40 * F && za < s.z0 + s.len + 60 * F));
-  // Castle Hill's alleys: a funnel from the forest's edge (z0) in to the gate arch (za), walls to z1,
+  // Castle Hill's alleys (and the Narrows): a funnel from the forest's edge (z0) in to the gate arch (za), walls to z1,
   // and a funnel back out to the forest's edge (ze), so that a rider held by a wall is let go gently
   const alleys = [];
   const wallOf = (a, z) => (z < a.za ? lerp(edge(z) - 2, a.hw, smooth((z - a.z0) / (a.za - a.z0))) : z <= a.z1 ? a.hw : lerp(a.hw, edge(z) - 2, smooth((z - a.z1) / (a.ze - a.z1))));

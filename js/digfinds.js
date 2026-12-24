@@ -3,7 +3,7 @@
 // Pure logic, no DOM (digart.js draws them, dig.js plays them).
 //
 // A skeleton is a skull and five bones. Three common dinosaurs (bones and skulls on every
-// map) are easy to finish. The eight special ones each have their skull on ONE map only (that
+// map) are easy to finish. The nine special ones each have their skull on ONE map only (that
 // map's key piece), and every one can be finished on its skull map; a couple of other maps
 // tease a few of its body bones. The Florida Keys have no dinosaurs at all (true: Florida was under
 // the sea): only a giant ground sloth. Maps with no skull have an extra special treasure instead.
@@ -50,7 +50,8 @@ const B = (part, name, shape, fact) => ({ part, name, shape, fact });
 
 /**
  * The skeletons. skullMap: the one map with the skull (common ones: every map). pose: how the
- * skeleton stands on its display stand (digart.js). about: the book page's facts.
+ * skeleton stands on its display stand (digart.js). about: the book page's facts. noPrint: it has
+ * no 3D print kit yet (dinoprints.js).
  */
 export const DINOS = [
   {
@@ -204,6 +205,21 @@ export const DINOS = [
     ],
   },
   {
+    id: 'kosmo', name: 'Kosmoceratops', say: 'KOZ-mo-SAIR-uh-tops', skullMap: 'bg-zion', pose: 'horned', noPrint: true,
+    about: {
+      means: 'Ornate horned face', when: 'About 76 to 75 million years ago', where: 'Southern Utah, in Grand Staircase-Escalante, close to Zion', size: 'About 15 feet long, as heavy as a big car',
+      eats: 'Plants', wow: 'It had 15 horns and horn-like bumps on its head: more than any other dinosaur we know!',
+    },
+    bones: [
+      B('skull', 'Kosmoceratops skull', 'skull', 'One horn on the nose, one over each eye, one on each cheek and ten along the top of the frill. Count them: 15!'),
+      B('horn', 'Brow horn', 'horn', 'The horns over its eyes stuck out sideways, not forward like the horns of Triceratops.'),
+      B('frill', 'Frill', 'frill', 'Small horns along the top of its frill curl down over it, like bangs. They may have been for showing off.'),
+      B('arm', 'Front leg', 'arm', 'It walked on four sturdy legs, like its cousin Triceratops.'),
+      B('ribs', 'Ribs', 'ribs', 'Back then a shallow sea split North America in two, and southern Utah was a warm, wet jungle near the shore.'),
+      B('tail', 'Tail', 'tail', 'A short tail. Scientists gave Kosmoceratops its name in 2010, so it is a new dinosaur to us!'),
+    ],
+  },
+  {
     id: 'mosa', name: 'Mosasaurus', say: 'MOE-zah-SORE-us', skullMap: 'bg-ocean', pose: 'swimmer', notDino: true,
     about: {
       means: 'Meuse lizard (a river in the Netherlands)', when: 'About 82 to 66 million years ago', where: 'Seas all over the world', size: 'About 40 feet long, as long as a bus',
@@ -330,6 +346,17 @@ export const SITES = {
       T('gastrolith', 'Dinosaur stomach stone', 'uncommon', 'bone', 'egg', ['#c4644a', '#82343a', '#f8cc96'], 'Some big plant-eating dinosaurs swallowed stones. Shiny stones like this turn up with dinosaur bones in Utah and Colorado.'),
       T('goldrush', 'Gold Rush nugget', 'uncommon', 'gem', 'nugget', ['#ffd43b', '#e67700', '#fff3bf'], 'In 1848 a man spotted flakes of gold in a California river, and about 300,000 people rushed west to find more.'),
       T('sheriff', 'Sheriff\'s star', 'rare', 'made', 'star', ['#dee2e6', '#868e96', '#ffffff'], 'Many Old West sheriffs and marshals wore a star-shaped badge, so everyone in town knew who kept the peace.'),
+    ],
+  },
+  'bg-zion': {
+    name: 'Zion dig', skull: 'kosmo', twist: 'falls', tip: 'Rain makes waterfalls! They wash finds clean by the cliff.',
+    tease: ['allo', 'trex'],
+    treasures: [
+      T('dune', 'Stone sand dune', 'common', 'gem', 'dune', ['#e8a47c', '#a45a4c', '#fce6cc'], 'Zion\'s tall cliffs were once giant sand dunes. The slanted stripes show which way the wind blew about 180 million years ago.'),
+      T('chain', 'Old chain link', 'common', 'made', 'chain', ['#9a94a0', '#55505e', '#dcd8e2'], 'Hikers near the top of Angels Landing hold on to a chain bolted into the rock. The trail was built in 1926.'),
+      T('garscale', 'Gar fish scale', 'uncommon', 'bone', 'scale', ['#5a4a5e', '#2c1a28', '#c8bcd8'], 'Gars are fish with shiny, diamond-shaped scales as tough as armor. They swam in Utah\'s rivers with the dinosaurs, and gars are still around today!'),
+      T('ironball', 'Iron marble', 'uncommon', 'gem', 'orb', ['#7a4a3e', '#3a2228', '#c08a70'], 'A ball of sandstone in a hard shell of iron. A rover on Mars found little iron balls too, and scientists named them "blueberries".'),
+      T('lythro', 'Lythronax tooth', 'rare', 'bone', 'tooth', ['#e9d8b4', '#8d6e63', '#fffaea'], 'Lythronax was an early cousin of T. rex. It lived in southern Utah about 80 million years ago, more than 10 million years before T. rex.'),
     ],
   },
   'bg-keys': {

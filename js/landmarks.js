@@ -321,6 +321,21 @@ function redArch(i) {
   return [[0, 0, G.rows(), { R: '#c4644a', S: '#da8456', s: '#82343a', c: '#eca870', L: '#e4a87c', K: '#f6ceaa', l: '#b86c58', P: '#5a3a8a', p: '#a84a8a', o: '#e0607a', O: '#f88a5a', y: '#f4d04a', Y: '#ffd060', W: '#fffbe6', m: '#55468a', k: '#1a1418', e: '#1a1010', g: '#2ea89a', t: '#c8a464', C: '#46905a', d: '#5a4436', h: '#b08a62', n: '#1a1010' }]];
 }
 
+/** The Stone Giant: a long-necked dinosaur asleep so long that it turned to sandstone; awake, its neck is up. */
+function stoneGiant(i) {
+  const G = grid(60, 44); const up = i ? (i === 1 ? 2 : 0) : null;
+  const layer = (x, y) => (y % 5 === 0 ? 'r' : noise(x, y) < 0.1 ? 'S' : x + y < 46 ? 'c' : x > 40 ? 'r' : 'R');
+  G.ellipse(26, 28, 21, 14, layer).ellipse(38, 32, 11, 10, layer).ellipse(15, 34, 11, 8, layer).ellipse(26, 39, 23, 4, (x, y) => (y > 40 ? 'd' : noise(x, y) < 0.3 ? 'S' : 'R'));
+  // what grows on its back
+  G.ellipse(19, 13, 4, 3, 'g').ellipse(18, 12, 2, 2, 'G').ellipse(32, 14, 3, 2, 'g').ellipse(31, 13, 1.5, 1, 'G');
+  for (let x = 14; x < 40; x += 1) if (noise(x, 3) < 0.7) G.set(x, Math.round(15 + ((x - 26) / 14) ** 2 * 3), x % 3 ? 'g' : 'G');
+  if (up == null) { G.ellipse(46, 32, 7, 6, layer).ellipse(45, 38, 7, 4, layer); G.rect(40, 37, 4, 1, 'K').rect(37, 40, 4, 1, 'd'); G.stamp(44, 20, ['zzz', '..z', '.z.', 'zzz']); } else {
+    for (let y = 6; y < 32; y += 1) G.ellipse(45 - Math.max(0, y - 20) * 0.35, y + up, 3.2 + y * 0.12, 1, layer);
+    G.ellipse(43, 6 + up, 6, 4, layer).ellipse(37, 8 + up, 5, 2.6, layer); G.rect(40, 4 + up, 4, 3, 'Y').rect(41, 4 + up, 1, 3, 'K').rect(33, 9 + up, 5, 1, 'd');
+  }
+  return [[0, 0, G.rows(), { c: '#f4cdb4', R: '#d88a68', S: '#e8a884', r: '#b45c48', d: '#7a3038', g: '#5c9a48', G: '#8cc05c', Y: '#ffd23a', K: '#2a1420', z: '#fffaea' }]];
+}
+
 /** The landmarks: size and frames(i) giving the layers for frame i: [[x, y, rows, pal]]. */
 export const LANDMARKS = {
   'bg-meadow': { w: 46, h: 46, frames: oak },
@@ -333,5 +348,6 @@ export const LANDMARKS = {
   'bg-galaxy': { w: 60, h: 36, frames: starWhale },
   'bg-rainforest': { w: 56, h: 48, frames: rainDrum },
   'bg-west': { w: 56, h: 44, frames: redArch },
+  'bg-zion': { w: 60, h: 44, frames: stoneGiant },
   'bg-keys': { w: 42, h: 44, frames: bobber },
 };

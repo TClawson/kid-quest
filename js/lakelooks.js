@@ -449,6 +449,56 @@ const DINO = art([
   '.................b.b...........',
   '................bb..bb.........',
 ], { b: '#f0e4c8', o: '#5a3a2a' });
+// Zion's: a goblin rock with its eyes open, one still shut, the number 4 condor having a look at
+// you, and a rock squirrel asleep on everybody's snacks
+const GOBLIN = (awake) => art([
+  '...cccccc...',
+  '..ccccccpp..',
+  '.lppppppppd.',
+  'lpppppppppdd',
+  'lprrrrrrrrdd',
+  awake ? 'lpwkppwkpddd' : 'lpppppppppdd',
+  awake ? 'lpwkppwkpddd' : 'lpkkppkkpddd',
+  '.lpppppppdd.',
+  '..rrrrrrrr..',
+  '...lppppd...',
+  '...lppppd...',
+  '..lpprrpdd..',
+  '..lpppppdd..',
+  '..rrrrrrrd..',
+  '.lppppppddd.',
+  '.lppppppddd.',
+], { c: '#f8d2ae', l: '#f0bc94', p: '#db8f68', r: '#b8604a', d: '#a04c40', w: '#fff8e0', k: '#2c1a28' });
+const CONDOR = art([
+  '......rrr...',
+  '.....rrrkroo',
+  '.....rrrrrro',
+  '......rrr...',
+  '....KKKKK...',
+  '...kkkkkkk..',
+  '..kkTTTkkkk.',
+  '..kkT4Tkkkk.',
+  '..kkTTTkkkk.',
+  '..kkkkkkkkk.',
+  '.kkkkkkkkk..',
+  '.kkkkkkkk...',
+  'kkkk.p.p....',
+  'kk..pp.pp...',
+], { k: '#2e2a38', K: '#8a8498', r: '#f0785a', o: '#fbe8c8', T: '#ffd23a', 4: '#2a2632', p: '#d8a0a0' });
+const SNACKS = art([
+  '......ttt..........',
+  '....tTTTTt..f.f....',
+  '...tTTTTTTtfffff...',
+  '...tTTTTTTffFFkkf..',
+  '...tTTTTTfFFFFlllk.',
+  '....tTTTfFFFFFFll..',
+  '.....tTTfFFFFFFf...',
+  '..bbbbb.ffllllff...',
+  '.bbbbbbb..yyy..ooo.',
+  '.gGrrgGgg.yYy.oOooo',
+  '.bbbbbbb.yyyyyooooo',
+  '.eeeee.nnn.yy..ooo.',
+], { t: '#8e6644', T: '#c4a07a', f: '#a87a50', F: '#c89a68', l: '#f4dfb8', k: '#1e1418', b: '#f0d49a', g: '#6ab04a', G: '#9ecb62', r: '#e84a4a', y: '#eebe48', Y: '#fff2a8', o: '#e8743a', O: '#ffc088', e: '#a8602e', n: '#e8c89c' });
 const GINGERBREAD = art([
   '.......www.......',
   '.....wwwwwww.....',
@@ -485,6 +535,82 @@ const STAR = art([
   'yYy.....yYy',
   'yy.......yy',
 ], { y: '#f0a800', Y: '#ffe066', k: '#8a5a00', m: '#c87800' });
+
+// ---------- Zion's walls ----------
+const COTTON = pal('#cde886', '#9ecb62', '#6aa24c', '#3f7a44', '#27523c');
+const PONDER = { leaf: pal('#a2c670', '#6a9c54', '#457e4c', '#2e5e44', '#1f4238'), trunk: pal('#c87a56', '#7a4438') };
+/** Zion's sandstone from the crown down: cream, peach, then red, deepest at the foot. */
+const ZWALL = pal('#fbeed4', '#f3deba', '#ecc49c', '#e09c74', '#cc7656', '#b05a48', '#8f403c');
+/** One pixel of a Zion wall: t is how far down it is (0-1), k rows below its rim; lit from the left. */
+function zwall(x, y, t, k, seed) {
+  const flute = (i) => vnoise(i, 0, 13, seed) * 0.6 + vnoise(i, 0, 4.5, seed + 1) * 0.4; const f = flute(x); const df = flute(x + 1) - flute(x - 1);
+  let c = dith(ZWALL, clamp((t + (vnoise(x, y, 10, seed + 2) - 0.5) * 0.1) * 6.2, 0, 6), x, y);
+  if (df > 0.045) c = lit(c, 0.2); else if (df < -0.045) c = mixc(c, '#6a3040', 0.24); // buttresses
+  if (f < 0.3) c = mixc(c, '#5a2838', 0.34); // a deep joint
+  // desert varnish: dark streaks down from the rim
+  const s = vnoise(x, 7, 3.4, seed + 3); const len = 0.25 + vnoise(x, 9, 7, seed + 4) * 0.6;
+  if (s > 0.62 && t < len && bayer(x, y) < (1 - t / len) * 1.5) c = mixc(c, '#5a2c3e', 0.34);
+  if ((y + Math.round(2 * vnoise(x, 0, 20, seed + 5))) % 11 === 0 && f > 0.34) c = mixc(c, '#8f403c', 0.16);
+  return k === 0 ? C('#fff8e4') : k === 1 ? lit(c, 0.2) : c;
+}
+/** A row of Zion's temples: great rounded crowns on sloping shoulders, no two sides alike, with a long skirt of red rubble. */
+function temples(p, base, o) {
+  const { r } = o; let n = 0;
+  const ease = (v) => { const k = clamp(v, 0, 1); return k * k * (3 - 2 * k); };
+  for (let x = o.x0; x < o.x1; n += 1) {
+    const w = Math.round(o.wide[0] + r() * (o.wide[1] - o.wide[0])); const H = Math.round(Math.min(112, base * (o.tall[0] + r() * (o.tall[1] - o.tall[0])))); const sd = o.seed + n * 17;
+    const px = x + w * (0.3 + r() * 0.4); const crown = w * (0.1 + r() * 0.09); const dome = 3 + r() * 5;
+    // each side goes down by its own two ledges, leaning, to a slope of rubble
+    const side = () => { const d1 = crown + w * (0.05 + r() * 0.12); return { d1, h1: 0.66 + r() * 0.2, d2: d1 + w * (0.1 + r() * 0.16), h2: 0.4 + r() * 0.14 }; };
+    const L = side(); const R = side(); const skirt = w * 0.8; const cx = x + w / 2;
+    ridge(p, base, (i) => {
+      const wob = 3 * (vnoise(i, 0, 9, sd + 1) - 0.5); const s = i < px ? L : R; const d = Math.abs(i - px) + wob; const q = w * 0.045 + 2; // q: how far a cliff leans out
+      const top = 1 + (s.h1 - 1) * ease((d - crown) / q) + (s.h2 - s.h1) * ease((d - s.d1) / (q * 1.5)) - (s.h2 - 0.24) * ease((d - s.d2) / (q * 1.2));
+      const rubble = 0.32 * Math.max(0, 1 - d / skirt);
+      return Math.max(d < s.d2 + q * 1.2 ? H * top - 5 * clamp(d / s.d2, 0, 1) ** 2 : 0, H * rubble) + (d < crown + 2 ? dome * Math.sqrt(Math.max(0, 1 - (d / (crown + 2)) ** 2)) : 0) + 3 * vnoise(i, 0, 5, sd) - 1;
+    }, (i, y, k) => {
+      const t = 1 - (base - y) / H; const d = Math.abs(i - px); let c = zwall(i, y, clamp(t, 0, 1), k, sd);
+      if (base - y < H * 0.32 * (1 - d / skirt) + 2 * vnoise(i, 0, 4, sd + 6)) c = vnoise(i, y, 5, sd + 7) > 0.56 ? mixc('#8ca468', '#6a8450', bayer(i, y)) : dith(pal('#d8906c', '#c07054', '#a85c4a'), vnoise(i, y, 7, sd + 8) * 2, i, y); // the skirt, with bushes on it
+      if (i > cx + w * 0.22) c = mixc(c, '#6a3a5a', 0.24);
+      return mixc(c, o.fadeTo, o.k);
+    }, px - skirt, px + skirt);
+    x += w + Math.round(o.gap[0] + r() * (o.gap[1] - o.gap[0]));
+  }
+}
+/** The Emerald Pools' alcove at x: a wall that leans out over a wet green hollow, and two falls over its lip. */
+function alcove(A, x) {
+  const { fld, FS } = A; const H = Math.round(Math.min(FS - 14, 84)); const half = 62; const lip = Math.round(H * 0.6);
+  const hgt = (i) => { const a = Math.abs(i) / half; return a > 1.12 ? 0 : a > 1 ? Math.round(H * 0.22 * (1.12 - a) / 0.12) : Math.round((a < 0.5 ? H : a < 0.76 ? H * 0.86 : a < 0.92 ? H * 0.66 : H * 0.38) + 3 * vnoise(x + i, 0, 8, 3)); };
+  const roof = (i) => { const a = Math.abs(i + 2) / 46; return a >= 1 ? -1 : Math.round(lip * Math.sqrt(1 - a ** 2.6) + 1.5 * vnoise(x + i, 0, 6, 8)); };
+  for (let i = -half - 8; i <= half + 8; i += 1) {
+    const h = hgt(i); const rf = roof(i);
+    for (let k = 0; k < h; k += 1) {
+      const y = FS - 1 - k; const X = x + i; let c = zwall(X, y, 1 - k / H, h - 1 - k, 31);
+      if (hgt(i - 1) < h - 4 && k >= hgt(i - 1)) c = lit(c, 0.3); else if (hgt(i + 1) < h - 4 && k >= hgt(i + 1)) c = mixc(c, '#5a2838', 0.5); else if (i > half * 0.5) c = mixc(c, '#6a3a5a', 0.2);
+      if (k < rf) {
+        // inside: deep shade under the roof, wet red rock lower down, and what grows where it drips
+        const d = (rf - k) / Math.max(1, lip); const q = d * 4 + (bayer(X, y) - 0.5) * 0.9 - (i / 46) * 0.7;
+        c = d < 0.045 ? C('#f8d2ae') : q < 0.7 ? C('#3a1a34') : q < 1.5 ? C('#5a2a3c') : q < 2.6 ? C('#7c3a42') : C('#9c4c48');
+        if (vnoise(X, y, 6, 12) > 0.62 + d * 0.1 && d > 0.3) c = mixc(c, '#d8855a', 0.3);
+        const g = vnoise(X, y * 1.3, 5, 13); const wet = k < lip * 0.42 ? 0.44 + (k / (lip * 0.42)) * 0.2 : 1; // the hanging garden, thickest at the bottom
+        if (g > wet) c = bayer(X, y) < 0.3 ? COTTON[4] : g > wet + 0.14 ? COTTON[1] : COTTON[2];
+        if (g > wet && h2(X, y, 14) > 0.95) c = C(h2(y, X, 15) < 0.55 ? '#ff5a3c' : '#ffd84a');
+      }
+      fld.set(X, y, c);
+    }
+  }
+  // ferns hanging along the lip
+  for (let i = -40; i < 40; i += 1) if (vnoise(x + i, 3, 5, 16) > 0.5) { const rf = roof(i); const n = 2 + Math.floor(h2(i, 1, 17) * 6); for (let k = 0; k < n; k += 1) fld.set(x + i, FS - rf + k, COTTON[k === 0 ? 0 : k < 3 ? 1 : k < 5 ? 2 : 3]); }
+  // trees along the top
+  for (const [i, h] of [[-26, 17], [-17, 12], [8, 15], [22, 11], [39, 13]]) { const t = pineTree(9, h, i + 60, PONDER); fld.stamp(t, x + i - 4, FS - hgt(i) - h + 2); }
+  // the falls: a big one and a thin one, down from the rim, clear of the back wall
+  for (const [i, w] of [[-13, 3], [18, 1]]) {
+    const y0 = FS - hgt(i) + 1;
+    for (let y = y0; y < FS; y += 1) for (let q = -w; q <= w; q += 1) { const e = Math.abs(q) === w; const n = h2(q, (y - y0) >> 2, 18); if (e && n < 0.35) continue; fld.set(x + i + q, y, n < 0.3 ? C('#9ce0de') : e ? C('#c8f0ee') : WHITE); }
+    glow(fld, x + i, FS - 2, 6 + w * 4, WHITE, 0.95, 0.5);
+    (A.live.falls ||= []).push([x + i - w, y0 + 2, w * 2 + 1, FS - y0 - 2]);
+  }
+}
 
 // ---------- the looks ----------
 export { GREENS, BARK, PALM, JUNGLE, SPRUCE, seedOf };
@@ -1277,6 +1403,88 @@ export const LOOKS = {
     },
     secret(A, cx, cy) { A.fld.stamp(DINO, cx - 15, cy - 6); },
     bed(A) { sandBed(A, ['#e8b888', '#8a5a34']); },
+  },
+
+  // ----- Emerald Pool
+  emerald: {
+    sky: ['#4f9edc', '#74b6e8', '#a2d2f0', '#d2ebf4', '#f6f0dc'],
+    haze: '#cfd4e4',
+    clouds: { tones: ['#ffffff', '#f4f8fc', '#dce8f4', '#b8cce4'], n: 3 },
+    flowers: ['#f0503a', '#f8d84a', '#b48ae0', '#ffffff'],
+    stone: ['#fce6cc', '#dc9a78', '#a45a4c'],
+    bedStone: ['#f5d0b0', '#d08a6c', '#8e4a42'],
+    moss: '#4a9a58',
+    back(A) {
+      // the temples of the canyon, far and near: cream crowns, red feet, the farthest gone violet
+      const { sky, FS, VW } = A; const hz = C(this.haze); const r = rng(21);
+      const row = (o) => temples(sky, FS, o);
+      row({ x0: -30, x1: sky.w + 30, wide: [80, 130], tall: [0.42, 0.62], gap: [-24, 0], fadeTo: hz, k: 0.62, seed: 5, r });
+      row({ x0: 10, x1: sky.w + 30, wide: [84, 140], tall: [0.6, 0.86], gap: [4, 50], fadeTo: hz, k: 0.2, seed: 9, r });
+      woodedHills(sky, FS, { amp: Math.min(FS * 0.2, 20), low: 0.4, scale: 34, seed: 4, cols: fade(COTTON, hz, 0.34), bump: 3 });
+    },
+    far(A) {
+      const { fld, FS, BX, FW, r } = A; const front = { leaf: COTTON, trunk: pal('#ae8c6c', '#6a4a42') }; const pine = PONDER;
+      const hgt = (x) => 5 + Math.round(5 * vnoise(x, 0, 30, 3) + 2 * vnoise(x, 0, 6, 4));
+      // cottonwoods and ponderosas behind the bank
+      for (let x = BX + 8 + Math.floor(r() * 14); x < FW + 10;) {
+        const k = r(); const y = FS - hgt(x + 8);
+        if (k < 0.5) { const w = 24 + Math.floor(r() * 12); const h = 28 + Math.floor(r() * 12); fld.stamp(crownTree(w, h, seedOf(r), front, { crown: 0.72, trunk: 0.1 }), x, y - h + 3); x += w + Math.floor(r() * 16); }
+        else if (k < 0.78) { const h = 38 + Math.floor(r() * 16); fld.stamp(pineTree(17, h, seedOf(r), pine), x, y - h + 3); x += 13 + Math.floor(r() * 12); }
+        else x += 26 + Math.floor(r() * 30);
+      }
+      // the great alcove: a wall of red and cream with a hollow under it, two falls over its lip and
+      // a hanging garden along its back
+      A.along(0.56, (x) => alcove(A, x));
+      // the near bank: grass over red rock, with boulders, brush and goblins that watch the floats
+      strip(A, hgt, (x, k, h) => (k >= h - 2 ? (k === h - 1 ? C('#b8d470') : C('#7ea450')) : k === 0 ? C('#7a3a38') : (k + (vnoise(x, 0, 14, 7) > 0.5 ? 1 : 0)) % 4 === 0 ? C('#ecb088') : C('#c06a50')));
+      const rock = pal('#f5d0b0', '#dc9a78', '#a45a4c'); let n = 0;
+      for (let x = BX + 14 + Math.floor(r() * 16); x < FW;) {
+        const y = FS - hgt(x + 5); const k = r();
+        if (k < 0.24) { fld.stamp(GOBLIN(n % 3 !== 1), x, y - 15); n += 1; x += 34 + Math.floor(r() * 40); }
+        else if (k < 0.55) { const rx = 4 + r() * 4; stoneAt(fld, x + 4, y + 1, rx, rx * 0.7, rock, x); x += 16 + Math.floor(r() * 26); }
+        else { const w = 11 + Math.floor(r() * 9); const h = 7 + Math.floor(r() * 4); const b = crownTree(w, h, seedOf(r), { leaf: r() < 0.5 ? COTTON : pal('#dce0b0', '#b8c890', '#8ca67c', '#6e8a68', '#4c6a54'), trunk: BARK }, { crown: 1, trunk: 0 }); fld.stamp(b, x, y - h + 2); x += w + 4 + Math.floor(r() * 24); }
+      }
+    },
+    frame(A) {
+      const { fld, top, edge: e } = A; const bark = pal('#d08a60', '#b0684a', '#7a4438');
+      // an old ponderosa, its boughs over the bank, and condor number 4 on one of them
+      trunk(fld, e + 7, 0, top + 1, 12, 17, bark, 4);
+      for (let y = 5; y < top; y += 9) for (let i = 0; i < 9; i += 1) if (h2(i, y, 6) < 0.6) fld.set(e + 1 + i * 1.5, y + Math.round(Math.sin(i) * 1.5), C('#6a3830'));
+      const bough = (y, len, dir, seed) => {
+        for (let i = 0; i < len; i += 1) { const yy = y + Math.round(Math.sin(i / len * 2.6) * 5); fld.set(e + 7 + dir * (6 + i), yy, bark[1]); fld.set(e + 7 + dir * (6 + i), yy + 1, bark[2]); }
+        for (let i = 6; i < len + 6; i += 7) {
+          const cx = e + 7 + dir * (6 + i); const cy = y + Math.round(Math.sin(i / len * 2.6) * 5) - 2 + Math.round((h2(i, seed, 3) - 0.5) * 5);
+          // a tuft of long needles, fanning out
+          for (let a = 0; a < 22; a += 1) { const an = (a / 22) * TAU; const L = 5 + 3 * h2(a, i, seed); for (let k = 1; k < L; k += 0.5) fld.set(cx + Math.cos(an) * k, cy + Math.sin(an) * k * 0.72, PONDER.leaf[clamp(Math.round(1.6 + Math.sin(an) * 1.6 + (h2(a, 2, seed) - 0.5) * 1.4), 0, 4)]); }
+        }
+      };
+      bough(7, 52, 1, 2); bough(7, 24, -1, 5); const by = Math.max(30, top - 62); bough(by, 30, 1, 8);
+      fld.stamp(CONDOR, e + 41, by - 8);
+    },
+    earth() {
+      // Zion's own layer cake: cream sandstone, then red in crossed layers, then dark red mudstone
+      const B = pal('#f5d8b4', '#e8b48e', '#d88a64', '#c06a50', '#a4504a', '#803c42');
+      return (x, y, d0) => {
+        const d = d0 + 14 * (vnoise(x, 0, 70, 51) - 0.5) + 3 * (vnoise(x, y, 10, 52) - 0.5);
+        const v = clamp(d / 30, 0, 4.6); let c = d < 7 + bayer(x, y) * 4 ? C('#7a4a3a') : dith(B, v, x, y);
+        // layers of old sand dunes: each bed leans its own way
+        const bed = Math.floor(d / 23); const lean = bed % 2 ? 0.42 : -0.3; const f = wrap((y + x * lean + 3 * vnoise(x, y, 26, 56)) / 6, 1);
+        if (d > 9 && f < 0.2) c = lit(c, -0.13); else if (d > 9 && f > 0.82) c = lit(c, 0.16);
+        if (d > 9 && wrap(d / 23, 1) < 0.07) c = lit(c, -0.26);
+        const hsh = h2(x, y, 53); if (hsh < 0.03) c = lit(c, -0.14); else if (hsh > 0.98) c = lit(c, 0.14);
+        return c;
+      };
+    },
+    secret(A, cx, cy) {
+      // so that is where all the picnics went: a rock squirrel's den
+      hollow(A.fld, cx, cy, 14, 10, C('#4a2430'), C('#8a4a40'));
+      A.fld.stamp(SNACKS, cx - 9, cy - 5);
+    },
+    bed(A) {
+      // ripples in red sand, and three-toed prints where a dinosaur once waded
+      const { fld, BX, FW, bedF } = A; const r = rng(12); const lt = C('#f8cfa8'); const dk = C('#8a4438');
+      for (let x = BX + 10; x < FW - 8; x += 9 + Math.floor(r() * 12)) { const len = 4 + Math.floor(r() * 6); const down = 2 + Math.floor(r() * 5); for (let i = 0; i < len; i += 1) { const y = bedF(x + i) + down; fld.set(x + i, y, lt); fld.set(x + i, y + 1, mixc(dk, fld.get(x + i, y + 1), 0.6)); } }
+    },
   },
 
   // ----- Candy Pond

@@ -46,6 +46,11 @@
    "cut": [0, 218, 224, 224],
    "fingerprint": "973142ed93860094"
   },
+  "bg-zion": {
+   "file": "icons/places/bg-zion.png",
+   "cut": [224, 508, 224, 224],
+   "fingerprint": "8610b1a843545558"
+  },
   "bg-keys": {
    "file": "icons/places/bg-keys.png",
    "cut": [0, 528, 224, 224],

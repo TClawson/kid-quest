@@ -172,6 +172,19 @@ const GROUND = {
       return patch(N(x, y, 26, 5), 0.62, x, y) ? b : patch(N(x, y, 8, 6), 0.8, x, y) ? mixc(a, b, 0.5) : a;
     };
   },
+  // Zion's valley floor: grass in soft patches, and red sand showing through where it is thin
+  valley([a, b, s], look, N, P) {
+    const hi = lit(b, 0.2); const deep = mixc(a, s, 0.55); const sand = C('#d8b080'); const sand2 = C('#c89a6e'); const rim = mixc(a, sand, 0.4);
+    return (x, y) => {
+      const k = h2(x, y, 31); const t = N(x, y * 1.5, 58, 9) * 0.75 + N(x, y * 1.5, 13, 10) * 0.25;
+      if (patch(t, 0.69, x, y)) return k < 0.05 ? sand2 : k > 0.985 ? lit(sand, 0.3) : patch(N(x, y, 9, 11), 0.62, x, y) ? mixc(sand, sand2, 0.5) : sand;
+      if (t > 0.655) return rim;
+      if (k < 0.03) return s;
+      if (k > 0.98) return hi;
+      const n = N(x, y * 0.6, 14, 4) * 0.65 + N(x, y * 0.35, 4, 6) * 0.35;
+      return patch(n, 0.6, x, y) ? b : patch(1 - n, 0.64, x, y) ? deep : a;
+    };
+  },
   // a coral island: thick green grass with drifts of white coral sand showing through
   coral([a, b, s], look, N, P) {
     const hi = lit(b, 0.24); const deep = mixc(a, s, 0.4); const sand = C('#f2e4c6'); const pale = C('#fdf6e4'); const rim = mixc(s, '#c2a8a0', 0.35);
@@ -217,6 +230,8 @@ const GROUND = {
   },
 };
 
+const pal3 = [C('#f0b890'), C('#c87a5a'), C('#8a4a3c')];
+
 /** Small things lying on a ground: daisies, shells, pebbles, sprinkles... */
 function scatter(p, tex, cols, r, loop) {
   const [a, , s] = cols; const area = p.w * p.h;
@@ -251,6 +266,12 @@ function scatter(p, tex, cols, r, loop) {
     // tufts of dry grass
     const g = [C('#b8a86a'), C('#8a9a5a')];
     each(3000, (x, y) => { for (let i = -1; i <= 1; i += 1) for (let k = 0; k < 3 - Math.abs(i); k += 1) p.set(x + i * 2, y - k, g[(i + 1) & 1]); p.tint(x + 1, y + 1, INK, 0.2); });
+  } else if (tex === 'valley') {
+    // tufts of grass, a red pebble here and there, the canyon's wildflowers (columbine gold, paintbrush red, aster violet)
+    const g = [lit(cols[1], 0.18), mixc(a, s, 0.9)]; const fl = [C('#ffd84a'), C('#f0704c'), C('#c8a4f0'), WHITE];
+    each(1500, (x, y) => { for (let i = -1; i <= 1; i += 1) for (let k = 0; k < 3 - Math.abs(i); k += 1) p.set(x + i * 2, y - k, g[(i + 1) & 1]); p.tint(x + 1, y + 1, INK, 0.15); });
+    each(5200, (x, y) => pebble(x, y, pal3));
+    each(3000, (x, y) => { const c = fl[Math.floor(r() * fl.length)]; p.set(x, y + 1, mixc(a, s, 1)); p.set(x, y, c); p.set(x - 1, y - 1, c); p.set(x + 1, y - 1, c); p.set(x, y - 1, C('#fff3bf')); });
   } else if (tex === 'coral') {
     // pink conch shells, fallen hibiscus flowers, bits of white coral
     each(11000, (x, y) => { p.tint(x + 2, y + 4, INK, 0.25); p.tint(x + 3, y + 4, INK, 0.25); p.stamp(CONCH, x, y); });
@@ -332,6 +353,17 @@ function iceTone(R) {
       const d = (((x + y) % 48) + 48) % 48;
       if (d < 12) return d === 0 ? lo : d < 3 ? lit(scuff, 0.35) : scuff;
       return h2(x, y, 17) > 0.993 ? WHITE : d === 12 ? hi : ice;
+    };
+  }
+  if (R.slick) { // polished slickrock: the lines of old sand dunes sweep across it, bed over bed
+    const hi = lit(ice, 0.45); const rose = mixc(scuff, '#d08a6a', 0.35);
+    return (x, y) => {
+      const bed = Math.floor((y + 9 * vnoise(x, 0, 90, 21) + x * 0.06) / 34); const v = (y + 9 * vnoise(x, 0, 90, 21) + x * 0.06) / 34 - bed;
+      if (v * 34 < 1) return rose; // where one bed of dunes lies on the next
+      const lean = (h2(bed, 1, 23) - 0.5) * 1.6; const w = (x * lean * 0.5 + (v * 34) * (1 + 0.8 * v) + 5 * vnoise(x, y, 44, 24 + bed)) / 6.5; const f = w - Math.floor(w); const d = h2(Math.floor(w), bed, 25);
+      if (f < 0.16) return d < 0.55 ? scuff : mixc(ice, scuff, 0.5);
+      if (f < 0.32 && d < 0.4) return hi;
+      return h2(x, y, 17) < 0.012 ? scuff : vnoise(x, y, 40, 26) > 0.64 && bayer(x, y) < 0.35 ? hi : ice;
     };
   }
   if (R.deck) { // the boat dock: long boards painted sea green a while ago, worn silver where feet go

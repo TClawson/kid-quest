@@ -74,6 +74,8 @@ const PORCH = ['#5a5a78', '#9a9cb8', '#c4c8da', '#e2e6f0', '#f6f8fc', '#ffffff']
 const GOLD = ['#6a4a10', '#9a7020', '#c89a30', '#e8c050', '#f8e08a', '#fff4c8'];
 const VIOLET = ['#2a1a4a', '#3e2a6a', '#54408a', '#6a56a6', '#8470bc', '#a490d4'];
 const RAINBOW = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#74c0fc', '#b197fc'];
+const LODGE = ['#3e6a50', '#528264', '#689a78', '#86b290']; // a park lodge's green paint
+const LODGE_RED = ['#5a2e28', '#8a4a3c', '#a86250', '#bc7660', '#d4947a']; // and its red-brown boards
 const BASE_FROST = ['#ff9ec4', '#74c0fc', '#ffe066']; // little.js's frostings, and the map's own one
 
 // ---------- how each map dresses the games ----------
@@ -123,6 +125,17 @@ export const LOOK = {
     counter: { top: ['#cc9a5c', '#e4bc80', '#f4dcaa'], front: 'planks', wood: BARN.slice(0, 5), straps: IRON, strapEvery: 116 },
     jar: { lid: 'cap', C: ['#6a7078', '#a8b0b8', '#d0d8e0'], top: 'star' },
     board: PINE, book: 'west', sticker: ['#bfe0f4', '#dce8b8'],
+  },
+  'bg-zion': {
+    wall: { style: 'stone' }, beam: { style: 'beam', wood: PINE }, wains: { style: 'beadboard', C: LODGE, rail: PINE, every: 10 },
+    window: { style: 'frame', wood: PINE, curtains: ['#2a6e74', '#4a9aa0', '#a4d8d4', '#f4fbf4'], sill: 'columbine' },
+    shelf: { style: 'plank', wood: PINE, brackets: 'iron', iron: IRON.slice(1) }, lid: { style: 'cap', shape: 'pinecone', C: ['#5c8a5a', '#5c8a5a', '#5c8a5a', '#5c8a5a'] },
+    // a camp plate: cream enamel with a green rim
+    plate: { kind: 'dish', C: ['#8a7a68', '#c8b8a0', '#e8dcc4', '#faf0dc', '#fff8ea', '#ffffff'], front: ['#4e8a5e'] }, stand: { kind: 'stump', C: ['#6a3a28', '#8e5238', '#b0684a', '#dcae84', '#f0d0a8'] }, bubble: { kind: 'cloud', C: ['#ffffff', '#f4e2d2'] },
+    oven: { kind: 'dome', brick: ['#8a3a34', '#b85c48', '#d8866a', '#f0b494'], base: ['#f8e8d0', '#dcc4a4', '#b49880'], chimney: true },
+    counter: { top: PINE, front: 'doors', wood: LODGE_RED, straps: IRON },
+    jar: { lid: 'cap', C: ['#3a6a48', '#5c8a5a', '#94bc80'], top: 'pinecone' },
+    board: PINE, book: 'zion', sticker: ['#cfe8f4', '#cde4a4'],
   },
   // a conch house's kitchen: mint clapboards, white porch wood, Cuban tiles, a key lime on every lid
   'bg-keys': {
@@ -492,6 +505,13 @@ const WINDOWS = {
       px(gx - 1, gy - 5, C[2], 3, 2); px(gx - 1, gy - 8, C[2], 2, 3); px(gx + 8, gy - 4, C[1], 3, 2); px(gx + 9, gy - 6, C[1], 2, 2);
       px(gx + 4, gy - 11, '#f58cb0', 2, 2); px(gx + 4, gy - 11, '#ffd2e2', 1, 1);
     }
+    if (K.sill === 'columbine') {
+      // a clay pot of ferns and columbine, as they grow on the canyon's wet walls
+      const gx = X + 6; const gy = Y + wh - 6;
+      px(gx, gy + 3, '#c87258', 10, 5); px(gx + 1, gy + 3, '#f0b494', 2, 4); px(gx + 7, gy + 3, '#a45448', 3, 5); px(gx - 1, gy + 2, '#a45448', 12, 2); px(gx - 1, gy + 2, '#e09a78', 11, 1);
+      for (const [dir, len] of [[-1, 7], [1, 7], [-0.5, 8], [0.5, 8], [0, 7]]) for (let i = 0; i < len; i += 1) { const x = Math.round(gx + 4 + dir * i); const y = Math.round(gy + 1 - i * 1.1 + dir * dir * i * i * 0.13); px(x, y, i % 2 ? '#7cc05a' : '#4a9450', 2, 1); px(x + (dir < 0 ? 0 : 1), y + 1, '#33704a', 1, 1); }
+      for (const [fx, fy] of [[gx - 1, gy - 8], [gx + 5, gy - 10], [gx + 10, gy - 7]]) { px(fx, fy, '#ffd23f', 3, 2); px(fx, fy + 2, '#ff7a5a', 1, 1); px(fx + 2, fy + 2, '#ff7a5a', 1, 1); px(fx + 1, fy, '#fff4a8', 1, 1); }
+    }
     if (K.sill === 'shells') {
       const sy = Y + wh + 1;
       shell(px, X + 5, sy - 3, ['#c890a0', '#e8b4bc', '#f8d4d8', '#fff0ee']);
@@ -681,6 +701,7 @@ const CAPS = {
   // a knitted cap: ribbing in two colors, a pompom
   knit(b, c, d, l) { for (let x = 0; x < 9; x += 2) b.rect(x, 2, 1, 2, l, 'lid'); b.rect(1, 1, 7, 1, c, 'lid'); b.rect(2, 0, 5, 1, c, 'lid'); b.rect(3, -1, 3, 1, '#ffffff', 'lid'); },
   star(b) { const g = '#f0c040'; b.rect(4, -1, 1, 3, g, 'top'); b.rect(3, 0, 3, 1, g, 'top'); b.set(4, 0, '#fff4c8', 'top'); },
+  pinecone(b) { const P = ['#6a4030', '#94603c', '#c08a58']; b.rect(2, 0, 5, 2, P[1], 'top'); b.rect(3, -1, 3, 1, P[1], 'top'); b.set(3, 0, P[2], 'top'); b.set(5, 0, P[2], 'top'); b.set(2, 1, P[2], 'top'); b.set(4, 1, P[2], 'top'); b.set(6, 1, P[0], 'top'); },
   // half a key lime, cut side out
   lime(b) { b.rect(1, 1, 7, 1, '#4e8e2c', 'top'); b.rect(2, -1, 5, 2, '#b8ec60', 'top'); b.rect(1, 0, 7, 1, '#b8ec60', 'top'); b.set(4, -1, '#f4ffd0', 'top'); b.set(4, 0, '#f4ffd0', 'top'); b.set(2, 0, '#f4ffd0', 'top'); b.set(6, 0, '#f4ffd0', 'top'); },
   tin(b, c, d, l) { b.rect(1, 1, 7, 1, l, 'lid'); b.rect(3, 0, 3, 1, d, 'lid'); },
@@ -1024,6 +1045,8 @@ const JAR_TOPS = {
   pompom(b) { b.rect(11, 0, 7, 4, '#ffffff', 'l'); b.rect(12, 0, 4, 1, '#ffffff', 'l'); b.rect(15, 2, 3, 2, '#dce6ee', 'l'); },
   // a tin star, like a sheriff's
   star(b) { const c = '#f0c040'; const l = '#fff0a0'; b.rect(13, 0, 3, 5, c, 'l'); b.rect(10, 2, 9, 2, c, 'l'); b.rect(11, 4, 2, 1, c, 'l'); b.rect(16, 4, 2, 1, c, 'l'); b.rect(14, 2, 1, 1, l, 'l'); },
+  // a pinecone off the ponderosas
+  pinecone(b) { const P = ['#6a4030', '#94603c', '#c89460']; b.rect(10, 1, 10, 4, P[1], 'l'); b.rect(12, 0, 6, 1, P[1], 'l'); for (let y = 0; y < 5; y += 2) for (let x = 11 + (y >> 1) % 2 * 2; x < 19; x += 4) { b.rect(x, y, 2, 1, P[2], 'l'); b.rect(x + 1, y + 1, 2, 1, P[0], 'l'); } },
   starfish(b) { const c = '#f08c5a'; const k = '#ffd0a0'; b.rect(13, 0, 3, 4, c, 'l'); b.rect(10, 2, 9, 2, c, 'l'); b.rect(11, 4, 2, 1, c, 'l'); b.rect(16, 4, 2, 1, c, 'l'); b.rect(14, 1, 1, 1, k, 'l'); b.set(12, 2, k, 'l'); b.set(16, 2, k, 'l'); },
 };
 /** The star jar (29 x 34), inked (she watches it fill): glass under its map's lid. shine: the glass's light, over the stars. */
@@ -1138,6 +1161,12 @@ const DOODLES = {
     if (i % 3 === 0) { px(x, y, '#9cc890', 2, 7); px(x - 2, y + 2, '#9cc890', 2, 3); px(x + 2, y + 1, '#9cc890', 2, 3); }
     else if (i % 3 === 1) { px(x, y, '#c0b4a8', 1, 4); px(x + 4, y, '#c0b4a8', 1, 4); px(x + 1, y + 4, '#c0b4a8', 3, 1); }
     else { px(x + 2, y, '#f0d080', 1, 5); px(x, y + 2, '#f0d080', 5, 1); px(x + 1, y + 1, '#f0d080', 3, 3); }
+  },
+  // a dinosaur's three-toed print, a cottonwood leaf, a red-and-cream cliff
+  zion(px, x, y, i) {
+    if (i % 3 === 0) { px(x + 2, y, '#d8b498', 2, 4); px(x, y + 1, '#d8b498', 1, 3); px(x + 5, y + 1, '#d8b498', 1, 3); px(x + 1, y + 3, '#d8b498', 4, 3); }
+    else if (i % 3 === 1) { px(x + 1, y, '#a8cc90', 3, 1); px(x, y + 1, '#a8cc90', 5, 3); px(x + 1, y + 4, '#a8cc90', 3, 1); px(x + 2, y + 1, '#c8e0b4', 1, 4); px(x + 2, y + 5, '#c0a888', 1, 2); }
+    else { px(x + 1, y, '#f4e0c0', 6, 2); px(x + 1, y + 2, '#ecc4a4', 6, 2); px(x, y + 4, '#dca48c', 8, 2); }
   },
   keys(px, x, y, i) {
     if (i % 3 === 0) { px(x + 1, y, '#a8d48a', 5, 1); px(x, y + 1, '#a8d48a', 7, 5); px(x + 1, y + 6, '#a8d48a', 5, 1); px(x + 1, y + 1, '#eaf6c8', 5, 5); px(x + 3, y + 1, '#c8e49a', 1, 5); px(x + 1, y + 3, '#c8e49a', 5, 1); } // a slice of lime

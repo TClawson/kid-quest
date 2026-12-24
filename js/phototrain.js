@@ -170,6 +170,17 @@ const THEMES = {
       winter: { sky: ['#8fb8d8', '#f6dcc8'] },
     },
   },
+  'bg-zion': {
+    sky: ['#5fa8de', '#d6ecf4'], hills: ['#c87152', '#b05745'], far: 'cliffs', ground: ['#aac468', '#86a652', '#a8604a'],
+    water: ['#4cacaa', '#2f8e98', '#237084'], props: ['cottonwood', 'ponderosa', 'goblin', 'pricklypear', 'cottonwood', 'yucca', 'sandrock', 'ponderosa', 'canyonfern'], train: ['#237084', '#f8e2c2'],
+    covers: { tree: 'cottonwood', bush: 'canyonfern', rock: 'sandrock', log: 'log', pear: 'pricklypear' }, perchKind: 'ponderosa', tunnelStyle: 'sandstone', leaf: ['#649a48', '#548c48', '#76ac50'], fore: '#4e8a48', bank: '#b0654c', clues: ['tracks', 'feather'],
+    weatherNames: { sunny: { name: 'Sunny', icon: '☀️' }, rain: { name: 'Canyon storm', icon: '⛈️' }, snow: { name: 'Snow on the red rock', icon: '❄️' }, mist: { name: 'River mist', icon: '🌫️' }, wind: { name: 'Canyon wind', icon: '🍃' } },
+    seasons: {
+      autumn: { ground: ['#bcb45c', '#98964a', '#a8604a'], leaf: ['#eebe48', '#e2a236', '#f4d060'] },
+      winter: { ground: ['#dfe4ec', '#c9d2e0', '#a8604a'], bank: '#b98a7c', leaf: ['#8a9a7a'], snow: true, sky: ['#94b8d8', '#f2e0d4'] },
+      spring: { leaf: ['#8cc45a', '#76b450', '#a4d46c'], bloom: ['#ffd84a', '#f0704c', '#f783ac'] },
+    },
+  },
   'bg-keys': {
     sky: ['#4db4f0', '#e2f8f4'], hills: ['#5aa878', '#3a8a62'], far: 'keys', ground: ['#f6ead2', '#a8cc74', '#9c8494'],
     water: ['#7adcd6', '#30b4cc', '#1c86bc'], props: ['mangrove', 'keyspalm', 'seagrape', 'conchhouse', 'reefrock', 'keylime', 'seaoats', 'keyspalm', 'conchshell', 'mangrove', 'seagrape'], train: ['#12a0a8', '#ffb4a2'],
@@ -250,6 +261,7 @@ export const ROUTES = {
   'bg-volcano': { name: 'the Lava Fields', props: ['lavarock', 'vent', 'vent', 'lavarock', 'scrub'], ground: ['#6b5a52', '#4a3d38', '#2b211d'] },
   'bg-rainforest': { name: 'the River Bank', props: ['fern', 'log', 'bromeliad', 'fern', 'palm', 'log'], far: 'hills', dim: 0.08 },
   'bg-west': { name: 'the Prairie Dog Town', props: ['burrow', 'sagebrush', 'burrow', 'sagebrush', 'burrow', 'redrock'], far: 'hills', hills: ['#c8a46a', '#b08a50'], ground: ['#c8b46a', '#a89a50', '#8a5a30'] },
+  'bg-zion': { name: 'the Narrows', props: ['sandrock', 'canyonfern', 'sandrock', 'canyonfern', 'goblin', 'sandrock'], far: 'narrows', ground: ['#dcb890', '#c89a72', '#8f403c'], dim: 0.12 },
   'bg-keys': { name: 'the Mangrove Tunnels', props: ['mangrove', 'mangrove', 'driftwood', 'mangrove', 'mangrove', 'reefrock', 'mangrove'], ground: ['#8fae5e', '#5c8a52', '#4a3a3a'], hills: ['#3f8a5e', '#2c6e4c'], bank: '#6a5a4a', water: ['#74c4b0', '#3a9a90', '#22707a'], dim: 0.12 },
   'bg-rainbow': { name: 'the Gumdrop Grove', props: ['gumdrop', 'gumdrop', 'candytree', 'lollipop', 'gumdrop'] },
   'bg-galaxy': { name: 'the Asteroid Field', props: ['asteroid', 'asteroid', 'goldcrystal', 'asteroid'], far: 'craters' },
@@ -1552,7 +1564,7 @@ export class PhotoTrain {
           for (let j = -26; j <= 26; j += 1) { const half = Math.round(13 * Math.sqrt(1 - (j * j) / 676)); P('#0b0620', sx - half, ty - 40 + j, half * 2 + 1, 1); }
         }
       } else if (b > -120 && a < W + 120) {
-        const hill = style === 'lava' ? '#3d3330' : style === 'cave' ? '#4a6a8a' : style === 'gate' ? '#9aa0a6' : th.snow ? '#e9eef5' : th.stars ? '#7d82a8' : mix(th.hills[1], g[1], 0.5);
+        const hill = style === 'lava' ? '#3d3330' : style === 'cave' ? '#4a6a8a' : style === 'gate' ? '#9aa0a6' : style === 'sandstone' ? '#c87152' : th.snow ? '#e9eef5' : th.stars ? '#7d82a8' : mix(th.hills[1], g[1], 0.5);
         if (style === 'gate') { // the castle gatehouse: a stone wall with battlements and two towers
           const x0 = Math.max(-10, Math.floor(a - 40)); const x1 = Math.min(W + 10, Math.ceil(b + 40));
           if (x1 > x0) {
@@ -1570,6 +1582,7 @@ export class PhotoTrain {
           const band = top + (ty - top) * 0.45; P(mix(hill, '#000000', 0.08), i, band, 1, ty - band + 4);
           if (style === 'lava' && (i * 5) % 17 === 0) { P('#ff6b1a', i, top + 10 + (i % 19), 1, 4); P('#ffd43b', i, top + 11 + (i % 19), 1, 1); }
           else if (style === 'cave' && (i * 7) % 29 === 0) { P('#ff8787', i, top + 1, 2, 3); P('#ffa94d', i + 3, top, 1, 4); }
+          else if (style === 'sandstone') { for (let q = 9; q < ty - top; q += 11) P(q < 26 ? '#ecd0ac' : '#b05745', i, top + q + Math.round(Math.sin(i / 14 + q) * 2), 1, 2); if ((i * 7) % 31 === 0) P('#8f403c', i, top + 14, 1, 26 + (i % 23)); if (e > 14 && (i * 5) % 37 < 9) P(th.snow ? '#f4f8fd' : '#548c48', i, top - 2, 1, 4); }
           else if (!th.stars && !th.snow && (i * 7) % 23 === 0) { P(mix(hill, '#ffffff', 0.3), i, top + 6 + (i % 13), 1, 2); P(mix(hill, '#ffffff', 0.3), i + 2, top + 5 + (i % 13), 1, 3); }
         }
         for (const sx of [a, b]) {
@@ -1580,7 +1593,7 @@ export class PhotoTrain {
             const out = u <= 0 ? 29 : u <= 29 ? Math.round(Math.sqrt(29 * 29 - u * u)) : -1;
             const inn = u <= 0 ? 20 : u <= 20 ? Math.round(Math.sqrt(20 * 20 - u * u)) : -1;
             if (out < 0) continue;
-            const [s0, s1, s2] = style === 'lava' ? ['#1a1210', '#4a3a34', '#2b211d'] : style === 'cave' ? ['#1f3550', '#3d5a7a', '#2f4a68'] : ['#3b3f46', '#5c636a', '#868e96'];
+            const [s0, s1, s2] = style === 'lava' ? ['#1a1210', '#4a3a34', '#2b211d'] : style === 'cave' ? ['#1f3550', '#3d5a7a', '#2f4a68'] : style === 'sandstone' ? ['#5a2834', '#a44e42', '#e2c8a6'] : ['#3b3f46', '#5c636a', '#868e96'];
             P(s0, sx - out - 1, ty - d, out * 2 + 3, 1);
             P((d + Math.floor(sx)) % 6 < 1 ? s1 : s2, sx - out, ty - d, out * 2 + 1, 1);
             if (inn >= 0) P(style === 'lava' ? '#3a1408' : '#15111c', sx - inn, ty - d, inn * 2 + 1, 1);
@@ -1597,7 +1610,7 @@ export class PhotoTrain {
     if (dk > 0) {
       ctx.globalAlpha = dk;
       const style = th.tunnelStyle || 'stone';
-      const [w0, w1, w2] = { lava: ['#3a160c', '#5a2410', '#ff6b1a'], cave: ['#0f2a44', '#173a5c', '#1f4a70'], wormhole: ['#140a33', '#2a1660', '#9775fa'] }[style] || ['#2a2430', '#3a3342', '#463e50'];
+      const [w0, w1, w2] = { lava: ['#3a160c', '#5a2410', '#ff6b1a'], cave: ['#0f2a44', '#173a5c', '#1f4a70'], wormhole: ['#140a33', '#2a1660', '#9775fa'], sandstone: ['#3a1c28', '#5a2c30', '#74403a'] }[style] || ['#2a2430', '#3a3342', '#463e50'];
       ctx.fillStyle = w0; ctx.fillRect(0, 0, W, ty + 6);
       const sh = (this.dist * Z) % 24;
       if (style === 'wormhole') { for (let i = 0; i < 40; i += 1) { const x2 = ((h2(i, 1) * W * 2 - this.dist * Z * (1 + h2(i, 2) * 2)) % W + W) % W; P(['#ffd43b', '#f783ac', '#4dabf7', '#ffffff'][i % 4], x2, h2(i, 3) * ty, 10 + h2(i, 4) * 16, 1); } }
@@ -2290,6 +2303,61 @@ export class PhotoTrain {
         const twig = (x0, y0, dx, dy) => { const n = Math.max(Math.abs(dx), Math.abs(dy)); for (let k = 0; k <= n; k += 1) P(INK, x0 + (dx * k) / n - 1, y0 + (dy * k) / n - 1, 3, 3); for (let k = 0; k <= n; k += 1) P('#b8b0a0', x0 + (dx * k) / n, y0 + (dy * k) / n, 1, 1); };
         twig(x, y - h + 18, -12, -10); twig(x, y - h + 26, 11, -8); twig(x + 1, y - h + 6, 6, -8);
         if (p.perch && p.hides) { P(INK, x - 17, p.hides.y * Z, 17, 4); P('#b8b0a0', x - 16, p.hides.y * Z + 1, 16, 2); }
+        return;
+      }
+      // ---------- Zion Canyon ----------
+      case 'cottonwood': { // a big cottonwood: a pale furrowed trunk that forks, a wide crown (bare in winter), gold in autumn
+        if (front) return;
+        const h = 60 + Math.round(r(1) * 22); const T0 = '#8c6852'; const T1 = '#b8987a'; const T2 = '#5e4238';
+        const limbTo = (dx, dy, w) => { const n = Math.abs(dy); for (let k = 0; k <= n; k += 1) { const w2 = Math.max(1, Math.round(w * (1 - k / (n * 1.5)))); const lx = x + (dx * k) / n; const ly = y - h * 0.42 + (dy * k) / n; P(INK, lx - w2 / 2 - 1, ly, w2 + 2, 1); P(T0, lx - w2 / 2, ly, w2, 1); P(T1, lx - w2 / 2, ly, Math.ceil(w2 / 3), 1); } };
+        for (let k = 0; k < h * 0.45; k += 1) { const w = 5 + Math.max(0, 4 - k / 2); P(INK, x - w - 1, y - k, w * 2 + 3, 1); P(T0, x - w, y - k, w * 2 + 1, 1); P(T1, x - w, y - k, 3, 1); P(T2, x + w - 2, y - k, 3, 1); if (k % 5 < 3) { P(T2, x - 1, y - k, 1, 1); P(T2, x + 2, y - k, 1, 1); } }
+        limbTo(-15, -h * 0.5, 7); limbTo(13, -h * 0.45, 6); limbTo(0, -h * 0.6, 6);
+        if (th.season === 'winter') { for (let i = 0; i < 9; i += 1) { const a = -Math.PI * (0.12 + 0.095 * i); const len = 13 + r(i + 5) * 9; for (let k = 0; k < len; k += 1) { P(T0, x + Math.cos(a) * (10 + k), y - h * 0.8 + Math.sin(a) * (4 + k), 1, 1); if (k % 3 === 0) P('#ffffff', x + Math.cos(a) * (10 + k), y - h * 0.8 + Math.sin(a) * (4 + k) - 1, 2, 1); } } } else {
+          const col = leaf[Math.floor(r(2) * leaf.length)]; const R = 17 + Math.round(r(3) * 4);
+          canopy(x - R * 0.75, y - h * 0.86, Math.round(R * 0.78), col); canopy(x + R * 0.8, y - h * 0.84, Math.round(R * 0.72), col); canopy(x, y - h - 2, R, col);
+        }
+        return;
+      }
+      case 'ponderosa': { // a tall ponderosa: orange bark in plates, its branches held high in dark tufts
+        if (front) return;
+        const h = 88 + Math.round(r(1) * 26);
+        P(INK, x - 4, y - h + 8, 9, h - 8); P('#b0684a', x - 3, y - h + 8, 7, h - 8); P('#d8946a', x - 3, y - h + 8, 2, h - 8); P('#7a4238', x + 2, y - h + 8, 2, h - 8);
+        for (let k = 4; k < h - 20; k += 5) P('#7a4238', x - 2 + ((k * 3) % 4), y - k, 2, 1);
+        P(INK, x - 6, y - 2, 13, 2); P('#b0684a', x - 5, y - 2, 11, 1);
+        const tuft = (cx, cy, w) => { for (let j = -3; j <= 4; j += 1) { const half = Math.round(w * Math.sqrt(1 - ((j + 0.5) / 5) ** 2)); P('#163430', cx - half - 1, cy + j, half * 2 + 3, 1); } for (let j = -2; j <= 3; j += 1) { const half = Math.round((w - 1) * Math.sqrt(1 - ((j + 0.5) / 5) ** 2)); P(j < 0 ? '#5c9458' : j < 2 ? '#387048' : '#28523e', cx - half, cy + j, half * 2 + 1, 1); if (th.snow && j === -2) P('#ffffff', cx - half, cy + j, half * 2 + 1, 2); } for (let i = 0; i < w; i += 3) P('#86b464', cx - w * 0.7 + i, cy - 2 + (i % 2), 1, 2); };
+        for (let i = 6; i >= 0; i -= 1) { const w = 5 + i * 1.5 + r(i + 4) * 3; tuft(x + (i ? (i % 2 ? -1 : 1) * (i * 0.9 + 1) : 0), y - h + 5 + i * 8, Math.round(w)); }
+        if (p.perch && p.hides) { P(INK, x - 17, p.hides.y * Z, 17, 4); P('#b0684a', x - 16, p.hides.y * Z + 1, 16, 2); }
+        return;
+      }
+      case 'goblin': { // a goblin rock, who opens its eyes now and then
+        const h = 26 + Math.round(r(1) * 14); const open = (this.t * 0.35 + r(2) * 9) % 3 < 1.1; const gx = x + shake;
+        const half = (k) => { const q = k / h; return q < 0.2 ? 9 - q * 8 : q < 0.5 ? 7 : q < 0.56 ? 8 : q < 0.86 ? 11 : q < 0.95 ? 9 : 6; };
+        for (let k = -1; k <= h; k += 1) { const w = Math.round(half(clamp(k, 0, h - 1))); P('#5a2834', gx - w - 1, y - k - 1, w * 2 + 3, 1); }
+        for (let k = 0; k < h; k += 1) { const w = Math.round(half(k)); const q = k / h; const cap = q >= 0.5; const band = (k + Math.round(r(3) * 5)) % 6 < 2; const pale = q > 0.84; P(pale ? (th.snow ? '#ffffff' : '#f3e2c4') : cap ? (band ? '#d68a66' : '#e8ac86') : band ? '#a44e42' : '#c06a50', gx - w, y - k - 1, w * 2 + 1, 1); P(pale ? '#fffaf0' : cap ? '#f8d2ae' : '#d68a66', gx - w, y - k - 1, 3, 1); P(pale ? '#e2c8a6' : cap ? '#c06a50' : '#8f403c', gx + w - 2, y - k - 1, 3, 1); }
+        const ey = y - Math.round(h * 0.7); for (const s2 of [-6, 2]) { if (open) { P('#5a2834', gx + s2 - 1, ey - 2, 6, 5); P('#fff3bf', gx + s2, ey - 1, 4, 3); P('#2c1a28', gx + s2 + (Math.sin(this.t + r(4) * 6) > 0 ? 2 : 0), ey - 1, 2, 3); } else P('#8f403c', gx + s2, ey, 4, 1); }
+        return;
+      }
+      case 'pricklypear': { // a low clump of prickly pear, pads on pads, magenta flowers in spring, red fruit in autumn
+        const pads = [[-10, -5, 6, 6], [9, -5, 6, 6], [0, -7, 7, 8], [-7, -14, 5, 6], [6, -15, 5, 6], [-1, -20, 5, 6]];
+        for (const [dx, dy, a, c] of pads) { for (let j = -c; j <= c; j += 1) { const half = Math.round(a * Math.sqrt(1 - (j * j) / (c * c + 1))); P('#1f4a3c', x + dx - half - 1 + shake, y + dy + j, half * 2 + 3, 1); } for (let j = -c + 1; j <= c - 1; j += 1) { const half = Math.round((a - 1) * Math.sqrt(1 - (j * j) / ((c - 1) * (c - 1) + 1))); P('#4f8a5c', x + dx - half + shake, y + dy + j, half * 2 + 1, 1); P('#86bc7c', x + dx - half + shake, y + dy + j, 2, 1); P('#35684c', x + dx + half - 1 + shake, y + dy + j, 2, 1); } for (const [sx, sy] of [[-2, -2], [2, 0], [-1, 3]]) P('#f3e2c4', x + dx + sx + shake, y + dy + sy, 1, 1); }
+        for (const [dx, dy] of [[-8, -21], [6, -22], [-1, -27], [11, -12]]) if (th.snow) P('#ffffff', x + dx - 2 + shake, y + dy, 6, 2); else if (th.bloom) { P('#f05a94', x + dx - 1 + shake, y + dy - 1, 4, 3); P('#ffd84a', x + dx + shake, y + dy - 1, 2, 1); } else P('#c23a56', x + dx + shake, y + dy, 2, 3);
+        return;
+      }
+      case 'yucca': { // a yucca: a ball of green swords, a tall spike of cream bells
+        for (let i = 0; i < 15; i += 1) { const a = -Math.PI * (0.03 + 0.94 * (i / 14)); const len = 13 + r(i) * 5; for (let k = 2; k < len; k += 1) { const lx = x + Math.cos(a) * k; const ly = y - 3 + Math.sin(a) * k; P(k > len - 3 ? '#d8c48a' : i % 3 === 0 ? '#86b07a' : i % 3 === 1 ? '#5c8c64' : '#3e6c54', lx, ly, 2, 1); } }
+        if (!th.snow) { const h = 36 + Math.round(r(20) * 8); P('#6c8a5a', x, y - h, 2, h - 8); for (let k = 0; k < 7; k += 1) { const w = 3 + (k > 1 ? 1 : 0); P('#d8c49a', x - w - 1, y - h + k * 3 + 1, 4, 3); P('#fff8e4', x - w - 1, y - h + k * 3, 3, 2); P('#d8c49a', x + w - 1, y - h + k * 3 + 2, 4, 3); P('#fff8e4', x + w - 1, y - h + k * 3 + 1, 3, 2); } P('#fff8e4', x - 1, y - h - 3, 3, 4); }
+        return;
+      }
+      case 'sandrock': { // a boulder of banded sandstone, cream over red
+        const R = 14; const H = 17;
+        for (let k = -1; k <= H; k += 1) { const w = Math.round(R * Math.sqrt(Math.max(0.05, 1 - (Math.max(0, k) / (H + 1)) ** 2.4))); P('#5a2834', x - w - 1 + shake, y - k, w * 2 + 3, 1); if (k < 0 || k === H) continue; const b = (k + Math.round(Math.sin(p.seed) * 2) + 8) % 6; P(k > 11 ? (th.snow ? '#ffffff' : '#f3e2c4') : b < 2 ? '#a44e42' : b < 3 ? '#e8ac86' : '#c87152', x - w + shake, y - k, w * 2 + 1, 1); P(k > 11 ? '#fffaf0' : '#e8ac86', x - w + shake, y - k, 4, 1); P(k > 11 ? '#e2c8a6' : '#8f403c', x + w - 3 + shake, y - k, 4, 1); }
+        P('#5a2834', x + 3 + shake, y - 9, 1, 7); P('#5a2834', x + 4 + shake, y - 5, 1, 4);
+        return;
+      }
+      case 'canyonfern': { // the hanging gardens: maidenhair ferns, golden columbine and red monkeyflower
+        const cols = th.snow ? ['#eef3fa', '#b8c8c0', '#7a9a86'] : ['#a4d068', '#5fa04e', '#2f6c48'];
+        for (let pass = 0; pass < 2; pass += 1) for (let i = 0; i < 9; i += 1) { const a = -Math.PI + 0.22 + (i / 8) * (Math.PI - 0.44); const len = 15 + r(i) * 7; for (let k = 1; k <= len; k += 1) { const fx = x + Math.cos(a) * k + shake; const fy = y - 2 + Math.sin(a) * k * 1.25 + (k / len) ** 2 * 8; const w = Math.max(1, Math.round(3 * Math.sin((k / len) * Math.PI))); if (pass) { P(k % 3 === 0 ? cols[0] : cols[1], fx, fy - w + 1, 1, w * 2 - 1); if (k % 3 === 1) P(cols[2], fx, fy + w - 1, 1, 1); } else P('#1f4038', fx - 1, fy - w, 3, w * 2 + 1); } }
+        if (!th.snow && !(th.season === 'autumn')) for (let i = 0; i < 4; i += 1) { const fx = x - 11 + r(30 + i) * 22 + shake; const fy = y - 17 - r(40 + i) * 7; P('#4e7a48', fx, fy + 2, 1, 8); P(i % 2 ? '#e8503a' : '#ffd84a', fx - 1, fy, 3, 3); P(i % 2 ? '#ffb49a' : '#fff3bf', fx, fy, 1, 1); }
         return;
       }
       // ---------- the Florida Keys (painted in js/trainart.js) ----------

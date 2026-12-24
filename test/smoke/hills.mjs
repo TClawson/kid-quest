@@ -5,7 +5,7 @@
 //     part of the view however far down the riders are, so the sky always shows
 //   - the next hill moves slower than the riders' hill, and it and the hill's own ground
 //     come round again without a seam
-//   - every map has a sky, a next hill and a ground of its own; winter changes the three
+//   - every map has a sky, a next hill and a ground of its own; winter changes the four
 //     hills that get snow and no other; autumn turns the meadow's and the castle's woods
 //   - every hill's scenery has a picture of its own kind, painted before the run starts
 // Run: node test/smoke/hills.mjs
@@ -122,7 +122,7 @@ try {
   assert.equal(res.FZ, 2, 'two fine pixels to a game pixel');
   assert.ok(res.NEAR_PAR < 0.5 && res.SKY_PAR < res.NEAR_PAR / 3, 'the next hill moves slower than the riders, the sky much slower still');
   const skies = new Set(); const nears = new Set(); const soils = new Set();
-  const SNOW = ['bg-meadow', 'bg-castle', 'bg-fjord'];
+  const SNOW = ['bg-meadow', 'bg-castle', 'bg-fjord', 'bg-zion'];
   for (const [map, r] of Object.entries(res.maps)) {
     for (const [kind, k] of Object.entries(r.games)) {
       const who = `${kind} on ${map}`;
@@ -153,7 +153,7 @@ try {
     skies.add(r.sums.sky); nears.add(r.sums.near); soils.add(r.sums.soil);
   }
   const n = Object.keys(res.maps).length;
-  assert.equal(n, 12);
+  assert.equal(n, 13);
   assert.equal(skies.size, n, 'every hill has its own sky');
   assert.equal(nears.size, n, 'every hill has its own next hill over');
   assert.equal(soils.size, n, 'every hill has its own ground');

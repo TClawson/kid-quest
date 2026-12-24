@@ -28,6 +28,7 @@ import { STARWHALE } from './starwhaleart.js';
 import { peakBlocks } from './fjordart.js';
 import { LIGHTHOUSE } from './lighthouseart.js';
 import { ARCH } from './archart.js';
+import { GIANT } from './giantart.js';
 import { BUOY } from './buoyart.js';
 import { PLOT, plotGate } from './villageplot.js';
 
@@ -715,6 +716,82 @@ export const VILLAGE_MAPS = {
     pond: { lip: '#c8beae', water: '#2a80cc', deep: '#1a5aa8', light: '#4aa8e2', shine: '#ffffff', pads: false },
     clearing: { fill: ['#f4d6a4', '#e8bc84', '#fcecc8'], grass: '#c4845a' },
   },
+  // ---------- Zion Canyon (southern Utah): a green valley between sandstone walls, the Virgin River running through ----------
+  // The river comes out of the slot of the Narrows, passes the raft beach, bends across the middle
+  // (the timber bridge) and runs away down the west side. mesas: the great walls (zionart.js wallF);
+  // rapids: [x, y, how far] where the water is white; hike: the trail up Angels Landing; bikeTrail:
+  // the slickrock loop; bones: what pokes out of the stone (wall: which mesa it is in, ground: underfoot).
+  'bg-zion': {
+    H: 740,
+    seed: 1919,
+    ground: { kind: 'grass', c: ['#94b45a', '#7c9e50', '#b0c86a'], edge: ['#648648', '#4e6e40'] },
+    pathStyle: { edge: '#ac6050', fill: '#e2a88e' },
+    plot: [146, 74],
+    home: { x: 32, y: 62, w: 100, h: 62 },
+    houses: [
+      { x: 210, y: 54, w: 78, h: 60, roof: '#4a7a5e', door: '#8a5a34', sign: 'bread' },
+      { x: 108, y: 556, w: 86, h: 62, roof: '#7a5a96', door: '#4a3a5a', sign: 'note', music: true },
+      { x: 310, y: 322, w: 84, h: 60, roof: '#c0803a', door: '#3a7a72', signAt: [42, -2], craft: true },
+    ],
+    water: [{ pts: smoothPts([[352, 88], [350, 126], [360, 168], [366, 210], [352, 252], [312, 284], [258, 302], [200, 312], [142, 330], [94, 362], [66, 410], [60, 470], [68, 530], [58, 590], [62, 650], [52, 700], [50, 756]], false, 5), w: 30, kind: 'river', colors: { bank: '#dab084', edge: '#a8745a', deep: '#237084', water: '#2f8e98', shine: '#f0fcf6' } }],
+    rapids: [[364, 206, 40], [286, 294, 34], [108, 350, 40], [62, 470, 46], [62, 580, 34]],
+    boulders: [[372, 196, 4], [358, 222, 3], [290, 288, 3], [114, 352, 4], [96, 352, 3], [56, 452, 4], [68, 478, 4], [55, 498, 3], [64, 580, 3]],
+    crossings: [{ at: [214, 310], dir: 'v', kind: 'timber', w: 30 }],
+    mesas: [
+      { x0: 296, x1: 460, top: 8, rim: 26, base: 106, amp: 14, crown: 12, drop: [26, 0], cream: 0.34, slot: { x: 352, w: 30 } },
+      { x0: -12, x1: 118, top: 156, rim: 178, base: 300, amp: 12, crown: 14, drop: [0, 34], cream: 0.3, trail: true },
+      { x0: 396, x1: 462, top: 108, rim: 128, base: 292, amp: 14, crown: 12, drop: [20, 0], cream: 0.36, alcoves: [{ x: 424, y: 250, rx: 19, ry: 34, wet: true }] },
+      { x0: -12, x1: 32, top: 396, rim: 412, base: 506, amp: 10, crown: 10, drop: [0, 14], cream: 0.4 },
+      { x0: 390, x1: 462, top: 392, rim: 408, base: 476, amp: 5, crown: 16, drop: [16, 0], cream: 0.8, check: true },
+      { x0: -12, x1: 28, top: 588, rim: 602, base: 676, amp: 10, crown: 9, drop: [0, 12], cream: 0.4 },
+    ],
+    hike: smoothPts([[100, 301], [70, 293], [44, 284], [52, 274], [92, 268], [96, 259], [66, 252], [40, 243], [50, 235], [80, 229], [82, 221], [56, 214], [50, 206], [68, 199], [70, 190], [62, 180]], false, 5),
+    zones: [{ kind: 'slick', x: 322, y: 472, rx: 84, ry: 62 }, { kind: 'sand', x: 330, y: 152, rx: 22, ry: 20 }, { kind: 'sand', x: 96, y: 646, rx: 20, ry: 18 }, { kind: 'sand', x: 312, y: 516, rx: 15, ry: 8 }],
+    domes: [[290, 446, 24, 15], [364, 432, 22, 13], [334, 474, 27, 17], [286, 500, 22, 13], [372, 500, 24, 14], [326, 520, 20, 10]],
+    bikeTrail: smoothPts([[268, 448], [292, 424], [336, 416], [374, 430], [386, 462], [372, 494], [340, 512], [304, 500], [286, 476], [300, 458], [330, 462], [350, 476], [332, 490], [306, 522], [272, 512], [256, 480]], true, 8),
+    bones: [
+      { part: 'skull', x: 312, y: 80, wall: 0 }, { part: 'ribs', x: 14, y: 270, wall: 1 }, { part: 'leg', x: 428, y: 270, wall: 2 },
+      { part: 'tail', x: 10, y: 470, wall: 3 }, { part: 'claw', x: 404, y: 456, wall: 4 }, { part: 'track', x: 380, y: 508, ground: true },
+    ],
+    paths: [
+      [[82, 130], [96, 146], [150, 150], [214, 146]], [[249, 120], [240, 138], [214, 146]],
+      [[214, 146], [268, 154], [322, 158]], [[214, 146], [206, 180], [176, 214], [168, 256], [214, 288]], [[168, 256], [130, 280], [104, 306]],
+      [[214, 326], [214, 360], [222, 398]], [[222, 398], [282, 402], [352, 394]], [[222, 398], [182, 410], [150, 418]],
+      [[222, 398], [234, 450], [220, 510], [232, 570], [224, 620]], [[234, 450], [262, 452]], [[224, 620], [190, 644], [150, 632]], [[150, 632], [112, 646]], [[224, 620], [240, 676], [270, 694]],
+    ].map((q) => smoothPts(q, false, 6)),
+    plazas: [[214, 146, 16], [222, 398, 15], [224, 622, 15]],
+    props: [
+      p('stall', 158, 146), p('parklamp', 192, 128), p('parklamp', 232, 150), p('parklamp', 200, 384), p('parklamp', 240, 604),
+      p('cottonwood', 136, 178), p('juniper', 290, 122), p('ponderosa', 20, 112), p('ponderosa', 136, 34), p('yucca', 196, 262), p('brush', 286, 262), p('brush', 236, 262), p('pear', 126, 262),
+      p('raft', 302, 152), p('parksign', 306, 128, { icon: 'raft' }), p('parksign', 118, 284, { icon: 'hike' }), p('parksign', 294, 222, { icon: 'echo' }),
+      // the campground
+      p('picnic', 128, 396), p('tent', 116, 436, { col: '#e8843a' }), p('tent', 160, 446, { col: '#4a9ab0' }), p('campfire', 146, 476), p('parksign', 176, 380, { icon: 'nofeed' }), p('ponderosa', 104, 384), p('ponderosa', 184, 430), p('cottonwood', 98, 476), p('juniper', 190, 488),
+      // the slickrock and the goblins
+      p('bikerack', 240, 418), p('parksign', 276, 400, { icon: 'bike' }), p('kicker', 340, 454), p('juniper', 398, 486), p('juniper', 246, 520), p('yucca', 300, 540), 
+      p('goblin', 270, 556, { h: 22 }), p('goblin', 294, 566, { h: 17 }), p('goblin', 322, 552, { h: 26 }), p('goblin', 350, 564, { h: 19 }), p('goblin', 378, 552, { h: 24 }), p('goblin', 402, 566, { h: 18 }),
+      p('parksign', 246, 640, { icon: 'dino' }),
+      p('cottonwood', 86, 506), p('cottonwood', 196, 520), p('cottonwood', 84, 702), p('cottonwood', 240, 694), p('cairn', 300, 706), p('sandrock', 416, 690, { r: 7 }), p('juniper', 412, 620), p('pear', 206, 700), p('brush', 160, 530), p('brush', 400, 300), p('juniper', 408, 356), p('ponderosa', 412, 306), p('sandrock', 292, 318, { r: 5 }),
+      p('cottonwood', 4, 706), p('juniper', 420, 712), p('brush', 300, 726), p('brush', 340, 728), p('juniper', 270, 722), p('ponderosa', -2, 520), p('cottonwood', -6, 302), p('juniper', 6, 370), p('ponderosa', 424, 498), p('ponderosa', 426, 564), p('brush', 424, 650), p('juniper', 430, 366),
+    ],
+    shop: { x: 180, y: 192 },
+    green: {
+      left: { x: 206, y: 206, w: 66, h: 30 }, right: { x: 112, y: 670, w: 86, h: 36 },
+      idle: [{ x: 150, y: 226 }, { x: 246, y: 180 }, { x: 212, y: 660 }, { x: 180, y: 540 }],
+    },
+    landmark: { x: 266, y: 596, w: GIANT.w, h: GIANT.h, art: 'giant', foot: [6, 46, 138, 44], stand: { x: 256, y: 700 } },
+    coach: { x: 290, y: 246 },
+    // December (xmaslights.js, adventart.js): the advent house's doorstep, the lit tree's foot and the path lanterns, picked by hand on open ground
+    xmas: { advent: [268, 380], tree: [252, 596], lanterns: [[104, 142], [234, 126], [184, 230], [196, 284], [238, 372], [250, 516], [206, 500], [254, 664], [168, 622]] },
+    chest: { x: 224, y: 640 },
+    start: { x: 82, y: 134 },
+    slots: {
+      morning: [[118, 156], [260, 140], [250, 174], [300, 196], [164, 236], [190, 236], [260, 258], [146, 260]],
+      afternoon: [[126, 634, MUSIC], [300, 394, LAUNDRY], [176, 424], [252, 484], [217, 468], [204, 566], [330, 402], [190, 624]],
+    },
+    labels: { morning: [214, 272, '⬆ 🌅 Morning quests'], afternoon: [214, 344, '⬇ ☀️ After-school quests'] },
+    pond: { lip: '#a8745a', water: '#2f8e98', deep: '#237084', light: '#4cacaa', shine: '#f0fcf6', pads: true },
+    clearing: { fill: ['#8cb858', '#7cab50', '#a2c86a'], grass: '#94b45a' },
+  },
   // ---------- The Florida Keys: islands in a turquoise sea, two big ones and the long bridge, three little ones the boat goes to ----------
   'bg-keys': {
     H: 880,
@@ -979,6 +1056,7 @@ export function villageLayout(theme) {
     peaks: spec.peaks,
     islets: spec.islets,
     zones: spec.zones, gorge: spec.gorge, trestle: spec.trestle, mesas: spec.mesas, buttes: spec.buttes, hot: spec.hot, cartRails: spec.cartRails,
+    rapids: spec.rapids, boulders: spec.boulders, hike: spec.hike, bikeTrail: spec.bikeTrail, domes: spec.domes, bones: spec.bones,
     reef: spec.reef,
     rail: spec.rail ? (spec.rail.pts ? smoothPts(spec.rail.pts, true, 10) : railLoop(spec.rail.box, spec.rail.r)) : null,
     ownSeasons: Boolean(spec.ownSeasons),

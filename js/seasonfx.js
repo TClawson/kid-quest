@@ -121,7 +121,7 @@ const ICE = ramp('#e8f4fc', '#c4e0f2', '#a4cce8');
 // ---------- each map ----------
 // snow: how much settles (0 for maps with their own winter); lava: snow stays off the hot rock;
 // autumn: how far the trees turn; ground: how the ground itself changes; blossom; leaves: how
-// many fall on the ground.
+// many fall on the ground; gold: the trees painted on the land all turn to gold.
 const MAPS = {
   'bg-meadow': { snow: 1, pal: 'plain', autumn: 1, ground: 'grass', blossom: 1, leaves: 1, ice: true, band: 24 },
   'bg-castle': { snow: 1, pal: 'plain', autumn: 1, ground: 'grass', blossom: 1, leaves: 1, ice: true },
@@ -130,6 +130,8 @@ const MAPS = {
   'bg-fjord': { snow: 1, pal: 'plain', autumn: 0.3, ground: 'grass', blossom: 0, leaves: 0.2, ice: true },
   // the high desert: a dusting of snow in winter, cottonwoods turning gold, a few spring blooms
   'bg-west': { snow: 0.7, pal: 'sand', autumn: 0.45, ground: 'sand', blossom: 0.3, leaves: 0.3, ice: true },
+  // the green canyon: a lighter snow than the forest's, all its cottonwoods gold in autumn (gold), the river never frozen
+  'bg-zion': { snow: 0.8, pal: 'plain', autumn: 0.9, ground: 'grass', blossom: 0, leaves: 0.8, gold: true },
   // it is summer in the Florida Keys all year (nothing here is recoloured)
   'bg-keys': { summer: true, snow: 0, pal: 'sand', autumn: 0, ground: 'grass', blossom: 0, leaves: 0 },
   'bg-sunset': { snow: 0.6, pal: 'sand', autumn: 0.35, ground: 'sand', blossom: 0, leaves: 0.25, ice: true },
@@ -241,7 +243,7 @@ const Z_CROWN = 7; const Z_BUILT = 8; // what the map's painter itself says is l
 const MARK_ZONE = [0, Z_HOUSE, Z_CROWN, Z_BUILT];
 const SKY_ROWS = 64; // no map's sky comes further down its picture than this
 const F_WATER = 1; const F_LAVA = 2; const F_PATH = 4; const F_BRIDGE = 8; const F_NOICE = 16; const F_ROOF = 32; const F_SOLID = 64; const F_BED = 128; // F_BED: a garden's beds (what grows there is not a tree's crown)
-const TREEISH = new Set(['tree', 'bush', 'palm', 'jungletree', 'fern', 'candytree', 'kelp', 'garden', 'bigflower', 'dragonfruit', 'bromeliad', 'orchids']);
+const TREEISH = new Set(['tree', 'bush', 'palm', 'jungletree', 'fern', 'candytree', 'kelp', 'garden', 'bigflower', 'dragonfruit', 'bromeliad', 'orchids', 'cottonwood']);
 
 // the garden behind the buddy's house (gardenart.js YARD: 320 x 184, the house's back wall down
 // to y 50, raised beds, a path down the middle, the fence along the bottom)
@@ -516,7 +518,7 @@ const M_OUT = 0; const M_GROUND = 1; const M_THING = 2; const M_PROP = 3; const 
  * Recolours RGBA pixels (W x H) in place for the season. plan: where things are (null for a
  * sprite: everything in it stands up). Returns nothing; data is changed.
  */
-function recolour(data, W, H, season, mapId, p, plan, seed) {
+function recolour(data, W, H, season, mapId, p, plan, seed, leafy = null) {
   const cfg = cfgOf(mapId);
   const N = W * H;
   const sprite = !plan;
@@ -543,7 +545,7 @@ function recolour(data, W, H, season, mapId, p, plan, seed) {
     for (let k = 0; k < pal.length; k += 1) pal[k].n = n[k];
   }
   // a blossom tree (bloomart.js) drops its blossom by autumn: those pinks turn like leaves, and in winter hold snow
-  if (sprite && H > 26 && H <= 90 && !cfg.candy && !cfg.sea && !cfg.frost && (season === 'autumn' || season === 'winter')) {
+  if (sprite && leafy !== 'ever' && H > 26 && H <= 90 && !cfg.candy && !cfg.sea && !cfg.frost && (season === 'autumn' || season === 'winter')) {
     for (const e of pal) if ((e.h >= 290 || e.h <= 14) && e.s > 0.3 && e.l > 0.55 && e.l < 0.97) e.blossom = true;
   }
   const zone = plan ? plan.zone : null; let flag = plan ? plan.flag : null;
@@ -663,7 +665,7 @@ function recolour(data, W, H, season, mapId, p, plan, seed) {
     }
     crown = n > 0 && n / ((x1 - x0 + 1) * (y1 - y0 + 1)) > 0.5;
   }
-  const ctx = { data, W, H, N, idx, pal, mat, zone, flag, plan, cfg, mapId, p, sprite, seed, fLo, fHi, ground, crown };
+  const ctx = { data, W, H, N, idx, pal, mat, zone, flag, plan, cfg, mapId, p, sprite, seed, fLo, fHi, ground, crown, leafy };
   if (season === 'winter') winter(ctx);
   else if (season === 'autumn') autumn(ctx);
   else if (season === 'spring') spring(ctx);
@@ -1065,24 +1067,24 @@ function autumn(X) {
     const k = idx[i]; if (k < 0) continue;
     const m = mat[i]; const e = pal[k];
     let fam = 0;
-    const canTurn = isLeaf(e, cfg, X) && (m === M_THING || (sprite && m === M_THING)) && (!cfg.candy || sprite || zone[i] === Z_TREE);
+    const canTurn = X.leafy !== 'ever' && isLeaf(e, cfg, X) && (m === M_THING || (sprite && m === M_THING)) && (!cfg.candy || sprite || zone[i] === Z_TREE);
     if (canTurn) {
       const x = i % W; const y = (i / W) | 0;
       const sx = sprite ? x + seed * 37 : x; const sy = sprite ? y + seed * 11 : y;
       let on;
       if (sprite) {
         // each plant turns as a whole; one on the turn is a speckled mix of green and gold
-        const v = turn - h2(seed, 1, 5);
+        const v = turn - h2(seed, 1, 5) * (X.leafy === 'gold' ? 0.4 : 1);
         on = v > 0.12 || (v > -0.12 && h2(sx >> 1, sy >> 1, 37) < (v + 0.12) / 0.24);
       } else {
         // turned patches, with a dithered edge where green gives way
-        const v = turnF.v[i] - above(turnF, turn);
+        const v = turnF.v[i] - above(turnF, cfg.gold ? Math.min(1, turn * 1.5) : turn);
         on = v > 0 || (v > -0.035 && bayer(x, y) < (v + 0.035) / 0.035);
       }
       if (on) {
-        const cv = sprite ? h2(seed, 2, 7) : cluster.v[i];
+        const cv = X.leafy === 'gold' ? 0 : sprite ? h2(seed, 2, 7) : cluster.v[i];
         fam = 1 + (sprite ? (H <= 52 && !cfg.candy ? (cv < 0.6 ? 0 : 3) : famAt(cv)) : (cv < famCuts[0] ? 0 : cv < famCuts[1] ? 1 : cv < famCuts[2] ? 2 : 3));
-        if (!sprite && cfg.sea) fam = 1;
+        if (!sprite && (cfg.sea || cfg.gold)) fam = 1;
       }
     }
     put(data, i, grade(k, m, fam));
@@ -1231,7 +1233,8 @@ function spriteSeed(data, W, H) {
  * A standing piece (a tree, a flower, a house piece, a decoration) recoloured for the season,
  * so it matches its tinted ground: snow on its top in winter, turned leaves in autumn, blossom in
  * spring. A new canvas with the same anchor (ax, ay); cached per source canvas, season and
- * progress. o: { cache: false } for a canvas that is redrawn (an animated landmark).
+ * progress. canvas.leafy (bloomart.js): 'ever' for a tree that stays green in autumn (a pine), 'gold'
+ * for one that always turns, and to gold (a cottonwood). o: { cache: false } for a canvas that is redrawn (an animated landmark).
  */
 export function seasonSprite(canvas, season, progress = 0.5, mapId = 'bg-meadow', o = {}) {
   if (!canvas || !canvas.width || alwaysSummer(mapId)) return canvas;
@@ -1250,7 +1253,7 @@ export function seasonSprite(canvas, season, progress = 0.5, mapId = 'bg-meadow'
   const ctx = out.getContext('2d');
   ctx.drawImage(canvas, 0, 0);
   const img = ctx.getImageData(0, 0, W, H);
-  recolour(img.data, W, H, season, mapId, b, null, spriteSeed(img.data, W, H));
+  recolour(img.data, W, H, season, mapId, b, null, spriteSeed(img.data, W, H), canvas.leafy);
   ctx.putImageData(img, 0, 0);
   out.ax = canvas.ax; out.ay = canvas.ay;
   if (per) { if (per.size > 8) per.delete(per.keys().next().value); per.set(key, out); }
@@ -1304,8 +1307,8 @@ export function weather(season, mapId = 'bg-meadow', progress = 0.5) {
     else if (mapId === 'bg-space') add(SPARKLE, { count: 10, variant: 'ice' });
     else if (mapId === 'bg-galaxy') add(SPARKLE, { count: 18, variant: 'star' });
     else if (!dome) {
-      // no blossom trees in the fjord's spruce woods, so no petals there
-      if (mapId !== 'bg-fjord') add(PETALS, { count: Math.round(PETALS.count * (mapId === 'bg-volcano' ? 0.5 : 1)), variant: mapId === 'bg-sunset' ? 'hibiscus' : 'plain' });
+      // no blossom trees painted in the fjord's spruce woods or Zion's canyon, so no petals there
+      if (mapId !== 'bg-fjord' && mapId !== 'bg-zion') add(PETALS, { count: Math.round(PETALS.count * (mapId === 'bg-volcano' ? 0.5 : 1)), variant: mapId === 'bg-sunset' ? 'hibiscus' : 'plain' });
       add(SHOWERS, { count: mapId === 'bg-rainforest' ? 110 : SHOWERS.count, showers: { period: 80, share: mapId === 'bg-rainforest' ? 0.5 : 0.32 } });
     }
   } else if (['bg-meadow', 'bg-castle', 'garden'].includes(mapId)) add(FLUFF);

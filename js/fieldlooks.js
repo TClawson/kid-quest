@@ -100,6 +100,13 @@ export const FIELD_LOOKS = {
     rink: { ice: '#f4eee2', scuff: '#e3d8c4', board: '#b8643a', boardHi: '#e09a68', rim: '#8a4428', line: '#c92a2a', blue: '#1c7ed6', salt: true, name: 'the salt flat' },
     shade: 'rgba(110,50,30,0.3)',
   },
+  'bg-zion': {
+    edge: '#7c9e50', // around the field on a tall or wide screen
+    name: 'Zion Canyon',
+    ground: ['#94b45a', '#a4c064', '#7c9e50'], tex: 'valley', line: '#fffaea', end: ['#c4644a', '#8f403c'],
+    rink: { ice: '#f5d9bc', scuff: '#e8bc98', board: '#c4644a', boardHi: '#ecb088', rim: '#8a3a34', line: '#c92a2a', blue: '#237084', slick: true, name: 'the polished slickrock' },
+    shade: 'rgba(60,40,30,0.3)',
+  },
   'bg-keys': {
     edge: '#3a9a94', // around the field on a tall or wide screen
     name: 'Florida Keys',

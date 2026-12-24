@@ -204,6 +204,24 @@ test('the west: an Allosaurus skull, an old mine, caliche hardpan and a dust dev
   for (const t of SITES['bg-west'].treasures) assert.ok(t.fact.length > 20, t.id);
 });
 
+test('Zion: a Kosmoceratops skull, goblin rocks, bare slickrock and waterfalls after the rain', () => {
+  assert.equal(SITES['bg-zion'].skull, 'kosmo');
+  assert.equal(TWISTS['bg-zion'], 'falls');
+  const kosmo = DINOS.find((d) => d.id === 'kosmo');
+  assert.equal(kosmo.skullMap, 'bg-zion');
+  assert.ok(kosmo.bones.every((b) => b.fact.length > 20));
+  const L = makeLayout('bg-zion', rng(3), 432, 160);
+  assert.ok(L.props.some((p) => p.type === 'goblin'), 'goblin rocks');
+  assert.ok(L.props.some((p) => p.type === 'cottonwood') && !L.props.some((p) => p.type === 'saguaro'), 'cottonwoods, no saguaros');
+  const slab = L.decals.filter((d) => d.type === 'slick');
+  assert.ok(slab.length >= 1, 'slabs of slickrock');
+  assert.equal(L.hardAt(slab[0].x, slab[0].y), 1, 'slickrock is hard ground');
+  // it has no print kit yet, so a finished one doesn't offer a print
+  const kid = { digBones: Object.fromEntries(kosmo.bones.map((b) => [boneKey('kosmo', b.part), { n: 1, q: 1 }])) };
+  assert.ok(kosmo.noPrint);
+  assert.equal(canAskDino(kid, 'kosmo'), false);
+});
+
 test('the Florida Keys: no dinosaurs, a giant ground sloth, an old coral quarry and a sinkhole', () => {
   const s = SITES['bg-keys'];
   assert.equal(s.skull, 'sloth');
@@ -252,7 +270,7 @@ test('a finished skeleton can be 3D printed: ask, yes, printed, and ask again', 
   assert.equal(askDino(kid, 'nessie', '2026-12-26'), false);
 });
 
-test('every skeleton has its print pictures', () => {
+test('every skeleton with a print kit has its print pictures', () => {
   for (const d of DINOS.filter((x) => !x.noPrint)) {
     assert.ok(existsSync(dinoPrintPic(d.id)) && existsSync(dinoPrintPic(d.id, true)), d.id);
     assert.equal(dinoPrintFile(d.id), `dino-${d.id}.zip`);

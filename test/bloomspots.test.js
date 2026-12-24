@@ -73,6 +73,31 @@ test('the Wild West garden keeps to the open sand: off the track, out of the gor
   assert.ok(apart(s.flowers) >= 8, 'no two flowers share a spot');
 });
 
+test('the Zion Canyon garden keeps to the green floor: out of the river, off the slickrock and the cliffs', () => {
+  const L = villageLayout('bg-zion');
+  const s = BLOOM_SPOTS['bg-zion'];
+  const inBox = (p, [x, y, w, h], pad = 0) => p.x > x - pad && p.x < x + w + pad && p.y > y - pad && p.y < y + h + pad;
+  const people = [...L.slots.morning, ...L.slots.afternoon, L.shop, L.chest, L.coach, L.start];
+  const slick = L.zones.find((z) => z.kind === 'slick');
+  const named = [...s.trees.map((p, i) => ({ ...p, n: `tree ${i}` })), ...s.flowers.map((p, i) => ({ ...p, n: `flower ${i}` }))];
+  for (const p of named) {
+    assert.ok(!L.blocked(p.x, p.y), `${p.n} is not on a wall or in the way`);
+    assert.ok(!L.inWater(p.x, p.y, 3), `${p.n} is out of the river and off its edge`);
+    assert.ok(!L.mesas.some((m) => inBox(p, [m.x0, m.top, m.x1 - m.x0, m.base - m.top])), `${p.n} is not on a cliff`);
+    assert.ok(((p.x - slick.x) / slick.rx) ** 2 + ((p.y - slick.y) / slick.ry) ** 2 > 1, `${p.n} is off the slickrock`);
+    assert.ok(L.bikeTrail.every(([x, y]) => Math.hypot(p.x - x, p.y - y) >= 10), `${p.n} is off the bike trail`);
+    assert.ok(!L.covered(p.x, p.y), `${p.n} is not behind a house or a standing thing`);
+    assert.ok(!L.crossings.some((c) => inBox(p, [c.x, c.y, c.w, c.h], 3)), `${p.n} is off the bridge`);
+    assert.ok(![L.green.left, L.green.right].some((g) => inBox(p, [g.x, g.y, g.w, g.h], 4)), `${p.n} is off the pond and the field`);
+    assert.ok(!inBox(p, [L.plot.x, L.plot.y, L.plot.w, L.plot.h + L.plot.fence], 4), `${p.n} is not in the kid's garden`);
+    assert.ok(!inBox(p, [L.landmark.x, L.landmark.y, L.landmark.w, L.landmark.h]) || p.y < L.landmark.y + 30, `${p.n} is not on the stone giant`);
+    assert.ok(people.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= 10), `${p.n} is not where somebody stands`);
+  }
+  const apart = (list) => Math.min(...list.flatMap((a, i) => list.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+  assert.ok(apart(s.trees) >= 16, 'no two trees share a spot');
+  assert.ok(apart(s.flowers) >= 8, 'no two flowers share a spot');
+});
+
 test('the Florida Keys garden keeps to the dry land of the two big keys', () => {
   const L = villageLayout('bg-keys');
   const s = BLOOM_SPOTS['bg-keys'];

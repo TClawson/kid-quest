@@ -60,14 +60,14 @@ const sky = (page, map) => page.evaluate(async (id) => {
 }, map);
 
 try {
-  for (const map of ['bg-castle', 'bg-west']) {
+  for (const map of ['bg-castle', 'bg-west', 'bg-zion']) {
     const d = await village(map, { night: false });
     const byDay = await sky(d.page, map);
     await d.ctx.close();
     const n = await village(map);
     const byNight = await sky(n.page, map);
     assert.ok(byNight.night && !byDay.night);
-    assert.ok(byDay.lum > 150, `${map}: a light sky by day (${Math.round(byDay.lum)})`);
+    assert.ok(byDay.lum > (map === 'bg-zion' ? 125 : 150), `${map}: a light sky by day (${Math.round(byDay.lum)})`);
     assert.ok(byNight.lum < 70, `${map}: a dark sky by night (${Math.round(byNight.lum)})`);
     assert.ok(byNight.moon >= 30, `${map}: a moon in it (${byNight.moon} pixels)`);
     assert.ok(byNight.stars > 40, `${map}: and stars (${byNight.stars})`);

@@ -20,7 +20,7 @@ export function dinoPrint(kid, id) {
   return m && STATES.includes(m.s) ? m : null;
 }
 
-/** Whether the kid can ask for this one now: every bone found, and none waiting already. */
+/** Whether the kid can ask for this one now: it has a print kit, every bone found, and none waiting already. */
 export function canAskDino(kid, id) {
   if (!dinoById(id) || dinoById(id).noPrint) return false; // (noPrint: there is no print kit for it yet)
   const p = skeletonProgress(id, kid?.digBones || {});

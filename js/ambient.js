@@ -81,7 +81,7 @@ const WATERS = {
   gorge: { cell: [6, 4], day: [[236, 255, 244], 0.78, 0.4], night: [[190, 214, 255], 0.46, 0.22], in: 2.2, span: [13, 12] },
 };
 const STAR_MAPS = new Set(['bg-space', 'bg-galaxy']);
-const SKY_MAPS = new Set(['bg-castle', 'bg-west']); // a sky that is dark only by night
+const SKY_MAPS = new Set(['bg-castle', 'bg-west', 'bg-zion']); // a sky that is dark only by night
 const BUBBLE_MAPS = new Set(['bg-ocean']);
 const SURF_MAPS = new Set(['bg-sunset']); // a sea that washes up its sand
 // the wash, in frames: a beat from one to the next, running up, standing, sliding back, the wet

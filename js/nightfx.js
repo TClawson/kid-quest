@@ -85,6 +85,8 @@ const NIGHT = {
   // the desert night: the red rock and the sand go a deep violet blue, lamps warm
   'bg-keys': { m: [[0.2, 0.08, 0.05, 4], [0.05, 0.31, 0.1, 14], [0.06, 0.18, 0.5, 46]], light: [1, 0.84, 0.56] },
   'bg-west': { m: [[0.22, 0.06, 0.04, 2], [0.05, 0.27, 0.09, 10], [0.08, 0.14, 0.46, 42]], light: [1, 0.82, 0.56] },
+  // the canyon's night: one of the darkest skies there is, the cliffs plum, the valley a deep blue green, windows warm
+  'bg-zion': { m: [[0.24, 0.07, 0.05, 6], [0.05, 0.31, 0.10, 14], [0.08, 0.14, 0.46, 43]], light: [1, 0.84, 0.58] },
   'bg-rainbow': { m: [[0.18, 0.05, 0.05, 10], [0.04, 0.16, 0.06, 8], [0.07, 0.09, 0.30, 34]], light: [1, 0.84, 0.7] },
   'bg-galaxy': { m: [[0.50, 0.06, 0.06, 10], [0.05, 0.50, 0.08, 8], [0.06, 0.10, 0.68, 28]], light: [1, 0.9, 0.62] },
 };
@@ -198,7 +200,7 @@ export function probeCells(probe, tags, box, land = null) {
 const GLOW_SPOTS = new Set(['bg-rainbow']);
 const SPOT = ['#d4fff2', '#96dcd8'].map(hexRgb);
 // which tags are a house's windows on each map, and which maps' houses are glass domes lit from inside
-const WINDOW_TAGS = { 'bg-meadow': ['glass'], 'bg-sunset': ['glass'], 'bg-fjord': ['glass'], 'bg-west': ['glass'], 'bg-keys': ['glass'], 'bg-castle': ['glow'], 'bg-volcano': ['glow'], 'bg-rainforest': ['glow'], 'bg-rainbow': ['glow'], 'bg-galaxy': ['glow'], 'bg-ocean': ['brass'], 'bg-space': ['light'] };
+const WINDOW_TAGS = { 'bg-meadow': ['glass'], 'bg-sunset': ['glass'], 'bg-fjord': ['glass'], 'bg-west': ['glass'], 'bg-zion': ['glass'], 'bg-keys': ['glass'], 'bg-castle': ['glow'], 'bg-volcano': ['glow'], 'bg-rainforest': ['glow'], 'bg-rainbow': ['glow'], 'bg-galaxy': ['glow'], 'bg-ocean': ['brass'], 'bg-space': ['light'] };
 const DOMES = { 'bg-ocean': ['glass'], 'bg-space': ['glass'] };
 // what shines away from the houses. A thing that only looks glassy (water in a trough, a lens, a crystal)
 // must not carry one of these tags, or it is a lamp at night

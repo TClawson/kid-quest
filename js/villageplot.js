@@ -81,7 +81,7 @@ const RAMP = {
   steel: ['#3a3450', '#5a6080', '#8090b0', '#aec0d8', '#dce8f4'], bamboo: ['#5a5a1e', '#86862a', '#b0a83a', '#d4c860', '#ece49a'],
   brass: ['#6a4a1a', '#9a6a1a', '#d89a2a', '#f0c040', '#ffe27a'], lava: ['#2a1e26', '#3e2a30', '#5a3a3a', '#7a4e44', '#9a6a52'],
   candy: ['#a01e3a', '#e03a5a', '#ff8fa8', '#fff0f4', '#ffffff'], coral: ['#7a3a4a', '#c0506a', '#f07a90', '#ffb0c0', '#ffe0e8'],
-  adobe: ['#6e3a36', '#9a5a46', '#bc7a56', '#d89a6a', '#f0c290'],
+  adobe: ['#6e3a36', '#9a5a46', '#bc7a56', '#d89a6a', '#f0c290'], redrock: ['#692c36', '#a04c42', '#c87152', '#db8f68', '#f8d2ae'],
 };
 const SOILS = {
   dirt: ['#5a3438', '#7a4a3e', '#94603e', '#aa7450', '#c48c60'], sand: ['#8a6a4e', '#a8845e', '#c4a072', '#dcbc8a', '#ecd4a4'],
@@ -103,8 +103,10 @@ const THEMES = {
   'bg-keys': { bed: 'drift', rim: 'shell', soil: 'dirt', crops: ['pepper', 'melon', 'tomato'], fence: 'rail', fwood: 'drift' },
   // an adobe-brick bed of chiles, squash and melons, behind a weathered rail fence like the corral's
   'bg-west': { bed: 'adobe', rim: 'stone', soil: 'dirt', crops: ['pepper', 'pumpkin', 'melon'], fence: 'rail', fwood: 'drift' },
+  // a bed of red sandstone blocks with the corn, squash and melons the canyon's first farmers grew, behind a log rail fence
+  'bg-zion': { bed: 'redrock', rim: 'stone', soil: 'dirt', crops: ['corn', 'pumpkin', 'melon'], fence: 'rail', fwood: 'log' },
 };
-const TAG = { wood: 'wood', drift: 'wood', log: 'wood', bamboo: 'wood', stone: 'stone', lava: 'stone', adobe: 'brick', steel: 'metal', brass: 'gold', candy: 'red', coral: 'pot' };
+const TAG = { wood: 'wood', drift: 'wood', log: 'wood', bamboo: 'wood', stone: 'stone', lava: 'stone', adobe: 'brick', redrock: 'brick', steel: 'metal', brass: 'gold', candy: 'red', coral: 'pot' };
 
 /** One crop at (x, y), its foot on the ridge (put is the bed's pixel setter). Returns its width. */
 function crop(put, kind, x, ry, i) {
@@ -119,6 +121,7 @@ function crop(put, kind, x, ry, i) {
     case 'pepper': g(['l.L.l', '.lLl.', 'r.L.r', 'R.r.R', 'r...r'].map((row) => row), { l: L4, L: L3, r: '#d02a2a', R: '#ff6a5a' }); return 7;
     case 'pineapple': g(['l.L.l', '.lLl.', '..L..', '.oOo.', 'oOoOo', 'ooooo', '.ddd.'], { l: L4, L: L3, o: '#d89a2a', O: '#f8d060', d: '#9a6a1a' }); return 8;
     case 'melon': g(['..lL....', '.gGgGg..', 'gGgGgGg.', 'gggGggd.', '.ddddd..'], { l: L4, L: L2, g: '#3a8a3a', G: '#8ad070', d: '#246a2e' }); return 10;
+    case 'corn': g(['..y..', 'l.yL.', '.lLl.', 'lcLyL', '.LLcl', 'L.L.L', '..L..'], { l: L4, L: L3, y: '#f8e08a', c: '#f0b830' }); return 7;
     case 'banana': g(['L....L', '.L..L.', '..LL..', '.lLLl.', '.yyL..', 'yYyL..', '..L...'], { l: L4, L: L3, y: '#f0c040', Y: '#fff0a0' }); return 8;
     case 'kelp': g(['.k..', 'k.K.', '.k.k', 'K.k.', '.kK.', '..k.'], { k: '#3e9a5a', K: '#8ad08a' }); return 5;
     case 'gumdrop': { const c = [['#e03a5a', '#ff9ab0'], ['#3ab0e0', '#a8e4ff'], ['#f0c040', '#fff0a0'], ['#5ac05a', '#b8f0a0'], ['#a060e0', '#d8b8ff']][i % 5]; g(['..l..', '.pPp.', 'pPwpp', 'ppppd', '.ddd.'], { l: L4, p: c[0], P: c[1], w: '#ffffff', d: mixDark(c[0]) }); return 7; }

@@ -70,6 +70,7 @@ const SHOWN = [
   ['bg-castle', 138, 'the gate\'s arch, down to its step', [328, 570, 43, 65]],
   ['bg-volcano', 104, 'the stone face\'s eyes', [60, 438, 38, 9]],
   ['bg-volcano', 104, 'the stone face\'s mouth', [69, 470, 20, 6]],
+  ['bg-zion', 86, 'the sleeping giant\'s head and paws', [356, 648, 48, 40]],
 ];
 for (const [id, size, what, [x, y, w, h]] of SHOWN) {
   test(`${id}: the ${size} frame shows ${what}`, () => {

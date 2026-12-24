@@ -25,7 +25,9 @@
 // plan: 'quad' (deer, fox, bear...), 'hop' (rabbits, hares), 'small' (squirrels, otters on land),
 //   'bird' (perching birds), 'big-bird' (owls, eagles, standing upright), 'wader' (herons,
 //   flamingos), 'swim' (seals, otters, whales: a back out of the water), 'frog', 'lizard',
-//   'bug' (butterflies, dragonflies), 'crab', 'snail', 'croc' (a crocodile), 'manatee', 'rooster' (cape: its neck feathers)
+//   'bug' (butterflies, dragonflies), 'crab', 'snail', 'turkey' (fans its tail when it poses)
+// Zion's: bat bigEars (a spotted bat's huge ears, this color inside), snake mark 'kings' (rings of
+//   fur / dark / belly / dark all the way round), small mark 'speckle' (accent flecks on the back), 'croc' (a crocodile), 'manatee', 'rooster' (cape: its neck feathers)
 import { canvas } from './play.js';
 import { Buf, inEll, line, ramp, mix, clamp, lostCanvas } from './pixelkit.js';
 
@@ -193,6 +195,14 @@ function eyes(b, look, hx, hy, r, frame) {
 function ears(b, look, hx, hy, r, frame) {
   const kind = look.ears || 'point';
   const pose = frame === 'pose';
+  if (kind === 'mule') { // a mule deer's huge ears, held out to the sides (leaning back when you see it from the side)
+    const E = pose ? [[-0.6, -0.5, -2, -1.25], [0.6, -0.5, 2, -1.25]] : [[0.2, -0.8, 1.2, -2], [0.5, -0.5, 2, -1.25]];
+    for (const [x0, y0, x1, y1] of E) {
+      for (let t = 0; t <= 1; t += 0.08) ell(b, hx + r * (x0 + (x1 - x0) * t), hy + r * (y0 + (y1 - y0) * t), r * (0.16 + 0.24 * Math.sin(t * 2.7)), r * (0.16 + 0.24 * Math.sin(t * 2.7)), 'fur');
+      for (let t = 0.35; t <= 0.8; t += 0.08) b.set(Math.round(hx + r * (x0 + (x1 - x0) * t)), Math.round(hy + r * (y0 + (y1 - y0) * t)), mix(look.fur, '#2b1a1a', 0.45), 'earIn');
+    }
+    return;
+  }
   const spots = pose ? [hx - r * 0.6, hx + r * 0.6] : [hx + r * 0.2, hx + r * 0.65];
   for (const ex of spots) {
     const x = Math.round(ex);
@@ -219,6 +229,11 @@ function horns(b, look, hx, hy, r, frame) {
     } else if (k === 'palm') { // moose: a broad flat paddle each side, on a short thick beam out of the skull
       if (pose) palm(b, Math.round(hx + dir * r * 0.42), Math.round(hy - r * 0.7), dir, r);
       else { palm(b, Math.round(hx + r * 0.02), Math.round(hy - r * 0.8), -1, r); palm(b, Math.round(hx + r * 0.42), Math.round(hy - r * 0.78), 1, r); }
+    } else if (k === 'ram') { // a big old ram's horns: thick, ringed, sweeping back, down and round to the cheek
+      const n = 26; for (let i = 0; i <= n; i += 1) {
+        const q = i / n; const a = -1.9 + q * 4.6; const R = r * (0.78 - q * 0.16); const cx = pose ? hx + dir * r * 1.15 : hx + r * 0.75; const cy = hy - r * 0.3; const w = r * (0.36 - q * 0.2);
+        ell(b, cx + (pose ? dir : 1) * Math.cos(a) * R, cy + Math.sin(a) * R, Math.max(0.8, w), Math.max(0.8, w), i % 5 === 4 ? 'ridge' : 'ram', i % 5 === 4 ? '#a5814e' : q > 0.55 ? '#d8b87c' : '#ecd5a0');
+      }
     } else if (k === 'curl') { // bighorn / ram
       for (let a = 0; a < 6; a += 0.4) { const rr = r * 0.25 + a * r * 0.11; px(b, Math.round(x + dir * (Math.cos(a) * rr + r * 0.3)), Math.round(y + Math.sin(a) * rr - r * 0.2), 'horn'); px(b, Math.round(x + dir * (Math.cos(a) * rr + r * 0.3)) + 1, Math.round(y + Math.sin(a) * rr - r * 0.2), 'horn'); }
     } else if (k === 'spike') { // mountain goat: short black daggers
@@ -367,7 +382,7 @@ const PLANS = {
   },
 
   /** Low and long: squirrels, chipmunks, raccoons, marmots, otters on land, foxes in the snow (smallLegs() below). */
-  small: (b, look, frame) => smallLegs(b, look, frame),
+  small: (b, look, frame) => (look.mark === 'skunk' && frame === 'pose' ? handstand(b, look) : smallLegs(b, look, frame)),
 
   /** Perching birds: cardinals, jays, puffins, parrots, toucans. Wings out on 'fly'. */
   bird(b, look, frame) {
@@ -413,7 +428,7 @@ const PLANS = {
     const bl = Math.max(2, Math.round(L * (look.bill ?? 0.14)));
     const pose = frame === 'pose';
     if (pose) { b.rect(Math.round(hx - 1), Math.round(hy + r * 0.3), 2, Math.max(1, Math.round(bl * 0.6)), 'beak', 'beak'); }
-    else for (let k = 0; k < bl; k += 1) b.rect(Math.round(hx - r - k), Math.round(hy + (look.bigBill ? -1 : 0)), 1, Math.max(1, Math.round((look.bigBill ? 4 : 2) * (1 - k / bl))) + 1, 'beak', 'beak');
+    else for (let k = 0; k < bl; k += 1) b.rect(Math.round(hx - r - k), Math.round(hy + (look.bigBill ? -1 : 0)), 1, look.fineBill ? 1 : Math.max(1, Math.round((look.bigBill ? 4 : 2) * (1 - k / bl))) + 1, 'beak', 'beak');
     const eye = eyes(b, look, hx, hy - 0.5, Math.max(4, r), frame);
     return { feet, eye };
   },
@@ -430,12 +445,14 @@ const PLANS = {
       ell(b, bx - L * 0.35, by - L * 0.08, L * 0.15, L * 0.14, look.headTag || 'fur');
       b.rect(Math.round(bx - L * 0.5 - 2), Math.round(by - L * 0.08), 3, 2, 'beak', 'beak');
       if (look.tail !== 'none') thick(b, Math.round(bx + L * 0.3), Math.round(by), Math.round(bx + L * 0.55), Math.round(by), 3, look.tailTag || 'fur');
+      if (look.tailBand) thick(b, Math.round(bx + L * 0.46), Math.round(by - 1), Math.round(bx + L * 0.46), Math.round(by + 2), 2, 'accent');
       return { feet: Math.round(by + L * 0.2), eye: [Math.round(bx - L * 0.38), Math.round(by - L * 0.1)] };
     }
     thick(b, Math.round(bx - 2), Math.round(by + L * 0.3), Math.round(bx - 2), feet, 2, 'beak');
     thick(b, Math.round(bx + 2), Math.round(by + L * 0.3), Math.round(bx + 2), feet, 2, 'beak');
     if (!look.owl) { // hawks and eagles: slimmer, leaning forward, tail showing below
       thick(b, Math.round(bx + L * 0.1), Math.round(by + L * 0.2), Math.round(bx + L * 0.2), Math.round(feet + L * 0.08), 4, look.tailTag || 'fur');
+      if (look.tailBand) for (const k of [0.45, 0.62]) thick(b, Math.round(bx + L * (0.1 + 0.1 * k)) - 1, Math.round(by + L * 0.2 + (feet - by - L * 0.12) * k), Math.round(bx + L * (0.1 + 0.1 * k)) + 4, Math.round(by + L * 0.2 + (feet - by - L * 0.12) * k), 1, 'accent');
       ell(b, bx + L * 0.04, by + L * 0.08, L * 0.22, L * 0.3, 'fur');
       ell(b, bx - L * 0.06, by - L * 0.14, L * 0.19, L * 0.24, 'fur');
       if (look.belly) ell(b, bx - L * 0.1, by, L * 0.12, L * 0.22, 'belly');
@@ -551,6 +568,28 @@ const PLANS = {
       }
       return { feet: wy, eye: [Math.round(bx - L * 0.35), wy - 2] };
     }
+    if (kind === 'beaver') { // a beaver swimming: a long low back, its flat scaly tail behind; it lifts its head to show you its orange teeth
+      const pose = frame === 'pose'; const up = frame === 'peek' ? 0.6 : 1; const r = L * 0.19;
+      for (let k = 0; k < L * 0.36; k += 1) { const th = Math.round(L * 0.05 + Math.sin(Math.min(1, k / (L * 0.3)) * 1.9) * L * 0.05); const y0 = wy - Math.round(k * (pose ? 0.42 : 0.12)) - th; for (let y = 0; y <= th + (pose ? 1 : 0); y += 1) b.set(Math.round(bx + L * 0.36 + k), y0 + y, (k + y * 2) % 4 === 0 ? mix(look.dark, '#ffffff', 0.22) : look.dark, 'paddle'); }
+      ell(b, bx + L * 0.14, wy, L * 0.36, L * 0.2 * up, 'fur');
+      const hx = bx - L * 0.26; const hy = wy - L * (pose ? 0.24 : 0.12) * up;
+      ell(b, bx - L * 0.14, wy - L * 0.03, L * 0.2, L * (pose ? 0.22 : 0.14) * up, 'fur');
+      for (const ex of pose ? [hx - r * 0.75, hx + r * 0.75] : [hx + r * 0.45]) ell(b, ex, hy - r * 0.75, 1.7, 1.6, 'dark');
+      ell(b, hx, hy, r * 1.05, r * 0.92, 'fur');
+      if (pose) {
+        ell(b, hx, hy + r * 0.42, r * 0.62, r * 0.4, 'belly'); b.rect(Math.round(hx) - 1, Math.round(hy + r * 0.1), 3, 2, look.nose || INK, 'nose');
+        b.rect(Math.round(hx) - 1, Math.round(hy + r * 0.62), 3, 3, '#f59f3a', 'teeth'); b.set(Math.round(hx), Math.round(hy + r * 0.62) + 1, '#b5651d', 'teeth');
+        for (const s2 of [-1, 1]) { const ex = Math.round(hx + s2 * r * 0.5); b.rect(ex, Math.round(hy - r * 0.25), 1, 2, INK, 'eye'); b.set(ex, Math.round(hy - r * 0.25), '#ffffff', 'shine'); }
+      } else {
+        ell(b, hx - r * 0.75, hy + r * 0.25, r * 0.55, r * 0.45, 'belly'); b.rect(Math.round(hx - r * 1.3), Math.round(hy), 2, 2, look.nose || INK, 'nose');
+        b.rect(Math.round(hx - r * 1.05), Math.round(hy + r * 0.55), 2, 2, '#f59f3a', 'teeth');
+        b.rect(Math.round(hx - r * 0.3), Math.round(hy - r * 0.35), 1, 2, INK, 'eye'); b.set(Math.round(hx - r * 0.3), Math.round(hy - r * 0.35), '#ffffff', 'shine');
+      }
+      b.each((x, y) => { if (y > wy) b.del(x, y); });
+      const after = [];
+      for (let x = Math.round(bx - L * 0.55); x <= Math.round(bx + L * 0.75); x += 1) if ((x & 3) !== 2) after.push([x, wy + 1, '#ffffff']);
+      return { feet: wy, eye: [Math.round(hx), Math.round(hy)], after };
+    }
     if (kind === 'swan') { // a swan gliding: a white body on the water, an S-curved neck, an orange beak
       ell(b, bx, wy - L * 0.08, L * 0.32, L * 0.12, 'fur');
       ell(b, bx + L * 0.08, wy - L * 0.16, L * 0.2, L * 0.09, 'fur'); // folded wings, raised
@@ -663,6 +702,8 @@ const PLANS = {
       b.each((x, y) => { if (b.tag(x, y) !== 'fur' || !b.get(x, y)) return; const tail = x > bx + L * 0.24; if (tail ? Math.floor((x - bx) / 3) % 2 === 0 : hash(x >> 1, y >> 1, 7) < 0.5) dots.push([x, y]); });
       for (const [x, y] of dots) b.set(x, y, 'dark', 'dark');
     }
+    if (look.tailCol) b.each((x, y) => { if (b.tag(x, y) === 'fur' && x > bx + L * 0.27) b.set(x, y, look.tailCol, 'tailCol'); }); // a whiptail's bright blue tail
+    if (look.mark === 'whip') for (const dy of [-0.45, 0.35]) for (let x = Math.round(bx - L * 0.26); x < bx + L * 0.27; x += 1) px(b, x, Math.round(by + ry * dy), 'accent'); // pale stripes from nose to tail
     if (look.extra === 'crest') for (let k = 0; k < L * 0.5; k += 2) px(b, Math.round(bx - L * 0.2 + k), Math.round(by - L * 0.1), 'accent');
     if (look.mark === 'spots') for (let k = 0; k < 4; k += 1) px(b, Math.round(bx - L * 0.15 + k * 3), Math.round(by - 1), 'accent');
     if (look.mark === 'stripes') for (let k = 0; k < 4; k += 1) px(b, Math.round(bx - L * 0.15 + k * 3), Math.round(by), 'dark');
@@ -733,7 +774,10 @@ const PLANS = {
       thick(b, Math.round(bx), Math.round(by - L * 0.05), Math.round(tipX), Math.round(tipY), 1, 'dark');
     }
     ell(b, bx, by, L * 0.14, L * 0.2, 'fur');
-    for (const s of [-1, 1]) thick(b, Math.round(bx + s * L * 0.07), Math.round(by - L * 0.25), Math.round(bx + s * L * 0.12), Math.round(by - L * 0.42), 2, 'fur');
+    if (look.bigEars) for (const s of [-1, 1]) { ell(b, bx + s * L * 0.15, by - L * 0.4, L * 0.105, L * 0.2, 'ear', look.bigEars); ell(b, bx + s * L * 0.15, by - L * 0.37, L * 0.045, L * 0.13, 'earIn', mix(look.bigEars, '#7a2a4a', 0.35)); } // (as long as its body)
+    else for (const s of [-1, 1]) thick(b, Math.round(bx + s * L * 0.07), Math.round(by - L * 0.25), Math.round(bx + s * L * 0.12), Math.round(by - L * 0.42), 2, 'fur');
+    if (look.mark === 'spots') for (const [dx, dy] of [[-0.07, 0.0], [0.07, 0.0], [0, 0.12]]) ell(b, bx + dx * L, by + dy * L, 1.3, 1.3, 'spot', '#ffffff'); // white patches on its shoulders and rump
+    if (look.bigEars) ell(b, bx, by - L * 0.15, L * 0.1, L * 0.09, 'fur');
     const pose = frame === 'pose';
     b.set(Math.round(bx - 2), Math.round(by - L * 0.15), INK, 'eye'); b.set(Math.round(bx + 2), Math.round(by - L * 0.15), INK, 'eye');
     if (pose) { b.set(Math.round(bx - 2), Math.round(by - L * 0.16), '#ffffff', 'shine'); }
@@ -772,7 +816,7 @@ const PLANS = {
     const L = look.len;
     const bx = L * 0.3; const by = L * 0.85; const feet = Math.round(by + 2);
     const ph = frame === 'walk' ? Math.PI : 0;
-    const w = Math.max(3, Math.round(L * 0.09));
+    const w = look.girth ?? Math.max(3, Math.round(L * 0.09));
     const up = frame === 'pose' ? 1 : 0;
     let prev = null;
     for (let t = 0; t <= 1; t += 0.02) {
@@ -790,6 +834,10 @@ const PLANS = {
       }
       if (look.rattle && t > 0.8 && Math.round(t * 50) % 2 === 0) px(b, Math.round(x), Math.round(y), 'dark'); // black and white rings by the rattle
     }
+    if (look.mark === 'kings') b.each((x, y) => { // a mountain kingsnake's rings, all the way round: red, black, white, black
+      const k = Math.floor((x - bx) + 44) % 11; if (b.tag(x, y) !== 'fur' || x < bx + 1) return;
+      if (k < 2) b.set(x, y, 'dark', 'dark'); else if (k < 5) b.set(x, y, '#fff4dc', 'ring'); else if (k < 7) b.set(x, y, 'dark', 'dark');
+    });
     if (look.rattle) { // the rattle: a few beads of old skin at the very tip, buzzing when it poses
       const ex = bx + L * 1.05; const ey = by + Math.sin(Math.PI * 3 + ph) * L * 0.05 * 1.4 - (frame === 'pose' ? 3 : 0);
       for (let k = 0; k < 4; k += 1) { b.rect(Math.round(ex + k * 1.5), Math.round(ey) - 1, 1, 2, k % 2 ? 'belly' : 'accent', k % 2 ? 'belly' : 'accent'); }
@@ -797,7 +845,9 @@ const PLANS = {
     // the neck and head: down along the ground, or raised to look at the camera
     const hx = bx - L * 0.06; const hy = by - up * L * 0.28;
     thick(b, Math.round(bx), Math.round(by), Math.round(hx + 1), Math.round(hy + 1), w, 'fur');
-    ell(b, hx, hy, L * 0.07, L * 0.05, 'fur');
+    ell(b, hx, hy, L * 0.07, L * 0.05, look.headTag || 'fur');
+    if (look.mark === 'kings' && up) b.each((x, y) => { const k = by - 3 - y; if (b.tag(x, y) !== 'fur' || k < 0 || x > bx + w / 2) return; const q = k % 11; if (q > 3 && q < 6) b.set(x, y, 'dark', 'dark'); else if (q > 5 && q < 9) b.set(x, y, '#fff4dc', 'ring'); else if (q > 8) b.set(x, y, 'dark', 'dark'); });
+    if (look.mark === 'kings') { ell(b, hx + L * 0.03, hy + (up ? L * 0.05 : 0), L * 0.03, L * 0.045, 'belly'); b.rect(Math.round(hx - L * 0.07), Math.round(hy + 1), 2, 2, 'belly', 'belly'); }
     b.hd = { x: hx, y: hy, r: L * 0.07, ry: L * 0.05, pose: Boolean(up) };
     if (up) { b.set(Math.round(hx - 2), Math.round(hy - 1), INK, 'eye'); b.set(Math.round(hx + 1), Math.round(hy - 1), INK, 'eye'); b.set(Math.round(hx - L * 0.09), Math.round(hy + 1), '#e03131', 'tongue'); b.set(Math.round(hx - L * 0.09) - 1, Math.round(hy + 2), '#e03131', 'tongue'); }
     else b.set(Math.round(hx - 2), Math.round(hy - 1), INK, 'eye');
@@ -972,7 +1022,16 @@ const PLANS = {
       if (look.mark === 'spots') for (let k = 0; k < 4; k += 1) px(b, Math.round(bx - L * 0.3 + k * L * 0.15), Math.round(by - L * 0.05), 'accent');
     } else {
       ell(b, bx, by - L * 0.2, L * 0.26, L * 0.24, 'fur');
-      for (let a = 0; a < 9; a += 0.5) px(b, Math.round(bx + Math.cos(a) * a * 0.55), Math.round(by - L * 0.2 + Math.sin(a) * a * 0.55), 'dark');
+      if (look.fat) for (let a = 1; a < 13; a += 0.12) px(b, Math.round(bx + Math.cos(a) * a * L * 0.0165), Math.round(by - L * 0.2 + Math.sin(a) * a * L * 0.0155), 'dark');
+      else for (let a = 0; a < 9; a += 0.5) px(b, Math.round(bx + Math.cos(a) * a * 0.55), Math.round(by - L * 0.2 + Math.sin(a) * a * 0.55), 'dark');
+    }
+    if (look.fat) { // a snail close up: a plump foot, a round head and two eyes on stalks
+      const p = frame === 'pose' ? 1 : 0; const hx = bx - L * 0.42; const hy = feet - L * (0.13 + p * 0.1);
+      for (let x = Math.round(bx - L * 0.46); x <= bx + L * 0.42; x += 1) { const h = Math.max(1, Math.round(L * 0.1 * Math.min(1, (bx + L * 0.44 - x) / (L * 0.2)))); for (let y = 0; y < h; y += 1) if (b.tag(x, feet - y) !== 'dark') b.set(x, feet - y, y === 0 ? 'accent' : 'belly', y === 0 ? 'accent' : 'belly'); }
+      thick(b, Math.round(hx + L * 0.08), feet - 3, Math.round(hx), Math.round(hy), 4, 'belly'); ell(b, hx, hy, L * 0.1, L * 0.085, 'belly');
+      for (const [dx, h] of [[-0.05, 0.26], [0.05, 0.22]]) { const ex = Math.round(hx + dx * L - (dx < 0 ? 1 : 0)); const ey = Math.round(hy - L * h); thick(b, Math.round(hx + dx * L * 0.7), Math.round(hy - 2), ex, ey, 1, 'belly'); b.rect(ex, ey, 2, 2, INK, 'eye'); b.set(ex, ey, '#ffffff', 'shine'); }
+      b.rect(Math.round(hx - L * 0.07), Math.round(hy + L * 0.03), 2, 1, INK, 'smile');
+      return { feet, eye: [Math.round(hx), Math.round(hy)] };
     }
     const out = frame === 'pose' ? L * 0.3 : L * 0.2;
     thick(b, Math.round(bx - L * 0.42), feet - 2, Math.round(bx - L * 0.45), Math.round(feet - 2 - out), 1, 'belly');
@@ -1134,6 +1193,33 @@ const PLANS = {
     ell(b, hx, hy, r * 1.15, r * 0.9, 'fur');
     if (pose) { for (const s of [-1, 1]) { b.set(Math.round(hx + s * r * 0.5), Math.round(hy - 1), INK, 'eye'); b.set(Math.round(hx + s * r * 0.5), Math.round(hy - 2), '#ffffff', 'shine'); } b.rect(Math.round(hx) - 1, Math.round(hy + r * 0.5), 3, 1, 'dark', 'dark'); }
     else { b.set(Math.round(hx - r * 0.4), Math.round(hy - 1), INK, 'eye'); b.rect(Math.round(hx - r * 1.1), Math.round(hy + r * 0.3), Math.round(r * 0.8), 1, 'dark', 'dark'); }
+    return { feet, eye: [Math.round(hx), Math.round(hy - 1)] };
+  },
+
+  /** A wild turkey: a big dark bronze body on long legs, a bare blue and red head on a thin neck; it fans its tail for the camera. */
+  turkey(b, look, frame) {
+    const L = look.len; const bx = L * 0.85; const by = L * 0.85; const feet = Math.round(by + L * 0.46); const pose = frame === 'pose'; const walk = frame === 'walk'; const fly = frame === 'fly';
+    if (pose) { // the fan: feathers in rings of bronze, black and cream
+      for (let a = Math.PI * 0.98; a <= Math.PI * 2.02; a += 0.02) for (let q = L * 0.12; q < L * 0.56; q += 0.7) {
+        const f = q / (L * 0.56); const rib = Math.floor(((a - Math.PI) / Math.PI) * 11 + 11) % 2;
+        const t = f > 0.93 ? 'cream' : f > 0.8 ? 'black' : f > 0.72 ? 'copper' : rib ? 'fur' : 'wing';
+        b.set(Math.round(bx + L * 0.1 + Math.cos(a) * q), Math.round(by - L * 0.02 + Math.sin(a) * q), { cream: '#f0d8a8', black: '#2b1d1a', copper: '#c8743a', wing: mix(look.fur, '#1b1430', 0.35) }[t] || 'fur', t);
+      }
+    } else { for (let k = 0; k < L * 0.4; k += 1) { const w = 2 + Math.round(k * 0.12); const x = bx + L * 0.24 + k; const y = by + L * 0.02 + k * 0.55; for (let j = -w; j <= w; j += 1) b.set(Math.round(x), Math.round(y + j), k > L * 0.36 ? '#f0d8a8' : k > L * 0.31 ? '#2b1d1a' : 'fur', k > L * 0.31 ? 'copper' : 'fur'); } }
+    const sw = walk ? L * 0.13 : 0;
+    for (const [dx, s] of [[-0.02, -1], [0.1, 1]]) { const fx = Math.round(bx + dx * L + s * sw); thick(b, Math.round(bx + dx * L), Math.round(by + L * 0.2), fx, feet, 1, 'leg'); b.rect(fx - 3, feet, 5, 1, '#d8788a', 'leg'); b.set(fx + 2, feet - 1, '#d8788a', 'leg'); }
+    b.each((x, y) => { if (b.tag(x, y) === 'leg') b.set(x, y, '#d8788a', 'leg'); });
+    ell(b, bx, by, L * 0.31, L * 0.25, 'fur'); ell(b, bx - L * 0.14, by + L * 0.02, L * 0.2, L * 0.22, 'fur');
+    // scales of bronze and green shining on the breast, the barred wing
+    for (let j = -3; j < 5; j += 1) for (let i = -4; i < 3; i += 1) { const x = Math.round(bx - L * 0.16 + i * 3 + (j & 1)); const y = Math.round(by + j * 3 - 2); if (b.tag(x, y) === 'fur' && inEll(x, y, bx - L * 0.1, by, L * 0.24, L * 0.2)) px(b, x, y, (i + j) % 3 ? 'accent' : 'belly'); }
+    if (fly) for (let t = 0; t < 5; t += 1) thick(b, Math.round(bx), Math.round(by - 2), Math.round(bx + L * (0.05 + t * 0.12)), Math.round(by - L * (0.6 - t * 0.07)), 3, t % 2 ? 'dark' : 'fur');
+    else for (let j = 0; j < L * 0.24; j += 1) for (let i = 0; i < L * 0.36 - j * 0.6; i += 1) b.set(Math.round(bx - L * 0.02 + i + j * 0.4), Math.round(by - L * 0.09 + j), (i + (j >> 1)) % 4 < 2 ? mix(look.fur, '#1b1430', 0.4) : mix(look.fur, '#f0d8a8', 0.45), 'wingbars');
+    // the neck and the bare head: blue, with red wattles and a snood hanging over the bill
+    const hx = bx - L * (pose ? 0.16 : 0.42); const hy = by - L * (pose ? 0.37 : 0.46); const r = L * (pose ? 0.11 : 0.085);
+    for (let k = 0; k <= 12; k += 1) { const q = k / 12; ell(b, bx - L * 0.24 + (hx - bx + L * 0.24) * q, by - L * 0.12 + (hy - by + L * 0.12) * q, L * 0.075 * (1 - q * 0.4), L * 0.06, q > 0.45 ? 'red' : 'fur', q > 0.45 ? '#d8404a' : 'fur'); }
+    ell(b, hx, hy, r * 1.15, r, 'blue', '#7ab4e0');
+    if (pose) { b.rect(Math.round(hx) - 1, Math.round(hy + 1), 2, 2, 'beak', 'beak'); b.rect(Math.round(hx) + 1, Math.round(hy), 1, 5, '#d8404a', 'red'); for (const s of [-1, 1]) { b.set(Math.round(hx + s * 2), Math.round(hy - 1), INK, 'eye'); } } else { b.rect(Math.round(hx - r - 3), Math.round(hy), 3, 2, 'beak', 'beak'); b.rect(Math.round(hx - r - 1), Math.round(hy - 1), 1, 4, '#d8404a', 'red'); b.set(Math.round(hx - 1), Math.round(hy - 1), INK, 'eye'); }
+    thick(b, Math.round(bx - L * 0.3), Math.round(by + L * 0.06), Math.round(bx - L * 0.32), Math.round(by + L * 0.24), 1, 'dark'); // his beard
     return { feet, eye: [Math.round(hx), Math.round(hy - 1)] };
   },
 
@@ -1522,7 +1608,8 @@ function fourLegs(b, look, frame) {
   let eye;
   const hc = keep(painted(b, () => { eye = (look.extra === 'wings' ? dragonHead : head)(b, look, hx, hy, r, frame); }));
   headLight(b, hc, look, hx, hy, r, body);
-  if (look.shag && frame !== 'peek') partLight(b, keep(painted(b, () => ell(b, hx + r * 0.25, hy - r * 0.35, r * 0.75, r * 0.6, 'shag'))), 2, 0.1);
+  if (look.darkHead) b.each((x, y) => { if (b.tag(x, y) === 'fur' && hc.has(b.i(x, y))) b.set(x, y, 'shag', 'shag'); }); // an elk's dark brown head
+  else if (look.shag && frame !== 'peek') partLight(b, keep(painted(b, () => ell(b, hx + r * 0.25, hy - r * 0.35, r * 0.75, r * 0.6, 'shag'))), 2, 0.1);
   if (look.extra === 'wings') { // a bat's wing: a membrane on three fingers, spread from the shoulder (raised on 'pose', low on 'walk')
     const wl = look.wingL ?? 1; const lift = frame === 'walk' ? 0.4 : frame === 'pose' ? 2.2 : 1.4;
     const tips = [0, 1, 2, 3].map((t) => [bx + L * (0.05 + t * 0.12) * wl, by - bodyH * lift * wl + t * t * 2.2]); // where the old fan's ribs ended: the wing reaches as far
@@ -1718,6 +1805,18 @@ function egg(b, cx, cy, rx, ry, swells = []) {
   return cells;
 }
 
+/** A spotted skunk's last warning: up on its front paws, its back feet and its plume of a tail in the air, looking right at you. */
+function handstand(b, look) {
+  const L = look.len; const bx = L * 0.75; const feet = Math.round(L * 1.27); const by = feet - L * 0.5; const w = Math.max(2, Math.round(L * 0.085));
+  for (let t = 0; t <= 1; t += 0.05) ell(b, bx + L * 0.06 + Math.sin(t * 2.4) * L * 0.16, by - L * 0.3 - t * L * 0.4, L * (0.08 + 0.07 * Math.sin(t * 3)), L * 0.09, t > 0.55 ? 'accent' : 'fur');
+  for (const s of [-1, 1]) { thick(b, Math.round(bx + s * L * 0.08), Math.round(by - L * 0.2), Math.round(bx + s * L * 0.24), Math.round(by - L * 0.42), w, 'fur'); thick(b, Math.round(bx + s * L * 0.1), Math.round(by + L * 0.2), Math.round(bx + s * L * 0.15), feet, w, 'fur'); b.rect(Math.round(bx + s * L * 0.15) - 2, feet, 4, 1, 'fur', 'fur'); }
+  ell(b, bx, by, L * 0.17, L * 0.32, 'fur');
+  for (const dx of [-0.09, 0.02, 0.1]) for (let y = -0.22; y < 0.16; y += 0.02) if (Math.floor(y * 20 + dx * 40 + 20) % 4) px(b, Math.round(bx + dx * L), Math.round(by + y * L), 'accent');
+  const hx = bx; const hy = by + L * 0.27; const r = L * 0.17;
+  const eye = head(b, look, hx, hy, r, 'pose'); ell(b, hx, hy - r * 0.55, 1.6, 1.4, 'accent');
+  return { feet, eye };
+}
+
 function smallLegs(b, look, frame) {
   const L = look.len;
   const by = L * 0.95; const bx = L * 0.75; const feet = Math.round(by + L * 0.32);
@@ -1776,6 +1875,11 @@ function smallLegs(b, look, frame) {
   if (look.belly) underside(b, body, cols[0] - w * 0.2, cols[cols.length - 1] + w * 0.2, Math.max(2, bh * 0.85));
   if (look.mark === 'spines') for (let x = -L * 0.34; x <= L * 0.36; x += 2) { const hh = Math.round(bh * Math.sqrt(Math.max(0, 1 - (x / (L * 0.4)) ** 2))); for (let k = 0; k < 3; k += 1) px(b, Math.round(bx + x + k * 0.5), Math.round(by - hh - k + 1), k === 2 ? 'belly' : 'dark'); }
   if (look.mark === 'stripes') for (let k = 0; k < 3; k += 1) thick(b, Math.round(bx - L * 0.25), Math.round(by - L * 0.12 + k * 3), Math.round(bx + L * 0.3), Math.round(by - L * 0.12 + k * 3), 1, k === 1 ? 'belly' : 'dark');
+  if (look.mark === 'speckle') for (let k = 0; k < 16; k += 1) px(b, Math.round(bx - L * 0.3 + ((k * 7) % 16) * L * 0.04), Math.round(by - bh * 0.75 + (k % 4) * bh * 0.32), 'accent');
+  if (look.mark === 'skunk') { // a spotted skunk: white stripes that break into dashes
+    for (const [dy, a, z] of [[-0.62, -0.3, 0.3], [-0.12, -0.22, 0.08], [0.32, -0.3, -0.05]]) for (let x = Math.round(bx + a * L); x < bx + z * L; x += 1) for (let j = 0; j < 2; j += 1) px(b, x, Math.round(by + bh * dy + Math.sin((x - bx) / 5) + j), 'accent');
+    for (const [dx, dy] of [[0.16, 0.0], [0.26, -0.2], [0.2, 0.45], [0.3, 0.3]]) ell(b, bx + dx * L, by + dy * bh, 1.6, 1.4, 'accent');
+  }
   const tl = painted(b, () => tail(b, look, bx + L * 0.35, by - L * 0.05, L * 0.22, frame)); partLight(b, tl, look.tail === 'bushy' ? 3 : 2, 0.05, body);
   for (const q of legs.filter((l) => !l.far)) leg(q);
   const eye = headOn(bx - L * 0.42, by - L * 0.12, L * (look.headR ?? 0.18), frame, body);

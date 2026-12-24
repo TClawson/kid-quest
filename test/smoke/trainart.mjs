@@ -86,14 +86,14 @@ try {
     assert.ok(r.seam[0] <= r.seam[1], `${map}: the ground comes round without a seam (${r.seam.map((v) => v.toFixed(1))})`);
     if (r.route) { assert.ok(r.route.fresh, `${map}: the side track gets its own pictures`); assert.equal(r.route.blank, 0, `${map}: the side track's scene is painted whole`); }
   }
-  assert.equal(Object.keys(res.maps).length, 12);
+  assert.equal(Object.keys(res.maps).length, 13);
   for (const [map, r] of Object.entries(res.rides)) {
     assert.ok(r.dist > 3000, `${map}: the ride went on (${r.dist})`);
     assert.equal(r.worst, 0, `${map}: every frame of the ride painted whole (${r.frames} frames)`);
     assert.ok(r.kept <= 8 && r.clouds <= 8, `${map}: only a few painted stretches and clouds are kept (${r.kept}, ${r.clouds})`);
   }
   assert.deepEqual(errors, []);
-  console.log('train art test passed (12 maps)');
+  console.log('train art test passed (13 maps)');
 } finally {
   await browser.close();
   site.close();

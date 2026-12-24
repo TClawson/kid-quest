@@ -299,9 +299,9 @@ test('the arctic fox is a buddy bought once for 300 coins', async () => {
   }
 });
 
-test('maps past a two-week streak are bought with coins, except Golden galaxy at six weeks', async () => {
+test('maps past a two-week streak are bought with coins, except Golden galaxy at six weeks and Zion Canyon at ten', async () => {
   const { LEGACY_LEVEL, keepStreakMaps } = await import('../js/items.js');
-  for (const map of ITEMS.filter((i) => i.slot === 'background' && !['bg-galaxy', 'bg-keys'].includes(i.id))) { // (the Keys are the 100 days Taylor asked for)
+  for (const map of ITEMS.filter((i) => i.slot === 'background' && !['bg-galaxy', 'bg-zion', 'bg-keys'].includes(i.id))) { // (Zion's 70 days and the Keys' 100 are what Taylor asked for)
     assert.ok(!(map.need?.streak > 14), `${map.name} needs no streak over two weeks`);
   }
   for (const id of ['bg-castle', 'bg-rainbow']) {
@@ -313,6 +313,8 @@ test('maps past a two-week streak are bought with coins, except Golden galaxy at
   }
   assert.equal(isUnlocked(itemById('bg-galaxy'), { best: 41, owned: [] }), false);
   assert.equal(isUnlocked(itemById('bg-galaxy'), { best: 42, owned: [] }), true);
+  assert.equal(isUnlocked(itemById('bg-zion'), { best: 69, owned: [] }), false);
+  assert.equal(isUnlocked(itemById('bg-zion'), { best: 70, owned: [] }), true);
 
   // whoever had already won one keeps it
   const kid = { owned: ['bg-ocean'], buddy: { species: 'fox' } };

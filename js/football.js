@@ -330,6 +330,7 @@ export class Football {
       p.air = since < 0.6 ? Math.sin((since / 0.6) * Math.PI) * (p.flipping ? 12 : 4) : 0;
       p.spin = p.flipping && since < 0.6 ? (since / 0.6) * Math.PI * 2 * -p.face : 0;
       if (since >= 0.6) p.flipping = false;
+      if (this.sprung(p)) p.air = Math.max(p.air, Math.sin(((this.t - p.springAt) / this.tw.domes.up) * Math.PI) * this.tw.domes.high);
     }
     // touchdown spike, once the catcher has landed
     if (d.spikeAt && this.t >= d.spikeAt && d.stage === 'result') {
@@ -427,6 +428,8 @@ export class Football {
     if (caught) {
       const R = ROUTES[d.route];
       const pts = this.pts(d.route) * (d.banner === d.route ? 2 : 1);
+      // Zion Canyon: caught high in the air, off a slickrock dome
+      if (this.sprung(d.catcher)) { this.score += this.tw.domes.plus; this.pop(`Sky catch! +${this.tw.domes.plus}`, d.catcher.x, d.catcher.y - 54, '#ffc9a8', true); }
       const fw = this.fans.great(); if (fw) this.pop(fw, this.W * this.fans.seat, this.f.y0 + 8, '#ff8fa3', true);
       this.score += pts; this.caught += 1;
       b.state = 'held';
@@ -478,6 +481,15 @@ export class Football {
     if (tw.ice) add('ice', tw.ice, 12);
     if (tw.vents) add('vent', tw.vents, 5);
     if (tw.well) add('well', 1, 6);
+    // Zion Canyon: slickrock domes, one on the way to each cone (a last step from it, or two)
+    if (tw.domes) Object.values(cones).slice(0, tw.domes.n).forEach(([cx, cy]) => {
+      for (let tries = 0; tries < 30; tries += 1) {
+        const a = Math.PI * (0.65 + this.r() * 0.7); const far = 25 + this.r() * 8;
+        const x = cx + Math.cos(a) * far; const y = cy + Math.sin(a) * far * 0.8;
+        if (x < this.qbX + 20 || y < f.y0 + 12 || y > f.y1 - 6 || !free(x, y, 8)) continue;
+        this.things.push({ kind: 'dome', x: Math.round(x), y: Math.round(y), r: 8, at: -9 }); return;
+      }
+    });
     // Wild West: prairie dog holes, each dog popping up now and then on its own clock
     if (tw.dogs) { add('hole', tw.dogs, 4); for (const o of this.things) if (o.kind === 'hole') o.phase = this.r() * DOG.every; }
     // Florida Keys: roosters strutting up and down the field
@@ -514,6 +526,9 @@ export class Football {
     return true;
   }
 
+  /** Is this buddy up in the air off a slickrock dome? */
+  sprung(p) { return Boolean(this.tw.domes) && this.t - (p.springAt ?? -9) < this.tw.domes.up; }
+
   /** How fast a buddy runs where it is standing: sand, mud, ice, a steam boost. */
   footing(p) {
     const tw = this.tw;
@@ -525,6 +540,7 @@ export class Football {
       if (!near) continue;
       if (o.kind === 'mud') k *= tw.mudSlow;
       if (o.kind === 'ice') grip = 2.6;
+      if (o.kind === 'dome' && p.run > 0.2 && this.t - (p.springAt ?? -9) > tw.domes.up + tw.domes.rest) { p.springAt = this.t; o.at = this.t; this.pop('Boing!', o.x, o.y - 16, '#ffc9a8'); this.sound = 'board'; }
       if (o.kind === 'vent' && !(p.boostUntil > this.t)) { p.boostUntil = this.t + 1.5; this.pop('Steam boost!', p.x, p.y - 30, '#ffa94d'); }
       if (o.kind === 'rooster' && p === this.down.catcher && this.t >= o.mad + 1 && !(p.boostUntil > this.t)) { p.boostUntil = this.t + 1.5; o.mad = this.t + 1.5; o.after = p; this.pop('Bawk! Run!', p.x, p.y - 30, '#ffd43b'); this.sound = 'squeak'; }
     }
@@ -640,7 +656,8 @@ export class Football {
           const k = ((this.t * 1.4 + i / 3) % 1); const py = Math.round(o.y - 2 - k * 16); const px = Math.round(o.x + Math.sin(k * 6 + i) * 2); const pr = 2 + Math.round(k * 2);
           blob(px, py, pr, k > 0.7 ? 'rgba(255,255,255,0.55)' : '#ffffff', 0.8);
         }
-      } else if (o.kind === 'hole') {
+      } else if (o.kind === 'dome') this.drawDome(ctx, o);
+      else if (o.kind === 'hole') {
         // a prairie dog's hole: a ring of dug-up earth round a dark opening
         blob(o.x, o.y, o.r + 3, '#9a6a3a', 0.6); blob(o.x, o.y - 1, o.r + 2, '#c8945a', 0.6); blob(o.x, o.y, o.r, '#1b1430', 0.6); blob(o.x, o.y, o.r - 1, '#3a2418', 0.6);
         ctx.fillStyle = '#e8c088'; ctx.fillRect(o.x - o.r - 2, o.y - 2, 2, 1); ctx.fillRect(o.x + o.r, o.y - 2, 2, 1);
@@ -648,6 +665,22 @@ export class Football {
         ctx.fillStyle = '#9775fa';
         for (let k = 0; k < 2; k += 1) { const rad = 4 + ((this.t * 8 + k * 7) % 14); const n = Math.round(rad * 6); for (let a = 0; a < n; a += 1) ctx.fillRect(Math.round(o.x + Math.cos((a / n) * Math.PI * 2) * rad), Math.round(o.y + Math.sin((a / n) * Math.PI * 2) * rad * 0.6), 1, 1); }
         blob(o.x, o.y, 2, '#ffd43b'); ctx.fillStyle = '#ffffff'; ctx.fillRect(o.x, o.y, 1, 1);
+      }
+    }
+  }
+
+  /** Zion Canyon: a hump of smooth slickrock, its old sand dunes showing as curved lines; it squashes when it is jumped on. */
+  drawDome(ctx, o) {
+    const s = this.t - o.at; const sq = s < 0.5 ? Math.sin(s * 25) * (1 - s * 2) * 1.5 : 0; const R = o.r + 1; const H = Math.max(4, Math.round(7 - sq));
+    const cols = ['#a45a4c', '#c47a60', '#dc9a78', '#ebb692', '#f5d0b0', '#fce6cc'];
+    ctx.fillStyle = shadeFor(this.map); ctx.fillRect(o.x - R + 1, o.y + 3, R * 2 + 1, 2);
+    for (let i = -R - 1; i <= R + 1; i += 1) {
+      const c = Math.sqrt(Math.max(0, 1 - (i / (R + 1.5)) ** 2)); const top = o.y + 2 - Math.round(c * (H + 1)); const bot = o.y + 2 + Math.round(c * 2);
+      ctx.fillStyle = '#692c36'; ctx.fillRect(o.x + i, top - 1, 1, bot - top + 3);
+      if (Math.abs(i) > R) continue;
+      for (let y = top; y <= bot; y += 1) {
+        const v = (y - top) / Math.max(1, bot - top); const band = (y - o.y + Math.round(Math.sin(i * 0.35) * 1.5) + 30) % 3 === 0;
+        ctx.fillStyle = cols[clamp(Math.round(4.6 - v * 2.6 - (i / R) * 1.3 - (band ? 1 : 0)), 0, 5)]; ctx.fillRect(o.x + i, y, 1, 1);
       }
     }
   }

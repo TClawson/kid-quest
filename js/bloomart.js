@@ -5,7 +5,7 @@
 // the volcano, flowering giants and orchids in the rainforest, blossom trees in every colour in
 // Rainbow Land, star blossoms and comet-tail trees in the golden galaxy, and spruce, hemlock,
 // birch and fireweed by the Alaskan fjord, cottonwoods, palo verdes, Joshua trees and
-// saguaros in the Wild West, and scarlet poincianas, bent palms and sea grapes in the Florida Keys.
+// saguaros in the Wild West, and maples, ponderosas, redbuds and dripping hanging gardens in Zion Canyon, and scarlet poincianas, bent palms and sea grapes in the Florida Keys.
 //
 // Drawn in each map's own style B "soft storybook" (see meadowart.js): one art pixel per village
 // pixel, warm hue-shifted ramps lit from the top left, selective outlines (each thing edged in a
@@ -44,6 +44,7 @@ const MAP = {
   'bg-galaxy': { ink: '#140c2c', shade: '8,4,24' },
   'bg-fjord': { ink: '#2e2238', shade: '20,30,56' },
   'bg-west': { ink: '#2a1a26', shade: '60,24,40' },
+  'bg-zion': { ink: '#2a1a26', shade: '44,30,50' },
   'bg-keys': { ink: '#2c2140', shade: '24,40,70' },
 };
 const mapOf = (id) => (MAP[id] ? id : 'bg-meadow');
@@ -179,6 +180,7 @@ const TIRED = {
   'bg-galaxy': { tint: '#4a4460', brown: ['#2a2440', '#3e3858', '#56506e', '#726c88'] }, // the stars dim
   'bg-fjord': { tint: '#8a8468', brown: ['#5a3e30', '#845a30', '#aa7a38', '#c89c50'] }, // needles rust
   'bg-west': { tint: '#b4966a', brown: ['#6a4430', '#94602e', '#c08a3a', '#dcb05a'] }, // sun-scorched
+  'bg-zion': { tint: '#ac9660', brown: ['#6e4430', '#9a602e', '#c48a3a', '#e0b45e'] },
   'bg-keys': { tint: '#b8a078', brown: ['#6e4a3c', '#9a6a40', '#c49450', '#e4c07c'] }, // burned by the salt
 };
 
@@ -625,7 +627,7 @@ FLOWERS['bg-meadow'] = {
  */
 function critterOf(map, rows, pal, o = {}) {
   const w = Math.max(...rows.map((r) => r.length)); const h = rows.length;
-  const ax = o.ax ?? Math.floor(w / 2); const ay = o.feet ? h : (o.ay ?? Math.floor(h / 2));
+  const ax = o.ax ?? Math.floor(w / 2); const ay = o.ay ?? (o.feet ? h : Math.floor(h / 2));
   const s = new Sprite(map, w, h, ax, ay, 2);
   const ink = MAP[map].ink;
   rows.forEach((r, y) => { for (let x = 0; x < r.length; x += 1) {
@@ -2547,13 +2549,13 @@ const FJORD = {
  * at: { fx, fy, back } for a second, smaller tree behind the first.
  */
 function conifer(s, stage, wilt, v, o, at = {}) {
-  const fx = at.fx ?? 40; const fy = at.fy ?? 80; const { P, BK } = o;
+  const fx = at.fx ?? 40; const fy = at.fy ?? 80; const { P, BK } = o; const soil = o.soil || FJORD.soil;
   const flip = v % 2 ? -1 : 1;
   const lf = tg('leaf', P[3]);
   if (stage === 0) {
     // a seedling in a ring of fresh soil, tied to its stake
-    for (let y = fy - 1; y <= fy + 1; y += 1) for (let x = fx - 5; x <= fx + 5; x += 1) if (inEll(x, y, fx + 0.5, fy + 0.5, 5.2, 1.6)) s.set(x, y, Math.abs(x - fx) > 3 || y > fy ? FJORD.soil[1] : FJORD.soil[2], 'ground');
-    s.set(fx - 2, fy - 1, FJORD.soil[3], 'ground');
+    for (let y = fy - 1; y <= fy + 1; y += 1) for (let x = fx - 5; x <= fx + 5; x += 1) if (inEll(x, y, fx + 0.5, fy + 0.5, 5.2, 1.6)) s.set(x, y, Math.abs(x - fx) > 3 || y > fy ? soil[1] : soil[2], 'ground');
+    s.set(fx - 2, fy - 1, soil[3], 'ground');
     const SK = ['#a8763e', '#c49060', '#e8c48a'];
     for (let y = fy - 12; y <= fy; y += 1) s.set(fx + 4, y, y === fy - 12 ? SK[2] : SK[1], tg('stake', SK[0]));
     s.set(fx, fy, BK[3], tg('wood', BK[3])); s.set(fx, fy - 1, BK[4], tg('wood', BK[3]));
@@ -2861,9 +2863,9 @@ const WSTAKE = { stake: ['#906650', '#b08664', '#e6c89e'], tie: '#3a8ac8' };
 const westSapling = (BK, P) => (s, fx, fy, o) => sapling(s, fx, fy, { ...o, BK, P, soil: WEST.soil, ...WSTAKE });
 
 /** A Fremont cottonwood: a broad rounded crown on a pale furrowed trunk; seed catkins at 4, cotton at 5. */
-function cottonwood(s, stage, wilt, v) {
-  const P = WEST.cotton; const BK = WEST.cottonBark;
-  const t = roundTree(s, stage, wilt, v, { P, BK, soil: WEST.soil, sapling: westSapling(BK, P), tpl: WIDE, ry: 0.82, Rk: 1.06, th: 3, ...WSTAKE });
+function cottonwood(s, stage, wilt, v, o = {}) {
+  const P = o.P || WEST.cotton; const BK = o.BK || WEST.cottonBark;
+  const t = roundTree(s, stage, wilt, v, { P, BK, soil: WEST.soil, sapling: o.soil ? null : westSapling(BK, P), tpl: WIDE, ry: 0.82, Rk: 1.06, th: 3, ...WSTAKE, ...o });
   if (!t) return;
   const { fx, fy, R, cy, box, inCrown, keep } = t;
   // deep furrows up the old trunk
@@ -3260,6 +3262,418 @@ CRITTERS_ART['bg-west'] = {
   // a desert tortoise in the sun: head in, then out to look round
   tortoise: (f) => critterOf('bg-west', TORTOISE[f], { c: '#7a5a3a', L: '#a88452', r: '#5e4430', h: '#9a8460', n: '#7a6448', f: '#8a7456' }, { feet: true, shadow: [7, 1.3] }),
   hawk: (f) => critterOf('bg-west', EAGLE[f], { b: ['#7a4a30', 'fur'], B: ['#583424', 'fur'], W: ['#a87450', 'fur'], T: ['#d0602e', 'fur'], y: ['#f2c22e', 'fur'] }),
+};
+
+// ---------- Zion Canyon ----------
+// What grows on the green floor of the canyon and where its walls drip: Fremont cottonwoods by the
+// river, bigtooth maples (green, then amber, then scarlet as they grow), ponderosa pines with
+// their orange bark, western redbuds (a magenta cloud in bloom), Utah junipers (frosty blue
+// berries), Gambel oaks (acorns), and hanging gardens: a ledge of red sandstone that seeps, more
+// ferns and flowers on it every week. Columbine, sacred datura, monkeyflower and the Zion shooting
+// star. A swallowtail, hummingbirds, a canyon tree frog, a tarantula out for a walk, a ringtail
+// and, overhead, a Mexican spotted owl.
+
+const ZION = {
+  cotton: ['#1f4a38', '#2f6a40', '#458a46', '#62a64c', '#88c256', '#b2da6a', '#dcf094'],
+  cottonBark: ['#3a2a30', '#54403c', '#70584a', '#8c7058', '#aa8c6c', '#c6aa86', '#e0c8a2'],
+  maple: ['#234a34', '#34683a', '#4a8640', '#64a04a', '#8abc58', '#b2d46c', '#dcee98'],
+  amber: ['#7a3420', '#a85222', '#d07a26', '#eca034', '#fac452', '#ffde80', '#fff2b8'],
+  scarlet: ['#5e1626', '#8a2030', '#b83236', '#dc4e3c', '#f27648', '#ffa060', '#ffcc8c'],
+  mapleBark: ['#36262e', '#52403e', '#6e5a50', '#8c7664', '#aa947e', '#c6b29a', '#dfd0b8'],
+  pine: ['#17383a', '#20503e', '#2f6a44', '#458450', '#669e5a', '#90ba68', '#bed688'],
+  pineBark: ['#4a2430', '#74382e', '#9a5034', '#bc6c42', '#d68a56', '#eaaa74', '#f8cc9c'],
+  redbud: ['#274a3c', '#386844', '#508650', '#6aa05a', '#8cba68', '#b4d480', '#dcecaa'],
+  redbudBloom: ['#701e5c', '#9c3078', '#c84a98', '#e26eb2', '#f296c8', '#fbbedc', '#ffe6f2'],
+  redbudBark: ['#2c1e2a', '#463238', '#604846', '#7a5e56', '#94786a', '#b09684', '#ccb6a2'],
+  juniper: ['#1e403e', '#2e5a4c', '#44765a', '#5e9068', '#80aa7a', '#a6c490', '#cedeb0'],
+  juniperBark: ['#3a2a2e', '#5a4440', '#7a6054', '#9a7e6a', '#b89c84', '#d2baa0', '#e8d6be'],
+  oak: ['#2a4a2e', '#3e6634', '#56823c', '#729c46', '#94b656', '#bace70', '#e0e89c'],
+  oakBark: ['#30262a', '#4a3c3a', '#66544a', '#82705e', '#9e8c74', '#baa88e', '#d6c6aa'],
+  rock: ['#4c2430', '#74343a', '#9c4a42', '#c0664e', '#d8886a', '#ebb08c', '#f8d4b2'],
+  cream: ['#8c6a62', '#b08c78', '#d0b090', '#e6ceaa', '#f4e4c6', '#fcf4de', '#ffffff'],
+  fern: ['#1c4a36', '#2a6a3e', '#3e8a46', '#5caa50', '#86c860', '#b4e07c', '#dcf4a4'],
+  soil: ['#6a3a36', '#8e4e42', '#b46a52', '#d49272'],
+  stem: ['#3c7a48', '#569650', '#7ab45e', '#a8d478'],
+  sage: ['#3e5e4c', '#52765a', '#6e926a', '#90ae7e', '#b6ca9a', '#dce6c0'],
+};
+/** A sapling in the red earth, tied to a pale stake with a teal rag. */
+const ZSTAKE = { stake: ['#9e7050', '#c09468', '#f0d8ac'], tie: '#2a9a96' };
+
+/** A bigtooth maple: two or three pale stems under a round crown; keys (winged seeds) at 3, an amber crown at 4, scarlet at 5, leaves falling. */
+function canyonMaple(s, stage, wilt, v) {
+  const P = ZION.maple; const BK = ZION.mapleBark;
+  const t = roundTree(s, stage, wilt, v, {
+    P, BK, soil: ZION.soil, tpl: ROUND, ry: 0.88, Rk: 0.94, th: 2, ...ZSTAKE,
+    crownP: (st) => (st === 5 ? ZION.scarlet : st === 4 ? ZION.amber : null),
+    trunk: (fx, fy, cy, R, tw, flip) => {
+      const n = stage >= 4 ? 3 : stage >= 2 ? 2 : 1;
+      [[-0.1, 0.3], [0.42, 0.05], [-0.48, 0.1]].slice(0, n).forEach(([u, dv], i) => branch(s, fx + (i === 1 ? flip : i === 2 ? -flip : 0), fy, Math.round(fx + u * R * flip), Math.round(cy + R * dv), Math.max(1, Math.round(tw * (i ? 0.45 : 0.62))), BK));
+      if (stage >= 4) for (let x = fx - 3; x <= fx + 3; x += 1) s.set(x, fy, BK[x < fx ? 4 : 2], tg('wood', BK[3]));
+    },
+  });
+  if (!t) return;
+  const { fx, fy, box, inCrown, keep } = t;
+  if (stage === 3) sprinkle(box, 6, v + 21, inCrown, (x, y, k) => { if (keep(k)) dab(s, x - 1, y, ['a.a', '.b.'], { a: '#f0a878', b: '#c8604a' }, tg('fruit', '#c8604a')); });
+  if (stage >= 4) {
+    // some of it a step behind: green leaves left in the amber, gold ones in the scarlet
+    const C = stage === 4 ? [P[4], P[3]] : [ZION.amber[4], ZION.amber[3]];
+    sprinkle(box, stage === 4 ? 6 : 7, v + 12, inCrown, (x, y) => dab(s, x - 1, y, ['.a', 'ab'], { a: C[0], b: C[1] }, tg('leaf', C[1])));
+  }
+  if (stage === 5) {
+    const S = ZION.scarlet;
+    petalFall(s, t, [S[3], ZION.amber[4]], 22);
+    // a drift of them at its foot
+    for (let x = fx - 8; x <= fx + 9; x += 1) if (keep(x) && h2(x, v, 33) < 0.6 && !s.get(x, fy + 1)) s.set(x, fy + 1, [S[2], S[4], ZION.amber[3]][Math.abs(x) % 3], 'ground');
+  }
+}
+
+/** A ponderosa pine: a straight trunk in orange plates, long-needled boughs in separate tufts, wide cones. */
+function ponderosa(s, stage, wilt, v) {
+  const P = ZION.pine; const BK = ZION.pineBark; const fx = 40; const fy = 80; const flip = v % 2 ? -1 : 1;
+  if (stage <= 1) { conifer(s, stage, wilt, v, { P, BK, soil: ZION.soil, H: [0, 16], W: [0, 11], tier: 6, rag: 1.6 }); return; }
+  const H = [0, 0, 27, 40, 51, 62][stage]; const W = [0, 0, 8, 10.5, 13, 15.5][stage]; const top = fy - H;
+  s.shadow(fx + 2, fy, W * 0.8 + 2, 2.2 + stage * 0.3, 0.2);
+  const tw = [0, 0, 2, 3, 4, 5][stage];
+  trunk(s, fx, top + 3, fy, 1, tw, BK, { roots: stage >= 4 ? 1.6 : 0, seed: v });
+  // the plates of an old one: dark cracks between slabs of orange bark
+  if (stage >= 4) for (let y = top + 16; y <= fy; y += 1) for (let x = fx - 4; x <= fx + 4; x += 1) if (s.kind(x, y) === 'wood' && ((y + (x < fx ? 0 : 3)) % 6 === 0 || (x === fx && y % 6 > 2))) s.set(x, y, BK[x < fx ? 2 : 1], tg('wood', BK[3]));
+  // the boughs: tufts from the top down, left and right by turns, each on its own limb
+  const n = [0, 0, 4, 6, 7, 9][stage]; const low = [0, 0, 0.7, 0.66, 0.64, 0.62][stage]; const r0 = [0, 0, 3.6, 4.2, 4.8, 5.4][stage];
+  const tufts = [];
+  for (let k = 0; k < n; k += 1) {
+    const q = (k + 0.4) / n; const side = (k % 2 ? 1 : -1) * flip;
+    const out = W * (0.25 + 0.55 * Math.sqrt(q)) * (0.85 + h2(k, v, 11) * 0.3);
+    tufts.push([fx + side * out * 0.72, top + 7 + q * H * low + wilt * 0.6 * q + (h2(v, k, 12) - 0.5) * 2, r0 * (0.72 + 0.42 * q), side]);
+  }
+  tufts.forEach(([x, y]) => branch(s, fx, Math.round(y + 4), Math.round(x), Math.round(y + 1), 1, BK));
+  const clumps = [[fx, top + 4, r0 * 0.62], [fx - flip, top + 8, r0 * 0.8]];
+  tufts.forEach(([x, y, r, side]) => { clumps.push([x + side * r * 0.5, y + 0.6, r * 0.8], [x, y, r]); });
+  tufts.filter((_, k) => k % 3 === 1).forEach(([, y, r]) => clumps.push([fx, y - 1, r * 0.8]));
+  clumps.sort((a, b) => a[1] - b[1]).forEach((c, i) => leafMass(s, [c], P, { seed: v * 7 + i, squash: 0.66, thin: wilt, wob: 1.6 }));
+  // the long needles: a ragged light fringe on every tuft, dark strokes under it
+  const [x0, y0, x1, y1] = crownBox(clumps);
+  for (let y = y0 - 1; y <= y1 + 1; y += 1) for (let x = x0 - 1; x <= x1 + 1; x += 1) {
+    if (s.kind(x, y) !== 'leaf') continue;
+    if (!s.get(x, y - 1) && h2(x, y, v + 3) < 0.4) s.set(x, y - 1, P[x < fx ? 5 : 4], tg('leaf', P[3]));
+    else if (!s.get(x, y + 1) && h2(x, y, v + 4) < 0.35) s.set(x, y + 1, P[1], tg('leaf', P[3]));
+  }
+  if (stage >= 4) sprinkle([x0, y0 + 8, x1, y1], stage === 4 ? 9 : 7, v + 31, isKind(s, 'leaf'), (x, y, k) => { if (h2(k, stage, 91) > wilt * 0.22 && s.kind(x + 1, y + 2) === 'leaf') dab(s, x, y, ['ab', 'bc', '.c'], { a: '#c08a56', b: '#8a5836', c: '#5a3428' }, tg('fruit', '#8a5836')); });
+  if (stage === 5) [[-9, 1], [7, 2]].forEach(([dx, dy], k) => { if (wilt < 2 || k) dab(s, fx + dx * flip, fy + dy - 1, ['ab', 'bc'], { a: '#c08a56', b: '#8a5836', c: '#5a3428' }, tg('fruit', '#8a5836')); });
+}
+
+/** A western redbud: a small many-stemmed tree; blossom on its twigs at 3, a magenta cloud at 4, its heart-shaped leaves and pods at 5 too. */
+function redbud(s, stage, wilt, v) {
+  const P = ZION.redbud; const BK = ZION.redbudBark; const B = ZION.redbudBloom;
+  const t = roundTree(s, stage, wilt, v, {
+    P, BK, soil: ZION.soil, tpl: WIDE, ry: 0.82, Rk: 0.9, th: 1, ...ZSTAKE,
+    crownP: (st) => (st >= 4 ? B : null), crownKind: (st) => (st >= 4 ? 'floss' : null),
+    trunk: (fx, fy, cy, R, tw, flip) => {
+      const n = stage >= 3 ? 4 : stage;
+      [[0.1, 0.2], [-0.5, 0.1], [0.55, 0.1], [-0.2, 0]].slice(0, n).forEach(([u, dv], i) => branch(s, fx + [0, -1, 1, 0][i], fy, Math.round(fx + u * R * flip), Math.round(cy + R * dv), i || stage < 4 ? Math.max(1, Math.round(tw * 0.35)) : 2, BK));
+      if (stage >= 3) for (let x = fx - 2; x <= fx + 2; x += 1) s.set(x, fy, BK[x < fx ? 4 : 2], tg('wood', BK[3]));
+    },
+  });
+  if (!t) return;
+  const { box, inCrown, keep, cy } = t;
+  if (stage === 3) sprinkle(box, 4, v + 11, inCrown, (x, y, k) => { if (keep(k)) dab(s, x - 1, y - 1, ['.b', 'ab', 'a.'], { a: B[3], b: B[5] }, tg('fl', B[2])); });
+  if (stage >= 4) {
+    sprinkle(box, stage === 4 ? 8 : 6, v + 12, inCrown, (x, y) => dab(s, x - 1, y, ['g.g', 'GgG', '.g.'], { g: P[4], G: P[3] }, tg('leaf', P[3])));
+    sprinkle(box, 4, v + 13, inCrown, (x, y, k) => { if (keep(k) && h2(x, y, 4) < 0.45) s.set(x, y, B[6], tg('fl', B[3])); });
+  }
+  if (stage === 5) {
+    sprinkle(box, 6, v + 24, (x, y) => s.kind(x, y) === 'floss' && !s.get(x, y + 1) && y > cy, (x, y, k) => { if (keep(k)) dab(s, x, y + 1, ['a', 'b', 'b'], { a: '#8a3a4a', b: '#c8706a' }, tg('fruit', '#a84e56')); });
+    petalFall(s, t, [B[3], B[5]], 14);
+  }
+}
+
+/** A Utah juniper: a stout twisted trunk in shreds of grey bark, dense blue-green tufts almost to the ground, frosty berries, a bare silver limb when old. */
+const JUNI_TPL = [[-0.1, -0.7, 0.36], [0.36, -0.46, 0.4], [-0.5, -0.3, 0.42], [0, -0.24, 0.46], [0.64, -0.02, 0.38], [-0.66, 0.14, 0.38], [0.2, 0.2, 0.46], [-0.26, 0.28, 0.42]];
+function canyonJuniper(s, stage, wilt, v) {
+  const P = ZION.juniper; const BK = ZION.juniperBark;
+  const t = roundTree(s, stage, wilt, v, {
+    P, BK, soil: ZION.soil, tpl: JUNI_TPL, ry: 0.94, Rk: 0.88, th: -5, stake: false,
+    sapling: (ss, fx, fy, o) => conifer(ss, 0, o.wilt, v, { P, BK, soil: ZION.soil }),
+    trunk: (fx, fy, cy, R, tw, flip) => {
+      const ty = Math.round(cy + R * 0.1); const mid = Math.round((fy + ty) / 2);
+      branch(s, fx, fy, fx + 2 * flip, mid, Math.max(2, tw), BK); branch(s, fx + 2 * flip, mid, fx - 2 * flip, ty, Math.max(1, tw - 1), BK);
+      if (stage >= 3) { branch(s, fx + flip, fy - 1, Math.round(fx + R * 0.6 * flip), ty + 3, 2, BK); branch(s, fx, fy - 2, Math.round(fx - R * 0.5 * flip), ty + 3, 2, BK); }
+      if (stage >= 4) for (let x = fx - 3; x <= fx + 3; x += 1) s.set(x, fy, BK[x < fx ? 5 : 2], tg('wood', BK[3]));
+    },
+  });
+  if (!t) return;
+  const { fx, flip, R, cy, box, inCrown, keep } = t;
+  // scaly sprigs: short upright flecks, light on dark
+  const [x0, y0, x1, y1] = box;
+  for (let y = y0 - 1; y <= y1; y += 1) for (let x = x0 - 1; x <= x1 + 1; x += 1) {
+    if (s.kind(x, y) !== 'leaf') continue;
+    if (!s.get(x, y - 1) && h2(x, y, v + 3) < 0.35) s.set(x, y - 1, P[4], tg('leaf', P[3]));
+    else if (inCrown(x, y) && h2(x, y, v + 5) < 0.08) dab(s, x, y - 1, ['b', 'a'], { a: P[1], b: P[5] }, tg('leaf', P[3]));
+  }
+  if (stage >= 3) sprinkle(box, [0, 0, 0, 7, 6, 5][stage], v + 31, inCrown, (x, y, k) => { if (keep(k)) dab(s, x, y, k % 3 ? ['a'] : ['ab', 'b.'], { a: '#c8d8f8', b: '#7a92cc' }, tg('fruit', '#7a92cc')); });
+  if (stage === 5 && wilt < 3) {
+    // the dead limb, silver against the sky
+    const bx = Math.round(fx + R * 0.35 * flip); const by = Math.round(cy - R * 0.6);
+    branch(s, bx, by, bx + 5 * flip, by - 9, 2, ['#5a4a4e', '#7a6a6a', '#a09090', '#c4b6b0', '#dcd0c6', '#f2eae0', '#ffffff']);
+    s.set(bx + 6 * flip, by - 5, '#c4b6b0', tg('wood', '#a09090')); s.set(bx + 7 * flip, by - 6, '#dcd0c6', tg('wood', '#a09090')); s.set(bx + 5 * flip, by - 4, '#c4b6b0', tg('wood', '#a09090'));
+  }
+}
+
+/** A Gambel oak: a thicket of thin crooked stems, a broken crown of lobed leaves; tassels at 3, acorns at 4 and 5. */
+function gambelOak(s, stage, wilt, v) {
+  const P = ZION.oak; const BK = ZION.oakBark;
+  const t = roundTree(s, stage, wilt, v, {
+    P, BK, soil: ZION.soil, tpl: ROUND, ry: 0.78, Rk: 0.94, th: 0, ...ZSTAKE,
+    trunk: (fx, fy, cy, R, tw, flip) => {
+      const n = stage >= 4 ? 4 : stage >= 2 ? 3 : 1;
+      [[0, 0.1, 0], [0.5, 0.2, 3], [-0.5, 0.15, -3], [0.25, 0, 5]].slice(0, n).forEach(([u, dv, foot], i) => {
+        const x = fx + (stage >= 3 ? foot * flip : Math.sign(foot)); const mx = x + (i % 2 ? 1 : -1); const my = Math.round((fy + cy) / 2) + 2; const w = Math.max(1, Math.round(tw * (i ? 0.35 : 0.5)));
+        branch(s, x, fy - (i > 2 ? 1 : 0), mx, my, w, BK); branch(s, mx, my, Math.round(fx + u * R * flip), Math.round(cy + R * dv), w, BK);
+      });
+    },
+  });
+  if (!t) return;
+  const { fx, fy, flip, box, inCrown, keep } = t;
+  // lobed leaves catching the light
+  sprinkle(box, 5, v + 9, inCrown, (x, y) => dab(s, x - 1, y, ['a.a', '.b.'], { a: P[5], b: P[2] }, tg('leaf', P[3])));
+  if (stage === 3) sprinkle(box, 7, v + 21, inCrown, (x, y, k) => { if (keep(k)) dab(s, x, y, ['a', 'b', 'a'], { a: '#e8dc70', b: '#c0a83a' }, tg('fl', '#c0a83a')); });
+  const acorn = (x, y, ripe) => dab(s, x, y, ['ab', 'cd', '.d'], ripe ? { a: '#a87a4a', b: '#7a5434', c: '#f0b45a', d: '#c07a30' } : { a: '#8a9a54', b: '#6a7a40', c: '#c8d878', d: '#9ab050' }, tg('fruit', ripe ? '#c07a30' : '#8aa048'));
+  if (stage >= 4) sprinkle(box, stage === 4 ? 8 : 6, v + 23, inCrown, (x, y, k) => { if (keep(k)) acorn(x, y, stage === 5 && k % 4 !== 3); });
+  if (stage === 5) [[-9, 1], [8, 2], [-4, 3]].forEach(([dx, dy], k) => { if (keep(k + 9)) dab(s, fx + dx * flip, fy + dy - 1, ['ab', 'cd'], { a: '#7a5434', b: '#a87a4a', c: '#c07a30', d: '#f0b45a' }, tg('fruit', '#c07a30')); });
+}
+
+/**
+ * A hanging garden: a ledge of sandstone, cream on red, hollowed where the water seeps out of it.
+ * More grows on it every stage: moss and one fern, then a fringe of maidenhair along the seep,
+ * then columbine and scarlet monkeyflower, the drips and the clear pool at its foot.
+ */
+function hangingGarden(s, stage, wilt, v) {
+  const fx = 40; const fy = 80; const flip = v % 2 ? -1 : 1; const R = ZION.rock; const C = ZION.cream; const F = ZION.fern;
+  const H = [7, 13, 20, 27, 33, 40][stage]; const W = [6, 9, 12.5, 16, 19, 22][stage];
+  s.shadow(fx + 3, fy, W + 3, 2 + stage * 0.35, 0.24);
+  // its outline goes in and out ledge by ledge, the tall side toward flip, a flat top
+  const ledge = Math.max(3, Math.round(3 + stage * 0.7));
+  const half = (y, sd) => { const t = (fy - y) / H; const k = Math.floor((fy - y) / ledge); const tall = (sd === 2) === (flip > 0); return W * (tall ? 1 - 0.34 * Math.max(0, t) ** 2.6 : 0.98 - 0.52 * Math.max(0, t) ** 1.7) + (h2(k, sd, v + 5) - 0.5) * W * 0.17 - ((fy - y) % ledge === ledge - 1 ? 1 : 0) - (y === fy - H ? 2 : 0); };
+  const tag = tg('rock', R[3]);
+  // the hollow: where it is dark, and how far down its arch comes at x
+  const ax = fx - W * 0.1 * flip; const aw = W * 0.76; const ah = H * 0.5; const base = fy - Math.max(1, Math.round(H * 0.06));
+  const arch = (x) => { const u = (x + 0.5 - ax) / aw; return Math.abs(u) >= 1 ? Infinity : base - ah * (1 - Math.abs(u) ** 2.6) ** 0.6 + (vnoise(x, 5, 4, v + 12) - 0.5) * stage * 0.6; };
+  for (let y = fy - H; y <= fy; y += 1) {
+    const hl = half(y, 1); const hr = half(y, 2); const t = (fy - y) / H;
+    for (let x = Math.ceil(fx - hl); x <= Math.floor(fx + hr); x += 1) {
+      const u = x < fx ? (x - fx) / hl : (x - fx) / hr;
+      const bend = Math.round(vnoise(x, 3, 9, v + 2) * 3);
+      const crown = t > 0.7 + (vnoise(x, 7, 6, v + 8) - 0.5) * 0.12;
+      let i = u < -0.55 ? 5 : u < -0.05 ? 4 : u < 0.5 ? 3 : 2;
+      const band = (y + bend) % 5;
+      if (band === 0) i -= 1; else if (band === 1 && u < 0.3) i += 1;
+      if (y - (fy - H) < 2) i = 6;
+      if (h2(x, y, v + 3) < 0.05) i -= 1;
+      // long streaks of dark varnish run down the red from the rim
+      if (!crown && h2(x, v, 14) < 0.1) i -= 1;
+      s.set(x, y, (crown ? C : R)[clamp(i, 1, 6)], tag);
+      if (stage >= 1 && y > arch(x) && y <= base) {
+        const d = y - arch(x);
+        // deep shade under the overhang, then the wet back wall, green with moss where the water runs
+        const wet = vnoise(x, 2, 3, v + 17) + d / ah * 0.15;
+        s.set(x, y, d < 2 ? '#3a1c2a' : d < 3 + bayer(x, y) * 3 ? '#57283a' : wet > 0.62 && wilt < 3 ? (h2(x, y, v + 18) < 0.4 ? '#4a7a44' : '#35593c') : band === 0 ? '#6a3040' : x < ax ? '#8c4648' : '#783a42', tag);
+      }
+    }
+  }
+  if (stage === 0) {
+    // a damp crack, some moss and the first fern uncurling
+    dab(s, fx - 1, fy - 5, ['a', 'ab', '.b', '.a'], { a: '#57283a', b: '#74343a' }, tag);
+    dab(s, fx - 4 * flip - 1, fy - 1, ['aba'], { a: F[4], b: F[3] }, tg('moss', F[3]));
+    frond(s, fx + flip, fy - 6, flip > 0 ? -0.7 : -2.4, 5, 2 + wilt, F, { w: 1.2, kind: 'leaf', k: 1 });
+    frond(s, fx, fy - 6, flip > 0 ? -2.3 : -0.9, 4, 2 + wilt, F, { w: 1.2, kind: 'leaf', k: 2 });
+    return;
+  }
+  // the pool in the hollow, and where it spills out in front
+  if (stage >= 2) for (let y = base - Math.round(stage * 0.6); y <= fy; y += 1) for (let x = Math.ceil(ax - aw * 0.8); x <= ax + aw * 0.8; x += 1) {
+    if (!inEll(x, y, ax, fy - 1.2, aw * 0.8, 1 + stage * 0.55)) continue;
+    const edge = !inEll(x, y - 1, ax, fy - 1.2, aw * 0.8, 1 + stage * 0.55);
+    s.set(x, y, wilt >= 3 ? (edge ? '#9c4a42' : '#b46a52') : edge ? '#7accc0' : h2(x >> 1, y, v + 6) < 0.2 ? '#b4e6da' : x < ax ? '#4cacaa' : '#2f8e98', 'water');
+  }
+  // moss over the top and along the seep, then the ferns hanging from it
+  const mossy = (x, y, k) => s.set(x, y, F[k], tg('moss', F[3]));
+  for (let x = Math.ceil(fx - W); x <= fx + W; x += 1) {
+    let y = fy - H - 2; while (y < fy && !s.get(x, y)) y += 1;
+    if (y < fy - H * 0.55 && vnoise(x, 1, 5, v + 21) > 0.62 - stage * 0.05) { mossy(x, y, x < fx ? 5 : 4); if (h2(x, 2, v) < 0.7) mossy(x, y + 1, 3); if (h2(x, 4, v) < 0.25) mossy(x, y - 1, 5); }
+  }
+  const seep = []; for (let x = Math.ceil(ax - aw) + 1; x < ax + aw - 1; x += 1) seep.push([x, Math.round(arch(x))]);
+  const long = [0, 1.6, 2.6, 4, 5.2, 6.6][stage] * (1 - wilt * 0.12);
+  seep.forEach(([x, y]) => {
+    if (h2(x, 9, v) > [0, 0.55, 0.75, 0.88, 0.95, 1][stage]) return;
+    const n = Math.max(1, Math.round(long * (0.45 + h2(x, 5, v + 1) * 0.75)));
+    for (let k = -1; k < n; k += 1) s.set(x + (k > 1 && h2(x, k, v) < 0.3 ? 1 : 0), y + k, F[clamp((k < 0 ? 5 : k < n * 0.4 ? 4 : k === n - 1 ? 5 : 3) - (x > ax + aw * 0.4 ? 1 : 0), 1, 6)], tg('leaf', F[3]));
+  });
+  // whole fronds arching out over the hollow and off the ledges
+  if (stage >= 2) [[0.55, 0.98, -2.2], [0.5, 0.98, -0.7], [-0.45, 0.8, -2.5], [-0.85, 0.06, -2], [0.86, 0.06, -1.1], [-0.4, 0.82, -1], [-0.8, 0.05, -1.2]].slice(0, [0, 0, 2, 4, 5, 7][stage]).forEach(([u, t, a], k) => frond(s, Math.round(fx + u * W * flip), Math.round(fy - H * t), a, 3 + stage * 0.8, 3 + wilt, F, { w: 1.6, kind: 'leaf', k }));
+  if (stage < 3) return;
+  // flowers: gold columbine up on the ledge, scarlet monkeyflower along the seep and by the pool
+  const keep = (k) => h2(k, stage, 93) > wilt * 0.24;
+  const COL = { a: '#e8a020', b: '#ffd84a', c: '#fff4b0', r: '#e85a3a' }; const MON = { a: '#a81c30', b: '#e83a38', c: '#ff7a5a', y: '#ffd84a' };
+  const cols = [[-0.72, 0.6], [0.2, 0.99], [0.68, 0.96], [-0.3, 0.86], [-0.88, 0.42]].slice(0, stage); const mons = [[-0.86, 0.1], [0.72, 0.12], [-0.28, 0.6], [0.3, 0.56], [-0.6, 0.42], [0.62, 0.36], [0.9, 0.24]].slice(0, stage === 3 ? 3 : stage === 4 ? 5 : 7);
+  mons.forEach(([u, t], k) => { if (keep(k)) dab(s, Math.round(fx + u * W * flip) - 1, Math.round(fy - H * t) - 1, ['c.c', 'byb', '.a.'], MON, tg('fl', MON.b)); });
+  cols.forEach(([u, t], k) => { const x = Math.round(fx + u * W * flip); const y = Math.round(fy - H * t); if (!keep(k + 9)) return; s.set(x, y, F[3], tg('leaf', F[3])); s.set(x, y - 1, F[4], tg('stem', F[3])); dab(s, x - 1, y - 5, ['r.r', 'aba', 'bcb', '.b.'], COL, tg('fl', COL.a)); });
+  // the drips
+  if (wilt < 2) seep.forEach(([x, y], i) => { if (i % 4 === 2) for (let k = 0; k < 2; k += 1) { const yy = Math.round(y + long + 2 + h2(x, k, v + 4) * (base - y - long - 3)); if (yy < base - 2 && s.kind(x, yy) === 'rock') s.set(x, yy, k ? '#7accc0' : '#dcfaf4', 'water'); } });
+}
+
+TREES['bg-zion'] = {
+  // one for each spot (bloomspots.js), the narrow and low ones where a path or the pond is close
+  kinds: ['cottonwood', 'maple', 'ponderosa', 'hanging', 'redbud', 'juniper', 'oak', 'maple', 'cottonwood', 'juniper', 'juniper', 'maple', 'ponderosa', 'hanging', 'redbud', 'oak', 'juniper', 'maple', 'cottonwood', 'redbud'],
+  leafy: { ponderosa: 'ever', juniper: 'ever', hanging: 'ever', cottonwood: 'gold' },
+  draw(s, kind, stage, wilt, v) {
+    if (kind === 'cottonwood') return cottonwood(s, stage, wilt, v, { P: ZION.cotton, BK: ZION.cottonBark, soil: ZION.soil, ...ZSTAKE });
+    if (kind === 'maple') return canyonMaple(s, stage, wilt, v);
+    if (kind === 'ponderosa') return ponderosa(s, stage, wilt, v);
+    if (kind === 'redbud') return redbud(s, stage, wilt, v);
+    if (kind === 'juniper') return canyonJuniper(s, stage, wilt, v);
+    if (kind === 'oak') return gambelOak(s, stage, wilt, v);
+    return hangingGarden(s, stage, wilt, v);
+  },
+};
+
+const ZFL = {
+  columbine: [['#d89018', '#ffd040', '#fff2a0', '#f0b428', '#fffbe0'], ['#a82434', '#ffd040', '#fff2a0', '#e8483c', '#ff8a6a'], ['#d89018', '#ffd040', '#fff2a0', '#f0b428', '#fffbe0']],
+  datura: ['#b8a4d4', '#e8e0f4', '#ffffff', '#d4e09a', '#f8f4c8'],
+  monkey: [['#9c1830', '#e03038', '#ff6a50', '#ffd84a'], ['#c87c10', '#f4b81e', '#ffe45a', '#c83a2a'], ['#9c1830', '#e03038', '#ff6a50', '#ffd84a']],
+  star: [['#a02a80', '#d850a8', '#f48ccc', '#ffd4ee'], ['#7e2e9a', '#b458cc', '#dc94ec', '#f6d8fc'], ['#a02a80', '#d850a8', '#f48ccc', '#ffd4ee']],
+};
+
+FLOWERS['bg-zion'] = {
+  draw(s, kind, stage, wilt, old, v) {
+    if (stage === 0) { sprouts(s, v, ZION.stem, ZION.soil, wilt); return; }
+    s.shadow(FX, FY + 1, 7, 1.4, 0.2);
+    const pale = (c) => (old ? mix(c, '#fff4e4', 0.14 * old) : c);
+    const G = ZION.stem;
+    /** A mound of leaves rx by ry over the foot, in colours C. */
+    const mound = (rx, ry, C, seed) => {
+      for (let y = FY - Math.ceil(ry * 2); y <= FY; y += 1) for (let x = FX - 11; x <= FX + 11; x += 1) {
+        const dx = (x + 0.5 - FX) / rx; const dy = (y + 0.5 - (FY - ry + 1)) / ry;
+        if (dx * dx + dy * dy > 1 + (h2(x, y, seed) - 0.5) * 0.55) continue;
+        const l = -(dx * 0.6 + dy * 0.8) + (bayer(x, y) - 0.5) * 0.4;
+        s.set(x, y, C[l > 0.45 ? 3 : l > 0 ? 2 : l > -0.5 ? 1 : 0], tg('leaf', C[1]));
+      }
+    };
+    if (kind === 0) {
+      // columbine (gold, or red and gold): a mound of small blue-green leaves in threes, thin stems, flowers with long spurs
+      const LG = ['#2e6450', '#42805c', '#64a070', '#98c890'];
+      mound(stage === 1 ? 5.5 : 6.5, stage === 1 ? 2.8 : 3 - wilt * 0.3, LG, v + 3);
+      [[-6, -3], [5, -4], [-1, -6], [2, -3]].slice(0, stage === 1 ? 3 : 4).forEach(([dx, dy]) => dab(s, FX + dx - 1, FY + dy + (wilt ? 1 : 0), ['.a.', 'aba'], { a: LG[3], b: LG[1] }, tg('leaf', LG[1])));
+      if (stage === 1) return;
+      const P = ZFL.columbine[v].map(pale);
+      clump(s, v, stage, wilt, old, 15, ['#5a8a5c', '#88b078'], (x, y, i, lean) => {
+        if (stage === 2) { dab(s, x - 1, y, ['g.g', '.b.', '.a.'], { g: P[3], b: P[1], a: P[3] }, tg('fl', P[3])); return; }
+        if (wilt >= 2) { dab(s, x - 1, y, ['a.a', 'bab'], { a: P[0], b: P[1] }, tg('fl', P[3])); return; }
+        // looking down (or out to the side): spurs swept up, a pale cup, a tuft of gold stamens under it
+        if (i % 3 === 2) dab(s, x - 2, y - 3, ['d.a.d', '.aba.', 'dbcbd', '.aba.', 'd...d'], { a: P[2], b: P[4], c: '#f0a020', d: P[3] }, tg('fl', P[3]));
+        else dab(s, x - 2 + (lean > 0 ? 1 : 0), y - 2, ['d.d.d', 'dDaDd', 'abcba', '.b.b.', '..y..'], { d: P[3], D: P[0], a: P[1], b: P[2], c: '#ffffff', y: '#f0a020' }, tg('fl', P[3]));
+      }, { bow: 1 });
+      if (old === 2) { s.set(FX - 6, FY + 1, P[1], 'ground'); s.set(FX + 6, FY, P[2], 'ground'); }
+      return;
+    }
+    if (kind === 1) {
+      // sacred datura: a wide sprawl of big soft leaves, great white trumpets tinged with violet, and a prickly seed pod after
+      const LG = ZION.sage;
+      mound(stage === 1 ? 7 : 9.5, stage === 1 ? 2.8 : 3.8 - wilt * 0.35, [LG[0], LG[1], LG[2], LG[3]], v + 5);
+      [[-8, -3], [6, -3], [-3, -6], [3, -5], [-1, -2]].slice(0, stage === 1 ? 3 : 5).forEach(([dx, dy], k) => dab(s, FX + dx - 1, FY + dy + (wilt ? 1 : 0), k % 2 ? ['.ab.', 'abcb', '.cb.'] : ['.ab.', 'acba', '.bc.'], { a: LG[4], b: LG[3], c: LG[1] }, tg('leaf', LG[1])));
+      if (stage === 1) return;
+      const P = ZFL.datura;
+      const at = [[-6, -7], [3, -10], [7, -4]].slice(0, v === 2 ? 2 : 3);
+      at.forEach(([dx, dy], i) => {
+        const x = FX + dx * (v === 1 ? -1 : 1); const y = FY + dy + Math.min(2, wilt);
+        for (let k = y + 1; k < FY - 2; k += 1) s.set(x, k, LG[2], tg('stem', LG[1]));
+        if (stage === 2) { dab(s, x - 1, y - 2, ['..w', '.wl', 'gw.', 'g..'], { w: P[1], l: P[0], g: P[3] }, tg('fl', P[0])); return; } // a furled trumpet
+        if (old === 2 && i === 1) { dab(s, x - 1, y - 1, ['.a.a', 'abb.', '.bba', 'a.a.'], { a: '#b8c88a', b: '#7e9a5e' }, tg('fruit', '#7e9a5e')); return; }
+        if (wilt >= 2) { dab(s, x - 1, y, ['.w.', 'wlw', 'g.w'], { w: P[1], l: P[0], g: P[3] }, tg('fl', P[0])); return; }
+        // two open wide to the sky, one from the side
+        if (i === 2) dab(s, x - 2, y - 3, ['l..Wl', '.WWWw', '.wWw.', 'gw...', 'g....'], { W: P[2], w: P[1], l: P[0], g: P[3] }, tg('fl', P[0]));
+        else dab(s, x - 3, y - 3, ['..lWl..', '.WWWWW.', 'lWwgwWl', '.WWgWw.', '.lWWWl.', '...l...'], { W: pale(P[2]), w: P[1], l: P[0], g: P[3] }, tg('fl', P[0]));
+      });
+      return;
+    }
+    if (kind === 2) {
+      // monkeyflower (scarlet, or the yellow one of the same seeps): leafy stems, flowers with a two-lipped face
+      const LG = ['#22603c', '#348048', '#56a452', '#90cc64'];
+      tuft(s, 6, LG, { h: stage === 1 ? 4 : 3, seed: v + 7 });
+      const stems = [...CLUMPS[v], [v === 2 ? -6 : 6, 0.55, v === 2 ? -1 : 1]];
+      const P = ZFL.monkey[v].map(pale);
+      stems.forEach(([dx, hf, lean], i) => {
+        const h = Math.round((stage === 1 ? 7 : 12) * hf - wilt);
+        const tx = FX + dx + lean * (wilt || 0); const ty = FY - h + (wilt >> 1);
+        const pts = stem(s, FX + dx, FY, tx, ty, lean * 0.5, [G[0], G[1]]);
+        for (let k = stage === 1 ? 1 : 3; k < h - 1; k += 3) { const [x, y] = pts[Math.max(0, pts.length - 1 - Math.round(k * (pts.length / h)))]; for (const d of [-1, 1]) { s.set(x + d, y, LG[2], tg('leaf', LG[1])); s.set(x + d * 2, y - 1 + (wilt ? 1 : 0), LG[3], tg('leaf', LG[1])); } }
+        if (stage === 1) return;
+        if (stage === 2) { dab(s, tx, ty - 1, ['b', 'a', 'g'], { a: P[0], b: P[1], g: LG[2] }, tg('fl', P[1])); return; }
+        if (wilt >= 2) { dab(s, tx - 1, ty - 1, ['ab.', '.ab'], { a: P[0], b: P[1] }, tg('fl', P[1])); return; }
+        dab(s, tx - 2, ty - 3, i % 2 ? ['.c.c.', 'cbbbc', '.aya.', 'cbybb', '.b.a.'] : ['.cb..', 'cbbbc', 'bayab', '.bybc', '.a.b.'], { a: P[0], b: P[1], c: P[2], y: P[3] }, tg('fl', P[1]));
+        if (i === 0) { const [x, y] = pts[Math.floor(pts.length * 0.45)]; dab(s, x - 3, y - 1, ['cb', 'ya'], { a: P[0], b: P[1], c: P[2], y: P[3] }, tg('fl', P[1])); }
+      });
+      if (old === 2) { s.set(FX - 7, FY + 1, P[2], 'ground'); s.set(FX + 5, FY, P[1], 'ground'); }
+      return;
+    }
+    // the Zion shooting star: smooth leaves flat on the ground, bare stalks, flowers like darts with their petals blown back
+    const LG = ['#2c6a44', '#418650', '#66a85c', '#a0d078'];
+    for (const [ox, w] of [[-4, 3.6], [4, 3.6], [0, 2.8]]) for (let y = FY - 4; y <= FY; y += 1) for (let x = FX - 9; x <= FX + 9; x += 1) if (inEll(x, y, FX + ox, FY - 1.4 + (ox ? 0 : -0.8), w, 1.9)) s.set(x, y, Math.abs(y - (FY - 2)) < 0.6 ? LG[3] : x < FX + ox ? LG[2] : LG[1], tg('leaf', LG[1]));
+    if (stage === 1) return;
+    const P = ZFL.star[v].map(pale);
+    CLUMPS[v === 1 ? 0 : v].slice(0, 3).forEach(([dx, hf, lean], n) => {
+      const h = Math.round(16 * hf - wilt); const x0 = FX + Math.round(dx * 0.7); const tx = x0 + lean * (1 + wilt); const ty = FY - h;
+      stem(s, x0, FY - 1, tx, ty, lean * 0.6, ['#8a5a50', '#a87860']);
+      const heads = n === 2 || v === 2 ? [[-3, 1], [3, 1], [0, -1]] : [[-2, 0], [2, 1]];
+      heads.forEach(([hx, hy], k) => {
+        const x = tx + hx; const y = ty + hy + (wilt >= 2 ? 1 : 0);
+        s.set(tx + Math.sign(hx), ty - 1 + (hx ? 0 : 0), '#a87860', tg('stem', '#8a5a50'));
+        if (stage === 2) { dab(s, x, y, ['b', 'c'], { b: P[1], c: P[2] }, tg('fl', P[1])); return; }
+        if (wilt >= 2 && k % 2) return;
+        dab(s, x - 1, y - 2, ['c.c', 'bcb', 'wyw', '.k.'], { b: P[1], c: P[2], w: P[3], y: '#ffd84a', k: '#4a1e3a' }, tg('fl', P[1]));
+      });
+    });
+  },
+};
+
+const SWALLOWTAIL = [
+  ['kY...Yk', 'YkY.YkY', 'YYkBkYY', '.kYBYk.', '..kBk..', '..k.k..'],
+  ['.......', '..Y.Y..', '..YkY..', '..kBk..', '..YBY..', '..k.k..'],
+];
+const CANYONFROG = [
+  ['..ee.ee..', '.eKgsKe..', '.ggsgggs.', 'gsggggsgg', 'gwwwwwwgg', 'ff.f.f.ff'],
+  ['..ee.ee..', '.eKgsKe..', '.ggsgggs.', 'gsWWWWsgg', 'gWWWWWWgg', 'ffWWWW.ff'],
+];
+const TARANTULA = [
+  ['.l...l....l...l.', 'l.l.l.l..l.l.l.l', 'l..ll..ll...ll.l', '..bbbb.lhhll....', '.bBBbbbhHHhjj...', '.bbbbbbhhhhjj...', '.lbbbb.lhhl.ll..', 'l..l..l...l..l.l', 'l...l.l...l...l.'],
+  ['..l..l.....l..l.', '.l.ll.l...l.ll.l', '.l..l..l.l..l..l', '..bbbbl.hhll....', '.bBBbbbhHHhjj...', '.bbbbbbhhhhjj...', '..bbbbllhhlll...', '.l..l...l..l..l.', 'l..l...l...l.l..'],
+];
+const RINGTAIL = [
+  ['...............e..e.', '.wkkwwkkw......ehhe.', 'kwkkwwkkwwf...hhKWKn', 'kw......wffffffhhwhn', '.........ffffffhww..', '........ffffffff....', '........ff....ff....', '........d.....d.....'],
+  ['..wkkww........e..e.', '.kw..wkkw......ehhe.', 'kw.....kkwf...hhKWKn', '........wffffffhhwhn', '.........ffffffhww..', '........ffffffff....', '.......ff......ff...', '.......d........d...'],
+];
+const SPOTTEDOWL = [
+  ['bB.............Bb', 'bsbB..hhhhh..BbsB', '.bbsbhshhhshbsbb.', '..bsbhfKfKfhbsb..', '...bbhffyffhbb...', '....bbswswsbb....', '......wswsw......', '......bsbsb......', '.......ttt.......'],
+  ['......hhhhh......', '.....hshhhsh.....', '...bbhfKfKfhbb...', '..bsbhffyffhbsb..', '.bsb.bswswsb.bsb.', '.bb...wswsw...bb.', 'Bs....bsbsb....sB', 'B......ttt......B'],
+];
+
+CRITTERS['bg-zion'] = [
+  { id: 'swallowtail', frames: 2, size: [9, 8], moves: 'fly', level: 1, variants: 2 },
+  { id: 'hummingbird', frames: 2, size: [10, 6], moves: 'fly', level: 2, variants: 2 },
+  { id: 'canyonfrog', frames: 2, size: [11, 8], moves: 'sit', level: 2, variants: 2 },
+  { id: 'tarantula', frames: 2, size: [16, 9], moves: 'walk', level: 3 },
+  { id: 'ringtail', frames: 2, size: [22, 10], moves: 'walk', level: 3 },
+  { id: 'spottedowl', frames: 2, size: [19, 11], moves: 'fly', level: 4 },
+];
+CRITTERS_ART['bg-zion'] = {
+  // a western tiger swallowtail, or a mourning cloak (plum wings edged in cream)
+  swallowtail: (f, v) => critterOf('bg-zion', SWALLOWTAIL[f], v ? { Y: ['#6a2c48', 'fur'], k: ['#f8e8b0', 'fur'], B: ['#2a1a26', 'fur'] } : { Y: ['#ffd83a', 'fur'], k: ['#3a2430', 'fur'], B: ['#2a1a26', 'fur'] }),
+  // a broad-tailed hummingbird (rose throat) or a black-chinned one (violet)
+  hummingbird: (f, v) => critterOf('bg-zion', HUMMER[f], { g: [v ? '#4a9a6a' : '#3ab07a', 'fur'], h: [v ? '#2e4a4a' : '#5ad08a', 'fur'], r: [v ? '#9a4ae0' : '#f03a78', 'fur'], w: ['#e4f8f4', 'fx'], t: ['#2a6a5a', 'fur'], b: ['#2a1a26', 'fur'] }),
+  // a canyon tree frog, the very colour of its rock (grey or rosy), its throat filling to call
+  canyonfrog: (f, v) => critterOf('bg-zion', CANYONFROG[f], v ? { e: '#d8a890', g: '#c89078', s: '#8a5448', w: '#f4dcc4', W: '#fcecd4', f: '#f0b03a' } : { e: '#bcae9c', g: '#a89a88', s: '#6a5e56', w: '#ece2d0', W: '#fcf2dc', f: '#f0b03a' }, { feet: true, shadow: [5, 1.1] }),
+  // a desert tarantula out for his autumn walk
+  tarantula: (f) => critterOf('bg-zion', TARANTULA[f], { b: '#5e3a30', B: '#8a5a44', h: '#7a5240', H: '#b08468', l: ['#4a2c2a', 'fx'], j: ['#b08468', 'fx'] }, { feet: true, ay: 8, shadow: [7, 1.4] }),
+  // a ringtail: huge eyes ringed in white, a banded tail as long as the rest of him
+  ringtail: (f) => critterOf('bg-zion', RINGTAIL[f], { f: '#c09a70', h: '#cca880', e: '#e8b8a0', w: '#fcf4e4', W: '#fcf4e4', k: '#3a2830', n: '#4a2c30', d: '#8a6a50' }, { feet: true, shadow: [6, 1.3] }),
+  spottedowl: (f) => critterOf('bg-zion', SPOTTEDOWL[f], { b: ['#7a5240', 'fur'], B: ['#543428', 'fur'], s: ['#e8d4b0', 'fur'], h: ['#6a4436', 'fur'], f: ['#d8b890', 'fur'], y: ['#f0c040', 'fur'], w: ['#a87c5c', 'fur'], t: ['#5e3c2e', 'fur'] }),
 };
 
 // ---------- The Florida Keys ----------
@@ -3726,7 +4140,9 @@ export function treeArt(mapId, spot, stage, wilt = 0) {
     T.draw(s, kind, st, w, v);
     wither(s, w, v);
     if (w >= 2 && st > 0) fallenLeaves(s, 40, 80, st, w);
-    return s.finish();
+    const c = s.finish();
+    if (T.leafy?.[kind]) c.leafy = T.leafy[kind]; // how it takes the autumn (seasonfx.js seasonSprite)
+    return c;
   });
 }
 

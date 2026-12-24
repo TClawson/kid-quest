@@ -803,6 +803,30 @@ Object.assign(LINGER, {
     },
   },
 
+  // The Stone Giant's storm: after rain, waterfalls run off every cliff in the canyon, with mist and
+  // a scrap of rainbow at the foot of each, and the little canyon tree frogs sing in the wet
+  'bg-zion': {
+    tint: [60, 90, 130, 0.1],
+    init(env) {
+      const falls = (env.L.mesas || []).flatMap((m, i) => [0.24, 0.62, 0.86].slice(0, m.x1 - m.x0 > 90 ? 3 : 2).map((u, k) => {
+        const x = Math.round(m.x0 + (m.x1 - m.x0) * u); const w = 3 + ((i + k) % 3);
+        return { x, w, top: m.rim - 6 + ((k * 5) % 7), foot: m.base - 4 - ((i * 3 + k) % 5), ph: i * 1.7 + k };
+      })).filter((f) => f.x > 4 && f.x < env.W - 6 && !(env.L.mesas[0].slot && Math.abs(f.x - env.L.mesas[0].slot.x) < 24) && !(env.L.bones || []).some((b) => !b.ground && f.x > b.x - 6 && f.x < b.x + 24 && b.y > f.top && b.y < f.foot));
+      return { falls };
+    },
+    low(ctx, t, env, st) {
+      const on = env.fade * ease((t - 6) / 3); if (on <= 0.01) return;
+      const v = env.view(); const dim = env.night ? 0.45 : 1;
+      for (const f of st.falls) {
+        if (f.x < v.left - 20 || f.x > v.right + 20 || f.foot < v.top || f.top > v.bottom) continue;
+        const len = (f.foot - f.top) * Math.min(1, on * 1.4);
+        for (let y = 0; y < len; y += 1) { const spread = f.w + (y / len) * 2; for (let x = 0; x < spread; x += 1) { const n = (((x * 17 + Math.floor(y - t * 46 + f.ph * 9) * 5) % 13) + 13) % 13; ctx.fillStyle = `rgba(${n < 4 ? '255, 255, 255' : n < 9 ? '196, 230, 240' : '128, 190, 208'}, ${(on * dim * (n < 9 ? 0.85 : 0.6)).toFixed(2)})`; ctx.fillRect(Math.round(f.x - spread / 2 + x + Math.sin(y * 0.13 + f.ph)), Math.round(f.top + y), 1, 1); } }
+        if (!env.night) ['255, 90, 90', '255, 200, 80', '110, 210, 120', '90, 160, 250'].forEach((c, i) => { ctx.fillStyle = `rgba(${c}, ${(on * 0.4).toFixed(2)})`; for (let a = Math.PI * 1.1; a < Math.PI * 1.9; a += 0.06) ctx.fillRect(Math.round(f.x + Math.cos(a) * (14 - i)), Math.round(f.foot + 1 + Math.sin(a) * (12 - i)), 1, 1); });
+        for (let k = 0; k < 9; k += 1) { const q = (t * 0.7 + k / 9 + f.ph) % 1; ctx.fillStyle = `rgba(240, 250, 255, ${(on * dim * 0.6 * (1 - q)).toFixed(2)})`; ctx.fillRect(Math.round(f.x + Math.cos(k * 2.4) * (3 + q * 9)), Math.round(f.foot - q * 7 + (k % 3)), 2, 1); }
+      }
+    },
+  },
+
   // The red rock arch: the sunset stays as a warm dusk, coyotes sit on the rocks and answer each
   // other's howls across the map, and a tumbleweed rolls by now and then
   // The striped buoy: the glow of the sunset stays on the islands, the sea twinkles with little

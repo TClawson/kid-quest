@@ -47,6 +47,9 @@ export const PLACE_CARDS = {
   'bg-fjord': { focus: [257, 369], spot: [230, 407], byEye: 'the island\'s rocks: the walking grid leaves the island out' },
   // the red rock arch; the buddy on the sand to its right
   'bg-west': { focus: [112, 330], spot: [128, 350] },
+  // the Stone Giant asleep: its head and paws in the small frames, all of it with the goblins behind it in
+  // the wide ones; the buddy on the sand in front of its paws
+  'bg-zion': { focus: [336, 620], aim: [378, 668], spot: [364, 708] },
   // the striped buoy at the island's south end; the buddy on the plaza to its right
   'bg-keys': { focus: [112, 640], aim: [84, 646], spot: [122, 684] },
   // the rainbow and the pot of gold; the buddy under the rainbow
