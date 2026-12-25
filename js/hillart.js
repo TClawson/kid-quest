@@ -346,6 +346,50 @@ function shipMasts(v, tone) {
   const [fx, fy] = masts[v ? 0 : 1]; const K = tone(C(PR.ink)); for (let i = 0; i < 9; i += 1) for (let k = 0; k < 5; k += 1) p.set(fx + 2 + i, fy + k - 1 + Math.round(Math.sin(i * 0.8)), K); p.set(fx + 5, fy, S[4]); p.set(fx + 6, fy, S[4]); p.set(fx + 5, fy + 2, S[4]); p.set(fx + 7, fy + 2, S[4]); p.set(fx + 6, fy + 1, S[4]);
   return p;
 }
+/** The sails the bikes fly through on Buccaneer Bay (js/bike.js), in game pixels: `mid` is where you go through, `low` to `high` how far up your wheels may be. */
+export const SAIL = { w: 56, h: 122, fine: 2, mast: 4, mid: 30, low: 22, high: 102, looks: 3 };
+/** The row (fine pixels) under the spar at column x: a sail tears below it. */
+export const underSpar = (x) => 51 - (33 * (x - 10)) / (SAIL.w * SAIL.fine - 14);
+/** One of them: a big sail on a mast, a spar along its top and its foot, full of wind. look 0 red stripes, 1 patched, 2 black with a skull. */
+export function paintSail(look) {
+  const k = SAIL.fine; const w = SAIL.w * k; const h = SAIL.h * k; const p = new Pic(w, h); const T = PR.tar.map((c) => C(c)); const S = PR.sail.map((c) => C(c)); const R = PR.red.map((c) => C(c)); const K = C(PR.ink); const N = PR.iron.map((c) => C(c));
+  const mx = SAIL.mast * k; const x0 = mx + 6; const x1 = w - 7; const topAt = (u) => 44 - u * 30; const footAt = (u) => h - 46 - 6 * Math.sin(u * 3.14) + u * 4;
+  for (let x = x0; x <= x1; x += 1) {
+    const u = (x - x0) / (x1 - x0); const a = Math.round(topAt(u)) + 4; const b = Math.round(footAt(u));
+    for (let y = a; y <= b; y += 1) {
+      const v = (y - a) / (b - a);
+      // it bellies out: brightest up and left of the middle, dark along the leech and the foot; seams from top to foot
+      const belly = Math.sin(u * 3.14) * Math.sin(v * 3.14); const fold = Math.sin(u * 16 + v * 2.2) * 0.35 * (1 - belly * 0.7);
+      let t = 1.2 + belly * 2 + (0.5 - u) * 1.3 + (0.45 - v) * 0.9 + fold + (((x * 3 + y * 5) % 4) - 1.5) * 0.1;
+      const seam = Math.round(u * 60 + Math.sin(v * 3.14) * 3) % 12 === 0; if (seam) t -= 0.8;
+      const i = clamp(Math.round(t), 0, 4); let c = S[i];
+      if (look === 0 && Math.floor((v * 7 + Math.sin(u * 3.14) * 0.5)) % 2 === 1) c = R[clamp(i, 0, 3)];
+      if (look === 2) c = mixc(N[clamp(i, 0, 3)], K, 0.35);
+      p.set(x, y, c);
+    }
+    p.set(x, b + 1, K);
+  }
+  // reef points: little ropes in a row
+  for (let x = x0 + 6; x < x1 - 4; x += 9) { const u = (x - x0) / (x1 - x0); const y = Math.round(footAt(u)) - 16; for (let q = 0; q < 5; q += 1) p.set(x + (q > 2 ? 1 : 0), y + q, look === 2 ? S[1] : T[4]); }
+  if (look === 1) { // patches, sewn on
+    for (const [x, y, a, b, c] of [[24, 62, 15, 13, R[2]], [68, 106, 17, 14, C(PR.sea[4])], [70, 44, 11, 11, C(PR.gold[3])]]) for (let j = 0; j < b; j += 1) for (let i = 0; i < a; i += 1) { const e = i === 0 || j === 0 || i === a - 1 || j === b - 1; p.set(x + i, y + j, e ? ((i + j) % 3 ? mixc(c, K, 0.45) : S[4]) : (i + j) % 6 === 0 ? mixc(c, S[4], 0.35) : j > b - 4 ? mixc(c, K, 0.16) : c); }
+  }
+  if (look === 2) { // a grinning skull and two crossed bones
+    const B = PR.bone.map((c) => C(c)); const cx = 60; const cy = 92;
+    for (const s of [-1, 1]) for (let q = -23; q <= 23; q += 0.5) { const x = cx + q; const y = cy + 15 + s * q * 0.42; for (let e = -1; e <= 2; e += 1) p.set(x, y + e, e < 0 ? B[4] : e < 2 ? B[2] : B[0]); if (Math.abs(q) > 20) for (const e of [-4, -3, 4, 5]) p.set(x, y + e, e < 0 ? B[3] : B[1]); }
+    for (let j = -14; j <= 15; j += 1) for (let i = -14; i <= 14; i += 1) { const jaw = j > 6; if (jaw ? Math.abs(i) > 8 - (j > 13 ? 2 : 0) : (i / 14) ** 2 + (j / 14) ** 2 > 1) continue; const l = (-i - j * 0.8) / 20; p.set(cx + i, cy + j, l > 0.35 ? B[4] : l > -0.2 ? B[3] : l > -0.6 ? B[2] : B[1]); }
+    for (const s of [-1, 1]) for (let j = -4; j <= 4; j += 1) for (let i = -4; i <= 4; i += 1) if (i * i + j * j < 19) p.set(cx + s * 6 + i, cy + j, K);
+    for (let j = 0; j < 4; j += 1) for (let i = -(j >> 1); i <= (j >> 1); i += 1) p.set(cx + i, cy + 5 + j, K); for (let i = -7; i <= 7; i += 1) p.set(cx + i, cy + 11, i % 3 ? K : B[1]);
+  }
+  // the spars, the mast, rings of rope that hold the sail to it
+  const spar = (xa, ya, xb, yb) => { const n = xb - xa; for (let i = 0; i <= n; i += 1) { const y = Math.round(ya + ((yb - ya) * i) / n); [K, T[6], T[5], T[3], K].forEach((c, q) => p.set(xa + i, y + q - 1, i === 0 || i === n ? K : c)); } };
+  spar(mx + 2, 46, w - 4, 13); spar(mx + 2, h - 44, w - 4, h - 40);
+  for (let y = 2; y < h; y += 1) [K, T[6], T[5], T[5], T[4], T[3], K].forEach((c, i) => p.set(mx - 3 + i, y, y === 2 ? K : c));
+  for (let y = 58; y < h - 48; y += 12) for (let i = -4; i <= 6; i += 1) { p.set(mx + i, y, S[2]); p.set(mx + i, y + 1, T[2]); }
+  p.line(mx + 1, 4, w - 6, 12, T[2]); // the rope that holds the spar up
+  for (let i = 0; i < 14; i += 1) for (let j = 0; j < 7 - (i >> 2); j += 1) p.set(mx + 4 + i, 3 + j + Math.round(Math.sin(i * 0.6) * 1.4), j === 0 ? R[3] : i > 11 ? R[1] : R[2]); // a streamer
+  return p.canvas();
+}
 /** A smugglers' hut on stilts, palm leaves for a roof, a lamp in the window. */
 function stiltHut(seed, tone) {
   const p = new Pic(34, 34); const T = PR.tar.map((c) => tone(C(c))); const G = PR.sand.map((c) => tone(C(c))); const L = PR.lit.map((c) => tone(C(c)));

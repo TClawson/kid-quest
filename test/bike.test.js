@@ -162,7 +162,7 @@ test('tailwhips and barspins: their own cards, combos with the old moves, and th
   assert.equal(trickName(0, 1, 0, 1, 0), '360 + tailwhip');
   assert.equal(trickName(0, 0, 0, 0, 2), 'Double barspin');
   assert.equal(trickName(0, 0, 1, 0, 1), 'Barspin + no-hander');
-  assert.equal(TRICKS.length, 49);
+  assert.equal(TRICKS.length, 50);
 });
 
 test('every card but the secret ones has a riddle and the thumbs that do it; try next needs the parts', () => {
