@@ -398,6 +398,11 @@ export function pirateLife(m) {
       }
       drawCues(ctx, now);
     },
+    /** Starts one of the big gags (the preview's buttons); false while the buddy is busy. */
+    show(what) {
+      const p = patchOf(H(true).chest); const at = { fight: [T.x, T.y - 22], plank: [PLANK.x, PLANK.y + 13], cannon: [ON.gun, DECK - 16], nest: [NEST.x, NEST.y], chest: p && [p.x, p.y], ghost: 1 }[what];
+      if (!at || holds()) return false; if (what === 'ghost') { act()?.walk?.(240, 806, () => run('ghost', ghostGag)); return true; } return this.poke(...at);
+    },
     /** A tap (map coords). */
     poke(x, y) {
       const hit = (X, Y, rx, ry = rx) => Math.abs(x - X) < rx && Math.abs(y - Y) < ry;
