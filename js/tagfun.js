@@ -15,7 +15,7 @@
 // waves at Sunset Beach, sea currents under the sea, low gravity on the moon, magic
 // doors in the castle, hammocks in the Florida Keys, lava vents on Volcano Island, ponds with springy lily pads in
 // the rainforest, slippery ice in the fjord, rainbow speed strips in Rainbow Land, a
-// wash that floods in Zion Canyon, a
+// wash that floods in Zion Canyon, a ship's deck that tilts in Buccaneer Bay, a
 // gravity well in the Golden Galaxy. Each level that scrolls in brings new ones.
 //
 // Personalities follow the visiting buddy's kind, so a kid learns them:
@@ -25,6 +25,7 @@
 import { clamp, lostCanvas } from './pixelkit.js';
 import { drawPool, powerCells } from './propart.js';
 import { drawHammock, HAMMOCK } from './fieldlooks.js';
+import { rollAt, slopeSpeed, drawLanterns, drawCoconuts } from './deckroll.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -69,6 +70,7 @@ export const MAP_TRICKS = {
   'bg-west': { name: 'Cactus patches', tip: 'Prickly cactus patches slow you down. Ouch!', line: '#b8643a' },
   'bg-zion': { name: 'Flash flood', tip: 'Thunder? Get out of the dry wash, quick: here comes a flash flood!' },
   'bg-keys': { name: 'Hammocks', tip: 'A hammock swings you back, then flings you across!' },
+  'bg-pirate': { name: 'Rolling deck', tip: 'The deck tilts! Downhill is fast, uphill is slow.' },
   'bg-rainbow': { name: 'Rainbow strips', tip: 'Rainbow strips make you zoom!' },
   'bg-galaxy': { name: 'Gravity well', tip: 'The gravity well pulls you in and flings you out!', line: '#9775fa' },
 };
@@ -78,6 +80,8 @@ export const trickFor = (map) => (MAP_TRICKS[map] ? map : 'bg-meadow');
 export const GROUND = { mud: 0.55, pond: 0.5, ice: 1.15, rainbow: 1.7, wet: 0.6, space: 1.05, cactus: 0.6 };
 /** Zion Canyon's wash: `dry` seconds of sand, `warn` seconds of rumbling, then `flood` seconds of water that carries off whoever is in it at `carry` px/s. */
 export const WASH = { dry: 5.5, warn: 1.8, flood: 2.4, carry: 78, slow: 0.55, ry: 9 };
+/** Buccaneer Bay's rolling deck: how much faster straight downhill is, and how much slower uphill. */
+export const DECK = { down: 1.3, up: 0.75 };
 const GRIP = { ice: 1.6, space: 6 }; // how quickly a buddy can change direction (lower = slides more)
 const VENT = { period: 5.5, warn: 3.5, blow: 4.7 }; // seconds: quiet, then glowing, then blowing
 const WAVE = { every: 9, in: 1.2, stay: 1.4, out: 1.4, reach: 0.38 }; // reach: of the field's height
@@ -358,6 +362,7 @@ export class TagFun {
         if (f.kind === 'cactus' && g.phase === 'play' && !(t < p.ouch)) { p.ouch = t + 1.5; g.pop('Ouch!', p.x, p.y - 26, '#ff8787'); }
       }
       if (this.map === 'bg-sunset' && this.wet(p)) mul *= GROUND.wet;
+      if (this.map === 'bg-pirate') mul *= slopeSpeed(rollAt(t), p.tx - p.x, p.ty - p.y, DECK);
       if (this.map === 'bg-space') { mul *= GROUND.space; grip = GRIP.space; }
       p.speed *= mul;
       p.grip = grip;
@@ -507,6 +512,7 @@ export class TagFun {
   /** The ground tricks, under everything (camera already applied). */
   drawUnder(ctx) {
     const t = this.g.t; const b = this.g.bounds;
+    if (this.map === 'bg-pirate') { const g = this.g; const cam = g.camX || 0; drawCoconuts(ctx, t, cam, cam + g.W, b.y0 - 12, b.y1); ctx.save(); ctx.translate(cam, 0); drawLanterns(ctx, g.W, t); ctx.restore(); }
     for (const f of this.feats) {
       const x = Math.round(f.x); const y = Math.round(f.y);
       if (f.kind === 'mud') {

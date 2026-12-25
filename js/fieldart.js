@@ -14,6 +14,8 @@ import { LOOKS, glow, coralAt, PALM, SPRUCE, seedOf, HUT, SANDCASTLE, STARFISH, 
 import { PAR, skyLife, fieldLife } from './lakeart.js';
 import { fieldLook } from './fieldlooks.js';
 import { groundPic, icePic } from './fieldground.js';
+import { PR } from './pirateart.js';
+import { rollAt } from './deckroll.js';
 
 /** Fine pixels for each game pixel. */
 export const FZ = 2;
@@ -23,7 +25,7 @@ const WHITE = [255, 255, 255];
 const INK = [27, 20, 48];
 
 /** Which of the lakes' looks stands behind a map's fields. */
-const KIND = { 'bg-meadow': 'trees', 'bg-castle': 'castle', 'bg-sunset': 'palms', 'bg-ocean': 'sea', 'bg-space': 'moon', 'bg-volcano': 'volcano', 'bg-rainforest': 'jungle', 'bg-fjord': 'fjord', 'bg-west': 'canyon', 'bg-zion': 'zion', 'bg-keys': 'keys', 'bg-rainbow': 'rainbow', 'bg-galaxy': 'spires' };
+const KIND = { 'bg-meadow': 'trees', 'bg-castle': 'castle', 'bg-sunset': 'palms', 'bg-ocean': 'sea', 'bg-space': 'moon', 'bg-volcano': 'volcano', 'bg-rainforest': 'jungle', 'bg-fjord': 'fjord', 'bg-west': 'canyon', 'bg-zion': 'zion', 'bg-keys': 'keys', 'bg-pirate': 'pirate', 'bg-rainbow': 'rainbow', 'bg-galaxy': 'spires' };
 
 // ---------- little pictures drawn by hand ----------
 const PARASOL = art([
@@ -416,9 +418,170 @@ const OWN = {
       A.along(0.7, (x) => fld.stamp(KEYCAT, x - (x % 92 > 66 ? 26 : 0), FS - 15));
     },
   },
+  // Buccaneer Bay: played on the pirate ship's deck. Behind the rail the lagoon, Skull Island and
+  // another ship; the sea tips as the ship rolls (drawSky)
+  pirate: {
+    sky: ['#3f94d4', '#5fb0e2', '#8ccdee', '#bce4ec', '#e4f0dc', '#fdeec4'],
+    clouds: { tones: ['#ffffff', '#fff2e0', '#e4d4e0', '#bcb4d4'], n: 5, flat: 0.5 },
+    back(A) { pirateSea(A); if (A.fld) A.live.roll = 3.4; },
+    far(A) { shipRail(A); },
+    edge(A) { shipGear(A); },
+  },
   rainbow: {},
   spires: {},
 };
+
+/** Skull Island far over the water: green jungle, palms, and Skull Rock staring out of it. w: about how wide. */
+const SKULLROCK = art([
+  '......wwwwww......',
+  '....wwWWWWWwww....',
+  '...wWWWWWWWWwws...',
+  '..wWWWWWWWWWwwss..',
+  '..wWWWWWWWWWwwss..',
+  '.wWWkkWWWkkWwwsss.',
+  '.wWkkkkWkkkkwwsss.',
+  '.wWkkkkWkkkkwwsss.',
+  '.wWWkkWWWkkWwwsss.',
+  '..wWWWWkWWWWwwss..',
+  '..wwWWkkkWWwwsss..',
+  '...wwWWWWWwwsss...',
+  '...wkWkWkWkwkss...',
+  '...wkkkkkkkkkss...',
+  '....wwWWwwwsss....',
+], { W: '#e8e2da', w: '#cec8c8', s: '#948ca4', k: '#4a4464' });
+/** Another pirate ship, side on, small with distance: patched sails and a black flag. */
+const FARSHIP = art([
+  '.........m..............',
+  '.........mkkkk..........',
+  '.........mkwwk..........',
+  '.........mkkkk....m.....',
+  '......sSSmSS......m.....',
+  '.....sSSSmSSS...sSmS....',
+  '....sSSSSmSSSS.sSSmSS...',
+  '....sSrrSmSSSS.sSSmSSS..',
+  '....ssssSmSSSs.ssSmSSS..',
+  '.....tttttttt...ttttt...',
+  '....sSSSSmSSSS.sSSmSS...',
+  '...sSSSSSmSSSSSSSSmSSS..',
+  '...ssSSSSmSSbSsSSSmSSs..',
+  '...ssssssmsssss.sssss..h',
+  '.........m........m..hhh',
+  'hh.......m........m.hyhh',
+  'hhhhhhhhhhhhhhhhhhhhhhh.',
+  '.hHHkHHkHHkHHkHHkHHkhh..',
+  '.dhhhhhhhhhhhhhhhhhhhd..',
+  '..dddddddddddddddddd....',
+], { m: '#543430', s: '#d8c4b4', S: '#fff4e0', r: '#c83e40', b: '#8c869a', t: '#7a5a4a', k: '#241a34', w: '#fffaec', h: '#744a38', H: '#a87048', y: '#fbd04e', d: '#38242e' });
+function pirateSea(A) {
+  const { sky, FS, VW } = A; const deep = A.fld ? Math.round(FS * 0.46) : (A.water || 16); const hz = FS - deep; const W = pal(...PR.sea);
+  // two far islands, blue with distance
+  const far = pal('#a4c4dc', '#8cb4d0');
+  for (let x = 0; x < sky.w; x += 1) { const v = vnoise(x, 0, 70, 31); const h = v > 0.52 ? Math.round((v - 0.52) * 34 + 1.6 * vnoise(x, 0, 7, 32)) : 0; for (let k = 0; k < h; k += 1) sky.set(x, hz - 1 - k, k > h * 0.55 ? far[0] : far[1]); }
+  // Skull Island, then a ship lying off it, and the same again further along
+  const G = pal('#b0d884', '#74b468', '#3f9058', '#2a6e58');
+  const isle = (cx, half, seed) => {
+    for (let x = Math.round(cx - half); x <= cx + half; x += 1) {
+      const u = (x - cx) / half; const h = Math.round(Math.sqrt(Math.max(0, 1 - u * u)) * 9 + 3 * vnoise(x, 0, 5, seed));
+      for (let k = 0; k < h; k += 1) sky.set(x, hz - 1 - k, k < 1 ? C(PR.sand[5]) : k < 2 ? C(PR.sand[3]) : G[Math.max(0, Math.min(3, Math.round(3.2 - (k / h) * 3 + (vnoise(x, k * 1.5, 3, seed + 1) - 0.5) * 2.2)))]);
+    }
+  };
+  const P = { leaf: pal('#bfe08a', '#7cb868', '#46945a', '#2a6e52', '#20584a'), trunk: pal('#c8986c', '#84543e') };
+  const step = Math.round(VW * 1.1);
+  for (let x = Math.round(VW * 0.33); x < sky.w + 60; x += step) {
+    isle(x, 46, x); sky.stamp(SKULLROCK, x - 12, hz - 17);
+    for (const [dx, h] of [[-44, 22], [-30, 26], [10, 25], [22, 20]]) sky.stamp(palmTree(26, h, x + dx, P, dx < 0 ? -0.15 : 0.18), x + dx, hz - 3 - h);
+    for (let k = -46; k <= 46; k += 1) if (h2(k, x, 4) < 0.7) sky.set(x + k, hz, C(PR.sea[7]));
+  }
+  // the lagoon: light at the horizon, deeper toward the ship, rows of small waves
+  for (let y = hz; y < FS; y += 1) for (let x = 0; x < sky.w; x += 1) {
+    const k = y - hz; const v = 5.4 - (k / Math.max(8, deep)) * 3.6 + (vnoise(x * 0.35, y * 1.6, 8, 41) - 0.5) * 1.4; const i = Math.max(1, Math.min(6, Math.floor(v + bayer(x, y))));
+    const w = Math.sin(y * 2.1 + vnoise(x, y, 26, 42) * 9); const len = 3 + k * 0.5;
+    if (k === 0 && h2(x >> 1, 0, 9) < 0.6 && sky.get(x, y)[0] > 200) continue; // (foam along the island)
+    sky.set(x, y, k > 1 && w > 0.86 && vnoise(x / len, y, 3, 43) > 0.6 ? W[7] : W[i]);
+  }
+  for (let x = Math.round(VW * 0.74); x < sky.w; x += step) { sky.stamp(FARSHIP, x, hz - 15); for (let i = 0; i < 24; i += 1) if (h2(i, 1, 3) < 0.75) sky.set(x + i, hz + 5, W[7]); for (let i = 2; i < 20; i += 1) for (let k = 0; k < 4; k += 1) if (h2(i >> 1, k, 8) < 0.5) sky.tint(x + i, hz + 6 + k, C(PR.tar[2]), 0.45); }
+}
+/** The ship's rail along the deck: a broad cap, turned posts with the sea between them, and gun ports with their guns run out. */
+function shipRail(A) {
+  const { fld, FW, FS } = A; const T = pal(...PR.tar); const I = pal(...PR.iron); const ink = C(PR.ink); const cap = FS - 19;
+  for (let x = 0; x < FW; x += 1) { // the plank along the deck
+    for (let y = FS - 5; y < FS; y += 1) fld.set(x, y, y === FS - 5 ? ink : y === FS - 4 ? T[6] : x % 58 === 9 ? T[1] : y === FS - 1 ? T[2] : T[4 - (h2(x >> 3, y, 5) < 0.3 ? 1 : 0)]);
+  }
+  const post = [2, 2, 1, 2, 3, 3, 2, 1, 1, 2]; // a turned post's half width, from under the cap down
+  for (let px = 5; px < FW; px += 10) for (let j = 0; j < 10; j += 1) { const hw = post[j]; const y = cap + 5 + j; for (let i = -hw - 1; i <= hw + 1; i += 1) fld.set(px + i, y, Math.abs(i) > hw ? ink : i <= -hw + 1 && hw > 1 ? T[7] : i < hw ? T[5] : T[3]); }
+  // gun ports: a solid stretch of side, its gun on a truck, seen from behind
+  for (let gx = 66; gx < FW - 40; gx += 150) {
+    for (let y = cap + 4; y < FS - 4; y += 1) for (let x = gx; x < gx + 44; x += 1) { const e = x === gx || x === gx + 43; fld.set(x, y, e ? ink : (y - cap) % 5 === 0 ? T[1] : (y - cap) % 5 === 1 ? T[5] : h2(x >> 2, y, 6) < 0.25 ? T[3] : T[4]); }
+    for (const nx of [gx + 3, gx + 40]) for (const ny of [cap + 7, cap + 12]) { fld.set(nx, ny, I[3]); fld.set(nx, ny + 1, T[1]); }
+    for (let y = cap + 5; y < FS - 5; y += 1) for (let x = gx + 11; x < gx + 33; x += 1) fld.set(x, y, x === gx + 11 || x === gx + 32 || y === cap + 5 ? ink : C(PR.sea[y < cap + 9 ? 4 : 2])); // the open port, the sea in it
+    const cx = gx + 22; // the gun: a fat round breech, a knob, a red truck on two wheels
+    for (let y = -7; y <= 7; y += 1) for (let x = -7; x <= 7; x += 1) { const d = Math.hypot(x, y); if (d > 7.4) continue; const l = -(x * 0.6 + y * 0.75) / 7; fld.set(cx + x, FS - 12 + y, d > 6.4 ? ink : d < 2.4 ? (l > 0.05 ? I[4] : I[2]) : d < 3.4 ? I[0] : l > 0.5 ? I[4] : l > 0.1 ? I[3] : l > -0.4 ? I[2] : I[1]); }
+    for (let y = FS - 7; y < FS - 1; y += 1) for (let x = -10; x <= 10; x += 1) fld.set(cx + x, y, Math.abs(x) === 10 || y === FS - 7 ? ink : y === FS - 6 ? C(PR.red[3]) : y > FS - 3 ? C(PR.red[1]) : C(PR.red[2]));
+    for (const wx of [-8, 8]) for (let y = -3; y <= 3; y += 1) for (let x = -3; x <= 3; x += 1) { const d = Math.hypot(x, y); if (d < 3.6) fld.set(cx + wx + x, FS - 3 + y, d > 2.6 ? ink : d < 1.1 ? I[3] : T[5]); }
+  }
+  for (let x = 0; x < FW; x += 1) { // the cap, a hand wide, its joints and the light along it
+    fld.set(x, cap, ink); fld.set(x, cap + 1, h2(x >> 3, 1, 4) < 0.2 ? T[7] : lit(T[7], 0.25)); fld.set(x, cap + 2, x % 74 === 30 ? T[3] : T[6]); fld.set(x, cap + 3, T[4]); fld.set(x, cap + 4, ink);
+  }
+}
+const CREWCRAB = art([
+  '.....kkkkkkk......',
+  '....kDDDwDDDk.....',
+  '..kkDDDwwwDDDkk...',
+  '.kyyyyyyyyyyyyyk..',
+  '..kkkWk.kWkkkk....',
+  'kkk.kbk.kbk..kkk..',
+  'kRrk.kRkRk..kRrk..',
+  'kr.rkRRRRRRkkr.rk.',
+  '.krkRHHRRRRrkkrk..',
+  '..kRHRRRRRRrrkk...',
+  '..kRRkRRRkRrrdk...',
+  '..kRRRkkkRrrrdk...',
+  '...krrrrrrrddk....',
+  '...kdkdkkdkdk.....',
+  '...k.k.kk.k.k.....',
+], { k: PR.ink, D: '#34324a', w: '#fffaec', y: PR.gold[2], W: '#ffffff', b: PR.ink, R: PR.red[2], H: PR.red[4], r: '#ac3040', d: PR.red[0] });
+const RAILPARROT = art([
+  '....kkkk....',
+  '...kRRRHk...',
+  '..kRRRWkRk..',
+  '.kykRRWWRk..',
+  'kyyykRRRRk..',
+  'kykkRRRRRrk.',
+  '.k..kRRRYYk.',
+  '....kRRYGGbk',
+  '....kRrGGbbk',
+  '.....krrbbBk',
+  '......kkbBBk',
+  '.....yky.kBk',
+  '.........krk',
+  '.........krk',
+  '..........k.',
+], { k: PR.ink, R: '#e84a44', H: '#fc9a72', r: '#a82c40', W: '#fffaec', y: '#4a4464', Y: '#fbd04e', G: '#4f9850', b: '#2a78c4', B: '#1c4c94' });
+/** What stands along the rail: the masts with their rope ladders and the foot of a sail, kegs, a coil of rope, the crab crew, a parrot. */
+function shipGear(A) {
+  const { fld, FW, FS, VW } = A; const T = pal(...PR.tar); const I = pal(...PR.iron); const ink = C(PR.ink); const S = pal(...PR.sail); const rope = pal('#6a4438', '#b88458', '#f0cc9c');
+  const mast = (cx) => {
+    // the rope ladders up to it, tied to the rail on both sides
+    for (const s of [-1, 1]) { const foot = [30, 41, 52]; const lean = (q, y) => cx + s * (q * 0.35 + (q * 0.65) * (y / (FS - 19)));
+      for (let y = 0; y < FS - 18; y += 1) { if (y % 6 === 3) for (let x = Math.min(lean(foot[0], y), lean(foot[2], y)); x <= Math.max(lean(foot[0], y), lean(foot[2], y)); x += 1) fld.set(x, y + (Math.round(x) % 7 === 0 ? 1 : 0), rope[0]); for (const q of foot) { fld.set(lean(q, y), y, rope[1]); fld.set(lean(q, y) + 1, y, rope[0]); } }
+      for (const q of foot) { const x = Math.round(cx + s * q); for (let j = -3; j <= 3; j += 1) for (let i = -2; i <= 2; i += 1) if (Math.abs(i) + Math.abs(j) < 5) fld.set(x + i, FS - 20 + j, Math.abs(i) + Math.abs(j) > 3 ? ink : i + j < 0 ? T[6] : T[3]); }
+    }
+    // the foot of the furled sail over it: a fat roll of patched canvas on its yard
+    for (let x = -46; x <= 46; x += 1) { const u = x / 46; const h = Math.round(5.5 * Math.sqrt(1 - u * u * 0.8) + 1.6 * Math.abs(Math.sin(x / 7.3))); const tie = Math.abs(((x + 46) % 15) - 7) < 1;
+      for (let y = 0; y <= h; y += 1) { const v = y / h; const patchy = x > 14 && x < 25 && y > 1; fld.set(cx + x, y, y === h ? ink : tie ? rope[y % 2 ? 1 : 0] : patchy ? C(PR.red[v < 0.6 ? 3 : 2]) : S[Math.max(0, Math.min(4, Math.round(4.2 - v * 3.4 + (vnoise(x, y * 2, 4, 8) - 0.5) * 1.4)))]); } }
+    // the mast: a round trunk in planks, iron bands, a rope wound round its foot
+    for (let y = 0; y < FS; y += 1) { const w = y > FS - 6 ? 9 : 7; for (let x = -w - 1; x <= w + 1; x += 1) { const u = x / w; const band = y > 10 && (y - 12) % 26 < 3; const wound = y > FS - 26 && y < FS - 13;
+      let c; if (Math.abs(x) > w) c = ink; else if (band) c = I[Math.max(1, Math.min(4, Math.round(3.6 - Math.abs(u + 0.4) * 2.6)))]; else if (wound) c = (y + x + 40) % 4 === 0 ? rope[0] : u < 0.1 ? rope[2] : rope[1]; else c = x % 5 === 0 ? T[3] : T[Math.max(2, Math.min(7, Math.round(6.4 - Math.abs(u + 0.4) * 3.4 + (vnoise(x, y * 0.3, 2.5, 5) - 0.5))))];
+      fld.set(cx + x, y, c); } }
+  };
+  const keg = (x) => { for (let y = 0; y < 22; y += 1) { const w = Math.round(7.4 + 1.8 * Math.sin((y / 21) * Math.PI)); const hoop = [4, 5, 16, 17].includes(y); for (let i = -w - 1; i <= w + 1; i += 1) { const u = i / w; fld.set(x + i, FS - 23 + y, Math.abs(i) > w || y === 0 || y === 21 ? ink : hoop ? I[Math.max(1, Math.round(3.8 - Math.abs(u + 0.4) * 2.4))] : (i + 20) % 4 === 0 ? T[3] : T[Math.max(2, Math.min(7, Math.round(6.6 - Math.abs(u + 0.4) * 3)))]); } } for (let i = -1; i <= 1; i += 1) fld.set(x + i, FS - 13, i ? T[1] : T[7]); };
+  const coil = (x) => { for (let k = 0; k < 4; k += 1) for (let i = -10; i <= 10; i += 1) { const w = 10 - (k % 2); if (Math.abs(i) > w) continue; const y = FS - 3 - k * 3; fld.set(x + i, y - 2, ink); fld.set(x + i, y - 1, (i + k + 40) % 4 ? rope[2] : rope[1]); fld.set(x + i, y, Math.abs(i) === w ? ink : (i + k + 40) % 4 ? rope[1] : rope[0]); } };
+  A.along(0.5, (x) => mast(x));
+  A.along(0.1, (x) => { keg(x); keg(x + 17); });
+  A.along(0.21, (x) => fld.stamp(CREWCRAB, x, FS - 33));
+  A.along(0.665, (x) => fld.stamp(RAILPARROT, x, FS - 31));
+  A.along(0.93, (x) => { coil(x); fld.stamp(CREWCRAB, x - 24, FS - 33, true); });
+}
 
 /** A school of little fish, all swimming one way. cols: [body, belly]. */
 function school(cols, n, seed) {
@@ -497,8 +660,11 @@ export const easeCam = (cam, reach) => reach * (1 - Math.exp(-Math.max(0, cam) /
 export function drawSky(ctx, b, t, cam = 0) {
   const far = Math.round(cam * FZ * PAR);
   ctx.drawImage(b.sky, -far, 0);
+  // on a rolling ship the sea tips behind the rail: up on the low side, in whole pixels
+  const tip = b.live.roll ? rollAt(t) * b.live.roll : 0; const heave = b.live.roll ? Math.sin(t * 0.9) * 1.2 : 0; const at = (x) => Math.round(heave - tip * ((2 * x) / b.VW - 1));
+  if (b.live.roll) for (let x = 0; x < b.VW;) { let n = x + 1; const d = at(x); while (n < b.VW && at(n) === d) n += 1; if (d) ctx.drawImage(b.sky, far + x, 0, n - x, b.FS, x, d, n - x, b.FS); x = n; }
   skyLife(ctx, b.live, t, -far, b.VW, b.FS);
-  for (const c of b.clouds) ctx.drawImage(c.pic, Math.round(((((c.x + t * c.v) % b.span) + b.span) % b.span) - c.pic.width - far), c.y);
+  for (const c of b.clouds) ctx.drawImage(c.pic, Math.round(((((c.x + t * c.v) % b.span) + b.span) % b.span) - c.pic.width - far), c.y + (tip ? at(((((c.x + t * c.v) % b.span) + b.span) % b.span) - c.pic.width / 2 - far) : 0));
   if (b.live.bubbles) for (let i = 0; i < 14; i += 1) { // bubbles climbing to the surface
     const ph = (t * (0.1 + (i % 4) * 0.025) + i * 0.173) % 1; const x = ((i * 97.3) % (b.VW + 20)) - 10 + Math.sin(t * 1.3 + i) * 3; const y = Math.round(b.FS - 6 - ph * (b.FS - 10));
     ctx.fillStyle = i % 3 ? 'rgba(232,248,255,0.85)' : '#ffffff'; ctx.fillRect(Math.round(x), y, i % 3 ? 1 : 2, i % 3 ? 1 : 2);

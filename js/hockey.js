@@ -23,6 +23,7 @@ import { Player, playLook, rng, canvas, cellsCanvas, clamp, HAPPY } from './play
 import { ZONE_COLORS, needle as sweepAt, zoneAt as zoneOf, pickZone, drawMeter, addPop, keepIn } from './meter.js';
 import { fieldLook, shadeFor, sprite, drawIguana } from './fieldlooks.js';
 import { drawPool, propBallCells, paintNet, rimmed } from './propart.js';
+import { rollAt, drawLanterns, drawRunoff } from './deckroll.js';
 import { FZ, paintBack, drawSky, drawFront, paintGround, paintIce, oval } from './fieldart.js';
 import { HOCKEY_TWISTS, twistFor } from './mapplay.js';
 import { FanWatch } from './fans.js';
@@ -629,6 +630,7 @@ export class Hockey {
     if (tw.goblins) this.goblinBonk(pk);
     if (this.iguana) this.iguanaWhack(pk);
     if (tw.current) pk.vx += tw.current.push * this.flow * dt;
+    if (tw.roll) pk.vx += tw.roll.push * rollAt(this.t) * dt; // Buccaneer Bay: down the tilted deck
     if (this.waving()) pk.vy -= tw.waves.push * dt;
     for (const o of this.things) {
       const dx = pk.x - o.x; const dy = pk.y - o.y; const d = Math.hypot(dx, dy) || 0.01;
@@ -812,9 +814,8 @@ export class Hockey {
     }
     x.globalAlpha = 1;
     // nets behind each goal line, in fine pixels (propart.js): red tube frames and white mesh, or
-    // a clam shell under the sea; the same 6 game px deep and mouth wide as the game plays them
-    const clam = this.tw.goal === 'clam';
-    for (const [gx, dir] of [[this.goalL, -1], [this.goalR, 1]]) paintNet(x, Z, gx, dir, this.cy, this.mouth, clam);
+    // a clam shell under the sea, or an open treasure chest on the pirate ship; the same 6 game px deep and mouth wide as the game plays them
+    for (const [gx, dir] of [[this.goalL, -1], [this.goalR, 1]]) paintNet(x, Z, gx, dir, this.cy, this.mouth, this.tw.goal);
     return c;
   }
 
@@ -828,6 +829,7 @@ export class Hockey {
     ctx.scale(Z, Z);
     ctx.translate(-cam, 0);
     this.drawThings(ctx);
+    if (this.tw.roll) { drawRunoff(ctx, this.t, cam, cam + this.W, this.rink.y0, this.rink.y1); ctx.save(); ctx.translate(cam, 0); drawLanterns(ctx, this.W, this.t); ctx.restore(); }
     // a fan watching from above the boards, where the view is (behind the players)
     this.fans.draw(ctx, Math.round(this.camX + this.W * this.fans.seat), this.rink.y0 - 2, this.W, this.camX);
     for (const p of [this.kid, this.vis]) p.paint(this.t);

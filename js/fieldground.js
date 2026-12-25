@@ -4,6 +4,7 @@
 // small things lying on it, so a ball, a ring or a buddy's shadow always shows on top.
 import { vnoise, h2, bayer, rng } from './pixelkit.js';
 import { C, mixc, lit, Pic, stoneAt } from './lakekit.js';
+import { deckTone } from './deckroll.js';
 import { STARFISH, SHELL, CONCH } from './lakelooks.js';
 
 const WHITE = [255, 255, 255];
@@ -202,6 +203,8 @@ const GROUND = {
       return patch(n, 0.6, x, y) ? b : patch(1 - n, 0.64, x, y) ? deep : a;
     };
   },
+  // a pirate ship's deck: honey planks with tar in the seams, scrubbed pale where the crew walks
+  planks: ([a, b, s], look, N, P) => deckTone([b, a, s, C(look.seam)], mixc, lit, N, P),
   // Rainbow Land: stripes of icing, each with a shine down its left side
   candy(cols, look, N, P) {
     const S = look.stripes.map((h) => { const c = C(h); return [lit(c, 0.6), c, lit(c, -0.06)]; });
@@ -366,6 +369,7 @@ function iceTone(R) {
       return h2(x, y, 17) < 0.012 ? scuff : vnoise(x, y, 40, 26) > 0.64 && bayer(x, y) < 0.35 ? hi : ice;
     };
   }
+  if (R.planks) return deckTone([C(R.hi), ice, scuff, C(R.seam)], mixc, lit, vnoise, 0, 9); // the main deck, scrubbed with sand till it is silver
   if (R.deck) { // the boat dock: long boards painted sea green a while ago, worn silver where feet go
     const BH = 9; const seam = C('#5c7884'); const wood = C('#d2c4b0'); const woodD = C('#b09c8c'); const nail = C('#70808a');
     const tones = [ice, mixc(ice, scuff, 0.35), lit(ice, 0.2), mixc(ice, '#e8dcc4', 0.3)];

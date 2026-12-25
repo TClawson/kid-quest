@@ -238,6 +238,7 @@ const SHELL = [
   'js/fishart.js',
   'js/football.js',
   'js/fieldlooks.js',
+  'js/deckroll.js',
   'js/propart.js',
   'js/fieldart.js',
   'js/fieldground.js',
