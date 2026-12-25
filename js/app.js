@@ -12,6 +12,7 @@ import {
   isVacation, toggleVacationDay, switchVacation, upcomingVacation,
 } from './logic.js';
 import { wreckFound, nextWreckFind } from './wreck.js';
+import * as hoard from './piratehoard.js';
 import { onlyCopy } from './onecopy.js';
 import { keepFresh, covering, thisVersion } from './newversion.js';
 import { startDiary, saysWhy, diaryLines, clearDiary } from './diary.js';
@@ -1112,7 +1113,7 @@ function weekDots(kid, info) {
 // device, the others from the cloud.
 function familyBuddies() {
   const all = new Map((family.buddies || []).map((b) => [b.id, b]));
-  for (const k of state.kids) all.set(k.id, { id: k.id, name: k.name, color: k.color, buddy: k.buddy, owned: k.owned || [], exBest: mover(k).exBest, today: todaySummary(state, k, today()), milestone: k.milestone || null, playBest: k.playBest || {}, gameBests: k.gameBests || null });
+  for (const k of state.kids) all.set(k.id, { id: k.id, name: k.name, color: k.color, buddy: k.buddy, owned: k.owned || [], exBest: mover(k).exBest, today: todaySummary(state, k, today()), milestone: k.milestone || null, playBest: k.playBest || {}, gameBests: k.gameBests || null, pirate: k.pirate || null });
   return [...all.values()];
 }
 
@@ -1942,6 +1943,19 @@ const villageHandlers = {
     return {
       found: wreckFound(state.log, kid.id), next: nextWreckFind(state.log, kid.id, today()),
       take: (id) => { if (nextWreckFind(state.log, kid.id, today()) !== id) return; entryFor(state, kid.id, today(), true).wreck = { id, at: Date.now() }; save(); },
+    };
+  },
+  // Buccaneer Bay's treasure hunt: how today's stands, and digging or burying (piratehoard.js). The jokes
+  // come from the other kids' own documents, which a kid's device has from the cloud.
+  hunt: () => {
+    const kid = kidById(ui.kidId);
+    if (!kid) return null;
+    const day = today(); const others = familyBuddies(); const now = hoard.huntToday(state.log, kid.id, day); const found = hoard.lootFound(state.log, kid.id);
+    return {
+      ...now, chest: now.shown ? hoard.chestPatch(kid.id, day) : null, found, row: hoard.cleanRow(state.log, kid.id), canBury: hoard.canBury(state.log, kid, day), gags: hoard.buryable(kid), species: kid.buddy?.species || 'fox',
+      pages: hoard.postPages(state.log, kid, day, others), heap: hoard.heapPages(found),
+      dig: (patch) => { const r = hoard.dig(entryFor(state, kid.id, day, true), kid, day, patch, { log: state.log, others, at: Date.now() }); if (r) save(); return r; },
+      bury: (patch, gag) => { if (hoard.canBury(state.log, kid, day) && hoard.bury(kid, day, patch, gag)) save(); },
     };
   },
   onShop: () => actions.wardrobe(),

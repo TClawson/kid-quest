@@ -243,7 +243,7 @@ export const FINDS = {
       'Long ago, the English gave up a nutmeg island to the Dutch. They kept a place we now call Manhattan, in New York! Today a nutmeg is on the flag of Grenada, a Caribbean island.'),
     f('bonedice', 'Bone dice', 'uncommon', 'slushy', 'dice', ['#f4ead0', '#8a7a84', '#fffaec'],
       'Long ago, dice were often carved from animal bone. Sailors played with them on long trips.',
-      "Black Bart, a famous pirate captain, had a rule: no playing cards or dice for money! It made the crew fight."),
+      "Black Bart, a famous pirate captain, had a rule: nobody plays cards or dice for money!"),
     f('cannonball', 'Cannonball', 'uncommon', 'icy', 'ball', ['#54526c', '#1c1a2e', '#b0aec0'],
       'A cannonball is a solid ball of iron. Big guns on ships fired them long ago.',
       'Cannonballs came in many sizes. The gun was named for the weight of its ball: a "twelve-pounder" shot a twelve-pound ball!'),

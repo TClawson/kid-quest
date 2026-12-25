@@ -389,7 +389,43 @@ export const SHOW_SONGS = {
  */
 const SURF = { harm: [1, 0.85, 0.7, 0.5, 0.42, 0.3, 0.2, 0.14, 0.1], env: 'pluck', ring: 0.6, attack: 0.003, soft: 10 };
 const NYLON = { harm: [1, 0.55, 0.32, 0.16, 0.1, 0.05, 0.03], env: 'pluck', ring: 0.9, attack: 0.004, soft: 7 };
+// a concertina (as in Buccaneer Bay's map song, maploops.js)
+const CONCERTINA = {
+  harm: [1, 0.25, 0.7, 0.18, 0.46, 0.12, 0.3, 0.08, 0.18, 0.05, 0.1], env: 'hold', attack: 0.022, twin: 9,
+  body: [['lowpass', 3600, 0, 0.6], ['peaking', 1100, 4, 1.5]],
+};
 export const SHOW_TUNES = {
+  // Buccaneer Bay's kraken with a toothache (krakenshow.js): 28 bars of 6/8, a bar a second, so every
+  // change of picture is on a bar or its second beat; the cannon is the downbeat of bar 20
+  'bg-pirate': {
+    name: "The Kraken's Tooth", key: 'Am', meter: '6/8',
+    bpm: 180, beat: 6, echo: 0.18, leadWave: CONCERTINA, leadVol: 0.5, drumVol: 0.78,
+    lead: [
+      'A5 - - - - -', 'A5 - - - - -', 'A5 - - G5 F5 E5', // 0.0 the bell rings, three times
+      'A4 C5 E5 A5 E5 C5', 'A4 C5 F5 A5 F5 C5', 'A4 D5 F5 A5 F5 D5', // 3.0 the storm: the ship breaks loose
+      'E5 B4 G#4 E3 - -', 'F3 - - G#3 - -', 'A3 - - B3 - C4', 'D4 - E4 F4 G#4 B4', // 6.5 (beat 2) the arms rise, slowly, then faster
+      'C6 - - A5 - -', 'G5 - - E5 - G5', 'F5 - - - E5 D5', // 10.0 the huge eye, one tear: tender
+      'E5 - - F4 E4 .', 'F4 E4 . F4 E4 .', 'A4 C#5 E5 A5 - -', // 13.5 (beat 2) the tooth throbs... and an idea!
+      'C#6 - - E4 A4 E4', 'D4 F4 A4 D5 A4 F4', 'F4 A4 C5 F5 C5 A4', 'G#4 B4 E5 G#5 B5 D6', // 16.5 (beat 2) swinging to and fro, higher and higher, the knot pulls tight
+      'A3 - - - - .', '. . . E5 F#5 G#5', // 20.0 BOOM on the downbeat; the tooth flies
+      'A4 - - - A4 -', 'E5 - - - D5 -', 'C#5 - - - B4 -', 'D5 - - E5 F#5 G#5', // 22.0 sunrise: the shanty's call (Stomp the Deck), twice as broad and in A major
+      'A4 - A4 E5 - D5', 'C#5 - B4 A4 . A5', // 25.5 (beat 2) the dance: the call at speed, its answer, and a wave
+    ],
+    chords: ['A5', 'A5', 'A5', 'Am', 'F', 'Dm', 'E', 'E', 'Am', 'E', 'F', 'C', 'Dm', 'E', 'E', 'A', 'A', 'Dm', 'F', 'E', 'A', 'A', 'A', 'A', 'F#m', 'E', 'A', 'A'],
+    arp: { from: 22, wave: 'pulse12', octave: 5, order: 'updown', vol: 0.035 },
+    bass: [[R, 2, 1.8], null, null, [F, 2, 0.9], null, null], // rocks like a hull, all the way through
+    drums: [
+      ['t.....'], ['t.....'], ['t..t.t'],
+      ['k..k..', 't.tt.t', 'hhhhhh'], ['k..k..', 't.tt.t', 'hhhhhh'], ['k.kk.k', 't.tt.t', 'hhhhhh'],
+      ['k.....', 'hhh...'], ['t.....'], ['t..t..'], ['t.tt.t', '...s.s'],
+      ['......'], ['......'], ['......'],
+      ['...t..'], ['t..t..'], ['...o..'],
+      ['...h.h'], ['k..h.h', '...t..'], ['k..k..', '..s..s', 'h.hh.h'], ['k.kk.k', 'ssssss', 'hhhhhh'],
+      ['k.....', 't.....', 's.....', 'o.....'], ['...h.h'],
+      ['k..t..', 'o.....'], ['k..t..', '...h..'], ['k..t..', '...h..'], ['k..k.k', '...sss', 'o.....'],
+      ['k..k..', '..s..s', 'hhhhhh'], ['k..k.k', '..s...', 'hhho..'],
+    ],
+  },
   'bg-keys': {
     name: 'The Old Man and the Marlin', key: 'D',
     bpm: 144, echo: 0.2, leadWave: NYLON, leadVol: 0.62, drumVol: 0.8,

@@ -290,6 +290,7 @@ export const sounds = {
   moo: () => slide(170, 120, 0.7, 'sawtooth', 0.04),
   rumble: () => hiss(160, 90, 1.6, 0.08, 'lowpass'),
   geyser: () => hiss(900, 2600, 1.8, 0.12),
+  cannon: () => { hiss(700, 60, 1.1, 0.16, 'lowpass'); slide(120, 34, 0.5, 'triangle', 0.16); }, // Buccaneer Bay's ship
   fizz: () => hiss(1200, 700, 0.4, 0.05),
   meep: () => { play([N.C6 * 1.4], 0, 0.06, 'square', 0.04); setTimeout(() => play([N.C6 * 1.4], 0, 0.06, 'square', 0.04), 140); },
   grumble: () => play([220, 174.6], 0.22, 0.25, 'square', 0.05),

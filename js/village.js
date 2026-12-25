@@ -1731,6 +1731,7 @@ function mount(section, handlers) {
       stop: () => { me.path = []; me.goal = null; targetEl.hidden = true; buddyEl.classList.remove('walking'); },
       read,
       wreck: () => handlers.wreck?.(), // the Florida Keys' shipwreck (wreck.js)
+      hunt: () => handlers.hunt?.(), // Buccaneer Bay's treasure hunt (piratehoard.js)
       put: (x, y, face) => { me.path = []; me.goal = null; me.x = x; me.y = y; if (face) me.face = face; buddyEl.classList.remove('walking'); },
       run: (x, y) => {
         me.path = findPath(grid, me, { x, y });
