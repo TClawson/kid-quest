@@ -13,6 +13,9 @@ export const dinoPrintFile = (id) => `dino-${id}.zip`;
 /** The pictures: the finished print, and its pieces pulled apart. */
 export const dinoPrintPic = (id, pieces = false) => `icons/dinos/${id}${pieces ? '-build' : ''}.webp`;
 
+/** The kits that slice with a warning in Bambu Studio unless a few tree supports are on. */
+export const TREE_SUPPORT_KITS = ['trex', 'spino', 'stego', 'trike', 'pachy'];
+
 const STATES = ['ask', 'yes', 'printed'];
 /** Where a dinosaur's print is: { d, s, pd, n }, or null when it was never asked for. */
 export function dinoPrint(kid, id) {
