@@ -44,6 +44,7 @@ export const SITE_KINDS = {
   'bg-west': { trees: 5, tree: 'saguaro', rocks: 6, outcrops: 3, creek: 'dry', extras: ['mine', 'caliche', 'caliche', 'caliche'], hard: 'caliche' },
   'bg-zion': { trees: 7, tree: 'cottonwood', rocks: 5, outcrops: 2, creek: 'water', extras: ['path', 'goblin', 'goblin', 'goblin', 'slick', 'slick'], hard: 'slick' },
   'bg-keys': { trees: 7, tree: 'palmetto', rocks: 5, outcrops: 3, creek: 'water', extras: ['quarry', 'caprock', 'caprock', 'caprock'], hard: 'caprock' },
+  'bg-pirate': { trees: 8, tree: 'seapalm', rocks: 5, outcrops: 3, creek: 'water', extras: ['path', 'galleon', 'oldgun', 'oldgun'] },
   'bg-space': { trees: 0, tree: null, rocks: 7, outcrops: 3, creek: 'none', extras: ['crater', 'crater', 'crater', 'lander'] },
   'bg-rainbow': { trees: 7, tree: 'lolly', rocks: 5, outcrops: 2, creek: 'dry', extras: ['path'] },
   'bg-galaxy': { trees: 6, tree: 'crystal', rocks: 6, outcrops: 3, creek: 'none', extras: ['crater', 'crater'] },
@@ -163,7 +164,7 @@ export function makeLayout(map, r, W, H) {
       }
       continue;
     }
-    const sz = { ruin: 14, pool: 10, vent: 5, crater: 13, wreck: 16, lander: 9, goblin: 6, roots: 0 }[ex];
+    const sz = { ruin: 14, pool: 10, vent: 5, crater: 13, wreck: 16, lander: 9, goblin: 6, galleon: 17, oldgun: 8, roots: 0 }[ex];
     if (ex === 'roots') continue;
     const at = place(sz, 80, 0.15, 0.95);
     if (!at) continue;

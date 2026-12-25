@@ -593,7 +593,7 @@ function tonySkull(b, x, y, mode, turn = 0) {
 
 BODIES.cannon = function cannon(b, pal, frame) {
   const cheer = frame.startsWith('cheer'); const tell = frame === 'tell'; const dash = frame === 'dash'; const ph = frame === 'run1' || frame === 'cheer1' ? 1 : 0;
-  const I = PR.iron; const T = PR.tar; const B = PR.bone; const hop = cheer ? ph * 2 : ph; const back = tell ? -3 : dash ? -4 : 0; const ox = 2 + back; const oy = -hop;
+  const I = PR.iron; const T = PR.tar; const B = PR.bone; const hop = ph; const back = tell ? -3 : dash ? -4 : 0; const ox = 2 + back; const oy = -hop;
   const wood = (x, y, w, h) => { for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) b.set(ox + x + i, oy + y + j, j === 0 ? T[7] : j === h - 1 ? T[2] : (i + (j >> 1) * 5) % 9 === 0 ? T[3] : j < h / 2 ? T[5] : T[4], 'wood'); };
   // dust thrown up behind the wheels
   if (!tell) for (let i = 0; i < 9; i += 1) { const x = ox + 5 - ((i * 37 + ph * 11) % 19); const y = G - 1 - Math.round(((i * 23 + ph * 7) % 11) * (0.4 + (ox + 5 - x) / 26)); b.rect(x, y, 1 + (i % 3), 1 + (i % 2), POWDER[1 + (i % 3)], 'fx'); }
@@ -620,7 +620,7 @@ BODIES.cannon = function cannon(b, pal, frame) {
   for (let r = 0; r < 3; r += 1) { const w = 4 - (r === 2 ? 1 : 0); const cx = Math.round(tx + lean * (0.9 - r * 0.25)); const y = ty - 10 + r * 3; b.rect(cx - w, y, w * 2 + 1, 1, B[4], 'bone1'); b.rect(cx - w, y + 1, w * 2 + 1, 1, B[2], 'bone1'); b.set(cx - w, y + 2, B[2], 'bone1'); b.set(cx + w, y + 2, B[1], 'bone1'); }
   const sx = tx + lean; const sy = ty - 10; const hx = sx + 1; const hy = sy - 8;
   const arm = (x1, y1, x2, y2) => { thick(b, sx, sy + 1, x1, y1, 2, B[3]); thick(b, x1, y1, x2, y2, 2, B[4]); b.rect(x2 - 1, y2 - 1, 3, 3, B[4], 'bone1'); };
-  if (cheer) { arm(sx - 7, sy - 4 + ph * 2, sx - 11 + ph * 2, sy - 12); arm(sx + 7, sy - 4 + ph * 2, sx + 12 - ph * 2, sy - 12); tonySkull(b, hx, hy - 1 - ph * 3, 'laugh', ph); } else if (tell) { tonySkull(b, hx, hy, 'wide', ph); arm(sx + 7, sy - 2, hx + 7, hy - 1); arm(sx - 7, sy - 2, hx - 7, hy - 1); } // fingers in his ears
+  if (cheer) { arm(sx - 7, sy - 4 + ph * 2, sx - 11 + ph * 2, sy - 12); arm(sx + 7, sy - 4 + ph * 2, sx + 12 - ph * 2, sy - 12); tonySkull(b, hx, hy - 1 - ph, 'laugh', ph); } else if (tell) { tonySkull(b, hx, hy, 'wide', ph); arm(sx + 7, sy - 2, hx + 7, hy - 1); arm(sx - 7, sy - 2, hx - 7, hy - 1); } // fingers in his ears
   else if (dash) { arm(sx - 6, sy - 2, sx - 10, sy - 9); arm(sx + 6, sy - 3, sx + 9, sy - 9); b.set(sx, sy - 2, B[3], 'bone1'); b.set(sx, sy - 3, B[4], 'bone1'); } else { arm(sx + 6, sy + 4, sx + 11, sy + 3 + ph); thick(b, sx, sy + 1, sx - 6, sy - 3 - ph, 2, B[2]); tonySkull(b, hx, hy - ph, 'cross', ph); b.rect(sx - 8, sy - 6 - ph, 3, 3, B[4], 'bone1'); }
   if (dash) { // his head goes off with a bang
     const hx2 = Math.round(mx) + 13; const hy2 = Math.round(my); const F = [FUSE[0], FUSE[1], FUSE[2], FUSE[3], PR.red[3]];
