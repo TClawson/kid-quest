@@ -161,7 +161,7 @@ export const HILLS = {
   'bg-pirate': {
     name: "Smugglers' Slide", surface: 'planks', winter: null, gravity: 1,
     pal: { sky: ['#4cb4dc', '#d8f8e4'], far: ['#62ccbe', '#388a4c'], ground: ['#f0cc9c', '#966444', '#543430'], props: ['#246c4a', '#aea8b2', '#744a38'] },
-    props: ['pirpalm', 'ropepost', 'skullrock', 'pirpalm', 'lanternpost', 'junglebush'], hazards: ['anchor', 'crate', 'napper'],
+    props: ['pirpalm', 'ropepost', 'skullrock', 'lanternpost', 'junglebush'], hazards: ['anchor', 'crate', 'napper'],
     games: {
       // (salt makers on Caribbean islands really do pile it up in white hills as high as a house: plazaresortbonaire.com/en/blog/salt-pans)
       ski: {

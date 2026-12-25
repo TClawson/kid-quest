@@ -379,7 +379,10 @@ export class Dig {
   /** Buccaneer Bay: X marks the spot, painted on the ground all over the site. One X in three is a joke. */
   xMarks() {
     const out = []; const far = (c) => out.every((m) => Math.hypot(c.x - this.cells[m.cell].x, c.y - this.cells[m.cell].y) > CELL * 2.5);
-    const pick = (list) => { const l = list.filter(far); return l[Math.floor(this.r() * l.length)]; };
+    // (in plain sight: not behind the old ship or a tree, not half in the creek)
+    const seen = (c) => !this.layout.creek?.some(([x, y]) => Math.hypot(c.x - x, c.y - y) < 14)
+      && !this.layout.props.some((p) => p.y > c.y - 2 && p.y - c.y < (p.type === 'galleon' ? 40 : 24) && Math.abs(p.x - c.x) < (p.type === 'galleon' ? 30 : 11));
+    const pick = (list) => { const l = list.filter((c) => far(c) && seen(c)); return l[Math.floor(this.r() * l.length)]; };
     const key = (it) => ['skull', 'special'].includes(findInfo(it.key).rarity); // (the big find stays a secret)
     for (let k = 0; k < X_MARKS - X_JOKES; k += 1) {
       const c = pick(this.items.filter((it) => !key(it)).map((it) => this.cells[it.cell]));
@@ -726,6 +729,10 @@ export class Dig {
         if (!keyLeft) {} // eslint-disable-line no-empty
         this.sound = 'meteor';
       }
+    }
+    if (this.twist === 'xmarks' && this.toldX !== this.rounds && done > 0.4) {
+      this.toldX = this.rounds;
+      this.pop('X marks the spot!', this.kid.x, this.kid.y - 44, '#ffd43b', true); this.pop('But one X in three is a joke!', this.kid.x, this.kid.y - 30, '#fff0a0');
     }
     if (this.twist === 'falls') this.stepFalls(done);
     if (this.twist === 'dust' && !this.dusted && done >= 40) {

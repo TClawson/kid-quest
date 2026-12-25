@@ -109,8 +109,8 @@ test('the dig: X marks the spot, but one X in three is a joke', () => {
   assert.equal(DIG_TWISTS['bg-pirate'], 'xmarks');
   assert.equal(X_JOKES * 3, X_MARKS);
   for (let s = 1; s <= 25; s += 1) {
-    const { cells } = cellsFor('bg-pirate', s); const { items } = seedFinds('bg-pirate', cells, rng(s), { start: [80, 70] });
-    const g = { cells, items, r: rng(s + 50), itemAt: (i) => items.find((it) => it.cell === i && !it.taken) || null };
+    const { L, cells } = cellsFor('bg-pirate', s); const { items } = seedFinds('bg-pirate', cells, rng(s), { start: [80, 70] });
+    const g = { layout: L, cells, items, r: rng(s + 50), itemAt: (i) => items.find((it) => it.cell === i && !it.taken) || null };
     const marks = Dig.prototype.xMarks.call(g);
     assert.equal(marks.length, X_MARKS, `seed ${s}`);
     assert.equal(marks.filter((m) => m.joke).length, X_JOKES);

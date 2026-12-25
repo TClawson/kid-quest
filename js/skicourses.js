@@ -149,8 +149,7 @@ export const COURSES = {
       { id: 'dino-tracks', name: 'Dinosaur trackway', kind: 'ride', rarity: 'legendary', snow: 'powder', clue: 'sparkle', fact: 'Zion has real dinosaur footprints! Three-toed dinosaurs walked in soft mud there more than 180 million years ago, and the mud turned to stone.' },
     ],
   },
-  // (sources: windmills moving the brine: visittci.com/grand-turk-salinas; Wieliczka's chapels: en.wikipedia.org/wiki/Wieliczka_Salt_Mine;
-  // the Dead Sea, 9.6 times as salty as the sea: en.wikipedia.org/wiki/Dead_Sea; salary, from Latin salarium, sal is salt)
+  // (sources: windmills moving the brine: visittci.com/grand-turk-salinas; Wieliczka's chapels: en.wikipedia.org/wiki/Wieliczka_Salt_Mine)
   'bg-pirate': {
     twist: 'The salt is crunchy and fast. Jump the salt carts!',
     mech: { carts: 2, speed: 1.05, ramps: 1.7, air: 1.05 },
