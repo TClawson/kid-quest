@@ -22,7 +22,7 @@ const HULL = ['#3a6a2e', '#5a942e', '#84bc3c', '#aedc58', '#d8f48c'];
 const WOOD = KY.wood; const WHITE = KY.white;
 
 /** A canvas w x h with a sprite painted on it: paint(b) draws into a Buf, then it is outlined. */
-function sheet(w, h, paint, edge = {}) {
+export function sheet(w, h, paint, edge = {}) {
   const out = pixelBuffer(w, h);
   const b = new Buf(w - 2, h - 2, 1);
   paint(b);
@@ -38,7 +38,7 @@ function sheet(w, h, paint, edge = {}) {
   return c;
 }
 /** A rounded stroke from (x0, y0) as fat as r0 to (x1, y1) as fat as r1, shaded from palette P round step `mid`. */
-function limb(b, x0, y0, r0, x1, y1, r1, P, tag, mid = 3, o = {}) {
+export function limb(b, x0, y0, r0, x1, y1, r1, P, tag, mid = 3, o = {}) {
   const dx = x1 - x0; const dy = y1 - y0; const len = dx * dx + dy * dy || 1;
   const R = Math.max(r0, r1) + 1;
   for (let y = Math.floor(Math.min(y0, y1) - R); y <= Math.max(y0, y1) + R; y += 1) for (let x = Math.floor(Math.min(x0, x1) - R); x <= Math.max(x0, x1) + R; x += 1) {
@@ -51,7 +51,7 @@ function limb(b, x0, y0, r0, x1, y1, r1, P, tag, mid = 3, o = {}) {
   }
 }
 /** Runs of limbs: each [x, y, r], joined up. */
-const chain = (b, pts, P, tag, mid, o) => { for (let i = 1; i < pts.length; i += 1) limb(b, ...pts[i - 1], ...pts[i], P, tag, mid, o); };
+export const chain = (b, pts, P, tag, mid, o) => { for (let i = 1; i < pts.length; i += 1) limb(b, ...pts[i - 1], ...pts[i], P, tag, mid, o); };
 /** A letter grid on its own canvas, with a dark line round it (or another colour's). */
 const rows = (list, pal, edge = INK) => { const w = Math.max(...list.map((r) => r.length)); return sheet(w + 2, list.length + 2, (b) => grid((x, y, c) => b.set(x, y, c, 'a'), 0, 0, list, pal), { a: edge }); };
 

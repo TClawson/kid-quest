@@ -19,10 +19,11 @@ import { kingFrames } from './castlelife.js';
 import { sprite as inked, CRAB, draw as drawRows } from './maplife.js';
 import { nightColor, nightSprite } from './nightfx.js';
 import { isleDepth } from './isles.js';
-import { dolphin } from './keyssprites.js';
+import { marlin, lion } from './oldmanart.js';
 import { boneBed } from './zionbones.js';
 
 const FPS = 15;
+const BONES = [348, 718]; const LION = [254, 718]; // on the Florida Keys' south beach: the middle of what lies there, and its foot
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const ease = (x) => { const k = clamp01(x); return k * k * (3 - 2 * k); };
@@ -830,9 +831,10 @@ Object.assign(LINGER, {
     },
   },
 
-  // The striped buoy: the glow of the sunset stays on the islands, the sea twinkles with little
-  // glowing things that light up round the boat (and the buddy at the water's edge), and dolphins
-  // come leaping by in a shower of light
+  // The striped buoy, after the story of the old man and the sea: the evening's glow stays on the
+  // islands, the sea twinkles with little glowing things that light up round the boat (and the buddy
+  // at the water's edge), the great fish's bones lie on the beach with one of the dream's lions asleep
+  // beside them, and far out a marlin leaps in a shower of light
   'bg-keys': {
     tint: [120, 40, 90, 0.26],
     init(env) {
@@ -841,12 +843,18 @@ Object.assign(LINGER, {
       while (lights.length < 420) { const x = rand(2, env.W - 2); const y = rand(2, env.H - 2); if (sea(x, y) > 3) lights.push({ x, y, ph: rand(0, 30), sp: rand(0.5, 1.3), c: pick3(GLOWS) }); }
       const spots = []; // where there is room for a leap
       for (let n = 0; n < 4000 && spots.length < 40; n += 1) { const x = rand(50, env.W - 50); const y = rand(60, env.H - 20); if ([-34, 0, 34].every((d) => sea(x + d, y) > 9) && (x < 180 || x > 268 || y < 250 || y > 460)) spots.push([x, y]); }
-      return { lights, spots, sea, leap: null, next: 11, pic: dolphin() };
+      return { lights, spots, sea, leap: null, next: 32, night: (c) => (env.night ? nightSprite(c, env.theme) : c) };
     },
     low(ctx, t, env, st) {
       const on = env.fade * ease((t - 3) / 5);
       if (on <= 0.01) return;
       const v = env.view(); const b = env.buddy();
+      if (t > 4) { // (they come while the show covers the whole view)
+        ctx.globalAlpha = env.fade; const at = (im, x, y, flip) => { ctx.save(); ctx.translate(x, y - im.height); if (flip) ctx.scale(-1, 1); ctx.drawImage(st.night(im), -Math.round(im.width / 2), 0); ctx.restore(); };
+        if (inView(v, BONES[0], BONES[1], 60)) at(marlin({ size: 0.6, bites: 12, turn: -0.2 }), BONES[0], BONES[1]);
+        if (inView(v, LION[0], LION[1], 40)) { at(lion('king', 'lie'), LION[0], LION[1]); const q = Math.floor(t / 1.7) % 6; at(lion('cub', q === 1 || q === 4 ? 'play' : q === 5 ? 'lie' : 'sit'), LION[0] + 33, LION[1] + 2, true); }
+        ctx.globalAlpha = 1;
+      }
       for (const l of st.lights) {
         if (!inView(v, l.x, l.y)) continue;
         const near = Math.max(0, 1 - Math.hypot(l.x - b.x, l.y - b.y) / 60);
@@ -869,7 +877,7 @@ Object.assign(LINGER, {
       const px = (w) => j.x + j.dir * (w - 0.5) * 60; const py = (w) => j.y - Math.sin(w * Math.PI) * 32;
       if (u < 1) {
         ctx.save(); ctx.globalAlpha = on; ctx.beginPath(); ctx.rect(0, 0, env.W, Math.round(j.y)); ctx.clip();
-        ctx.translate(Math.round(px(u)), Math.round(py(u))); ctx.scale(j.dir, 1); ctx.rotate((u - 0.5) * 1.5); ctx.drawImage(env.night ? nightSprite(st.pic, env.theme) : st.pic, -20, -10); ctx.restore();
+const im = st.night(marlin({ size: 0.42, turn: Math.round((u - 0.5) * 8) * 0.25, bend: u < 0.5 ? -0.5 : 0.6 })); ctx.translate(Math.round(px(u)), Math.round(py(u))); ctx.scale(j.dir, 1); ctx.drawImage(im, -Math.round(im.width / 2), -Math.round(im.height / 2)); ctx.restore();
       }
       for (let k = 0; k < 16; k += 1) { const w = u - k * 0.03; if (w <= 0 || w >= 1) continue; ctx.fillStyle = `rgba(${GLOWS[k % 3]}, ${(on * (1 - k / 16)).toFixed(3)})`; ctx.fillRect(Math.round(px(w) + Math.sin(k * 9) * 5), Math.round(py(w) + 6 + Math.cos(k * 7) * 5), 1 + (k % 3 === 0), 1); }
     },

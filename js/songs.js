@@ -385,9 +385,36 @@ export const SHOW_SONGS = {
  * Show tunes that are not in the songbook: they only play in their map's show.
  * Zion Canyon: thunder low down while the storm is on, then River Runner (maploops.js) at double
  * speed on a surf guitar, for skeletons on mountain bikes.
+ * The Florida Keys: a tune on a nylon guitar over a son's clave, bar for bar with the scenes of oldman.js.
  */
 const SURF = { harm: [1, 0.85, 0.7, 0.5, 0.42, 0.3, 0.2, 0.14, 0.1], env: 'pluck', ring: 0.6, attack: 0.003, soft: 10 };
+const NYLON = { harm: [1, 0.55, 0.32, 0.16, 0.1, 0.05, 0.03], env: 'pluck', ring: 0.9, attack: 0.004, soft: 7 };
 export const SHOW_TUNES = {
+  'bg-keys': {
+    name: 'The Old Man and the Marlin', key: 'D',
+    bpm: 144, echo: 0.2, leadWave: NYLON, leadVol: 0.62, drumVol: 0.8,
+    lead: [
+      'A4 - D5 E5 F#5 - E5 D5', 'B4 - D5 G5 F#5 - E5 -', // the skiff sets out: the theme
+      'D3 - - F3 - - A3 -', 'Bb3 - - - C#4 - - -', // deep down
+      'D5 A4 D5 F5 E5 C5 E5 G5', 'F5 D5 F5 Bb5 A5 E5 C#5 A4', // the tow
+      'A3 . A3 . A5 - D6 E6', 'F#6 - - - - A5 D3 -', // hush... and it leaps on beat 3
+      'G3 . Bb4 A4 G3 . D5 C#5', 'A3 . C#5 Bb4 A3 . E5 D5', 'G4 A4 Bb4 D5 C#5 E5 A5 .', // sharks
+      'F5 - - E5 D5 - - -', 'Bb4 - - - A4 - - -', // home by moonlight
+      'A4 - D5 E5 F#5 - - -', 'B4 - D5 G5 F#5 - E5 -', 'D5 - - - - - - -', // lions: the theme again, broad
+    ],
+    chords: ['D', 'G A', 'Dm', 'Bb A', 'Dm C', 'Bb A', 'A D', 'D', 'Gm', 'A', 'Gm A', 'Dm', 'Gm A', 'D', 'G A', 'D'],
+    arp: { from: 13, wave: NYLON, octave: 4, vol: 0.07 },
+    bass: [[R, 2], null, null, [F, 2], null, null, [R, 3], null], // the tresillo of a son
+    drums: [
+      ['t..t..t.', 'h.h.h.h.'], ['..t.t...', 'h.h.h.h.'],
+      ['k.......'], ['k.....tt'],
+      ['k..k..k.', '..s...s.', 'hhhhhhhh'], ['k..kk.k.', '..s.s.ss', 'hhhhhhhh'],
+      ['....k...', '....s...', 'h.h.o...'], ['......kt', '......s.', '......o.'],
+      ['t...t...', 'k...k...', '.hhh.hhh'], ['t...t...', 'k...k...', '.hhh.hhh'], ['k.k.k.k.', '.s.s.sss', 'hhhhhhhh'],
+      ['k.....k.', 'h.hhh.h.'], ['k.....k.', 'h.hhh.h.'],
+      ['t..t..t.', 'k...k...', 'h.h.h.h.'], ['..t.t...', 'k...k.ss', 'h.h.h.o.'], ['k.......', 'o.......'],
+    ],
+  },
   'bg-zion': {
     name: 'Bones on Bikes', key: 'G',
     bpm: 208, echo: 0.22, leadWave: SURF, leadVol: 0.6,
