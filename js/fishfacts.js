@@ -386,6 +386,55 @@ export const REAL_FISH = {
     eats: 'Seaweed and algae that grow on the reef.',
     wow: 'Grown-up unicornfish grow a horn on their foreheads, just like a unicorn! Nobody is sure what the horn is for. Like their cousins the tangs, they have sharp blades beside their tails, blue ones on this kind.',
   },
+  // Skull Lagoon's fish (checked 2026-12-25): floridamuseum.ufl.edu/discover-fish/species-profiles/french-grunt,
+  // /squirrelfish, /queen-triggerfish and /wahoo; tacklevillage.com/world-record-wahoo (184 lb);
+  // tpwd.texas.gov/huntwild/wild/species/gafftop and en.wikipedia.org/wiki/Gafftopsail_catfish;
+  // tpwd.texas.gov/huntwild/wild/species/cutlassfish and mexican-fish.com/atlantic-cutlassfish (record);
+  // fishbase.se/summary/1004 and news.utexas.edu/2015/11/19/fish-skin-provides-invisibility-in-open-ocean (lookdown)
+  frenchgrunt: {
+    name: 'French grunt', w: [0.03, 0.1, 0.25, 0.5, 1],
+    where: 'French grunts live on coral reefs in the warm western Atlantic, from Bermuda and Florida through the Caribbean to Brazil. By day they rest in big schools under ledges, sometimes thousands of fish together.',
+    eats: 'Small shrimp and crabs, worms and shellfish. At night the school leaves the reef to hunt over sand and seagrass.',
+    wow: 'It really grunts! It grinds its teeth together, and that makes a noise like a tiny pig. The inside of its mouth is bright red.',
+  },
+  squirrelfish: {
+    name: 'Squirrelfish', w: [0.05, 0.15, 0.4, 1, 2.5],
+    where: 'Squirrelfish live on coral reefs on both sides of the warm Atlantic, and all over the Caribbean. All day they hide in cracks and under ledges.',
+    eats: 'Baby crabs, baby shrimp and other little animals that drift in the water at night.',
+    wow: 'It got its name from its big, dark eyes, which look like a squirrel\'s. They help it see at night, when it comes out to eat. It can also talk! It makes sounds with its swim bladder, the bag of air inside it that helps it float.',
+  },
+  queentrigger: {
+    name: 'Queen triggerfish', w: [0.3, 1, 2.5, 6, 12],
+    where: 'Queen triggerfish live over reefs, rocks and sand in the warm Atlantic, from the United States to Brazil and across to Africa.',
+    eats: 'Sea urchins are a favorite. It blows a jet of water to flip the urchin over, then bites the side where the spines are short. It also eats crabs, clams and starfish.',
+    wow: 'It has a lock on its back! At night it squeezes into a crack in the reef and stands up a strong spine. A second spine locks the first one in place, so nothing can pull the fish out. The second spine works like a trigger: push it down and the lock opens.',
+  },
+  wahoo: {
+    name: 'Wahoo', w: [3, 10, 25, 70, 160],
+    biggest: '184 lb, Cabo San Lucas, Mexico, 2005',
+    where: 'Wahoo swim in the open sea in warm water all around the world. They swim alone or in small groups, and like to wait near floating seaweed and logs.',
+    eats: 'Squid and other fish, even fast ones like tuna and flying fish. Its teeth are like tiny saws.',
+    wow: 'It is one of the fastest fish in the sea. In a short burst it can swim about 47 miles an hour, faster than cars drive in town! It has 24 or more wavy blue stripes down its sides, like a tiger of the sea.',
+  },
+  gafftopsail: {
+    name: 'Gafftopsail catfish', w: [0.3, 1, 2.5, 6, 10],
+    where: 'Gafftopsail catfish live in the sea! They swim along the coast from Cape Cod to Brazil, in bays, lagoons and river mouths.',
+    eats: 'Mostly crabs and shrimp, plus worms and small fish.',
+    wow: 'It is named after a sail. The tall fin on its back looks like the gaff topsail, a sail high up on an old ship. The dad keeps up to 55 eggs safe in his mouth until they hatch. That can take two months, and he does not eat the whole time!',
+  },
+  cutlassfish: {
+    name: 'Atlantic cutlassfish', w: [0.1, 0.4, 1, 3.5, 8],
+    biggest: '8 lb 1 oz, Rio de Janeiro, Brazil, 1997',
+    where: 'Atlantic cutlassfish live in warm seas around the world. They swim near the top of the water and as deep as 2,000 feet.',
+    eats: 'Small fish, shrimp and squid.',
+    wow: 'It is long, flat and silver, like a pirate\'s sword. A cutlass is a short sword that sailors used. It has no tail fin at all: its body just ends in a point! It hangs in the water with its head up and its tail down, then shoots up to grab its food with sharp, hooked teeth.',
+  },
+  lookdown: {
+    name: 'Lookdown', w: [0.05, 0.2, 0.6, 2, 4.5],
+    where: 'Lookdowns live near the shore in the western Atlantic, from Canada to Uruguay. They swim in groups over sand and hard sea floor. Young ones grow up in bays.',
+    eats: 'Small crabs, shrimp, fish and worms.',
+    wow: 'It is as round, thin and shiny as a coin. Its shine hides it! Scientists found that its skin bends light in a special way, so it blends into the open sea even better than a mirror would.',
+  },
   // the deep water's giants (fishing.js DEEP_FISH), one for each lake, only reached from the boat
   sturgeon: {
     name: 'Lake sturgeon', w: [5, 15, 40, 100, 200],
@@ -461,22 +510,24 @@ const REAL_OF = {
   'west-bluegill': 'rainbowtrout', 'west-smallmouth': 'roundtail', 'west-largemouth': 'cutthroat', 'west-pike': 'longnosegar', 'west-catfish': 'channelcat', 'west-pikeminnow': 'pikeminnow',
   'zion-bluegill': 'spinedace', 'zion-smallmouth': 'virginchub', 'zion-largemouth': 'bonneville', 'zion-pike': 'browntrout', 'zion-catfish': 'desertsucker', 'zion-woundfin': 'woundfin',
   'keys-bluegill': 'yellowtail', 'keys-smallmouth': 'hogfish', 'keys-largemouth': 'permit', 'keys-pike': 'mahi', 'keys-catfish': 'bonefish', 'keys-tarpon': 'tarpon',
+  'pirate-bluegill': 'frenchgrunt', 'pirate-smallmouth': 'squirrelfish', 'pirate-largemouth': 'queentrigger', 'pirate-pike': 'wahoo', 'pirate-catfish': 'gafftopsail', 'pirate-cutlass': 'cutlassfish',
   'fjord-bluegill': 'herring', 'fjord-smallmouth': 'dollyvarden', 'fjord-largemouth': 'sockeye', 'fjord-pike': 'lingcod', 'fjord-catfish': 'halibut', 'fjord-king': 'kingsalmon',
   // the deep water's giants
-  'meadow-sturgeon': 'sturgeon', 'castle-wels': 'wels', 'sunset-tarpon': 'tarpon', 'ocean-hammerhead': 'hammerhead', 'rainforest-arapaima': 'arapaima', 'fjord-greenland': 'greenlandshark', 'west-flathead': 'flathead', 'zion-razorback': 'razorback', 'keys-goliath': 'goliath',
+  'meadow-sturgeon': 'sturgeon', 'castle-wels': 'wels', 'sunset-tarpon': 'tarpon', 'ocean-hammerhead': 'hammerhead', 'rainforest-arapaima': 'arapaima', 'fjord-greenland': 'greenlandshark', 'west-flathead': 'flathead', 'zion-razorback': 'razorback', 'keys-goliath': 'goliath', 'pirate-oarfish': 'oarfish',
 };
 /** The pretend maps' fish take after a real cousin: the same kind of fish at Forest Lake, but for these. */
 const COUSIN_OF = {
   'space-moon': 'opah', 'rainbow-unicorn': 'unicornfish',
   // the December fish (fishing.js HOLIDAY_FISH) are all pretend, each with a real cousin
   'meadow-globe': 'bluegill', 'sunset-cane': 'moray', 'ocean-present': 'puffer', 'space-lights': 'midshipman', 'castle-jester': 'pike',
-  'volcano-cocoa': 'carp', 'rainforest-poinsettia': 'piranha', 'fjord-aurora': 'dollyvarden', 'west-lantern': 'rainbowtrout', 'zion-choir': 'desertsucker', 'keys-parade': 'cowfish', 'rainbow-mint': 'puffer', 'galaxy-tree': 'angelfish',
+  'volcano-cocoa': 'carp', 'rainforest-poinsettia': 'piranha', 'fjord-aurora': 'dollyvarden', 'west-lantern': 'rainbowtrout', 'zion-choir': 'desertsucker', 'keys-parade': 'cowfish', 'pirate-coin': 'lookdown', 'rainbow-mint': 'puffer', 'galaxy-tree': 'angelfish',
   // the pretend lakes' deep water giants
   'space-serpent': 'oarfish', 'volcano-magma': 'coelacanth', 'rainbow-mallow': 'mola', 'galaxy-constellation': 'whaleshark',
 };
 
-/** A pretend giant's own pretend fact, for its page in the fish book (its real cousin's facts come after it). */
+/** A pretend giant's own pretend fact, for its page in the fish book (its real cousin's facts come after it); and Old One-Eye's, a real kind of fish with a tall tale. */
 export const DEEP_FACTS = {
+  'pirate-oarfish': 'The pirates call this one Old One-Eye. They gave it the eye patch as a birthday present.',
   'space-serpent': 'The goo serpent glows green in the darkest pit of the crater. Moon miners say that if you see its red crest waving, you should wave back: it is very shy.',
   'volcano-magma': 'Its spots glow like embers. It has swum in the deepest part of Lava Lake since before the volcano was even born, and it never, ever gets too hot.',
   'rainbow-mallow': 'It floats on its side at the top of Candy Pond to toast in the sun, like a marshmallow by a campfire, then sinks back down to the deep, sticky bottom.',
@@ -498,6 +549,7 @@ export const DECEMBER_FACTS = {
   'west-lantern': 'It glows like a ranch lantern on the darkest December nights, so the cowboys camped by the gorge always know where the river bends.',
   'zion-choir': 'Three goblin rocks ride on its back and sing carols all December. They only know one word, and it is "Ooooo". Hum along on the bank and they sing louder.',
   'keys-parade': 'Every December the boats in the Keys put on lights and sail in a parade. This fish swims along at the very end and hopes nobody notices that it is not a boat.',
+  'pirate-coin': 'Gold foil outside, chocolate inside. The pirates buried a chest of chocolate coins in the lagoon, and one morning the coins swam away. Do not leave it in the sun!',
   'fjord-aurora': 'On the longest nights its stripes glow just like the northern lights above the fjord. Eagles swoop down to look, thinking the sky fell into the water.',
   'rainbow-mint': 'When it puffs up, Candy Pond smells like peppermint for a whole day. Its tail is the twist of its own wrapper.',
   'galaxy-tree': 'It decorates itself! Every year it picks up a new bauble from the stars at Star Lake, and its star topper shines brightest on Christmas Eve.',

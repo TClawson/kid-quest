@@ -95,7 +95,8 @@ export const FOOTBALL_TWISTS = {
  *   rise: fish swim up toward the surface; burst: a school swims in; special: the map's rare fish comes.
  * look: what the lake shows (a burst with look 'geyser': the river's geyser spouts as the fish come;
  * 'raft': Zion's ducks float by on their raft, and fish keep to the shade under it;
- * 'pies': key lime pies tumble off the old bridge and bob on the water).
+ * 'pies': key lime pies tumble off the old bridge and bob on the water;
+ * 'chest': a pirate chest bobs, sinks to the bottom and opens there, and its gold glitters).
  */
 export const FISHING_EVENTS = {
   'bg-meadow': { name: 'Mayfly hatch', warn: 'Mayflies are hatching!', tip: 'Cast into the rings!', kind: 'spot', look: 'rings' },
@@ -109,6 +110,7 @@ export const FISHING_EVENTS = {
   'bg-west': { name: 'Geyser burst', warn: 'The river is bubbling...', tip: 'Whoosh! The geyser sends fish your way!', kind: 'burst', look: 'geyser' },
   'bg-zion': { name: 'Raft in the shade', warn: 'Paddles! The ducks are rafting down!', tip: 'Fish love its shade: cast there!', kind: 'spot', look: 'raft', drift: 8 },
   'bg-keys': { name: 'Pie truck', warn: 'The pie truck is on the bridge...', tip: 'Splat! Fish love key lime pie!', kind: 'spot', look: 'pies' },
+  'bg-pirate': { name: 'Chest overboard', warn: 'A chest fell off the ship!', tip: 'Fish love shiny gold. Cast at it!', kind: 'spot', look: 'chest' },
   'bg-rainbow': { name: 'Sprinkle shower', warn: 'Sprinkles are falling!', tip: 'Fish love sprinkles: they bite more!', kind: 'spot', look: 'sprinkles', wide: true },
   'bg-galaxy': { name: 'Shooting star', warn: 'A shooting star!', tip: 'The comet fish swims to the splash!', kind: 'special', look: 'star', spot: true },
 };

@@ -14,13 +14,20 @@
 // scales turning red toward the tail), 'crest' (an oarfish's red plumes on its head) and
 // 'sprinkles' (candy sprinkles).
 // shape: 'fish' (default), 'eel', 'shark', 'angel', 'puffer', 'sword', 'box'
+// Skull Lagoon's fish (all real) brought: shape 'trigger' (a queen triggerfish: a tall diamond of a
+// body, its trigger spine, two swept-back fins, a tail with long tips), the marks 'lines' (stripes
+// along the body, in look.bar), 'tiger' (a wahoo's thin wavy bars), 'queen' (the triggerfish's blue
+// bridle) and 'cutlass' (a blade: a bright edge, a body that ends in a point), and bigeye (a
+// squirrelfish's), crestfin (a high spiny fin with a second one behind it), sail (a gafftopsail's
+// tall fin with its streamer), dash (an oarfish's dark dashes) and patch (Old One-Eye's eye patch).
 // tail: 'fork' (default), 'fan', 'shark'
 // December fish (fishing.js SPOTS holiday) have marks of their own: 'globe' (a snow globe with a
 // little pine inside), 'cane' (candy-cane stripes and a crook for a tail), 'present' (wrapping
 // paper, a ribbon and a bow), 'lights' (a string of fairy lights), 'jester' (harlequin diamonds,
 // a fin of three points with bells), 'cocoa' (marshmallows and steam), 'poinsettia', 'aurora'
 // (northern lights), 'mint' (a peppermint swirl, its tail the wrapper's twist), 'choir' (banded like
-// slickrock, three goblin rocks in Santa hats singing on its back) and 'tree' (a
+// slickrock, three goblin rocks in Santa hats singing on its back), 'coin' (a chocolate coin: gold foil with a
+// skull pressed into it, peeling back at the bottom) and 'tree' (a
 // Christmas tree: garlands, baubles and a star on its top fin). Their trimmings are drawn on the
 // same fine pixels, each with an outline in a dark shade of its own color.
 import { canvas } from './play.js';
@@ -66,13 +73,13 @@ export function fishPic(look, len, Z = 1) {
   const mk = look.mark;
   const cane = shape === 'eel' && mk === 'cane';
   const bill = shape === 'sword' ? Math.round(L * 0.24) : 0;
-  const finUp = shape === 'angel' ? 0.66 : shape === 'shark' || shape === 'sword' ? 0.7 : shape === 'eel' ? 0.3 : 0.32;
-  const finDown = shape === 'angel' ? 0.66 : shape === 'shark' ? 0.5 : shape === 'eel' ? 0.3 : 0.22;
+  const finUp = shape === 'angel' ? 0.66 : shape === 'trigger' ? 0.46 : look.sail ? 1.15 : look.crestfin ? 0.55 : mk === 'cutlass' ? 0.36 : shape === 'shark' || shape === 'sword' ? 0.7 : shape === 'eel' ? 0.3 : 0.32;
+  const finDown = shape === 'angel' ? 0.66 : shape === 'trigger' ? 0.46 : shape === 'shark' ? 0.5 : shape === 'eel' ? 0.3 : 0.22;
   // room above the body for what sits on top: a horn, a crown, and the December trimmings
   const trim = { cane: D * 1.95, present: 6 * Z, jester: D * 0.72 + 3 * Z, cocoa: 8 * Z, choir: 7 * Z, tree: D * 0.62 + 4 * Z }[mk] || 0;
   const head = look.mark === 'horn' ? D * 0.7 : look.mark === 'crown' ? D * 0.4 + 2 * Z : look.mark === 'crest' ? D * 1.6 : look.hammer ? D * 0.9 : look.mark === 'scutes' ? D * 0.62 : look.hump ? D * 0.56 : trim;
   const up = Math.round(Math.max(D * finUp, head, tail === 'shark' ? D * 0.5 : 0)) + pad;
-  const down = Math.round(D * Math.max(finDown, look.mark === 'whiskers' || look.barbels ? 0.45 : 0, look.hammer ? 0.62 : 0)) + pad;
+  const down = Math.round(D * Math.max(finDown, look.mark === 'whiskers' || look.barbels ? (look.sail ? 0.6 : 0.45) : 0, look.hammer ? 0.62 : 0)) + pad;
   const tailRoom = cane ? Math.round(D * 1.6) : 0; // the candy cane's crook curls out past the tail end
   const w = L + bill + 2 * pad + tailRoom; const h = up + D + down;
   const x0 = pad + bill; // where the body starts (the nose)
@@ -87,6 +94,10 @@ export function fishPic(look, len, Z = 1) {
     if (u < 0 || u > 1) return null;
     if (shape === 'eel') {
       if (cane && u > CANE_END) return null; // the candy cane's straight runs on into its crook
+      if (mk === 'cutlass') { // a pointed jaw, then a long blade running out to a point
+        const q = u < 0.13 ? 0.3 + 0.7 * Math.sin((Math.PI / 2) * (u / 0.13)) : u < 0.45 ? 1 : Math.max(0.03, 1 - ((u - 0.45) / 0.55) ** 1.25);
+        return [(D / 2) * q, (D / 2) * q];
+      }
       const k = u < 0.08 ? Math.sqrt(u / 0.08) : u < 0.7 || cane ? 1 : 1 - 0.85 * ((u - 0.7) / 0.3);
       return [D / 2 * k, D / 2 * k];
     }
@@ -96,6 +107,8 @@ export function fishPic(look, len, Z = 1) {
     if (shape === 'box') {
       // a boxfish: a box with rounded corners, then a short wrist to its little fan tail
       half = k < 0.16 ? (D / 2) * (0.5 + 0.5 * Math.sqrt(Math.sin((Math.PI / 2) * (k / 0.16)))) : k < 0.86 ? D / 2 : D / 2 - (D / 2 - neck) * ((k - 0.86) / 0.14) ** 0.6;
+    } else if (shape === 'trigger') { // a diamond with soft corners: a long face, a slim wrist
+      half = k < 0.5 ? (D / 2) * (0.1 + 0.9 * Math.sin((Math.PI / 2) * (k / 0.5)) ** 0.85) : D / 2 - (D / 2 - neck * 0.8) * ((k - 0.5) / 0.5) ** 1.35;
     } else if (k < front) {
       const a = k / front;
       half = (D / 2) * (look.snout || shape === 'shark' || shape === 'sword' ? 0.28 + 0.72 * Math.sin((Math.PI / 2) * a) : Math.sqrt(Math.sin((Math.PI / 2) * a)));
@@ -108,6 +121,10 @@ export function fishPic(look, len, Z = 1) {
   const tailAt2 = (u, dy) => {
     if (tail === 'none' || u <= tailAt || u > 1) return false;
     const k = (u - tailAt) / (1 - tailAt);
+    if (shape === 'trigger') { // a crescent, a long thread at each tip
+      if (k > 0.62) return Math.abs(Math.abs(dy) - D * (0.27 + 0.11 * k)) <= D * (0.075 - 0.055 * k);
+      const half = neck * 0.8 + D * 0.3 * k; return Math.abs(dy) <= half && !(k > 0.4 && Math.abs(dy) < D * 0.9 * (k - 0.4));
+    }
     if (tail === 'fork') {
       const half = neck + (D / 2 * 1.1 - neck) * k;
       if (k > 0.5 && Math.abs(dy) < half * (0.5 * (k - 0.5) / 0.5 + 0.1)) return false;
@@ -129,6 +146,13 @@ export function fishPic(look, len, Z = 1) {
     const tri = (a, b, H, peak = 0) => { if (u < a || u > b) return 0; const p = a + (b - a) * peak; return u < p ? H * (u - a) / Math.max(1e-6, p - a) : H * (1 - (u - p) / (b - p)) ** 0.8; };
     if (dir < 0) {
       if (cane) return u > 0.1 && u < CANE_END - 0.05 ? D * 0.44 * Math.min(1, (u - 0.1) / 0.08) * (0.8 + 0.2 * Math.sin(u * 60)) : 0; // a frilly fin ridge all along its back
+      if (mk === 'cutlass') return u > 0.09 && u < 0.93 ? D * 0.3 * Math.min(1, (u - 0.09) / 0.05) * Math.min(1, (0.93 - u) / 0.3) : 0; // one long fin, head to tail
+      if (mk === 'crest') return u > 0.06 && u < 0.98 ? D * 0.34 * (0.82 + 0.18 * Math.sin(u * 80)) * Math.min(1, (u - 0.06) / 0.05, (0.98 - u) / 0.05) : 0;
+      if (shape === 'trigger') return tri(0.3, 0.42, D * 0.34, 0.06) + (u > 0.5 && u < 0.79 ? D * 0.44 * Math.min(((u - 0.5) / 0.16) ** 0.7, ((0.79 - u) / 0.13) ** 0.6, 1) : 0);
+      if (look.sail) return tri(0.24, 0.4, D * 1.1, 0.16) + tri(0.62, 0.68, D * 0.16, 0.3);
+      if (look.crestfin) return u > 0.26 && u < 0.56 ? D * 0.4 * Math.sin(Math.PI * Math.min(1, 0.22 + (u - 0.26) / 0.38)) * (0.74 + 0.26 * Math.abs(Math.sin(u * 62))) : tri(0.58, 0.72, D * 0.42, 0.22);
+      if (mk === 'tiger') return u > 0.2 && u < 0.6 ? D * 0.24 * (0.7 + 0.3 * Math.abs(Math.sin(u * 60))) * Math.min(1, (0.6 - u) / 0.1 + 0.4) : tri(0.62, 0.7, D * 0.4, 0.2);
+      if (mk === 'coin') return tri(0.34, 0.66, D * 0.16, 0.4);
       if (shape === 'eel') return u > 0.28 && u < 0.98 ? D * 0.22 * Math.min(1, (u - 0.28) / 0.1) : 0;
       if (shape === 'box') return 0; // the bow sits where its back fin would be
       if (look.hump) return tri(0.44, 0.64, D * 0.3, 0.1);
@@ -143,6 +167,10 @@ export function fishPic(look, len, Z = 1) {
       if (look.spiny) return u > 0.3 && u < 0.66 ? (u < 0.46 ? H * 1.15 * (0.75 + 0.25 * Math.sin(u * 70)) : H * 0.9 * (1 - (u - 0.46) / 0.2)) : 0;
       return tri(0.36, 0.66, H, 0.05);
     }
+    if (mk === 'cutlass' || mk === 'crest') return 0;
+    if (shape === 'trigger') return u > 0.52 && u < 0.79 ? D * 0.4 * Math.min(((u - 0.52) / 0.15) ** 0.7, ((0.79 - u) / 0.12) ** 0.6, 1) : tri(0.36, 0.48, D * 0.1, 0.5);
+    if (mk === 'tiger') return tri(0.62, 0.7, D * 0.36, 0.2) + tri(0.26, 0.32, D * 0.2, 0.3);
+    if (look.crestfin) return tri(0.3, 0.42, D * 0.24, 0.2) + tri(0.6, 0.72, D * 0.36, 0.15);
     if (shape === 'eel') return u > (cane ? 0.42 : 0.5) && u < (cane ? CANE_END - 0.05 : 0.98) ? D * (cane ? 0.26 : 0.2) * Math.min(1, (u - (cane ? 0.42 : 0.5)) / 0.1) : 0;
     if (shape === 'box') return tri(0.64, 0.76, D * 0.12, 0.4);
     if (shape === 'shark') return tri(0.24, 0.36, D * 0.5, 0.15) + tri(0.62, 0.68, D * 0.18, 0.3);
@@ -215,6 +243,20 @@ export function fishPic(look, len, Z = 1) {
       if (m === 'bars' && u > 0.2 && u < 0.76 && Math.floor(u * 9 + (fine && dith ? 0.06 : 0)) % 2 === 0 && v < 0.74) col = look.bar || look.back;
       if (m === 'stripe' && Math.abs(v - 0.5) < 0.09 && u > 0.12 && u < (shape === 'eel' ? 0.95 : 0.8) && Math.sin(u * 46) > -0.7) col = look.bar || look.back;
       if ((m === 'spots' || m === 'glow' || m === 'sugar') && u > 0.16 && u < (shape === 'eel' ? 0.95 : 0.78) && v < (m === 'sugar' ? 0.9 : 0.68) && cell(7, 13, m === 'sugar' ? 5 : 9) && (i % Z === 0 || !fine)) col = m === 'sugar' ? '#ffffff' : m === 'glow' && cell(3, 1, 2) ? '#ffffff' : look.spot || look.belly;
+      if (m === 'lines' && u > 0.13 && u < 0.79 && v > 0.12 && v < 0.94) { // stripes along it, tilted a little lower down
+        const q = (v * D + (v > 0.5 ? (0.45 - u) * L * 0.12 : 0)) / Math.max(4, D / 5.4); if (((q % 1) + 1) % 1 < 0.42) col = v > 0.72 && look.crestfin ? shade(look.bar, 0.3) : look.bar;
+      }
+      if (m === 'tiger' && u > 0.16 && u < 0.79 && v < 0.82) { const q = u * L + Math.sin(v * 9 + Math.floor(u * L / 5)) * 1.1; if (((q % 5) + 5) % 5 < (v < 0.5 ? 2 : 1)) col = look.bar; }
+      if (m === 'cutlass') col = v < 0.16 ? look.back : v < 0.3 ? look.side : v < 0.46 ? '#ffffff' : v < 0.56 && u > 0.12 ? shade(look.back, 0.25) : v < 0.8 ? look.side : shade(look.back, 0.35); // a blade: a dark spine, a gleam, a groove
+      if (m === 'queen') {
+        // yellow face, two blue bands from the mouth to under the fin, a blue ring at the tail
+        if (u < 0.3 && v > 0.42) col = v > 0.7 ? '#ffd86a' : '#ffc24a';
+        const b1 = 0.52 + 0.55 * u; const b2 = 0.7 + 0.5 * u;
+        if (u > 0.05 && u < 0.33 && (Math.abs(v - b1) < 0.055 || (u > 0.09 && Math.abs(v - b2) < 0.045))) col = look.bar;
+        if (Math.abs(u - 0.755) < 0.014 || Math.abs(u - 0.715) < 0.01) col = '#3fb4f0';
+        if (u > 0.36 && u < 0.7 && v < 0.62 && (i + j) % 6 === 0 && (j >> 1) % 2 === 0) col = shade(look.back, -0.2); // fine slanting lines
+      }
+      if (look.dash && u > 0.12 && u < 0.92 && v > 0.22 && v < 0.78 && Math.floor(i / Z + Math.floor(j / Z) * 0.6) % 6 === 0 && hash(Math.floor(i / (6 * Z)), Math.floor(j / (2 * Z))) > 0.4) col = look.dash;
       if (m === 'peacock' && v < 0.7 && [0.3, 0.47, 0.64].some((q) => Math.abs(u - q) < 0.035)) col = '#2b3a1a';
       if (m === 'flame' && u > 0.2 && u < 0.78 && v > 0.32 + 0.16 * Math.sin(u * 30 + (v > 0.6 ? 1 : 0)) && v < 0.86) col = v > 0.6 ? '#ffd43b' : '#ff922b';
       if (m === 'comet' && u > 0.18 && u < 0.78 && cell(5, 3, 7)) col = '#ffffff';
@@ -260,13 +302,14 @@ export function fishPic(look, len, Z = 1) {
     }
   }
   // the eye
-  const eu = shape === 'eel' ? 0.06 : shape === 'shark' ? 0.1 : shape === 'sword' ? 0.08 : look.snout ? 0.15 : shape === 'angel' ? 0.14 : shape === 'box' ? 0.13 : 0.11;
-  const ex = look.hammer ? X(0.035) : X(eu); const ey = Math.round(cy - D * (look.hammer ? 0.52 : shape === 'eel' ? 0.1 : 0.18));
-  const eyeR = fine ? (L > 36 ? 2 : 1) : 0;
+  const eu = shape === 'eel' ? 0.06 : shape === 'shark' ? 0.1 : shape === 'sword' ? 0.08 : look.snout ? 0.15 : shape === 'angel' ? 0.14 : shape === 'box' ? 0.13 : shape === 'trigger' ? 0.25 : 0.11;
+  const ex = look.hammer ? X(0.035) : X(eu); const ey = Math.round(cy - D * (look.hammer ? 0.52 : shape === 'eel' ? 0.1 : shape === 'trigger' ? 0.24 : 0.18));
+  const eyeR = fine ? (L > 36 ? 2 : 1) + (look.bigeye ? 1 : 0) : 0;
   const eye = (cx, cyy) => {
     if (!fine) { px(cx, cyy, look.eye || '#ffffff'); px(cx + 1, cyy, INK); return; }
     for (let a = -eyeR; a <= eyeR; a += 1) for (let bb = -eyeR; bb <= eyeR; bb += 1) if (a * a + bb * bb <= eyeR * eyeR + 1) px(cx + a, cyy + bb, look.eye || '#ffffff');
     px(cx - 1, cyy, INK); px(cx, cyy, INK); if (eyeR > 1) { px(cx - 1, cyy + 1, INK); px(cx, cyy + 1, INK); }
+    if (look.bigeye) for (let a = -1; a <= 1; a += 1) for (let bb = -1; bb <= 1; bb += 1) px(cx + a, cyy + bb, INK); // a big dark pupil
     px(cx - 1, cyy - 1 + (eyeR > 1 ? 0 : 0), '#ffffff');
   };
   if (cane && fine) { // a dark ring round its eye, so it shows on the white stripes
@@ -328,6 +371,18 @@ export function fishPic(look, len, Z = 1) {
       }
       px(hx + Math.round(hgt * 0.35), hy - hgt, INK);
     }
+  }
+  if (look.sail) { // the streamer off the tall fin's tip, and off the side fin
+    const sx = X(0.27); const sy = Math.round(cy - D * 1.42);
+    for (let k = 0; k < L * 0.26; k += 1) px(sx + k, sy + Math.round((k / (L * 0.26)) ** 1.6 * D * 0.42), k % 3 === 2 ? shade(look.fin, -0.3) : INK);
+    for (let k = 0; k < L * 0.2; k += 1) px(X(0.3) + k, Math.round(cy + D * 0.34 + k * 0.22), INK);
+  }
+  if (shape === 'trigger' && fine) { // the trigger: a strong spine, and the little one that locks it
+    const sx = X(0.31); const sy = Math.round(top(0.31)); for (let k = 0; k < D * 0.3; k += 1) { px(sx + Math.round(k * 0.25), sy - k, '#ffe9a0'); px(sx + 1 + Math.round(k * 0.25), sy - k, look.fin); }
+  }
+  if (look.patch && fine) { // an eye patch on its strap
+    for (let k = -Math.round(D * 0.6); k <= Math.round(D * 0.6); k += 1) { const yy = ey + k; if (yy > top(eu) - 1 && yy < bot(eu) + 1) px(ex + 1 + Math.round(-k * 0.35), yy, INK); }
+    for (let a = -2; a <= 3; a += 1) for (let bb = -2; bb <= 2; bb += 1) if (Math.abs(a - 0.5) + Math.max(0, bb) * 1.2 <= 3.8) px(ex + a, ey + bb, a === -1 && bb === -1 ? '#7e7c94' : a <= 0 && bb < 0 ? '#34324a' : '#1c1a2e');
   }
   if (look.flap) // bluegill's dark ear flap
     for (let a = 0; a < Z + 1; a += 1) for (let bb = 0; bb < Z; bb += 1) px(ex + 3 * Z + a, ey + Z + bb, INK);
@@ -393,7 +448,7 @@ export function fishPic(look, len, Z = 1) {
 // Each December fish's mark: its trimmings (kind 3 in the mask, each pixel's color in deco, drawn
 // with a 1-pixel outline in a dark shade of its own color), its own colors for the body and fins
 // (color() gives a pixel's color, or null for the fish's usual one), and pixels drawn last (after).
-const DEC_MARKS = new Set(['globe', 'cane', 'present', 'lights', 'jester', 'cocoa', 'poinsettia', 'aurora', 'mint', 'tree', 'choir']);
+const DEC_MARKS = new Set(['globe', 'cane', 'present', 'lights', 'jester', 'cocoa', 'poinsettia', 'aurora', 'mint', 'tree', 'choir', 'coin']);
 
 function december(look, g) {
   const mk = look.mark;
@@ -666,6 +721,28 @@ function december(look, g) {
     };
   }
 
+  if (mk === 'coin') {
+    // a chocolate coin: gold foil with a milled rim and a skull pressed into it, the foil peeling
+    // back at the bottom, and a bite of chocolate showing
+    const sx = X(0.44); const R = D * 0.5; const G = ['#7a4a1c', '#b0741e', '#e0a52c', '#fbd04e', '#fff0a0', '#fffaec'];
+    const SK = R >= 13 ? ['..WWWWW..', '.WWWWWWW.', 'WWWWWWWWW', 'WKKWWWKKW', 'WKKWWWKKW', 'WWWWKWWWW', '.WWWWWWW.', '..WKWKW..', '..WKWKW..'] : ['.WWWWW.', 'WWWWWWW', 'WKKWKKW', 'WWWKWWW', '.WWWWW.', '.WKWKW.'];
+    const kx = Math.round(sx + R * 0.16 - SK[0].length / 2); const ky = Math.round(cy - SK.length / 2 + 1);
+    color = (i, j, u, v, k, dith) => {
+      if (k === 2) return (i + j) % 3 === 0 ? G[1] : u > 0.8 && i % 2 ? G[4] : G[2]; // crinkled foil fins
+      const dx = i + 0.5 - sx; const dy = j + 0.5 - cy; const r = Math.hypot(dx, dy * 1.02) / R; const lt = -(dx * 0.6 + dy * 0.8) / R;
+      // the peel: chocolate below a ragged edge at the lower right
+      const peel = dx * 0.62 + dy * 0.8 - R * (0.6 + 0.07 * Math.sin(dx * 0.9));
+      if (peel > 1.6) return lt < -0.86 ? '#4a2a1e' : (i + j * 2) % 9 === 0 ? '#ae7a58' : dith ? '#7a4a36' : '#6a3e2c';
+      if (peel > 0) return G[5]; if (peel > -1.4) return G[1];
+      const c = SK[j - ky]?.[i - kx];
+      if (c === 'W') return SK[j - ky - 1]?.[i - kx - 1] !== 'W' ? G[5] : G[4]; if (c === 'K') return G[1];
+      if (SK[j - ky - 1]?.[i - kx - 1] === 'W') return G[1]; // pressed in: its shade
+      if (r > 0.84) return Math.floor(Math.atan2(dy, dx) * R * 0.55 + 50) % 2 ? (lt > 0 ? G[4] : G[2]) : G[1]; // the milled rim
+      if (r > 0.76) return lt > 0 ? G[1] : G[4];
+      return lt > 0.38 + (dith ? 0.08 : -0.04) ? G[4] : lt < -0.36 + (dith ? 0.08 : -0.04) ? G[2] : G[3];
+    };
+  }
+
   if (mk === 'tree') {
     // a Christmas tree: green all over, gold garlands across it, baubles, and a star on its top fin
     const P = Math.max(6, Math.round(D * 0.3));
@@ -723,6 +800,10 @@ const BAITS = {
   trailmix: [['.TT...', 'TWTR..', '.TTRR.', 'BB.PP.', 'BB.PP.', '......'], { T: '#d09a58', W: '#f8dca8', R: '#e8483a', B: '#3a8ad8', P: '#6a3a5a' }],
   dryfly: [['..WW..', '.WWW..', 'K.WBBT', 'KBBYBT', '.O.O..', 'O...O.'], { K: INK, W: '#dfeef2', B: '#8c6852', Y: '#eebe48', T: '#c4ac90', O: '#c87152' }],
   campspoon: [['.KKK..', 'KSWSK.', 'KSSSK.', '.KSK..', '..KSK.', '...KSK'], { K: INK, S: '#ced4da', W: '#ffffff' }],
+  // Skull Lagoon: a ship's biscuit with its holes, a parrot's long feather, a gold doubloon
+  biscuit: [['.KKKK.', 'KTTTDK', 'KTHTHK', 'KTTTDK', 'KTHTHK', '.KKKK.'], { K: INK, T: '#e6c18e', D: '#c89a62', H: '#8a5a34' }],
+  plume: [['....RR', '...RRK', '..YYK.', '.GGK..', 'BBK...', 'W.....'], { K: INK, R: '#e8483a', Y: '#fbd04e', G: '#37b24d', B: '#2f8ae0', W: '#fff6dc' }],
+  doubloon: [['.KKKK.', 'KYWYGK', 'KWGGYK', 'KYGYGK', 'KGYGGK', '.KKKK.'], { K: INK, G: '#e0a52c', Y: '#fbd04e', W: '#fffaec' }],
   star: [['..Y...', '.YYY..', 'YYWYY.', '.YYY..', '.Y.Y..', '..R...'], { Y: '#fcc419', W: '#ffffff', R: '#e03131' }],
 };
 export const BAIT_ART = Object.keys(BAITS);
@@ -747,5 +828,54 @@ export function baitArt(id, Z = 1) {
       x.fillStyle = k; x.fillRect(i * Z + a, j * Z + b, 1, 1);
     }
   }
+  return c;
+}
+
+// ---------- the pirates' chest ----------
+// Skull Lagoon's event (fishing.js drawChest): a barrel-lidded chest of tarred planks with gold
+// straps, in fine pixels, shut, or open with its gold heaped up. Lit from the upper left, inked.
+const CHEST_PAL = { k: INK, d: '#543430', w: '#744a38', W: '#966444', L: '#b88458', g: '#b0741e', G: '#e0a52c', Y: '#fbd04e', H: '#fff0a0', o: '#3a1c24', i: '#38242e', r: '#ea6650', R: '#c83e40', b: '#62ccbe', B: '#1f8eae', p: '#fffaec' };
+const CHEST_BODY = [
+  'kGGGGGGGGGGGGGGGGGGGGGGGGGGGGk',
+  'kHYYYYYYYYYYYGkkkGYYYYYYYYYYgk',
+  'kwLLLGYgLLLLLGYYYgLLLLGYgLLWdk',
+  'kLWWWGYgWWWWWGYkYgWWWWGYgWWwdk',
+  'kLWWWGYgWWWWWGYkYgWWWWGYgWWwdk',
+  'kwwwwGYgwwwwwwGYgwwwwwGYgwwddk',
+  'kLWWWGYgWWWLWWWWWWWLWWGYgWWwdk',
+  'kLWWWGYgWWWWWWWWWWWWWWGYgWWwdk',
+  'kwwwwGYgwwwwwwwwwwwwwwGYgwwddk',
+  'kLWWWGYgWLWWWWWWLWWWWWGYgWWwdk',
+  'kYYYYYYYYYYYYYYYYYYYYYYYYYYGgk',
+  '.kkkkkkkkkkkkkkkkkkkkkkkkkkkk.',
+];
+const CHEST_SHUT = [
+  '....kkkkkkkkkkkkkkkkkkkkkk....',
+  '..kkLLLHYgLLLLLLLLLLLHYgLWkk..',
+  '.kLLLLLGYgLLLLLLLLLLLGYgWWwwk.',
+  '.kLWWWWGYgWWWWWWWWWWWGYgWWwdk.',
+  'kwwwwwGYgwwwwwwwwwwwwwGYgwwddk',
+  'kLWWWWGYgWWWWWWWWWWWWWGYgWWwdk',
+  'kLWWWWGYgWWWWWWWWWWWWWGYgWWwdk',
+];
+const CHEST_OPEN = [
+  '....kkkkkkkkkkkkkkkkkkkkkk....',
+  '..kkGYYYYYYYYYYYYYYYYYYYYGkk..',
+  '.kGiiiiGgiiiiiiiiiiiiGgiiiigk.',
+  '.kGioooGgooooooooooooGgoooigk.',
+  'kGiooooGgoooooYYoooooGgooooigk',
+  'kGioooooooYYoYHYYoYGooooooooik',
+  'kgiooYYoYYHYYYYGYYHYYorroooogk',
+  'kgoYYHYYYpYYGYbbYYYYYrRrYYoogk',
+  'kgYHYYGYYYYYYYbBBYYHYGRYHYYogk',
+  'kYYYYYYYHYYGYYYBYYYYYYYYYYGYgk',
+];
+const chests = new Map();
+export function chestPic(open) {
+  if (chests.has(open)) return chests.get(open);
+  const rows = [...(open ? CHEST_OPEN : CHEST_SHUT), ...CHEST_BODY];
+  const c = canvas(30, rows.length); const x = c.getContext('2d');
+  rows.forEach((row, j) => { for (let i = 0; i < row.length; i += 1) if (CHEST_PAL[row[i]]) { x.fillStyle = CHEST_PAL[row[i]]; x.fillRect(i, j, 1, 1); } });
+  chests.set(open, c);
   return c;
 }

@@ -227,6 +227,7 @@ const SHELL = [
   'js/lakeart.js',
   'js/lakekit.js',
   'js/lakelooks.js',
+  'js/pirateshapes.js',
   'js/phototrain.js',
   'js/critters.js',
   'js/critterart.js',
