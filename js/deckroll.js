@@ -112,7 +112,7 @@ export function deckTone(cols, mixc, lit, N, P = 0, BH = 11) {
   const n = P ? Math.round(P / LEN) : 0;
   return (x, y) => {
     const row = Math.floor(y / BH); const v = y - row * BH;
-    const at = x + Math.floor(h2(row, 1, 61) * LEN); const m = Math.floor(((at % LEN) + LEN) % LEN); let id = Math.floor(at / LEN); if (n) id = ((id % n) + n) % n;
+    const at = x + Math.floor(h2(row, 1, 71) * LEN); const m = Math.floor(((at % LEN) + LEN) % LEN); let id = Math.floor(at / LEN); if (n) id = ((id % n) + n) % n;
     if (v === BH - 1) return h2(x >> 2, row, 7) < 0.12 ? mixc(seam, dark, 0.5) : seam; // tar in the seams
     if (m === 0) return seam;
     const c = tones[Math.floor(h2(id, row, 62) * 5)];

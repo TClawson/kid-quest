@@ -606,7 +606,7 @@ export const CRITTERS = [
     wow: 'This tiny jewel weighs about as much as two pennies. With that little bill it digs a tunnel into a bank of clay, as long as a school ruler, and lays its eggs in a room at the end.',
   },
   {
-    id: 'pirate-hawksbill', map: 'bg-pirate', name: 'Hawksbill sea turtle', rarity: 'rare', how: ['surface', 'surface'], from: 'water', sea: true,
+    id: 'pirate-hawksbill', map: 'bg-pirate', name: 'Hawksbill sea turtle', rarity: 'rare', how: ['surface', 'far'], from: 'water', sea: true,
     look: { plan: 'turtle', flippers: true, len: 44, fur: '#c8a860', shell: '#b8682c', belly: '#fcecb8', dark: '#4a2a24', headR: 0.1 },
     where: 'Hawksbills swim over coral reefs in warm seas. Many of them live in the Caribbean.',
     eats: 'Sponges, most of all. It is the only sea turtle that can live mainly on sponges.',

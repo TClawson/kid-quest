@@ -122,6 +122,30 @@ test('the Florida Keys garden keeps to the dry land of the two big keys', () => 
   assert.ok(apart(s.flowers) >= 8, 'no two flowers share a spot');
 });
 
+test('the Buccaneer Bay garden keeps to the dry land of the two big islands', () => {
+  const L = villageLayout('bg-pirate');
+  const s = BLOOM_SPOTS['bg-pirate'];
+  const inBox = (p, [x, y, w, h], pad = 0) => p.x > x - pad && p.x < x + w + pad && p.y > y - pad && p.y < y + h + pad;
+  const people = [...L.slots.morning, ...L.slots.afternoon, L.shop, L.chest, L.coach, L.start, L.landmark.stand];
+  const [sea] = L.water;
+  const named = [...s.trees.map((p, i) => ({ ...p, n: `tree ${i}` })), ...s.flowers.map((p, i) => ({ ...p, n: `flower ${i}` }))];
+  for (const p of named) {
+    assert.ok(['north', 'south'].includes(isleAt(sea, p.x, p.y).id), `${p.n} is on one of the two big islands`);
+    assert.ok(isleDepth(sea, p.x, p.y) < -6, `${p.n} is up from the lapping water`);
+    assert.ok(!L.blocked(p.x, p.y), `${p.n} is not in the way`);
+    assert.ok(!L.covered(p.x, p.y), `${p.n} is not behind a house or a standing thing`);
+    assert.ok(!L.crossings.some((c) => inBox(p, [c.x, c.y, c.w, c.h], 3)), `${p.n} is off the rope bridge and the dock`);
+    assert.ok(![L.green.left, L.green.right].some((g) => inBox(p, [g.x, g.y, g.w, g.h], 4)), `${p.n} is off the lagoon and the field`);
+    assert.ok(!inBox(p, [L.plot.x, L.plot.y, L.plot.w, L.plot.h + L.plot.fence], 4), `${p.n} is not in the kid's garden`);
+    assert.ok(!inBox(p, [L.landmark.x, L.landmark.y, L.landmark.w, L.landmark.h], 4), `${p.n} is clear of the landmark`);
+    assert.ok(people.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= 10), `${p.n} is not where somebody stands`);
+  }
+  assert.ok(s.trees.some((p) => p.y < 300) && s.trees.some((p) => p.y > 430), 'trees on both islands');
+  const apart = (list) => Math.min(...list.flatMap((a, i) => list.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+  assert.ok(apart(s.trees) >= 16, 'no two trees share a spot');
+  assert.ok(apart(s.flowers) >= 8, 'no two flowers share a spot');
+});
+
 test('every village has garden critters for each level of care', () => {
   for (const map of VILLAGE_THEMES) {
     const list = CRITTERS[map];

@@ -46,6 +46,7 @@ const MAP = {
   'bg-west': { ink: '#2a1a26', shade: '60,24,40' },
   'bg-zion': { ink: '#2a1a26', shade: '44,30,50' },
   'bg-keys': { ink: '#2c2140', shade: '24,40,70' },
+  'bg-pirate': { ink: '#241a34', shade: '56,36,46' },
 };
 const mapOf = (id) => (MAP[id] ? id : 'bg-meadow');
 
@@ -182,6 +183,7 @@ const TIRED = {
   'bg-west': { tint: '#b4966a', brown: ['#6a4430', '#94602e', '#c08a3a', '#dcb05a'] }, // sun-scorched
   'bg-zion': { tint: '#ac9660', brown: ['#6e4430', '#9a602e', '#c48a3a', '#e0b45e'] },
   'bg-keys': { tint: '#b8a078', brown: ['#6e4a3c', '#9a6a40', '#c49450', '#e4c07c'] }, // burned by the salt
+  'bg-pirate': { tint: '#b89a70', brown: ['#6a4234', '#9a6840', '#c8944c', '#e6c078'] },
 };
 
 /** Wilt the living parts of a sprite: duller colour, a few leaves browning, petals dropping at 2 and 3. */
@@ -4120,6 +4122,220 @@ CRITTERS_ART['bg-keys'] = {
   marshrabbit: (f) => critterOf('bg-keys', MARSHRABBIT[f], { f: '#7a5440', s: '#a0745a', h: '#8c624a', e: '#6a4636', i: '#d89a8a', n: '#3a2430', d: '#5e3e34' }, { feet: true, shadow: [5, 1.2] }),
   // a magnificent frigatebird: long bent wings, a forked tail, a red throat
   frigatebird: (f) => critterOf('bg-keys', FRIGATE[f], { b: ['#3a3454', 'fur'], B: ['#2a2442', 'fur'], r: ['#f0384a', 'fur'], y: ['#f0e8d8', 'spark'] }),
+};
+
+// ---------- Buccaneer Bay: the sunny islands' own fruit trees, flowers and small animals ----------
+// Trees the sailors knew: mangoes and breadfruit came here on ships, and the calabash's hard round
+// gourds made good cups and bowls. The headlight beetle is real (Pyrophorus noctilucus, a click beetle
+// of Cuba, Puerto Rico and Jamaica): two lamps at the back corners of its neck shield, that glow and
+// do not flash. Checked 2026-12-25: en.wikipedia.org/wiki/Pyrophorus_noctilucus, and for the Cuban
+// parrot's colors animaldiversity.org/accounts/Amazona_leucocephala.
+const PIR = {
+  mango: ['#123a40', '#1a5044', '#246c4a', '#388a4c', '#5cab50', '#90cc60', '#cdec90'], // (pirateart.js PR.leaf)
+  bread: ['#143c3a', '#1e5640', '#2c7448', '#48944c', '#74b454', '#a0cc62', '#d0e68c'],
+  cala: ['#1c4a3a', '#2a6442', '#408248', '#629e50', '#8cbc5c', '#b8d870', '#e2f0a0'],
+  bark: ['#22182c', '#38242e', '#543430', '#744a38', '#966444', '#b88458', '#d8a878'],
+  pale: ['#4a4464', '#6a6480', '#8c7c80', '#ac9a90', '#cab8a4', '#e4d4bc', '#f6ead0'],
+  soil: ['#7c5668', '#a87c74', '#cfa27e', '#e6c18e'],
+  gloss: ['#123a40', '#1a5044', '#246c4a', '#388a4c', '#5cab50', '#90cc60', '#cdec90'],
+};
+const PSTAKE = { stake: ['#744a38', '#b88458', '#f0cc9c'], tie: '#c83e40' };
+const pirateSapling = (BK, P) => (s, fx, fy, o) => sapling(s, fx, fy, { ...o, BK, P, soil: PIR.soil, ...PSTAKE });
+/** A round fruit hanging on its stalk: C = [dark, mid, light, shine]. */
+const hangFruit = (s, x, y, rows, C, stalk) => { for (let k = 1; k <= stalk; k += 1) s.set(x + 1, y - k, '#744a38', tg('wood', '#543430')); dab(s, x, y, rows, { a: C[0], b: C[1], c: C[2], w: C[3] }, tg('fruit', C[0])); };
+
+/** A mango tree: a big dark dome, long leaves in drooping bunches, young ones wine red, mangoes on long stalks (green, then gold with a red cheek). */
+function mangoTree(s, stage, wilt, v) {
+  const P = PIR.mango; const BK = PIR.bark;
+  const t = roundTree(s, stage, wilt, v, { P, BK, soil: PIR.soil, sapling: pirateSapling(BK, P), tpl: ROUND, ry: 0.84, Rk: 1.08, th: 0, ...PSTAKE });
+  if (!t) return;
+  const { fx, fy, flip, cy, R, box, inCrown, keep } = t;
+  sprinkle(box, stage < 3 ? 5 : 4, v + 11, inCrown, (x, y, k) => { // hanging bunches of long leaves
+    const lit = (x - fx) * 0.5 + (y - cy) < 0; const young = stage >= 2 && h2(k, v, 12) < 0.1; const c = young ? ['#8a3a44', '#c8605a', '#f09a78'] : lit ? [P[3], P[5], P[6]] : [P[2], P[3], P[4]];
+    dab(s, x - 1, y - 1, k % 2 ? ['.c.', 'bcb', 'b.b', 'a.a'] : ['cb.', '.cb', '.b.', 'a..'], { a: c[0], b: c[1], c: c[2] }, tg('leaf', young ? '#7a3040' : P[2]));
+  });
+  if (stage >= 4) [[-0.7, 0.3], [-0.28, 0.42], [0.2, 0.32], [0.64, 0.38], [-0.46, -0.06], [0.4, -0.1], [0.04, 0.02]].slice(0, stage === 4 ? 4 : 7).forEach(([u, w], q) => {
+    if (!keep(q + 2)) return; const x = Math.round(fx + u * R * flip); const y = Math.round(cy + w * R);
+    hangFruit(s, x, y, stage === 4 ? ['.cb', 'cbb', 'bba', '.a.'] : ['.cb.', 'cwbb', 'ccba', '.bba', '..a.'], stage === 4 ? ['#4e8a3a', '#7ab44c', '#b4d870', '#e8f8a8'] : q % 3 === 1 ? ['#c83e40', '#ea6650', '#fbd04e', '#fff0a0'] : ['#e08a30', '#fbb83e', '#ffe07a', '#fffaec'], 2 + (q % 2));
+  });
+  if (stage === 5) [[-13, 1], [11, 2], [16, 0]].forEach(([dx, dy], k) => { if (keep(k + 9)) dab(s, fx + dx * flip, fy + dy - 1, ['cb.', 'bba'], { a: '#c83e40', b: '#fbb83e', c: '#ffe07a' }, tg('fruit', '#b0541e')); });
+}
+
+/** A calabash tree: long wandering branches with leaves all along them, and great round gourds that grow right on the trunk and limbs. */
+function calabash(s, stage, wilt, v) {
+  const P = PIR.cala; const BK = PIR.pale;
+  const limbs = (fx, fy, cy, R, tw, flip) => {
+    const fork = Math.round(fy - (fy - cy) * 0.4); trunk(s, fx, fork, fy, Math.max(1, tw - 1), tw, BK, { roots: stage >= 4 ? stage - 2 : 0, seed: v });
+    if (stage < 3) { branch(s, fx, fork, fx, Math.round(cy), Math.max(1, tw - 1), BK); return; }
+    [[-0.95, 0.02, 0], [0.92, -0.06, 0], [-0.4, -0.55, 1], [0.42, -0.6, 0]].forEach(([u, dv, w]) => branch(s, fx, fork + 1, Math.round(fx + u * R * flip), Math.round(cy + dv * R), Math.max(1, tw - 3 + w), BK));
+  };
+  const t = roundTree(s, stage, wilt, v, { P, BK, soil: PIR.soil, sapling: pirateSapling(BK, P), tpl: OPEN, ry: 0.8, Rk: 1.02, th: 5, ...PSTAKE, trunk: limbs });
+  if (!t) return;
+  const { fx, fy, flip, cy, R, box, inCrown, keep } = t;
+  sprinkle(box, 4, v + 21, inCrown, (x, y, k) => { const i = (y < cy ? 5 : 4) - (k % 3 === 0 ? 1 : 0); dab(s, x - 1, y - 1, k % 2 ? ['b.b', '.b.'] : ['.b.', 'b.b'], { b: P[i] }, tg('leaf', P[2])); });
+  if (stage >= 3) {
+    // the gourds: big as a buddy's head, shiny, a pale sheen at the upper left
+    const ripe = stage === 5; const G = ripe ? ['#4a7a3a', '#6ea048', '#a0c85a', '#e0f0a4'] : ['#3a7044', '#5a9850', '#90c468', '#d4f0a0'];
+    [[-0.5, 0.42, 2], [0.5, 0.36, 2], [0.04, 0.6, 1], [-0.86, 0.3, 1], [0.86, 0.22, 1]].slice(0, stage === 3 ? 2 : stage === 4 ? 3 : 5).forEach(([u, w, big], q) => {
+      if (!keep(q + 1)) return; const x = Math.round(fx + u * R * flip) - 2; const y = Math.round(cy + w * R) - 1; const C = ripe && q % 3 === 2 ? ['#7a4a2e', '#a87048', '#d8a878', '#fff0d0'] : G;
+      hangFruit(s, x, y, big === 2 ? ['..bbb..', '.cwcbb.', 'cwccbba', 'cccbbba', 'cbbbbaa', '.bbbaa.', '..aaa..'] : ['.bbb.', 'cwcbb', 'ccbba', 'bbbaa', '.aaa.'], C, 1);
+    });
+  }
+  if (stage === 5) { const x = fx + 12 * flip; if (keep(8)) dab(s, x - 3, fy - 1, ['aeeeeb', '.bcca.', '..ba..'], { a: '#744a38', b: '#966444', c: '#d8a878', e: '#38242e' }, tg('wood', '#543430')); } // a gourd cut in half: a pirate's bowl
+}
+
+/** A breadfruit: great leaves cut like hands, in whorls, and bumpy yellow-green fruit as big as a ball. */
+const HAND = [['c.c.c..', '.bcbcb.', 'cbbcbbb', '.bbbcba', '..ab.a.'], ['..c.c.c', '.bcbcb.', 'bbbcbbc', 'abcbbb.', '.a.ba..']];
+function breadfruit(s, stage, wilt, v) {
+  const P = PIR.bread; const BK = PIR.bark;
+  const t = roundTree(s, stage, wilt, v, { P, BK, soil: PIR.soil, sapling: pirateSapling(BK, P), tpl: OVAL, ry: 0.92, Rk: 0.96, th: 2, ...PSTAKE });
+  if (!t) return;
+  const { fx, fy, flip, cy, R, box, clumps, keep } = t;
+  sprinkle([box[0], box[1], box[2], box[3]], stage < 3 ? 5 : 6, v + 31, (x, y) => clumps.some(([cx, yy, r]) => Math.hypot(x - cx, (y - yy) / 0.92) < r * 0.96), (x, y, k) => {
+    if (wilt && h2(k, v, 33) < wilt * 0.1) return; const l = -(((x - fx) / R) * 0.5 + ((y - cy) / R) * 0.75) + (h2(k, 6, v) - 0.5) * 0.4; const i = l > 0.4 ? 5 : l > -0.1 ? 4 : 3;
+    dab(s, x - 3, y - 2, HAND[k % 2], { a: P[i - 2], b: P[i], c: P[Math.min(6, i + 1)] }, tg('leaf', P[2]));
+  });
+  if (stage >= 3) [[-0.46, 0.34], [0.5, 0.26], [0.02, 0.5], [-0.2, -0.1], [0.36, -0.34], [-0.62, -0.1]].slice(0, stage === 3 ? 2 : stage === 4 ? 4 : 6).forEach(([u, w], q) => {
+    if (!keep(q + 4)) return; const x = Math.round(fx + u * R * flip) - 2; const y = Math.round(cy + w * R);
+    hangFruit(s, x, y, ['.bcb.', 'cwcbc', 'bcbcb', 'cbcba', '.bab.'], stage === 5 ? ['#8a8a34', '#b8b448', '#e4dc70', '#fff8b4'] : ['#4e8a3a', '#7ab04a', '#a8d064', '#e0f4a0'], 1);
+  });
+  if (stage === 5 && keep(12)) dab(s, fx - 14 * flip, fy - 2, ['.bcb.', 'cwcba', 'bcbba', '.baa.'], { a: '#8a8a34', b: '#b8b448', c: '#e4dc70', w: '#fff8b4' }, tg('fruit', '#6e6a2a'));
+}
+
+TREES['bg-pirate'] = {
+  kinds: ['mango', 'coconut', 'calabash', 'frangipani', 'breadfruit', 'banana', 'seagrape'],
+  draw(s, kind, stage, wilt, v) {
+    if (kind === 'mango') return mangoTree(s, stage, wilt, v);
+    if (kind === 'coconut') return coconut(s, stage, wilt, v);
+    if (kind === 'calabash') return calabash(s, stage, wilt, v);
+    if (kind === 'frangipani') return frangipani(s, stage, wilt, v);
+    if (kind === 'breadfruit') return breadfruit(s, stage, wilt, v);
+    if (kind === 'banana') return bananaPlant(s, stage, wilt, v);
+    return seaGrape(s, stage, wilt, v);
+  },
+};
+
+/** A broad leaf on its stalk, a pale rib down the middle: w wide, h tall, leaning by lean. */
+function oarLeaf(s, x0, x1, top, w, h, P, lean = 0) {
+  stem(s, x0, FY, x1, top + h, 0, [P[2], P[3]]);
+  for (let k = 0; k <= h; k += 1) {
+    const u = k / h; const half = w * Math.sin(Math.PI * Math.min(1, u * 0.86 + 0.1)) ** 0.8; const cx = x1 + lean * (1 - u);
+    for (let q = -half; q <= half; q += 1) s.set(Math.round(cx + q), top + k, Math.abs(q) < 0.6 ? P[5] : q < 0 ? ((k + Math.round(q)) % 3 === 0 ? P[3] : P[4]) : (k - Math.round(q)) % 3 === 0 ? P[1] : P[3], tg('leaf', P[2]));
+  }
+}
+
+FLOWERS['bg-pirate'] = {
+  draw(s, kind, stage, wilt, old, v) {
+    const G = PIR.gloss;
+    if (stage === 0) { sprouts(s, v, [G[1], G[2], G[4], G[5]], PIR.soil, wilt); return; }
+    s.shadow(FX, FY + 1, 7, 1.4, 0.2);
+    const pale = (c) => (old ? mix(c, '#fff4e4', 0.14 * old) : c); const d = Math.round(wilt * 1.3);
+    if (kind === 0) {
+      // lobster claws (heliconia): banana leaves, and a zigzag of red claws with gold tips
+      (stage === 1 ? [[-1, -3, 9, 2, 6, -1], [1, 4, 8, 2, 5, 1]] : [[-2, -7, 14, 2.6, 9, -2], [2, 7, 13, 2.6, 8, 2], [0, 1, 11, 2.2, 7, 0]]).forEach(([x0, x1, up, w, h, lean]) => oarLeaf(s, FX + x0, FX + x1, FY - up + d, w, h, G, lean));
+      if (stage === 1) return;
+      const C = ['#94283a', '#d83c40', '#fc7a5a', '#fbd04e', '#7ab04a'].map(pale);
+      // each: x, height of the tip, which side the lowest claw points, how many claws
+      (v === 2 ? [[0, 18, 1, 4]] : v === 1 ? [[3, 19, 1, 4], [-5, 12, -1, 2]] : [[-2, 19, -1, 4], [6, 12, 1, 2]]).forEach(([dx, h, dir, most], i) => {
+        const x = FX + dx; const top = FY - h + d; stem(s, FX + Math.sign(dx), FY, x, top + 2, 0, [G[2], G[4]]);
+        if (stage === 2) { dab(s, x - 1, top, ['.y.', 'crc', '.a.'], { a: C[0], r: C[1], c: C[2], y: C[3] }, tg('fl', C[0])); return; }
+        const n = wilt >= 2 || (old === 2 && i) ? Math.min(2, most) : most;
+        dab(s, x, top - 1, ['y', 'c', 'r'], { y: C[3], c: C[2], r: C[1] }, tg('fl', C[0]));
+        for (let k = 0; k < n; k += 1) {
+          // a claw like a little boat: a gold rim on top, red under it, its point turned up
+          const right = (k % 2 ? dir : -dir) > 0; const rows = k === 0 ? ['..y', 'cy.', 'r..'] : ['...y', '.yyc', 'ccr.', 'ra..'];
+          const R2 = right ? rows : rows.map((q) => [...q].reverse().join('')); dab(s, right ? x : x - R2[0].length + 1, top + 1 + k * 3 - (k ? 1 : 0), R2, { a: C[0], r: C[1], c: C[2], y: C[3] }, tg('fl', C[0]));
+        }
+      });
+      return;
+    }
+    if (kind === 1) {
+      // red ginger: torches of overlapping scales over ladders of long leaves
+      const n = stage === 1 ? 3 : 5;
+      for (let k = 0; k < n; k += 1) { const u = (k / (n - 1)) * 2 - 1; const H = (stage === 1 ? 6 : 12) - Math.abs(u) * 3 - d; const xs = stem(s, FX + Math.round(u * 2), FY, FX + Math.round(u * (stage === 1 ? 4 : 8)), Math.round(FY - H), 0, [G[2], G[3]]); xs.filter((_, i) => i % 5 === 3).forEach(([x, y], i) => { for (const q of [-1, 1]) for (let j = 1; j <= 3; j += 1) s.set(x + q * j, y - 2 + Math.round((j * j) / 5), j === 1 ? G[4] : q < 0 ? G[5] : G[3], tg('leaf', G[2])); if (i % 2) s.set(x, y, G[6], tg('leaf', G[2])); }); }
+      if (stage === 1) return;
+      const C = (v === 1 ? ['#a02c62', '#e0508a', '#ff9ab8', '#ffe0ea'] : ['#841c34', '#c82c40', '#f45a50', '#ffb090']).map(pale);
+      (v === 2 ? [[1, 16]] : [[-4, 15], [4, 17]]).forEach(([dx, h], i) => {
+        const x = FX + dx; const y = FY - h + d; stem(s, FX + Math.sign(dx), FY, x, y + 5, 0, [G[3], G[4]]);
+        if (stage === 2) { dab(s, x - 1, y + 1, ['.c.', 'cba', 'bba', 'ggg'], { a: C[0], b: C[1], c: C[2], g: G[4] }, tg('fl', C[0])); return; }
+        dab(s, x - 2, y - 3, wilt >= 2 || (old === 2 && i) ? ['.....', '..c..', '.bba.', 'cbaba', '.bba.', 'a.b.a', '..a..'] : ['..d..', '.cbc.', '.bcb.', 'dbabc', 'cbcba', 'bacab', 'cbaba', '.aba.'], { a: C[0], b: C[1], c: C[2], d: C[3] }, tg('fl', C[0]));
+      });
+      return;
+    }
+    if (kind === 2) {
+      // passion flowers: a vine climbing a little stake, purple wheels of threads, and gold fruit when old
+      for (let y = FY - 15 + (stage === 1 ? 5 : 0); y <= FY; y += 1) { s.set(FX, y, '#b88458', tg('wood', '#744a38')); s.set(FX + 1, y, '#744a38', tg('wood', '#543430')); }
+      const H = stage === 1 ? 9 : 14; for (let k = 0; k <= H * 2; k += 1) { const y = FY - Math.round(k / 2); s.set(Math.round(FX + 0.5 + Math.sin(k / 3.2) * 3.4), y, G[k % 5 ? 3 : 5], tg('leaf', G[2])); }
+      for (let k = 0; k < (stage === 1 ? 4 : 8); k += 1) { const y = FY - 2 - Math.round((k / 8) * (stage === 1 ? 14 : 13)); const q = k % 2 ? 1 : -1; const i = q < 0 ? 5 : 4; dab(s, FX + q * 4 - 1 + (q > 0 ? 1 : 0), y - 1 + Math.round(wilt * 0.6), q < 0 ? ['c.b', 'cbb', '.ba'] : ['b.c', 'bbc', 'ab.'], { a: G[2], b: G[i], c: G[Math.min(6, i + 1)] }, tg('leaf', G[2])); }
+      if (stage === 1) return;
+      const C = ['#5a3a9a', '#8a5ae0', '#c4a0f8', '#fff4ff', '#fbd04e', '#3a2464'].map(pale);
+      (v === 1 ? [[-4, 12], [5, 7]] : v === 2 ? [[2, 12]] : [[4, 13], [-5, 7]]).forEach(([dx, h], i) => {
+        const x = FX + dx; const y = FY - h + d; if (stage === 2) { dab(s, x - 1, y - 1, ['.w.', 'wcw', 'ggg'], { w: C[3], c: C[2], g: G[4] }, tg('fl', C[1])); return; }
+        if (old === 2 && i) { dab(s, x - 1, y - 1, ['.g.', 'ybb', 'yba', '.a.'], { g: G[3], y: '#fff0a0', b: '#fbd04e', a: '#e0a52c' }, tg('fruit', '#b0741e')); return; }
+        if (wilt >= 2) { dab(s, x - 1, y - 1, ['wcw', '.b.', '.a.'], { a: C[0], b: C[1], w: C[3], c: C[2] }, tg('fl', C[0])); return; }
+        dab(s, x - 4, y - 4, ['...ww.w..', '.wwccbww.', '.wcbabcw.', 'wcbayabcw', '.bayeyab.', 'wcbayabcw', '.wcbabcw.', '.wwbccww.', '..w.ww...'], { w: C[3], c: C[2], b: C[1], a: C[0], y: C[4], e: C[5] }, tg('fl', C[0]));
+      });
+      return;
+    }
+    // pride of Barbados: a feathery bush, and heads of ruffled orange and gold petals with long red threads
+    const F = ['#246050', '#357c50', '#4f9850', '#90cc60'];
+    const lv = [[-4, -4, 3.2], [4, -4, 3.2], [0, -6, 4]].slice(0, stage === 1 ? 2 : 3).map(([x, y, r]) => [FX + x * (stage === 1 ? 0.5 : 1), FY + y + 1 + wilt * 0.4, r * (stage === 1 ? 0.8 : 1)]);
+    leafMass(s, lv, ['#1c4a4a', '#246050', '#357c50', '#4f9850', '#74b454', '#a0cc62', '#d0e68c'], { seed: v + 7, thin: wilt, wob: 3 });
+    lv.forEach(([cx, cy, r], q) => { // little ferny leaves all over it
+      for (let k = 0; k < 9; k += 1) { const a = h2(k, q, v + 3) * 6.3; const e = Math.sqrt(h2(k, q, 9)) * r * 0.9; const x = Math.round(cx + Math.cos(a) * e); const y = Math.round(cy + Math.sin(a) * e * 0.8); dab(s, x - 1, y - 1, k % 2 ? ['c.b', '.b.', 'b.a'] : ['.c.', 'cbb', '.a.'], { a: F[0], b: F[2], c: y < cy ? F[3] : F[2] }, tg('leaf', F[0])); }
+    });
+    if (stage === 1) return;
+    const C = (v === 1 ? ['#c8781c', '#fbb83e', '#ffe07a', '#c83e40'] : ['#a82c34', '#ea5a3c', '#fbd04e', '#ff8a6a']).map(pale);
+    (v === 2 ? [[0, 14, 0]] : [[-4, 13, -1], [4, 15, 1]]).forEach(([dx, h, lean], i) => {
+      const x = FX + dx; const y = FY - h + d; stem(s, FX + Math.sign(dx), FY - 4, x, y + 3, 0, [F[1], F[2]]);
+      if (stage === 2) { dab(s, x - 1, y, ['.c.', 'bcb', '.g.'], { b: C[1], c: C[2], g: F[2] }, tg('fl', C[0])); return; }
+      if (wilt >= 2 || (old === 2 && i)) { dab(s, x - 1, y, ['b.c', '.b.', 'g.g', 'g.g'], { b: C[0], c: C[1], g: '#9a7048' }, tg('fl', C[0])); return; }
+      dab(s, x - 4, y - 5, lean < 0 ? ['..r...r..', '...r.r..r', '..bcb..r.', '.bccabcb.', 'bcabbccab', '.babcbab.', 'cbcabbcb.', '.b..g..b.'] : ['..r...r..', 'r..r.r...', '.r..bcb..', '.bcbaccb.', 'baccbbacb', '.babcbab.', '.bcbbacbc', '.b..g..b.'], { a: C[0], b: C[1], c: C[2], r: C[3], g: F[2] }, tg('fl', C[0]));
+    });
+  },
+};
+
+const QUIT = [
+  ['....kk........', '....kkk.......', '....kkkk.kkk..', '.....kkkkkWWW.', 'wk..kkkkkkkKkb', '.kkkwkkyggg..b', '..kkyyyyyyy...', '....yyyyy.....', '..............'],
+  ['..............', '..............', '.........kkk..', '......kkkkWWW.', 'wk..kkkkkkkKkb', '.kkkkkkkyggg.b', '..kkkkyyyyy...', '...kkkyyy.....', '...kk.........'],
+];
+const CURLY = [
+  ['...TTTT...................', '..T....t..................', '.T......t.................', '.T..tt..t..........ggg....', '.t..t...t..sgsgsgsggKggg..', '..t....tt.gsgsgsgggmmgggg.', '...tttttgggggggggggwwwww..', '........twwwwwwwwwf.......', '........ff.......f.f......', '.......f..f.....f...f.....'],
+  ['....TTTT..................', '...T....t..........ggg....', '..T......t........gKgggg..', '..T..tt..t..sgsgsggmmgggg.', '..t..t...t.gsgsgsggwwwww..', '...t....ttgsgsgsgggw......', '....ttttgggggggggggw......', '........twwwwwwwwwf.......', '........ff.......f.f......', '.......f..f.....f...f.....'],
+];
+const COQUI = [
+  ['......gKg..', '..GGGgggKg.', '.GggggggggG', 'gdggdgggww.', 'gddggggwww.', '.dddgwwwf..', 'ff.ff..ff..'],
+  ['......gKg..', '..GGGgggKg.', '.GggggggggG', 'gdggdggpPPp', 'gddgggpPPPp', '.dddgwwppp.', 'ff.ff..ff..'],
+];
+const HEADLIGHT = [
+  ['............a....', '...BBBBbbb...a...', '..BBbbbbbbbhLLha.', '.bBbsbsbsbbhLLhhe', '.bddddddddbhhhhhh', '.bbbsbsbsbbhLLhhe', '..bbbbbbbbbhLLha.', '....bbbbbb...a...', '...l..l...l.a....'],
+  ['.............a...', '...BBBBbbb..a....', '..BBbbbbbbbhLLha.', '.bBbsbsbsbbhLLhhe', '.bddddddddbhhhhhh', '.bbbsbsbsbbhLLhhe', '..bbbbbbbbbhLLha.', '....bbbbbb..a....', '..l..l...l...a...'],
+];
+const CUBANPARROT = [
+  ['......Bb..............', '......BbB.............', '......BbbB............', '.......BbgG...........', '.......bbgG....ggg....', '........bgGg.gggWWW...', '........ggGGgggGWKWo..', 'tt.....gggGGggggGppoo.', '.rtgggggggGggggggppp..', '..rtGgggggGgGgggpp....', '......gGggGgggg.......', '........gggg..........'],
+  ['......................', '......................', '......................', '......................', '...............ggg....', '.............gggWWW...', '...........ggggGWKWo..', 'tt...gggggggggggGppoo.', '.rtgggbbbbgGgggggppp..', '..rtBBbbbGggGgggpp....', '...BBbbbgGgggg........', '..BBbb..ggg...........'],
+];
+
+CRITTERS['bg-pirate'] = [
+  { id: 'bananaquit', frames: 2, size: [15, 10], moves: 'fly', level: 1 },
+  { id: 'curlytail', frames: 2, size: [26, 12], moves: 'sit', level: 1, variants: 2 },
+  { id: 'coqui', frames: 2, size: [13, 9], moves: 'sit', level: 2 },
+  { id: 'headlightbeetle', frames: 2, size: [18, 10], moves: 'walk', level: 3 },
+  { id: 'cubanparrot', frames: 2, size: [22, 14], moves: 'fly', level: 4 },
+];
+CRITTERS_ART['bg-pirate'] = {
+  // the sugar bird: black above, a white eyebrow, a yellow belly, a bent bill
+  bananaquit: (f) => critterOf('bg-pirate', QUIT[f], { k: ['#4a4456', 'fur'], W: ['#fff6e4', 'fur'], g: ['#b0a8b4', 'fur'], y: ['#ffd23c', 'fur'], w: ['#fff6e4', 'fur'], b: ['#2a2030', 'spark'] }),
+  // a curly-tailed lizard, its tail rolled up over its back (sandy, or gray like the rocks)
+  curlytail: (f, v) => critterOf('bg-pirate', CURLY[f], v
+    ? { g: '#8c869a', s: '#cec8c8', m: '#4a4464', w: '#e8e2da', t: ['#6a6480', 'fur'], T: ['#aea8b2', 'fur'], f: '#6a6480' }
+    : { g: '#b88e62', s: '#ecd4a0', m: '#6a4438', w: '#f8e8c4', t: ['#92684a', 'fur'], T: ['#d8b07c', 'fur'], f: '#8a6248' }, { feet: true, shadow: [7, 1] }),
+  // a coqui: its throat fills up like a balloon when it sings its name
+  coqui: (f) => critterOf('bg-pirate', COQUI[f], { g: '#b88850', G: '#dcb478', d: '#8a5c3c', w: '#f4e2b8', f: '#9a6c44', p: ['#f0d8a0', 'fur'], P: ['#fff4cc', 'fur'] }, { feet: true, shadow: [5, 1] }),
+  // a headlight beetle: two green lamps behind its head light its way
+  headlightbeetle: (f) => critterOf('bg-pirate', HEADLIGHT[f], { b: '#6a4a3c', B: '#a87c5c', d: '#38242e', s: '#7a5844', h: '#543a38', L: ['#d8ff9a', 'glow'], e: ['#241a34', 'spark'], a: ['#38242e', 'fx'], l: '#38242e' }, { feet: true, shadow: [6, 1.2], glow: [12.5, 4, 8, 7, '#a4f86a', 0.6] }),
+  // a Cuban parrot: green, a white forehead, a rosy throat, blue in its wings
+  cubanparrot: (f) => critterOf('bg-pirate', CUBANPARROT[f], { g: ['#3f9c48', 'fur'], G: ['#74c458', 'fur'], b: ['#3e74d4', 'fur'], B: ['#2a4aa0', 'fur'], W: ['#fff6ec', 'fur'], p: ['#f0707c', 'fur'], o: ['#f0dcb4', 'spark'], t: ['#e8c84c', 'fur'], r: ['#c83e40', 'fur'] }),
 };
 
 // ---------- the API ----------
