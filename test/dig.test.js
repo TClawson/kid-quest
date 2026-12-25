@@ -9,7 +9,7 @@ import { rng } from '../js/pixelkit.js';
 import { TWISTS } from '../js/dig.js';
 import { existsSync } from 'node:fs';
 import {
-  dinoPrint, canAskDino, askDino, waitingDinos, yesDino, notNowDino, printedDino, dinoPrintPic, dinoPrintFile,
+  dinoPrint, canAskDino, askDino, waitingDinos, yesDino, notNowDino, printedDino, dinoPrintPic, dinoPrintFile, TREE_SUPPORT_KITS,
 } from '../js/dinoprints.js';
 
 const MAPS = Object.keys(SITES);
@@ -275,4 +275,8 @@ test('every skeleton with a print kit has its print pictures', () => {
     assert.ok(existsSync(dinoPrintPic(d.id)) && existsSync(dinoPrintPic(d.id, true)), d.id);
     assert.equal(dinoPrintFile(d.id), `dino-${d.id}.zip`);
   }
+});
+
+test('the kits that need tree supports are real kits', () => {
+  for (const id of TREE_SUPPORT_KITS) assert.ok(DINOS.some((d) => d.id === id && !d.noPrint), id);
 });

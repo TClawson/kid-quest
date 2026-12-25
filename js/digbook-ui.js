@@ -8,7 +8,7 @@
 // The kid's finds: kid.digBones and kid.digTreasures, { key: { n, q, date } } (digfinds.js
 // recordDig, kept by the game in play-ui.js).
 import {
-  DINOS, SITES, CONDITIONS, RARITY, boneKey, findInfo, skeletonProgress, completeSkeletons,
+  DINOS, SITES, CONDITIONS, RARITY, boneKey, dinoById, findInfo, skeletonProgress, completeSkeletons,
 } from './digfinds.js';
 import { findPic, skeletonPic } from './digart.js';
 import { itemById } from './items.js';
@@ -18,6 +18,7 @@ import { PRINT_FOLDER } from './craftrecipes.js';
 import { sounds } from './fx.js';
 import {
   dinoPrint, canAskDino, askDino, waitingDinos, yesDino, notNowDino, printedDino, dinoPrintFile, dinoPrintPic,
+  TREE_SUPPORT_KITS,
 } from './dinoprints.js';
 
 const mapName = (map) => itemById(map)?.name || map;
@@ -163,9 +164,11 @@ function printHtml(kid, d) {
 export function dinoAsksCardHtml(kids) {
   const rows = (kids || []).flatMap((kid) => waitingDinos(kid).map((m) => ({ kid, ...m })));
   if (!rows.length) return '';
+  const trees = TREE_SUPPORT_KITS.map((id) => esc(dinoById(id).name));
+  const treeKits = `${trees.slice(0, -1).join(', ')} and ${trees.at(-1)}`;
   return `<section class="card craft-seen dino-asks">
       <h2>🦴 Dinosaurs to 3D print</h2>
-      <p class="muted small">A kid dug up every bone of a dinosaur and asks for its skeleton, about 18 cm long, its bones shaped after real fossils. It comes as a kit of flat pieces to glue together: supports off, brim type “Outer brim only” at 3 mm, 0.4 mm nozzle with 0.12 mm layers, about 3 to 8½ hours and 13 to 41 g. Once you say yes, the card names its print file: a zip in the project files (${esc(PRINT_FOLDER)}) with a README.</p>
+      <p class="muted small">A kid dug up every bone of a dinosaur and asks for its skeleton, about 18 cm long, its bones shaped after real fossils. It comes as a kit of flat pieces to glue together: 0.4 mm nozzle with 0.12 mm layers, brim type “Outer brim only” at 3 mm, about 2¼ to 6¾ hours and 15 to 47 g. ${treeKits} need a few tree supports: turn on “Enable support” and “Support critical regions only”. The others print with supports off. Once you say yes, the card names its print file: a zip in the project files (${esc(PRINT_FOLDER)}) with a README.</p>
       ${rows.map(({ kid, dino, s: st }) => {
     const what = `${esc(kid.name)}'s ${esc(dino.name)}`; const at = `data-kid="${esc(kid.id)}" data-id="${esc(dino.id)}"`; const file = esc(dinoPrintFile(dino.id));
     return `
