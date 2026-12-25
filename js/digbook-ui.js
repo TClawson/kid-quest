@@ -165,7 +165,7 @@ export function dinoAsksCardHtml(kids) {
   if (!rows.length) return '';
   return `<section class="card craft-seen dino-asks">
       <h2>🦴 Dinosaurs to 3D print</h2>
-      <p class="muted small">A kid dug up every bone of a dinosaur and asks for its skeleton, about 18 cm long, its bones shaped after real fossils. It comes as a kit of flat pieces to glue together: supports off, brim on, about 2 to 6½ hours and 13 to 41 g with a 0.4 mm nozzle (a 0.2 mm nozzle shows more bone texture but takes about 2½ times as long). Once you say yes, the card names its print file: a zip in the project files (${esc(PRINT_FOLDER)}) with a README.</p>
+      <p class="muted small">A kid dug up every bone of a dinosaur and asks for its skeleton, about 18 cm long, its bones shaped after real fossils. It comes as a kit of flat pieces to glue together: supports off, brim type “Outer brim only” at 3 mm, 0.4 mm nozzle with 0.12 mm layers, about 3 to 8½ hours and 13 to 41 g. Once you say yes, the card names its print file: a zip in the project files (${esc(PRINT_FOLDER)}) with a README.</p>
       ${rows.map(({ kid, dino, s: st }) => {
     const what = `${esc(kid.name)}'s ${esc(dino.name)}`; const at = `data-kid="${esc(kid.id)}" data-id="${esc(dino.id)}"`; const file = esc(dinoPrintFile(dino.id));
     return `
