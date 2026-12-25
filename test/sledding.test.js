@@ -15,7 +15,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContex
 const { Sledding, TWISTS, RUN_LEN, MAGNET, SLED_ZOOM } = await import('../js/sledding.js');
 
 test('every map has a hill, and winter brings snow to the maps that get it', () => {
-  assert.equal(HILL_IDS.length, 13);
+  assert.equal(HILL_IDS.length, 14);
   for (const id of HILL_IDS) {
     const h = hillFor(id, 'summer');
     assert.ok(SURFACES[h.surface], `${id} surface`);
@@ -57,11 +57,11 @@ test('the ground runs downhill with ramps', () => {
   assert.equal(makeGround(5).at(777), g.at(777), 'the same seed, the same hill');
 });
 
-test('78 real finds, six a map, each with a picture, a size, and facts', () => {
-  assert.equal(FIND_MAPS.length, 13);
-  assert.equal(ALL_FINDS.length, 78);
-  assert.equal(new Set(ALL_FINDS.map((f) => f.key)).size, 78, 'every find is its own');
-  assert.equal(new Set(ALL_FINDS.map((f) => f.name)).size, 78, 'no find is on two maps');
+test('84 real finds, six a map, each with a picture, a size, and facts', () => {
+  assert.equal(FIND_MAPS.length, 14);
+  assert.equal(ALL_FINDS.length, 84);
+  assert.equal(new Set(ALL_FINDS.map((f) => f.key)).size, 84, 'every find is its own');
+  assert.equal(new Set(ALL_FINDS.map((f) => f.name)).size, 84, 'no find is on two maps');
   for (const map of FIND_MAPS) {
     const r = FINDS[map].map((f) => f.rarity);
     assert.deepEqual(r.filter((x) => x === 'super').length, 1, `${map}: one super rare`);

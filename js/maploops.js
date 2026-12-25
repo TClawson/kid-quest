@@ -81,6 +81,18 @@ const BRUSH = { kick: [92, 46, 0.2], tom: [165, 85, 0.2], snare: { len: 0.07, hp
 const ROLL = [[R, 2, 5], null, null, null, null, null, [R, 2, 1.6], null, [F, 2, 3.5], null, null, null, [R, 2, 1.8], null, [F, 2, 1.6], null];
 const WEST_RIFF_E = 'E2 - - - G2>G#2 - B2 - D3 - - - B2 - - -';
 
+// A concertina: two reeds a few cents apart (the twin), odd overtones strong, quick to speak.
+const CONCERTINA = {
+  harm: [1, 0.25, 0.7, 0.18, 0.46, 0.12, 0.3, 0.08, 0.18, 0.05, 0.1], env: 'hold', attack: 0.022, twin: 9,
+  body: [['lowpass', 3600, 0, 0.6], ['peaking', 1100, 4, 1.5]],
+};
+// The crew humming: several men at once (a twin), a darker "oh" than HUM's.
+const CHOIR = {
+  harm: [1, 0.72, 0.52, 0.4, 0.3, 0.24, 0.19, 0.15, 0.12, 0.1, 0.08, 0.07], env: 'hold', attack: 0.07, fade: 0.7, twin: 11,
+  vibrato: { rate: 4.6, cents: 14, delay: 0.3 }, breath: 0.05,
+  body: [['lowpass', 2300, 0, 0.6], ['peaking', 430, 10, 2.2], ['peaking', 760, 7, 2.6], ['peaking', 1500, -8, 1], ['peaking', 2400, 4, 3]],
+};
+
 export const LOOPS = {
   'bg-ocean': {
     name: 'Bubble Waltz', bpm: 100, beat: 6,
@@ -424,6 +436,49 @@ export const LOOPS = {
         flow: { ...ROLLING, vol: 0.14, off: [3] },
         comp: { steps: [4], vol: 0.1, lo: 54, len: 4, env: 'hold', bars: [3] },
         drums: QUIET,
+      },
+    ],
+  },
+  // Buccaneer Bay: a stomping shanty in 6/8, A minor. The concertina calls, the crew hums the answer;
+  // then all hands, and quick calls that climb round to the start. 38 seconds round.
+  'bg-pirate': {
+    name: 'Stomp the Deck', bpm: 150, beat: 6, gain: 1.06, kit: STOMP, drumVol: 0.7, echo: 0.12,
+    leadWave: CONCERTINA, leadVol: 0.42, lead2Wave: CHOIR, lead2Vol: 0.8, bassVol: 0.4,
+    bass: [[R, 2, 2.4], null, null, [F, 2, 1.8], null, null],
+    comp: { steps: [2, 5], wave: CONCERTINA, vol: 0.07, lo: 57, len: 0.8 },
+    sections: [
+      { // the concertina calls, the crew answers
+        name: 'The call',
+        lead: ['A4 - A4 E5 - D5', 'C5 - B4 D5 - -', '. . . . . .', '. . . . . .', 'A4 - A4 E5 - G5', 'A5 - F5 D5 - -', '. . . . . .', '. . . . . .'],
+        lead2: [null, null, 'A3 - C4 F4 - E4', 'E4 - C4 A3 - -', null, null, 'B3 - D4 E4 - D4', 'C4 - B3 A3 - -'],
+        chords: ['Am', 'G', 'F', 'Am', 'Am', 'Dm', 'E', 'Am'],
+        comp: null, lead2Vol: 1,
+        drums: [['k.....', '...s..']],
+      },
+      { // the verse (the crew holds long notes), then the chorus (the crew sings along underneath)
+        name: 'All hands',
+        lead: [
+          'E5 - E5 C5 - A4', 'C5 - D5 E5 - -', 'G5 - G5 E5 - C5', 'D5 - - B4 - G4',
+          'E5 - E5 C5 - A4', 'C5 - D5 F5 - E5', 'D5 - B4 G#4 - B4', 'E5 - - D5 C5 B4',
+          'A4 - A4 E5 - D5', 'C5 - B4 D5 - -', 'A4 - A4 F5 - E5', 'D5 - C5 E5 - -',
+          'F5 - F5 A5 - G5', 'E5 - D5 C5 - A4', 'B4 - D5 E5 - D5', 'C5 - B4 A4 - -',
+        ],
+        lead2: [
+          'A3 - - - - -', 'C4 - - - - -', 'E4 - - - - -', 'D4 - - - - -',
+          'C4 - - - - -', 'C4 - - - - -', 'B3 - - - - -', 'B3 - - D4 - -',
+          'E4 - E4 C4 - B3', 'E4 - D4 B3 - -', 'C4 - C4 A3 - C4', 'G3 - G3 C4 - -',
+          'D4 - D4 F4 - E4', 'C4 - B3 A3 - A3', 'G#3 - B3 B3 - G#3', 'E4 - D4 C4 - -',
+        ],
+        chords: ['Am', 'Am', 'C', 'G', 'Am', 'F', 'E', 'E', 'Am', 'G', 'F', 'C', 'Dm', 'Am', 'E', 'Am'],
+        drums: [['k.....', '...s..', '..h..h'], ['k..k..', '...s..', 'h.hh.h']],
+      },
+      { // heave and ho: a bar's call, a bar's echo, then up to the E chord and round again
+        name: 'Heave and ho',
+        lead: ['E5 - A5 G5 - E5', '. . . . . .', 'D5 - F5 E5 - C5', '. . . . . .', 'C5 - F5 A5 - F5', 'B4 - D5 G5 - D5', 'E5 - - D5 - B4', 'G#4 - B4 E5 - .'],
+        lead2: [null, 'E4 - A4 G4 - E4', null, 'D4 - F4 E4 - C4', 'A3 - - C4 - -', 'B3 - - D4 - -', 'G#3 - - - - -', 'B3 - - E4 - .'],
+        chords: ['Am', 'Am', 'Dm', 'Dm', 'F', 'G', 'E', 'E'],
+        drums: [['k..k..', '...s..', '..h..h']],
+        fill: ['k..k.k', '...sss', '......'],
       },
     ],
   },

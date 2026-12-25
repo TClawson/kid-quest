@@ -82,6 +82,7 @@ export const LOOKS = {
   'bg-rainforest': { woods: 'kapoks and ferns', len: 0.9, lenBand: 0.88, skill: 1, skillBand: 0.966, own: true, obstacle: ['bigleaf', 'bigleaf', 'kapok'], forest: ['kapok', 'bigleaf', 'kapok', 'fern', 'vine', 'kapok'], edge: ['fern', 'bigleaf', 'vine', 'fern'], far: ['kapok', 'kapok', 'vine', 'kapok'], big: ['kapok'], side: 'rootwall', under: 'log' },
   'bg-west': { wind: true, woods: 'saguaros and red rock', len: 0.9, lenBand: 0.78, skill: 1, skillBand: 0.93, own: true, obstacle: ['saguaro', 'saguaro', 'clump'], forest: ['saguaro', 'sagebrush', 'saguaro', 'sagebrush', 'hoodoo', 'saguaro'], edge: ['sagebrush', 'saguaro', 'sagebrush'], far: ['butte', 'saguaro', 'hoodoo', 'sagebrush'], big: ['butte', 'hoodoo'], side: 'canyonwall', under: 'cowskull' },
   'bg-zion': { woods: 'cottonwoods', len: 0.9, lenBand: 0.84, skill: 1.01, skillBand: 0.92, own: true, obstacle: ['ponderosa', 'ponderosa', 'clump'], forest: ['ponderosa', 'cottonwood', 'juniper', 'cottonwood', 'ponderosa', 'goblin'], edge: ['juniper', 'goblin', 'cottonwood', 'ponderosa'], far: ['cottonwood', 'ponderosa', 'cliff', 'cottonwood', 'ponderosa'], big: ['cliff'], side: 'redwall', under: 'dinobone' },
+  'bg-pirate': { woods: 'salt and palms', len: 0.9, lenBand: 0.9, skill: 0.98, skillBand: 0.98, own: true, obstacle: ['palm', 'saltheap', 'clump'], forest: ['palm', 'saltheap', 'palm', 'scrub', 'saltheap', 'palm'], edge: ['scrub', 'saltheap', 'flamingo'], far: ['saltheap', 'palm', 'windmill', 'saltheap'], big: ['windmill', 'saltheap'], side: 'saltwall', under: 'saltcart' },
   'bg-keys': { flavors: 3, woods: 'straws', len: 0.9, lenBand: 0.9, skill: 0.98, skillBand: 0.98, own: true, obstacle: ['straw', 'straw', 'clump'], forest: ['straw', 'parasol', 'straw', 'limeslice', 'straw', 'parasol'], edge: ['limeslice', 'parasol', 'straw'], far: ['parasol', 'scoop', 'straw', 'spoon'], big: ['scoop', 'spoon'], side: 'shavewall', under: 'limewedge' },
   'bg-sunset': { woods: 'palms', len: 0.9, lenBand: 0.86, skill: 0.95, skillBand: 0.95, own: true, obstacle: ['palm', 'palm', 'clump'], forest: ['palm', 'palm', 'dunegrass', 'palm', 'dunegrass', 'palm'], edge: ['dunegrass', 'umbrella', 'palm'], far: ['palm', 'hut', 'palm', 'dunegrass'], big: ['hut'], side: 'dunewall', under: 'driftwood' },
 };
@@ -105,6 +106,7 @@ export const BODY = {
   cairn: { r: 4 }, redrock: { r: 5 }, dinobone: { r: 3, hw: 8 }, ponderosa: { r: 4 },
   crater: { r: 3, hw: 8 }, moonrock: { r: 5 }, antenna: { r: 3 }, crystal: { r: 4 },
   gumdrop: { r: 5 }, cloudpuff: { r: 3, hw: 9 }, candycane: { r: 4 }, lollipop: { r: 4 },
+  saltblock: { r: 5 }, wheelbarrow: { r: 3, hw: 8 }, saltcart: { r: 3, hw: 9 }, saltheap: { r: 7 },
   cherry: { r: 5 }, limewedge: { r: 3, hw: 8 }, icecube: { r: 5 }, straw: { r: 4 },
   asteroid: { r: 5 }, starburst: { r: 4 }, ring: { r: 3, hw: 8 }, starstalk: { r: 4 },
 };
@@ -322,7 +324,7 @@ export function makeSlope(o = {}) {
     }
   }
   // (the moon: more lines, mostly triples, where one long flight's room holds three; fewer big ones)
-  const bigs = (moon ? 1 : 2) + (r() < 0.4 ? 1 : 0);
+  const bigs = (moon ? 1 : 2) + (mech.carts || 0) + (r() < 0.4 ? 1 : 0);
   const combos = moon ? [3, 3, 3, r() < 0.5 ? 3 : 2] : [2, r() < 0.5 ? 3 : 2];
   const events = [...Array(bigs).fill(1).map(() => ({ type: 'bigkick', n: 1 })), ...combos.map((n) => ({ type: 'kicker', n }))];
   for (let k = bigs + combos.reduce((a, b) => a + b, 0) + pre; k < want; k += 1) events.push({ type: 'kicker', n: 1 });

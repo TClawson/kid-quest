@@ -32,6 +32,7 @@ import { addPop, keepIn } from './meter.js';
 import { TagFun, personalityFor, MAP_TRICKS, trickFor } from './tagfun.js';
 import { fieldLook, shadeFor, GULP, drawPelican } from './fieldlooks.js';
 import { propBallCells } from './propart.js';
+import { drawLanterns, drawSmoke, drawDeckThing } from './deckroll.js';
 import { FZ, paintBack, drawSky, drawFront, drawFrontLoop, easeCam, paintGround, oval } from './fieldart.js';
 import { SOCCER_TWISTS, twistFor } from './mapplay.js';
 import { FanWatch } from './fans.js';
@@ -291,6 +292,7 @@ export class Play {
       this.tier = Math.max(this.kid.gear.soccer || 0, this.vis.gear.soccer || 0, 1);
       // the game's own picture of the ball (propart.js): the map's ball, or the best ball's tier
       this.ballPic = cellsCanvas(propBallCells(this.tw.ball || `soccer${Math.min(3, this.tier)}`));
+      if (this.tw.cannon) this.cannonPic = cellsCanvas(propBallCells('cannonball'));
     }
     this.reset();
   }
@@ -308,6 +310,7 @@ export class Play {
       this.devilAt = this.tw.devil ? this.tw.devil.every : Infinity; this.devil = null;
       this.echoAt = this.tw.echo ? this.tw.echo.every : Infinity; this.echo = null;
       this.gulpAt = this.tw.gulp ? this.tw.gulp.every : Infinity; this.gulp = null;
+      this.cannonAt = this.tw.cannon ? this.tw.cannon.every : Infinity; this.smoke = { trail: [] };
       this.ball = { state: 'held', owner: this.vis, x: this.vis.home[0], y: this.vis.home[1] + 1, h: FOOT };
     } else {
       this.it = null; this.tags = 0; this.free = 0; this.frozen = 0; this.wander = 0; this.itSince = 0;
@@ -475,6 +478,10 @@ export class Play {
       this.gulp = { dir, toX: clamp(tx + dir * tw.gulp.toss, bd.x0 + 4, bd.x1 - 4), spat: null };
       this.pop('Hungry pelican!', this.W / 2, this.top + 26, '#ffd8a8', true);
     }
+    // Buccaneer Bay: every so many kicks the ball is a cannonball, and drops fast
+    const cannon = Boolean(tw.cannon) && !wild && q !== 'start' && q !== 'bounce' && this.count >= this.cannonAt;
+    if (b.cannon && q !== 'bounce') { this.pop('BOOM!', from.x, from.y - 40, '#ffb45a', true); this.smoke.trail.push([b.x, b.y - 2, this.t, 1], [b.x - 5, b.y, this.t + 0.05, 1], [b.x + 5, b.y, this.t + 0.05, 1]); this.sound = 'thud'; }
+    if (cannon) { this.cannonAt = this.count + tw.cannon.every; T *= tw.cannon.beat; this.pop('Cannonball!', this.W / 2, this.top + 26, '#ffd8a8', true); }
     // Moon Base: every so many kicks a moon kick, way up and slow, in low gravity
     const moon = tw.moon && q !== 'start' && q !== 'off' && this.count > 0 && this.count % tw.moon === 0;
     const g = moon ? GRAV * 0.4 : GRAV;
@@ -484,7 +491,7 @@ export class Play {
     if (wild) this.pop('Whoa!', from.x, from.y - 28, '#ffa8a8');
     Object.assign(b, {
       state: 'air', owner: from, to, fx: b.x, fy: b.y, fh: b.h, tx, ty,
-      t0: this.t, T, contact: this.t + T, apex: (g * T * T) / 8, moon, devil, gulp,
+      t0: this.t, T, contact: this.t + T, apex: (g * T * T) / 8, moon, devil, gulp, cannon,
     });
     if (echo) {
       const lag = this.beat() * tw.echo.lag;
@@ -515,6 +522,7 @@ export class Play {
     }
     this.bubbles = this.bubbles.filter((u) => this.t - u.at < 1.4);
     if (this.gulp) this.stepGulp();
+    if (this.tw.cannon) this.stepSmoke();
     if (b.state === 'held') {
       b.x = b.owner.x + b.owner.face * 4; b.y = b.owner.y + 1;
       b.h = FOOT + Math.round(Math.abs(Math.sin(this.t * 3)) * 2);
@@ -544,6 +552,12 @@ export class Play {
     for (const p of [this.kid, this.vis]) if (p.run < 0.2) p.face = this.other(p).x > p.x ? 1 : -1;
   }
 
+  /** Buccaneer Bay: a cannonball leaves little puffs of smoke behind it. */
+  stepSmoke() {
+    const b = this.ball; const s = this.smoke; s.trail = s.trail.filter((p) => this.t - p[2] < 0.75);
+    if (b.cannon && b.state === 'air' && this.t - (s.at ?? -9) > 0.06) { s.at = this.t; s.trail.push([b.x, b.y - b.h - 3, this.t, 0]); }
+  }
+
   /**
    * Extra kicks the map gives for a kick (on top of the 1): a perfect in the rain counts double,
    * a royal fanfare for Perfects in a row, a hot pass. Also moves gravity waves along.
@@ -556,6 +570,7 @@ export class Play {
     if (q === 'perfect' && this.raining()) { n += 1; this.pop('Double!', who.x, who.y - 40, '#74c0fc'); }
     if (q === 'perfect' && this.ball?.devil) { n += 1; this.pop('Twister! +1', who.x, who.y - 46, '#ffd8a8', true); }
     if (q === 'perfect' && this.ball?.gulp) { n += 1; this.pop('Fishy catch! +1', who.x, who.y - 46, '#ffd8a8', true); }
+    if (q === 'perfect' && this.ball?.cannon) { n += tw.cannon.plus; this.pop(`Cannon kick! +${tw.cannon.plus}`, who.x, who.y - 46, '#ffd8a8', true); }
     if (tw.fanfare && this.streak >= tw.fanfare) { n += 1; this.streak = 0; this.pop('Fanfare! +1', who.x, who.y - 46, '#ffd43b', true); this.sound = 'goal'; }
     if (tw.hot && q !== 'off' && who !== keeper && this.holderKicks >= tw.hot) { n += 1; this.pop('Hot pass! +1', who.x, who.y - 46, '#ff922b', true); }
     if (tw.waves) {
@@ -911,7 +926,7 @@ export class Play {
         const bx = Math.round(b.x - 3); const by = Math.round(b.y - b.h - 6);
         // a hot ball glows and steams
         if (hot) { ctx.fillStyle = Math.floor(this.t * 10) % 2 ? 'rgba(255,146,43,0.55)' : 'rgba(255,212,59,0.5)'; ctx.fillRect(bx, by - 1, 7, 9); ctx.fillRect(bx - 1, by, 9, 7); ctx.fillStyle = 'rgba(241,243,245,0.8)'; ctx.fillRect(bx + 2 + Math.round(Math.sin(this.t * 9)), by - 3 - Math.floor((this.t * 12) % 3), 1, 1); }
-        ctx.drawImage(this.ballPic, bx, by);
+        ctx.drawImage(b.cannon ? this.cannonPic : this.ballPic, bx, by);
       } });
       this.drawTwist(ctx);
     }
@@ -939,6 +954,7 @@ export class Play {
         ctx.fillStyle = '#5c3a1e'; ctx.fillRect(Math.round(a.x) - 1, ay - 4, 3, 1);
       }
     }
+    if (this.tw.cannon) { drawLanterns(ctx, this.W, this.t); drawSmoke(ctx, this.t, this.smoke); }
     if (this.devil) this.drawDevil(ctx, this.devil);
     if (this.echo && !this.echo.got) this.drawEcho(ctx, this.echo);
     if (this.gulp) drawPelican(ctx, this.t, this.gulp, this.gulp.s ?? 0, this.ball.x, this.ball.y - this.ball.h - 2.5);
@@ -1000,6 +1016,7 @@ export class Play {
   }
 
   drawObstacle(ctx, o) {
+    if (this.map === 'bg-pirate' && o.kind !== 'barrel') { drawDeckThing(ctx, o.kind, Math.round(o.x), Math.round(o.y), o.r); return; }
     const [base, light, dark] = OBSTACLE_PAL[o.kind];
     const x = Math.round(o.x); const y = Math.round(o.y); const r = o.r;
     const h = o.kind === 'rock' ? r : o.kind === 'barrel' ? r + 2 : r + 3; // how tall it stands

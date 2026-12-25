@@ -40,7 +40,7 @@ export const MATERIALS = [
   { id: 'wood', name: 'Wood', kind: 'everyday', what: 'a stack of planks' },
   { id: 'stone', name: 'Stone', kind: 'everyday', what: 'a grey block' },
   { id: 'clay', name: 'Clay', kind: 'everyday', what: 'a soft orange lump' },
-  { id: 'iron', name: 'Iron', kind: 'map', maps: ['bg-castle', 'bg-west', 'bg-zion'], what: 'a dark bar with rivets' },
+  { id: 'iron', name: 'Iron', kind: 'map', maps: ['bg-castle', 'bg-west', 'bg-zion', 'bg-pirate'], what: 'a dark bar with rivets' },
   { id: 'ember', name: 'Ember', kind: 'map', maps: ['bg-volcano', 'bg-sunset'], what: 'a black rock with glowing cracks' },
   { id: 'seaglass', name: 'Sea Glass', kind: 'map', maps: ['bg-ocean', 'bg-fjord', 'bg-keys'], what: 'a smooth blue-green shard' },
   { id: 'starmetal', name: 'Star Metal', kind: 'map', maps: ['bg-space', 'bg-galaxy'], what: 'a silver hexagon' },

@@ -33,6 +33,7 @@ import { drawPool, footballFrames, footHeading, conePic, paintGoalPost } from '.
 import { lostCanvas, keptCanvas } from './pixelkit.js';
 import { ZONE_COLORS, needle, zoneAt as zoneOf, pickZone, drawMeter, addPop, keepIn } from './meter.js';
 import { fieldLook, shadeFor, sprite, drawRooster } from './fieldlooks.js';
+import { rollAt, slopeSpeed, drawLanterns, drawCoconuts } from './deckroll.js';
 import { FZ, paintBack, drawSky, drawFront, paintGround } from './fieldart.js';
 import { FOOTBALL_TWISTS, twistFor } from './mapplay.js';
 import { FanWatch } from './fans.js';
@@ -544,6 +545,7 @@ export class Football {
       if (o.kind === 'vent' && !(p.boostUntil > this.t)) { p.boostUntil = this.t + 1.5; this.pop('Steam boost!', p.x, p.y - 30, '#ffa94d'); }
       if (o.kind === 'rooster' && p === this.down.catcher && this.t >= o.mad + 1 && !(p.boostUntil > this.t)) { p.boostUntil = this.t + 1.5; o.mad = this.t + 1.5; o.after = p; this.pop('Bawk! Run!', p.x, p.y - 30, '#ffd43b'); this.sound = 'squeak'; }
     }
+    if (tw.roll) k *= slopeSpeed(rollAt(this.t), p.tx - p.x, p.ty - p.y, tw.roll);
     if (p.boostUntil > this.t) k *= tw.boost;
     p.speed = RUN * k; p.grip = grip;
   }
@@ -733,6 +735,7 @@ export class Football {
       if (k && k === d.banner) { ctx.fillStyle = '#1b1430'; ctx.fillRect(cx + 3, cy - 12, 1, 12); ctx.fillRect(cx + 4, cy - 12, 6, 5); ctx.fillStyle = Math.floor(this.t * 4) % 2 ? '#7048e8' : '#845ef7'; ctx.fillRect(cx + 4, cy - 11, 5, 3); ctx.fillStyle = '#ffd43b'; ctx.fillRect(cx + 6, cy - 10, 1, 1); }
     };
     this.drawThings(ctx);
+    if (this.tw.roll) { drawCoconuts(ctx, this.t, 0, this.W, this.f.y0, this.H); drawLanterns(ctx, this.W, this.t); }
     this.fans.draw(ctx, Math.round(this.W * this.fans.seat), this.f.y0 - 1, this.W); // behind the players
     if (this.phase === 'play') {
       if (d.stage === 'pick') {

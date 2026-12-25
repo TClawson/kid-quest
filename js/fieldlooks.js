@@ -34,7 +34,7 @@ export function sprite(x, grid, pal, cx, by, flip = false) {
  * ground: [main, second, speck] for keepy-uppy and football; tex: what the ground is made of
  * (js/fieldground.js); line: field lines; end: football end zone [main, stripe] (or 'surf' for
  * the sea); rink: { ice, scuff, board, boardHi, rim, line, blue } and what kind of rink it is
- * (marble, mud, salt, candy, starry, dark, a wooden deck...); shade: the shadow color under buddies and balls.
+ * (marble, mud, salt, candy, starry, dark, a wooden deck, a ship's planks...); shade: the shadow color under buddies and balls.
  */
 export const FIELD_LOOKS = {
   'bg-meadow': {
@@ -113,6 +113,13 @@ export const FIELD_LOOKS = {
     ground: ['#74c268', '#84cc74', '#4a9c5a'], tex: 'coral', line: '#fffdf4', end: ['#f47e9e', '#d85a84'],
     rink: { ice: '#c2dcd8', scuff: '#a4c4c4', board: '#f47e9e', boardHi: '#ffc4d0', rim: '#a83a64', line: '#d8486a', blue: '#1e74b2', deck: true, name: 'the old boat dock' },
     shade: 'rgba(24,60,60,0.3)',
+  },
+  'bg-pirate': {
+    edge: '#8a5a44', // around the field on a tall or wide screen
+    name: 'Buccaneer Bay',
+    ground: ['#d9b288', '#efd3a8', '#a87854'], seam: '#6a4238', tex: 'planks', line: '#fffaec', end: ['#c83e40', '#94283a'],
+    rink: { ice: '#cfc6b8', hi: '#ece4d2', scuff: '#a2948c', seam: '#5c5058', board: '#744a38', boardHi: '#b88458', rim: '#38242e', line: '#c83e40', blue: '#1a70a0', planks: true, name: 'the scrubbed main deck' },
+    shade: 'rgba(50,24,30,0.34)',
   },
   'bg-rainbow': {
     edge: '#fcc2d7', // around the field on a tall or wide screen

@@ -286,6 +286,28 @@ function bobber(i) {
   return [[0, 0, G.rows(), { r: '#cc3e44', R: '#ff8a6a', k: '#2c2640', K: '#5c5678', y: '#f0bc3c', Y: '#ffe68a', q: '#2290c2', s: '#ecdcc2', o: '#e08a3c', w: '#fff4e0', e: '#241830' }]];
 }
 
+/** The great ship's bell, held up by three stone tentacles; it swings when it wakes, and their suckers light up. */
+function kraksBell(i) {
+  const G = grid(48, 46); const sw = i === 1 ? -4 : i === 2 ? 4 : 0; const TAU = Math.PI * 2;
+  G.ellipse(24, 41, 23, 4, 'g').ellipse(24, 42, 20, 3, 'G');
+  const arm = (pts, r0, r1, side) => { // a stone arm along a bent line, thinner and thinner, its suckers on one side
+    const n = 60; const P = [];
+    for (let k = 0; k <= n; k += 1) { const u = (k / n) * (pts.length - 1); const j = Math.min(pts.length - 2, Math.floor(u)); const f = u - j; const q = [pts[Math.max(0, j - 1)], pts[j], pts[j + 1], pts[Math.min(pts.length - 1, j + 2)]]; P.push([0, 1].map((d) => 0.5 * (2 * q[1][d] + (q[2][d] - q[0][d]) * f + (2 * q[0][d] - 5 * q[1][d] + 4 * q[2][d] - q[3][d]) * f * f + (3 * q[1][d] - q[0][d] - 3 * q[2][d] + q[3][d]) * f ** 3))); }
+    P.forEach(([x, y], k) => { const r = r0 + (r1 - r0) * (k / n); G.ellipse(x, y, r + 0.6, r + 0.6, 'k'); });
+    P.forEach(([x, y], k) => { const r = r0 + (r1 - r0) * (k / n) - 0.4; G.ellipse(x, y, r, r, 'a'); if (r > 1) G.ellipse(x - r * 0.35, y - r * 0.35, r * 0.5, r * 0.5, 'A'); });
+    P.forEach(([x, y], k) => { if (k % 7 !== 3 || k > 50) return; const [bx, by] = P[Math.min(n, k + 1)]; const [ax, ay] = P[k - 1]; const l = Math.hypot(bx - ax, by - ay) || 1; const r = (r0 + (r1 - r0) * (k / n)) * 0.5; G.set(Math.round(x + ((by - ay) / l) * r * side), Math.round(y - ((bx - ax) / l) * r * side), i ? 'e' : 's'); });
+  };
+  arm([[25, 40], [35, 34], [38, 20], [33, 8], [26, 3], [21, 6], [22, 10]], 3, 1.2, -1);
+  // the bell
+  for (let y = 0; y < 23; y += 1) { const hw = y < 2 ? 3 + y * 2 : y < 15 ? 7 + (y - 2) * 0.12 : y < 21 ? 8.4 + (y - 14) * 0.7 : 13; const lean = (sw * y) / 22; for (let x = Math.ceil(24 - hw); x <= 24 + hw; x += 1) { const u = (x - 24) / hw; const rim = Math.abs(x - 24) > hw - 1 || y === 0 || y === 22; G.set(Math.round(x + lean), y + 10, rim ? 'k' : y === 16 || y === 4 ? 'd' : u < -0.55 ? 'b' : u < -0.2 ? 'B' : u < 0.35 ? 'b' : 'd'); } }
+  const lx = Math.round(24 + sw); G.ellipse(24 + sw * 1.7, 34, 2.4, 2.4, 'k').ellipse(24 + sw * 1.7, 34, 1.4, 1.4, 'd');
+  G.stamp(lx - 9, 27, ['.w.', 'wkw']).stamp(lx + 5, 24, ['.w.', 'wkw', 'www']).stamp(lx - 3, 29, ['vv', '.v']);
+  arm([[7, 40], [4, 30], [6, 17], [13, 8], [20, 7], [22, 12], [18, 13]], 3.6, 1.2, 1);
+  arm([[41, 41], [45, 32], [43, 22], [37, 18], [34, 22], [37, 25]], 3.2, 1.2, -1);
+  if (i) for (let q = 0; q < 10; q += 1) { const a = (q / 10) * TAU; const r = i === 1 ? 21 : 23; const x = Math.round(24 + Math.cos(a) * r); const y = Math.round(20 + Math.sin(a) * r * 0.85); if (y < 37 && G.rows()[y]?.[x] === '.') G.set(x, y, 'y'); }
+  return [[0, 0, G.rows(), { k: '#241830', a: '#7c7a92', A: '#aeb0c0', s: '#d0d0d8', e: '#5cf0d0', b: '#d8963a', B: '#ffd878', d: '#9a5a30', w: '#f0e8dc', v: '#3aa08a', g: '#cfa27e', G: '#f2d5a2', y: '#fff0a0' }]];
+}
+
 function redArch(i) {
   const G = grid(56, 44);
   // the sunset through the arch when it wakes: sky bands, the sun, the far mountains
@@ -350,4 +372,5 @@ export const LANDMARKS = {
   'bg-west': { w: 56, h: 44, frames: redArch },
   'bg-zion': { w: 60, h: 44, frames: stoneGiant },
   'bg-keys': { w: 42, h: 44, frames: bobber },
+  'bg-pirate': { w: 48, h: 46, frames: kraksBell },
 };

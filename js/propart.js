@@ -10,6 +10,7 @@
 // colors, null = see-through), built once; the games turn it into canvases once per game.
 
 import { hexRgb, lostCanvas, mix } from './pixelkit.js';
+import { paintChest } from './deckroll.js';
 
 const INK = '#1b1430';
 const lum = (hex) => { const [r, g, b] = hexRgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
@@ -64,6 +65,9 @@ const BALL_ART = {
   puck: [['hHT', 'SSS'], { h: '#dcd9ef', H: '#9d9ab8', T: '#5c5a78', S: '#2e2a3e' }],
   // Under the Sea: a sand dollar, cream on top and sandy round its rim
   sanddollar: [['hWw', 'bbb'], { h: '#ffffff', W: '#f6e6bf', w: '#e2c99a', b: '#c49a64' }],
+  // Buccaneer Bay: a ship's biscuit, baked hard and pricked with holes; and an iron cannonball
+  biscuit: [['hWdWw', 'WdWwb', 'bbbbb'], { h: '#fff6d8', W: '#f2d28e', w: '#dca85c', d: '#8a5630', b: '#a86c34' }],
+  cannonball: [['.iiI.', 'iHhid', 'ihidd', 'iiddD', '.dDD.'], { H: '#ffffff', h: '#c4c2d4', i: '#7e7c94', I: '#54526c', d: '#403e58', D: '#2c2a42' }],
   // Volcano Island: a glowing ember, white-hot where the light catches it
   ember: [['YOo', 'rrr'], { Y: '#fff3a0', O: '#ffb030', o: '#ff7a1a', r: '#d8401a' }],
 };
@@ -78,8 +82,8 @@ export function rimmed(cells, col) {
 }
 const ballKept = new Map();
 /**
- * A game ball's cells: 'soccer1'-'soccer3' (the tier), 'beach', 'lava', 'puck', 'sanddollar' or
- * 'ember'. Rows of colors, null where see-through (cellsCanvas in play.js makes the picture).
+ * A game ball's cells: 'soccer1'-'soccer3' (the tier), 'beach', 'lava', 'cannonball', 'puck', 'sanddollar',
+ * 'biscuit' or 'ember'. Rows of colors, null where see-through (cellsCanvas in play.js makes the picture).
  */
 export function propBallCells(id) {
   if (!BALL_ART[id]) return null;
@@ -161,9 +165,10 @@ const SHADOW = 'rgba(27,20,48,0.22)';
  * A hockey net on the rink picture x (fine pixels): its mouth on the goal line gx (game px),
  * reaching 6 game px back (dir -1: to the left, 1: to the right) and `mouth` game px above and
  * below cy, as before. Red tube frame, round posts at the mouth, white mesh with the ice showing
- * through. clam: Under the Sea's goal, a big clam shell open toward the rink, a pearl inside.
+ * through. kind: 'clam', Under the Sea's goal, a big clam shell open toward the rink, a pearl inside;
+ * 'chest', Buccaneer Bay's, an open treasure chest.
  */
-export function paintNet(x, Z, gx, dir, cy, mouth, clam = false) {
+export function paintNet(x, Z, gx, dir, cy, mouth, kind = '') {
   const D = 6 * Z; const H = (2 * mouth + 1) * Z; const top = (cy - mouth) * Z;
   const mouthX = dir < 0 ? gx * Z - 1 : (gx + 1) * Z; // the fine column just inside the mouth
   const px = (k, j, col) => { x.fillStyle = col; x.fillRect(mouthX + dir * k, top + j, 1, 1); };
@@ -180,7 +185,8 @@ export function paintNet(x, Z, gx, dir, cy, mouth, clam = false) {
   x.fillStyle = SHADOW;
   for (let j = 0; j < H; j += 1) for (let k = 0; k < D; k += 1) if (inner(k, j) >= 0 && inner(k - dir * 2, j - 2) < 0) x.fillRect(mouthX + dir * k, top + j, 1, 1);
   for (let j = H; j < H + 2; j += 1) for (let k = 0; k < D; k += 1) if (inner(k - dir * 2, j - 2) >= 0) x.fillRect(mouthX + dir * k, top + j, 1, 1);
-  if (clam) return paintClam(px, D, H, inner, dir);
+  if (kind === 'clam') return paintClam(px, D, H, inner, dir);
+  if (kind === 'chest') return paintChest(px, D, H, inner);
   const RED = ['#ff8a8a', '#e8323c', '#a8182c']; const EDGE = '#4a0c1c';
   for (let j = 0; j < H; j += 1) {
     for (let k = 0; k < D; k += 1) {

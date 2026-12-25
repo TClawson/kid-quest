@@ -34,7 +34,7 @@ import { rng, canvas, clamp, HAPPY } from './play.js';
 import { buildRig, render, Brain } from './rig.js';
 import { addPop } from './meter.js';
 import { hillFor, snowOfDay, snowWords, SURFACES, SNOW_KINDS, makeGround, hash } from './slopes.js';
-import { paintHill, paintSlope, drawHill, drawHillProp } from './hillart.js';
+import { paintHill, paintSlope, drawHill, drawHillProp, paintSail, SAIL, underSpar } from './hillart.js';
 
 export const GAME_SECONDS = 90;
 /** Gravity in field pixels per second squared, times the hill's own gravity. */
@@ -149,6 +149,7 @@ export const TRICKS = [
   { id: 'gorgejump', map: 'bg-west', name: 'Gorge jumper', rarity: 'map', note: 'Fly clear across the gorge. The Grand Canyon is about a mile deep, and the Colorado River carved it.' },
   { id: 'narrowsleap', map: 'bg-zion', name: 'Narrows leap', rarity: 'map', note: 'Fly right over the Narrows. In the real Narrows of Zion the walls are up to 1,000 feet tall, and the river is the trail!' },
   { id: 'sevenmile', map: 'bg-keys', name: 'Seven mile flyer', rarity: 'map', note: 'Fly clear across a gap in the old bridge. Trains first rode over the sea to Key West in 1912!' },
+  { id: 'sailripper', map: 'bg-pirate', name: 'Sail ripper', rarity: 'map', note: 'Fly right through the ship’s sail. A big sailing ship could carry more than 20 sails.' },
   { id: 'icecomet', map: 'bg-fjord', name: 'Ice comet', rarity: 'map', note: 'Fly 25 meters off the glacier. Alaska has about 100,000 glaciers.' },
   { id: 'moonwalk', map: 'bg-space', name: 'Moonwalk', rarity: 'map', note: 'Stay in the air for 3 seconds. The moon pulls only a sixth as hard as Earth, so you float.' },
   { id: 'rainbowloop', map: 'bg-rainbow', name: 'Rainbow loop', rarity: 'map', note: 'Ride all the way around the loop. Go fast enough and you stick to it upside down.' },
@@ -214,6 +215,7 @@ export const HINTS = {
   gorgejump: { riddle: 'Don’t fall in the canyon!', how: ['A perfect pop off a red rock ramp'] },
   narrowsleap: { riddle: 'Leap where the walls nearly touch, and listen.', how: ['A perfect pop off a slickrock fin'] },
   sevenmile: { riddle: 'Old bridge, big gap. The dolphins are watching!', how: ['A perfect pop off a coral pink ramp'] },
+  sailripper: { riddle: 'A sail is only cloth. Who needs a door?', how: ['A good pop off a tipping plank'] },
   icecomet: { riddle: 'Go far on the glacier.', how: ['Fly 25 meters off a glacier ramp'] },
   moonwalk: { riddle: 'Float like an astronaut.', how: ['Stay in the air for 3 seconds'] },
   rainbowloop: { riddle: 'Too slow and you can’t go round.', how: [['L', 'hold'], 'to pedal hard into the loop'] },
@@ -312,7 +314,8 @@ export function likeA(m, list) {
  * Zion slickrock fins over the Narrows, a deep slot with a river in it (clear it and the canyon
  * cheers back; miss and you roll over a natural stone bridge);
  * the Keys coral pink ramps over gaps in the old Seven Mile Bridge (miss and you roll over a plank
- * pier, dolphins leaping under it); space low gravity; rainbow a loop; galaxy star rings in the air.
+ * pier, dolphins leaping under it); Buccaneer Bay planks laid over a barrel that tip as you leave them,
+ * and a ship's sail to fly through (it keeps a hole the shape of the buddy); space low gravity; rainbow a loop; galaxy star rings in the air.
  */
 export const TWISTS = {
   'bg-meadow': { feature: 'log', say: 'Let go of the left thumb to hop the logs!' },
@@ -325,6 +328,7 @@ export const TWISTS = {
   'bg-west': { feature: 'gorge', say: 'Jump the gorges off the red rock ramps!' },
   'bg-zion': { feature: 'narrows', say: 'Leap the Narrows off the slickrock! The canyon shouts back.' },
   'bg-keys': { feature: 'bridgegap', say: 'Jump the gaps in the old bridge off the pink ramps!' },
+  'bg-pirate': { feature: 'seesaw', say: 'Hit the tipping plank and fly through the sail!' },
   'bg-space': { feature: 'moon', say: 'Low gravity: big floaty air!' },
   'bg-rainbow': { feature: 'loop', say: 'Pedal fast for the loop!' },
   'bg-galaxy': { feature: 'ring', say: 'Fly through the star rings!' },
@@ -546,9 +550,10 @@ export class Bike {
         k = { kind: 'dune', x, w: 90 + Math.round(r() * 30), h: 16 + Math.round(r() * 6) };
         k.lip = k.x + k.w / 2;
       } else {
-        k = { kind: gold ? 'gold' : f === 'drawbridge' && n % 2 === 0 ? 'drawbridge' : f === 'wave' && n % 2 === 0 ? 'wave' : f === 'glacier' && n % 4 === 0 ? 'glacier' : f === 'gorge' && n % 3 === 0 ? 'mesa' : f === 'narrows' && n % 3 === 0 ? 'fin' : f === 'bridgegap' && n % 3 === 0 ? 'span' : 'kicker', x, w: 34 + Math.round(r() * 10), h: 13 + Math.round(r() * 5) };
+        k = { kind: gold ? 'gold' : f === 'drawbridge' && n % 2 === 0 ? 'drawbridge' : f === 'wave' && n % 2 === 0 ? 'wave' : f === 'glacier' && n % 4 === 0 ? 'glacier' : f === 'gorge' && n % 3 === 0 ? 'mesa' : f === 'narrows' && n % 3 === 0 ? 'fin' : f === 'bridgegap' && n % 3 === 0 ? 'span' : f === 'seesaw' && n % 3 === 0 ? 'seesaw' : 'kicker', x, w: 34 + Math.round(r() * 10), h: 13 + Math.round(r() * 5) };
         if (k.kind === 'gold') { k.w = 60; k.h = 30; }
         if (k.kind === 'glacier' || k.kind === 'mesa' || k.kind === 'fin' || k.kind === 'span') { k.w = 56; k.h = 26; }
+        if (k.kind === 'seesaw') { k.w = 60; k.h = 24; }
         k.lip = k.x + k.w;
       }
       // the west: a gorge past each red rock ramp, with the old train trestle across it
@@ -556,6 +561,8 @@ export class Bike {
       if (k.kind === 'mesa' || k.kind === 'span') { k.gorge = { kind: 'gorge', x: k.lip + 6, w: GORGE_W, sea: k.kind === 'span' }; this.features.push(k.gorge); }
       // Zion: the Narrows past each slickrock fin, with a natural stone bridge across them
       if (k.kind === 'fin') { k.gorge = { kind: 'narrows', x: k.lip + 6, w: NARROWS_W }; this.features.push(k.gorge); }
+      // Buccaneer Bay: a ship's sail past each tipping plank, right where a good pop flies
+      if (k.kind === 'seesaw') { k.sail = { kind: 'sail', x: k.lip + 22, w: SAIL.w, look: (n / 3) % SAIL.looks, holes: [] }; this.features.push(k.sail); }
       k.n = n;
       this.kickers.push(k);
       this.features.push(k);
@@ -565,7 +572,7 @@ export class Bike {
       if (f === 'vent' && r() < 0.8) this.features.push({ kind: 'vent', x: k.lip + 28 + Math.round(r() * 16), w: 14, period: 2.4 + r(), at: r() * 3 });
       if (f === 'puddle' && r() < 0.8) this.features.push({ kind: 'puddle', x: after - 10, w: 40 });
       if (f === 'ring' && r() < 0.8) this.features.push({ kind: 'ring', x: k.lip + 40 + Math.round(r() * 30), up: 30 + Math.round(r() * 26), r: 7, got: false });
-      if (this.kidTier >= 2 && f !== 'dune' && !k.gorge && r() < 0.3) this.features.push({ kind: 'rail', x: after + 4, w: 70, h: 10 });
+      if (this.kidTier >= 2 && f !== 'dune' && !k.gorge && !k.sail && r() < 0.3) this.features.push({ kind: 'rail', x: after + 4, w: 70, h: 10 });
       let gap = 300 + Math.round(r() * 120);
       if (f === 'loop' && n % 3 === 1) { this.features.push({ kind: 'loop', x: k.lip + 290, r: 24 }); gap += 160; }
       if (f === 'log' && r() < 0.5) this.features.push({ kind: 'log', x: k.lip + gap - 90, w: 12, h: 5 });
@@ -579,6 +586,7 @@ export class Bike {
     if (x < k.x || x > k.x + k.w) return 0;
     const u = (x - k.x) / k.w;
     if (k.kind === 'dune') return k.h * (1 - Math.cos(u * TAU)) / 2;
+    if (k.kind === 'seesaw') return k.h * (u < 0.2 ? u * u * 2.5 : u - 0.1) / 0.9; // (a straight plank, its foot worn round)
     return this.rampH(k) * u * u;
   }
 
@@ -799,7 +807,7 @@ export class Bike {
     const a = k.air;
     a.popped = true;
     const v = POP_V[grade] * k.bike.pop * (this.snow === 'slushy' ? 0.95 : 1);
-    k.vy -= v * (a.k?.kind === 'gold' ? 1.25 : a.k?.kind === 'glacier' || a.k?.kind === 'mesa' || a.k?.kind === 'fin' || a.k?.kind === 'span' ? 1.1 : 1);
+    k.vy -= v * (a.k?.kind === 'gold' ? 1.25 : a.k?.kind === 'glacier' || a.k?.kind === 'mesa' || a.k?.kind === 'fin' || a.k?.kind === 'span' || a.k?.kind === 'seesaw' ? 1.1 : 1);
     a.pop = grade;
     if (k === this.kid) {
       const word = grade === 'perfect' ? 'Perfect pop!' : grade === 'good' ? 'Good pop' : 'Hop';
@@ -831,6 +839,7 @@ export class Bike {
     // a dune throws you from its top, a little upward (it was rising just before)
     const s = onRamp ? (-2 * this.rampH(kk)) / kk.w + this.base.slope(kk.lip) : kk?.kind === 'dune' && Math.abs(kk.lip - k.x) < 10 ? this.slope(kk.lip - kk.w * 0.12) : this.slope(k.x - 3);
     const ang = Math.atan(s);
+    if (onRamp && kk.kind === 'seesaw') { kk.tipAt = this.t; if (k === this.kid) this.sound = 'bikeLand'; } // the far end slams down behind you
     k.vx = Math.cos(ang) * k.v; k.vy = Math.sin(ang) * k.v * 0.6;
     k.angle = ang * DEG;
     k.air = { ang0: k.angle, k: kk, t: 0, since: 0, x0: k.x, y0: k.y, top: k.y, flip: 0, flipping: false, spin: 0, spinsQueued: 0, grabT: 0, grabMax: 0, grabMode: false, popOpen: 0.2, popped: false, overLog: false, vent: false, rings: 0, puddle: false, boosted: false, flipBeforeGrab: false };
@@ -949,6 +958,7 @@ export class Bike {
     for (const f of this.near(k.x)) {
       if (f.kind === 'vent' && this.venting(f) && k.x > f.x - 4 && k.x < f.x + f.w + 4 && this.ground(k.x) - k.y < 90) { k.vy -= 520 * dt; a.vent = true; }
       if (f.kind === 'log' && k.x >= f.x && k.x <= f.x + f.w) a.overLog = true;
+      if (f.kind === 'sail') this.meetSail(k, f, dt);
       if (f.kind === 'ring' && !f.got && Math.hypot(k.x - f.x, k.y - 12 - (this.base.at(f.x) - f.up)) < f.r + 5 && k === this.kid) {
         f.got = true; a.rings += 1; this.sound = 'bikeRing'; addPop(this, 'Star ring!', k.x - this.camX, k.y - this.camY - 30, '#ffe066'); this.points.kid += 25;
       }
@@ -993,6 +1003,20 @@ export class Bike {
     const rail = k.bike.tier >= 2 && this.rail(k.x);
     if (rail && k.vy > 0 && k.y >= this.railY(rail, k.x) - 1 && k.y - k.vy * dt <= this.railY(rail, k.x) + 1) { this.land(k, this.railY(rail, k.x), Math.atan(this.base.slope(k.x)) * DEG, rail); return; }
     if (k.y >= gy && k.vy > 0) this.land(k, gy, gAng, null);
+  }
+
+  /** Through a ship's sail: it tears where the rider goes, and keeps the hole (under it or over it: nothing). */
+  meetSail(k, f, dt) {
+    const mid = f.x + SAIL.mid; const a = k.air;
+    if (a.sail || k.x >= mid || k.x + k.vx * dt < mid) return;
+    const up = this.base.at(mid) - k.y; // how high the wheels are
+    if (up < SAIL.low || up > SAIL.high) return;
+    a.sail = true;
+    f.holes = f.holes.concat({ up: Math.round(up), angle: k.angle, by: k, at: this.t }).slice(-2);
+    for (let i = 0; i < 14; i += 1) this.dust.push({ x: k.x + (this.r() - 0.5) * 20, y: k.y - 14 + (this.r() - 0.5) * 20, vx: 20 + this.r() * 70, vy: -30 + this.r() * 40, life: 0.5 + this.r() * 0.5, col: ['#fffaea', '#e4d4bc', '#c83e40'][i % 3] });
+    if (k !== this.kid) return;
+    this.sound = 'bikeRip'; this.buzz = 20;
+    addPop(this, 'RRRIP!', k.x - this.camX, k.y - this.camY - 34, '#fff0a0', true);
   }
 
   launchOff(k) {
@@ -1065,6 +1089,7 @@ export class Bike {
     }
     if (a.t >= 3 && this.hill.id === 'bg-space') ids.push('moonwalk');
     if (a.rings && trick) ids.push('starcatcher');
+    if (a.sail) ids.push('sailripper');
     if (this.snow === 'powder' && flips >= 1) ids.push('powderbomb');
     if (this.snow === 'icy' && spins >= 1) ids.push('iceskater');
     if (this.snow === 'slushy' && grab === 2) ids.push('slushsplash');
@@ -1283,13 +1308,15 @@ export class Bike {
       const h = (wx * 2246822519) >>> 0;
       if (h % 3 === 0) continue;
       const at = wx + (h % 30);
-      if (this.features.some((f) => (f.kind === 'gorge' || f.kind === 'narrows') && at > f.x - 10 && at < f.x + f.w + 10)) continue; // (nothing grows on the trestle)
+      if (this.features.some((f) => (f.kind === 'gorge' || f.kind === 'narrows' || f.kind === 'sail' || f.kind === 'seesaw') && at > f.x - 10 && at < f.x + f.w + 10)) continue; // (nothing grows on the trestle)
       drawHillProp(ctx, this.back, kinds[h % kinds.length], h % 1000, (at - cx) * Z, Math.round(this.base.at(at) - cy) * Z, this.t);
     }
   }
 
   drawFeature(ctx, f, cx, cy) {
     const fill = (col, x, y, w, h) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+    if (f.kind === 'seesaw') { this.drawSeesaw(ctx, f, cx, cy); return; }
+    if (f.kind === 'sail') { this.drawSail(ctx, f, cx, cy); return; }
     if (f.lip !== undefined) {
       // a ramp: wood, or what the map makes them of
       const look = f.kind === 'gold' ? ['#ffe066', '#fab005', '#e67700'] : f.kind === 'dune' ? null : f.kind === 'glacier' ? ['#ffffff', '#a5d8ff', '#4dabf7'] : f.kind === 'fin' ? ['#fff0dc', '#ebb692', '#c47a60'] : f.kind === 'mesa' ? ['#fcecc8', '#e8a070', '#a84a42'] : f.kind === 'span' ? ['#fff0dc', '#ff9484', '#c04c6c'] : f.kind === 'wave' ? ['#e7f5ff', '#4dabf7', '#1971c2'] : f.kind === 'drawbridge' ? ['#c98a4b', '#8b5a2b', '#5c3a1e'] : this.rampLook();
@@ -1363,6 +1390,58 @@ export class Bike {
       pixelRing(ctx, f.x - cx, by - r, r + 13, r + 13, INK, 1);
     }
   }
+
+  /** Buccaneer Bay: a plank over a barrel. Leave it and it tips: its end slams down, its foot kicks up, then it rocks back. */
+  drawSeesaw(ctx, f, cx, cy) {
+    const Z = this.Z; const px = (c, x, y, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x * Z) / Z, Math.round(y * Z) / Z, w / Z, h / Z); }; // (fine pixels)
+    const bx = f.x + 34 - cx; const by = this.base.at(f.x + 34) - cy + 1; const rad = 6.5;
+    // the barrel on its side, its round end to us: staves, an iron hoop, a bung
+    for (let j = -rad * Z; j <= rad * Z; j += 1) for (let i = -rad * Z; i <= rad * Z; i += 1) {
+      const d = Math.hypot(i, j) / Z; if (d > rad) continue;
+      const l = (-i - j) / (rad * Z * 1.41);
+      px(d > rad - 0.5 ? '#241a34' : d > rad - 1.6 ? (l > 0.3 ? '#b0aec0' : l > -0.4 ? '#7e7c94' : '#54526c') : d < 1 ? '#38242e' : (((i % 5) + 5) % 5) === 0 ? '#744a38' : l > 0.25 ? '#d8a878' : l > -0.3 ? '#b88458' : '#966444', bx + i / Z, by - rad + j / Z);
+    }
+    for (const s of [-1, 1]) { px('#241a34', bx + s * 7.5 - 1.5, by - 3, 6, 6); px('#966444', bx + s * 7.5 - 1, by - 2.5, 4, 5); } // chocks: it stays put
+    // the plank
+    const age = this.t - (f.tipAt ?? -9); const q = age < 0.12 ? age / 0.12 : age < 0.5 ? 1 : age < 1 ? 1 - (age - 0.5) / 0.5 : 0; const tip = q * 22;
+    let last = null;
+    for (let i = 0; i <= f.w * Z; i += 1) {
+      const u = i / (f.w * Z); const wx = f.x + i / Z; const top = this.base.at(wx) - this.rampAt(f, wx) - cy + (u - 0.57) * tip * 2;
+      px('#241a34', wx - cx, top - 0.5); px(u > 0.96 ? '#c83e40' : '#f0cc9c', wx - cx, top); px(u > 0.96 ? '#94283a' : i % 9 === 4 ? '#966444' : '#d8a878', wx - cx, top + 0.5, 1, 2); px('#966444', wx - cx, top + 1.5); px('#241a34', wx - cx, top + 2); last = top;
+    }
+    px('#241a34', f.lip - cx, last - 0.5, 1, 6);
+    if (q === 0 && Math.floor(this.t * 4) % 2) { const fill = (col, x, y, w) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), w, col === INK ? 5 : 1); }; const ax = f.lip - cx - 1; const ay = last - 9; fill(INK, ax - 2, ay - 1, 7); fill('#ffd43b', ax - 1, ay, 5); fill('#ffd43b', ax, ay + 1, 3); fill('#ffd43b', ax + 1, ay + 2, 1); }
+  }
+
+  /** Buccaneer Bay: a ship's sail on its mast (js/hillart.js), with a hole for everybody who flew through it. */
+  drawSail(ctx, f, cx, cy) {
+    if (!f.pic || f.cut !== f.holes.length) { // (painted again only when it tears)
+      f.pic = paintSail(f.look); f.cut = f.holes.length;
+      const x = f.pic.getContext('2d'); const { width: w, height: h } = f.pic; const k = SAIL.fine;
+      for (const o of f.holes) {
+        const m = canvas(w, h); const mx = m.getContext('2d'); mx.imageSmoothingEnabled = false;
+        const hole = o.shape || (o.shape = (() => { const c = canvas(36, 36); c.getContext('2d').drawImage(o.by.sprite, 0, 0); return c; })());
+        mx.translate(SAIL.mid * k, (SAIL.h - o.up - 9) * k); mx.rotate((Math.round(o.angle / 22.5) * 22.5) / DEG); mx.drawImage(hole, -18 * k, -30 * k, 36 * k, 36 * k);
+        const cut = mx.getImageData(0, 0, w, h).data; const im = x.getImageData(0, 0, w, h); const d = im.data; 
+        // (one whole shape: what the outside can't reach is hole too, so no spokes hang in the air)
+        const out = new Uint8Array(w * h); const todo = [0]; out[0] = 1;
+        while (todo.length) { const q = todo.pop(); const i = q % w; for (const n of [i ? q - 1 : -1, i < w - 1 ? q + 1 : -1, q - w, q + w]) if (n >= 0 && n < w * h && !out[n] && cut[n * 4 + 3] < 40) { out[n] = 1; todo.push(n); } }
+        const on = (i, j) => i >= 0 && j >= 0 && i < w && j < h && !out[j * w + i];
+        // the hole, and round it the torn edge: dark, with pale threads
+        for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) {
+          const at = (j * w + i) * 4; if (!d[at + 3] || j < underSpar(i)) continue;
+          if (on(i, j)) d[at + 3] = 0;
+          else if (on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1)) { const c = (i * 7 + j * 3) % 5 ? [90, 62, 84] : [255, 250, 234]; d[at] = c[0]; d[at + 1] = c[1]; d[at + 2] = c[2]; }
+        }
+        x.putImageData(im, 0, 0);
+      }
+    }
+    const foot = this.base.at(f.x + SAIL.mast) - cy;
+    const sway = this.holesFresh(f) ? Math.round(Math.sin(this.t * 40)) : 0;
+    ctx.drawImage(f.pic, Math.round(f.x - cx) + sway, Math.round(foot - SAIL.h) + 3, SAIL.w, SAIL.h);
+  }
+
+  holesFresh(f) { const o = f.holes[f.holes.length - 1]; return !!o && this.t - o.at < 0.25; }
 
   /** The west's gorge: red rock walls in layers dropping to a green river, and the old timber train trestle across the top. */
   drawGorge(ctx, f, cx, cy) {
@@ -1477,6 +1556,7 @@ export class Bike {
 
   rampLook() {
     switch (this.hill.surface) {
+      case 'planks': return ['#f0cc9c', '#b88458', '#744a38'];
       case 'bridge': return ['#fff0d4', '#c8a088', '#84606c']; // a boat ramp of sun-bleached planks
       case 'sand': return ['#ffe8a3', '#e9c46a', '#c9965a'];
       case 'slickrock': return ['#fce6cc', '#dc9a78', '#a45a4c'];
@@ -1739,6 +1819,9 @@ export function trickPic(trick, sprite) {
     case 'sevenmile': // the gap in the bridge, the sea in it, a dolphin's back
       f('#24a8bc', 11, H - 4, 19, 4); f('#a4ece0', 11, H - 4, 19, 1); f('#54d0cc', 14, H - 2, 6, 1); f('#ff9484', 0, H - 9, 11, 5); f('#fff0dc', 0, H - 9, 11, 1); f('#c04c6c', 10, H - 8, 1, 4);
       f('#3c5c8c', 20, H - 6, 6, 2); f('#6c9cc0', 19, H - 5, 8, 1); f('#3c5c8c', 22, H - 7, 2, 1); break;
+    case 'sailripper': // the torn sail behind, the tipping plank
+      f('#241a34', 29, 0, 2, H - 4); f('#966444', 29, 0, 1, H - 4); for (let i = 0; i < 9; i += 1) { f(i % 4 < 2 ? '#f6ead0' : '#c83e40', 31 + i, 3 + (i >> 2), 1, 17 - (i >> 1)); } f('#5a3e54', 31, 9, 2, 6); f('#5a3e54', 33, 11, 1, 3); f('#5a3e54', 37, 6, 3, 1);
+      f('#d8a878', 1, H - 8, 13, 2); f('#744a38', 1, H - 6, 13, 1); f('#b88458', 5, H - 5, 6, 4); f('#54526c', 5, H - 4, 6, 1); break;
     case 'geyser': x.globalAlpha = 0.6; f('#ffffff', 4, 4, 6, H - 8); x.globalAlpha = 1; f(INK, 3, H - 5, 8, 2); break;
     case 'waverider': f('#4dabf7', 0, H - 10, 16, 6); f('#ffffff', 12, H - 12, 5, 2); break;
     case 'mudskipper': f('#6b4a2b', 10, H - 4, 20, 2); break;

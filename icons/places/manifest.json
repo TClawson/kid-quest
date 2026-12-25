@@ -56,6 +56,11 @@
    "cut": [0, 528, 224, 224],
    "fingerprint": "25692cc7a9679036"
   },
+  "bg-pirate": {
+   "file": "icons/places/bg-pirate.png",
+   "cut": [0, 658, 224, 224],
+   "fingerprint": "e01299f1ee51cfa8"
+  },
   "bg-rainbow": {
    "file": "icons/places/bg-rainbow.png",
    "cut": [218, 336, 224, 224],

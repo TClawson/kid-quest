@@ -39,7 +39,7 @@
 // release() for every finger that comes up.
 import { Player, rng, canvas, clamp, HAPPY } from './play.js';
 import { weightFor, sizeClass, fmtWeight, CLASSES } from './fishfacts.js';
-import { fishPic, baitArt, shade } from './fishart.js';
+import { fishPic, baitArt, chestPic, shade } from './fishart.js';
 import { needle, drawMeter, addPop, ZONE_COLORS } from './meter.js';
 import { FISHING_EVENTS, EVENT, twistFor } from './mapplay.js';
 import { inDecember } from './seasons.js';
@@ -161,6 +161,8 @@ export const DEEP_AT = 2.05;
  * (the kid's) adds DEEP_ROD. It stays down in the deep water, so the kid has to row out to it.
  */
 export const DEEP_CHANCE = 0.25;
+/** Skull Lagoon's event: how long the chest takes to sink to the bottom (s). */
+export const CHEST_SINKS = 2;
 export const DEEP_ROD = 0.1;
 export const DEEP_WHEN = [12, 55];
 export const deepChance = (tier = 1) => DEEP_CHANCE + DEEP_ROD * (clamp(tier, 1, 3) - 1);
@@ -308,6 +310,12 @@ export const SPOTS = {
     odds: { bluegill: 32, smallmouth: 18, largemouth: 14, pike: 16, catfish: 20 },
     special: { id: 'tarpon', name: 'Tarpon', as: 'largemouth', look: { back: '#3c6a80', side: '#d4e2e8', belly: '#ffffff', fin: '#6a8c9c', mark: 'bigscales', mouth: 'big', depth: 0.27 }, like: { worm: 0.4, jig: 0.85, spoon: 0.8 }, odds: 4 },
   },
+  'bg-pirate': {
+    name: 'Skull Lagoon', water: ['#3cb8a0', '#1a8a8e', '#145078'], bed: ['#f2d5a2', '#cfa27e'],
+    land: ['#fae6bc', '#e6c18e', '#a87c74'], weed: ['#246c4a', '#90cc60'], log: ['#744a38', '#38242e', '#b88458'], far: 'skull', top: 'shine',
+    odds: { bluegill: 30, smallmouth: 22, largemouth: 16, pike: 14, catfish: 18 },
+    special: { id: 'cutlass', name: 'Atlantic cutlassfish', as: 'pike', look: { shape: 'eel', back: '#8ca4c4', side: '#e8f0f8', belly: '#ffffff', fin: '#b8cce0', mark: 'cutlass', fangs: true, mouth: 'big', eye: '#ffe9a0', depth: 0.11, lenK: 1.1 }, like: { worm: 0.3, jig: 0.7, spoon: 0.95 }, odds: 4 },
+  },
   'bg-rainbow': {
     name: 'Candy Pond', water: ['#f783ac', '#e64980', '#a61e4d'], bed: ['#ffffff', '#ffdeeb'],
     land: ['#69db7c', '#40c057', '#fcc2d7'], weed: ['#845ef7', '#b197fc'], log: ['#ffffff', '#e03131', '#ffffff'], far: 'rainbow', top: 'sparkle', logKind: 'cane',
@@ -427,6 +435,16 @@ const SKINS = {
     },
     baits: { worm: ['Shrimp', 'shrimp'], jig: ['Hair jig', 'feather'] },
   },
+  'bg-pirate': {
+    fish: {
+      bluegill: { name: 'French grunt', look: look('#5a94c8', '#a4d0e8', '#f4f4ec', '#ffd23a', { depth: 0.42, mark: 'lines', bar: '#ffc21e' }) },
+      smallmouth: { name: 'Squirrelfish', look: look('#c8302c', '#f0644a', '#ffd8cc', '#f07a5a', { depth: 0.36, mark: 'lines', bar: '#ffb4a0', bigeye: true, eye: '#ffe6d8', crestfin: true }) },
+      largemouth: { name: 'Queen triggerfish', look: look('#3f7a6a', '#7cb46a', '#ffc24a', '#2f9ad8', { depth: 0.5, shape: 'trigger', mark: 'queen', bar: '#2464d8' }) },
+      pike: { name: 'Wahoo', look: look('#1c3f74', '#7aa8d0', '#eef4f8', '#24508c', { depth: 0.16, snout: true, fangs: true, mark: 'tiger', bar: '#2f5cc0', spiny: true }) },
+      catfish: { name: 'Gafftopsail catfish', look: look('#4a627c', '#9ab0c0', '#ffffff', '#6c849a', { depth: 0.24, mark: 'whiskers', sail: true }) },
+    },
+    baits: { worm: ['Biscuit', 'biscuit'], jig: ['Feather', 'plume'], spoon: ['Doubloon', 'doubloon'] },
+  },
   'bg-rainbow': {
     fish: {
       bluegill: { name: 'Gummy fish', look: look('#f03e3e', '#ff8787', '#ffc9c9', '#f03e3e', { depth: 0.5 }) },
@@ -467,6 +485,7 @@ export const HOLIDAY_FISH = {
   'bg-west': { id: 'lantern', name: 'Lantern trout', as: 'largemouth', look: { back: '#4a3a2a', side: '#c88a3a', belly: '#ffe8a8', fin: '#8a5a2a', mark: 'lights', depth: 0.3, eye: '#fff3bf' }, like: { worm: 0.6, jig: 0.8, spoon: 0.7 }, odds: 6 },
   'bg-zion': { id: 'choir', name: 'Goblin choir fish', as: 'largemouth', look: { back: '#ebd6b6', side: '#db8f68', belly: '#b05745', fin: '#94b45a', mark: 'choir', depth: 0.36 }, like: { worm: 0.8, jig: 0.6, spoon: 0.7 }, odds: 6 },
   'bg-keys': { id: 'parade', name: 'Boat-parade cowfish', as: 'largemouth', look: { back: '#0c6a78', side: '#16909a', belly: '#a8ece0', fin: '#ffc46a', mark: 'lights', shape: 'box', depth: 0.52, eye: '#fff3bf' }, like: { worm: 0.8, jig: 0.6, spoon: 0.5 }, odds: 6 },
+  'bg-pirate': { id: 'coin', name: 'Chocolate-coin fish', as: 'largemouth', look: { back: '#e0a52c', side: '#fbd04e', belly: '#e0a52c', fin: '#b0741e', mark: 'coin', shape: 'puffer', depth: 0.74, eye: '#ffffff', lenK: 0.85 }, like: { worm: 0.8, jig: 0.5, spoon: 0.8 }, odds: 6 },
   'bg-rainbow': { id: 'mint', name: 'Peppermint puffer', as: 'largemouth', look: { back: '#f8f9fa', side: '#ffffff', belly: '#f1f3f5', fin: '#e03131', mark: 'mint', shape: 'puffer', depth: 0.7 }, like: { worm: 0.7, jig: 0.7, spoon: 0.7 }, odds: 6 },
   'bg-galaxy': { id: 'tree', name: 'Christmas-tree angelfish', as: 'largemouth', look: { back: '#2f9e44', side: '#2f9e44', belly: '#2b8a3e', fin: '#2f9e44', mark: 'tree', shape: 'angel', depth: 0.6 }, like: { worm: 0.5, jig: 0.8, spoon: 0.7 }, odds: 6 },
 };
@@ -487,6 +506,7 @@ export const DEEP_FISH = {
   'bg-west': { id: 'flathead', name: 'Flathead catfish', as: 'catfish', inches: [36, 61], look: { back: '#5a4a2a', side: '#9a8450', belly: '#efe4c0', fin: '#5a4a2a', mark: 'blotch', bar: '#3e321c', flat: true, mouth: 'big', depth: 0.24 }, like: { worm: 0.9, jig: 0.5, spoon: 0.2 } },
   'bg-zion': { id: 'razorback', name: 'Razorback sucker', as: 'largemouth', inches: [24, 36], look: { back: '#5a4a34', side: '#b08a4e', belly: '#f6dc8e', fin: '#c8783a', hump: true, flat: true, depth: 0.24 }, like: { worm: 0.9, jig: 0.5, spoon: 0.2 } },
   'bg-keys': { id: 'goliath', name: 'Goliath grouper', as: 'catfish', inches: [36, 98], look: { back: '#6a5234', side: '#a88a54', belly: '#e8d8a8', fin: '#5c4630', mark: 'blotch', bar: '#4a3824', tail: 'fan', mouth: 'big', spiny: true, depth: 0.36 }, like: { worm: 0.9, jig: 0.6, spoon: 0.3 } },
+  'bg-pirate': { id: 'oarfish', name: 'Giant oarfish', as: 'pike', inches: [120, 300], look: { shape: 'eel', back: '#7c98b4', side: '#dce8f0', belly: '#ffffff', fin: '#e8382c', mark: 'crest', dash: '#3e5a80', patch: true, depth: 0.1, lenK: 1.25 }, like: { worm: 0.6, jig: 0.6, spoon: 0.85 } },
   'bg-space': { id: 'serpent', name: 'Goo serpent', as: 'pike', inches: [80, 300], look: { shape: 'eel', back: '#2b8a3e', side: '#8ce99a', belly: '#e6fcf5', fin: '#e03131', mark: 'crest', depth: 0.1, lenK: 1.25 }, like: { worm: 0.6, jig: 0.6, spoon: 0.85 } },
   'bg-volcano': { id: 'magma', name: 'Magma coelacanth', as: 'largemouth', inches: [48, 78], look: { back: '#1a1210', side: '#3d3330', belly: '#6b5a52', fin: '#3d3330', mark: 'spots', spot: '#ff922b', tail: 'fan', mouth: 'big', depth: 0.3 }, like: { worm: 0.5, jig: 0.85, spoon: 0.7 } },
   'bg-rainbow': { id: 'mallow', name: 'Marshmallow sunfish', as: 'largemouth', inches: [60, 120], look: { shape: 'angel', back: '#f7a8c8', side: '#fff0f6', belly: '#ffffff', fin: '#f783ac', mark: 'sprinkles', depth: 0.75, lenK: 0.5 }, like: { worm: 0.85, jig: 0.55, spoon: 0.5 } },
@@ -721,7 +741,7 @@ export class Fishing {
     if (!this.event && this.played >= this.evAt && this.left > EVENT.warn + 6) {
       const reach = this.reach;
       const x = this.homeX + 14 + reach * (ev.kind === 'tide' ? 0.22 : ev.drift < 0 ? 0.8 : ev.drift > 0 ? 0.3 : 0.35 + this.r() * 0.45);
-      const y = ev.kind === 'rise' || ev.look === 'fruit' || ev.look === 'raft' || ev.look === 'sprinkles' || ev.look === 'rings' || ev.look === 'bread' ? this.surface + 8 : this.surface + (this.H - this.surface) * 0.45;
+      const y = ev.kind === 'rise' || ev.look === 'fruit' || ev.look === 'raft' || ev.look === 'sprinkles' || ev.look === 'rings' || ev.look === 'bread' ? this.surface + 8 : ev.look === 'chest' ? this.bottomAt(x) - 9 : this.surface + (this.H - this.surface) * 0.45;
       this.event = { on: this.t + EVENT.warn, off: this.t + EVENT.warn + EVENT.last, x, y, r: ev.wide ? 70 : 34, spawned: false };
       this.pop(ev.warn, this.camX + this.fieldW / 2, this.surface - 14, '#ffd43b', true);
     }
@@ -749,7 +769,7 @@ export class Fishing {
   /** How much likelier fish take the bait at x, y (inside the hot spot). */
   biteBoost(x, y) { const h = this.hotSpot(); return h && Math.hypot(x - h.x, (y - h.y) * 1.4) < h.r ? EVENT.bite : 1; }
 
-  /** The event on the lake: rings, bread, the turtle, goo bubbles, fruit, sprinkles, the star, pies. */
+  /** The event on the lake: rings, bread, the turtle, goo bubbles, fruit, sprinkles, the star, pies, the pirates' chest. */
   drawEvent(ctx) {
     const e = this.event; if (!e) return;
     const Z = this.Z; const look = this.ev.look; const on = this.eventOn; const S = this.surface;
@@ -761,6 +781,7 @@ export class Fishing {
         for (let i = 0; i < 5; i += 1) { const ph = (t * 1.3 + i * 0.21) % 1; P('#ffffff', e.x - 6 + ((i * 5) % 13), S - Math.round(ph * 2), 1, 1 / Z); P('rgba(255,255,255,0.4)', e.x - 4 + i * 2, S - 3 - ph * 8, 2, 2); }
         return;
       }
+      if (look === 'chest') { this.drawChest(ctx, e, t - e.on); return; }
       if (look === 'shake' || this.ev.kind === 'burst' || this.ev.kind === 'tide') return;
       if (Math.floor(t * 4) % 2) P('#ffd43b', e.x - 0.5, S - 8, 1, 3);
       return;
@@ -876,6 +897,8 @@ export class Fishing {
       P('#ffd43b', rx - 6, ry - 4, 2, 5); P('#ffd43b', rx + 5, ry - 4, 2, 5);
       for (const s of [-1, 1]) { const px = rx + s * 12; for (let j = 0; j < 9; j += 1) P(j > 5 ? '#e8503a' : '#8a5a34', px + s * Math.round(j * 0.5) + (dip ? s : 0), ry - 6 + j, 1, 1); if (dip) P('#ffffff', px + s * 5, S, 3, 1); }
       for (let i = 0; i < 6; i += 1) P('#e7f5ff', rx - 18 - ((t * 9 + i * 4) % 14), S + (i % 2), 3, 1 / Z);
+    } else if (look === 'chest') {
+      this.drawChest(ctx, e, t - e.on);
     } else if (look === 'turtle') {
       // a sea turtle seen from above: a big domed shell with plates, four flippers, a head
       const tx = Math.round(e.x); const ty = Math.round(e.y); const fl = Math.sin(t * 4) > 0 ? 2 : 0;
@@ -892,6 +915,57 @@ export class Fishing {
       for (let i = 0; i < 8; i += 1) { const a = t * 1.5 + i * 0.785; const rr = 5 + (i % 2) * 3; P(i % 2 ? '#fff3bf' : '#ffd43b', e.x + Math.cos(a) * rr, S + 2 + Math.sin(a) * rr * 0.4, 2, 1); }
       for (let i = 0; i < 5; i += 1) P(i % 2 ? '#fff3bf' : '#ffd43b', e.x + Math.cos(t * 2 + i * 1.26) * 4, e.y + Math.sin(t * 2 + i * 1.26) * 2.5, 1, 1);
     }
+  }
+
+  /**
+   * The pirates' chest, u seconds after it sinks (below 0: it has just fallen off the ship and bobs
+   * on the water). It goes down rocking, lands on the bed, its lid flies open, and gold glitters
+   * out of it for as long as the event lasts.
+   */
+  drawChest(ctx, e, u) {
+    const Z = this.Z; const S = this.surface; const t = this.t; const q = (v) => Math.round(v * Z) / Z;
+    const P = (col, a, b, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(q(a), q(b), w, h); };
+    const f = 1 / Z; const shut = chestPic(false); const w = shut.width / Z; const h = shut.height / Z;
+    const bed = e.y + 9; const down = CHEST_SINKS; const fall = EVENT.warn + u; // fall: seconds since it left the ship
+    if (fall < 0.7) { // coming down through the air, turning over
+      const y = S - (1 - (fall / 0.7) ** 2) * (S + 10);
+      ctx.save(); ctx.translate(q(e.x), q(y)); ctx.rotate(Math.round(fall * 9) * (Math.PI / 4)); ctx.drawImage(shut, -w / 2, -h / 2, w, h); ctx.restore();
+      return;
+    }
+    if (fall < 1.5) for (let i = 0; i < 12; i += 1) { const v = fall - 0.7; const a = (i - 5.5) * 0.24; const y = S - 34 * v * Math.cos(a) + 46 * v * v; if (y < S) P(i % 3 ? '#ffffff' : '#9ce4cc', e.x + Math.sin(a) * 34 * v, y, 1, 1); }
+    const bubbles = (n, y0, y1) => { for (let i = 0; i < n; i += 1) { const ph = (t * 0.55 + i / n) % 1; const y = y0 + (y1 - y0) * ph; P('rgba(224,248,252,0.85)', e.x - 6 + ((i * 7) % 13) + Math.sin(t * 3 + i) * 1.2, y, i % 2 ? 1 : f, i % 2 ? 1 : f); } };
+    if (u < 0) { // it bobs, half under
+      const bob = Math.sin(t * 4) * 1.2;
+      ctx.drawImage(shut, q(e.x - w / 2), q(S - h * 0.6 + bob), w, h);
+      for (const s of [0, 1]) { const rr = w / 2 + 1 + ((t * 6 + s * 5) % 9); P('rgba(255,255,255,0.75)', e.x - rr, S + 1, 2, f); P('rgba(255,255,255,0.75)', e.x + rr - 2, S + 1, 2, f); }
+      bubbles(3, S + 12, S + 2);
+      return;
+    }
+    if (u < down) {
+      const k = u / down; const y = S - h * 0.6 + (bed - h - S + h * 0.6) * (k * k * (3 - 2 * k)); const sway = Math.sin(u * 5) * 5 * Math.sin(Math.PI * k);
+      ctx.save(); ctx.translate(q(e.x + sway), q(y + h / 2)); ctx.rotate(Math.sin(u * 5 + 1) * 0.28 * (1 - k)); ctx.drawImage(shut, -w / 2, -h / 2, w, h); ctx.restore();
+      bubbles(6, y, Math.max(S + 2, y - 26));
+      return;
+    }
+    const v = u - down; const open = chestPic(true); const oh = open.height / Z; const mouth = bed - 11;
+    // the light out of it: stepped rings of gold in the water
+    const glow = Math.min(1, v * 2) * (0.85 + 0.15 * Math.sin(t * 5));
+    for (const [r, a] of [[24, 0.1], [17, 0.14], [11, 0.2]]) { ctx.fillStyle = `rgba(255,214,90,${(a * glow).toFixed(3)})`; for (let y = -r; y <= r; y += 1) { if (mouth + y > bed) break; const hw = Math.round(Math.sqrt(r * r - y * y)); ctx.fillRect(q(e.x - hw), q(mouth + y), hw * 2, 1); } }
+    ctx.drawImage(open, q(e.x - open.width / Z / 2), q(bed - oh + 1), open.width / Z, oh);
+    // the coins it threw out, tumbling down round it, then lying there
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i - 5.5) * 0.27; const life = 0.9 + (i % 4) * 0.16; const s = Math.min(1, v / life);
+      const lx = e.x + Math.sin(a) * 27 * s + (i % 2 ? 1 : -1); const floor = this.bottomAt(Math.round(lx)) - 1; const cy = Math.min(floor, mouth - 58 * s * (1 - s) * Math.cos(a) + (floor - mouth) * s * s);
+      const flat = s >= 1 ? 2 : Math.floor(t * 9 + i) % 3; const cw = [2, 1, 2][flat]; const ch = flat === 2 ? 1 : 2;
+      P('#7a4a1c', lx - f, cy - f, cw + 2 * f, ch + 2 * f); P('#fbd04e', lx, cy, cw, ch); P('#fff0a0', lx, cy, f, f);
+    }
+    // glints that jump from place to place, and gold dust going up
+    for (let i = 0; i < 4; i += 1) {
+      const ph = (t * 1.1 + i * 0.29) % 1; const n = Math.floor(t * 1.1 + i * 0.29) * 7 + i * 13; if (ph > 0.5) continue;
+      const gx = q(e.x - 9 + (n * 5) % 19); const gy = q(mouth - 3 + (n * 3) % 9); const s = Math.round(Math.sin(Math.PI * ph * 2) * 4) * f;
+      P('#fffaec', gx - s, gy, 2 * s + f, f); P('#fffaec', gx, gy - s, f, 2 * s + f);
+    }
+    for (let i = 0; i < 7; i += 1) { const ph = (t * 0.28 + i / 7) % 1; P(i % 2 ? '#fff0a0' : '#fbd04e', e.x - 8 + ((i * 5) % 17) + Math.sin(t * 1.7 + i * 2) * 2.5, mouth - 2 - ph * 26, ph > 0.6 ? f : 1, ph > 0.6 ? f : 1); }
   }
 
   /** The kid's points, like the other games' score. */

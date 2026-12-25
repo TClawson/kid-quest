@@ -101,6 +101,8 @@ const THEMES = {
   'bg-fjord': { bed: 'log', rim: 'log', soil: 'peat', crops: ['cabbage', 'carrot', 'lettuce'], fence: 'rail', fwood: 'log' },
   // driftwood with shells along the rim
   'bg-keys': { bed: 'drift', rim: 'shell', soil: 'dirt', crops: ['pepper', 'melon', 'tomato'], fence: 'rail', fwood: 'drift' },
+  // a bed of old ship's timber behind a rope fence
+  'bg-pirate': { bed: 'wood', rim: 'plank', soil: 'dirt', crops: ['pineapple', 'pumpkin', 'pepper'], fence: 'rope', fwood: 'wood' },
   // an adobe-brick bed of chiles, squash and melons, behind a weathered rail fence like the corral's
   'bg-west': { bed: 'adobe', rim: 'stone', soil: 'dirt', crops: ['pepper', 'pumpkin', 'melon'], fence: 'rail', fwood: 'drift' },
   // a bed of red sandstone blocks with the corn, squash and melons the canyon's first farmers grew, behind a log rail fence

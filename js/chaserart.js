@@ -1,6 +1,6 @@
 // Pictures of the map chasers (chasers.js) for the sled and ski games: a yeti, Bigfoot, a
 // gorilla, a giant gummy bear, two dragons, a big wave, a lava flow, a comet, a shark, a
-// flying saucer, a stampeding bison and a very cross turkey and a giant key lime. Game pixels (the size of the buddies, a head taller), shaded from the top with
+// flying saucer, a stampeding bison and a very cross turkey, a giant key lime and a skeleton on a runaway cannon. Game pixels (the size of the buddies, a head taller), shaded from the top with
 // a dark outline, like the rest of the 16-bit art. Every chaser faces RIGHT (it runs after the
 // buddy, down the hill).
 //
@@ -13,6 +13,7 @@ import { canvas } from './play.js';
 import { Buf, inEll, line, ramp, mix, lostCanvas } from './pixelkit.js';
 import { CHASERS } from './chasers.js';
 import { Pic, C } from './lakekit.js';
+import { PR } from './pirateart.js';
 
 const INK = '#1b1430';
 export const FRAMES = ['run0', 'run1', 'tell', 'dash', 'cheer0', 'cheer1'];
@@ -572,8 +573,123 @@ export function limeBack(frame, f) {
   for (const [x, y, r] of drops) blob(x - r, y - r * 1.3, x + r, y + r * 1.3, (gx, gy) => (((gx - x) / r) ** 2 + ((gy - y) / (r * 1.3)) ** 2 <= 1 ? C(gy < y - r * 0.3 ? JUICE[0] : gx < x + r * 0.3 ? JUICE[1] : JUICE[2]) : null));
   return { pic: p, ax, ay, top: Math.max(0, top - ink) };
 }
+// ---------- Bony Tony on his runaway cannon (Buccaneer Bay) ----------
+const FUSE = ['#ffffff', PR.gold[4], PR.gold[3], PR.lit[0]]; const POWDER = [PR.sail[4], PR.sail[2], PR.sail[1], PR.sail[0]];
+/** Tony's skull seen from the right front, its middle at x, y. mode: 'cross' | 'wide' | 'laugh'. A captain's red scarf, one gold tooth. */
+function tonySkull(b, x, y, mode, turn = 0) {
+  const B = PR.bone; const R = PR.red;
+  for (let j = -7; j <= 3; j += 1) for (let i = -7; i <= 6; i += 1) { if (!inEll(x + i, y + j, x, y - 2, 6.6, 5.6)) continue; const l = -i * 0.5 - j * 0.6; b.set(x + i, y + j, l > 2.6 ? B[4] : l > -1.8 ? B[3] : l > -3.6 ? B[2] : B[1], 'skull'); }
+  const jaw = mode === 'laugh' ? 4 : mode === 'wide' ? 3 : 1;
+  b.rect(x - 3, y + 2, 9, 2, B[3], 'skull'); b.rect(x - 3, y + 2, 1, 2, B[2], 'skull'); // the cheeks
+  b.rect(x - 2, y + 4, 8, jaw, '#3a1830', 'skull'); for (let i = 0; i < 4; i += 1) { b.set(x - 2 + i * 2, y + 4, i === 2 ? PR.gold[3] : B[4], 'skull'); if (jaw > 2) b.set(x - 1 + i * 2, y + 3 + jaw, B[3], 'skull'); }
+  b.rect(x - 2, y + 4 + jaw, 8, 2, B[2], 'skull'); b.rect(x - 2, y + 4 + jaw, 6, 1, B[3], 'skull');
+  const eye = (ex) => { if (mode === 'laugh') { b.set(ex, y, INK, 'skull'); b.set(ex + 1, y - 1, INK, 'skull'); b.set(ex + 2, y, INK, 'skull'); return; } b.rect(ex, y - 2, 3, mode === 'wide' ? 4 : 3, INK, 'skull'); b.set(ex + 1, y - (mode === 'wide' ? 0 : 1), PR.lit[1], 'skull'); if (mode === 'cross') b.set(ex + (ex > x ? 0 : 2), y - 2, B[2], 'skull'); };
+  eye(x - 2); eye(x + 3); b.set(x + 1, y + 2, INK, 'skull'); b.set(x + 2, y + 2, INK, 'skull'); b.set(x + 2, y + 1, INK, 'skull');
+  // the scarf: a band over the brow, its knot and tails streaming back
+  for (let j = -8; j <= -3; j += 1) for (let i = -7; i <= 6; i += 1) if (inEll(x + i, y + j, x, y - 2, 7.2, 6.2)) b.set(x + i, y + j, j === -3 ? R[1] : i < -1 && j < -5 ? R[3] : i > 4 ? R[1] : R[2], 'scarf');
+  for (const [i, j] of [[-3, -5], [2, -6], [4, -4], [-1, -7]]) b.set(x + i, y + j, PR.bone[4], 'scarf');
+  for (let k = 0; k < 7; k += 1) { const w = Math.round(Math.sin(k * 0.9 + turn * 3) * 1.2); b.rect(x - 7 - k, y - 4 + w + (k >> 2), 1, 2, k > 4 ? R[1] : R[2], 'scarf'); if (k < 5) b.set(x - 7 - k, y - 1 + (k >> 1) - w, R[1], 'scarf'); }
+}
+
+BODIES.cannon = function cannon(b, pal, frame) {
+  const cheer = frame.startsWith('cheer'); const tell = frame === 'tell'; const dash = frame === 'dash'; const ph = frame === 'run1' || frame === 'cheer1' ? 1 : 0;
+  const I = PR.iron; const T = PR.tar; const B = PR.bone; const hop = ph; const back = tell ? -3 : dash ? -4 : 0; const ox = 2 + back; const oy = -hop;
+  const wood = (x, y, w, h) => { for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) b.set(ox + x + i, oy + y + j, j === 0 ? T[7] : j === h - 1 ? T[2] : (i + (j >> 1) * 5) % 9 === 0 ? T[3] : j < h / 2 ? T[5] : T[4], 'wood'); };
+  // dust thrown up behind the wheels
+  if (!tell) for (let i = 0; i < 9; i += 1) { const x = ox + 5 - ((i * 37 + ph * 11) % 19); const y = G - 1 - Math.round(((i * 23 + ph * 7) % 11) * (0.4 + (ox + 5 - x) / 26)); b.rect(x, y, 1 + (i % 3), 1 + (i % 2), POWDER[1 + (i % 3)], 'fx'); }
+  // the carriage: a stepped ship's gun bed
+  wood(8, 30, 34, 6); wood(8, 26, 25, 4); wood(8, 22, 14, 4);
+  for (const x of [13, 27, 38]) { b.set(ox + x, oy + 33, I[4], 'wood'); b.set(ox + x + 1, oy + 34, I[1], 'wood'); }
+  // the gun: a line of rings from the breech to the mouth, lit from above
+  const tilt = tell ? -0.34 : dash ? -0.1 : -0.2; const gx = ox + 11; const gy = oy + 21; const len = 38;
+  for (let s = -3; s <= len; s += 0.5) {
+    const r = s < 0 ? 2.4 + s * 0.3 : s < 1 ? 5 : s > len - 4 ? 6.6 : s > len - 6 ? 5 : 7.6 - (s / len) * 2.4; const ring = (s > 9 && s < 11) || (s > 22 && s < 24) || s > len - 4;
+    const cx = gx + s; const cy = gy + s * tilt; for (let j = -r; j <= r; j += 0.5) { const v = j / r; const k = v < -0.72 ? 3 : v < -0.45 ? 4 : v < 0 ? 3 : v < 0.5 ? 2 : 1; b.set(Math.round(cx), Math.round(cy + j), ring ? (k > 3 ? PR.gold[4] : k === 3 ? PR.gold[3] : k === 2 ? PR.gold[2] : PR.gold[1]) : I[k], 'gun'); }
+  }
+  const mx = gx + len; const my = gy + len * tilt; for (let j = -4; j <= 4; j += 1) b.set(Math.round(mx + 1), Math.round(my + j), Math.abs(j) > 3 ? PR.gold[2] : INK, 'gun');
+  // wheels
+  for (const x of [14, 36]) for (let j = -5; j <= 5; j += 1) for (let i = -5; i <= 5; i += 1) { const d = Math.hypot(i, j); if (d > 5.3) continue; const a = Math.atan2(j, i) + ph * 0.8; const spoke = Math.abs(Math.sin(a * 2)) < 0.34; b.set(ox + x + i, G - 5 + j + (cheer ? oy : 0), d > 4 ? I[i + j < -2 ? 4 : 2] : d < 1.4 ? PR.gold[3] : spoke ? T[6] : T[2], 'wheel'); }
+  // the fuse at the breech
+  const fx = gx + 2; const fy = gy - 9; for (let k = 0; k < 6; k += 1) b.set(fx - (k > 3 ? 1 : 0), fy + k - 2, PR.sail[k % 2 ? 1 : 3], 'fuse');
+  if (!cheer) { const n = tell ? 12 : dash ? 0 : 5; for (let i = 0; i < n; i += 1) { const a = i * 2.4 + ph; const d = 1 + ((i * 3) % (tell ? 7 : 4)); dot(b, fx - 1 + Math.cos(a) * d, fy - 3 + Math.sin(a) * d, FUSE[(i + ph) % 4]); } if (n) { b.rect(fx - 2, fy - 4, 3, 3, FUSE[1], 'fx'); b.set(fx - 1, fy - 3, '#ffffff', 'fx'); } }
+  // Tony astride it: pelvis, ribs, arms, legs in old boots
+  const tx = ox + 27; const ty = Math.round(gy + (27 - 11) * tilt) - 6; const lean = dash ? -3 : tell ? -1 : cheer ? 0 : 2;
+  thick(b, tx, ty, tx + 6, ty + 6, 2, B[3]); thick(b, tx + 6, ty + 6, tx + 4, ty + 13, 2, B[3]); b.rect(tx + 3, ty + 11, 5, 4, T[3], 'boot'); b.rect(tx + 3, ty + 14, 7, 2, T[2], 'boot'); b.rect(tx + 3, ty + 11, 5, 1, T[5], 'boot');
+  b.rect(tx - 3, ty - 1, 7, 3, B[2], 'bone1'); b.rect(tx - 3, ty - 1, 6, 1, B[4], 'bone1');
+  thick(b, tx, ty - 1, tx + lean, ty - 11, 1, B[2]);
+  for (let r = 0; r < 3; r += 1) { const w = 4 - (r === 2 ? 1 : 0); const cx = Math.round(tx + lean * (0.9 - r * 0.25)); const y = ty - 10 + r * 3; b.rect(cx - w, y, w * 2 + 1, 1, B[4], 'bone1'); b.rect(cx - w, y + 1, w * 2 + 1, 1, B[2], 'bone1'); b.set(cx - w, y + 2, B[2], 'bone1'); b.set(cx + w, y + 2, B[1], 'bone1'); }
+  const sx = tx + lean; const sy = ty - 10; const hx = sx + 1; const hy = sy - 8;
+  const arm = (x1, y1, x2, y2) => { thick(b, sx, sy + 1, x1, y1, 2, B[3]); thick(b, x1, y1, x2, y2, 2, B[4]); b.rect(x2 - 1, y2 - 1, 3, 3, B[4], 'bone1'); };
+  if (cheer) { arm(sx - 7, sy - 4 + ph * 2, sx - 11 + ph * 2, sy - 12); arm(sx + 7, sy - 4 + ph * 2, sx + 12 - ph * 2, sy - 12); tonySkull(b, hx, hy - 1 - ph, 'laugh', ph); } else if (tell) { tonySkull(b, hx, hy, 'wide', ph); arm(sx + 7, sy - 2, hx + 7, hy - 1); arm(sx - 7, sy - 2, hx - 7, hy - 1); } // fingers in his ears
+  else if (dash) { arm(sx - 6, sy - 2, sx - 10, sy - 9); arm(sx + 6, sy - 3, sx + 9, sy - 9); b.set(sx, sy - 2, B[3], 'bone1'); b.set(sx, sy - 3, B[4], 'bone1'); } else { arm(sx + 6, sy + 4, sx + 11, sy + 3 + ph); thick(b, sx, sy + 1, sx - 6, sy - 3 - ph, 2, B[2]); tonySkull(b, hx, hy - ph, 'cross', ph); b.rect(sx - 8, sy - 6 - ph, 3, 3, B[4], 'bone1'); }
+  if (dash) { // his head goes off with a bang
+    const hx2 = Math.round(mx) + 13; const hy2 = Math.round(my); const F = [FUSE[0], FUSE[1], FUSE[2], FUSE[3], PR.red[3]];
+    for (let i = -3; i < 13; i += 1) { const w = 5 + 3 * Math.sin((i + 3) / 5); for (let j = -Math.round(w); j <= w; j += 1) if ((i * 7 + j * 5 + 40) % 6) b.set(Math.round(mx) + 2 + i, hy2 + j, F[Math.min(4, Math.floor((Math.abs(j) / w) * 4 + i / 7))], 'fx'); }
+    for (const [i, j, r] of [[2, -10, 4], [7, 9, 3], [-4, 9, 3], [11, -10, 3]]) for (let q = -r; q <= r; q += 1) for (let p = -r; p <= r; p += 1) if (Math.hypot(p, q) <= r) b.set(Math.round(mx) + i + p, hy2 + j + q, POWDER[p + q < -1 ? 0 : p + q < 2 ? 1 : 2], 'fx');
+    tonySkull(b, hx2 + 2, hy2 - 1, 'laugh', 1); for (let k = 0; k < 4; k += 1) for (let j = 0; j < 5 + k * 2; j += 1) if (j % 3) dot(b, hx2 - 12 - j, hy2 - 5 + k * 3, '#ffffff');
+  }
+  if (cheer) for (const [dx, dy] of [[-16, -22], [16, -24], [22, -14], [-22, -12]]) { const y = ty + dy - ph * 2; dot(b, tx + dx, y, PR.gold[4]); dot(b, tx + dx + 1, y, PR.gold[3]); dot(b, tx + dx, y + 1, PR.gold[3]); dot(b, tx + dx + 1, y + 1, PR.gold[2]); }
+  return { feet: G, mid: ox + 26 };
+};
+
+/**
+ * Bony Tony from behind, for the ski race: the breech of the gun and its fuse, a wheel each side, his
+ * ribs and the knot of his scarf over it. His lunge is his own head, shot up the lane in a ball of fire.
+ * frame, f and what it returns: as limeBack.
+ */
+export function cannonBack(frame, f) {
+  const lunge = frame === 'lunge'; const rise = frame === 'rise'; const tired = frame === 'tired'; const ph = frame === 'run1' ? 1 : 0; const s = rise ? 1.18 : 1;
+  const half = lunge ? 13 : 31; const up = lunge ? 30 : rise ? 66 : 53; const ink = Math.max(1, Math.round(f * 0.6));
+  const w = Math.ceil(half * 2 * f); const h = Math.ceil((up + 3) * f); const ax = Math.round(half * f); const ay = Math.round(up * f); const p = new Pic(w, h);
+  const I = PR.iron.map(C); const T = PR.tar.map(C); const B = PR.bone.map(C); const R = PR.red.map(C); const GO = PR.gold.map(C); const K = C(INK); const S = PR.sail.map(C);
+  const blob = (x0, y0, x1, y1, fn) => { for (let y = Math.floor(ay + y0 * f); y <= ay + y1 * f; y += 1) for (let x = Math.floor(ax + x0 * f); x <= ax + x1 * f; x += 1) { const c = fn((x + 0.5 - ax) / f, (y + 0.5 - ay) / f); if (c) p.set(x, y, c); } };
+  /** A round thing: fn(u, v, light) in -1..1. */
+  const ball = (cx, cy, rx, ry, fn) => blob(cx - rx, cy - ry, cx + rx, cy + ry, (x, y) => { const u = (x - cx) / rx; const v = (y - cy) / ry; return u * u + v * v > 1 ? null : fn(u, v, -(u * 0.55 + v * 0.75)); });
+  const limb = (x0, y0, x1, y1, r) => { const L = Math.hypot(x1 - x0, y1 - y0) || 1; blob(Math.min(x0, x1) - r - 0.6, Math.min(y0, y1) - r - 0.6, Math.max(x0, x1) + r + 0.6, Math.max(y0, y1) + r + 0.6, (x, y) => { const t = Math.max(0, Math.min(1, ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / (L * L))); const ex = x - x0 - (x1 - x0) * t; const ey = y - y0 - (y1 - y0) * t; const d = Math.hypot(ex, ey); const q = Math.max(0, r - 0.0); return d > q ? (d > q + 0.5 ? null : K) : ex + ey < q * 0.2 ? B[4] : B[2]; }); };
+  // the back of his head: bone below, the red scarf tied over it, its tails flying
+  const head = (cx, cy, r, wag) => {
+    ball(cx, cy, r, r * 0.94, (u, v, l) => (l > 0.45 ? B[4] : l > -0.3 ? B[3] : B[2]));
+    blob(cx - r * 0.62, cy + r * 0.6, cx + r * 0.62, cy + r * 1.24, (x) => (x < cx - r * 0.1 ? B[3] : B[2])); // the jaw
+    ball(cx, cy - r * 0.1, r * 1.07, r * 0.98, (u, v, l) => (v > 0.22 ? null : v > 0.1 ? R[1] : Math.hypot(((u * 3.2 + 9.5) % 1) - 0.5, ((v * 3 + 9) % 1) - 0.5) < 0.2 ? B[4] : l > 0.45 ? R[3] : l > -0.2 ? R[2] : R[1]));
+    for (const d of [-1, 1]) for (let k = 0; k < 9; k += 1) { const x = cx + d * (1 + k * 0.55) + wag; const y = cy + r * 0.2 + k * 0.85; blob(x - 1.1, y - 0.7, x + 1.1, y + 0.7, () => R[k > 5 ? 1 : d < 0 ? 3 : 2]); }
+    ball(cx, cy + r * 0.16, 1.7, 1.5, (u, v, l) => (l > 0.1 ? R[3] : R[1]));
+  };
+  if (lunge) {
+    for (let k = 0; k < 7; k += 1) ball(Math.sin(k * 2.1) * (2 + k * 0.5), -1.6 - k * 1.6, 9.6 - k * 0.75, 4.2, (u, v) => { const d = Math.hypot(u, v) + (Math.sin(u * 9 + k * 2) + 1) * 0.12; return d > 1 ? null : C([PR.red[3], PR.lit[0], PR.gold[3], PR.gold[4], '#ffffff'][Math.min(4, Math.floor((1 - d) * 5) + (k > 4 ? 1 : 0))]); });
+    head(0, -17, 8, 0);
+    for (const [x, y] of [[-10, -8], [10, -11], [-10.5, -18], [10.5, -21]]) ball(x, y, 1.1, 1.1, () => GO[4]);
+  } else {
+    const bob = tired ? 0 : ph * 1.2; const gy = -15 * s - bob; const rear = rise ? 4 : 0;
+    // the wheels and the carriage
+    for (const d of [-1, 1]) ball(d * 14.5 * s, -6.4 * s, 3.6 * s, 6.4 * s, (u, v) => { const r = Math.hypot(u, v); return r > 0.8 ? I[u + v < -0.2 ? 4 : 2] : r < 0.3 ? GO[3] : Math.abs(Math.sin(Math.atan2(v, u) * 2 + ph)) < 0.35 ? T[6] : T[2]; });
+    blob(-12.5 * s, -14 * s - bob, 12.5 * s, -3 * s, (x, y) => { const pl = Math.floor((x / s + 12.5) / 5); const e = (x / s + 12.5) / 5 - pl; return y < -13.2 * s - bob ? T[7] : e < 0.1 ? T[1] : y > -4 * s ? T[2] : T[[6, 5, 5, 4, 3][Math.min(4, pl)]]; });
+    for (const d of [-1, 1]) for (const y of [-12, -5.6]) ball(d * 10.4 * s, y * s - bob, 1, 1, (u, v, l) => I[l > 0 ? 4 : 1]);
+    // the breech: iron, a gold ring, the round knob on its end
+    ball(0, gy - rear, 10.4 * s, 9.8 * s, (u, v, l) => { const r = Math.hypot(u, v); return r > 0.84 ? GO[l > 0.4 ? 4 : l > -0.1 ? 3 : l > -0.5 ? 2 : 1] : I[l > 0.42 ? 4 : l > 0.05 ? 3 : l > -0.4 ? 2 : 1]; });
+    ball(0, gy - rear + 0.8, 4 * s, 3.8 * s, (u, v, l) => (Math.hypot(u, v) > 0.8 ? I[0] : I[l > 0.35 ? 4 : l > -0.2 ? 3 : 1]));
+    // the fuse
+    const fx = 5.4 * s; const fy = gy - rear - 9 * s; for (let k = 0; k < 5; k += 1) blob(fx + k * 0.5 - 0.5, fy - k - 0.6, fx + k * 0.5 + 0.5, fy - k + 0.5, () => S[k % 2 ? 1 : 4]);
+    // Tony: boots each side, a spine and ribs, arms
+    const by = gy - rear - 8.6 * s; const lean = tired ? 3 : 0; for (const d of [-1, 1]) { limb(d * 2.4, by, d * 10.8 * s, by + 5.6 * s, 1.2); limb(d * 10.8 * s, by + 5.6 * s, d * 11.4 * s, by + 12 * s, 1.1); blob(d * 11.4 * s - 2.4, by + 11.4 * s, d * 11.4 * s + 2.4, by + 15.6 * s, (x, y) => T[y < by + 12.3 * s ? 6 : x < d * 11.4 * s ? 4 : 3]); }
+    const top = by - (tired ? 9 : 11.5) * s; const hx = lean; for (let k = 0; k < 7; k += 1) ball(lean * (k / 6), by - ((by - top) * k) / 6, 1.2, 1.1, (u, v, l) => (l > 0 ? B[4] : B[2]));
+    for (let k = 0; k < 3; k += 1) { const y = top + 1.6 * s + k * 2.9 * s; const r = (5.6 - k * 0.5) * s; const cx = lean * (0.8 - k * 0.25); blob(cx - r, y - 0.4, cx + r, y + 3, (x, yy) => { const u = (x - cx) / r; const yc = y + u * u * 1.9; return Math.abs(u) > 1 ? null : yy > yc && yy < yc + 1 ? B[4] : yy >= yc + 1 && yy < yc + 1.7 ? B[1] : null; }); }
+    if (rise) for (const d of [-1, 1]) { limb(d * 4.6, top + 1.6, d * 11, top - 2, 1.1); limb(d * 11, top - 2, d * 14, top - 9, 1.1); ball(d * 14.2, top - 10, 2, 2, (u, v, l) => (l > 0 ? B[4] : B[2])); } else if (tired) for (const d of [-1, 1]) { limb(lean + d * 4, top + 1.6, lean + d * 8, top + 7, 1); limb(lean + d * 8, top + 7, lean + d * 8, top + 12, 1); } else { limb(-4.6, top + 1.6, -9.4, top + 5, 1.1); limb(-9.4, top + 5, -6.4, by + 1, 1.1); limb(4.6, top + 1.6, 10, top - 1 - ph, 1.1); limb(10, top - 1 - ph, 12.4, top - 7 - ph * 2, 1.1); ball(12.6, top - 8 - ph * 2, 1.8, 1.8, (u, v, l) => (l > 0 ? B[4] : B[2])); }
+    head(hx + (tired ? 2 : 0), top - (tired ? 4.4 : 6.6) * s, 6.6 * s, tired ? 0 : ph ? 1.2 : -1.2);
+  }
+  // ink round it all, drawn into the empty pixels
+  const on = new Uint8Array(w * h); for (let i = 0; i < w * h; i += 1) on[i] = p.d[i * 4 + 3] ? 1 : 0;
+  const at = (x, y) => x >= 0 && y >= 0 && x < w && y < h && on[y * w + x]; let top = h;
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { if (on[y * w + x]) { top = Math.min(top, y); continue; } let near = false; for (let d = 1; d <= ink && !near; d += 1) near = at(x - d, y) || at(x + d, y) || at(x, y - d) || at(x, y + d); if (near) p.set(x, y, K); }
+  // sparks off the fuse, salt off the wheels, a puff when he is out of powder: no ink
+  if (!lunge) {
+    const bob = tired ? 0 : ph * 1.2; const fx = 5.4 * s + 2.4; const fy = -15 * s - bob - (rise ? 4 : 0) - 9 * s - 5;
+    if (tired) for (const [x, y, r] of [[fx, fy - 1, 1.6], [fx + 2.4, fy - 4.5, 2.2], [fx + 1, fy - 9, 1.6]]) ball(x, y, r, r, (u, v, l) => S[l > 0.2 ? 4 : 2]);
+    else { ball(fx, fy, 1.6, 1.6, (u, v) => C(FUSE[Math.hypot(u, v) < 0.5 ? 0 : 2])); for (let k = 0; k < 7; k += 1) { const a = k * 0.9 + ph * 0.45; const d = 2.6 + ((k * 5 + ph * 2) % 4); ball(fx + Math.cos(a) * d, fy + Math.sin(a) * d, 0.5, 0.5, () => C(FUSE[(k + ph) % 4])); } for (const [x, y, r] of [[-21 + ph, -3, 1.5], [21 - ph, -4 - ph, 1.6], [-24, -7 - ph * 2, 1], [24.5, -9 + ph * 2, 1.1]]) ball(x, y, r, r, (u, v, l) => S[l > 0 ? 4 : 2]); }
+  }
+  return { pic: p, ax, ay, top: Math.max(0, top - ink) };
+}
 /** Chasers whose back is drawn here: (frame, fine pixels to a game pixel) => { pic, ax, ay, top }. */
-export const OWN_BACKS = { lime: limeBack };
+export const OWN_BACKS = { lime: limeBack, bonytony: cannonBack };
 
 // ---------- shading ----------
 const SHADED = ['hoof', 'tummy', 'bellyb', 'crust', 'stick', 'bone', 'antenna', 'fur', 'dark', 'face', 'sole', 'silver', 'scale', 'scaleb', 'belly', 'wing', 'wingb', 'horn', 'main', 'fin', 'hull', 'rim', 'dome', 'alien', 'smoke', 'beak'];

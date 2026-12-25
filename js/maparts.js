@@ -329,6 +329,25 @@ export const MAP_THEMES = {
     sparkle: { colors: ['#ff8a5a', '#fff4e0', '#c88af0'], every: 220, flowers: true }, // paintbrush, sacred datura and penstemon
   },
 
+  'bg-pirate': {
+    name: 'Buccaneer Bay',
+    life: 'pirate',
+    ground: ['#4f9850', '#357e52', '#74b554'],
+    walls: [[PALM, PALM_PAL], [BUSH, { G: '#2c7a4a', g: '#6cb658', d: '#1f5c44' }]],
+    scenery: [[PALM, PALM_PAL], [BUSH, { G: '#2c7a4a', g: '#6cb658', d: '#1f5c44' }], [FLOWER, { r: '#ea6650', G: '#2c7a4a' }]],
+    rocks: [ROCK, { L: '#aeaab4', d: '#6e6a84' }],
+    road: { layers: [[9, '#a87c74'], [7, '#f2d5a2']], walked: '#fae6bc', pebble: '#cfa27e' },
+    river: { bank: '#f2d5a2', water: '#1f8eae', deep: '#17548a', shine: '#d8f8e4' },
+    pond: 'rocks',
+    bridge: { plank: '#94603f', dark: '#5a3a34', rail: '#e6c18e' },
+    house: HOUSE,
+    housePals: [{ R: '#6e4636', r: '#b98050' }, { R: '#c83e40', r: '#ea6650' }, { R: '#1f8eae', r: '#62ccbe' }],
+    houseBase: { W: '#c98a5a', B: '#fbd04e', D: '#5a3a34' },
+    fence: '#94603f',
+    goal: (px, cx, cy) => drawFort(px, cx, cy, { stone: '#8c8896', hi: '#c4c0c4', lo: '#5a5672', flag: '#2a2342' }, false),
+    sparkle: { colors: ['#fbd04e', '#ffffff', '#ea6650'], every: 180, flowers: true },
+  },
+
   'bg-keys': {
     name: 'Florida Keys',
     life: 'keys',

@@ -5,7 +5,8 @@
 // gravity well, Under the Sea floats, Volcano Island puffs steam, the Wild West blows things
 // about (dust devils, tumbleweeds, a geyser) and its prairie dogs pop up, and Zion Canyon's rocks are up
 // to something (an echo, goblins, bouncy slickrock), and in the Florida Keys
-// the animals join in (a pelican, iguanas, roosters). The numbers here are read by
+// the animals join in (a pelican, iguanas, roosters), and in Buccaneer Bay the ship rolls (the
+// games are played on its deck: js/deckroll.js). The numbers here are read by
 // play.js (keepy-uppy), hockey.js, football.js and fishing.js.
 
 /**
@@ -18,6 +19,8 @@
  * gulp: every so many kicks a pelican swoops in, carries the ball in its beak and spits it out
  * up to `toss` px to one side (the ring moves when it spits), its air time times `beat`; a
  * Perfect on that ball is +1.
+ * cannon: every so many kicks the ball is a cannonball: its air time times `beat`, so it drops
+ * fast, and a Perfect on it is +`plus`.
  */
 export const SOCCER_TWISTS = {
   'bg-meadow': { name: 'Acorn drop', tip: 'Acorns fall from the oaks. Tap one as it lands: +2!', acorn: true },
@@ -31,6 +34,7 @@ export const SOCCER_TWISTS = {
   'bg-west': { name: 'Dust devils', tip: 'A dust devil blows the ball sideways. Perfect on it: +1!', devil: { every: 7, push: 22, beat: 1.12 } },
   'bg-zion': { name: 'Canyon echo', tip: 'The canyon echoes your kicks! Tap the echo ball as it lands: +2!', echo: { every: 6, lag: 0.45, plus: 2 } },
   'bg-keys': { name: 'Hungry pelican', tip: 'A pelican gulps the ball and spits it out! Perfect on it: +1!', gulp: { every: 6, toss: 16, beat: 1.25 } },
+  'bg-pirate': { name: 'Cannonball', tip: 'Every 6th ball is a cannonball. It drops fast! Perfect on it: +2!', cannon: { every: 6, beat: 0.85, plus: 2 } },
   'bg-rainbow': { name: 'Bouncy candy', tip: 'Drop it? The candy grass bounces it back, once every 10 kicks!', bounce: 10 },
   'bg-galaxy': { name: 'Gravity waves', tip: 'Gravity changes every 10 kicks. Watch the stars!', waves: 10 },
 };
@@ -45,6 +49,7 @@ export const SOCCER_TWISTS = {
  * px from its place. A puck that touches one bounces off at `bounce` px/s or more.
  * iguana: about every `every` s an iguana drops out of a palm (its shadow shows `warn` s ahead)
  * and lies on the dock for `nap` s. A puck that touches it gets a whack from its tail, `whack` px/s.
+ * roll: the deck tilts from side to side, and a loose puck slides to the low side, `push` px/s faster each second.
  */
 export const HOCKEY_TWISTS = {
   'bg-meadow': { name: 'Big pond goals', tip: 'Pond hockey: the goals are extra wide!', mouth: 12 },
@@ -58,6 +63,7 @@ export const HOCKEY_TWISTS = {
   'bg-west': { name: 'Tumbleweeds', tip: 'Tumbleweeds roll over the salt flat and bump the puck!', tumble: { every: 5, speed: 34, push: 95 } },
   'bg-zion': { name: 'Goblin rocks', tip: 'Goblin rocks creep up when you look away! The puck bounces off them.', goblins: { n: 3, speed: 15, roam: 34, bounce: 85 } },
   'bg-keys': { name: 'Falling iguanas', tip: 'Iguanas drop on the dock. Watch the shadow! Their tails whack the puck!', iguana: { every: 6, warn: 1.3, nap: 2.6, whack: 130 } },
+  'bg-pirate': { name: 'Rolling deck', tip: 'The ship rolls! The puck slides to the low side.', roll: { push: 46 }, puck: 'biscuit', goal: 'chest' },
   'bg-rainbow': { name: 'Candy bumpers', tip: 'Candy bumpers boing the puck away fast!', bumpers: 2 },
   'bg-galaxy': { name: 'Gravity well', tip: 'The gravity well bends the puck around it!', well: 5200 },
 };
@@ -71,6 +77,7 @@ export const HOCKEY_TWISTS = {
  * up for `up` s (then the dome rests `rest` s), and a catch made in the air is +`plus`.
  * roosters: this many strut up and down the field; a runner who bumps one is chased by it for a
  * moment and runs `boost` times as fast.
+ * roll: the deck tilts from side to side; running straight downhill is `down` times as fast, uphill `up`.
  */
 export const FOOTBALL_TWISTS = {
   'bg-meadow': { name: 'Fetch!', tip: 'Drop it and the village dog fetches it: +2!', dog: 2 },
@@ -84,6 +91,7 @@ export const FOOTBALL_TWISTS = {
   'bg-west': { name: 'Prairie dogs', tip: 'Prairie dogs pop up! A drop that hits one bounces: catch it!', dogs: 3 },
   'bg-zion': { name: 'Slickrock domes', tip: 'Run onto a slickrock dome and you spring up. A catch in the air: +5!', domes: { n: 3, up: 0.95, high: 14, plus: 5, rest: 1 } },
   'bg-keys': { name: 'Bossy roosters', tip: 'Bump a rooster and it chases you: you run faster!', roosters: 2, boost: 1.4 },
+  'bg-pirate': { name: 'Rolling deck', tip: 'The deck tilts! Throw when your catcher runs downhill.', roll: { down: 1.2, up: 0.85 }, slow: 0.85 },
   'bg-rainbow': { name: 'Bouncy catch', tip: 'Fumble it? It bounces up. Tap CATCH again!', bouncy: true },
   'bg-galaxy': { name: 'Gravity well', tip: 'The gravity well pulls the ball toward it!', well: 14 },
 };
@@ -95,7 +103,8 @@ export const FOOTBALL_TWISTS = {
  *   rise: fish swim up toward the surface; burst: a school swims in; special: the map's rare fish comes.
  * look: what the lake shows (a burst with look 'geyser': the river's geyser spouts as the fish come;
  * 'raft': Zion's ducks float by on their raft, and fish keep to the shade under it;
- * 'pies': key lime pies tumble off the old bridge and bob on the water).
+ * 'pies': key lime pies tumble off the old bridge and bob on the water;
+ * 'chest': a treasure chest falls off the pirate ship, sinks and lands open, and its gold glitters).
  */
 export const FISHING_EVENTS = {
   'bg-meadow': { name: 'Mayfly hatch', warn: 'Mayflies are hatching!', tip: 'Cast into the rings!', kind: 'spot', look: 'rings' },
@@ -109,6 +118,7 @@ export const FISHING_EVENTS = {
   'bg-west': { name: 'Geyser burst', warn: 'The river is bubbling...', tip: 'Whoosh! The geyser sends fish your way!', kind: 'burst', look: 'geyser' },
   'bg-zion': { name: 'Raft in the shade', warn: 'Paddles! The ducks are rafting down!', tip: 'Fish love its shade: cast there!', kind: 'spot', look: 'raft', drift: 8 },
   'bg-keys': { name: 'Pie truck', warn: 'The pie truck is on the bridge...', tip: 'Splat! Fish love key lime pie!', kind: 'spot', look: 'pies' },
+  'bg-pirate': { name: 'Chest overboard', warn: 'A chest fell off the ship!', tip: 'Fish love shiny gold. Cast at it!', kind: 'spot', look: 'chest' },
   'bg-rainbow': { name: 'Sprinkle shower', warn: 'Sprinkles are falling!', tip: 'Fish love sprinkles: they bite more!', kind: 'spot', look: 'sprinkles', wide: true },
   'bg-galaxy': { name: 'Shooting star', warn: 'A shooting star!', tip: 'The comet fish swims to the splash!', kind: 'special', look: 'star', spot: true },
 };

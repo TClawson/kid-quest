@@ -871,6 +871,70 @@ export const VILLAGE_MAPS = {
     clearing: { fill: ['#f6ead2', '#ecdcc2', '#fdf6e4'], grass: '#54aa5e' },
     pond: { lip: '#dcc6b0', water: '#2a9fc6', deep: '#1f82ba', light: '#74d6d2', shine: '#ffffff', pads: false },
   },
+  // Buccaneer Bay (pirateart.js paints it, piratelife.js moves it): a town of upturned ships, a big
+  // pirate ship in the lagoon, and Skull Island
+  'bg-pirate': {
+    H: 900,
+    seed: 1718,
+    ground: { kind: 'sand', c: ['#1f8eae', '#1a70a0', '#34aeb6'] },
+    pathStyle: { edge: '#a87c74', fill: '#f2d5a2' },
+    plot: [340, 162],
+    home: { x: 308, y: 56, w: 100, h: 74 },
+    houses: [
+      { x: 40, y: 58, w: 88, h: 66, wall: '#c98a5a', door: '#c83e40', shutter: '#ea6650', sign: 'pie' },
+      { x: 28, y: 500, w: 92, h: 72, wall: '#a86a4a', door: '#5a3a9a', shutter: '#8a5ae0', sign: 'note', music: true, lit: true },
+      // the Craft House (crafthouse.js)
+      { x: 206, y: 54, w: 80, h: 66, wall: '#8a9ab8', door: '#1f8eae', shutter: '#34aeb6', craft: true, signAt: [40, 14] },
+    ],
+    water: [{
+      kind: 'sea', H: 900, w: 0, pts: [[0, 0], [448, 900]], colors: { bank: '#f2d5a2', edge: '#ffffff', deep: '#17548a', water: '#1f8eae', shine: '#d8f8e4' },
+      isles: [
+        { id: 'north', blobs: [[104, 126, 96, 94], [224, 116, 120, 88], [342, 128, 98, 90], [104, 212, 88, 60], [214, 214, 100, 52], [350, 208, 84, 54]] },
+        { id: 'south', blobs: [[104, 552, 92, 82], [224, 548, 120, 76], [338, 556, 100, 86], [104, 664, 92, 84], [224, 672, 120, 86], [342, 676, 98, 88], [112, 768, 96, 62], [224, 764, 130, 62], [334, 768, 88, 56]] },
+        { id: 'castaway', beach: 30, blobs: [[394, 868, 26, 14]] },
+      ],
+    }],
+    crossings: [
+      { box: [140, 252, 24, 240], dir: 'v', kind: 'rope' }, // the old rope bridge
+      { box: [184, 252, 24, 156], dir: 'v', kind: 'dock' }, // the ship's dock
+    ],
+    paths: [
+      [[358, 142], [340, 148], [224, 148], [120, 146], [86, 134]], [[246, 130], [240, 146]], [[224, 148], [210, 200], [196, 258]], [[216, 180], [170, 206], [152, 260]],
+      [[152, 486], [156, 540], [176, 596], [206, 634]], [[74, 584], [110, 600], [176, 610]], [[206, 634], [270, 644], [330, 648]], [[206, 640], [204, 700], [180, 760], [146, 790]],
+    ].map((q) => smoothPts(q, false, 6)),
+    plazas: [[224, 148, 19], [206, 636, 22]],
+    props: [
+      // Port Barnacle
+      p('stall', 146, 84, { pal: { a: '#c83e40', b: '#fff6dc' } }),
+      p('hunt', 254, 156), p('palm', 14, 60), p('palm', 138, 40), p('palm', 292, 30), p('palm', 410, 60), p('palm', 14, 170), p('palm', 408, 128), p('palm', 262, 208),
+      p('pirlamp', 196, 158), p('barrels', 214, 236), p('crates', 100, 158), p('bigwheel', 20, 214), p('anchorp', 400, 224), p('cannonold', 296, 160),
+      p('fern', 134, 120), p('fern', 290, 116), p('hibiscus', 30, 134, { c: '#ea6650' }), p('hibiscus', 302, 238, { c: '#fbd04e' }),
+      // the ship lies in the lagoon
+      p('pirateship', 206, 252),
+      // Skull Island
+      p('skullrock', 262, 494), p('stewpot', 216, 556), p('anchors', 336, 690), p('hammockp', 246, 748), p('laundry', 40, 640, { w: 70 }),
+      p('palm', 10, 478), p('palm', 126, 494), p('palm', 176, 480), p('palm', 238, 482), p('palm', 408, 492), p('palm', 402, 606), p('palm', 14, 586), p('palm', 396, 742), p('palm', 24, 690), p('palm', 138, 696),
+      p('pirlamp', 172, 634), p('pirlamp', 238, 634), p('fern', 250, 600), p('fern', 128, 560), p('hibiscus', 98, 700, { c: '#ea6650' }), p('hibiscus', 184, 790, { c: '#fbd04e' }), p('crates', 136, 650),
+      p('palm', 384, 826), p('palm', 236, 700), p('palm', 290, 474), p('palm', 384, 590), p('fern', 252, 670), p('fern', 60, 604), p('fern', 214, 734), p('hibiscus', 396, 566, { c: '#c88af0' }), p('hibiscus', 122, 592, { c: '#fff6dc' }), p('hibiscus', 380, 760, { c: '#ea6650' }),
+    ],
+    shop: { x: 168, y: 130 },
+    green: {
+      left: { x: 70, y: 220, w: 72, h: 28 }, right: { x: 230, y: 692, w: 84, h: 36 },
+      idle: [{ x: 250, y: 196 }, { x: 118, y: 200 }, { x: 180, y: 180 }, { x: 214, y: 520 }],
+    },
+    landmark: { x: 26, y: 722, w: 84, h: 98, art: 'bell', foot: [5, 78, 74, 18], stand: { x: 132, y: 800 } },
+    coach: { x: 140, y: 200 },
+    chest: { x: 200, y: 674 },
+    start: { x: 358, y: 143 },
+    slots: {
+      morning: [[396, 146], [320, 146], [270, 146], [150, 172], [126, 148], [60, 150], [240, 200], [290, 196]],
+      afternoon: [[74, 594, MUSIC], [120, 676, LAUNDRY], [184, 540], [288, 670], [152, 588], [244, 664], [188, 716], [310, 756]],
+    },
+    labels: { morning: [200, 216, '⬆ 🌅 Morning quests'], afternoon: [184, 506, '⬇ ☀️ After-school quests'] },
+    xmas: { advent: [58, 204], tree: [146, 724], lanterns: [[290, 160], [160, 160], [240, 238], [130, 520], [180, 520], [140, 616], [280, 660], [170, 760]] },
+    clearing: { fill: ['#f2d5a2', '#e6c18e', '#fae6bc'], grass: '#4f9850' },
+    pond: { lip: '#cfa27e', water: '#1f8eae', deep: '#1a70a0', light: '#62ccbe', shine: '#ffffff', pads: false },
+  },
 };
 
 // ---------- building a layout ----------

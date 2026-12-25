@@ -3,10 +3,11 @@
 // Pure logic, no DOM (digart.js draws them, dig.js plays them).
 //
 // A skeleton is a skull and five bones. Three common dinosaurs (bones and skulls on every
-// map) are easy to finish. The nine special ones each have their skull on ONE map only (that
+// map) are easy to finish. The special ones each have their skull on ONE map only (that
 // map's key piece), and every one can be finished on its skull map; a couple of other maps
 // tease a few of its body bones. The Florida Keys have no dinosaurs at all (true: Florida was under
-// the sea): only a giant ground sloth. Maps with no skull have an extra special treasure instead.
+// the sea): only a giant ground sloth. Buccaneer Bay
+// has none either: its one skeleton is Titanoboa, a giant snake from just after the dinosaurs. Maps with no skull have an extra special treasure instead.
 //
 // The kid's collection lives on the kid's synced record:
 //   kid.digBones = { 'trex-skull': { n: 2, q: 3, date }, ... }   (q: best condition 1-3)
@@ -249,6 +250,23 @@ export const DINOS = [
       B('tail', 'Tail', 'tail', 'It stood up on its back legs and leaned on its strong tail, like a stool with three legs.'),
     ],
   },
+  // Titanoboa: floridamuseum.ufl.edu/science/at-45-feet-long-titanoboa-snake-ruled-the-amazon,
+  // en.wikipedia.org/wiki/Titanoboa (size, weight, age, the Cerrejon coal mine, the three skulls, its fish)
+  {
+    id: 'titanoboa', name: 'Titanoboa', short: 'Giant snake', say: 'tie-TAN-oh-BOH-ah', skullMap: 'bg-pirate', pose: 'snake', notDino: true, notWhat: 'the biggest snake ever found', noPrint: true,
+    about: {
+      means: 'Titanic boa', when: 'About 60 million years ago, just after the dinosaurs', where: 'A coal mine near the Caribbean coast of Colombia', size: 'About 42 feet long, as heavy as a small car',
+      eats: 'Mostly fish', wow: 'It is the biggest snake ever found! It lived in a hot, wet rainforest with giant turtles and long-nosed cousins of crocodiles.',
+    },
+    bones: [
+      B('skull', 'Titanoboa skull', 'skull', 'Snake skulls are thin and fall apart, so they are very hard to find. In 2011 scientists found three of them in the coal mine.'),
+      B('jaw', 'Lower jaw', 'snakejaw', 'Stretchy bands hold a snake\'s jaws together. They open so wide that it can swallow food bigger than its own head!'),
+      B('neck', 'Neck bones', 'neck', 'Does a snake have a neck? Yes, a tiny one! The first bones behind its head have no ribs.'),
+      B('ribs', 'Ribs', 'snakeribs', 'A snake has hundreds of ribs, one pair on almost every back bone. It has no arms and no legs at all.'),
+      B('back', 'Back bones', 'vert', 'Most of the bones people found are back bones. Scientists measured them to work out how long the whole snake was.'),
+      B('tail', 'Tail tip', 'snaketail', 'Where does a snake\'s tail start? Look for the ribs. The tail starts where the long ribs stop.'),
+    ],
+  },
 ];
 export const dinoById = (id) => DINOS.find((d) => d.id === id);
 export const boneKey = (dino, part) => `${dino}-${part}`;
@@ -370,6 +388,20 @@ export const SITES = {
       T('sabercat', 'Saber-toothed cat fang', 'rare', 'bone', 'saber', ['#f1e6c8', '#9a8460', '#ffffff'], 'Smilodon hunted in Florida in the Ice Age. Its long curved fangs had tiny saw edges, like a steak knife.'),
     ],
   },
+  // Sources: ncdcr / en.wikipedia.org/wiki/Queen_Anne's_Revenge (found 1996, over 300,000 pieces); news.ncsu.edu/2012/05/cadena-turtle
+  // (Carbonemys, shell 5 ft 7 in); floridamuseum.ufl.edu (Acherontisuchus, 20 ft, ate fish); en.wikipedia.org/wiki/Blue_amber;
+  // en.wikipedia.org/wiki/Whydah_Gally (the bell, found 1985, "THE WHYDAH GALLY 1716")
+  'bg-pirate': {
+    name: 'Pirate dig', skull: 'titanoboa', twist: 'xmarks', noDinos: true, first: 'back', firstMore: ['ribs', 'tail'], tip: 'No dinosaurs here! Dig up a sea serpent... or is it?',
+    tease: [],
+    treasures: [
+      T('shipbolt', 'Iron ship bolt', 'common', 'made', 'bolt', ['#7e7c94', '#34324a', '#b0aec0'], 'Big bolts held wooden ships together. In 1996 divers found the wreck of Blackbeard\'s ship near North Carolina. They have picked up over 300,000 pieces!'),
+      T('coalturtle', 'Giant turtle shell', 'common', 'bone', 'turtle', ['#b8a07c', '#5c4a3a', '#ecdcb4'], 'This turtle was a neighbor of Titanoboa. Its shell was over 5 feet long, as long as a grown-up is tall.'),
+      T('crocjaw', 'Long croc snout', 'uncommon', 'bone', 'snout', ['#d8c49a', '#7c6248', '#fff6dc'], 'A cousin of crocodiles, 20 feet long, that caught fish with its long, thin snout. Titanoboa ate the same fish.'),
+      T('blueamber', 'Blue amber', 'uncommon', 'gem', 'drop', ['#3e74a4', '#7a4a1c', '#8cc8e0'], 'Amber is tree sap turned to stone. This kind from the Dominican Republic looks golden inside a house, and glows blue in the sun!'),
+      T('pirbell', 'Pirate ship bell', 'rare', 'made', 'shipbell', ['#e0a52c', '#7a4a1c', '#fff0a0'], 'In 1985 divers found a bell with the name of a ship on it: the Whydah. It proved that they had found a real pirate ship!'),
+    ],
+  },
   'bg-space': {
     name: 'Moon dig', skull: null, twist: 'meteor', tip: 'Moon hops! A meteor will land. Dig where it hits!',
     tease: [],
@@ -414,6 +446,7 @@ export const CRITTERS = {
   'bg-sunset': [['crab', 'Sand crab'], ['worm', 'Lugworm']],
   'bg-ocean': [['crab', 'Hermit crab'], ['worm', 'Sea worm']],
   'bg-keys': [['bluecrab', 'Blue land crab'], ['worm', 'Lugworm'], ['conch', 'Hermit crab in a shell']],
+  'bg-pirate': [['bluecrab', 'Beach crab'], ['worm', 'Lugworm'], ['conch', 'Hermit crab in a shell']],
   'bg-space': [['bolt', 'Lost bolt']],
   'bg-galaxy': [['twinkle', 'Star sprite']],
 };
@@ -530,8 +563,8 @@ export function seedFinds(map, cells, r, opts = {}) {
     if (near) {
       used.add(near.idx);
       const bed = site.noDinos ? site.skull : 'psitta'; // (no dinosaurs in Florida: the giant sloth's claw and bones; its skull is a big find for later)
-      const sk = add(boneKey(bed, site.noDinos ? 'claw' : 'skull'), near, false, 'first'); sk.depth = 2;
-      for (const part of ['ribs', 'leg']) { const it = add(boneKey(bed, part), pickCell('bone', near, 2), false, 'first'); if (it) it.depth = 1 + Math.floor(r() * 2); }
+      const sk = add(boneKey(bed, site.noDinos ? site.first || 'claw' : 'skull'), near, false, 'first'); sk.depth = 2;
+      for (const part of site.firstMore || ['ribs', 'leg']) { const it = add(boneKey(bed, part), pickCell('bone', near, 2), false, 'first'); if (it) it.depth = 1 + Math.floor(r() * 2); }
     }
   }
 

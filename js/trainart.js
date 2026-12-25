@@ -7,6 +7,8 @@
 import { h2, vnoise, clamp, rng, mix, bayer, Buf, keptCanvas } from './pixelkit.js';
 import { C, mixc, lit, Pic, cloudPic, dith, steps } from './lakekit.js';
 import { loopNoise } from './fieldground.js';
+import { PR } from './pirateart.js';
+import { SKULLROCK, FARSHIP } from './fieldart.js';
 
 // ---------- the sky ----------
 
@@ -45,8 +47,8 @@ function cliffTop(kind, wx, row) {
   return best;
 }
 
-/** Far land that stands in the open sea: the evening islands, and the low green Florida Keys. */
-export const seaLand = (kind) => kind === 'islands' || kind === 'keys';
+/** Far land that stands in the open sea: the evening islands, the low green Florida Keys, and the pirates' islands. */
+export const seaLand = (kind) => kind === 'islands' || kind === 'keys' || kind === 'buccaneer';
 
 /** How high the far land stands over the horizon at world x (fine pixels); null: open sea (islands). */
 export function farTop(kind, wx) {
@@ -54,6 +56,7 @@ export function farTop(kind, wx) {
   if (kind === 'craters') return 18 + Math.sin(wx / 40) * 6 + Math.sin(wx / 13) * 2;
   if (kind === 'islands') { const isl = Math.sin(wx / 37) * 1.3 + Math.sin(wx / 11) * 0.15 - 0.75; return isl <= 0 ? null : 3 + isl * 34; }
   if (kind === 'keys') { const isl = Math.sin(wx / 61) * 1.1 + Math.sin(wx / 23) * 0.35 - 0.35; return isl <= 0 ? null : 3 + Math.min(1, isl * 2.2) * 8 + Math.abs(Math.sin(wx / 7)) * 2.4; } // low green mangrove keys
+  if (kind === 'buccaneer') { const isl = Math.sin(wx / 71) * 1.15 + Math.sin(wx / 27 + 1) * 0.4 - 0.45; return isl <= 0 ? null : 3 + Math.min(1, isl * 1.6) * 9 + Math.max(0, isl - 0.35) * 24 + Math.abs(Math.sin(wx / 9)) * 2.6; } // jungle islands with a hill in the middle
   if (kind === 'reef') return 24 + Math.abs(Math.sin(wx / 9)) * 7 + Math.sin(wx / 31) * 8;
   if (kind === 'volcano') { const d = Math.abs((((wx % 760) + 760) % 760) - 380); return Math.max(16 + Math.sin(wx / 23) * 5, 112 - d * 0.62); }
   if (kind === 'jungle') return 36 + Math.abs(Math.sin(wx / 11)) * 9 + Math.abs(Math.sin(wx / 29)) * 9;
@@ -349,9 +352,108 @@ const KEYS_ART = {
     for (let k = 0; k < 4; k += 1) for (let x = 6; x < 31; x += 1) b.set(x, 26 + k * 2 + Math.round(Math.sin((x - 6) / 8) * 1.4), (x + k) % 3 ? '#e4c48a' : '#a87a4e', 'rope');
   },
 };
+// ---------- Buccaneer Bay's own scenery (the village's palette, js/pirateart.js) ----------
+/** A barrel: bulging staves lit from the left, iron hoops, a lid you can just see. */
+function keg(b, x, y, w, h, open = false) {
+  b.fill(x - 1, y, w + 2, h, (X, Y) => {
+    const v = (Y - y + 0.5) / h; const half = w / 2 - 1.6 + 2.2 * Math.sin(v * Math.PI); const u = (X + 0.5 - x - w / 2) / half; if (Math.abs(u) > 1) return null;
+    const hoop = Math.abs(v - 0.2) < 0.055 || Math.abs(v - 0.8) < 0.055; const l = 5.3 - Math.abs(u + 0.35) * 3.4 - (v > 0.9 ? 1 : 0);
+    return hoop ? PR.iron[clamp(Math.round(l - 1.6), 1, 4)] : PR.tar[clamp(Math.round(l - (Math.floor((u + 1) * 3.2) !== Math.floor((u + 1 + 2 / w) * 3.2) ? 1.3 : 0)), 2, 6)];
+  }, 'root');
+  b.fill(x + 1, y - 2, w - 2, 5, (X, Y) => { const e = ((X + 0.5 - x - w / 2) / (w / 2 - 1.4)) ** 2 + ((Y + 0.5 - y) / 2.4) ** 2; return e > 1 ? null : e > 0.62 ? PR.tar[6] : open ? PR.tar[1] : PR.tar[Y < y ? 6 : 5]; }, 'root');
+}
+Object.assign(KEYS_ART, {
+  kegs(b, r, v) { // the smugglers' barrels, one on top, and a coil of rope
+    keg(b, 2, 18, 17, 21); keg(b, 27, 19, 17, 20, v === 2); keg(b, 15, 21, 16, 19); if (v !== 2) keg(b, 9, 2, 16, 18);
+    for (let k = 0; k < 4; k += 1) b.fill(38 - k, 38 - k * 2, 11 + (k % 2), 3, (X, Y) => ((X + Y) % 3 ? '#e4c48a' : '#a87a4e'), 'rope');
+    if (v % 2) { b.rect(20, 28, 6, 5, PR.bone[3], 'bone'); b.rect(21, 30, 1, 2, PR.ink); b.rect(24, 30, 1, 2, PR.ink); b.set(22, 33, PR.bone[2]); b.set(24, 33, PR.bone[2]); } // a skull painted on one
+  },
+  skullrock(b, r, v) { // a boulder the sea carved into a skull: deep eyes, a nose, a row of teeth, moss on top
+    const R = PR.rock;
+    if (v > 1) { // (half of them are only boulders, mossy on top)
+      b.fill(0, 0, 58, 50, (x, y) => {
+        const u = (x - 28) / 23; const h = (Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 2.4)) * 25 + (vnoise(x, 1, 7, v) - 0.5) * 9) * (u > 0.25 ? 0.72 : 1); if (Math.abs(u) > 1 || y < 49 - h) return null;
+        const k = y - (49 - h); if (k < 2.5 + vnoise(x, 0, 4, v + 5) * 5) return PR.leaf[clamp(Math.round(5.2 - k * 0.4 - u + (vnoise(x, y, 2.5, v) - 0.5) * 2.4), 1, 6)];
+        const crack = vnoise(x * 0.9 + y * 0.5, y * 0.4, 5, v + 8); return R[clamp(Math.round(5 - k * 0.09 - u * 1.3 - (u > 0.25 && u < 0.33 ? 1.4 : 0) - (Math.abs(crack - 0.5) < 0.035 ? 1.6 : 0) + (vnoise(x, y, 4, v + 7) - 0.5) * 1.5 + (bayer(x, y) - 0.5) * 0.7), 1, 6)];
+      }, 'rock');
+      return;
+    }
+    b.fill(0, 0, 58, 50, (x, y) => {
+      const u = (x - 28) / 25; const wob = (vnoise(x, y, 6, v + 3) - 0.5) * 0.16; const cr = u * u + ((y - 21) / 20) ** 2; const jaw = Math.abs(u) < 0.66 + (y - 34) * 0.006 && y > 28 && y < 50;
+      if (cr > 1 + wob && !jaw) return null;
+      const l = 4.7 - (u * 0.9 + ((y - 22) / 24) * 1.2) * 1.5 + (vnoise(x, y, 4, v + 7) - 0.5) * 1.7 + (bayer(x, y) - 0.5) * 0.7; return R[clamp(Math.round(l), 1, 6)];
+    }, 'rock');
+    for (const ex of [17, 37]) b.fill(ex - 7, 15, 15, 15, (x, y) => { const e = ((x - ex) / 6.2) ** 2 + ((y - 22) / 6.4) ** 2; return e > 1.12 ? null : e > 0.82 ? (y > 23 ? R[6] : R[1]) : e > 0.5 ? R[0] : PR.ink; }, 'rock');
+    b.fill(24, 29, 7, 7, (x, y) => (Math.abs(x - 27) > (y - 28) * 0.55 ? null : y > 34 ? R[1] : PR.ink), 'rock');
+    for (let k = 0; k < 6; k += 1) { const x = 13 + k * 5; b.rect(x, 40, 4, 6, R[k < 3 ? 6 : 5], 'rock'); b.rect(x + 4, 39, 1, 8, PR.ink, 'rock'); b.rect(x, 46, 4, 1, R[2], 'rock'); } b.rect(12, 39, 30, 1, R[1], 'rock');
+    b.fill(8, 0, 42, 12, (x, y) => (b.get(x, y) && y < 3.5 + vnoise(x, 0, 5, v + 11) * 7 + Math.abs(x - 28) * 0.17 && b.tag(x, y) === 'rock' ? PR.leaf[clamp(Math.round(4.8 - y * 0.3 + (vnoise(x, y, 2.5, v) - 0.5) * 3 - (x - 28) * 0.05), 1, 6)] : null), 'leaf');
+    for (const x of [12, 44]) for (let k = 0; k < 9 + (x % 5); k += 1) b.set(x + (k % 4 === 2 ? 1 : 0), 7 + k, PR.leaf[k % 2 ? 3 : 4], 'leaf'); // creepers
+  },
+  wreck(b, r, v) { // what is left of an old ship: ribs, the planks still on them, and the prow
+    const T = PR.tar;
+    for (const [x, h, bow] of [[10, 25, -6], [22, 33, -5], [34, 37, -3], [46, 34, 3]]) limb(b, x + bow, 49 - h, x, 49, 4, T.slice(2, 7), 'root', bow * 0.9);
+    for (let k = 0; k < 4; k += 1) { const y = 46 - k * 6; const x0 = 5 + k * 2 + Math.round(r() * 5); const x1 = 62 - k * (5 + v) - Math.round(r() * 5); for (let x = x0; x < x1; x += 1) { const yy = y - Math.round(((x - 30) / 30) ** 2 * 2); if ((x === x0 || x === x1 - 1) && r() < 0.7) continue; for (let j = 0; j < 5; j += 1) b.set(x, yy + j, T[clamp(Math.round((j === 0 ? 6.4 : j === 4 ? 2.6 : 4.8) + (vnoise(x, k * 9, 6, v) - 0.5) * 2 - x / 60), 2, 7)], 'root'); if (x % 12 === 5) b.set(x, yy + 2, PR.iron[1], 'root'); } }
+    limb(b, 60, 48, 68, 16, 5, T.slice(2, 7), 'root', -4); limb(b, 66, 20, 77, 11, 3, T.slice(3, 8), 'root'); // the prow and its bowsprit
+    for (let k = 0; k < 12; k += 1) for (let j = 0; j < 8 - (k > 8 ? k - 7 : 0) + (k % 3); j += 1) b.set(33 + k, 11 + j + Math.round(Math.sin(k / 3) * 1.4), k < 2 ? PR.sail[1] : j === 0 ? PR.sail[4] : PR.sail[(k + j) % 5 ? 3 : 2], 'sail'); // a rag of sail
+    for (let i = 0; i < 9; i += 1) { const x = 6 + Math.round(r() * 52); b.rect(x, 47 - Math.round(r() * 5), 2, 1, i % 2 ? '#6aa86a' : '#f4ead0', 'root'); }
+  },
+  shipmast(b) { // an old mast with a yard, for birds to sit on (the bottom rows repeat: phototrain.js makes it as tall as it needs)
+    b.fill(15, 0, 8, 66, (x, y) => PR.tar[clamp(Math.round(6.4 - ((x - 15) / 7) * 3.6 + (h2(x, y >> 3, 5) - 0.5) * 1.1), 2, 7)], 'root');
+    b.rect(15, 0, 8, 2, PR.gold[3], 'root'); b.rect(15, 2, 8, 1, PR.gold[1], 'root');
+    for (let y = 22; y < 66; y += 1) if (Math.floor((y - 22) / 2) % 2 === 0 && y < 40) for (let x = 14; x < 24; x += 1) b.set(x, y, (x + y) % 3 ? '#e4c48a' : '#a87a4e', 'rope');
+    for (let k = 0; k < 14; k += 1) for (let j = 0; j < 9 - (k > 10 ? (k - 10) * 2 : 0); j += 1) b.set(23 + k, 5 + j + Math.round(Math.sin(k / 2.6)), j === 0 ? PR.red[3] : k % 5 === 4 ? PR.red[1] : PR.red[2], 'flag');
+  },
+  buriedchest(b, r, v) { // a treasure chest half in the sand, its lid up, gold spilling out
+    const T = PR.tar; const G = PR.gold;
+    b.fill(4, 2, 31, 12, (x, y) => { const u = (x - 19.5) / 15; const top = 2 + u * u * 1.5; return Math.abs(u) > 1 || y < top ? null : x < 7 || x > 32 || Math.abs(x - 19.5) < 2 ? G[clamp(Math.round(3.6 - (y - 2) * 0.25), 1, 4)] : T[clamp(Math.round(5.6 - (y - 2) * 0.35 - (y % 4 === 1 ? 1 : 0)), 1, 6)]; }, 'root');
+    b.rect(5, 12, 29, 3, T[0], 'root');
+    b.fill(5, 9, 29, 9, (x, y) => { const h = 5.5 - ((x - 19) / 14) ** 2 * 4 + (h2(x >> 1, 3, v) - 0.5) * 2.4; return y < 15 - h ? null : (x * 3 + y * 5) % 7 === 0 ? G[4] : (x + y * 2) % 5 === 0 ? G[1] : G[3 - ((x + y) % 2)]; }, 'gold');
+    b.fill(4, 15, 31, 11, (x, y) => (x < 7 || x > 32 || Math.abs(x - 19.5) < 2.2 || y < 17 ? G[clamp(Math.round(3.4 - (y - 15) * 0.22 - x / 40), 0, 4)] : T[clamp(Math.round(5.6 - (y - 15) * 0.25 - x / 28 - (y % 4 === 0 ? 1.4 : 0)), 1, 6)]), 'root'); b.rect(18, 17, 4, 5, PR.iron[1], 'root'); b.rect(19, 18, 2, 2, PR.ink, 'root');
+    b.fill(0, 20, 40, 8, (x, y) => { const h = 3.2 + Math.sin(x / 6 + v) * 1.8 + (Math.abs(x - 19) / 19) * -1; return y < 27 - h ? null : PR.sand[clamp(Math.round(5.6 - (y - 27 + h) * 0.6), 2, 6)]; }, 'sand');
+    for (const [x, y] of [[10, 25], [27, 24], [35, 26]]) { b.rect(x, y, 3, 2, G[3], 'gold'); b.set(x, y, G[4]); b.set(x + 2, y + 1, G[1]); }
+  },
+  oldanchor(b, r, v) { // a rusty anchor leaning in the sand, a rope still through its ring
+    const I = PR.iron; const s = v % 2 ? -1 : 1; const X = (x) => (s > 0 ? x : 39 - x);
+    limb(b, X(24), 7, X(17), 40, 4, I, 'iron'); limb(b, X(14), 13, X(32), 17, 3, I, 'iron');
+    for (let a = 0.1; a < Math.PI - 0.1; a += 0.04) { const x = 17 + Math.cos(a) * 14; const y = 29 + Math.sin(a) * 12; b.rect(X(x) - 1, y, 3, 3, I[clamp(Math.round(3.4 - Math.sin(a) * 1.4), 1, 4)], 'iron'); }
+    for (const x of [2, 32]) { b.fill(X(x) - 4, 24, 9, 8, (p, q) => (Math.abs(p - X(x)) <= (q - 23) * 0.6 ? I[q < 27 ? 4 : 2] : null), 'iron'); }
+    for (let a = 0; a < 6.3; a += 0.12) b.set(X(25) + Math.cos(a) * 3.4, 4 + Math.sin(a) * 3.4, I[a > 3 ? 4 : 2], 'iron');
+    for (let k = 0; k < 26; k += 1) b.rect(X(27) + s * Math.sin(k / 5) * 3, 6 + k * 1.35, 2, 2, k % 3 ? '#e4c48a' : '#a87a4e', 'rope');
+    b.fill(0, 38, 40, 8, (x, y) => (y < 45 - 4.5 * Math.sqrt(Math.max(0, 1 - ((x - 19) / 19) ** 2)) ? null : PR.sand[clamp(Math.round(5.8 - (y - 41) * 0.6), 2, 6)]), 'sand');
+  },
+  bananatree(b, r, v) { // a wild banana: great paddle leaves with torn edges, a bunch hanging under them
+    const f = 63; const tx = 34 + (v % 2 ? 3 : -3); const ty = 27; limb(b, tx, ty, 34, f, 6, ['#4a6a3a', '#6a8a44', '#8aa850', '#b0c468', '#d4dc8c'], 'leaf', 1); for (let y = ty + 6; y < f; y += 7) b.rect(tx - 2, y, 5, 1, '#5a5a34', 'leaf');
+    [[-2.75, 27, 1], [-0.35, 27, 1], [-2.3, 28, 3], [-0.85, 27, 2], [-1.85, 25, 3], [-1.3, 26, 4], [2.75, 20, 2], [0.4, 20, 1]].forEach(([a, L, tone]) => {
+      const ax = Math.cos(a) * L; const ay = Math.sin(a) * L; const s0 = Math.sign(ax) || 1;
+      for (let s = 0.08; s <= 1; s += 0.012) {
+        const x = tx + ax * s; const y = ty + ay * s + s * s * L * 0.5; const w = 6.2 * Math.sin(Math.PI * Math.min(1, s * 0.92 + 0.06)) ** 0.7; const tear = Math.floor(s * 15) % 4 === 3;
+        for (let k = -w; k <= w; k += 1) { if (tear && Math.abs(k) > w * 0.45) continue; b.set(x + (Math.abs(ay) > Math.abs(ax) ? k : k * 0.25 * s0), y + (Math.abs(ay) > Math.abs(ax) ? Math.abs(k) * 0.35 : k * 0.8 + Math.abs(k) * 0.2), PR.leaf[clamp(tone + (k < 0 ? 1 : 0) - (Math.abs(k) > w - 1 ? 1 : 0) + (Math.floor(s * 15) % 2 ? 0 : 1) - 0, 1, 6)], 'leaf'); }
+        b.set(x, y, PR.leaf[6], 'leaf');
+      }
+    });
+    const bx = tx + (v % 2 ? -8 : 7); limb(b, tx, ty + 1, bx, ty + 6, 2, ['#4a6a3a', '#6a8a44', '#8aa850', '#b0c468', '#d4dc8c'], 'leaf');
+    for (let j = 0; j < 4; j += 1) for (let i = 0; i < 4; i += 1) { const x = bx - 4 + i * 2 + (j % 2); const y = ty + 6 + j * 3; b.rect(x, y, 2, 4, v === 3 ? ['#a8c850', '#7a9a3a'][i % 2] : [PR.gold[3], PR.gold[2]][i % 2], 'fruit'); b.set(x, y, PR.gold[4], 'fruit'); } b.rect(bx - 1, ty + 18, 3, 4, '#8a3a5a', 'fruit');
+  },
+  lookout(b, r, v) { // a pirate lookout: a hut on stilts with a palm roof, a ladder and the black flag
+    const T = PR.tar; const f = 81;
+    for (const x of [9, 24, 41, 55]) limb(b, x + (x < 32 ? 3 : -3), 45, x, f, 3, T.slice(2, 7), 'root'); limb(b, 12, 76, 52, 53, 2, T.slice(1, 5), 'root'); limb(b, 12, 53, 53, 76, 2, T.slice(1, 5), 'root');
+    b.rect(5, 43, 56, 4, T[4], 'root'); b.rect(5, 43, 56, 1, T[7], 'root'); b.rect(5, 46, 56, 1, T[2], 'root');
+    b.fill(12, 25, 42, 18, (x, y) => T[clamp(Math.round(5.7 - (x - 12) / 18 - ((x - 12) % 6 === 5 ? 1.6 : 0) + (h2(x, y >> 2, v) - 0.5)), 2, 7)], 'wall');
+    b.rect(18, 29, 10, 8, PR.ink, 'wall'); b.rect(19, 30, 8, 6, PR.lit[1], 'wall'); b.rect(19, 30, 4, 3, PR.lit[2], 'wall'); b.rect(22, 29, 1, 8, T[2], 'wall'); b.rect(17, 37, 12, 1, T[7], 'wall'); b.rect(37, 28, 10, 15, PR.ink, 'wall'); b.rect(38, 29, 8, 14, T[2], 'wall');
+    b.fill(3, 8, 60, 21, (x, y) => { const half = 7 + (y - 8) * 1.32; const u = x - 32.5; if (Math.abs(u) > half + (h2(x, 1, v) < 0.4 && y > 24 ? 0 : -1) || y > 25 + Math.round(h2(x, 2, v) * 3)) return null; const row = (y - 8) % 5; const c = ['#6e4a3a', '#9a7048', '#c49c5c', '#e4c47c', '#f6e2a4']; return c[clamp(Math.round(3.5 - u / 24 - (row === 4 ? 1.7 : 0) + (h2(x, Math.floor((y - 8) / 5), 7) - 0.5) * 1.5), 0, 4)]; }, 'roof');
+    for (let y = 46; y < f; y += 1) { b.set(43, y, T[6], 'rope'); b.set(49, y, T[4], 'rope'); if (y % 5 === 0) b.rect(43, y, 7, 1, T[6], 'rope'); }
+    b.rect(32, 0, 2, 10, T[5], 'root'); for (let k = 0; k < 17; k += 1) for (let j = 0; j < 10; j += 1) b.set(34 + k, 0 + j + Math.round(Math.sin(k / 3 + v) * 1.1 + 1), k % 7 === 5 ? PR.iron[0] : PR.iron[1], 'flag'); b.rect(40, 3, 5, 3, PR.bone[4], 'flag'); b.rect(41, 6, 3, 1, PR.bone[3], 'flag'); b.set(41, 4, PR.ink, 'flag'); b.set(43, 4, PR.ink, 'flag'); b.set(39, 8, PR.bone[3], 'flag'); b.set(45, 8, PR.bone[3], 'flag');
+  },
+});
+let sights = null;
+/** Far things on the pirates' sea: Skull Rock on its island and a ship under full sail (the ball games' own pictures: js/fieldart.js). */
+export function buccaneerSights() {
+  if (sights) return sights;
+  sights = { skull: SKULLROCK.canvas(), ship: FARSHIP.canvas() }; return sights;
+}
 /** [width, height, x of the middle at the foot] of each kind's picture. */
-const KEYS_BOX = { mangrove: [72, 58, 36], palm: [72, 92, 36], seagrape: [44, 28, 21], reefrock: [36, 20, 17], seaoats: [38, 34, 17], driftwood: [44, 17, 21], conchhouse: [78, 59, 39], keylime: [44, 46, 21], conch: [18, 13, 9], piling: [38, 66, 19] };
-const KEYS_EDGE = { leaf: '#14342f', root: '#3a2430', nut: '#3a4a2a', rock: '#6a5a72', oat: '#5e7a42', post: '#7a7a9c', wall: '#5a4a6a', roof: '#4a5674', shell: '#7a4242', rope: '#6a4438' };
+const KEYS_BOX = { mangrove: [72, 58, 36], palm: [72, 92, 36], seagrape: [44, 28, 21], reefrock: [36, 20, 17], seaoats: [38, 34, 17], driftwood: [44, 17, 21], conchhouse: [78, 59, 39], keylime: [44, 46, 21], conch: [18, 13, 9], piling: [38, 66, 19], kegs: [50, 40, 23], skullrock: [58, 50, 28], wreck: [80, 50, 34], shipmast: [38, 66, 19], buriedchest: [40, 28, 20], oldanchor: [40, 46, 20], bananatree: [70, 64, 34], lookout: [66, 82, 32] };
+const KEYS_EDGE = { leaf: '#14342f', root: '#3a2430', nut: '#3a4a2a', rock: '#6a5a72', oat: '#5e7a42', post: '#7a7a9c', wall: '#5a4a6a', roof: '#4a5674', shell: '#7a4242', rope: '#6a4438', bone: PR.ink, sail: '#6a5468', flag: PR.ink, iron: PR.ink, gold: PR.gold[0], sand: null, fruit: '#6a4a1c' };
 export const KEYS_PROPS = Object.keys(KEYS_ART);
 const keysPics = new Map();
 /** One of the four pictures of a kind of Keys scenery: { pic: canvas, x, y: from its foot to the picture's corner }. */
@@ -360,7 +462,7 @@ export function keysProp(kind, v = 0) {
   if (!it) {
     const [w, h, ax] = KEYS_BOX[kind]; const b = new Buf(w, h, 2);
     KEYS_ART[kind](b, rng(kind.length * 31 + v), v & 3);
-    if (kind !== 'seaoats') b.outline((t, side) => (side === 'bottom' ? null : KEYS_EDGE[t] || '#3a2430'));
+    if (kind !== 'seaoats') b.outline((t, side) => (side === 'bottom' ? null : KEYS_EDGE[t] === null ? null : KEYS_EDGE[t] || '#3a2430'));
     const pic = keptCanvas(b.W, b.H); const x = pic.getContext('2d');
     b.each((i, j) => { const c = b.get(i, j); if (c) { x.fillStyle = c; x.fillRect(i + b.pad, j + b.pad, 1, 1); } });
     it = { pic, x: -ax - b.pad, y: -h - b.pad + 1 }; keysPics.set(key, it);

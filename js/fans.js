@@ -103,6 +103,13 @@ export const FANS = [
     'Dozens of cats live at the writer Ernest Hemingway\'s old house in Key West, and about half of them have extra toes. A cat like that is called polydactyl, which means "many fingers".'),
   fan('fan-keydeer', 'bg-keys', 'rare', 'Key deer', { plan: 'quad', len: 22, fur: '#c08a5c', belly: '#f6e4c8', dark: '#4a3028', tail: 'short', legs: 0.42, ears: 'point', bulk: 0.36, neck: 0.24, muzzle: true, hooves: true },
     'Key deer live only in the Florida Keys. They are the smallest deer in North America: a grown-up is only about as tall as a big dog. They can swim from one island to the next.'),
+  // Buccaneer Bay (sources: allaboutbirds.org Bananaquit, barbados.org/monkeys.htm, Wikipedia: Cuban amazon)
+  fan('fan-bananaquit', 'bg-pirate', 'common', 'Bananaquit', { plan: 'bird', form: true, len: 18, fur: '#4a4652', belly: '#ffd23c', dark: '#26222e', wing: '#4a4652', wingTip: '#2c2834', wingBar: '#fff6e4', head: 'bananaquit', hood: true, beak: '#2c2430', bill: 0.2, billKind: 'curve', fat: 0.21, headR: 0.2, rump: '#ffd23c', tailEnd: '#f4ead8', feet: '#4a4450' },
+    'This tiny bird loves sugar so much that it steals it from tables! Most of the time it drinks sweet nectar. It cannot hover like a hummingbird, so it holds on to the flower with its feet.'),
+  fan('fan-greenmonkey', 'bg-pirate', 'uncommon', 'Green monkey', { plan: 'monkey', len: 24, fur: '#a89a54', belly: '#f4ecd4', dark: '#4a3c34', accent: '#f0c050', face: '#54404a', cheek: '#f8eec0', brow: '#f0dc98' },
+    'Green monkeys come from West Africa. More than 350 years ago they came to the Caribbean islands on sailing ships, and their great-great-grandchildren still live there today.'),
+  fan('fan-cubanparrot', 'bg-pirate', 'rare', 'Cuban parrot', { plan: 'bird', form: true, len: 24, fur: '#3f9c48', belly: '#58b04c', dark: '#1e5a40', wing: '#3a9448', wingTip: '#2c5cb8', head: 'parrot', beak: '#f0e0c0', bill: 0.14, billKind: 'hook', fat: 0.2, headR: 0.2, scallop: true, tail: 'long', tailW: 0.4, tailEnd: '#e8c84c', feet: '#e8a0a0', tilt: 0.95 },
+    'Cuban parrots live in Cuba, the Bahamas and the Cayman Islands. Most of them nest in holes in trees, but on one island in the Bahamas they nest in holes in the ground!'),
   // Rainbow Land (pretend critters, real cousins)
   fan('fan-gumdrop', 'bg-rainbow', 'common', 'Gumdrop snail', { plan: 'snail', len: 15, fur: '#ffd8a8', accent: '#f783ac', mark: 'spots' },
     'Pretend! Its cousin, the garden snail, has thousands of tiny teeth on a tongue shaped like a ribbon, which it uses to scrape up leaves.', 'Garden snail'),

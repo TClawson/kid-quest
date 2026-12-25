@@ -20,10 +20,12 @@ import { sprite as inked, CRAB, draw as drawRows } from './maplife.js';
 import { nightColor, nightSprite } from './nightfx.js';
 import { isleDepth } from './isles.js';
 import { marlin, lion } from './oldmanart.js';
+import { Layer, arm, armPal, curve, anchor, SKIN, UNDER } from './krakenart.js';
 import { boneBed } from './zionbones.js';
 
 const FPS = 15;
 const BONES = [348, 718]; const LION = [254, 718]; // on the Florida Keys' south beach: the middle of what lies there, and its foot
+const WAVER = [60, 392]; const NEW_ANCHOR = [372, 712]; // in Buccaneer Bay: where the arm comes out of the lagoon, and the foot of the new anchor
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const ease = (x) => { const k = clamp01(x); return k * k * (3 - 2 * k); };
@@ -880,6 +882,40 @@ Object.assign(LINGER, {
 const im = st.night(marlin({ size: 0.42, turn: Math.round((u - 0.5) * 8) * 0.25, bend: u < 0.5 ? -0.5 : 0.6 })); ctx.translate(Math.round(px(u)), Math.round(py(u))); ctx.scale(j.dir, 1); ctx.drawImage(im, -Math.round(im.width / 2), -Math.round(im.height / 2)); ctx.restore();
       }
       for (let k = 0; k < 16; k += 1) { const w = u - k * 0.03; if (w <= 0 || w >= 1) continue; ctx.fillStyle = `rgba(${GLOWS[k % 3]}, ${(on * (1 - k / 16)).toFixed(3)})`; ctx.fillRect(Math.round(px(w) + Math.sin(k * 9) * 5), Math.round(py(w) + 6 + Math.cos(k * 7) * 5), 1 + (k % 3 === 0), 1); }
+    },
+  },
+  // The ship's bell, after the story of the kraken with the toothache: one arm of the kraken stays up in
+  // the lagoon and waves (harder when the buddy comes near, and now and then it ducks and pops up again;
+  // its suckers glow by night), gold coins lie all along the beaches, and in the anchor graveyard stands one shiny new anchor with a tooth on it
+  'bg-pirate': {
+    tint: [110, 40, 90, 0.2],
+    init(env) {
+      const wa = env.L.water[0]; const col = env.night ? (c) => nightColor(c, env.theme) : (c) => c; const coins = [];
+      for (let n = 0; n < 20000 && coins.length < 90; n += 1) { const x = Math.round(rand(6, env.W - 6)); const y = Math.round(rand(8, env.H - 8)); const d = isleDepth(wa, x, y); if (d < -4 && d > -17 && coins.every((c) => Math.hypot(c.x - x, c.y - y) > 9)) coins.push({ x, y, heap: Math.random() < 0.22, ph: rand(0, 7), at: rand(3, 9) }); }
+      return { coins, layer: new Layer(120, 130), pal: armPal(SKIN.map(col), env.night ? ['#1c2a6a', '#1e7a94', '#2ec8b0', '#8af8d0', '#f0fff0'] : UNDER, col('#241830')), gold: env.night ? ['#141440', '#f8e0a0', '#c09a5c', '#74587a'] : ['#5a3020', '#fff0a0', '#fbd04e', '#d08a28'], foam: col('#e8fff8'), wet: col('#62ccbe'), duck: 0, near: 0, night: (c) => (env.night ? nightSprite(c, env.theme) : c) };
+    },
+    low(ctx, t, env, st) {
+      if (t < 3) return; // (they come while the show covers the whole view)
+      const v = env.view(); const b = env.buddy(); ctx.globalAlpha = env.fade;
+      const [INK2, G1, G2, G3] = st.gold; const coin = (x, y) => { ctx.fillStyle = INK2; ctx.fillRect(x - 2, y - 1, 6, 3); ctx.fillRect(x - 1, y - 2, 4, 5); ctx.fillStyle = G2; ctx.fillRect(x - 1, y - 1, 4, 3); ctx.fillStyle = G1; ctx.fillRect(x - 1, y - 1, 2, 1); ctx.fillStyle = G3; ctx.fillRect(x + 1, y + 1, 2, 1); };
+      for (const c of st.coins) {
+        if (t < c.at || !inView(v, c.x, c.y, 8)) continue;
+        if (c.heap) { coin(c.x - 4, c.y + 1); coin(c.x + 3, c.y + 2); coin(c.x, c.y - 1); } else coin(c.x, c.y);
+        const g = (t * 0.45 + c.ph) % 5; if (g < 0.35) { const r = g < 0.1 || g > 0.25 ? 1 : 2; ctx.fillStyle = '#ffffff'; ctx.fillRect(c.x - r, c.y - 2, r * 2 + 1, 1); ctx.fillRect(c.x, c.y - 2 - r, 1, r * 2 + 1); }
+      }
+      if (inView(v, NEW_ANCHOR[0], NEW_ANCHOR[1], 40)) {
+        const im = st.night(anchor({ size: 1, shine: true, tooth: true })); const x = Math.round(NEW_ANCHOR[0] - im.width / 2); const y = NEW_ANCHOR[1] - im.height + 5; ctx.drawImage(im, x, y);
+        const g = (t % 3.2) / 0.5; if (g < 1) { const r = Math.round(Math.sin(g * Math.PI) * 5); const X = NEW_ANCHOR[0] - 1; const Y = y + 9; ctx.fillStyle = '#ffffff'; ctx.fillRect(X - r, Y, r * 2 + 1, 1); ctx.fillRect(X, Y - r, 1, r * 2 + 1); }
+      }
+      if (inView(v, WAVER[0], WAVER[1], 90)) {
+        const close = Math.hypot(b.x - WAVER[0], b.y - WAVER[1]) < 130; st.near += ((close ? 1 : 0) - st.near) * 0.08; st.ph = (st.ph || 0) + (0.13 + st.near * 0.2);
+        const q = (t % 17) / 17; const up = Math.min(ease((t - 4) / 1.2), q > 0.94 ? Math.abs(q - 0.97) / 0.03 : 1); const L = st.layer; const w = Math.sin(st.ph); const [X, Y] = WAVER;
+        L.clear(); arm(L, curve({ x: 60, y: 118 + (1 - up) * 108, a: -1.6 + w * 0.12, len: 124, bend: 0.12 + w * 0.5, curl: 3.4 + Math.sin(st.ph - 0.8) * 1.3, sway: 0.2, ph: st.ph * 0.6 }), 10, 1.6, { pal: st.pal, side: 1 });
+        for (let y = 112; y < 130; y += 1) L.px.fill(0, y * 120, (y + 1) * 120); // (the rest of it is under water)
+        ctx.fillStyle = st.wet; for (const r of [0, 1]) { const k = (t * 0.5 + r / 2) % 1; ctx.globalAlpha = env.fade * (1 - k) * 0.8; for (let a = 0; a < 6.28; a += 0.09) ctx.fillRect(Math.round(X + Math.cos(a) * (12 + k * 20)), Math.round(Y + Math.sin(a) * (4 + k * 6)), 2, 1); }
+        ctx.globalAlpha = env.fade; L.put(ctx, X - 60, Y - 112); ctx.fillStyle = st.foam; for (let i = -12; i <= 12; i += 1) { const y = Math.round(Y - 1 + Math.sqrt(1 - (i / 13) ** 2) * 3 + Math.sin(t * 4 + i) * 0.8); ctx.fillRect(X + i, y, 1, 1 + ((i + Math.floor(t * 5)) % 3 === 0)); }
+      }
+      ctx.globalAlpha = 1;
     },
   },
   // The red rock arch: the sunset stays as a warm dusk, coyotes sit on the rocks and answer each

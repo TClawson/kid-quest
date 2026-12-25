@@ -380,6 +380,37 @@ export const PLACE_MINIS = {
       'APPPPppppppppppppppPPPPA',
     ],
   },
+  // Buccaneer Bay: the lagoon at sunset along the top, one of the kraken's arms up the left side, the big
+  // brass bell down the right, white sand behind the buddy.
+  'bg-pirate': {
+    pal: { G: '#ffd878', O: '#9a5a30', P: '#e6c18e', T: '#d8f8e4', a: '#c05a9a', b: '#8a3a80', d: '#7a4428', g: '#d8963a', o: '#241830', p: '#f6dcae', q: '#1f8eae', s: '#ffd08a', t: '#62ccbe', u: '#ffe4d0', w: '#fff6e2' },
+    rows: [
+      'ssssssssssssssssssssssss',
+      'ssssssssssssssssssssssss',
+      'qqqqtqqqqqqtqqqqqqoooooq',
+      'qqqqqqtqqqqqqtqqqoaaaaao',
+      'ooooottttttttttttoauuaao',
+      'aaaaaoTTTTtTTTTtTTootoaa',
+      'auuuaoPPPPPPPPPPPPPPPoao',
+      'uopouopppppppppppppppoop',
+      'uppoopppppppppppppppoGgo',
+      'aoppppppppppppppppppGggO',
+      'auppppppppppppppppppGggO',
+      'aoppppppppppppppppppdddd',
+      'auppppppppppppppppppGggO',
+      'aoppppppppppppppppppGggO',
+      'auppppppppppppppppppGggO',
+      'aoppppppppppppppppppggwO',
+      'aauppppppppppppppppGggOO',
+      'aaoppppppppppppppppggggO',
+      'aauppppppppppppppppooooo',
+      'aaaopppppppppppppppppppp',
+      'oaaupppppppppppppppppppp',
+      'oaaaoppppppppppppppppppp',
+      'obaaoopppppppppppppppppp',
+      'PobaaoppppPppppPppppPppp',
+    ],
+  },
   // Rainbow land: the rainbow across the top and down both sides into a cloud, the pot of gold in the
   // bottom-right corner, the mint meadow behind the buddy.
   'bg-rainbow': {

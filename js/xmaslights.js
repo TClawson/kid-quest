@@ -37,6 +37,7 @@ export const XMAS = {
   'bg-meadow': { modes: ['eave'], roof: ['thatch'], bulbs: ['#ff5a5a', '#ffd23f', '#58d070', '#5aa8ff', '#ff8ad0'], shape: 'c9', wire: '#2f5a3a', wreath: 'pine', tree: 'pine', lantern: 'post' },
   'bg-fjord': { modes: ['outline', 'eave'], roof: ['roof'], bulbs: ['#fff0b8', '#ff5a5a', '#fff0b8', '#ffc870'], shape: 'c9', wire: '#2a3a4a', wreath: 'pine', tree: 'spruce', lantern: 'ice' },
   'bg-keys': { modes: ['eave'], roof: ['tin', 'roof'], bulbs: ['#ff5a8a', '#ffd23f', '#58d070', '#4ab8f0'], shape: 'c9', wire: '#2c5a4a', wreath: 'pine', tree: 'pine', lantern: 'post' },
+  'bg-pirate': { modes: ['eave'], roof: ['roof'], bulbs: ['#ff5a4a', '#ffd23f', '#3ad0c0', '#ffd23f'], shape: 'c9', wire: '#3a2230', wreath: 'pine', tree: 'palm', lantern: 'tiki' },
   'bg-west': { modes: ['eave'], roof: ['roof'], bulbs: ['#ff5a3a', '#ffd23f', '#58d070', '#ff8a3a'], shape: 'c9', wire: '#4a2a22', wreath: 'pine', tree: 'pine', lantern: 'post' },
   'bg-zion': { modes: ['eave'], roof: ['roof'], bulbs: ['#ffd88a', '#ff6a4a', '#ffd88a', '#4ad0c0'], shape: 'c9', wire: '#3a2a2a', wreath: 'pine', tree: 'canyon', lantern: 'luminaria' },
   'bg-castle': { modes: ['outline'], roof: ['roof'], bulbs: ['#ffd84a', '#ff6a5a', '#ffd84a', '#fff2c0'], shape: 'c9', wire: '#4a3a2a', wreath: 'holly', tree: 'royal', lantern: 'iron' },
@@ -573,7 +574,7 @@ function potOf(b, kind, cx) {
 }
 
 function presents(b, mapId) {
-  const sets = { 'bg-zion': [['#2a9a96', '#ffe08a'], ['#e0402e', '#fff4dc']], 'bg-ocean': [['#40c0d0', '#ffffff'], ['#ff8ae0', '#ffd84a']], 'bg-space': [['#9ae8ff', '#c070ff'], ['#ffffff', '#ff5a8a']], 'bg-rainbow': [['#ff8ab8', '#7af0c0'], ['#fff08a', '#c070ff']], 'bg-galaxy': [['#5a3eb0', '#ffd84a'], ['#ffd84a', '#ffffff']] };
+  const sets = { 'bg-pirate': [['#c83e40', '#fbd04e'], ['#1f8eae', '#fff6dc']], 'bg-zion': [['#2a9a96', '#ffe08a'], ['#e0402e', '#fff4dc']], 'bg-ocean': [['#40c0d0', '#ffffff'], ['#ff8ae0', '#ffd84a']], 'bg-space': [['#9ae8ff', '#c070ff'], ['#ffffff', '#ff5a8a']], 'bg-rainbow': [['#ff8ab8', '#7af0c0'], ['#fff08a', '#c070ff']], 'bg-galaxy': [['#5a3eb0', '#ffd84a'], ['#ffd84a', '#ffffff']] };
   const [[a, ar], [c, cr]] = sets[mapId] || [['#e8404a', '#ffd84a'], ['#3a8ae0', '#ffffff']];
   const box = (x0, y0, w, h, col, rib) => {
     for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) b.set(x0 + x, y0 + y, x === Math.floor(w / 2) || y === 1 ? rib : (x < w / 2 ? lighter(col, 0.15) : col), 'gift');

@@ -30,7 +30,7 @@ test('every hill has six shortcuts: four common, one uncommon, one legendary on 
       assert.ok(['tracks', 'sparkle', 'sign', 'gap'].includes(s.clue), `${id}/${s.id} clue`);
     }
   }
-  assert.equal(ALL_SHORTCUTS.length, 78);
+  assert.equal(ALL_SHORTCUTS.length, 84);
 });
 
 test('three shortcuts open a race, the legendary one only on its snow kind', () => {

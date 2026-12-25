@@ -11,6 +11,8 @@
 //   turf             'grass' (the default), 'sand', 'rock' or 'icing'
 // Sizes are in fine pixels (two for each game pixel).
 import { vnoise, h2, bayer, clamp, rng } from './pixelkit.js';
+import { PR } from './pirateart.js';
+import { skullRock, pirateShip, shipHouse, jollyRoger } from './pirateshapes.js';
 import { C, mixc, lit, pal, fade, dith, art, starField, orb, cloudPic, ridge, woodedHills, softHills, peaks, mesa, stoneAt, crownTree, pineTree, palmTree, bareTree, reeds, saguaro, lollipop, crystal, TAU } from './lakekit.js';
 
 const GREENS = pal('#a4dc5a', '#6cc552', '#3c9a3c', '#2c7a34', '#1c5a30');
@@ -612,6 +614,73 @@ function alcove(A, x) {
   }
 }
 
+// ---------- Buccaneer Bay ----------
+const NAPPER = art([ // Bony Tony's cousin, asleep with an arm round the treasure
+  '......kkkkk.................',
+  '....kkkkKkkkk...............',
+  '..kgggggggggggk.............',
+  '....bBBBBBb.................',
+  '...bBBBBBBBb....yYy.........',
+  '...bkkBBkkBb..yYYyYyYy......',
+  '...bBBBkBBBb.wwwwwwwwwww....',
+  '....bBBBBBb..wWGWWWWGWWd....',
+  '.....bkbkb.bBBBBbWWWGWwd....',
+  '......bb..bBwWGWWBBbGWwd....',
+  '..rrrrBBrrBrwggggkgggggd.bb.',
+  '.rRRRbBRRbBRwWGWWkWWGWwdbBb.',
+  '.rRRbBRRbBRrwWGWWWWWGWwd.bBb',
+  '.rrRRRRRRRrbBBBBBBBBBBBBBBBb',
+  '..rrrrrrrrr.bbbb.bbbb.bbbbb.',
+], { k: PR.iron[1], K: PR.iron[3], g: PR.gold[2], b: PR.bone[1], B: PR.bone[3], y: PR.gold[2], Y: PR.gold[4], w: PR.tar[3], W: PR.tar[5], G: PR.gold[2], d: PR.tar[2], r: PR.red[1], R: PR.red[2] });
+const CANDLE = art(['..y..', '.yYy.', '..Y..', '.www.', '.wWd.', '.wWd.', '.wWd.', 'ggggg'], { y: PR.lit[1], Y: PR.lit[2], w: PR.bone[4], W: PR.bone[3], d: PR.bone[1], g: PR.gold[1] });
+const COIN = art(['.gYg.', 'gYHYo', 'gYYgo', '.goo.'], { g: PR.gold[2], Y: PR.gold[3], H: PR.gold[4], o: PR.gold[0] });
+const PARROT = art([
+  '...rrr....',
+  '..rRRRr...',
+  '..rwkRrh..',
+  '..rRwhhh..',
+  '..rRRr.h..',
+  '.rRRRRr...',
+  '.yYrRRr...',
+  '.bByRRr...',
+  '.bBBrr....',
+  'bBBB.oo...',
+  'bBb.......',
+  'rRb.......',
+  'rRr.......',
+  'rR........',
+  '.r........',
+], { r: PR.red[2], R: PR.red[3], w: PR.bone[4], k: PR.iron[0], h: PR.iron[1], y: PR.gold[2], Y: PR.gold[3], b: '#1d5f9a', B: '#2f8ae0', o: PR.iron[2] });
+const CANNON = art([
+  '.kkkkk..................',
+  'kKKKKKkkkkkkkkkkkkkkkkk.',
+  'kLLLLLkLLLLLLLLKLLLLLKLk',
+  'kKKKKKkKKKKKKKKkKKKKKkoo',
+  'kKKmmKkKmmKKKKKkKKmKKkoo',
+  '.kkkkkkkkmkkkkkkkkkkkkkk',
+  '...wwwwwwwwwww..........',
+  '..wKKwwwwwwKKwd.........',
+  '..KkkKdddddKkkK.........',
+  '...KK.......KK..........',
+], { k: PR.iron[1], K: PR.iron[2], L: PR.iron[4], m: PR.leaf[3], o: PR.iron[0], w: PR.tar[4], d: PR.tar[2] });
+const BIGANCHOR = art([
+  '......kkk........',
+  '.....kL.Lk.......',
+  '......kkk........',
+  '..wwwwwLKwwwww...',
+  '..dddddLKddddd...',
+  '.......LK........',
+  '.......LK........',
+  '.......LKm.......',
+  '.L.....LKm.....L.',
+  'LLK....LK.....LLK',
+  '.LK....LK.....LK.',
+  '.mLK...LK....LK..',
+  '..mLKKLLKKKKLK...',
+  '....LKKKKKKK.....',
+  '.......kk........',
+], { k: PR.iron[2], L: PR.iron[4], K: PR.iron[2], w: PR.tar[5], d: PR.tar[3], m: PR.leaf[3] });
+
 // ---------- the looks ----------
 export { GREENS, BARK, PALM, JUNGLE, SPRUCE, seedOf };
 
@@ -961,6 +1030,125 @@ export const LOOKS = {
         const n = 16 + Math.floor(r() * 26);
         for (let i = 0; i < n; i += 2) { const h = 3 + Math.floor(r() * 6 * Math.sin((Math.PI * (i + 1)) / (n + 1)) + 1); const b = r() < 0.5 ? 1 : 0; for (let k = 0; k < h; k += 1) fld.set(x + i + (k > 3 ? b : 0), bedF(x + i) - k, k === h - 1 ? gr[0] : gr[1 + (i >> 1) % 2]); }
         if (r() < 0.5) fld.stamp(CONCH, x + n + 5, bedF(x + n + 8) - 4); else coralAt(fld, x + n + 10, bedF(x + n + 10), r);
+      }
+    },
+  },
+
+  // ----- Buccaneer Bay: Skull Lagoon, late in a golden afternoon
+  skull: {
+    sky: ['#2f8fb4', '#5cb8bc', '#a4dcc0', '#f0e4a8', '#ffd88a'],
+    haze: '#f6e0a4',
+    clouds: { tones: ['#fffaec', '#ffecc4', '#f6cfa0', '#d8a894'], n: 4, thick: 0.95 },
+    turf: 'sand',
+    stone: [PR.rock[5], PR.rock[3], PR.rock[1]],
+    back(A) {
+      const { sky, FS, VW } = A; const hz = this.haze; const H = FS - 11; const r = rng(41); const put = (x, y, c) => sky.set(x, y, C(c));
+      // the low sun behind a bank of cloud, its light in wide rings
+      const sx = Math.round(VW * 0.84);
+      for (const [rad, k] of [[46, 0.18], [30, 0.26], [18, 0.4]]) for (let y = Math.max(0, H - 14 - rad); y < H; y += 1) for (let x = sx - rad; x <= sx + rad; x += 1) if (Math.hypot(x - sx, y - H + 14) < rad) sky.tint(x, y, C('#fff6d0'), k);
+      orb(sky, sx, H - 14, 8, pal('#fffdf0', '#fff4c0', '#ffe48a'));
+      for (let x = 20; x < sky.w; x += 120 + Math.floor(r() * 90)) { const w = 50 + Math.floor(r() * 40); const h = Math.min(Math.round(w * 0.3), 24); sky.stamp(cloudPic(w, h, seedOf(r), fade(pal('#fff6dc', '#ffe0b0', '#f2bc98', '#cf9c98'), C(hz), 0.25), 0.45), x, H - h + 1); }
+      // jungle islands one behind another, and Skull Rock on the biggest
+      const isle = pal(...PR.leaf); const row = (seed, amp, k, thr) => { const cols = fade([isle[5], isle[4], isle[3], isle[2]], C(hz), k); ridge(sky, H + 2, (x) => { const v = vnoise(x, 0, 74, seed); return v < thr ? 0 : amp * Math.min(1, (v - thr) / 0.14) * (0.5 + v * 0.7) + 2 * Math.abs(Math.sin(x * 0.4 + 4 * vnoise(x, 9, 11, seed))); }, (x, y, q) => (q === 0 ? cols[0] : vnoise(x, y * 2, 5, seed + 1) + (q < 4 ? 0.2 : 0) > 0.6 ? cols[1] : vnoise(x, y * 2, 5, seed + 1) < 0.34 ? cols[3] : cols[2])); };
+      row(17, 20, 0.62, 0.42); row(23, 13, 0.44, 0.52);
+      const R = Math.min(27, (FS - 24) / 2.5);
+      for (let cx = Math.round(VW * 0.63); cx < sky.w + R; cx += Math.round(VW * 1.5)) {
+        ridge(sky, H + 3, (x) => 11 * Math.max(0, 1 - ((x - cx) / (R * 2.3)) ** 2) ** 0.6 + 1.6 * Math.abs(Math.sin(x * 0.42)), (x, y, k) => { const n = vnoise(x, y * 1.6, 4, 27) + (k < 3 ? 0.2 : 0); return mixc(isle[n > 0.62 ? 5 : n < 0.36 ? 2 : 3], hz, 0.26); }, cx - R * 2.3, cx + R * 2.3);
+        skullRock(put, cx, H + 1, R, { haze: hz, t: 0.2, lamps: true });
+        for (const [dx, lean] of [[-1.55, -0.2], [-1.2, 0.18], [1.35, 0.22], [1.75, -0.1]]) sky.stamp(palmTree(17, 19, 70 + Math.round(dx * 9), { leaf: fade(PALM, C(hz), 0.22), trunk: fade(pal('#a88a6a', '#806448'), C(hz), 0.2) }, lean), cx + dx * R - 8, H - 21);
+      }
+      // the sea, gold where the sun lies on it
+      const band = pal('#5cb8b4', '#48aeb0', '#3aa8ac', '#42b4aa');
+      for (let y = H + 2; y < FS; y += 1) for (let x = 0; x < sky.w; x += 1) { let c = dith(band, ((y - H - 2) / 9) * 3, x, y); const k = h2(x >> 2, y, 6); const sun = Math.abs(x - sx) < 10 + (y - H) * 1.6; if (k < (sun ? 0.55 : 0.06)) c = C('#fff0b8'); else if (k > 0.92) c = lit(c, 0.18); sky.set(x, y, c); }
+    },
+    far(A) {
+      // the lagoon's own shore: gold sand, jungle, the town of upturned ships, and the ship at anchor
+      const { fld, FS, BX, FW, VW, r } = A; const S = pal(...PR.sand); const put = (x, y, c) => fld.set(x, y, C(c)); const G = pal(...PR.leaf);
+      const ships = []; A.along(0.2, (x) => ships.push(x));
+      const L = Math.min(68, Math.round((FS - 18) / 1.06)); const nearShip = (x, pad) => ships.some((q) => x > q - pad && x < q + L * 1.15 + pad);
+      // (open water round each ship, and between the islands, so what lies behind shows)
+      for (let x = BX + VW * 0.02; x < FW; x += VW * (0.3 + r() * 0.14)) {
+        const wide = Math.round(62 + r() * 34); const X = Math.round(x); if (nearShip(X + wide / 2, wide / 2 - 4)) continue;
+        for (let i = -8; i < wide + 8; i += 1) { const h = 2 + Math.round(2.6 * Math.sin((Math.PI * (i + 8)) / (wide + 16)) + 0.8 * vnoise(X + i, 0, 7, 3)); for (let k = 0; k < h; k += 1) fld.set(X + i, FS - 1 - k, k === h - 1 ? S[6] : k > h - 3 ? S[5] : k === 0 ? S[2] : S[4]); }
+        // the wood behind
+        ridge(fld, FS - 4, (i) => { const u = (i - X) / wide; return 15 * Math.max(0, Math.sin(Math.PI * clamp(u, 0, 1))) ** 0.5 * (0.7 + 0.5 * vnoise(i, 0, 12, 14)) + 2 * Math.abs(Math.sin(i * 0.4)); }, (i, y, k) => { const n = vnoise(i, y * 1.6, 4, 15) + (k < 4 ? 0.22 : -0.04); return k === 0 ? G[5] : n > 0.64 ? G[4] : n < 0.34 ? G[1] : G[2 + (n > 0.5 ? 1 : 0)]; }, X + 1, X + wide - 1);
+        for (const f of [0.02, 0.2, 0.84]) { const h = 25 + Math.floor(r() * 9); fld.stamp(palmTree(24, h, seedOf(r), { leaf: PALM, trunk: pal('#c8a070', '#86583e') }, f < 0.1 ? -0.2 : 0.14 + r() * 0.1), X + Math.round(wide * f) - 9, FS - 3 - h); }
+        shipHouse(put, X + Math.round(wide * 0.52), FS - 3, 34); // home, sweet home
+        for (const [dx, c] of [[0.8, 0], [0.86, 1]]) { const bx = X + Math.round(wide * dx); for (let j = 0; j < 6; j += 1) for (let i = 0; i < 5; i += 1) fld.set(bx + i, FS - 4 - j, C(j === 1 || j === 4 ? PR.iron[2] : i < 2 ? PR.tar[6] : i > 3 ? PR.tar[3] : PR.tar[4 + c % 2])); }
+      }
+      for (const x of ships) { pirateShip(put, x, FS, L); for (let i = -4; i < L + 5; i += 1) if (h2(i, x, 4) < 0.7) fld.set(x + i, FS - 1, C('#f0fff0')); }
+    },
+    frame(A) {
+      // the bow of an old ship run up on the sand: planks, a hawse hole with its anchor, gold
+      // scrollwork, a lantern on the bowsprit and a parrot who lives there
+      const { fld, top, edge: e } = A; const T = pal(...PR.tar); const G = pal(...PR.gold); const h = Math.min(58, top - 26); const dk = top - h;
+      const stem = (k) => 25 + 24 * (k / h) ** 1.5; // the bow's edge, k rows up
+      for (let k = -2; k <= h; k += 1) for (let x = 0; x <= stem(Math.max(0, k)); x += 1) {
+        const y = top - k; const q = stem(Math.max(0, k)) - x; const sheer = (k + x * 0.12); const pl = Math.floor(sheer / 6); const f = sheer / 6 - pl;
+        let v = 3.6 - (x / 50) * 0.8 - (k < 10 ? 1 : 0) + (h2(pl, Math.floor((x + pl * 13) / 23), 21) - 0.5) * 0.9 + (vnoise(x * 0.35, y * 1.7, 4, 22) - 0.5) * 1.3; if (q < 9) v -= 0.9;
+        let c = dith(T, clamp(v, 0, 7), x, y);
+        if (f < 0.17) c = T[1]; else if (f > 0.84) c = lit(c, 0.12);
+        if ((x + pl * 13) % 23 === 0 && f > 0.17) c = T[1]; if (((x + pl * 13) % 23 === 2 || (x + pl * 13) % 23 === 21) && f > 0.4 && f < 0.6) c = T[0]; // butts and nails
+        if (q < 4) c = q < 1 ? T[2] : q < 2.4 ? T[6] : T[4]; // the stem post
+        if (k > h - 3) c = k > h - 1 ? G[4] : G[2]; else if (k === h - 3) c = T[0];
+        const wale = h * 0.62 + (x / 50) ** 2 * 5; if (Math.abs(k - wale) < 1.6) c = k > wale ? G[3] : G[1]; else if (k < wale - 1.6 && k > wale - 3) c = T[1];
+        if (k < 7 && vnoise(x, y, 5, 24) > 0.42) c = dith(pal(PR.leaf[4], PR.leaf[3], PR.leaf[2]), k / 3, x, y);
+        fld.set(e + x, y, c);
+      }
+      // scrollwork under the rail, a porthole with a light in it
+      for (let t = 0; t < 30; t += 0.25) { const x = 11 + t; const y = dk + 8 + Math.round(2.4 * Math.sin(t * 0.62)); fld.set(e + x, y, G[t % 10 < 5 ? 3 : 2]); fld.set(e + x, y + 1, G[0]); }
+      for (let j = -5; j <= 5; j += 1) for (let i = -5; i <= 5; i += 1) { const d = Math.hypot(i, j); if (d > 5.3) continue; fld.set(e + 13 + i, top - Math.round(h * 0.36) + j, d > 3.6 ? (i + j < 0 ? G[4] : G[1]) : i === 0 || j === 0 ? G[1] : i + j < 0 ? C(PR.lit[2]) : C(PR.lit[1])); }
+      // the bowsprit with its ropes; the lantern, the flag, the parrot
+      const bx = e + 38; const by = dk + 2; for (let i = 0; i < 48; i += 1) { const y = by - Math.round(i * 0.42); const w = 5 - Math.floor(i / 16); for (let k = 0; k < w; k += 1) fld.set(bx + i, y + k, k === 0 ? T[6] : k === w - 1 ? T[1] : T[4]); if (i % 15 === 12) for (let k = -1; k <= w; k += 1) { fld.set(bx + i, y + k, C(PR.sand[5])); fld.set(bx + i + 1, y + k, C(PR.sand[2])); } }
+      fld.line(bx + 45, by - 17, e + 6, dk - 24, C(PR.tar[3])); fld.line(bx + 30, by - 8, e + 33, top - Math.round(h * 0.45), C(PR.tar[2]));
+      for (let k = 0; k < 26; k += 1) { fld.set(e + 5, dk - k, T[5]); fld.set(e + 6, dk - k, T[2]); } jollyRoger((x, y, c) => fld.set(x, y, C(c)), e + 7, dk - 25, 21, 13);
+      const lx = bx + 41; const ly = by - 11; for (let k = 0; k < 5; k += 1) fld.set(lx, ly + k, C(PR.iron[2])); glow(fld, lx, ly + 9, 12, C(PR.lit[1]), 0.4);
+      for (let j = 0; j < 9; j += 1) for (let i = -3; i <= 3; i += 1) { if ((j === 0 || j === 8) && Math.abs(i) > 2) continue; fld.set(lx + i, ly + 5 + j, j === 0 || j === 8 ? G[2] : Math.abs(i) === 3 ? G[1] : i === 0 && j > 2 && j < 7 ? C('#fffaec') : i < 1 ? C(PR.lit[2]) : C(PR.lit[1])); }
+      (A.live.glints ||= []).push([lx, ly + 9]);
+      fld.stamp(PARROT, bx + 15, by - 19);
+      // sea grape leaves where the hull went into the sand
+      const lf = pal(PR.leaf[6], PR.leaf[4], PR.leaf[2], PR.leaf[1]); for (const [cx, cy, R] of [[27, 4, 5], [34, 2, 4], [21, 2, 4], [31, 8, 3]]) for (let j = -R; j <= R; j += 1) for (let i = -R; i <= R; i += 1) { const d = Math.hypot(i, j); if (d > R + 0.3) continue; fld.set(e + cx + i, top - cy + j, d > R - 0.7 ? lf[3] : i + j < -1 ? lf[0] : i + j > 3 ? lf[2] : lf[1]); }
+    },
+    props(A) {
+      const { fld, top, at } = A; const r = rng(9);
+      fld.stamp(CRAB, at(0.88), top - 4); fld.stamp(CONCH, at(0.66), top - 4);
+      for (const [f, dy] of [[0.55, 3], [0.6, 3], [0.575, 5]]) fld.stamp(COIN, at(f), top - dy);
+      const sp = pal(PR.leaf[6], PR.leaf[4], PR.leaf[2]); for (const f of [0.5, 0.78]) for (let i = -3; i <= 3; i += 1) { const h = 3 + Math.floor(r() * 5) - Math.abs(i); for (let k = 0; k < h; k += 1) fld.set(at(f) + i + (k > 3 ? Math.sign(i) : 0), top - 1 - k, sp[(i + 3 + (k > h - 2 ? 0 : 1)) % 3]); }
+    },
+    earth() {
+      // sand laid down by a thousand tides, darker and wetter below, with lost things in it
+      const S = pal(PR.sand[5], PR.sand[4], PR.sand[3], PR.sand[2], PR.sand[1], PR.sand[0]); const G = pal(...PR.gold); const B = pal(...PR.bone); const T = pal(...PR.tar);
+      return (x, y, d0) => {
+        const d = d0 + 9 * (vnoise(x, 0, 60, 51) - 0.5) + 2.5 * (vnoise(x, y, 10, 52) - 0.5);
+        const v = clamp(d / 30, 0, 4.2); let c = dith(S, v, x, y);
+        const lay = d % 13; if (lay < 1.6) c = S[Math.min(5, Math.floor(v) + 1)]; else if (lay < 3) c = lit(c, 0.1);
+        // each in its own cell: a doubloon, a bone, a plank's end, a shell
+        const CS = 27; const gy = Math.floor(y / CS); const sx = Math.floor(h2(gy, 7, 60) * CS); const gx = Math.floor((x + sx) / CS); const k = h2(gx, gy, 61);
+        if (d > 14 && k < 0.5) {
+          const px = x + sx - gx * CS - 8 - Math.floor(h2(gx, gy, 63) * 11); const py = y - gy * CS - 7 - Math.floor(h2(gx, gy, 64) * 12); const q = Math.hypot(px, py);
+          if (k < 0.2) { if (q < 3.6) return q > 2.6 ? (px + py < 0 ? G[4] : G[0]) : px + py < -1 ? G[4] : px === 1 ? G[1] : G[3]; }
+          else if (k < 0.32) { const a = Math.round(px * 0.4); if (Math.abs(px) < 6 && Math.abs(py - a) < 1.6) return py - a < 0 ? B[4] : B[2]; if (Math.abs(Math.abs(px) - 6) < 1.8 && Math.abs(Math.abs(py - a) - 1.6) < 1.5) return py < a ? B[4] : B[1]; }
+          else if (k < 0.42) { const a = Math.round(px * -0.25); if (Math.abs(px) < 8 && Math.abs(py - a) < 3) return py - a < -1.5 ? T[6] : py - a > 1.5 ? T[2] : Math.abs(px) === 6 && py === a ? T[0] : T[4]; }
+          else if (q < 3 && py < 2) return Math.floor(Math.atan2(py - 2, px) * 3 + 20) % 2 ? B[4] : C(PR.red[4]);
+        }
+        const g = h2(x, y, 53); return g < 0.03 ? lit(c, -0.16) : g > 0.975 ? lit(c, 0.2) : c;
+      };
+    },
+    secret(A, cx, cy) {
+      // a skeleton pirate, sound asleep on the treasure everyone else is looking for
+      const { fld } = A; hollow(fld, cx, cy, 20, 11, C(PR.tar[1]), C(PR.tar[3])); glow(fld, cx + 14, cy - 2, 13, C(PR.lit[0]), 0.55);
+      fld.stamp(CANDLE, cx + 12, cy - 1); fld.stamp(NAPPER, cx - 17, cy - 7);
+      const z = C(PR.bone[3]); for (const [x, y, n] of [[-5, -9, 4], [0, -13, 5]]) for (let i = 0; i < n; i += 1) { fld.set(cx + x + i, cy + y, z); fld.set(cx + x + i, cy + y + n - 1, z); fld.set(cx + x + n - 1 - i, cy + y + i, z); }
+      (A.live.glints ||= []).push([cx + 14, cy]);
+    },
+    bed(A) {
+      sandBed(A, [PR.sand[6], PR.sand[2]]);
+      const { fld, BX, FW, bedF, g, Z } = A; const r = rng(33); const gr = pal(PR.leaf[5], PR.leaf[3], PR.leaf[2]); const end = Math.min(FW, (g.deepX - 8) * Z); let n = 0;
+      for (let x = BX + 34 + Math.floor(r() * 14); x < end; x += 50 + Math.floor(r() * 44), n += 1) {
+        const mid = bedF(x + 8);
+        if (n % 4 === 1) fld.stamp(CANNON, x, mid - 7); else if (n % 4 === 3) fld.stamp(BIGANCHOR, x, mid - 11); else coralAt(fld, x + 6, bedF(x + 6), r);
+        for (let i = 0; i < 4; i += 1) { const cx = x + 20 + Math.floor(r() * 18); fld.stamp(COIN, cx, bedF(cx + 2) - (r() < 0.5 ? 2 : 1)); }
+        for (let i = 0; i < 14; i += 2) { const X = x - 16 + i; const h = 3 + Math.floor(r() * 7); for (let k = 0; k < h; k += 1) fld.set(X + (k > 3 ? 1 : 0), bedF(X) - k, k === h - 1 ? gr[0] : gr[1 + ((i >> 1) % 2)]); }
       }
     },
   },
