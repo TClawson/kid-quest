@@ -34,6 +34,7 @@ import { LIGHTHOUSE, startLighthouse } from './lighthouseart.js';
 import { ARCH, startArch } from './archart.js';
 import { GIANT, startGiant } from './giantart.js';
 import { BUOY, startBuoy } from './buoyart.js';
+import { BELL, startBell } from './bellart.js';
 import { musicSign } from './musicart.js';
 import { cookieIcon } from './little.js';
 import { seasonNow, tintLand, seasonArt, mountWeather } from './seasonlife.js';
@@ -51,7 +52,7 @@ export { findPath };
 
 // landmarks drawn for their village (one village pixel per art pixel), and how each one comes alive
 // seasons: its picture follows the map's seasons (seasonlife.js seasonArt); the lighthouse paints its own, and under the sea and in space there are none to show
-const LANDMARK_ART = { oak: { size: OAK, start: startOak, seasons: true }, wreck: { size: WRECK, start: startWreck, seasons: true }, galleon: { size: GALLEON, start: startGalleon }, cave: { size: CAVE, start: startCave }, gate: { size: GATE, start: startGate, seasons: true }, stone: { size: STONE, start: startStone, seasons: true }, kapok: { size: KAPOK, start: startKapok, seasons: true }, goldpot: { size: GOLDPOT, start: startGoldpot, seasons: true }, starwhale: { size: STARWHALE, start: startStarwhale }, lighthouse: { size: LIGHTHOUSE, start: startLighthouse }, arch: { size: ARCH, start: startArch, seasons: true }, giant: { size: GIANT, start: startGiant, seasons: true }, buoy: { size: BUOY, start: startBuoy } };
+const LANDMARK_ART = { oak: { size: OAK, start: startOak, seasons: true }, wreck: { size: WRECK, start: startWreck, seasons: true }, galleon: { size: GALLEON, start: startGalleon }, cave: { size: CAVE, start: startCave }, gate: { size: GATE, start: startGate, seasons: true }, stone: { size: STONE, start: startStone, seasons: true }, kapok: { size: KAPOK, start: startKapok, seasons: true }, goldpot: { size: GOLDPOT, start: startGoldpot, seasons: true }, starwhale: { size: STARWHALE, start: startStarwhale }, lighthouse: { size: LIGHTHOUSE, start: startLighthouse }, arch: { size: ARCH, start: startArch, seasons: true }, giant: { size: GIANT, start: startGiant, seasons: true }, buoy: { size: BUOY, start: startBuoy }, bell: { size: BELL, start: startBell } };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
