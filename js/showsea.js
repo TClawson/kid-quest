@@ -14,10 +14,12 @@ export const SKY = {
   gold: ['#7a3a80', '#c04c74', '#ec6c54', '#ff9a48', '#ffc45a', '#ffeaa0'],
   night: ['#0c1034', '#141a4c', '#1e2a68', '#2c3f86', '#3e5a9e', '#5a7ab0'],
   moon: ['#0a1030', '#10204e', '#1a3470', '#285088', '#3c70a0', '#60a0b4'],
+  storm: ['#0c1026', '#141c3a', '#1e2c50', '#2a4264', '#40607c', '#6a8c98'],
 };
 export const SEA = { // far to near, the light on its crests, its foam
   dawn: ['#e8906e', '#4c4a8e', '#ffc878', '#ffeec0'], day: ['#58b8d8', '#1a5ea4', '#9ae4ec', '#ffffff'], gold: ['#f09a50', '#5c3a80', '#ffd06a', '#fff4c4'],
   night: ['#3a5a98', '#101c50', '#6a94c8', '#b0d0f0'], moon: ['#4a88a8', '#0c2450', '#7ad0d4', '#d4fff4'],
+  storm: ['#3c6478', '#0e1c3c', '#5c8a9a', '#cce8e8'],
 };
 const tiles = new Map(); // made once, kept while the page is open
 export const tile = (key, make) => { let c = tiles.get(key); if (!c) { c = make(); tiles.set(key, c); } return c; };
@@ -48,6 +50,7 @@ export function waves(ctx, V, hy, pal, t, from = 0, to = LAYERS - 1, run = 0) {
     const k = i / (LAYERS - 1); const y = Math.round(rowY(V, hy, i) + Math.sin(t * 1.7 + i * 1.3) * (0.6 + k * 2.2) - k * 5);
     const off = (((t * (4 + i * 2.2) * (i % 2 ? 1 : 0.6) + run * (0.15 + k)) % WAVE) + WAVE) % WAVE;
     lay(ctx, wave(pal, i), Math.round(-off), y, V.aw + WAVE, 44);
+    if (i < LAYERS - 1) { const img = wave(pal, i); const end = Math.min(V.bottom, Math.round(rowY(V, hy, i + 1)) + 14); for (let Y = y + 44; Y < end; Y += 20) for (let X = Math.round(-off); X < V.aw; X += WAVE) ctx.drawImage(img, 0, 24, WAVE, Math.min(20, end - Y), X, Y, WAVE, Math.min(20, end - Y)); } // (a tall view: the rows lie further apart than a row is high)
     if (i === LAYERS - 1 && y + 44 < V.bottom) { ctx.fillStyle = SEA[pal][1]; ctx.fillRect(0, y + 44, V.aw, V.bottom - y); }
   }
 }

@@ -241,19 +241,21 @@ function sailOn(b, x0, x1, y0, y1, belly, patches, seed) {
     return SAIL[clamp(Math.round(fold), 0, 4)];
   }, 'sail');
 }
-/** The pirate ship from the side, her bow to the right, two masts, patched sails: SHIP.w x SHIP.h. squash 0..2: hugged this hard, her planks bulge. */
-export const ship = (o = {}) => keep(`ship|${o.bare || 0}`, () => sheet(SHIP.w, SHIP.h, (b) => {
+/** The pirate ship from the side, her bow to the right, two masts, patched sails: SHIP.w x SHIP.h. rolled: her sails are rolled up on their yards (in a storm). */
+export const ship = (rolled = false) => keep(`ship|${rolled}`, () => sheet(SHIP.w, SHIP.h, (b) => {
   const yard = (x0, x1, y) => { for (let x = x0; x <= x1; x += 1) { const t = Math.abs((x - x0) / (x1 - x0) - 0.5) * 2; b.set(x, y, TAR[t > 0.9 ? 3 : 5], 'wood'); b.set(x, y + 1, TAR[t > 0.9 ? 2 : 3], 'wood'); } };
   const mast = (x, y0, y1, r) => { for (let y = y0; y < y1; y += 1) for (let k = -r; k <= r; k += 1) b.set(x + k, y, TAR[clamp(Math.round(4.6 - (k + r) * (3 / (2 * r)) + (y % 17 < 2 ? -2 : 0)), 1, 6)], 'wood'); };
   const rope = (x0, y0, x1, y1, c = '#4a3444') => { const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))); for (let i = 0; i <= n; i += 1) { const x = Math.round(x0 + ((x1 - x0) * i) / n); const y = Math.round(y0 + ((y1 - y0) * i) / n); if (!b.get(x, y)) b.set(x, y, c, 'none'); } };
   // bowsprit, masts, yards and sails
   for (let i = 0; i < 26; i += 1) { b.rect(130 + i, Math.round(88 - i * 0.62), 1, 3, TAR[4], 'wood'); b.set(130 + i, Math.round(88 - i * 0.62), TAR[6], 'wood'); }
   mast(104, 24, 98, 1); mast(64, 7, 102, 2);
+  const roll = (x0, x1, y) => b.fill(x0, y, x1 - x0, 7, (x, yy) => { const lump = 3.1 + Math.sin(x * 0.55 + x0) * 0.8; const v = (yy + 0.5 - y - 2.6) / lump; if (Math.abs(v) > 1) return null; return (x - x0) % 9 === 4 ? RED[2] : SAIL[clamp(Math.round(2.4 - v * 1.6 + (bayer(x, yy) - 0.5) * 0.8), 0, 4)]; }, 'sail');
+  if (rolled) { roll(92, 117, 30); roll(87, 124, 53); roll(48, 82, 23); roll(41, 89, 51); } else {
   sailOn(b, 92, 117, 31, 49, 5, [[108, 36, 7, 7, '#7a9ac0']], 1); sailOn(b, 87, 124, 54, 84, 8, [[94, 64, 9, 9, '#c86a5a'], [112, 72, 8, 7, '#d8a84a']], 2);
-  sailOn(b, 48, 82, 24, 46, 6, [[54, 31, 8, 8, '#8ab07a']], 3); sailOn(b, 41, 89, 52, 88, 9, [[50, 72, 10, 9, '#7a9ac0'], [76, 58, 10, 10, '#c86a5a'], [62, 78, 7, 7, '#d8a84a']], 4);
+  sailOn(b, 48, 82, 24, 46, 6, [[54, 31, 8, 8, '#8ab07a']], 3); sailOn(b, 41, 89, 52, 88, 9, [[50, 72, 10, 9, '#7a9ac0'], [76, 58, 10, 10, '#c86a5a'], [62, 78, 7, 7, '#d8a84a']], 4); }
   yard(89, 120, 29); yard(84, 126, 52); yard(45, 85, 22); yard(38, 91, 50);
   // the skull on her biggest sail
-  grid((x, y, c) => b.set(x, y, c, 'sail'), 58, 55, ['..sssssssss..', '.sssssssssss.', '.sssssssssss.', '.ss...s...ss.', '.ss...s...ss.', '.sss.sss.sss.', '..ssss.ssss..', '...sssssss...', '...s.s.s.s...'], { s: '#4a3448' });
+  if (!rolled) grid((x, y, c) => b.set(x, y, c, 'sail'), 58, 55, ['..sssssssss..', '.sssssssssss.', '.sssssssssss.', '.ss...s...ss.', '.ss...s...ss.', '.sss.sss.sss.', '..ssss.ssss..', '...sssssss...', '...s.s.s.s...'], { s: '#4a3448' });
   // the crow's nest
   b.fill(55, 9, 19, 8, (x, y) => (Math.abs(x - 64) <= 9 - (y - 9) * 0.45 ? (y === 9 ? TAR[6] : (x % 4 === 0) ? TAR[2] : TAR[clamp(4 - Math.round((x - 60) / 6), 2, 5)]) : null), 'wood');
   rope(64, 9, 14, 80); rope(64, 24, 100, 98); rope(104, 26, 154, 73); rope(104, 30, 72, 98); rope(64, 9, 104, 26);
@@ -283,12 +285,23 @@ export function flag(ctx, x, y, t, wind = 1) {
   const rows = ['kkkkkkkkkkkkkkkkkkkk', 'kkkkkkkwwwwwwkkkkkkk', 'kkkkkkwwwwwwwwkkkkkk', 'kkkkkkwKKwwKKwkkkkkk', 'kkkkkkwKKwwKKwkkkkkk', 'kkkkkkwwwKKwwwkkkkkk', 'kkkwkkkwwwwwwkkkwkkk', 'kkkkwwkkwKwKwkwwkkkk', 'kkkkkkwwkkkkwwkkkkkk', 'kkkkwwkkwwwwkkwwkkkk', 'kkkwkkkkkkkkkkkkwkkk', 'kkkkkkkkkkkkkkkkkkkk'];
   for (let i = 0; i < 20; i += 1) { const dy = Math.round(Math.sin(t * 9 - i * 0.42) * 2.2 * (i / 20) * wind + (1 - wind) * i * 0.7); const up = Math.cos(t * 9 - i * 0.42) > 0.2; for (let j = -1; j <= 12; j += 1) { const e = j < 0 || j > 11 || i === 19; ctx.fillStyle = e ? INK : rows[j][i] === 'w' ? (up ? BONE[4] : BONE[2]) : up ? '#3c3458' : '#2a2342'; ctx.fillRect(Math.round(x) + i, Math.round(y) + j + dy, 1, 1); } }
 }
-/** Any picture, recolored from its own light and dark: list dark to light; a: how solid. */
-export const tinted = (key, pic, list, a = 255) => keep(`tint|${key}`, () => {
-  const c = document.createElement('canvas'); c.width = pic.width; c.height = pic.height; const g = c.getContext('2d'); g.drawImage(pic, 0, 0); const im = g.getImageData(0, 0, c.width, c.height); const d = im.data; const P = list.map(hexRgb);
-  for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const v = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255; const x = (i >> 2) % c.width; const y = Math.floor((i >> 2) / c.width); const p = P[clamp(Math.floor(v * P.length + (bayer(x, y) - 0.5) * 0.8), 0, P.length - 1)]; d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = a; }
+/** Any picture, recolored from its own light and dark: list dark to light; a: how solid; k: this much of its size (its pixels stay whole). */
+export const tinted = (key, pic, list, a = 255, k = 1) => keep(`tint|${key}`, () => {
+  const c = document.createElement('canvas'); c.width = Math.round(pic.width * k); c.height = Math.round(pic.height * k); const g = c.getContext('2d'); g.drawImage(pic, 0, 0, c.width, c.height); const im = g.getImageData(0, 0, c.width, c.height); const d = im.data; const P = list.map(hexRgb);
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 110) d[i + 3] = 0; else { const v = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255; const x = (i >> 2) % c.width; const y = Math.floor((i >> 2) / c.width); const p = P[clamp(Math.floor(v * P.length + (bayer(x, y) - 0.5) * 0.8), 0, P.length - 1)]; d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = a; }
   g.putImageData(im, 0, 0); return c;
 });
+/** Any picture twice as big with pixels as small as before (Scale2x: stair steps become slopes), its dark line one pixel wide again. */
+export function twice(pic) {
+  const w = pic.width; const h = pic.height; const rd = document.createElement('canvas'); rd.width = w; rd.height = h; const rg = rd.getContext('2d'); rg.imageSmoothingEnabled = false; rg.drawImage(pic, 0, 0); const raw = rg.getImageData(0, 0, w, h).data;
+  const src = new Uint32Array(raw.buffer); const g = (x, y) => (x < 0 || y < 0 || x >= w || y >= h || (src[y * w + x] >>> 24) < 128 ? 0 : (src[y * w + x] | 0xff000000) >>> 0); const W = w * 2; const H = h * 2; const out = new Uint32Array(W * H);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const E = g(x, y); const B = g(x, y - 1); const D = g(x - 1, y); const F = g(x + 1, y); const K = g(x, y + 1); const i = y * 2 * W + x * 2;
+    out[i] = D === B && D !== K && B !== F ? D : E; out[i + 1] = B === F && B !== D && F !== K ? F : E; out[i + W] = D === K && D !== B && K !== F ? D : E; out[i + W + 1] = K === F && K !== D && F !== B ? F : E;
+  }
+  const thin = out.slice(); for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { const i = y * W + x; if (out[i] && (!x || !y || x === W - 1 || y === H - 1 || !out[i - 1] || !out[i + 1] || !out[i - W] || !out[i + W])) thin[i] = 0; }
+  const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(thin.buffer), W, H), 0, 0); return c;
+}
 export const GHOSTLY = ['#1c5a62', '#2c8078', '#4cac94', '#84d8b4', '#c0f8d8', '#f0fff4'];
 
 // ---------- the crew ----------
