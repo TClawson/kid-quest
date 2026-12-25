@@ -5,7 +5,8 @@
 // Every map has its own hill, and it slides all year in its own way: grass in the meadow
 // summer, sand dunes on the beach, a mud slide in the rainforest, black ash on the volcano,
 // moon dust in space, a glacier on the fjord, red sand dunes in the west, bare red
-// slickrock in Zion, white sand, shave ice and a bridge in the Florida Keys. Winter brings snow to the maps that get it
+// slickrock in Zion, white sand, shave ice and a bridge in the Florida Keys, old ship planks and a
+// mountain of sea salt in Buccaneer Bay. Winter brings snow to the maps that get it
 // (hillFor). Each day has one "snow kind" for everybody (snowOfDay), like the fishing bait of
 // the day: fast, soft or slow, with words that fit the hill (icy snow, packed sand...).
 //
@@ -64,6 +65,8 @@ export const SURFACES = {
   stardust: { id: 'stardust', name: 'golden stardust', friction: 0.95, kinds: [['Shiny stardust', '✨'], ['Deep stardust', '🌟'], ['Sticky stardust', '🍯']], spray: '#ffe066' },
   shaveice: { id: 'shaveice', name: 'shave ice', friction: 1, kinds: [['Slick shave ice', '🧊'], ['Fluffy shave ice', '🍧'], ['Drippy shave ice', '💧']], spray: '#e6fbff' },
   bridge: { id: 'bridge', name: 'the old bridge', friction: 0.95, kinds: [['Dry, fast road', '☀️'], ['Sand on the road', '🏖️'], ['Wet, puddly road', '💧']], spray: '#e8e0d4' },
+  planks: { id: 'planks', name: 'old ship planks', friction: 1, kinds: [['Rain-slick planks', '🌧️'], ['Leafy planks', '🌿'], ['Mossy, sticky planks', '🐌']], spray: '#d8a878' },
+  salt: { id: 'salt', name: 'crunchy sea salt', friction: 1.05, kinds: [['Hard-packed salt', '🧂'], ['Fluffy fresh salt', '☁️'], ['Damp, clumpy salt', '💧']], spray: '#ffffff' },
   rainbow: { id: 'rainbow', name: 'a rainbow slide', friction: 1.1, kinds: [['Slippery rainbow', '🌈'], ['Fluffy cloud', '☁️'], ['Sticky candy', '🍬']], spray: '#ff8cc6' },
 };
 
@@ -155,6 +158,19 @@ export const HILLS = {
       },
     },
   },
+  'bg-pirate': {
+    name: "Smugglers' Slide", surface: 'planks', winter: null, gravity: 1,
+    pal: { sky: ['#4cb4dc', '#d8f8e4'], far: ['#62ccbe', '#388a4c'], ground: ['#f0cc9c', '#966444', '#543430'], props: ['#246c4a', '#aea8b2', '#744a38'] },
+    props: ['pirpalm', 'ropepost', 'skullrock', 'pirpalm', 'lanternpost', 'junglebush'], hazards: ['anchor', 'crate', 'napper'],
+    games: {
+      // (salt makers on Caribbean islands really do pile it up in white hills as high as a house: plazaresortbonaire.com/en/blog/salt-pans)
+      ski: {
+        name: 'Salt Mountain', surface: 'salt', look: 'pirate-salt',
+        pal: { sky: ['#4cb4dc', '#d8f8e4'], far: ['#f4e8ec', '#d8ccdc'], ground: ['#ffffff', '#f2eef2', '#c8c0d4'], props: ['#388a4c', '#966444', '#c83e40'] },
+        hazards: ['saltblock', 'wheelbarrow', 'barrel'],
+      },
+    },
+  },
   'bg-space': {
     name: 'Crater Rim', surface: 'dust', winter: null, gravity: 0.45,
     pal: { sky: ['#0b1026', '#1b1f4b'], far: ['#5c5f8a', '#474a73'], ground: ['#c3c6dd', '#9a9fc4', '#6d7199'], props: ['#3bc9db', '#adb5bd', '#e9ecef'] },
@@ -186,7 +202,7 @@ export function hillFor(mapId, season = 'summer', game = null) {
   const surface = (season === 'winter' && h.winter) || h.seasons?.[season] || h.surface;
   const extra = season === 'winter' && h.winter ? h.winterPal : season === 'autumn' ? h.autumnPal : null;
   const pal = { ...h.pal, ...(extra || {}) };
-  return { id, name: h.name, surface, gravity: h.gravity, pal, props: h.props, hazards: h.hazards, snowy: surface === 'snow' || surface === 'glacier' || surface === 'shaveice', look: h.look || id };
+  return { id, name: h.name, surface, gravity: h.gravity, pal, props: h.props, hazards: h.hazards, snowy: surface === 'snow' || surface === 'glacier' || surface === 'shaveice' || surface === 'salt', look: h.look || id };
 }
 
 /** How fast a hill runs today: the surface's friction x the snow kind's speed. */

@@ -60,6 +60,12 @@ const SHAPES = {
   dome: ['........', '...aa...', '..acca..', '.acbbca.', 'acbaabca', 'aaaaaaaa', '.bbbbbb.', '........'],
   potshard: ['a.......', 'aa......', 'aca.....', 'aaaa....', 'cccca...', 'aaaaab..', 'aaaaabb.', 'bbbbbbbb'],
   hexpoint: ['...cc...', '..caab..', '.caaabb.', '.caaabb.', '.caaabb.', '.caaabb.', '.caaabb.', '.cbbbbb.'],
+  fist: ['.....aa.', '..cab..a', '.cabcab.', 'cabcabca', 'abcabcab', 'bcabcab.', '.abcab..', '..bab...'],
+  nutmeg: ['..aaaa..', '.acbaaa.', 'accabaab', 'abaabbab', 'aabaabab', 'aabaaabb', '.abaabb.', '..bbbb..'],
+  dice: ['.ccccc..', 'cbacbab.', 'caaaaab.', 'caabaab.', 'caaaaabc', 'cbacbabb', '.bbbbbba', '....caab'],
+  ball: ['..aaaa..', '.accaaa.', 'acccaaab', 'accaaaab', 'aaaaaabb', 'aaaaabbb', '.aabbbb.', '..bbbb..'],
+  astrolabe: ['...bb...', '..acca..', '.a.ac.b.', 'a..ac..b', 'cccccccb', 'a..ab..b', '.a.ab.b.', '..abbb..'],
+  larimar: ['..caaa..', '.cacaab.', 'caaccaab', 'acaaacab', 'aaccaaab', 'aacaacbb', '.aaacbb.', '..bbbb..'],
   stepcut: ['.cccccc.', 'caaaaaab', 'cacccbab', 'caccabab', 'cacabbab', 'cabbbbab', 'caaaaaab', '.bbbbbb.'],
 };
 

@@ -13,6 +13,7 @@ import { C, mixc, lit, pal, fade, Pic, art, orb, cloudPic, woodedHills, softHill
 import { coralAt, tower, GREENS, PALM, SPRUCE, JUNGLE, DISH, SHELL, STARFISH, seedOf } from './lakelooks.js';
 import { FZ, PAR, paintBack, drawSky, easeCam } from './fieldart.js';
 import { loopNoise } from './fieldground.js';
+import { PR } from './pirateart.js';
 
 /** How much of the hill's way the sky moves, and the next hill. */
 export const SKY_PAR = 0.04; export const NEAR_PAR = 0.3;
@@ -23,7 +24,7 @@ const SKY_REACH = 320;
 /** The next hill's picture: NP fine pixels wide (then it comes round again), NH tall; its top is never lower than row CREST. */
 const NP = 1536; const NH = 150; const CREST = 66;
 /** Rows of sea (Sunset Dunes) or fjord (Glacier Run) at the foot of the far land, in fine pixels. */
-const WATER = { 'bg-sunset': 26, 'bg-fjord': 26, 'bg-keys': 26 };
+const WATER = { 'bg-sunset': 26, 'bg-fjord': 26, 'bg-keys': 26, 'bg-pirate': 26 };
 
 const WHITE = [255, 255, 255];
 const BARK = pal('#8a5a34', '#5a3a22');
@@ -218,6 +219,19 @@ const NEAR = {
       () => { palms(330, 33, 0, 4)(); grapes(210, 20, 0, 14)(); oats(34, 8, 0, 6)(); },
     ], each: (i) => specks(K, pal('#fffefa', '#f4b8a8', '#e8c4a4'), 0.02 + i * 0.03, 9 + i, 30) }); // (bits of shell)
   },
+  // Smugglers' Slide: jungle over the bay, Skull Rock looking out of it, the masts of ships behind it, huts on stilts with a lamp lit
+  'bg-pirate'(K) {
+    const jungle = pal(PR.leaf[5], PR.leaf[4], PR.leaf[3], PR.leaf[2]); const trunk = pal(PR.tar[5], PR.tar[3]);
+    const palms = (gap, size, k, seed) => () => { const P = { leaf: fade(PIRPALM, K.low, k), trunk: fade(trunk, K.low, k) }; along(K, gap, (x, r) => { const n = 1 + Math.floor(r() * 2.6); for (let i = 0; i < n; i += 1) { const h = size + Math.floor(r() * size * 0.6); stand(K, palmTree(Math.round(h * 0.9), h, seedOf(r), P, (r() - 0.5) * 0.7), x + i * size * 0.4, 3); } }, seed); };
+    const giants = (gap, size, k, seed) => () => along(K, gap, (x, r) => { const w = size + Math.floor(r() * size * 0.5); stand(K, crownTree(w, Math.round(w * 1.2), seedOf(r), { leaf: fade(PIRLEAF, K.low, k), trunk: fade(trunk, K.low, k) }, { crown: 0.62, trunk: 0.1 }), x, 6); }, seed);
+    const huts = (gap, k, seed) => () => along(K, gap, (x, r) => stand(K, stiltHut(seedOf(r), (c) => mixc(c, K.low, k)), x, 3), seed);
+    const hz = (k) => (c) => mixc(c, K.low, k);
+    return ridges(K, 'woods', jungle, { pale: 0.36, bump: 4, scale: 150, on: [
+      () => { [[0.2, 0], [0.56, 1], [0.86, 0]].forEach(([f, v]) => stand(K, shipMasts(v, hz(0.24)), NP * f, 9)); palms(150, 17, 0.32, 2)(); },
+      () => { stand(K, skullRock(66, 60, hz(0.1)), NP * 0.36, 9); stand(K, skullRock(48, 44, hz(0.14)), NP * 0.93, 7); giants(230, 17, 0.14, 13)(); palms(170, 24, 0.14, 3)(); huts(520, 0.08, 8)(); },
+      () => { giants(330, 25, 0, 14)(); palms(250, 33, 0, 4)(); },
+    ], each: (i) => specks(K, pal(PR.red[3], PR.gold[3], PR.bone[4]), 0.004 + i * 0.006, 9 + i, 14) }); // (flowers in the leaves)
+  },
   // Old Seven Mile Bridge: no hill at all but the sea, low green keys in it, and the new bridge running along beside the old one
   'keys-bridge'(K) {
     const { p, N } = K; const sea = pal('#a4ece0', '#54d0cc', '#24a8bc', '#147c9c'); const all = steps([sea[0], sea[1], sea[2], sea[3]], 5);
@@ -277,6 +291,70 @@ function canyonWalls(K) {
     }
     x0 += w + (r() < 0.45 ? Math.floor(r() * 26) : 0);
   }
+}
+// Buccaneer Bay's own (its colors are the map's: PR in js/pirateart.js). tone(c): the haze a thing stands in.
+const PIRPALM = pal(PR.leaf[6], PR.leaf[5], PR.leaf[4], PR.leaf[3], PR.leaf[2]);
+const PIRLEAF = pal(PR.leaf[5], PR.leaf[4], PR.leaf[3], PR.leaf[2], PR.leaf[1]);
+/** Skull Rock: a crag the sea and the rain have worn into a skull. Bushes on its crown, moss down it, dark in its eyes. */
+function skullRock(w, h, tone = (c) => c) {
+  const p = new Pic(w, h); const T = PR.rock.map((c) => tone(C(c))); const cx = w / 2; const top = 7; const cr = (h - top) * 0.36; const cy = top + cr;
+  const g = [PR.leaf[5], PR.leaf[4], PR.leaf[3], PR.leaf[2]].map((c) => tone(C(c)));
+  const half = (y) => { // the outline: a round crown, cheeks, a jaw, the rubble at its foot
+    const t = (y - top) / (h - top);
+    if (t < 0) return -1;
+    const crown = Math.sqrt(Math.max(0, 1 - ((y - cy) / cr) ** 2)) * w * 0.44;
+    const face = t < 0.62 ? w * 0.4 : t < 0.7 ? w * (0.4 - (t - 0.62) * 1.5) : t < 0.88 ? w * 0.28 : w * (0.28 + (t - 0.88) * 1.6);
+    return y < cy ? crown : Math.max(y < cy + cr ? crown : 0, face);
+  };
+  for (let y = 0; y < h; y += 1) {
+    const hw = half(y); if (hw < 0) continue;
+    const e = hw + (h2(y >> 1, 1, w) - 0.5) * 2.4;
+    for (let x = Math.ceil(cx - e); x <= cx + e; x += 1) {
+      const u = (x - cx) / (w * 0.44); const v = (y - cy) / (h * 0.5);
+      const n = (h2(x >> 2, y >> 1, 5) - 0.5) * 0.22 + (h2(x >> 1, y >> 2, 6) - 0.5) * 0.16;
+      let l = 0.56 - u * 0.42 - v * 0.5 + n; // lit from the upper left
+      if ((y + Math.round(3 * Math.sin(x * 0.12))) % 9 === 0 && h2(x >> 2, y, 7) < 0.6) l -= 0.2; // layers in the stone
+      if (Math.abs(x - (cx - e)) < 1.2) l += 0.2; if (Math.abs(x - (cx + e)) < 2) l -= 0.18;
+      p.set(x, y, dith(T, clamp(l * 6, 0.6, 6), x, y));
+    }
+  }
+  const hole = (hx, hy, rx, ry) => { for (let y = Math.floor(hy - ry - 1); y <= hy + ry + 1; y += 1) for (let x = Math.floor(hx - rx - 1); x <= hx + rx + 1; x += 1) { const d = ((x - hx) / rx) ** 2 + ((y - hy) / ry) ** 2; if (d <= 1) p.set(x, y, y < hy - ry * 0.35 || x < hx - rx * 0.55 ? tone(C(PR.ink)) : d > 0.72 ? T[1] : T[0]); else if (d < 1.42 && p.on(x, y) && y > hy) p.set(x, y, T[5]); } };
+  const ey = cy + cr * 0.36;
+  hole(cx - w * 0.19, ey, w * 0.125, h * 0.105); hole(cx + w * 0.17, ey, w * 0.12, h * 0.1);
+  for (let k = 0; k < h * 0.09; k += 1) for (let i = -Math.floor(k * 0.7); i <= k * 0.7; i += 1) p.set(cx - 1 + i, ey + h * 0.13 + k, tone(C(PR.ink))); // the nose
+  const my = Math.round(top + (h - top) * 0.76); // the mouth: a cave with teeth of rock
+  for (let x = Math.round(cx - w * 0.21); x <= cx + w * 0.2; x += 1) for (let k = 0; k < h * 0.1; k += 1) { const tooth = (x + 40) % 5; p.set(x, my + k, tooth && k < h * 0.055 ? (tooth === 1 ? T[6] : tooth === 4 ? T[3] : T[5]) : tone(C(PR.ink))); }
+  const crack = (x, y, n, d) => { for (let k = 0; k < n; k += 1) { p.set(x, y + k, T[1]); if (h2(k, x, 4) < 0.55) x += d; } };
+  crack(Math.round(cx + w * 0.16), Math.round(top + cr * 0.3), Math.round(cr * 0.6), 1); crack(Math.round(cx - w * 0.3), Math.round(ey + h * 0.14), Math.round(h * 0.12), 1);
+  // bushes and a creeper on the crown
+  for (let x = Math.round(cx - w * 0.3); x < cx + w * 0.34; x += 1) { let y = 0; while (y < h && !p.on(x, y)) y += 1; const n = 2 + Math.round(3.4 * Math.abs(Math.sin(x * 0.42)) * (0.6 + h2(x, 1, 3) * 0.6)); for (let k = -2; k < n; k += 1) p.set(x, y - k, g[k >= n - 1 ? 0 : k > 1 ? 1 : k > -1 ? 2 : 3]); }
+  for (const [f, n] of [[0.24, 0.42], [0.8, 0.5], [0.72, 0.24]]) { let x = Math.round(w * f); for (let k = 0; k < h * n; k += 1) { if (p.on(x, top + 6 + k)) { p.set(x, top + 6 + k, g[k % 3 ? 2 : 3]); if (k % 3 === 0) p.set(x + (k % 2 ? 1 : -1), top + 6 + k, g[1]); } if (k % 7 === 6) x += h2(k, x, 9) < 0.5 ? 1 : -1; } }
+  return p;
+}
+/** The masts of a ship at anchor behind the trees: yards, furled sails, rigging, a flag. v: 0 a three-master, 1 a smaller one. */
+function shipMasts(v, tone) {
+  const w = v ? 40 : 62; const h = v ? 40 : 52; const p = new Pic(w, h); const T = PR.tar.map((c) => tone(C(c))); const S = PR.sail.map((c) => tone(C(c)));
+  const masts = v ? [[13, 6], [27, 12]] : [[12, 14], [31, 4], [48, 12]]; const rope = mixc(T[3], S[1], 0.4);
+  masts.forEach(([x, top], i) => { const q = masts[i + 1]; if (q) for (let k = 0; k <= 24; k += 1) p.set(x + ((q[0] - x) * k) / 24, top + ((q[1] + 14 - top) * k) / 24, rope); for (const d of [-9, 9]) for (let k = 0; k < h - top - 8; k += 1) p.set(x + (d * k) / (h - top - 8), top + 8 + k, rope); });
+  masts.forEach(([x, top], i) => {
+    for (let y = top; y < h; y += 1) { p.set(x, y, T[5]); p.set(x + 1, y, T[2]); }
+    [[top + 7, 8], [top + 18, 11]].forEach(([y, hw], j) => {
+      for (let k = -hw; k <= hw; k += 1) { p.set(x + k, y, T[4]); const s = Math.abs(k) < hw - 1; if (s) { const d = (i + j) % 2 ? 2 + (Math.abs(k) % 4 ? 1 : 0) : 7 - Math.round((k / hw) ** 2 * 2); for (let e = 1; e <= d; e += 1) p.set(x + k, y + e, S[k < -hw * 0.3 ? 4 : k > hw * 0.5 || e === d ? 1 : 3]); } }
+    });
+    p.rect(x - 2, top + 5, 6, 1, T[4]);
+  });
+  const [fx, fy] = masts[v ? 0 : 1]; const K = tone(C(PR.ink)); for (let i = 0; i < 9; i += 1) for (let k = 0; k < 5; k += 1) p.set(fx + 2 + i, fy + k - 1 + Math.round(Math.sin(i * 0.8)), K); p.set(fx + 5, fy, S[4]); p.set(fx + 6, fy, S[4]); p.set(fx + 5, fy + 2, S[4]); p.set(fx + 7, fy + 2, S[4]); p.set(fx + 6, fy + 1, S[4]);
+  return p;
+}
+/** A smugglers' hut on stilts, palm leaves for a roof, a lamp in the window. */
+function stiltHut(seed, tone) {
+  const p = new Pic(34, 34); const T = PR.tar.map((c) => tone(C(c))); const G = PR.sand.map((c) => tone(C(c))); const L = PR.lit.map((c) => tone(C(c)));
+  for (let k = 0; k < 11; k += 1) for (let x = 15 - Math.round(k * 1.35); x <= 17 + Math.round(k * 1.35); x += 1) p.set(x, 1 + k, G[clamp((k === 0 ? 4 : x < 16 ? 3 : 2) - (h2(x, k >> 1, seed) < 0.4 ? 1 : 0) - (k === 10 ? 1 : 0), 0, 6)]);
+  for (let x = 1; x < 32; x += 1) if (h2(x, 3, seed) < 0.6) p.set(x, 12, G[1]);
+  for (let y = 12; y < 23; y += 1) for (let x = 6; x < 27; x += 1) p.set(x, y, y === 12 ? T[2] : x % 4 === 2 ? T[3] : x < 16 ? T[5] : T[4]);
+  p.rect(9, 15, 5, 5, T[1]); p.rect(10, 16, 3, 3, L[1]); p.set(10, 16, L[2]); p.rect(19, 14, 5, 9, T[1]); p.rect(20, 15, 3, 8, T[2]);
+  p.rect(3, 23, 28, 1, T[6]); p.rect(3, 24, 28, 1, T[3]); for (const x of [5, 14, 27]) { for (let y = 25; y < 34; y += 1) { p.set(x, y, T[4]); p.set(x + 1, y, T[2]); } } p.line(6, 26, 14, 32, T[3]); p.line(27, 26, 16, 32, T[3]);
+  return p;
 }
 const COTTON = pal('#d8ec94', '#a8d068', '#7cb054', '#548c48', '#3a6e42');
 const COTTONGOLD = pal('#fff2a8', '#fadc74', '#eebe48', '#d09a34', '#a8702a');
@@ -584,6 +662,31 @@ Object.assign(PROPS, {
     [...n].forEach((d, i) => DIGIT[d].forEach((row, y) => [...row].forEach((q, x) => { if (q === '1') p.set(4 + i * 4 + x, 5 + y, a); }))); return { pics: [p], haze: 0.06 };
   },
 });
+// Buccaneer Bay's scenery
+Object.assign(PROPS, {
+  pirpalm: (K, v, s) => palmTree(50, 64 + v * 9, s, { leaf: PIRPALM, trunk: pal(PR.tar[6], PR.tar[3]) }, v === 1 ? -0.3 : 0.26, 3),
+  junglebush: (K, v, s) => dots(crownTree(26 + v * 4, 16 + v * 2, s, { leaf: PIRLEAF, trunk: BARK }, { crown: 1, trunk: 0 }), [PR.red[3], PR.red[4], PR.gold[3]], s, 0.08), // hibiscus
+  skullrock: (K, v) => skullRock(50 + v * 6, 48 + v * 6),
+  lanternpost(K, v) { // a ship's lantern on a crooked post, its flame jumping
+    const h = 46 + v * 5; const T = PR.tar.map(C); const I = PR.iron.map(C); const L = PR.lit.map(C); const lean = [2, -1, 1][v];
+    return { pics: frames(4, (f) => {
+      const p = new Pic(26, h); const q = Math.round(f * 4);
+      for (let y = 3; y < h; y += 1) { const x = 6 + Math.round((1 - y / h) * lean); p.set(x, y, T[6]); p.set(x + 1, y, h2(1, y >> 2, v) < 0.3 ? T[3] : T[5]); p.set(x + 2, y, T[4]); p.set(x + 3, y, T[2]); }
+      const x0 = 6 + lean; for (let i = 0; i < 13; i += 1) { p.set(x0 + i, 5, T[6]); p.set(x0 + i, 6, T[3]); } for (let i = 0; i < 6; i += 1) p.set(x0 + 3 + i, 12 - i, T[4]); // the arm and its brace
+      const lx = x0 + 8; p.set(lx + 2, 7, I[3]); p.set(lx + 2, 8, I[2]); p.rect(lx, 9, 6, 1, I[2]); p.rect(lx - 1, 10, 8, 1, I[3]); p.rect(lx - 1, 20, 8, 1, I[1]); p.rect(lx, 21, 6, 1, I[2]);
+      for (let y = 11; y < 20; y += 1) { p.set(lx - 1, y, I[3]); p.set(lx + 6, y, I[1]); for (let i = 0; i < 6; i += 1) { const d = Math.hypot(i - 2.5, (y - 15.5) * 0.7); p.set(lx + i, y, d < 1.4 + (q % 2) * 0.4 ? L[2] : d < 2.8 ? L[1] : L[0]); } p.set(lx + 3, y, y % 9 === 2 ? I[2] : p.get(lx + 3, y)); }
+      p.set(lx + 2 + (q === 1 ? 1 : 0), 13, C('#ffffff'));
+      for (let y = 22 + v * 2; y < 27 + v * 2; y += 1) for (let i = 0; i < 4; i += 1) p.set(6 + i + Math.round((1 - y / h) * lean), y, C(PR.sail[(y + i) % 3 ? 3 : 1])); // rope round the post
+      return p;
+    }), fps: 6, haze: 0.05 };
+  },
+  ropepost(K, v) { // two old posts with a rope slung between them
+    const w = 62; const h = 30; const p = new Pic(w, h); const T = PR.tar.map(C); const S = PR.sail.map(C);
+    for (const [x, top] of [[4, 5 + v], [w - 11, 4]]) { for (let y = top; y < h; y += 1) for (let i = 0; i < 6; i += 1) p.set(x + i, y, y === top ? T[7] : i < 1 ? T[6] : i > 4 ? T[2] : h2(i, y >> 2, x) < 0.24 ? T[3] : i > 2 ? T[4] : T[5]); for (let y = top + 4; y < top + 8; y += 1) for (let i = -1; i < 7; i += 1) p.set(x + i, y, S[(i + y) % 3 ? (i > 4 ? 1 : 3) : 0]); }
+    for (let k = 0; k <= 44; k += 1) { const x = 9 + k; const y = Math.round(10 + (9 + v * 2) * (1 - ((k - 22) / 22) ** 2)); p.set(x, y, S[k % 3 ? 4 : 2]); p.set(x, y + 1, S[k % 3 === 1 ? 0 : 2]); p.set(x, y + 2, S[0]); }
+    return { pics: [p], haze: 0.1 };
+  },
+});
 /** How much of the next hill's haze the scenery takes. */
 const HAZE = 0.2;
 
@@ -704,6 +807,37 @@ const SLOPES = {
     const { edge, fill, deep } = S;
     for (let x = 0; x < SP; x += 1) for (let d = 3; d < 60; d += 1) { const n = h2(x, d, 81); if (n > 0.988) S.set(x, d, [255, 255, 255]); else if (n > 0.94) S.set(x, d, d < 26 ? lit(edge, 0.4) : mixc(deep, fill, 0.6)); }
   },
+};
+
+// old ship planks: a deck of thick boards end to end, pegged down on beams, props going down into the jungle earth
+SLOPES.planks = (S) => {
+  const { N, r } = S; const T = PR.tar.map(C); const g = [PR.leaf[5], PR.leaf[4], PR.leaf[3], PR.leaf[2]].map(C); const I = PR.iron.map(C);
+  const grain = (x, d, base, seed) => { const n = N(x, d * 7, 26, seed); return T[clamp(base + (n > 0.68 ? 1 : n < 0.3 ? -1 : 0), 0, 7)]; };
+  const ends = []; for (let x = 0; x < SP - 30;) { ends.push(x); x += 56 + Math.floor(r() * 44); }
+  const at = new Int16Array(SP); ends.forEach((x0, i) => { for (let x = x0; x < (ends[i + 1] ?? SP); x += 1) at[x] = i; });
+  for (let x = 0; x < SP; x += 1) {
+    const i = at[x]; const x0 = ends[i]; const x1 = ends[i + 1] ?? SP; const tone = [0, 1, 0, -1, 1][i % 5]; const paint = i % 7 === 3; // (a board off a painted ship)
+    for (let d = 0; d < 13; d += 1) {
+      let c = d < 2 ? T[7] : d === 2 ? T[6] : d === 12 ? T[2] : grain(x, d, 4 + (d < 7 ? 1 : 0) + (tone < 0 ? -1 : 0), 60 + i);
+      if (tone > 0 && d > 2 && d < 12) c = mixc(c, T[6], 0.25);
+      if (paint && d > 2 && d < 12 && N(x, d * 5, 12, 90) > 0.34) c = d < 7 ? C(PR.red[3]) : C(PR.red[2]);
+      if (x === x0) c = T[1]; else if (x === x0 + 1 && d > 1) c = T[6]; else if (x === x1 - 1 && d > 1) c = T[3];
+      S.set(x, d, c);
+    }
+    for (const nx of [x0 + 5, x1 - 6]) if (x === nx || x === nx + 1) { S.set(x, 5, x === nx ? I[4] : I[2]); S.set(x, 6, I[1]); } // pegs
+    for (let d = 13; d < 17; d += 1) S.set(x, d, mixc(T[0], T[1], d === 16 ? 0.8 : 0)); // the dark under the deck
+    for (let d = 17; d < 27; d += 1) S.set(x, d, d === 17 ? T[5] : d === 26 ? T[1] : grain(x, d, 3, 80)); // the long beam
+  }
+  // the ends of the cross beams, and the props
+  for (let x = 24; x < SP; x += 64) {
+    for (let d = 15; d < 25; d += 1) for (let i = -5; i <= 5; i += 1) { const e = Math.hypot(i, (d - 19.5) * 1.1); S.set(x + i, d, e > 5 ? T[1] : i === -5 || d === 15 ? T[7] : Math.floor(e) % 2 ? T[4] : T[5]); }
+    for (let d = 27; d < 76; d += 1) { if (bayer(x, d) < (d - 60) / 16) continue; for (let i = -4; i <= 4; i += 1) S.set(x + i, d, i === -4 ? T[5] : i > 2 ? T[1] : grain(x + i * 3, d * 0.2, 3, 85)); if (d > 32 && d < 38) for (let i = -5; i <= 5; i += 1) S.set(x + i, d, C(PR.sail[(i + d) % 3 ? (i > 2 ? 1 : 2) : 0])); }
+    for (let k = 0; k < 26; k += 1) for (let i = 0; i < 4; i += 1) { S.set(x + 5 + k, 54 - k + i, i ? T[i > 2 ? 1 : 3] : T[5]); S.set(x - 5 - k, 54 - k + i, i ? T[i > 2 ? 1 : 2] : T[4]); }
+  }
+  // jungle earth under it: ferns and roots where the light still gets in
+  for (let x = 0; x < SP; x += 1) { const y = 74 + Math.round(5 * N(x, 0, 30, 66)); const n = 3 + Math.round(5 * h2(x >> 1, 5, 67)); for (let k = 0; k < n; k += 1) S.set(x, y - k, g[k > n - 2 ? 1 : h2(x, k, 5) < 0.5 ? 2 : 3]); }
+  // creepers over the edge, moss in the joints
+  for (let x = 6; x < SP - 8; x += 30 + Math.floor(r() * 64)) { let cx = x; const len = 10 + Math.floor(r() * 26); for (let k = 0; k < len; k += 1) { S.set(cx, k, g[k % 4 === 0 ? 1 : 2]); if (k % 4 === 1) { S.set(cx - 1, k, g[0]); S.set(cx - 2, k + 1, g[1]); } if (k % 4 === 3) { S.set(cx + 1, k, g[1]); S.set(cx + 2, k + 1, g[2]); } if (k % 9 === 8) cx += r() < 0.5 ? 1 : -1; } for (let i = -3; i < 4; i += 1) S.set(x + i, h2(i, x, 2) < 0.5 ? -1 : 0, g[Math.abs(i) % 2]); if (r() < 0.3) { S.set(x, -2, C(PR.red[4])); S.set(x + 1, -2, C(PR.red[3])); } }
 };
 
 // the old bridge: a worn road, a rail of old train track along it, and arches with the sea behind them (they are cut right out)

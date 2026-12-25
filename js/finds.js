@@ -231,6 +231,29 @@ export const FINDS = {
       'Spanish treasure ships carried gold bars across the sea 400 years ago. Storms sank many of these ships near the Florida Keys.',
       'Gold never rusts, so a gold bar comes up from the sea floor still shiny. A gold bar is so heavy that a small one feels stuck to the ground!'),
   ],
+  // (sources: en.wikipedia.org/wiki/Monkey%27s_fist; en.wikipedia.org/wiki/Nutmeg; Roberts' articles in
+  // en.wikipedia.org/wiki/Pirate_code; larimar: gia.edu and en.wikipedia.org/wiki/Larimar;
+  // 104 astrolabes known: sci.news/archaeology/sodre-astrolabe-07007.html)
+  'bg-pirate': [
+    f('monkeyfist', "Monkey's fist knot", 'common', 'icy', 'fist', ['#e4c890', '#a87c4c', '#fff0c8'],
+      "A monkey's fist is a round, heavy knot at the end of a rope. It makes the rope easy to throw from a ship to the dock.",
+      'Sailors throw a thin rope first. Then the people on the dock use it to pull over a much thicker one!'),
+    f('nutmeg', 'Nutmeg', 'common', 'powder', 'nutmeg', ['#a8703c', '#c83e40', '#e0b078'],
+      'Nutmeg is a spice from the seed of a tree. A bright red web, called mace, grows around the seed.',
+      'Long ago, the English gave up a nutmeg island to the Dutch. They kept a place we now call Manhattan, in New York! Today a nutmeg is on the flag of Grenada, a Caribbean island.'),
+    f('bonedice', 'Bone dice', 'uncommon', 'slushy', 'dice', ['#f4ead0', '#8a7a84', '#fffaec'],
+      'Long ago, dice were often carved from animal bone. Sailors played with them on long trips.',
+      "Black Bart, a famous pirate captain, had a rule: no playing cards or dice for money! It made the crew fight."),
+    f('cannonball', 'Cannonball', 'uncommon', 'icy', 'ball', ['#54526c', '#1c1a2e', '#b0aec0'],
+      'A cannonball is a solid ball of iron. Big guns on ships fired them long ago.',
+      'Cannonballs came in many sizes. The gun was named for the weight of its ball: a "twelve-pounder" shot a twelve-pound ball!'),
+    f('larimar', 'Larimar', 'rare', 'slushy', 'larimar', ['#5cc4e4', '#2c84b8', '#e8fbff'],
+      'Larimar is a sky blue stone made by volcanoes. A tiny bit of copper makes it blue.',
+      'In the whole world, larimar is found in only one country: the Dominican Republic. Its name means "Larissa\'s sea", after the finder\'s daughter.'),
+    f('astrolabe', "Mariner's astrolabe", 'super', 'powder', 'astrolabe', ['#e0a52c', '#7a4a1c', '#fff0a0'],
+      "A mariner's astrolabe is a heavy metal ring. Sailors used it to measure how high the sun was, to learn how far north or south they were.",
+      'Only about 100 are known in the whole world. The oldest was found in a shipwreck and is more than 500 years old!'),
+  ],
   'bg-space': [
     f('chondrite', 'Stony meteorite', 'common', 'slushy', 'meteorite', ['#6c757d', '#343a40', '#adb5bd'],
       'Most meteorites are stony ones called chondrites, full of tiny round grains.',
@@ -316,6 +339,7 @@ export const SIZES = {
   'fjord-mooseantler': [20, 40, 60], 'fjord-jade': [1, 3, 10], 'fjord-garnet': [0.2, 0.5, 1.5], 'fjord-goldnugget': [0.1, 0.4, 2], 'fjord-agate': [0.5, 1.5, 4], 'fjord-mammoth': [5, 8, 12],
   'west-turquoise': [0.3, 1, 3], 'west-desertrose': [1, 3, 8], 'west-thunderegg': [2, 4, 8], 'west-cholla': [6, 14, 30], 'west-silverdollar': [1.45, 1.5, 1.55], 'west-fireagate': [0.3, 1, 3],
   'zion-fluff': [0.5, 1, 2.5], 'zion-juniper': [0.2, 0.3, 0.5], 'zion-yucca': [1.5, 2.5, 6], 'zion-gembone': [0.5, 2, 8], 'zion-redberyl': [0.1, 0.4, 2], 'zion-snail': [0.05, 0.1, 0.15],
+  'pirate-monkeyfist': [2, 3, 5], 'pirate-nutmeg': [0.7, 1, 1.3], 'pirate-bonedice': [0.3, 0.5, 0.8], 'pirate-cannonball': [1.7, 3.5, 7], 'pirate-larimar': [0.5, 1.5, 6], 'pirate-astrolabe': [5, 7, 10],
   'keys-queenconch': [6, 9, 12], 'keys-seabean': [0.7, 1, 2], 'keys-lignum': [3, 8, 20], 'keys-violetsnail': [0.5, 1, 1.6], 'keys-conchpearl': [0.1, 0.25, 0.6], 'keys-goldbar': [3, 7, 11],
   'space-chondrite': [1, 3, 10], 'space-ironmet': [1, 4, 12], 'space-orangeglass': [0.5, 1, 2], 'space-anorthosite': [1, 3, 8], 'space-pallasite': [1, 3, 10], 'space-marsmet': [0.5, 2, 6],
   'rainbow-fluorite': [0.5, 1.5, 5], 'rainbow-labradorite': [1, 2.5, 6], 'rainbow-rainbowobs': [1, 2, 5], 'rainbow-bornite': [1, 2, 5], 'rainbow-opal': [0.2, 0.6, 2], 'rainbow-ammolite': [1, 2, 6],

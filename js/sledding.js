@@ -10,7 +10,8 @@
 //
 // Every hill has its own twist (TWISTS): leaf piles to burst, moats to clear, dunes to pump,
 // bubbles to ride, steam vents, vines, a glacier that keeps speeding up, moon craters,
-// gumdrop trampolines, shooting stars, and goblin rocks that wake up and give you a boost.
+// gumdrop trampolines, shooting stars, goblin rocks that wake up and give you a boost, and open
+// barrels to dive into: for BARREL_T seconds nothing in the way can stop you.
 //
 // A better sled sees more of the hill (it zooms out, like a better fishing rod), a good sled
 // pulls finds in from farther and shrugs off the first bump each run, and a super sled can
@@ -28,9 +29,10 @@ import {
 } from './finds.js';
 import { findCells } from './findart.js';
 import { seasonOf } from './seasons.js';
-import { chaserFor, rollChase, Chase, SPEED_UP, SLED_SCORE, DASH } from './chasers.js';
+import { chaserFor, chaserWords, rollChase, Chase, SPEED_UP, SLED_SCORE, DASH } from './chasers.js';
 import { chaserPic } from './chaserart.js';
 import { FZ } from './fieldart.js';
+import { PR } from './pirateart.js';
 import { paintHill, paintSlope, drawHill, drawHillProp } from './hillart.js';
 
 const HAPPY = { ...CALM, valence: 0.7, arousal: 0.6 };
@@ -86,6 +88,14 @@ export const TRICK_BOOST = { 1: { k: 0.2, t: 1.5 }, 2: { k: 0.3, t: 2 } }; // sp
 export const TRICK_BUILD = 250; // and momentum, so it still pays at top speed
 export const TRICK_POINTS = 10;
 
+// Smugglers' Slide: dive into an open barrel and roll, smashing through whatever is in the way.
+export const BARREL_T = 3; // seconds
+export const BARREL_SPEED = 1.25;
+export const SMASH_POINTS = 5;
+// and the coins lying along it: doubloons, and now and then a gold tooth
+export const DOUBLOON = 2;
+export const GOLD_TOOTH = 25;
+
 /** A landed trick's speed factor now (it fades). */
 const boostMul = (R) => (R?.boostT > 0 ? 1 + R.boostK * (R.boostT / R.boostDur) : 1);
 const tierOf = (gear) => clamp(gear?.sled || 1, 1, 3);
@@ -95,7 +105,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 export const TWISTS = {
   'bg-meadow': 'piles', 'bg-castle': 'moats', 'bg-sunset': 'dunes', 'bg-ocean': 'bubbles', 'bg-volcano': 'vents',
   'bg-rainforest': 'vines', 'bg-fjord': 'glide', 'bg-west': 'tumbleweeds', 'bg-zion': 'goblins', 'bg-space': 'craters', 'bg-rainbow': 'gumdrops', 'bg-galaxy': 'stars',
-  'bg-keys': 'hammocks',
+  'bg-keys': 'hammocks', 'bg-pirate': 'barrels',
 };
 /** What the hill's twist says at the start. */
 export const TWIST_TIPS = {
@@ -112,6 +122,7 @@ export const TWIST_TIPS = {
   gumdrops: 'Bounce on the gumdrops! Keep bouncing for a streak!',
   stars: 'Catch the shooting stars while you are in the air!',
   hammocks: 'Land in a hammock and it flings you sky high!',
+  barrels: 'Dive into a barrel and smash through everything!',
 };
 
 /**
@@ -182,7 +193,7 @@ export class Sledding {
   }
 
   newRider(x) {
-    return { x, y: this.groundAt(x), vy: 0, v: 0, build: 0, on: 'g', jumps: 0, holdT: 0, held: false, tumble: 0, spin: 0, guard: this.tier >= 2, airT: 0, swing: null, highFived: false, tk: null, boostT: 0, boostK: 0, boostDur: 1 };
+    return { x, y: this.groundAt(x), vy: 0, v: 0, build: 0, on: 'g', jumps: 0, holdT: 0, held: false, tumble: 0, spin: 0, guard: this.tier >= 2, airT: 0, swing: null, barrel: 0, highFived: false, tk: null, boostT: 0, boostK: 0, boostDur: 1 };
   }
 
   get score() { return this.points.kid; }
@@ -193,7 +204,7 @@ export class Sledding {
     const tw = this.twist;
     this.base = makeGround(`${this.seed0}:${this.runs}`, { ramps: 0, drop: 0.15, bump: tw === 'dunes' ? 18 : tw === 'tumbleweeds' ? 14 : tw === 'glide' ? 5 : 9, length: RUN_LEN + 400 });
     this.ramps = []; this.ledges = []; this.gaps = []; this.hazards = []; this.finds = [];
-    this.piles = []; this.vents = []; this.bubbles = []; this.vines = []; this.craters = []; this.puddles = [];
+    this.piles = []; this.vents = []; this.bubbles = []; this.vines = []; this.craters = []; this.puddles = []; this.tubs = []; this.coins = []; this.bits = []; this.doubloons = 0;
     const free = (x0, x1) => ![...this.ramps.map((p) => [p.x - 10, p.x + p.w + 30]), ...this.gaps.map((g) => [g.x0 - 30, g.x1 + 24]), ...this.craters.map((c) => [c.x - c.w / 2 - 10, c.x + c.w / 2 + 10]), ...this.vents.map((v) => [v.x - 14, v.x + 14]), ...this.ledges.map((l) => [l.x0 - 20, l.x1 + 10])]
       .some(([a, b]) => x1 > a && x0 < b);
     // act 1: one small ramp, a few finds and bumps
@@ -234,13 +245,15 @@ export class Sledding {
     if (tw === 'gumdrops') twistAt((x) => this.hazards.push({ x, w: 10, h: 7, type: 'gumdrop', bounce: true, surf: null }), 170, 300);
     // the Keys: hammocks slung between two little palms
     if (tw === 'hammocks') twistAt((x) => this.hazards.push({ x, w: 20, h: 8, type: 'hammock', bounce: true, fling: 215, surf: null }), 230, 300);
+    // Buccaneer Bay: open barrels lying on the slide
+    if (tw === 'barrels') twistAt((x) => this.tubs.push({ x, used: false }), 860, 250, ACT3 + 300);
     // things in the way: on the ground, more in the middle, some on the high line
     const types = this.hill.hazards;
     for (let x = 260; x < BIG_AT - 60; x += (x < ACT2 ? 260 : 130) + r() * 110) {
       const xx = Math.round(x);
-      if (!free(xx - 12, xx + 12) || this.puddles.some((p) => xx > p.x0 - 10 && xx < p.x1 + 10) || this.hazards.some((z) => z.type === 'hammock' && Math.abs(z.x - xx) < 34)) continue;
+      if (!free(xx - 12, xx + 12) || this.puddles.some((p) => xx > p.x0 - 10 && xx < p.x1 + 10) || this.hazards.some((z) => z.type === 'hammock' && Math.abs(z.x - xx) < 34) || this.tubs.some((b) => Math.abs(b.x - xx) < 34)) continue;
       const type = types[Math.floor(r() * types.length)];
-      this.hazards.push({ x: xx, w: 9, h: type === 'log' || type === 'driftwood' || type === 'root' ? 5 : 7, type, surf: null, vx: type === 'crab' ? -10 : type === 'rooster' ? -7 : 0 });
+      this.hazards.push({ x: xx, w: type === 'napper' ? 12 : 9, h: type === 'log' || type === 'driftwood' || type === 'root' ? 5 : 7, type, surf: null, vx: type === 'crab' ? -10 : type === 'rooster' ? -7 : 0 });
     }
     for (const l of this.ledges) {
       const n = l.level === 2 ? 0 : (l.x1 - l.x0 > 170 ? 2 : 1);
@@ -272,10 +285,20 @@ export class Sledding {
     }
     // a mystery sack every run or two: you only learn what's in it when you grab it
     if (r() < 0.6) { const m = this.finds.filter((f) => !f.surf && !f.buried)[Math.floor(r() * 10) + 6]; if (m) { m.mystery = true; m.rich = true; } }
+    if (tw === 'barrels') this.layCoins();
     // what each find is, decided now so it can be seen coming (the mystery sack is decided on the grab)
     for (const f of this.finds) if (!f.mystery) f.key = this.pickKey(f.rich);
     // hazards and finds don't sit on top of each other
     this.finds = this.finds.filter((f) => !this.hazards.some((z) => z.surf === f.surf && Math.abs(z.x - f.x) < 9 && f.h < 12));
+  }
+
+  /** Doubloons on Smugglers' Slide: rows along the planks, a trail after each barrel, arcs over the ramps; one row in five ends in a gold tooth. */
+  layCoins() {
+    const r = this.r; const put = (x, h, tooth = false) => { if (x < BIG_AT - 20 && !this.hazards.some((z) => !z.surf && Math.abs(z.x - x) < 10 && h < 12)) this.coins.push({ x: Math.round(x), h: Math.round(h), tooth, got: false }); };
+    const row = (x, n, h, arc) => { const tooth = r() < 0.2; for (let i = 0; i < n; i += 1) put(x + i * 11, h + arc * Math.sin((i / (n - 1)) * Math.PI), tooth && i === n - 1); };
+    for (let x = 200; x < BIG_AT - 120; x += 210 + r() * 120) row(x, 5, 5, r() < 0.4 ? 22 : 0);
+    for (const b of this.tubs) row(b.x + 60, 7, 5, 0);
+    for (const p of this.ramps) if (!p.big) row(p.x + p.w + 14, 5, 40, 12);
   }
 
   /** A find for this hill today (rich spots: a better chance of a rare one). */
@@ -320,7 +343,7 @@ export class Sledding {
     const R = this.rider;
     R.held = true; R.holdT = 0; this.lastPress = this.t;
     if (this.meter && !this.meter.zone) { this.meter.zone = zoneAt(needle(this.t - this.meter.at, 0.55), 0.12, 0.3); this.meter.m = needle(this.t - this.meter.at, 0.55); return; }
-    const inAir = !R.on && !R.swing && R.tumble <= 0;
+    const inAir = !R.on && !R.swing && R.tumble <= 0 && !(R.barrel > 0);
     this.jump(R);
     if (inAir) this.trickPress(R);
   }
@@ -430,6 +453,7 @@ export class Sledding {
     let v = BASE_SPEED * this.speed * (1 + BUILD_GAIN * clamp(build / BUILD_LEN, 0, 1));
     if (this.twist === 'glide') v *= 1 + 0.3 * clamp(x / RUN_LEN, 0, 1);
     if (x > ACT3) v *= 1.1;
+    if (this.rider?.barrel > 0) v *= BARREL_SPEED;
     if (this.chase?.fast) v *= SPEED_UP;
     return v * boostMul(this.rider);
   }
@@ -451,6 +475,7 @@ export class Sledding {
     if (R.held) R.holdT += dt;
     R.boostT = Math.max(0, R.boostT - dt);
     if (R.tumble > 0) { R.tumble -= dt; R.spin += dt; }
+    if (R.barrel > 0) { R.barrel -= dt; if (R.barrel <= 0) this.burstBarrel(R); }
     this.stepTrick(R, dt);
     this.stepSpeed(R, dt);
     // swinging on a vine: carried across the gully
@@ -521,7 +546,7 @@ export class Sledding {
   launch(R, kick, big = false, slope = this.base.slope(R.x)) {
     R.on = null; R.vy = slope * R.v - kick; R.jumps = 1; R.airT = 0; R.highFived = false;
     R.tk = null;
-    if (big) this.startBig(R);
+    if (big) { if (R.barrel > 0) this.burstBarrel(R); this.startBig(R); }
   }
 
   land(R, c) {
@@ -541,8 +566,41 @@ export class Sledding {
 
   puffing(v) { return ((this.t + v.ph) % 2.4) < 0.8; }
 
+  // ---------- the barrels ----------
+  /** Into the barrel: BARREL_T seconds of rolling, and nothing in the way can stop it. */
+  diveIn(R, b) {
+    b.used = true; R.barrel = BARREL_T; R.roll = 0; R.tk = null;
+    R.v = Math.max(R.v * 1.2, BASE_SPEED * BARREL_SPEED);
+    this.pop('SMASH TIME!', R.x, R.y - 34, '#ffd43b', true);
+    this.sound = 'goal'; this.buzz = 40;
+    this.kidP.brain.set({ ...HAPPY, valence: 1, arousal: 1 });
+  }
+
+  /** The barrel falls to bits and the buddy slides on. */
+  burstBarrel(R) {
+    R.barrel = 0;
+    this.shatter(R.x, R.y - 10, 16);
+    this.pop('The barrel burst!', R.x, R.y - 32, '#f0cc9c');
+    this.sound = 'drop';
+  }
+
+  /** Bits of wood flying. */
+  shatter(x, y, n) {
+    for (let i = 0; i < n; i += 1) { const a = -Math.PI * (0.05 + 0.9 * this.r()); const v = 50 + this.r() * 90; this.bits.push({ x, y, vx: Math.cos(a) * v + this.rider.v * 0.5, vy: Math.sin(a) * v, at: this.t, c: Math.floor(this.r() * 4), w: 1 + Math.floor(this.r() * 4) }); }
+  }
+
+  /** Something in the way of a rolling barrel: smashed. */
+  smash(R, z) {
+    z.hit = true; z.smashed = true;
+    const y = (z.surf ? this.groundAt(z.x) - z.surf.lift : this.groundAt(z.x)) - 5;
+    this.points.kid += SMASH_POINTS; this.smashes = (this.smashes || 0) + 1;
+    this.shatter(z.x, y, 9);
+    this.pop(`${z.type === 'napper' ? NAP_SAYS[Math.floor(this.r() * NAP_SAYS.length)] : ['CRUNCH!', 'SMASH!', 'KA-BONK!'][Math.floor(this.r() * 3)]} +${SMASH_POINTS}`, z.x, y - 18, '#ffd43b', true);
+    this.sound = 'drop'; this.buzz = 25;
+  }
+
   tumble(R, soft = false) {
-    if (R.tumble > 0) return;
+    if (R.tumble > 0 || R.barrel > 0) return;
     // a good sled shrugs off the first bump of the run
     if (!soft && R.guard) { R.guard = false; R.v *= 0.7; R.build *= 0.5; this.pop('Wobble!', R.x, R.y - 26, '#ffe066'); this.buzz = 30; return; }
     R.tumble = TUMBLE; R.spin = 0; R.v *= 0.4; R.build = 0; R.tk = null; R.boostT = 0;
@@ -575,13 +633,17 @@ export class Sledding {
       if (!near || R.tumble > 0 || R.swing) continue;
       const onSame = R.on ? R.on === (z.surf || 'g') : true;
       if (!onSame || R.y < sy - z.h) continue;
+      if (R.barrel > 0) { this.smash(R, z); continue; }
       if (z.bounce) {
         if (R.vy >= 0) { R.on = null; R.vy = -(z.up || z.fling || 175) * Math.sqrt(this.hill.gravity); R.jumps = 1; z.squish = this.t; this.sound = 'plop'; this.bumpStreak(z.type === 'tumbleweed' ? 'Bounce!' : z.type === 'goblin' ? GOBLIN_SAYS[z.say] : z.type === 'hammock' ? 'Sproing!' : 'Boing!'); }
         continue;
       }
       z.hit = true;
+      if (z.type === 'napper') { z.woke = this.t; this.pop(NAP_SAYS[Math.floor(this.r() * NAP_SAYS.length)], z.x + 14, sy - 14, '#fffaec'); }
       this.tumble(R);
     }
+    for (const b of this.tubs) if (!b.used && R.on === 'g' && !(R.barrel > 0) && R.tumble <= 0 && Math.abs(R.x - b.x) < 6) this.diveIn(R, b);
+    this.bits = this.bits.filter((q) => this.t - q.at < 0.9);
     // leaf piles: ride through one and it bursts with a find
     for (const p of this.piles) {
       if (p.burst || Math.abs(R.x - p.x) > 7 || R.y < this.groundAt(p.x) - 8) continue;
@@ -636,6 +698,12 @@ export class Sledding {
     if (R.tumble > 0) return;
     const cx = R.x; const cy = R.y - 8;
     const reach = MAGNET[this.tier - 1];
+    for (const c of this.coins) {
+      if (c.got || Math.abs(c.x - cx) > 14) continue;
+      if (Math.hypot(c.x - cx, this.groundAt(c.x) - c.h - cy) > reach + 3 + (R.barrel > 0 ? 5 : 0)) continue;
+      c.got = this.t; this.points.kid += c.tooth ? GOLD_TOOTH : DOUBLOON; if (!c.tooth) this.doubloons += 1;
+      if (c.tooth) { this.pop(`A gold tooth! +${GOLD_TOOTH}`, R.x, R.y - 34, '#ffd43b', true); this.sound = 'goal'; } else if (!this.sound) this.sound = 'bikeRing';
+    }
     const all = [...this.finds, ...this.stars.map((s) => s.find)];
     if (this.big?.find && !this.big.find.got) all.push(this.big.find);
     for (const f of all) {
@@ -719,7 +787,7 @@ export class Sledding {
       const c = chaserFor(this.hill.id, this.season);
       this.chase = new Chase(c);
       this.ch = { x: R.x - this.fieldW * 0.5, face: 1 };
-      this.pop(`A ${c.name.toLowerCase()}! RUN!`, R.x, R.y - 40, '#ff8787', true);
+      this.pop(`${chaserWords(c, 'A')}! RUN!`, R.x, R.y - 40, '#ff8787', true);
       this.pop(`${this.visP.name}: Run!!`, R.x - 30, R.y - 20, '#ffffff');
       this.kidP.brain.impulse('surprise', 1, 0.9);
       this.kidP.brain.set({ valence: 0.15, arousal: 1 });
@@ -738,8 +806,8 @@ export class Sledding {
     const home = R.x - CHASE_BEHIND;
     if (C.phase === 'appear') ch.x = lerp(ch.x, home, 1 - Math.exp(-dt * 5));
     else if (C.phase === 'chase') {
-      if (said === 'tell') { this.sound = 'kick'; ch.tellAt = this.t; }
-      if (said === 'dash') ch.from = ch.x;
+      if (said === 'tell') { this.sound = 'kick'; ch.tellAt = this.t; if (C.c.hiss) this.pop(C.c.hiss, ch.x, this.groundAt(ch.x) - 34, '#fff0a0'); }
+      if (said === 'dash') { ch.from = ch.x; if (C.c.hiss) this.pop(C.c.lunge, ch.x, this.groundAt(ch.x) - 40, '#ff8787', true); }
       if (C.attack === 'dash') {
         const k = Math.min(1, C.attackT / DASH);
         ch.x = Math.max(ch.from, R.x - CHASE_BEHIND) + (CHASE_BEHIND + CHASE_REACH + 4) * (1 - (1 - k) ** 2);
@@ -763,7 +831,7 @@ export class Sledding {
         ch.x = lerp(ch.backFrom, home, k * k);
         ch.lift = 0;
         const up = this.groundAt(R.x) - R.y;
-        if (Math.abs(ch.x - R.x) < CHASE_REACH - 2 && up >= ch.lift - 4 && up < ch.lift + CHASE_BODY && R.tumble <= 0 && !R.swing) this.chaseHit(R);
+        if (Math.abs(ch.x - R.x) < CHASE_REACH - 2 && up >= ch.lift - 4 && up < ch.lift + CHASE_BODY && R.tumble <= 0 && !R.swing && !(R.barrel > 0)) this.chaseHit(R);
       }
       else ch.x = lerp(ch.x, home - (C.attack === 'tell' ? 6 : 0), 1 - Math.exp(-dt * 8));
       if (C.attack !== 'back') ch.lift = 0;
@@ -784,6 +852,8 @@ export class Sledding {
   /** The chaser got the rider: points lost, a bonk, back to normal speed, and it laughs. */
   chaseHit(R) {
     const C = this.chase;
+    // in a barrel it just bounces off
+    if (R.barrel > 0) { C.dodged(); this.points.kid += SLED_SCORE.dodge; this.pop(`Bounced off! +${SLED_SCORE.dodge}`, R.x, R.y - 30, '#b2f2bb', true); this.sound = 'catch'; return; }
     this.ch.lift = 0;
     C.hit();
     const lost = Math.min(SLED_SCORE.hit, Math.max(0, this.points.kid));
@@ -927,14 +997,15 @@ export class Sledding {
       if (glitter && hash1(wx) < 0.04 && ((Math.floor(this.t * 3) + wx) % 5 === 0)) P('#ffffff', sx, gy + 3);
     }
     // the dune runs down into the sea, past the finish
-    if (this.hill.id === 'bg-keys' && cx + W > RUN_LEN + 50) {
+    if (SEA_END[this.hill.id] && cx + W > RUN_LEN + 50) {
+      const [foam, shal, mid, sea] = SEA_END[this.hill.id];
       const from = RUN_LEN + 50; const level = Math.round(this.groundAt(from)) - cy;
       for (let sx = Math.max(0, from - cx); sx < W; sx += 1) {
         const wx = cx + sx; const y = level + Math.round(Math.sin(wx * 0.09 + this.t * 1.6) * 0.8); const g = Math.round(this.groundAt(wx)) - cy;
         if (g <= y) continue;
         const deep = g - y; const band = (col, a, b) => { if (deep > a) P(col, sx, y + a, 1, Math.min(b, deep) - a); };
-        band('#fffdf4', 0, 1); band('#a4ece0', 1, 4); band('#54d0cc', 4, 10); band('#24a8bc', 10, H);
-        if (deep > 21 && (wx + Math.floor(this.t * 5)) % 23 < 6) P('#a4ece0', sx, y + 6 + (Math.floor(wx / 23) % 3) * 7);
+        band(foam, 0, 1); band(shal, 1, 4); band(mid, 4, 10); band(sea, 10, H);
+        if (deep > 21 && (wx + Math.floor(this.t * 5)) % 23 < 6) P(shal, sx, y + 6 + (Math.floor(wx / 23) % 3) * 7);
       }
     }
     // ramp lips: a bright cap and chevrons, so the jump can be seen coming
@@ -964,12 +1035,13 @@ export class Sledding {
     }
     // things in the way
     for (const z of this.hazards) {
-      if (z.x < cx - 12 || z.x > cx + W + 12) continue;
+      if (z.x < cx - 12 || z.x > cx + W + 12 || z.smashed) continue;
       const sy = z.surf ? this.groundAt(z.x) - z.surf.lift : this.groundAt(z.x);
       const hx = Math.round(z.x - cx); const hy = Math.round(sy - cy);
       P('rgba(27,20,48,0.3)', hx - 5, hy, 11, 1); // its shadow
       outlined(P, (Q) => drawHazard(Q, z, hx, hy, this.t, this.hill));
     }
+    this.drawBarrels(ctx, cx, cy, P);
     // finds
     const pics = this.pics || (this.pics = new Map());
     const rim = DARK.has(this.hill.id) ? '#fff3bf' : null;
@@ -1003,7 +1075,9 @@ export class Sledding {
     const R = this.rider;
     this.drawChaser(ctx, cx, cy, P);
     if (R.tk) for (const sp of R.tk.spark) { const k = (this.t - sp.at) / 0.5; P(k < 0.5 ? '#fff3bf' : '#ffd43b', sp.x - cx - Math.round(k * 4), sp.y - cy + Math.round(k * 3)); }
-    this.drawRider(ctx, this.kidP, R.x - cx, R.y - cy, this.tier, R.tumble > 0 ? R.spin : 0, P, R.swing, R.tk);
+    if (R.barrel > 0) this.drawRolling(ctx, this.kidP, Math.round(R.x - cx), Math.round(R.y - cy), P);
+    else this.drawRider(ctx, this.kidP, R.x - cx, R.y - cy, this.tier, R.tumble > 0 ? R.spin : 0, P, R.swing, R.tk);
+    for (const q of this.bits) { const k = this.t - q.at; const x = q.x + q.vx * k - cx; const y = q.y + q.vy * k + 170 * k * k - cy; P(INK, x - 1, y - 1, q.w + 2, 3); P(PR.tar[3 + q.c], x, y, q.w, 1); }
     if (R.swing) { const v = this.vines.find((n) => n.gap.x1 + 12 === R.swing.x1); if (v) { const top = Math.round(this.groundAt(v.x) - 60 - cy); drawLine(P, v.x - cx, top, R.x - cx, R.y - 20 - cy, '#2b8a3e'); } }
     // the finish line
     const fx = RUN_LEN - cx;
@@ -1011,6 +1085,51 @@ export class Sledding {
     // weather: snow falls on snowy hills, bubbles rise in the sea
     this.drawWeather(P, W, H);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  /** Smugglers' Slide: the open barrels, and the coins. */
+  drawBarrels(ctx, cx, cy, P) {
+    const W = this.fieldW;
+    for (const b of this.tubs) {
+      const sx = Math.round(b.x - cx); if (b.used || sx < -24 || sx > W + 24) continue;
+      const y = Math.round(this.groundAt(b.x)) - cy;
+      P('rgba(27,20,48,0.3)', sx - 9, y, 21, 1);
+      outlined(P, (Q) => drawTub(Q, sx, y));
+      // arrows hop over it: this one is for diving into
+      const hop = Math.floor(this.t * 5) % 3;
+      outlined(P, (Q) => { for (let i = 0; i < 4; i += 1) Q('#ffd43b', sx - 3 + i, y - 24 + i + hop, 7 - 2 * i, 1); });
+    }
+    for (const c of this.coins) {
+      const sx = Math.round(c.x - cx); if (sx < -8 || sx > W + 8) continue;
+      const y = Math.round(this.groundAt(c.x) - c.h) - cy;
+      if (c.got) { const k = (this.t - c.got) / 0.35; if (k < 1) { const d = Math.round(2 + k * 6); for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) P('#fff0a0', sx + dx, y - 3 + dy); } continue; }
+      if (c.tooth) { outlined(P, (Q) => { Q(PR.gold[3], sx - 2, y - 7, 5, 4); Q(PR.gold[4], sx - 2, y - 7, 2, 3); Q(PR.gold[3], sx - 2, y - 3, 2, 3); Q(PR.gold[2], sx + 1, y - 3, 2, 3); Q(PR.gold[2], sx + 2, y - 6, 1, 3); }); if (Math.floor(this.t * 5) % 3 === 0) { P('#ffffff', sx - 4, y - 9); P('#ffffff', sx + 5, y - 5); } continue; }
+      // a doubloon, turning
+      const half = [3, 2, 0, 2][Math.floor(this.t * 7 + c.x * 0.07) % 4];
+      outlined(P, (Q) => { for (let j = -3; j <= 3; j += 1) { const w = half - (Math.abs(j) === 3 && half > 1 ? (half === 3 ? 2 : 1) : Math.abs(j) === 2 && half === 3 ? 1 : 0); Q(j === 3 ? PR.gold[2] : PR.gold[3], sx - w, y - 4 + j, w * 2 + 1, 1); if (j < 3) Q(PR.gold[4], sx - w, y - 4 + j); if (w && j > -3) Q(PR.gold[2], sx + w, y - 4 + j); } });
+      if (half === 3) { P(PR.gold[1], sx, y - 6, 1, 5); P(PR.gold[1], sx - 1, y - 4, 3, 1); }
+    }
+  }
+
+  /** The buddy rolling in a barrel: the round end turns, hoop and staves and all, and the buddy peeks out of the top. */
+  drawRolling(ctx, p, x, y, P) {
+    p.paint(this.t);
+    const bob = Math.round(Math.abs(Math.sin(this.t * 14)));
+    ctx.drawImage(p.pic, x - 12, y - FEET - 16 - bob);
+    const a = (this.rider.x / 11) % (Math.PI * 2); const c = Math.cos(a); const s = Math.sin(a); const cy = y - 11 - bob; const T = PR.tar;
+    outlined(P, (Q) => {
+      for (let j = -10; j <= 10; j += 1) for (let i = -10; i <= 10; i += 1) {
+        const d = Math.hypot(i, j); if (d > 10.4) continue;
+        const l = -(i * 0.5 + j * 0.85) / 10; // lit from the upper left
+        if (d > 8.4) { Q(PR.iron[l > 0.45 ? 4 : l > -0.2 ? 3 : 2], x + i, cy + j); continue; }
+        if (d > 7.4) { Q(T[2], x + i, cy + j); continue; }
+        const u = i * c + j * s; const v = -i * s + j * c; const seam = ((Math.round(u) % 4) + 4) % 4 === 0;
+        Q(Math.hypot(u - 2, v) < 1.5 ? T[1] : seam ? T[3] : T[l > 0.3 ? 6 : l > -0.35 ? 5 : 4], x + i, cy + j);
+      }
+    });
+    // the last second: it shakes and cracks
+    if (this.rider.barrel < 1 && Math.floor(this.t * 12) % 2) { P(INK, x - 4, cy - 5, 1, 3); P(INK, x - 3, cy - 3, 3, 1); P(INK, x, cy - 3, 1, 4); P(INK, x + 1, cy + 1, 4, 1); }
+    for (let i = 0; i < 4; i += 1) P(PR.sand[5], x - 13 - i * 4 - Math.round((this.t * 40 + i * 7) % 5), y - 1 - ((i * 5 + Math.floor(this.t * 20)) % 5));
   }
 
   drawProps(ctx, cx, cy, W) {
@@ -1077,6 +1196,11 @@ export class Sledding {
       const up = (this.t * 0.7 - i * 0.12) % 3 < 0.7 && Math.floor(this.t * 6) % 2; // (a few flaps, then a long glide)
       PELICAN_FLY[up ? 1 : 0].forEach((row, j) => { for (let k = 0; k < row.length; k += 1) if (row[k] !== '.') P(PELICAN_COLS[row[k]], x + k, y + j); });
     }
+    // Buccaneer Bay: two macaws flying over, wing to wing (they pair up for life)
+    if (this.hill.id === 'bg-pirate') for (let i = 0; i < 2; i += 1) {
+      const x = Math.round((((this.t * 26 - this.camX * 0.06 - i * 15) % (W + 260)) + W + 260) % (W + 260)) - 40; const y = Math.round(H * 0.24 + i * 6 + Math.sin(this.t * 1.3 - i) * 4);
+      MACAW_FLY[(Math.floor(this.t * 7) + i) % 2].forEach((row, j) => { for (let k = 0; k < row.length; k += 1) if (row[k] !== '.') P(MACAW_COLS[row[k]], x + k, y + j); });
+    }
     if (this.hill.id === 'bg-ocean') for (let i = 0; i < 14; i += 1) P('rgba(165,216,255,0.5)', Math.round(((i * 71 - this.camX * 0.4) % W + W) % W), Math.round(((i * 29 - this.t * 16) % H + H) % H), 1, 1);
   }
 
@@ -1086,7 +1210,7 @@ export class Sledding {
     if (tk && (tk.flip % 1 || tk.spin % 1)) { this.drawTrick(ctx, p, x, y, tier, tk); return; }
     // the sled under the buddy, following the slope a little
     const s = this.base.slope(x + this.camX);
-    if (!swing) outlined(P, (Q) => drawSled(Q, x, y, tier, spin ? 0 : s));
+    if (!swing) outlined(P, (Q) => (this.twist === 'barrels' ? drawLid : drawSled)(Q, x, y, tier, spin ? 0 : s));
     ctx.save();
     if (spin) {
       const turn = Math.floor(spin * 8) % 4;
@@ -1101,7 +1225,7 @@ export class Sledding {
     c.width = 44; c.height = 44;
     const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
     const Q = (col, xx, yy, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(Math.round(xx), Math.round(yy), w, h); };
-    outlined(Q, (q) => drawSled(q, 22, 32, tier, 0));
+    outlined(Q, (q) => (this.twist === 'barrels' ? drawLid : drawSled)(q, 22, 32, tier, 0));
     g.drawImage(p.pic, 22 - 12, 32 - FEET - 3);
     const turn = Math.round(-tk.flip * 8) / 8; // a backflip turns back (anticlockwise, the sled heading right)
     const sx = [1, 0.5, 0.15, -0.5, -1, -0.5, 0.15, 0.5][Math.floor((tk.spin % 1) * 8) % 8];
@@ -1219,8 +1343,8 @@ export class Sledding {
       ctx.fillStyle = 'rgba(27,20,48,0.96)'; ctx.fillRect(cx, cy, cw, ch);
       ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = S; ctx.strokeRect(cx, cy, cw, ch);
       text(`Bottom of the hill! ${this.points.kid} points`, W / 2, cy + u * 1.8, u * 2.1, '#ffd43b');
-      text(`${mine.length} finds${this.records ? ` · ${this.records} new in your finds book` : ''} · ${this.visP.name} got ${this.points.vis}`, W / 2, cy + u * 3.8, u * 1.25, '#e9ecef');
-      if (this.chase) text(this.chase.hits ? `The ${this.chase.c.name.toLowerCase()} got you! -${SLED_SCORE.hit}, but +${this.chasePts} while you ran` : `You outran the ${this.chase.c.name.toLowerCase()}! +${this.chasePts}`, W / 2, cy + ch - u * 5.2, u * 1.15, this.chase.hits ? '#ffc9c9' : '#b2f2bb');
+      text(`${mine.length} finds${this.records ? ` · ${this.records} new in your finds book` : ''}${this.doubloons ? ` · ${this.doubloons} doubloon${this.doubloons > 1 ? 's' : ''}` : ''} · ${this.visP.name} got ${this.points.vis}`, W / 2, cy + u * 3.8, u * 1.25, '#e9ecef');
+      if (this.chase) text(this.chase.hits ? `${chaserWords(this.chase.c, 'The')} got you! -${SLED_SCORE.hit}, but +${this.chasePts} while you ran` : `You outran ${chaserWords(this.chase.c)}! +${this.chasePts}`, W / 2, cy + ch - u * 5.2, u * 1.15, this.chase.hits ? '#ffc9c9' : '#b2f2bb');
       // the finds in a row, best first
       // one of each kind, best first, with how many
       const kinds = new Map();
@@ -1245,12 +1369,17 @@ export class Sledding {
 
 /** What a goblin rock says when a sled lands on its hat. */
 const GOBLIN_SAYS = ['My hat!', 'Excuse me?!', 'I was asleep!', 'Rude!', 'Ow! Again!', 'Hey!!'];
+/** What the napping skeleton says when a sled runs into it. */
+const NAP_SAYS = ['Hey! My nap!', 'Mind my ribs!', 'Five more years...', 'Is it Monday?', 'I was dreaming of soup!', 'Who took my foot?'];
+/** Hills that run down into the sea past the finish: [foam, shallows, water, deeper]. */
+const SEA_END = { 'bg-keys': ['#fffdf4', '#a4ece0', '#54d0cc', '#24a8bc'], 'bg-pirate': [PR.sea[7], PR.sea[6], PR.sea[5], PR.sea[4]] };
 const SNOWGRIP = { icy: 0.6, powder: 1, slushy: 1.3 };
 const LEDGE = {
   'bg-meadow': ['#c98a4b', '#8b5a2b', '#5c3a1e'], 'bg-castle': ['#ced4da', '#868e96', '#495057'], 'bg-sunset': ['#e9d2b4', '#c9a27a', '#8d6e63'],
   'bg-ocean': ['#ff8787', '#f06595', '#a61e4d'], 'bg-volcano': ['#495057', '#343a40', '#212529'], 'bg-rainforest': ['#8ce99a', '#6e4b2a', '#4a3220'],
   'bg-fjord': ['#e7f5ff', '#a5d8ff', '#4dabf7'], 'bg-west': ['#f8cc96', '#c4644a', '#82343a'], 'bg-zion': ['#f8d2ae', '#8c6852', '#4a3236'], 'bg-space': ['#e9ecef', '#adb5bd', '#495057'], 'bg-rainbow': ['#ffffff', '#f1f3f5', '#d0bfff'], 'bg-galaxy': ['#fff3bf', '#ffd43b', '#b8860b'],
   'bg-keys': ['#fff6e6', '#c8b0a0', '#7c6470'], // a sun-bleached dock
+  'bg-pirate': [PR.tar[7], PR.tar[4], PR.tar[2]], // a gangway
 };
 
 // ---------- art helpers ----------
@@ -1260,6 +1389,12 @@ const PELICAN_FLY = [
   ['..dd..........', '...dbl........', '.d..bbll...ww.', 'ddbbbblllbbwko', '...bbbbbbbbwoo', '.....dddd...o.'],
 ];
 const PELICAN_COLS = { b: '#8c6c6c', l: '#b89888', d: '#5c4a60', w: '#fff4e0', k: '#2c2140', o: '#f0b06c' };
+/** A scarlet macaw flying to the right, its wings up and down. */
+const MACAW_FLY = [
+  ['......ybb......', '......rybb.....', '......rryb.....', '.......rrrrww..', 'dbbdrrrrrrrrwk.', '...ddrrrrrrrkk.', '......dddd.....'],
+  ['...............', '...............', '.......rrrrww..', 'dbbdrrrrrrrrwk.', '...ddrrrryrrkk.', '......rryyd....', '.....bbyy......', '....bbb........'],
+];
+const MACAW_COLS = { r: PR.red[2], d: PR.red[1], y: PR.gold[3], b: '#2f7fd0', w: '#fffaec', k: INK };
 /** Ground colors where the hill's own ones are hard to read (the galaxy's gold finds on gold). */
 const GROUND_FIX = { 'bg-galaxy': ['#ffe066', '#d4a017', '#7a5b00'] };
 /** Dark maps: finds get a light rim so they show. */
@@ -1339,6 +1474,33 @@ function drawSled(P, x, y, tier, slope) {
   }
 }
 
+/** Smugglers' Slide's sled: a barrel lid. Plain boards in an iron hoop (1), painted red with a gold hoop and a rope to hold (2), black with a white skull and gold (3). */
+function drawLid(P, x, y, tier, slope) {
+  const tilt = (dx) => Math.round(dx * clamp(slope, -0.4, 0.4));
+  const T = PR.tar; const R = PR.red; const G = PR.gold; const I = PR.iron;
+  const [top, face, seam, rim, rimLo] = [[T[6], T[5], T[3], I[4], I[2]], [R[3], R[2], R[1], G[3], G[1]], [I[2], I[1], I[0], G[4], G[2]]][tier - 1];
+  for (let dx = -10; dx <= 10; dx += 1) {
+    const e = Math.abs(dx); const y0 = y + tilt(dx);
+    if (e < 8) P(top, x + dx, y0 - 5); // the far edge of the round lid
+    if (e < 10) P((dx + 20) % 5 === 0 ? seam : face, x + dx, y0 - 4); 
+    P((dx + 20) % 5 === 0 && e < 9 ? seam : e > 8 ? rim : face, x + dx, y0 - 3);
+    P(dx < 3 ? rim : rimLo, x + dx, y0 - 2);
+    if (e < 9) P(rimLo, x + dx, y0 - 1);
+  }
+  if (tier === 2) { P(PR.sail[3], x + 8, y - 7 + tilt(8), 1, 3); P(PR.sail[1], x + 9, y - 6 + tilt(8), 1, 2); }
+  if (tier === 3) { P(PR.bone[4], x + 5, y - 5 + tilt(6), 3, 2); P(INK, x + 5, y - 4 + tilt(6)); P(INK, x + 7, y - 4 + tilt(6)); P(G[4], x - 9, y - 5 + tilt(-9), 2, 1); }
+}
+
+/** An open barrel lying on its side on the slide, its dark mouth to the riders. */
+function drawTub(P, x, y) {
+  const T = PR.tar; const I = PR.iron;
+  for (let i = -5; i <= 11; i += 1) {
+    const half = 7 + (i > -2 && i < 9 ? 1 : 0); const hoop = i === -3 || i === -2 || i === 7 || i === 8;
+    for (let j = -half; j <= half; j += 1) { const k = j / half; const l = k < -0.6 ? 1 : k < 0.1 ? 0 : k < 0.6 ? -1 : -2; P(hoop ? I[l === 1 ? 4 : 3 + Math.min(0, l)] : (j + 8) % 4 === 0 ? T[3] : T[5 + l], x + i, y - 8 + j); }
+  }
+  for (let j = -7; j <= 7; j += 1) { const w = Math.round(4 * Math.sqrt(1 - (j / 7.6) ** 2)); for (let i = -w; i <= w; i += 1) P(Math.hypot(i / 4, j / 7) > 0.8 ? (j < 0 || i < 0 ? T[7] : T[4]) : j > 3 ? T[2] : T[0], x - 6 + i, y - 8 + j); }
+}
+
 /** Something in the way, standing on the surface at (x, y). */
 function drawHazard(P, z, x, y, t, hill) {
   const ty = z.type;
@@ -1348,6 +1510,31 @@ function drawHazard(P, z, x, y, t, hill) {
     P(c1, x - Math.round(w / 4), y - h + 1, 2, 1); P(c3, x - Math.round(w / 2) + 1, y - 1, w - 1, 1);
   };
   if (ty === 'gumdrop') { const c = ['#ff6b6b', '#69db7c', '#ffd43b', '#4dabf7'][Math.abs(Math.round(z.x / 7)) % 4]; for (let j = 0; j < 7 - squish; j += 1) { const half = Math.round(5 * Math.sqrt(1 - ((j - 6.5 + squish) / 7) ** 2)); P(c, x - half, y - 7 + squish + j, half * 2 + 1, 1); } P('#ffffff', x - 2, y - 5 + squish, 1, 1); P('#ffffff', x + 1, y - 4 + squish); return; }
+  if (ty === 'anchor') {
+    // an old anchor, one arm dug into the planks, a bit of rope through its ring
+    const I = PR.iron; const px = (c, dx, dy, w = 1, h = 1) => P(c, x + dx, y + dy, w, h);
+    px(I[3], -1, -15, 3, 1); px(I[3], -2, -14); px(I[2], 2, -14); px(I[2], -1, -13, 3, 1); // the ring
+    px(PR.tar[5], -5, -11, 11, 2); px(PR.tar[7], -5, -11, 9, 1); px(PR.tar[3], 5, -11, 1, 2); // the wooden stock
+    px(I[3], -1, -12, 2, 11); px(I[4], -1, -12, 1, 10); px(I[1], 1, -9, 1, 8); // the shank
+    px(I[3], -6, -4, 2, 2); px(I[3], -5, -3, 3, 2); px(I[4], -7, -6, 1, 3); px(I[4], -8, -5); px(I[3], -5, -6); px(I[2], -3, -2, 7, 2); px(I[2], 3, -3, 3, 2); px(I[2], 5, -4, 2, 2); px(I[3], 7, -6, 1, 3); px(I[2], 8, -5); px(I[2], 5, -6);
+    px(PR.sail[3], -3, -14, 1, 2); px(PR.sail[2], -4, -12, 1, 3); px(PR.sail[1], -5, -9, 1, 4); return;
+  }
+  if (ty === 'crate') {
+    // a smugglers' crate: boards, a cross brace, rope round it
+    const T = PR.tar; P(T[5], x - 6, y - 11, 13, 11); for (const j of [-8, -5, -2]) P(T[3], x - 5, y + j, 11, 1);
+    for (let i = 0; i < 9; i += 1) { P(T[6], x - 4 + i, y - 10 + i); P(T[4], x - 4 + i, y - 9 + i); P(T[6], x + 4 - i, y - 10 + i); }
+    P(T[7], x - 6, y - 12, 13, 1); P(T[6], x - 6, y - 11, 1, 11); P(T[7], x - 5, y - 11, 11, 1); P(T[3], x + 6, y - 11, 1, 11); P(T[2], x - 5, y - 1, 12, 1); P(T[4], x - 6, y - 1); P(PR.iron[4], x - 5, y - 10); P(PR.iron[4], x + 5, y - 10); P(PR.iron[4], x - 5, y - 2); P(PR.iron[4], x + 5, y - 2); return;
+  }
+  if (ty === 'napper') {
+    // a skeleton having a nap: hat over its brow, hands on its ribs, one foot up on the other knee
+    const B = PR.bone; const up = z.woke ? 0 : Math.floor(t * 1.4 + z.x) % 2; const px = (c, dx, dy, w = 1, h = 1) => P(c, x + dx, y + dy, w, h);
+    px(PR.tar[4], -10, -3, 5, 3); px(PR.tar[6], -10, -3, 4, 1); // a sack for a pillow
+    px(B[3], -9, -8, 6, 5); px(B[4], -9, -8, 3, 2); px(B[2], -4, -7, 1, 4); px(B[2], -8, -3, 4, 1); px(INK, -7, -5, z.woke ? 2 : 1, z.woke ? 2 : 1); px(INK, -5, -5, 1, z.woke ? 2 : 1); px(INK, -7, -3); px(INK, -5, -3);
+    px(PR.red[2], -10, -9, 8, 2); px(PR.red[3], -9, -10, 5, 1); px(PR.red[1], -3, -8, 1, 2); px(PR.red[2], -11, -8, 1, 2); px(PR.gold[3], -8, -9); px(PR.gold[3], -5, -9);
+    for (let i = 0; i < 4; i += 1) { px(B[4], -2 + i * 2, -5 - up, 1, 1); px(B[3], -2 + i * 2, -4 - up, 1, 3 + up); } px(B[2], -3, -1, 10, 1); px(B[3], -3, -6 - up, 7, 1); // ribs that rise and fall
+    px(B[4], 5, -3, 2, 2); px(B[3], 6, -5, 1, 2); px(B[4], 7, -8, 2, 2); px(B[3], 8, -6, 1, 3); px(B[3], 9, -4, 1, 3); px(B[2], 10, -1, 3, 1); px(B[4], 9, -8, 3, 1); px(B[4], 12, -10, 1, 3); // the legs, crossed
+    if (!z.woke) { const k = (t * 0.7 + z.x) % 1; const zx = -3 + Math.round(k * 5); const zy = -13 - Math.round(k * 7); px('#ffffff', zx, zy, 3, 1); px('#ffffff', zx + 1, zy + 1); px('#ffffff', zx, zy + 2, 3, 1); } return;
+  }
   if (ty === 'hammock') {
     // a striped hammock between two little palms; it stretches when someone lands in it, and swings after
     const k = z.squish ? t - z.squish : 9; const dip = k < 0.12 ? 3 : k < 0.9 ? Math.round(Math.cos(k * 18) * 2 * (1 - k / 0.9)) : 0;

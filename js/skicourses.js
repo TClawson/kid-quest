@@ -23,6 +23,7 @@ export const RARITY = { common: 1, uncommon: 0.45, legendary: 0.08 };
  *   tide      a fast wet strip that wanders across the trail (in the Keys, a river of syrup)
  *   walls     narrow walled alleys (Castle Hill's stone walls, Zion's Narrows)          vents  steam vents that throw you up (a free jump)
  *   lava      hot patches that make you tumble   gaps  crevasses: take the snow bridge or jump
+ *   carts     more big kickers, each over a row of salt carts (Salt Mountain)
  *   pads      boost pads                    wells  gravity wells that bend your line
  * (the west's drift is the desert wind)
  * twist: what the start card says about it.
@@ -146,6 +147,20 @@ export const COURSES = {
       { id: 'emerald-pools', name: 'Emerald Pools stream', kind: 'ride', rarity: 'common', clue: 'tracks', fact: 'The Emerald Pools in Zion get their green color from tiny water plants called algae.' },
       { id: 'angels-landing', name: 'Angels Landing leap', kind: 'jump', rarity: 'uncommon', clue: 'sign', fact: 'Angels Landing is a tall, thin fin of rock in Zion. Near the top, hikers hold on to chains bolted into the stone.' },
       { id: 'dino-tracks', name: 'Dinosaur trackway', kind: 'ride', rarity: 'legendary', snow: 'powder', clue: 'sparkle', fact: 'Zion has real dinosaur footprints! Three-toed dinosaurs walked in soft mud there more than 180 million years ago, and the mud turned to stone.' },
+    ],
+  },
+  // (sources: windmills moving the brine: visittci.com/grand-turk-salinas; Wieliczka's chapels: en.wikipedia.org/wiki/Wieliczka_Salt_Mine;
+  // the Dead Sea, 9.6 times as salty as the sea: en.wikipedia.org/wiki/Dead_Sea; salary, from Latin salarium, sal is salt)
+  'bg-pirate': {
+    twist: 'The salt is crunchy and fast. Jump the salt carts!',
+    mech: { carts: 2, speed: 1.05, ramps: 1.7, air: 1.05 },
+    shortcuts: [
+      { id: 'salt-tunnel', name: "Smugglers' tunnel", kind: 'tunnel', rarity: 'common', clue: 'gap', fact: 'Smugglers are people who sneak things in without paying the tax. Long ago, some of them even smuggled salt!' },
+      { id: 'windmill-hop', name: 'Windmill hop', kind: 'jump', rarity: 'common', clue: 'sign', fact: 'On some Caribbean islands, windmills pumped sea water into shallow ponds. The sun dried it up, and salt was left.' },
+      { id: 'salt-pan', name: 'Salt pan slide', kind: 'ice', rarity: 'common', clue: 'sparkle', fact: 'A gallon of sea water holds about half a cup of salt. Up close, every grain is a tiny cube.' },
+      { id: 'gangplank', name: 'Gangplank', kind: 'bridge', rarity: 'common', clue: 'gap', fact: 'A gangplank is the board you walk on to get on or off a ship. It has little strips of wood so nobody slips.' },
+      { id: 'pink-pond', name: 'Pink pond', kind: 'ride', rarity: 'uncommon', clue: 'tracks', fact: 'Very salty ponds can turn pink! Tiny living things that love salt make the color, and flamingos come there to eat.' },
+      { id: 'salt-palace', name: 'Salt palace', kind: 'ride', rarity: 'legendary', snow: 'icy', clue: 'sparkle', fact: 'In a salt mine in Poland, miners carved a whole church out of salt, deep under the ground. Even its lamps sparkle with salt!' },
     ],
   },
   'bg-keys': {
