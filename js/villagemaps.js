@@ -913,9 +913,9 @@ export const VILLAGE_MAPS = {
       p('pirateship', 206, 252),
       // Skull Island
       p('skullrock', 262, 494), p('stewpot', 216, 556), p('anchors', 336, 690), p('hammockp', 246, 748), p('laundry', 40, 640, { w: 70 }),
-      p('palm', 10, 478), p('palm', 126, 494), p('palm', 176, 480), p('palm', 238, 482), p('palm', 408, 492), p('palm', 414, 612), p('palm', 12, 590), p('palm', 408, 742), p('palm', 14, 690), p('palm', 158, 700),
+      p('palm', 10, 478), p('palm', 126, 494), p('palm', 176, 480), p('palm', 238, 482), p('palm', 408, 492), p('palm', 402, 606), p('palm', 14, 586), p('palm', 396, 742), p('palm', 24, 690), p('palm', 158, 700),
       p('pirlamp', 172, 634), p('pirlamp', 238, 634), p('fern', 250, 600), p('fern', 128, 560), p('hibiscus', 98, 700, { c: '#ea6650' }), p('hibiscus', 184, 790, { c: '#fbd04e' }), p('crates', 136, 650), p('cannonold', 300, 664),
-      p('palm', 378, 806),
+      p('palm', 384, 826), p('palm', 236, 700), p('palm', 290, 474), p('palm', 384, 590), p('fern', 252, 670), p('fern', 392, 668), p('fern', 60, 604), p('fern', 214, 734), p('hibiscus', 396, 566, { c: '#c88af0' }), p('hibiscus', 122, 592, { c: '#fff6dc' }), p('hibiscus', 380, 760, { c: '#ea6650' }),
     ],
     shop: { x: 168, y: 130 },
     green: {
