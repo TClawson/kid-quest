@@ -64,7 +64,7 @@ export const LITTLE_MAPS = {
     wall: ['#c8eee2', '#b2e0d4'],
   },
   'bg-pirate': {
-    animals: ['pirate-bananaquit', 'pirate-monkey', 'pirate-lizard', 'pirate-booby', 'pirate-turtle', 'pirate-coqui'],
+    animals: ['pirate-bananaquit', 'pirate-monkey', 'pirate-curlytail', 'pirate-booby', 'pirate-hawksbill', 'pirate-coqui'],
     voices: ['tweet', 'chitter', 'squeak', 'grunt', 'blub', 'whistle'],
     enter: 'stroll', cutter: 'ship', frost: '#d8403a', sprinkle: ['#ffd43b', '#fff6dc', '#2a2440'], bits: 'dots',
     wall: ['#ecd2a6', '#dfc094'],
