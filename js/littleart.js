@@ -21,6 +21,7 @@
 // (strings, which the tablet cannot drop the way it drops a kept canvas) shown as the boxes' own
 // backgrounds, so no box moves or changes size.
 
+import { PR } from './pirateart.js';
 import { mix, h2, vnoise } from './pixelkit.js';
 import { littleMap } from './littlerules.js';
 import { SCENES, MEADOW, OCEAN, INK, cell, sprite, selfEdge, inkEdge, paint, copyInto, clearOf, noiser, kelp, starfish, shell } from './littlescenes.js';
@@ -147,6 +148,18 @@ export const LOOK = {
     counter: { top: ['#b4927c', '#d2b498', '#ead4b6'], rope: ['#b09068', '#f0dcb4'], front: 'planks', wood: ['#a84658', '#d0606a', '#e27a78', '#ec8c84', '#f6a494'] },
     jar: { lid: 'cap', C: ['#c4c8da', '#f6f8fc', '#ffffff'], top: 'lime' },
     board: ['#4a3440', '#6e5050', '#927062', '#b4927c', '#d2b498', '#f0dcc0'], book: 'keys', sticker: ['#c0ecf0', '#cceaa4'],
+  },
+  // a kitchen inside an upturned ship: its ribs and planks, tarred beams, brass, a coin on every lid
+  'bg-pirate': {
+    wall: { style: 'hull', size: 7, wood: PR.tar }, beam: { style: 'beam', wood: PR.tar.slice(1, 7), bunting: [PR.red[2], PR.bone[3], PR.iron[1]] }, wains: { style: 'beadboard', C: [PR.red[0], '#7e2432', PR.red[1], '#a83440'], rail: PR.tar.slice(1, 7), every: 9 },
+    window: { style: 'porthole', metal: [PR.gold[0], '#94601c', PR.gold[1], PR.gold[2], PR.gold[3], PR.gold[4]] },
+    shelf: { style: 'hung', wood: PR.tar.slice(1, 7), rope: [PR.sand[2], PR.sand[4]] }, lid: { style: 'cap', shape: 'coin', C: [PR.iron[2], PR.iron[2], PR.iron[2], PR.iron[2]] },
+    // a pewter plate with a gold rim, on a keg
+    plate: { kind: 'dish', C: ['#7a7a8a', '#a8a8b8', '#c8c8d4', '#dcdce6', '#ececf4', '#ffffff'], front: [PR.gold[2], PR.gold[3]] }, stand: { kind: 'barrel', C: [PR.tar[1], PR.tar[3], PR.tar[4], PR.tar[5], PR.tar[6]], hoop: [PR.iron[3], PR.iron[1]] }, bubble: { kind: 'cloud', C: ['#ffffff', '#f6e6c8'] },
+    oven: { kind: 'stove', metal: IRON, pipe: true, dial: true },
+    counter: { top: [PR.tar[5], PR.tar[6], PR.tar[7]], rope: [PR.sand[2], PR.sand[5]], front: 'planks', wood: PR.tar.slice(1, 6), straps: OCEAN.brass, strapEvery: 116 },
+    jar: { lid: 'cap', C: [PR.red[1], PR.red[2], PR.red[3]], top: 'jolly' },
+    board: PR.tar.slice(1, 7), book: 'pirate', sticker: ['#cfeee0', '#f4e0b0'],
   },
   'bg-fjord': {
     wall: { style: 'boards', size: 8, log: true }, beam: { style: 'beam', wood: PINE }, wains: { style: 'beadboard', C: PINE.slice(1), rail: PINE, every: 6 },
@@ -282,6 +295,17 @@ const WALLS = {
         else if (!K.log && (b + i * 37) % 64 === 0) c = seam; // the boards' ends
         px(x, y, c);
       }
+    }
+  },
+  // the inside of a ship: planks running along it, and at each side the great ribs, bent in toward the keel
+  hull(px, W, H, w, K) {
+    WALLS.boards(px, W, H, w, K);
+    const Wd = K.wood.map((c) => mix(c, w[1], 0.2));
+    for (const [x0, side] of [[1, 1], [43, 1], [180, -1], [219, -1]]) for (let y = 8; y < 90; y += 1) {
+      const x = Math.round(x0 + side * ((90 - y) / 82) ** 2 * (side > 0 ? 3 : 3));
+      if (x > 47 - 5 && x + 5 > 48 && x < 176) continue;
+      px(x, y, Wd[5], 1, 1); px(x + 1, y, Wd[4], 2, 1); px(x + 3, y, Wd[2], 1, 1); if (textured(x + 4, y)) px(x + 4, y, mix(w[1], '#5a3a2a', 0.18), 1, 1);
+      if (y % 16 === 5) px(x + 1, y, Wd[1], 1, 1); // a peg
     }
   },
   // big panels (K.w x K.h) with seams and rivets at their corners, away from the calm middle; K.trim: a band along each seam,
@@ -704,6 +728,8 @@ const CAPS = {
   pinecone(b) { const P = ['#6a4030', '#94603c', '#c08a58']; b.rect(2, 0, 5, 2, P[1], 'top'); b.rect(3, -1, 3, 1, P[1], 'top'); b.set(3, 0, P[2], 'top'); b.set(5, 0, P[2], 'top'); b.set(2, 1, P[2], 'top'); b.set(4, 1, P[2], 'top'); b.set(6, 1, P[0], 'top'); },
   // half a key lime, cut side out
   lime(b) { b.rect(1, 1, 7, 1, '#4e8e2c', 'top'); b.rect(2, -1, 5, 2, '#b8ec60', 'top'); b.rect(1, 0, 7, 1, '#b8ec60', 'top'); b.set(4, -1, '#f4ffd0', 'top'); b.set(4, 0, '#f4ffd0', 'top'); b.set(2, 0, '#f4ffd0', 'top'); b.set(6, 0, '#f4ffd0', 'top'); },
+  // a doubloon stood on the lid
+  coin(b) { const G = PR.gold; b.rect(3, -2, 4, 4, G[2], 'top'); b.rect(2, -1, 6, 2, G[2], 'top'); b.rect(3, -1, 3, 2, G[3], 'top'); b.set(3, -1, G[4], 'top'); b.set(4, -2, G[4], 'top'); b.set(6, 1, G[1], 'top'); },
   tin(b, c, d, l) { b.rect(1, 1, 7, 1, l, 'lid'); b.rect(3, 0, 3, 1, d, 'lid'); },
   starfish(b) { b.rect(3, 0, 3, 2, '#f08c5a', 'top'); b.rect(4, 0, 1, 1, '#ffd0a0', 'top'); b.set(2, 1, '#f08c5a', 'top'); b.set(6, 1, '#f08c5a', 'top'); },
 };
@@ -827,6 +853,13 @@ function standArt(theme) {
         half.forEach((hw, y) => { for (let x = Math.floor(10 - hw); x < 10 + hw; x += 1) { const u = (x + 0.5 - 10) / hw; const lip = y < 10 && u > -0.2 + y * 0.03 && u < 0.62; b.set(x, y, lip ? (u < 0 ? C[1] : u < 0.36 ? C[2] : C[3]) : u < -0.55 ? C[4] : u > 0.8 ? C[2] : C[3], 'c'); } });
         for (const x of [2, 6, 13, 17]) b.rect(x, 0, 2, 2, C[4], 'c');
         for (let y = 3; y < 9; y += 2) b.rect(4 + (y >> 1), y, 3, 1, C[2], 'c');
+      }, (t, side) => (side === 'right' || side === 'bottom' ? C[0] : C[1]));
+      return;
+    }
+    if (S.kind === 'barrel') {
+      // a little keg: staves lit from the left, two iron hoops
+      sprite(px, 2, 0, W - 4, 12, (b) => {
+        for (let y = 0; y < 12; y += 1) { const hw = 7.4 + Math.sin((Math.PI * (y + 0.5)) / 12) * 2.2; const hoop = y === 2 || y === 3 || y === 8 || y === 9; for (let x = Math.floor(10 - hw); x < 10 + hw; x += 1) { const u = (x + 0.5 - 10) / hw; b.set(x, y, hoop ? (u < 0 ? S.hoop[0] : S.hoop[1]) : x % 4 === 1 ? C[1] : u < -0.3 ? C[4] : u < 0.35 ? C[3] : C[2], 's'); } }
       }, (t, side) => (side === 'right' || side === 'bottom' ? C[0] : C[1]));
       return;
     }
@@ -1034,6 +1067,8 @@ const JAR_LIDS = {
 };
 /** What sits on the star jar's cap (rows 0..4). */
 const JAR_TOPS = {
+  // a captain's hat with a skull on it
+  jolly(b) { const K = PR.iron; b.rect(6, 3, 17, 2, K[1], 'l'); b.rect(8, 1, 13, 2, K[1], 'l'); b.rect(10, 0, 9, 1, K[2], 'l'); b.rect(6, 4, 17, 1, PR.gold[3], 'l'); b.rect(8, 1, 3, 1, K[2], 'l'); b.rect(12, 0, 5, 3, PR.bone[4], 'l'); b.rect(13, 3, 3, 1, PR.bone[3], 'l'); b.set(13, 1, K[0], 'l'); b.set(15, 1, K[0], 'l'); b.set(14, 3, K[0], 'l'); },
   antenna(b) { b.rect(14, 1, 1, 4, '#5a6078', 'l'); b.rect(13, 0, 3, 2, '#ff6b6b', 'l'); b.set(13, 0, '#ffb0b0', 'l'); },
   lollipop(b) { for (let y = 0; y < 5; y += 1) for (let x = 10; x < 19; x += 1) if (Math.hypot(x + 0.5 - 14.5, y + 0.5 - 2.5) < 4.6 && y < 4) b.set(x, y, ((x + y) >> 1) % 2 ? '#ff6b9a' : '#ffffff', 'l'); b.rect(14, 4, 1, 1, '#fff8f0', 'l'); },
   leaf(b) { const L = ['#2f7d3b', '#4a9a48', '#7cc05a']; b.rect(10, 1, 10, 3, L[1], 'l'); b.rect(12, 0, 6, 1, L[1], 'l'); b.rect(11, 2, 8, 1, L[2], 'l'); b.rect(19, 2, 2, 1, L[0], 'l'); b.rect(14, 4, 2, 1, L[0], 'l'); },
@@ -1172,6 +1207,11 @@ const DOODLES = {
     if (i % 3 === 0) { px(x + 1, y, '#a8d48a', 5, 1); px(x, y + 1, '#a8d48a', 7, 5); px(x + 1, y + 6, '#a8d48a', 5, 1); px(x + 1, y + 1, '#eaf6c8', 5, 5); px(x + 3, y + 1, '#c8e49a', 1, 5); px(x + 1, y + 3, '#c8e49a', 5, 1); } // a slice of lime
     else if (i % 3 === 1) { px(x + 3, y - 2, '#f4b0c0', 3, 1); px(x + 3, y - 1, '#f4b0c0', 1, 3); px(x + 6, y - 1, '#8a6a7a', 1, 1); px(x - 1, y + 1, '#f4b0c0', 5, 3); px(x - 2, y + 1, '#f4b0c0', 1, 1); px(x + 1, y + 4, '#e8a0a8', 1, 4); px(x + 1, y + 7, '#e8a0a8', 2, 1); } // a flamingo on one leg
     else { px(x, y, '#e8a0a0', 5, 2); px(x - 1, y + 2, '#a8a0b4', 7, 2); px(x - 1, y + 4, '#f0d08a', 7, 2); px(x - 1, y + 6, '#e8a0a0', 7, 1); } // the striped buoy
+  },
+  pirate(px, x, y, i) {
+    if (i % 3 === 0) { px(x + 2, y, '#a8a8bc', 3, 1); px(x + 2, y + 1, '#a8a8bc', 1, 1); px(x + 4, y + 1, '#a8a8bc', 1, 1); px(x + 3, y + 2, '#a8a8bc', 1, 6); px(x, y + 3, '#c8a888', 7, 1); px(x - 1, y + 5, '#a8a8bc', 1, 2); px(x + 7, y + 5, '#a8a8bc', 1, 2); px(x, y + 7, '#a8a8bc', 7, 1); } // an anchor
+    else if (i % 3 === 1) { for (let k = 0; k < 5; k += 1) { px(x + k, y + k, '#e09090', 2, 1); px(x + 4 - k, y + k, '#e09090', 2, 1); } px(x - 4, y + 5, '#c8b090', 2, 1); px(x - 8, y + 6, '#c8b090', 2, 1); } // X, and the way to it
+    else { px(x + 1, y, '#f0d080', 4, 6); px(x, y + 1, '#f0d080', 6, 4); px(x + 1, y + 1, '#fae8b0', 2, 2); px(x + 2, y + 4, '#d8b060', 3, 1); } // a doubloon
   },
   sunset(px, x, y, i) {
     if (i % 3 === 0) { px(x, y + 2, '#f8c890', 6, 3); px(x + 1, y + 1, '#fcd8a8', 4, 1); px(x - 2, y + 5, '#c8b8d8', 10, 1); }

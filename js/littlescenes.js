@@ -15,6 +15,8 @@
 // pixels: one-pixel checkers or stripes would shimmer).
 
 import { mix, h2, vnoise, Buf } from './pixelkit.js';
+import { PR } from './pirateart.js';
+import { skullRock, pirateShip, shipHouse } from './pirateshapes.js';
 
 export const INK = '#2a1838';
 
@@ -1282,6 +1284,109 @@ const keys = {
   icon: { sky: ['#84ccf0', '#7ad6d2'], ground: ['#a8dc80', '#6cbc62'] },
 };
 
+// ---------- Buccaneer Bay ----------
+
+export const PIRATE = {
+  sky: ['#5cb4c0', '#7cc4c0', '#a0d4c0', '#c4e2c0', '#e6eabc', '#f8e8b4'],
+  cloud: ['#ecc8a8', '#fae0bc', '#fff2d8', PR.bone[4]],
+  sea: [PR.sea[3], PR.sea[4], '#48b4b4', PR.sea[5], PR.sea[6]], // far (deep) to near (shallow)
+  sand: [PR.sand[6], '#f7dfae', PR.sand[4], '#ebcc98', PR.sand[3]],
+  lane: [PR.sand[3], PR.sand[5], PR.sand[6]],
+  isle: [PR.leaf[2], PR.leaf[3], PR.leaf[4]],
+  palm: { trunk: [PR.tar[3], PR.tar[5], PR.tar[6]], frond: [PR.leaf[1], PR.leaf[3], PR.leaf[4], PR.leaf[5]] },
+  flowers: [[PR.red[1], PR.red[3], PR.gold[4]], [PR.gold[1], PR.gold[3], PR.bone[4]]],
+};
+/** A chest in the sand with its lid up and its gold showing (22 x 17). */
+function chest(px, x, y) {
+  const T = PR.tar; const G = PR.gold;
+  px(x + 2, y - 17, T[4], 18, 6); px(x + 3, y - 18, T[5], 16, 2); px(x + 3, y - 15, T[1], 16, 5); px(x + 2, y - 17, G[2], 1, 7); px(x + 19, y - 17, G[1], 1, 7);
+  for (const [a, b, w] of [[4, 12, 14], [6, 14, 5], [12, 13, 5]]) px(x + a, y - b, G[3], w, 4);
+  px(x + 6, y - 14, G[4], 3, 1); px(x + 13, y - 13, G[4], 2, 1); px(x + 9, y - 11, G[2], 3, 1); px(x + 15, y - 11, G[2], 2, 1); px(x + 10, y - 13, PR.red[2], 2, 2); px(x + 10, y - 13, PR.red[4], 1, 1);
+  px(x + 1, y - 10, T[4], 20, 10); px(x + 1, y - 10, G[3], 20, 2); px(x + 1, y - 8, T[1], 20, 1); px(x + 1, y - 7, T[5], 14, 1); px(x + 1, y - 4, T[2], 20, 1); px(x + 18, y - 8, T[3], 3, 8); px(x + 1, y - 1, T[1], 20, 1);
+  px(x + 4, y - 9, G[2], 2, 8); px(x + 4, y - 9, G[3], 1, 8); px(x + 16, y - 9, G[1], 2, 8); px(x + 9, y - 9, G[3], 4, 4); px(x + 10, y - 7, T[0], 2, 2);
+  px(x - 1, y, PR.sand[2], 24, 1); px(x + 24, y - 2, G[3], 3, 2); px(x + 24, y, G[1], 3, 1); px(x - 4, y - 1, G[3], 3, 2); px(x - 4, y - 1, G[4], 1, 1);
+}
+/** A barrel (w wide), its hoops and the light on its staves. */
+function keg(px, x, base, w, h) {
+  const T = PR.tar;
+  for (let j = 0; j < h; j += 1) {
+    const f = (j + 0.5) / h; const b = Math.round(Math.sin(Math.PI * f) * w * 0.12); const hoop = Math.abs(f - 0.22) < 0.06 || Math.abs(f - 0.78) < 0.06;
+    for (let i = -b; i < w + b; i += 1) { const u = (i + b + 0.5) / (w + 2 * b); px(x + i, base - 1 - j, hoop ? (u < 0.35 ? PR.iron[3] : u < 0.75 ? PR.iron[2] : PR.iron[1]) : u < 0.12 ? T[4] : u < 0.4 ? T[6] : u < 0.62 ? T[5] : u < 0.85 ? T[4] : T[3]); }
+  }
+  px(x + 1, base - h - 1, T[6], w - 2, 1); px(x + 2, base - h, T[3], w - 4, 1); px(x - 1, base, PR.sand[2], w + 3, 1);
+}
+/** An old anchor leaning in the sand. */
+function oldAnchor(px, x, base) {
+  const I = PR.iron; px(x + 5, base - 20, I[3], 4, 1); px(x + 4, base - 19, I[3], 1, 3); px(x + 9, base - 19, I[2], 1, 3); px(x + 5, base - 16, I[2], 4, 1);
+  px(x, base - 14, PR.tar[5], 14, 1); px(x, base - 13, PR.tar[3], 14, 1); px(x + 6, base - 15, I[3], 1, 14); px(x + 7, base - 15, I[2], 1, 14); px(x + 8, base - 13, I[1], 1, 12);
+  for (let k = 0; k < 7; k += 1) { const y = base - 1 - Math.round((k / 6) ** 2 * 6); px(x + 6 - k, y - 1, I[3], 1, 2); px(x + 8 + k, y - 1, I[2], 1, 2); }
+  px(x - 1, base - 9, I[3], 3, 2); px(x + 13, base - 9, I[2], 3, 2); px(x + 2, base, PR.sand[2], 14, 1);
+}
+/** X marks the spot: a dashed trail in the sand and a red cross. */
+function xSpot(px, x, y) {
+  for (let i = 0; i < 5; i += 1) { px(x + i, y - 5 + i, PR.red[2], 2, 1); px(x + 4 - i, y - 5 + i, PR.red[2], 2, 1); }
+  for (const [a, b] of [[-6, -3], [-12, -2], [-18, 0]]) px(x + a, y + b, PR.tar[5], 3, 1);
+}
+const pirateMap = {
+  skyC: PIRATE.sky, seed: 330, ground: PIRATE.sand, path: PIRATE.lane, beach: true,
+  edge: (x, o) => o.shore + wave(x, 1.4, 15, 2, 331),
+  sky(T, px, W, hz, o) {
+    for (const [cx, cy, w, h, s] of o.clouds || []) T('cloud', (p) => cloud(p, cx, cy, w, h, PIRATE.cloud, s));
+    for (const [x, y] of o.birds || []) T('bird', (p) => bird(p, x, y, '#5a8a94'));
+  },
+  // the lagoon, jungle islands, Skull Rock on one of them, the ship at anchor
+  far(T, px, W, hz, o) {
+    const S = PIRATE.sea; const shore = (x) => o.shore + wave(x, 1.4, 15, 2, 331); const deep = o.shore - hz; const haze = PIRATE.sky[4]; const t = o.haze ?? 0.28;
+    for (let x = 0; x < W; x += 1) {
+      const e = [0.16, 0.36, 0.58, 0.8].map((d, k) => hz + Math.round(d * deep) + wave(x, 1, 12 + k * 4, k, 332 + k));
+      for (let y = hz; y < shore(x) + 1; y += 1) { let k = 0; while (k < e.length && y >= e[k]) k += 1; px(x, y, k > 0 && k < 4 && (y - hz) % 4 === 1 && cell(x, y, 337) > 0.84 ? S[Math.min(4, k + 1)] : S[k]); }
+    }
+    const isle = (cx, w, h, base, K) => { for (let x = Math.round(cx - w); x <= cx + w; x += 1) { const u = 1 - ((x - cx) / w) ** 2; const hh = Math.round(h * u ** 0.55 + Math.abs(Math.sin(x * 0.5)) * 1.6 * u); for (let k = 0; k < hh; k += 1) px(x, base - 1 - k, k > hh - 2 ? K[2] : cell(x, base - k, 338) > 0.62 ? K[2] : cell(x, base - k, 338) < 0.24 ? K[0] : K[1]); px(x, base, PR.sand[6], 1, 1); } };
+    for (const [cx, w, h] of o.isles || []) isle(cx, w, h, hz + 1, fade(PIRATE.isle, haze, t + 0.12));
+    if (o.lm) T('landmark', (p) => { const [cx, base, R] = o.lm; const put = (x, y, c) => p(x, y, c); const K = fade(PIRATE.isle, haze, t); for (let x = Math.round(cx - R * 1.45); x <= cx + R * 1.45; x += 1) { const u = 1 - ((x - cx) / (R * 1.45)) ** 2; const hh = Math.round(R * 0.3 * u ** 0.6 + (cell(x, 2, 339) - 0.5) * 2); for (let k = 0; k < hh; k += 1) p(x, base - 1 - k, k > hh - 2 ? K[2] : K[cell(x, base - k, 340) > 0.5 ? 1 : 0]); p(x, base, PR.sand[6], 1, 1); } skullRock(put, cx, base - 1, R, { g: 2, haze, t }); });
+    if (o.ship) T('ship', (p) => { const [x, base, L, flip] = o.ship; pirateShip((a, b, c) => p(a, b, c), x, base, L, { g: 2, haze, t: t * 0.45, flip }); for (let i = -3; i < L + 4; i += 1) if (cell(x + i, 5, 341) > 0.35) p(x + i, base, '#e4fcec', 1, 1); });
+    for (let x = 0; x < W; x += 1) { if (cell(x, 0, 342) > 0.22) px(x, shore(x) - 1, '#ffffff', 1, 1); if (cell(x, 2, 342) > 0.6) px(x, shore(x) - 4, '#dcf8e4', 1, 1); }
+  },
+  items: {
+    palm: (p, x, base, h, lean, len) => palm(p, x, base, h, lean, PIRATE.palm, len),
+    house: (p, x, base, w) => { shipHouse((a, b, c) => p(a, b, c), x, base, w, { g: 2, haze: PIRATE.sky[5], t: 0.12 }); p(Math.round(x - w * 0.42), base, PR.sand[2], Math.round(w * 0.84), 1); },
+    chest: (p, x, y) => chest(p, x, y),
+    barrel: (p, x, y, w, h) => keg(p, x, y, w, h),
+    anchor: (p, x, y) => oldAnchor(p, x, y),
+    spot: (p, x, y) => xSpot(p, x, y),
+    fern: (p, x, y, r) => crown(p, [[x - r * 0.7, y - r * 0.5, r * 0.6], [x + r * 0.7, y - r * 0.5, r * 0.6], [x, y - r * 0.8, r * 0.75]], [PR.leaf[1], PR.leaf[2], PR.leaf[4], PR.leaf[5]], 343),
+  },
+  small(T, x, y, near, j) {
+    if (j < 0.012 * near) T('coin', (p) => { p(x, y, PR.gold[3], 3, 2); p(x, y, PR.gold[4], 1, 1); p(x, y + 2, PR.gold[1], 3, 1); });
+    else if (j > 1 - 0.03 * near) T('tuft', (p) => tuft(p, x, y, PR.leaf[4], PR.leaf[3]));
+    else if (j > 0.5 && j < 0.5 + 0.035 * near) T('pebble', (p) => { p(x, y, PR.sand[6], 2, 1); p(x, y + 1, PR.sand[2], 2, 1); });
+  },
+};
+// (nothing small on top of the big things)
+const pirateClear = clearOf([[0, 60, 15, 150], [14, 124, 50, 150], [70, 124, 92, 150], [217, 124, 240, 150], [219, 72, 240, 102], [170, 138, 203, 149], [75, 62, 100, 84]], 0);
+const pirateOk = (x, y) => hubOk(x, y) && pirateClear(x, y);
+const pirate = {
+  hub: (px, W, H, o = {}) => land(px, W, H, {
+    ...o, hz: 50, shore: 68, lm: [168, 60, 18], ship: [38, 62, 42], isles: [[14, 26, 8], [116, 22, 6], [226, 26, 9]], bands: [22, 34, 56, 76],
+    clouds: [[70, 8, 26, 6, 1], [184, 10, 22, 5, 2], [4, 36, 24, 5, 3]], birds: [[92, 30], [99, 27], [206, 32]],
+    ok: pirateOk,
+    items: [['house', 87, 82, 20], ['house', 239, 100, 34], ['palm', 2, 146, 94, 10, 16], ['chest', 21, 147], ['fern', 5, 148, 7], ['barrel', 222, 146, 12, 15], ['barrel', 234, 149, 12, 15], ['spot', 194, 146], ['anchor', 74, 149]],
+  }, pirateMap),
+  // the puzzle picture: Skull Rock small in the top right corner, the ship at the left, a palm at the left edge
+  puzzle: (px, W, H, o = {}) => land(px, W, H, {
+    ...o, hz: 30, shore: 42, lm: [108, 35, 10], ship: [7, 37, 20], isles: [[58, 16, 4]], haze: 0.24, bands: [15, 22, 32, 44],
+    clouds: [[46, 3, 24, 5, 5], [70, 13, 16, 3, 6]], birds: [[62, 18]],
+    items: [['palm', 0, 80, 36, 3, 8], ['chest', 95, 79], ['fern', 3, 80, 5], ['spot', 58, 78]],
+    ok: clearOf([o.keep || [12, 7, 108, 75], [88, 58, 120, 80]], 0),
+  }, pirateMap),
+  view: (px, W, H) => land(px, W, H, {
+    hz: 24, shore: 36, lm: [42, 29, 9], ship: [6, 33, 17], isles: [[8, 14, 4]], haze: 0.24, bands: [15, 20, 26, 34],
+    clouds: [[26, 3, 18, 4, 7]], items: [['palm', 3, 52, 38, 3, 8], ['barrel', 52, 51, 8, 10]], ok: () => false,
+  }, pirateMap),
+  strip: 40,
+  icon: { sky: [PIRATE.sky[1], PR.sea[5]], ground: [PR.sand[5], PR.sand[3]] },
+};
+
 // ---------- the Fjord ----------
 
 export const FJORD = {
@@ -1989,6 +2094,7 @@ export const SCENES = {
   'bg-west': west,
   'bg-zion': zion,
   'bg-keys': keys,
+  'bg-pirate': pirate,
   'bg-fjord': fjord,
   'bg-castle': castle,
   'bg-volcano': volcano,
