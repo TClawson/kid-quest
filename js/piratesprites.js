@@ -131,7 +131,7 @@ export function sight(ctx, cx, cy, R, n, t, ghostPic) {
   }
   ctx.save(); ctx.beginPath(); ctx.arc(X + 0.5, Y + 0.5, R, 0, 7); ctx.clip();
   const put = (im, x, y, flip) => { ctx.save(); ctx.translate(X + Math.round(x), Y + Math.round(y)); if (flip) ctx.scale(-1, 1); ctx.drawImage(im, -Math.round(im.width / 2), -im.height); ctx.restore(); };
-  const v = (id) => pic(`view|${id}`, VIEW[id]); const bob = Math.round(Math.sin(t * 2.4)); const words = (s, x, y) => { ctx.font = '10px "Jersey 10", monospace'; const w = ctx.measureText(s).width; ctx.fillStyle = INK; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.fillText(s, X + x - w / 2 + a, Y + y + b); ctx.fillStyle = '#fffaf0'; ctx.fillText(s, X + x - w / 2, Y + y); };
+  const v = (id) => pic(`view|${id}`, VIEW[id]); const bob = Math.round(Math.sin(t * 2.4)); let caption = ''; const words = (text) => { caption = text; };
   if (n === 0) { // the castaway fishing: a boot
     ctx.fillStyle = PR.sand[4]; ctx.fillRect(X - 26, Y + 4, 30, 5); ctx.fillStyle = PR.sand[5]; ctx.fillRect(X - 23, Y + 2, 24, 3); put(folk('read1'), -12, 5); const up = Math.max(0, Math.sin(t * 1.3)) * 14; ctx.fillStyle = '#ffffff'; ctx.fillRect(X - 4, Y - 14, 18, 1); ctx.fillRect(X + 14, Y - 14, 1, Math.round(28 - up)); put(thing('boot'), 15, 24 - up);
   } else if (n === 1) { // a whale with a crab in a deck chair on its back
@@ -139,14 +139,15 @@ export function sight(ctx, cx, cy, R, n, t, ghostPic) {
     const h = 8 + Math.abs(Math.sin(t * 3)) * 12; ctx.fillStyle = '#ffffff'; for (let j = 0; j < h; j += 1) { ctx.fillRect(X - 12, Y - 4 - j + bob, 2, 1); if (j > h - 5) ctx.fillRect(X - 12 - (j - h + 6) * 2, Y - 4 - Math.round(h) + (j - Math.round(h) + 6), 1 + (j % 2), 1); } for (const s of [-6, 6]) ctx.fillRect(X - 11 + s, Y - 2 - Math.round(h) + 4, 2, 3);
   } else if (n === 2) { // a sailor in love; she turns round
     put(v('sailor'), -17, 14 + bob, true); const turned = t % 7 > 3.4; if (turned) put(v('manatee'), 14, 13); else { put(v('rock'), 14, 13); ctx.fillStyle = PR.leaf[3]; ctx.fillRect(X + 9, Y - 7, 11, 16); ctx.fillStyle = PR.leaf[5]; for (const i of [10, 13, 17]) ctx.fillRect(X + i, Y - 5, 1, 13); }
-    for (let i = 0; i < 3; i += 1) { const u = (t * 0.4 + i / 3) % 1; ctx.fillStyle = `rgba(255,90,130,${1 - u})`; const hx = X - 10 + Math.round(u * 16); const hy = Y - 4 - Math.round(Math.sin(u * 3) * 8); ctx.fillRect(hx, hy, 2, 2); ctx.fillRect(hx + 3, hy, 2, 2); ctx.fillRect(hx, hy + 2, 5, 1); ctx.fillRect(hx + 1, hy + 3, 3, 1); } if (turned) words('Mooo.', 12, -12);
+    for (let i = 0; i < 3; i += 1) { const u = (t * 0.4 + i / 3) % 1; ctx.fillStyle = `rgba(255,90,130,${1 - u})`; const hx = X - 10 + Math.round(u * 16); const hy = Y - 4 - Math.round(Math.sin(u * 3) * 8); ctx.fillRect(hx, hy, 2, 2); ctx.fillRect(hx + 3, hy, 2, 2); ctx.fillRect(hx, hy + 2, 5, 1); ctx.fillRect(hx + 1, hy + 3, 3, 1); } if (turned) words('Mooo.');
   } else if (n === 3) { // the ghosts are drying on the line
     ctx.fillStyle = PR.tar[4]; ctx.fillRect(X - 25, Y - 18, 2, 30); ctx.fillRect(X + 23, Y - 18, 2, 30); ctx.fillStyle = '#ffffff'; for (let x = -23; x < 23; x += 1) ctx.fillRect(X + x, Y - 16 + Math.round((1 - (x / 23) ** 2) * 3), 1, 1);
-    [-15, 1, 16].forEach((x, i) => { ctx.save(); ctx.translate(X + x, Y - 14 + (i === 1 ? 1 : 0)); ctx.transform(1, 0, Math.sin(t * 2 + i) * 0.16, 1, 0, 0); ctx.scale(0.5, 0.5); if (ghostPic) ctx.drawImage(ghostPic, -15, 0); ctx.restore(); }); words('We are laundry.', 0, 22);
+    [-15, 1, 16].forEach((x, i) => { ctx.save(); ctx.translate(X + x, Y - 14 + (i === 1 ? 1 : 0)); ctx.transform(1, 0, Math.sin(t * 2 + i) * 0.16, 1, 0, 0); ctx.scale(0.5, 0.5); if (ghostPic) ctx.drawImage(ghostPic, -15, 0); ctx.restore(); }); words('We are laundry.');
   } else if (n === 4) { // another lookout is looking at us
-    put(v('mate'), 0, 14 + bob); ctx.fillStyle = PR.tar[4]; ctx.fillRect(X - 2, Y + 14, 4, 20); const wave = Math.floor(t * 4) % 2; put(lootPic('spyglass'), -9, 0 + bob); ctx.fillStyle = '#ffffff'; ctx.fillRect(X + 11 + wave * 2, Y - 13, 1, 3); words('I see YOU!', 0, -15);
+    put(v('mate'), 0, 14 + bob); ctx.fillStyle = PR.tar[4]; ctx.fillRect(X - 2, Y + 14, 4, 20); const wave = Math.floor(t * 4) % 2; put(lootPic('spyglass'), -9, 0 + bob); ctx.fillStyle = '#ffffff'; ctx.fillRect(X + 11 + wave * 2, Y - 13, 1, 3); words('I see YOU!');
   } else { // flat sea: one huge eye
     const o = clamp(Math.sin((t % 6) / 6 * Math.PI) * 1.6 - 0.4, 0, 1); for (let y = -11; y <= 11; y += 1) { const w = Math.sqrt(Math.max(0, 1 - (y / 11) ** 2)) * 20; if (Math.abs(y) > 10 * o) continue; for (let x = -Math.round(w); x <= w; x += 1) { const i = Math.hypot(x, y); ctx.fillStyle = Math.abs(x) < 3 && i < 9 ? '#10081e' : i < 9 ? (i < 6 ? '#ffd84a' : '#e08a2a') : '#c8e8d8'; ctx.globalAlpha = 0.86; ctx.fillRect(X + x, Y + 11 + y, 1, 1); } } ctx.globalAlpha = 1; const u = (t % 6) / 6; if (u > 0.7) put(thing('bubble'), 0, 8 - (u - 0.7) * 60);
   }
   ctx.restore();
+  if (caption) { ctx.font = '10px "Jersey 10", monospace'; const w = Math.ceil(ctx.measureText(caption).width) + 8; const bx = X - (w >> 1); const by = Y + R + 6; ctx.fillStyle = '#2c2140'; ctx.fillRect(bx - 1, by - 1, w + 2, 14); ctx.fillStyle = '#fffaf0'; ctx.fillRect(bx, by, w, 12); ctx.fillStyle = '#2c2140'; ctx.fillText(caption, bx + 4, by + 9); }
 }

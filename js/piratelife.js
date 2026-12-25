@@ -23,6 +23,8 @@ import { WRONGS, cook, folk, lootPic, parrot, sight, thing, tonyBits, tonyWrong 
 import { buddyCells } from './guidekit.js';
 
 const FPS = 12.5;
+const FONT = '10px "Jersey 10", monospace';
+const CROSS = [[-4, -2], [2, -2], [-3, -1], [1, -1], [-1, 0], [-3, 1], [1, 1], [-4, 2], [2, 2]]; // X marks the spot
 const SX = MOORED.x; const SY = MOORED.y;
 const DECK = SY + SHIP.waist - 2; // the row the crew's feet are on, behind the rail
 /** Where the buddy steps from the dock to the ship and back, and where things are on board. */
@@ -97,11 +99,13 @@ export function pirateLife(m) {
   const scripts = new Map();
   const running = (name) => scripts.has(name);
   const run = (name, make) => { if (running(name)) return false; scripts.set(name, { g: make(), wait: 0, until: null }); return true; };
-  const stepScripts = (dt) => { for (const [name, q] of [...scripts]) { if (q.until) { if (!q.until(dt)) continue; q.until = null; } else if ((q.wait -= dt) > 0) continue; const { value, done } = q.g.next(); if (done) scripts.delete(name); else if (typeof value === 'function') q.until = value; else q.wait = value || 0; } };
+  const stepScripts = (dt) => { for (const [name, q] of [...scripts]) { if (q.until) { if (!q.until(dt)) continue; q.until = null; } else if ((q.wait -= dt) > 0) continue; let value; let done = true; try { ({ value, done } = q.g.next()); } catch (e) { console.error(e); letGo(); } if (done) scripts.delete(name); else if (typeof value === 'function') q.until = value; else q.wait = value || 0; } };
   const over = (secs, fn) => { let t = 0; return (dt) => { t += dt; fn(Math.min(1, t / secs)); return t >= secs; }; };
   const moveTo = (o, x, y, v, each) => (dt) => { const dx = x - o.x; const dy = y - o.y; const d = Math.hypot(dx, dy); const k = Math.min(d, v * dt); if (d > 0.01) { o.x += (dx / d) * k; o.y += (dy / d) * k; } if (Math.abs(dx) > 1) o.flip = dx < 0; each?.(dt); return d <= v * dt + 0.01; };
   const put = (x, y, face) => act()?.put?.(x, y, face);
   const plain = () => { for (const c of ['v-riding', 'v-boating', 'v-gone', 'v-atop', 'v-backflip', 'v-spinfast', 'scared']) look(c, false); };
+  /** If a gag ever breaks, the buddy is not left hidden or stuck. */
+  const letGo = () => { s.hold = s.gun = s.fight = s.swim = s.jet = s.cards = s.scope = s.aboard = null; s.things = []; s.roll = 0; s.tony.gone = false; s.tony.flash = 0; plain(); };
   /** The buddy in the air from a to b, h high. */
   const leap = (a, b, h, secs, each) => over(secs, (u) => { put(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * h, b.x < a.x ? -1 : 1); each?.(u); });
   /** While one of these has the buddy, the village's own walks wait. */
@@ -141,11 +145,13 @@ export function pirateLife(m) {
       if (l && [4, 9, 14].includes(n)) pages.push(`The crew has voted. You are now ${n === 14 ? 'the CAPTAIN! Look at the flag on the ship.' : `a ${rankOf(n)}!`}`);
       if (h.canBury) pages.push('Now bury a joke for a brother or sister! Tap any patch of loose sand. They might dig it up tomorrow.');
       act()?.read?.({ name: l ? l.name : 'Gold doubloons', pic: lootPic(r.id), pages }); yield 0.8; drop(q); yield sink(c); drop(c);
+      if (s.parrot.x !== PERCH.x) scripts.delete('parrot');
       if (s.parrot.x !== PERCH.x) run('parrot', function* home() { yield* parrotTo(PERCH.x, PERCH.y); }); return;
     }
     yield* GAG[r.gag](p); look('scared', false); s.hold = null;
     if (r.from) { const f = thingUp(() => lootPic('flag'), p); yield rise(f, 0.3); talk(`Got you! From ${r.from.name}`, p.x, p.y - 20, 2.6, 'gag'); say('fizz', p.y); yield 2.6; yield sink(f, 0.3); drop(f); }
     const h = H(true);
+    if (h.shown || r.says) scripts.delete('parrot');
     if (h.shown) { const c = patchOf(h.chest); run('parrot', function* here() { yield* parrotTalk('HERE! Dig HERE! Rrrk!', { x: c.x, y: c.y - 4 }, 3); }); mine('The parrot knows!', 2); } else if (r.says) run('parrot', function* tell() { yield* parrotTalk(HINT[r.says], stayBy(p), 2.2); yield* parrotTo(PERCH.x, PERCH.y); });
     else if (h.done) mine(h.left ? `${h.left} more ${h.left > 1 ? 'digs' : 'dig'} for jokes!` : 'That was my last dig today.', 2);
   }
@@ -174,18 +180,22 @@ export function pirateLife(m) {
     return true;
   };
   function* wheelGag() { yield deckWalk(ON.gang); mine('Hard to starboard!', 1.6); say('heave', DECK); let f = 0; yield over(1.8, (u) => { f = u; s.roll = Math.sin(u * 9) * 3 * (1 - u); s.spin = u * 9; }); s.roll = 0; for (const c of s.crew) c.eek = 1.4; say('bikeBonk', DECK, f); talk('TWANG!', BOARD.x, BOARD.y - 14, 1.2, 'rope'); yield 0.8; mine('Oh. We are still tied up.', 2.2); }
+  /** Today's sight: one not seen yet if it can be, the same all day. */
+  const lookNow = () => { if (best.look?.day === today()) return best.look.n; let n = sightOf(who, today()); if (n < 4 && best.sights.includes(n)) n = [0, 1, 2, 3].find((k) => !best.sights.includes(k)) ?? n; best.look = { day: today(), n }; keepBest(); return n; };
+  /** Looking on for a while, or until a tap. */
+  const gaze = (secs) => { let t = 0; s.scope.skip = false; return (dt) => { t += dt; return s.scope.skip || t >= secs; }; };
   function* nestGag() {
     yield deckWalk(ON.mast); look('v-boating', false);
     yield over(1.6, (u) => { put(NEST.x + (Math.floor(u * 14) % 2 ? 1 : -1), DECK + (NEST.y - DECK) * u, Math.floor(u * 7) % 2 ? 1 : -1); if (Math.random() < 0.12) say('tok', NEST.y); });
     s.aboard.nest = true; put(NEST.x, NEST.y, 1); look('v-riding', true); yield 0.4;
-    const n = sightOf(who, today()); s.scope = { n, t: 0 }; say('snap', NEST.y); mine(SIGHTS[n], 2.6); if (n > 3) say('fanfare', NEST.y); if (!best.sights.includes(n)) { best.sights = [...best.sights, n]; keepBest(); }
-    yield 6.5; talk(`Sights seen: ${best.sights.length} of 6. A new one tomorrow!`, NEST.x + 60, NEST.y + 74, 2.6, 'scope'); yield 2.6; s.scope = null; look('v-riding', false);
+    const n = lookNow(); s.scope = { n, t: 0 }; say('snap', NEST.y); mine(SIGHTS[n], 2.6); if (n > 3) say('fanfare', NEST.y); if (!best.sights.includes(n)) { best.sights = [...best.sights, n]; keepBest(); }
+    yield gaze(4.5); talk(`Sights seen: ${best.sights.length} of 6. ${best.sights.length < 6 ? 'Look again tomorrow!' : 'All of them!'}`, NEST.x + 60, NEST.y + 98, 2.6, 'scope'); yield gaze(2.6); s.bubbles = s.bubbles.filter((b) => b.who !== 'scope'); s.scope = null; look('v-riding', false);
     yield over(1, (u) => put(NEST.x, NEST.y + (DECK - NEST.y) * u, 1)); s.aboard.nest = false; seat(ON.mast, 1); say('thud', DECK);
   }
   function* swimHome(x, y) { look('v-gone', true); s.swim = { x, y, flip: x > BOARD.x }; const by = LINE + 12; yield moveTo(s.swim, Math.max(x, SX + 12), by, 60); yield moveTo(s.swim, BOARD.x, by, 74, () => { s.swim.flip = true; if (Math.random() < 0.4) puff(s.swim.x + 8, s.swim.y, { life: 0.5 }); }); const q = s.swim; s.swim = null; s.aboard = null; plain(); splash(q.x, q.y, 10, 26); yield leap({ x: BOARD.x, y: q.y }, BOARD, 12, 0.4); for (let i = 0; i < 8; i += 1) puff(BOARD.x + rand(-8, 8), BOARD.y - rand(4, 16), { vx: rand(-26, 26), vy: rand(-14, 4), g: 60, life: 0.5, c: '172,238,226' }); }
   function* plankGag() {
     yield deckWalk(ON.plank); look('v-boating', false); const tip = { x: PLANK.x, y: PLANK.y + PLANK.len - 3 };
-    if (!best.plank) { best.plank = 1; keepBest(); talk('Real pirates hardly ever did this. Storybooks made it up!', PLANK.x, DECK - 34, 3.4, 'fact'); }
+    if (!best.plank) { best.plank = 1; keepBest(); mine('Real pirates hardly ever did this.', 2.6); yield 2.6; mine('Storybooks made it up!', 2.2); yield 2.2; }
     yield over(0.9, (u) => put(PLANK.x, DECK + (tip.y - DECK) * u, 1)); for (let i = 0; i < 3; i += 1) { yield over(0.24, (u) => { s.bend = Math.sin(u * Math.PI) * 3; put(tip.x, tip.y + s.bend, 1); }); say('tok', tip.y); }
     const d = Math.floor(Math.random() * DIVES.length); mine(DIVES[d], 1.5); say('whee', tip.y); if (d === 0 || d === 1) { look('v-backflip', true); if (d === 1) look('v-spinfast', true); }
     const end = { x: tip.x + (d === 3 ? 34 : 8), y: LINE + 14 }; s.bend = 0; if (d === 5) { mine('Oops!', 1); yield over(0.5, (u) => put(tip.x, tip.y + (end.y - tip.y) * u * u, 1)); end.x = tip.x; } else yield leap(tip, end, d === 4 ? 40 : 26, d === 3 ? 1.5 : 1, (u) => { if (d === 3) put(tip.x + (end.x - tip.x) * u, tip.y - Math.sin(u * 3.1) * 30 + (end.y - tip.y) * u + (Math.floor(u * 16) % 2) * 3, Math.floor(u * 8) % 2 ? 1 : -1); });
@@ -194,9 +204,9 @@ export function pirateLife(m) {
     yield* swimHome(end.x, end.y); yield 1.6; s.cards = null;
   }
   function* gunGag() {
-    yield deckWalk(ON.gun - 20); look('v-boating', false); yield leap({ x: ON.gun - 20, y: DECK }, { x: ON.gun + 6, y: DECK - 12 }, 12, 0.5); look('v-gone', true); say('thud', DECK); talk('Tap to fire!', ON.gun, DECK - 46, 3, 'gun');
+    yield deckWalk(ON.gun - 20); look('v-boating', false); yield leap({ x: ON.gun - 20, y: DECK }, { x: ON.gun + 6, y: DECK - 12 }, 12, 0.5); look('v-gone', true); say('thud', DECK); talk('Tap when it is FULL!', ON.gun, DECK - 52, 24, 'gun');
     s.gun = { u: 0, t: 0, phase: 'aim' }; yield (dt) => { const G = s.gun; G.t += dt; const k = (G.t * 0.62) % 2; G.u = k < 1 ? k : 2 - k; return G.phase === 'fire' || G.t > 24; };
-    const shot = shotOf(s.gun.u); s.gun.phase = 'fuse'; for (let i = 0; i < 5; i += 1) { puff(ON.gun - 12, DECK - 24, { c: '255,216,90', vx: rand(-20, 20), vy: rand(-30, -6), r: 0.6, gr: 0, life: 0.4 }); say('fizz', DECK); yield 0.12; }
+    s.bubbles = s.bubbles.filter((b) => b.who !== 'gun'); const shot = shotOf(s.gun.u); s.gun.phase = 'fuse'; for (let i = 0; i < 5; i += 1) { puff(ON.gun - 12, DECK - 24, { c: '255,216,90', vx: rand(-20, 20), vy: rand(-30, -6), r: 0.6, gr: 0, life: 0.4 }); say('fizz', DECK); yield 0.12; }
     s.gun = { phase: 'boom', t: 0 }; say('cannon', DECK); s.roll = -3; for (let i = 0; i < 26; i += 1) puff(ON.gun + 24, DECK - 20, { vx: rand(6, 60), vy: rand(-40, 20), r: rand(2, 4), gr: 6, life: rand(0.7, 1.3), c: i % 4 ? '236,232,228' : '255,190,90' }); for (const c of s.crew) c.eek = 1.6;
     look('v-gone', false); look('v-atop', true); look('v-backflip', true); const to = LANDINGS[shot.id]; const from = { x: ON.gun + 20, y: DECK - 22 }; const far = Math.hypot(to.x - from.x, to.y - from.y); mine('WAAAAAAH!', 1.6); say('whee', DECK); s.aboard = null;
     yield leap(from, to, 50 + far * 0.2, 1 + far / 330, (u) => { s.roll *= 0.8; if (Math.random() < 0.6) { const b = buddyAt(); puff(b.x, b.y - 10, { r: 1.4, gr: 2, life: 0.8, a: 0.6 }); } if (u > 0.98) s.roll = 0; }); look('v-backflip', false); s.gun = null; s.roll = 0;
@@ -223,8 +233,11 @@ export function pirateLife(m) {
     act()?.stop?.(); put(TONY.me.x, TONY.me.y, 1); T.x = TONY.x; const F = s.fight = { ready: false, hit: false, miss: 0 }; const fast = 1 + Math.min(1.4, winsToday() * 0.16);
     const pairs = [...PAIRS].sort(() => Math.random() - 0.5); let won = 0; say('clang', T.y); talk(best.wins ? 'YOU again! En garde!' : 'Nobody touches my treasure!', T.x, T.y - 54, 1.8, 'tony'); yield 1.8;
     while (won < 3 && F.miss < 3) {
-      const [a, b] = pairs[(won + F.miss) % pairs.length]; talk(a, T.x, T.y - 54, 2, 'tony'); yield 1.5 / fast + rand(0, 0.7);
-      F.hit = false; F.ready = true; T.flash = 1; say('chime', T.y); if (!best.wins && won === 0) talk('TAP!', TONY.x - 16, T.y - 64, 0.9, 'tap');
+      const [a, b] = pairs[(won + F.miss) % pairs.length]; talk(a, T.x, T.y - 54, 2, 'tony'); yield 1.5 / fast - 0.5 + rand(0, 0.7);
+      // a tap just before the flash is a swing at the air, so hammering away does not win
+      F.early = false; F.soon = true; yield 0.5; F.soon = false; const early = F.early; F.hit = false;
+      if (early) { F.miss += 1; say('whoosh', T.y); mine('Too soon!', 1.4); yield 0.5; talk('Missed me!', T.x, T.y - 54, 1.2, 'tony'); yield 1.2; continue; }
+      F.ready = true; T.flash = 1; say('chime', T.y); if (won + F.miss < 3) talk('TAP!', TONY.x - 20, T.y - 72, 0.9, 'tap');
       const open = 0.95 / fast + 0.12; yield over(open, (u) => { T.swing = u; if (F.hit) { T.swing = Math.min(T.swing, 0.8); } }); F.ready = false; T.flash = 0;
       const mid = { x: (TONY.me.x + T.x) / 2, y: T.y - 16 };
       if (F.hit) { won += 1; stars(mid.x, mid.y, 12); say('clang', T.y); T.pose = 'eek'; T.swing = 0; mine(b, 2); yield 1.9; T.pose = 'stand'; } else { F.miss += 1; T.swing = 0; say('bikeBonk', T.y); stars(TONY.me.x, TONY.me.y - 20, 6, '255,255,255'); mine(F.miss > 2 ? 'Ouch.' : pick(['Bonk! Too slow!', 'Hey! My ear!', 'Not my nose!']), 1.4); yield 1.3; }
@@ -233,7 +246,7 @@ export function pirateLife(m) {
     if (won < 3) { best.now = 0; keepBest(); for (let i = 0; i < 8; i += 1) { T.pose = `dance${i % 2}`; yield 0.22; } talk('I WIN! I WIN! Where is my head?', T.x, T.y - 54, 2.2, 'tony'); T.pose = 'stand'; T.way = 'headless'; say('fanfare', T.y); yield 2.4; T.way = null; mine('Again!', 1.4); return; }
     winsToday(); best.now += 1; best.wins += 1; const record = best.now > best.row; if (record) best.row = best.now; keepBest();
     // he falls apart
-    say('rattle', T.y); T.gone = true; const at = [-14, 10, -4, 20, -24, 4]; const bits = tonyBits().map((im, i) => thingUp(() => im, { x: T.x, y: T.y - [26, 12, 0, 8, 14, 4][i] }, { up: 1, k: i })); yield over(0.7, (u) => bits.forEach((q, i) => { q.x = T.x + at[i] * u; q.y = T.y - [26, 12, 0, 8, 14, 4][i] * (1 - u * u); q.lift = Math.sin(u * Math.PI) * 14; }));
+    say('rattle', T.y); T.gone = true; const at = [0, 22, 9, 31, -9, 16]; const bits = tonyBits().map((im, i) => thingUp(() => im, { x: T.x, y: T.y - [26, 12, 0, 8, 14, 4][i] }, { up: 1, k: i })); yield over(0.7, (u) => bits.forEach((q, i) => { q.x = T.x + at[i] * u; q.y = T.y - [26, 12, 0, 8, 14, 4][i] * (1 - u * u); q.lift = Math.sin(u * Math.PI) * 14; }));
     mine(record && best.now > 1 ? `${best.now} wins in a row! A record!` : best.now > 1 ? `${best.now} wins in a row!` : 'I win!', 2.2); say('fanfare', T.y); yield 1.6; talk('Nobody move. I dropped a rib.', T.x, T.y - 30, 2, 'tony'); yield 2;
     yield over(0.6, (u) => bits.forEach((q, i) => { q.x = T.x + at[i] * (1 - u); q.lift = Math.sin(u * Math.PI) * 22; })); bits.forEach(drop); const left = WRONGS.filter((w) => w !== T.last); T.way = T.last = pick(left); T.gone = false; say('snap', T.y); stars(T.x, T.y - 24, 8, '255,255,255'); yield 0.6;
     talk(pick(['There. Good as new!', 'Much better!', 'Nailed it.', 'Why is everything different?']), T.x, T.y - 62, 2.4, 'tony'); yield 1;
@@ -255,7 +268,7 @@ export function pirateLife(m) {
     const K = s.cook; if (!K.taste) { K.x += K.dx * 9 * dt; if (K.x > COOK.x + 7) K.dx = -1; if (K.x < COOK.x - 7) K.dx = 1; } if (Math.random() < dt * 3) puff(POT.x + rand(-9, 9), 568, { c: '214,232,170', vy: -10, vx: rand(-3, 3), r: 0.8, gr: 1.6, life: 1.6, a: 0.5 });
     s.isle.read = Math.max(0, s.isle.read - dt); if (!s.isle.read && Math.random() < dt * 0.1) s.isle.read = 1.4;
     if (s.nap && Math.random() < dt * 0.22 && !s.bubbles.length) talk('Zzz...', NAP.x + 6, NAP.y - 14, 1.6, 'nap');
-    if (Math.random() < dt * 0.05 && !holds() && !running('parrot') && !s.bubbles.length && inView(PERCH.y, -20)) run('parrot', function* chat() { yield* parrotTalk(pick(PARROT_LINES), PERCH, 2.4); });
+    if (Math.random() < dt * 0.05 && !holds() && !running('parrot') && !s.bubbles.length && !H().shown && inView(PERCH.y, -20)) run('parrot', function* chat() { yield* parrotTalk(pick(PARROT_LINES), PERCH, 2.4); });
     if (m.night) { s.nextGhost -= dt; if (s.nextGhost < 0 && !s.ghost) { s.nextGhost = rand(45, 90); run('ghost', ghostGag); } }
     for (const q of [...s.things]) if (q.gone && (q.gone -= dt) <= 0) drop(q);
     // walked away from the choice of a joke
@@ -269,7 +282,7 @@ export function pirateLife(m) {
   const disc = (ctx, x, y, r) => { const R = Math.max(0.5, r); for (let j = -Math.floor(R); j <= Math.floor(R); j += 1) { const h = Math.floor(Math.sqrt(R * R - j * j)); ctx.fillRect(Math.round(x - h), Math.round(y + j), h * 2 + 1, 1); } };
   const drawBubble = (ctx, b) => {
     let { x, y } = b; if (b.who === 'buddy') { const q = s.swim || buddyAt(); x = q.x; y = q.y - 30; }
-    ctx.font = '10px "Jersey 10", monospace'; const w = Math.ceil(ctx.measureText(b.text).width) + 8; const bx = Math.max(2, Math.min(m.aw - 2 - w, Math.round(x - w / 2))); const by = Math.max(2, Math.round(y - 12));
+    ctx.font = FONT; const w = Math.ceil(ctx.measureText(b.text).width) + 8; const bx = Math.max(2, Math.min(m.aw - 2 - w, Math.round(x - w / 2))); const by = Math.max(2, Math.round(y - 12));
     ctx.fillStyle = '#2c2140'; ctx.fillRect(bx - 1, by - 1, w + 2, 14); ctx.fillStyle = '#fffaf0'; ctx.fillRect(bx, by, w, 12); ctx.fillStyle = '#2c2140'; ctx.fillText(b.text, bx + 4, by + 9);
   };
   let face = null; // the captain's own flag: the buddy's head over two crossed bones
@@ -280,11 +293,11 @@ export function pirateLife(m) {
     const rows = buddyCells(species).slice(0, 13); const xs = rows.flatMap((r) => r.map((v, x) => (v ? x : -1))).filter((x) => x >= 0); const mid = Math.max(...xs) - 7; rows.forEach((r, y) => r.forEach((v, x) => { if (v && x > mid - 8) { g.fillStyle = v; g.fillRect(14 + x - mid, 2 + y, 1, 1); } }));
     face = { id: species, c }; return c;
   };
-  const drawPatch = (ctx, p, dug, wink, now) => {
+  const drawPatch = (ctx, p, dug) => {
     const { x, y } = p;
     if (dug) { ctx.fillStyle = '#e6c18e'; for (const [a, b, w] of [[-9, -4, 18], [-10, -3, 20], [-7, -5, 12]]) ctx.fillRect(x + a, y + b, w, 1); ctx.fillStyle = '#5a3a34'; ctx.fillRect(x - 7, y - 2, 14, 4); ctx.fillRect(x - 5, y - 3, 10, 6); ctx.fillStyle = '#2a2342'; ctx.fillRect(x - 5, y - 2, 10, 2); return; }
-    ctx.fillStyle = '#a87c74'; ctx.fillRect(x - 8, y - 1, 16, 3); ctx.fillRect(x - 6, y + 2, 12, 1); ctx.fillStyle = '#cfa27e'; ctx.fillRect(x - 7, y - 3, 14, 4); ctx.fillStyle = '#f2d5a2'; ctx.fillRect(x - 5, y - 4, 9, 2); ctx.fillRect(x - 6, y - 2, 3, 1); ctx.fillStyle = '#94603f'; for (const [a, b] of [[-3, -1], [2, -2], [5, 0], [-6, 0], [0, 1]]) ctx.fillRect(x + a, y + b, 1, 1);
-    if (wink) { const k = (now / 1700 + x * 0.13) % 1; if (k < 0.22) { const r = Math.round(Math.sin((k / 0.22) * Math.PI) * 3); ctx.fillStyle = '#fff6b0'; ctx.fillRect(x - r, y - 4, r * 2 + 1, 1); ctx.fillRect(x, y - 4 - r, 1, r * 2 + 1); } }
+    ctx.fillStyle = '#5a3a34'; ctx.fillRect(x - 9, y - 2, 18, 5); ctx.fillRect(x - 7, y - 5, 14, 9); ctx.fillStyle = '#b98660'; ctx.fillRect(x - 8, y - 1, 16, 3); ctx.fillRect(x - 6, y + 2, 12, 1); ctx.fillStyle = '#dcae80'; ctx.fillRect(x - 7, y - 3, 14, 4); ctx.fillStyle = '#f8dfae'; ctx.fillRect(x - 6, y - 4, 12, 2); ctx.fillRect(x - 7, y - 2, 3, 1);
+    ctx.fillStyle = PR.red[2]; for (const [a, b] of CROSS) ctx.fillRect(x + a, y - 2 + b, 2, 1);
   };
   const HEAP = [[0, -20, 'hat'], [-20, -13, 'flag'], [-9, -14, 'leg'], [11, -14, 'hook'], [22, -13, 'spyglass'], [-25, -6, 'map'], [-13, -7, 'compass'], [0, -7, 'beard'], [13, -7, 'socks'], [25, -6, 'patch'], [-20, 1, 'biscuit'], [-7, 1, 'doubloon'], [5, 1, 'tooth'], [19, 1, 'hammock']];
   const drawHeap = (ctx, found) => {
@@ -299,15 +312,41 @@ export function pirateLife(m) {
     ctx.fillStyle = PR.tar[4]; ctx.fillRect(top[0], y - 14, 2, 18); if (h.found.length >= LOOT.length) { const c = captainFlag(h.species); for (let i = 0; i < 28; i += 1) ctx.drawImage(c, i, 0, 1, 19, top[0] + 2 + i, y - 16 + Math.round(Math.sin(now / 170 - i * 0.4) * 1.8 * (i / 28)), 1, 19); } else flag(ctx, top[0] + 2, y - 13, now / 1500);
     ctx.drawImage(ship(), x, y);
     // the crew stands behind the rail, so their legs don't show
-    s.crew.forEach((c, i) => { const pose = s.cards ? 'up' : c.eek ? 'eek' : Math.abs(c.tx - c.x) > 1 ? `walk${Math.floor(now / 160) % 2}` : 'walk0'; const cx = s.cards ? ON.x0 + 4 + i * 17 : c.x; ctx.save(); ctx.beginPath(); ctx.rect(0, 0, m.aw, DECK + bob + 1); ctx.clip(); foot(ctx, crab(pose, c.k), cx + roll, DECK + bob + 3 - (s.cards ? 3 : 0)); ctx.restore(); if (s.cards && s.cards.t > 0.5 + i * 0.25) { const w = 12; const X = Math.round(cx - w / 2); const Y = DECK - 27; ctx.fillStyle = INK; ctx.fillRect(X - 1, Y - 1, w + 2, 13); ctx.fillStyle = '#fffaf0'; ctx.fillRect(X, Y, w, 11); ctx.fillStyle = PR.red[2]; ctx.font = '10px "Jersey 10", monospace'; ctx.fillText(s.cards.n[i], X + 6 - ctx.measureText(s.cards.n[i]).width / 2, Y + 9); } });
+    s.crew.forEach((c, i) => { const pose = s.cards ? 'up' : c.eek ? 'eek' : Math.abs(c.tx - c.x) > 1 ? `walk${Math.floor(now / 160) % 2}` : 'walk0'; const cx = s.cards ? ON.x0 + 4 + i * 17 : c.x; ctx.save(); ctx.beginPath(); ctx.rect(0, 0, m.aw, DECK + bob + 1); ctx.clip(); foot(ctx, crab(pose, c.k), cx + roll, DECK + bob + 3 - (s.cards ? 3 : 0)); ctx.restore(); });
     // the cannon at her bow, looking out over the rail
-    { const G = s.gun; const back = G?.phase === 'boom' ? -4 : 0; img(ctx, cannon(), x + 90 + back, DECK + bob - 27, true); }
+    { const G = s.gun; const back = G?.phase === 'boom' ? -4 : 0; ctx.save(); ctx.beginPath(); ctx.rect(0, 0, m.aw, DECK + bob + 1); ctx.clip(); ctx.fillStyle = 'rgba(27,20,48,0.25)'; ctx.fillRect(x + 92, DECK + bob - 1, 38, 2); img(ctx, cannon(), x + 90 + back, DECK + bob - 24, true); ctx.restore(); }
     // the plank, out over the side
     for (let j = 0; j < PLANK.len; j += 1) { const b = Math.round((s.bend || 0) * (j / PLANK.len)); ctx.fillStyle = INK; ctx.fillRect(PLANK.x - 6 + roll, PLANK.y + j + b + bob, 13, 1); ctx.fillStyle = j > PLANK.len - 3 ? PR.tar[3] : j % 9 === 8 ? PR.tar[3] : PR.tar[6]; ctx.fillRect(PLANK.x - 5 + roll, PLANK.y + j + b + bob, 11, 1); ctx.fillStyle = PR.tar[5]; ctx.fillRect(PLANK.x + 3 + roll, PLANK.y + j + b + bob, 3, 1); }
     ctx.fillStyle = 'rgba(240,255,250,0.9)'; for (let i = 8; i < SHIP.w - 28; i += 1) if ((i + Math.floor(now / 170)) % 6 > 1) ctx.fillRect(x + i, SY + SHIP.water + Math.round(Math.sin(i * 0.5 + now / 300)), 1, 1);
     // her rope to the dock
     ctx.fillStyle = PR.sail[2]; for (let i = 0; i <= 14; i += 1) ctx.fillRect(Math.round(203 + (x + 8 - 203) * (i / 14)), Math.round(372 + Math.sin((i / 14) * Math.PI) * (s.roll ? 0 : 4)), 1, 1);
-    if (s.gun?.phase === 'aim') { const X = ON.gun - 24; const Y = DECK - 45; const u = s.gun.u; ctx.fillStyle = INK; ctx.fillRect(X - 1, Y - 1, 52, 8); for (let i = 0; i < 50; i += 1) { ctx.fillStyle = i / 50 > u ? '#5a5672' : i < 20 ? PR.gold[3] : i < 45 ? PR.red[3] : '#7ef0a0'; ctx.fillRect(X + i, Y, 1, 6); } ctx.fillStyle = '#ffffff'; ctx.fillRect(X + 45, Y - 2, 1, 10); }
+  };
+
+  /** A picture card over the buddy: which joke to bury, and how. */
+  const drawChoice = (ctx, h) => {
+    const { x, y } = buddyAt(); const g = gagOf(h.gags[s.choose.i % h.gags.length]);
+    const im = g.id === 'crab' ? crab('up', 1) : g.id === 'hole' ? null : thing({ water: 'fish', spring: 'snake', sign: 'nope', mole: 'mole0' }[g.id] || g.id);
+    ctx.font = FONT; const lines = [[g.name, 32, INK], ['tap me: next joke', 42, '#6a5f80'], ['tap the X: BURY IT!', 52, PR.red[2]]]; const w = Math.max(...lines.map(([t]) => Math.ceil(ctx.measureText(t).width))) + 10;
+    const X = clamp(Math.round(x - w / 2), 3, m.aw - w - 3); const Y = Math.max(3, Math.round(y - 90)); ctx.fillStyle = INK; ctx.fillRect(X - 1, Y - 1, w + 2, 58); ctx.fillRect(Math.round(x) - 2, Y + 57, 5, 4); ctx.fillStyle = '#fffaf0'; ctx.fillRect(X, Y, w, 56);
+    if (im) ctx.drawImage(im, X + Math.round((w - im.width) / 2), Y + 14 - Math.round(im.height / 2)); else { ctx.fillStyle = INK; disc(ctx, X + (w >> 1), Y + 13, 6); }
+    for (const [t, dy, c] of lines) { ctx.fillStyle = c; ctx.fillText(t, Math.round(X + w / 2 - ctx.measureText(t).width / 2), Y + dy); }
+  };
+  /** What a kid has to read or tap in time: over everything, and at night with the lights, so it stays bright. */
+  const drawCues = (ctx, now) => {
+    const h = H();
+    // the X on each patch, winking while there is a dig left
+    for (const p of PATCHES) {
+      if (h.tries.includes(p.id) || s.things.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 24) || (s.hold && Math.hypot(buddyAt().x + 17 - p.x, buddyAt().y - p.y) < 6)) continue;
+      const mineNow = s.choose?.p === p; const wink = mineNow || (h.shown ? h.chest === p.id : h.left > 0 || h.canBury); if (m.night) { ctx.fillStyle = PR.red[3]; for (const [a, b] of CROSS) ctx.fillRect(p.x + a, p.y - 2 + b, 2, 1); }
+      const k = (now / (mineNow || h.shown ? 850 : 1900) + p.x * 0.13) % 1; if (wink && k < 0.24) { const r = Math.round(Math.sin((k / 0.24) * Math.PI) * 4); ctx.fillStyle = '#fff6b0'; ctx.fillRect(p.x + 5 - r, p.y - 5, r * 2 + 1, 1); ctx.fillRect(p.x + 5, p.y - 5 - r, 1, r * 2 + 1); }
+    }
+    ctx.font = FONT;
+    if (s.cards) [0, 1, 2].forEach((i) => { if (s.cards.t < 0.5 + i * 0.25) return; const X = ON.x0 - 2 + i * 17; const Y = DECK - 27; ctx.fillStyle = INK; ctx.fillRect(X - 1, Y - 1, 14, 13); ctx.fillStyle = '#fffaf0'; ctx.fillRect(X, Y, 12, 11); ctx.fillStyle = PR.red[2]; ctx.fillText(s.cards.n[i], Math.round(X + 6 - ctx.measureText(s.cards.n[i]).width / 2), Y + 9); });
+    if (s.gun?.phase === 'aim') { const X = ON.gun - 24; const Y = DECK - 45; const u = s.gun.u; const top = Math.floor(now / 160) % 2 ? '#ffffff' : '#7ef0a0'; ctx.fillStyle = INK; ctx.fillRect(X - 1, Y - 1, 52, 8); for (let i = 0; i < 50; i += 1) { ctx.fillStyle = i >= 45 ? (i / 50 > u ? '#3f8a62' : top) : i / 50 > u ? '#5a5672' : i < 20 ? PR.gold[2] : PR.gold[4]; ctx.fillRect(X + i, Y, 1, 6); } }
+    if (T.flash && !T.gone) { const r = 6 + Math.floor(now / 90) % 4; const gx = T.x - 18; const gy = T.y - 34; ctx.fillStyle = 'rgba(255,224,110,0.35)'; disc(ctx, gx, gy, 14); ctx.fillStyle = '#ffffff'; ctx.fillRect(gx - r, gy - 1, r * 2 + 1, 2); ctx.fillRect(gx - 1, gy - r, 2, r * 2 + 1); ctx.fillStyle = PR.gold[4]; ctx.fillRect(gx - 2, gy - 2, 4, 4); }
+    if (s.scope) sight(ctx, NEST.x + 62, NEST.y + 26, 40, s.scope.n, s.scope.t, ghost('joy'));
+    if (s.choose && h.gags.length) drawChoice(ctx, h);
+    for (const b of s.bubbles) drawBubble(ctx, b);
   };
 
   const walkThen = (x, y, name, gag, reach = 16) => { if (!act() || running(name)) return true; act().walk(x, y, () => { const b = buddyAt(); if (Math.hypot(b.x - x, b.y - y) < reach) run(name, gag); }); return true; };
@@ -325,14 +364,14 @@ export function pirateLife(m) {
     },
     draw(ctx, frame) {
       const now = frame * (1000 / FPS); const h = H(); const list = []; const add = (y, fn) => list.push([y, fn]);
-      for (const p of PATCHES) drawPatch(ctx, p, h.tries.includes(p.id), (h.shown && h.chest === p.id) || (h.canBury && !h.tries.includes(p.id)), now);
+      for (const p of PATCHES) drawPatch(ctx, p, h.tries.includes(p.id));
       add(CAVE.y - 40, () => drawHeap(ctx, h.found));
       add(LINE, () => drawShip(ctx, now));
       add(COOK.y, () => { const K = s.cook; foot(ctx, cook(K.taste ? 'up' : `walk${Math.floor(now / 200) % 2}`), K.x, K.y); img(ctx, thing('spoon'), K.x + 8, K.y - 20 - (K.taste ? 4 : Math.floor(now / 300) % 2)); });
       if (s.nap) add(NAP.y, () => foot(ctx, folk('nap'), NAP.x - 1, NAP.y - 3 + (Math.floor(now / 1100) % 2)));
       if (s.flyer) add(9000, () => { const f = s.flyer; ctx.save(); ctx.translate(Math.round(f.x), Math.round(f.y)); ctx.rotate(f.a * (Math.PI / 4)); ctx.drawImage(folk('nap'), -10, -5); ctx.restore(); });
       if (!s.boat) add(ISLE.y, () => foot(ctx, folk(s.isle.read > 0 ? 'read1' : 'read0'), ISLE.x, ISLE.y)); else add(s.boat.y, () => { ripple(ctx, s.boat.x, s.boat.y - 1, 14); foot(ctx, folk(`row${Math.floor(now / 340) % 2}`), s.boat.x, s.boat.y, !s.boat.flip); });
-      if (!T.gone) add(T.y, () => { const im = T.way ? tonyWrong(T.way) : tony(T.pose); const hop = s.fight ? Math.abs(Math.sin(now / 170)) * 1.5 : 0; const X = T.x; ctx.fillStyle = 'rgba(27,20,48,0.22)'; ctx.fillRect(X - 10, T.y, 21, 2); foot(ctx, im, X, T.y - hop, true); if (!T.way || s.fight) { const u = T.swing; ctx.save(); ctx.translate(X - 10, Math.round(T.y - 18 - hop)); ctx.rotate(s.fight ? (T.flash ? -0.4 - u * 1.9 : 0.5) : 1); ctx.scale(-1, 1); ctx.drawImage(cutlass(), -2, -12); ctx.restore(); if (T.flash) { const r = 3 + Math.floor(now / 90) % 3; ctx.fillStyle = '#ffffff'; const gx = X - 18; const gy = T.y - 34; ctx.fillRect(gx - r, gy, r * 2 + 1, 1); ctx.fillRect(gx, gy - r, 1, r * 2 + 1); ctx.fillStyle = PR.gold[4]; ctx.fillRect(gx - 1, gy - 1, 3, 3); } } });
+      if (!T.gone) add(T.y, () => { const im = T.way ? tonyWrong(T.way) : tony(T.pose); const hop = s.fight ? Math.abs(Math.sin(now / 170)) * 1.5 : 0; const X = T.x; ctx.fillStyle = 'rgba(27,20,48,0.22)'; ctx.fillRect(X - 10, T.y, 21, 2); foot(ctx, im, X, T.y - hop, true); if (!T.way || s.fight) { const u = T.swing; ctx.save(); ctx.translate(X - 10, Math.round(T.y - 18 - hop)); ctx.rotate(s.fight ? (T.flash ? -0.4 - u * 1.9 : 0.5) : 1); ctx.scale(-1, 1); ctx.drawImage(cutlass(), -2, -12); ctx.restore(); } });
       if (s.fight || running('fight')) add(T.y + 1, () => { if (T.gone) return; const b = buddyAt(); const u = s.fight?.hit ? 1 : 0; ctx.save(); ctx.translate(Math.round(b.x + 9), Math.round(b.y - 8)); ctx.rotate(u ? -0.1 : 0.4); ctx.drawImage(cutlass(), -1, -12); ctx.restore(); });
       for (const q of s.things) add(q.y + 0.5, () => {
         const im = q.im(); const up = q.up; const x = q.x - im.width / 2 + (q.sway || 0); const y = q.y - im.height * up - (q.lift || 0);
@@ -345,10 +384,8 @@ export function pirateLife(m) {
       if (s.swim) add(s.swim.y, () => { const q = s.swim; ripple(ctx, q.x, q.y, 9); const cells = buddyCells(h.species || 'fox'); cells.slice(0, 11).forEach((r, y) => r.forEach((v, x) => { if (!v) return; ctx.fillStyle = v; ctx.fillRect(Math.round(q.x) + (q.flip ? 10 - x : x - 10), Math.round(q.y) - 10 + y + (Math.floor(now / 300) % 2), 1, 1); })); });
       { const P = s.parrot; add(P.pose.startsWith('fly') ? 9000 : P.y + (P.y === PERCH.y ? 40 : 6), () => { const im = parrot(P.pose); if (P.pose.startsWith('fly')) img(ctx, im, P.x - 7, P.y - 6, !P.flip); else img(ctx, im, P.x - (P.flip ? 8 : 5), P.y - 11, P.flip); }); }
       list.sort((a, b) => a[0] - b[0]).forEach(([, fn]) => fn());
-      if (s.scope) sight(ctx, NEST.x + 62, NEST.y + 26, 40, s.scope.n, s.scope.t, ghost('joy'));
-      if (s.choose && h.gags.length) { const { x, y } = buddyAt(); const g = gagOf(h.gags[s.choose.i % h.gags.length]); const im = g.id === 'crab' ? crab('up', 1) : g.id === 'water' ? thing('fish') : g.id === 'spring' ? thing('snake') : g.id === 'sign' ? thing('nope') : g.id === 'mole' ? thing('mole0') : g.id === 'hole' ? null : thing(g.id); ctx.font = '10px "Jersey 10", monospace'; const w = Math.max(58, Math.ceil(ctx.measureText(g.name).width) + 10); const X = clamp(Math.round(x - w / 2), 3, m.aw - w - 3); const Y = Math.max(3, Math.round(y - 74)); ctx.fillStyle = INK; ctx.fillRect(X - 1, Y - 1, w + 2, 42); ctx.fillRect(Math.round(x) - 2, Y + 41, 5, 4); ctx.fillStyle = '#fffaf0'; ctx.fillRect(X, Y, w, 40); if (im) ctx.drawImage(im, X + Math.round((w - im.width) / 2), Y + 12 - Math.round(im.height / 2) + 2); else { ctx.fillStyle = INK; for (let j = -4; j <= 4; j += 1) { const k = Math.round(Math.sqrt(16 - j * j) * 2.4); ctx.fillRect(X + (w >> 1) - k, Y + 14 + j, k * 2, 1); } } ctx.fillStyle = '#2c2140'; ctx.fillText(g.name, X + w / 2 - ctx.measureText(g.name).width / 2, Y + 31); ctx.fillStyle = PR.red[2]; ctx.fillText('tap: next', X + w / 2 - ctx.measureText('tap: next').width / 2, Y + 39); }
       for (const q of s.parts) { const k = q.t / q.life; ctx.fillStyle = `rgba(${q.c},${(q.a * (1 - k)).toFixed(3)})`; disc(ctx, q.x, q.y, q.r + q.gr * k); }
-      for (const b of s.bubbles) drawBubble(ctx, b);
+      if (!m.night) drawCues(ctx, now);
     },
     /** What shines by itself at night: the ship's windows and lantern, the skull's eyes, and the ghost ship. */
     glow(ctx, frame) {
@@ -358,18 +395,19 @@ export function pirateLife(m) {
       const G = s.ghost; if (G) {
         const im = tinted('ghostship|life', ship(), GHOSTLY, 214); const by = Math.round(Math.sin(now / 500) * 2) + Math.round((1 - G.up) * SHIP.water); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, m.aw, G.y - 2); ctx.clip(); img(ctx, im, G.x - 79, G.y - SHIP.water + by); for (let i = 0; i < 3; i += 1) foot(ctx, ghost(G.boo === 2 ? 'eek' : 'boo', Math.floor(now / 160) % 3), G.x - 24 + i * 22, G.y - 28 + by - (G.boo ? Math.abs(Math.sin(now / 120 + i)) * 6 : 0)); ctx.restore();
         ctx.fillStyle = 'rgba(192,248,216,0.8)'; for (let i = -58; i < 50; i += 1) if ((i + Math.floor(now / 170)) % 6 > 1) ctx.fillRect(Math.round(G.x) + i, G.y - 2, 1, 1);
-        for (const b of s.bubbles) if (b.who === 'ghosts') drawBubble(ctx, b);
       }
+      drawCues(ctx, now);
     },
     /** A tap (map coords). */
     poke(x, y) {
       const hit = (X, Y, rx, ry = rx) => Math.abs(x - X) < rx && Math.abs(y - Y) < ry;
       if (s.gun?.phase === 'aim') { s.gun.phase = 'fire'; return true; }
-      if (s.fight) { if (s.fight.ready) s.fight.hit = true; return true; }
+      if (s.fight) { if (s.fight.ready) s.fight.hit = true; else if (s.fight.soon) s.fight.early = true; return true; }
+      if (s.scope && s.scope.t > 1.5) { s.scope.skip = true; return true; }
       if (holds()) return false; // (ferry() keeps where it was going)
-      if (s.choose) { const b = buddyAt(); if (hit(b.x, b.y - 44, 34, 36) && !hit(s.choose.p.x, s.choose.p.y, 9, 7)) { s.choose.i += 1; say('tap', y); return true; } }
+      if (s.choose) { const b = buddyAt(); if (hit(b.x, b.y - 46, 46, 48) && !hit(s.choose.p.x, s.choose.p.y, 9, 7)) { s.choose.i += 1; say('tap', y); return true; } }
       for (const p of PATCHES) if (hit(p.x, p.y - 1, 12, 9)) return tapPatch(p);
-      if (s.choose) s.choose = null;
+      if (s.choose) { s.choose = null; mine('Maybe later.', 1.2); }
       // the ship
       if (hit(NEST.x, NEST.y - 2, 15, 16)) return onDeck(nestGag);
       if (hit(PLANK.x, PLANK.y + 13, 11, 15)) return onDeck(plankGag);

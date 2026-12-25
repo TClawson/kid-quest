@@ -241,7 +241,7 @@ function hullHouseP(px, X, Y, w, h, o) {
     b.rect(wx - 1, floor - 1, w - wx * 2 + 2, 2, T[2], 'wood');
     for (const x of [wx - 1, w - wx - 2]) { b.rect(x, eave - 4, 3, floor - eave + 4, T[4], 'wood'); b.rect(x, eave - 4, 1, floor - eave + 4, T[6], 'wood'); }
     // the hull: a boat's side view with her keel in the air, the bow swept up at the right
-    const top = (x) => { const u = (x - w / 2) / (w / 2 + 3); return Math.round(5 + (eave - 9) * Math.abs(u) ** (u > 0 ? 2.5 : 3.4)); };
+    const top = (x) => { const u = (x - w / 2) / (w / 2 + 3); return Math.round(5 + (eave - 9) * Math.abs(u) ** (u > 0 ? 1.7 : 3.4)); };
     const rim = (x) => { const u = (x - w / 2) / (w / 2 + 3); return eave - Math.round(1.5 * u * u) + (u > 0.8 ? -Math.round((u - 0.8) * 16) : 0); };
     for (let x = -5; x < w + 5; x += 1) {
       const y0 = top(x); const y1 = rim(x); if (y0 > y1) continue;
@@ -250,7 +250,7 @@ function hullHouseP(px, X, Y, w, h, o) {
         const n = h2(Math.floor((x + Math.floor(r) * 23) / 46), Math.floor(r), w); const joint = (x + Math.floor(r) * 23 + 230) % 46 === 0;
         let l = 5.2 - v * 2.2 - Math.max(0, u) * 1.2 + (n - 0.5) * 1.1 + (f < 0.22 ? 0.9 : 0);
         let c; if (joint) c = T[1]; else if (f > 0.86) c = T[v > 0.6 ? 1 : 2]; else c = tone(T, l, x, y, 0.7);
-        if (Math.floor(r) === 4 || Math.floor(r) === 5) { l = 2.6 - Math.max(0, u) * 1.2 + (f < 0.2 && Math.floor(r) === 4 ? 1 : 0) - (Math.floor(r) === 5 ? 0.4 : 0); c = f > 0.9 && Math.floor(r) === 5 ? ST[0] : ST[clamp(Math.round(l + (bayer(x, y) - 0.5) * 0.7), 0, 3)]; if (h2(x >> 1, y >> 1, w + 5) > 0.95) c = T[4]; }
+        if (Math.floor(r) === 5) { l = 2.7 - Math.max(0, u) * 1.2 + (f < 0.2 ? 1 : 0) - f * 0.4; c = f > 0.86 || f < 0.06 ? ST[0] : ST[clamp(Math.round(l + (bayer(x, y) - 0.5) * 0.7), 0, 3)]; if (h2(x >> 1, y >> 1, w + 5) > 0.95) c = T[4]; }
         // green weed left on her bottom
         const moss = vnoise(x, y, 9, w + 2) - v * 0.55; if (moss > 0.5 && v < 0.5) c = tone(LF, 3.4 - v * 3 - u, x, y, 1.4);
         b.set(x, y, c, 'roof');
