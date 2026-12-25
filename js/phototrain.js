@@ -52,8 +52,9 @@ import {
 import { addPop } from './meter.js';
 import { mix, ramp, h2, rgbHex, keptCanvas, lostCanvas } from './pixelkit.js';
 import { C } from './lakekit.js';
-import { skyTone, trainClouds, paintFarCell, paintTrainGround, paintTrainWater, FAR, seaLand, keysProp, bridgeArch } from './trainart.js';
+import { skyTone, trainClouds, paintFarCell, paintTrainGround, paintTrainWater, FAR, seaLand, keysProp, bridgeArch, buccaneerSights } from './trainart.js';
 import { seasonOf } from './seasons.js';
+import { PR } from './pirateart.js';
 
 export const GAME_SECONDS = 110;
 /**
@@ -187,6 +188,12 @@ const THEMES = {
     covers: { tree: 'mangrove', bush: 'seagrape', rock: 'reefrock', reeds: 'seaoats', log: 'driftwood' }, perchKind: 'piling', warm: true, fore: '#6cb658', bank: '#ecdcc2', clues: ['tracks', 'feather', 'shell'],
     weatherNames: { sunny: { name: 'Sunny', icon: '☀️' }, rain: { name: 'Warm shower', icon: '🌦️' }, snow: { name: 'Warm shower', icon: '🌦️' }, mist: { name: 'Sea haze', icon: '🌫️' }, wind: { name: 'Sea breeze', icon: '🌴' } },
   },
+  'bg-pirate': { // the smugglers' mine cart, along the shore of Buccaneer Bay; the sun goes down on the way (dusk)
+    sky: ['#3fa6ea', '#d8f4f4'], hills: ['#5aa66c', '#33805a'], far: 'buccaneer', ground: [PR.sand[5], PR.grass[4], PR.sand[2]],
+    water: [PR.sea[6], PR.sea[4], PR.sea[2]], props: ['trainpalm', 'kegs', 'seagrape', 'bananatree', 'skullrock', 'buriedchest', 'trainpalm', 'wreck', 'lookout', 'seagrape', 'oldanchor', 'bananatree'], train: [PR.tar[4], PR.gold[2]], cart: true,
+    covers: { tree: 'bananatree', bush: 'seagrape', rock: 'skullrock', reeds: 'wreck', log: 'kegs' }, perchKind: 'shipmast', warm: true, dusk: true, skyBody: 'sunset', tunnelStyle: 'smugglers', fore: PR.leaf[4], bank: PR.sand[3], clues: ['tracks', 'feather', 'shell'],
+    weatherNames: { sunny: { name: 'Sunny', icon: '☀️' }, rain: { name: 'Warm shower', icon: '🌦️' }, snow: { name: 'Warm shower', icon: '🌦️' }, mist: { name: 'Sea mist', icon: '🌫️' }, wind: { name: 'Fair wind', icon: '⛵' } },
+  },
   'bg-rainbow': {
     sky: ['#c5f6fa', '#fff0f6'], hills: ['#96f2d7', '#fcc2d7'], far: 'candy', ground: ['#8ce99a', '#69db7c', '#fcc2d7'],
     props: ['lollipop', 'gumdrop', 'candytree', 'cane', 'lollipop', 'gumdrop', 'flowers', 'pond'], train: ['#f783ac', '#ffffff'],
@@ -263,6 +270,7 @@ export const ROUTES = {
   'bg-west': { name: 'the Prairie Dog Town', props: ['burrow', 'sagebrush', 'burrow', 'sagebrush', 'burrow', 'redrock'], far: 'hills', hills: ['#c8a46a', '#b08a50'], ground: ['#c8b46a', '#a89a50', '#8a5a30'] },
   'bg-zion': { name: 'the Narrows', props: ['sandrock', 'canyonfern', 'sandrock', 'canyonfern', 'goblin', 'sandrock'], far: 'narrows', ground: ['#dcb890', '#c89a72', '#8f403c'], dim: 0.12 },
   'bg-keys': { name: 'the Mangrove Tunnels', props: ['mangrove', 'mangrove', 'driftwood', 'mangrove', 'mangrove', 'reefrock', 'mangrove'], ground: ['#8fae5e', '#5c8a52', '#4a3a3a'], hills: ['#3f8a5e', '#2c6e4c'], bank: '#6a5a4a', water: ['#74c4b0', '#3a9a90', '#22707a'], dim: 0.12 },
+  'bg-pirate': { name: 'the Smugglers\' Path', props: ['wreck', 'kegs', 'bananatree', 'skullrock', 'bananatree', 'buriedchest', 'kegs', 'seagrape'], ground: [PR.grass[4], PR.grass[2], PR.tar[3]], hills: [PR.leaf[3], PR.leaf[2]], bank: PR.tar[3], water: [PR.sea[5], PR.sea[3], PR.sea[1]], dim: 0.12 },
   'bg-rainbow': { name: 'the Gumdrop Grove', props: ['gumdrop', 'gumdrop', 'candytree', 'lollipop', 'gumdrop'] },
   'bg-galaxy': { name: 'the Asteroid Field', props: ['asteroid', 'asteroid', 'goldcrystal', 'asteroid'], far: 'craters' },
 };
@@ -1564,7 +1572,7 @@ export class PhotoTrain {
           for (let j = -26; j <= 26; j += 1) { const half = Math.round(13 * Math.sqrt(1 - (j * j) / 676)); P('#0b0620', sx - half, ty - 40 + j, half * 2 + 1, 1); }
         }
       } else if (b > -120 && a < W + 120) {
-        const hill = style === 'lava' ? '#3d3330' : style === 'cave' ? '#4a6a8a' : style === 'gate' ? '#9aa0a6' : style === 'sandstone' ? '#c87152' : th.snow ? '#e9eef5' : th.stars ? '#7d82a8' : mix(th.hills[1], g[1], 0.5);
+        const hill = style === 'lava' ? '#3d3330' : style === 'cave' ? '#4a6a8a' : style === 'gate' ? '#9aa0a6' : style === 'sandstone' ? '#c87152' : style === 'smugglers' ? PR.rock[3] : th.snow ? '#e9eef5' : th.stars ? '#7d82a8' : mix(th.hills[1], g[1], 0.5);
         if (style === 'gate') { // the castle gatehouse: a stone wall with battlements and two towers
           const x0 = Math.max(-10, Math.floor(a - 40)); const x1 = Math.min(W + 10, Math.ceil(b + 40));
           if (x1 > x0) {
@@ -1583,6 +1591,10 @@ export class PhotoTrain {
           if (style === 'lava' && (i * 5) % 17 === 0) { P('#ff6b1a', i, top + 10 + (i % 19), 1, 4); P('#ffd43b', i, top + 11 + (i % 19), 1, 1); }
           else if (style === 'cave' && (i * 7) % 29 === 0) { P('#ff8787', i, top + 1, 2, 3); P('#ffa94d', i + 3, top, 1, 4); }
           else if (style === 'sandstone') { for (let q = 9; q < ty - top; q += 11) P(q < 26 ? '#ecd0ac' : '#b05745', i, top + q + Math.round(Math.sin(i / 14 + q) * 2), 1, 2); if ((i * 7) % 31 === 0) P('#8f403c', i, top + 14, 1, 26 + (i % 23)); if (e > 14 && (i * 5) % 37 < 9) P(th.snow ? '#f4f8fd' : '#548c48', i, top - 2, 1, 4); }
+          else if (style === 'smugglers') { // purple rock with cracks and ledges, jungle hanging over its top
+            const w = Math.floor(i + this.dist * Z); const n = 5 + h2(w >> 2, 3) * 9; if (e > 8) { P(PR.leaf[2], i, top - 3, 1, n + 3); P(PR.leaf[h2(w >> 1, 5) > 0.5 ? 4 : 3], i, top - 3, 1, n * 0.55); if (w % 13 === 0) P(PR.leaf[3], i, top + n, 1, 8 + (w % 11)); }
+            for (let q = 22; q < ty - top; q += 15) { if (h2(w >> 4, q, 6) < 0.45) continue; const yy = top + q + Math.round(Math.sin(w / 11 + q) * 2.4 + Math.sin(w / 4) * 0.8); P(PR.rock[1], i, yy, 1, 1); P(PR.rock[4], i, yy + 1, 1, 2); } const cl = Math.min(14 + h2(Math.floor(w / 37), 7) * 40, ty - top - 22); if (cl > 4 && w % 37 < 2) P(PR.rock[w % 37 ? 4 : 1], i, top + 20 + h2(Math.floor(w / 37), 8) * 10, 1, cl - 10 > 0 ? cl - 10 : 2);
+          }
           else if (!th.stars && !th.snow && (i * 7) % 23 === 0) { P(mix(hill, '#ffffff', 0.3), i, top + 6 + (i % 13), 1, 2); P(mix(hill, '#ffffff', 0.3), i + 2, top + 5 + (i % 13), 1, 3); }
         }
         for (const sx of [a, b]) {
@@ -1593,12 +1605,18 @@ export class PhotoTrain {
             const out = u <= 0 ? 29 : u <= 29 ? Math.round(Math.sqrt(29 * 29 - u * u)) : -1;
             const inn = u <= 0 ? 20 : u <= 20 ? Math.round(Math.sqrt(20 * 20 - u * u)) : -1;
             if (out < 0) continue;
-            const [s0, s1, s2] = style === 'lava' ? ['#1a1210', '#4a3a34', '#2b211d'] : style === 'cave' ? ['#1f3550', '#3d5a7a', '#2f4a68'] : style === 'sandstone' ? ['#5a2834', '#a44e42', '#e2c8a6'] : ['#3b3f46', '#5c636a', '#868e96'];
+            const [s0, s1, s2] = style === 'lava' ? ['#1a1210', '#4a3a34', '#2b211d'] : style === 'cave' ? ['#1f3550', '#3d5a7a', '#2f4a68'] : style === 'sandstone' ? ['#5a2834', '#a44e42', '#e2c8a6'] : style === 'smugglers' ? [PR.ink, PR.rock[2], PR.rock[4]] : ['#3b3f46', '#5c636a', '#868e96'];
             P(s0, sx - out - 1, ty - d, out * 2 + 3, 1);
             P((d + Math.floor(sx)) % 6 < 1 ? s1 : s2, sx - out, ty - d, out * 2 + 1, 1);
             if (inn >= 0) P(style === 'lava' ? '#3a1408' : '#15111c', sx - inn, ty - d, inn * 2 + 1, 1);
             if (style === 'lava' && inn >= 0) { P('#ff6b1a', sx - inn, ty - d, 1, 1); P('#ff6b1a', sx + inn, ty - d, 1, 1); }
             if (style === 'gate' && inn >= 0 && d > 30 && d % 4 === 0) P('#343a40', sx - inn, ty - d, inn * 2 + 1, 1); // the portcullis, raised
+          }
+          if (style === 'smugglers') { // the smugglers' door: a timber frame, a skull on the beam, a lantern on each side
+            for (const s2 of [-1, 1]) { const x = sx + s2 * 25 - 4; P(PR.ink, x - 1, ty - 47, 10, 48); P(PR.tar[4], x, ty - 46, 8, 46); P(PR.tar[6], x, ty - 46, 2, 46); P(PR.tar[2], x + 6, ty - 46, 2, 46); for (let q = 0; q < 4; q += 1) P(PR.tar[3], x + 3, ty - 40 + q * 11, 1, 7); }
+            P(PR.ink, sx - 37, ty - 58, 75, 12); P(PR.tar[4], sx - 36, ty - 57, 73, 10); P(PR.tar[6], sx - 36, ty - 57, 73, 2); P(PR.tar[2], sx - 36, ty - 49, 73, 2); for (let q = -30; q <= 30; q += 12) P(PR.iron[1], sx + q, ty - 53, 2, 2);
+            P(PR.ink, sx - 8, ty - 66, 17, 13); P(PR.ink, sx - 5, ty - 54, 11, 6); P(PR.bone[3], sx - 7, ty - 65, 15, 11); P(PR.bone[4], sx - 6, ty - 65, 8, 4); P(PR.bone[2], sx + 5, ty - 62, 3, 8); P(PR.bone[3], sx - 4, ty - 54, 9, 4); for (const q of [-5, 2]) P(PR.ink, sx + q, ty - 61, 4, 4); P(PR.ink, sx, ty - 56, 1, 2); for (const q of [-2, 0, 2]) P(PR.bone[0], sx + q, ty - 53, 1, 3);
+            for (const s2 of [-1, 1]) { const x = sx + s2 * 41; ctx.fillStyle = 'rgba(255,212,110,0.28)'; ctx.fillRect(Math.round(x - 7), ty - 52, 15, 17); P(PR.ink, x - 3, ty - 51, 7, 2); P(PR.ink, x - 3, ty - 49, 7, 10); P(PR.lit[1], x - 2, ty - 48, 5, 8); P(PR.lit[2], x - 1, ty - 46, 3, 4); P(PR.ink, x, ty - 55, 1, 4); P(PR.ink, Math.min(x, sx + s2 * 36), ty - 55, 6, 1); }
           }
         }
       }
@@ -1610,12 +1628,16 @@ export class PhotoTrain {
     if (dk > 0) {
       ctx.globalAlpha = dk;
       const style = th.tunnelStyle || 'stone';
-      const [w0, w1, w2] = { lava: ['#3a160c', '#5a2410', '#ff6b1a'], cave: ['#0f2a44', '#173a5c', '#1f4a70'], wormhole: ['#140a33', '#2a1660', '#9775fa'], sandstone: ['#3a1c28', '#5a2c30', '#74403a'] }[style] || ['#2a2430', '#3a3342', '#463e50'];
+      const [w0, w1, w2] = { lava: ['#3a160c', '#5a2410', '#ff6b1a'], cave: ['#0f2a44', '#173a5c', '#1f4a70'], wormhole: ['#140a33', '#2a1660', '#9775fa'], sandstone: ['#3a1c28', '#5a2c30', '#74403a'], smugglers: [PR.rock[0], PR.rock[1], PR.rock[2]] }[style] || ['#2a2430', '#3a3342', '#463e50'];
       ctx.fillStyle = w0; ctx.fillRect(0, 0, W, ty + 6);
       const sh = (this.dist * Z) % 24;
       if (style === 'wormhole') { for (let i = 0; i < 40; i += 1) { const x2 = ((h2(i, 1) * W * 2 - this.dist * Z * (1 + h2(i, 2) * 2)) % W + W) % W; P(['#ffd43b', '#f783ac', '#4dabf7', '#ffffff'][i % 4], x2, h2(i, 3) * ty, 10 + h2(i, 4) * 16, 1); } }
       else if (style === 'lava') { for (let j = 0; j < ty; j += 14) for (let i = -sh - ((j / 14) % 2) * 12; i < W; i += 24) { P(w1, i, j, 20, 11); if ((i + j) % 3 === 0) P(w2, i + 4, j + 11, 12, 1); } }
       else for (let j = 0; j < ty; j += 10) for (let i = -sh - ((j / 10) % 2) * 12; i < W; i += 24) { P(w1, i, j, 22, 8); P(w2, i, j, 22, 1); }
+      if (style === 'smugglers') for (let i = -((this.dist * Z) % 240) - 120; i < W + 60; i += 120) { // timbers hold the roof up, and between them the loot
+        P(PR.ink, i - 1, 0, 13, ty + 6); P(PR.tar[3], i, 0, 11, ty + 6); P(PR.tar[5], i, 0, 3, ty + 6); P(PR.ink, i - 6, ty - 116, 132, 12); P(PR.tar[4], i - 6, ty - 115, 132, 10); P(PR.tar[6], i - 6, ty - 115, 132, 2);
+        const n = Math.round((i + this.dist * Z) / 120); const it = keysProp(n % 2 ? 'buriedchest' : 'kegs', n & 3); ctx.drawImage(it.pic, Math.round(i + 62 + it.x), ty - 14 + it.y);
+      }
       ctx.globalAlpha = 1;
     }
     // the track animal (in front of the middle ground)
@@ -1766,6 +1788,16 @@ export class PhotoTrain {
         for (let i = 0; i < 5; i += 1) { const a = (this.t * 0.35 + i / 5) % 1; const s = 2 + Math.round(a * 5); ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - a)})`; ctx.fillRect(Math.round(tx + 43 - a * 24), Math.round(ty - 10 - a * 12), s + 1, s); }
       }
     }
+    if (th.far === 'buccaneer') { // Skull Rock on its green island, and a pirate ship that sails along the horizon
+      const { skull, ship } = buccaneerSights(); const per = 940; const W2 = PR.sea[7];
+      for (let k = Math.floor((far - 200) / per); k * per - far < W + 60; k += 1) {
+        const x = Math.round(k * per + 250 - far);
+        for (let i = -26; i <= 26; i += 1) { const h = Math.round(7 * Math.sqrt(1 - (i / 27) ** 2) + h2(i, k, 4) * 2); P(th.hills[1], x + i, hz - 3 - h, 1, h); P(th.hills[0], x + i, hz - 3 - h, 1, 2); P(PR.sand[5], x + i, hz - 3, 1, 1); if (h2(i, 5) < 0.7) P(W2, x + i, hz - 2, 1, 1); }
+        ctx.drawImage(skull, x - 9, hz - 22);
+        const sx = Math.round(k * per + 560 + ((this.t * 2.4) % 260) - far); const bob = Math.round(Math.sin(this.t * 1.1 + k) * 0.8);
+        ctx.drawImage(ship, sx, hz - 17 + bob); for (let i = 0; i < 24; i += 1) if (h2(i, 1, 3) < 0.75) P(W2, sx + i, hz + 3, 1, 1);
+      }
+    }
     if (th.far === 'volcano') {
       for (let k = Math.floor((far - 200) / 760); k * 760 - far < W + 200; k += 1) {
         const px = k * 760 + 380 - far; if (px < -120 || px > W + 120) continue;
@@ -1862,6 +1894,10 @@ export class PhotoTrain {
     const kx = this.kid.x * Z + 10; const ky = (this.kid.y - 13 - up * 3) * Z + bob;
     P(INK, kx - 1, ky - 1, 12, 9); P('#343a40', kx, ky, 10, 7); P('#adb5bd', kx + 1, ky + 1, 3, 2); P('#74c0fc', kx + 6, ky + 2, 3, 3);
     P(INK, c0 - 1, ty - 25 + bob, cw + 2, 21); P(body, c0, ty - 24 + bob, cw, 19); P(trim, c0, ty - 24 + bob, cw, 3); P(mix(body, INK, 0.3), c0, ty - 9 + bob, cw, 4);
+    if (this.theme.cart) { // the smugglers' mine cart: planks, iron straps, and gold heaped in the back
+      for (let i = 0; i < cw; i += 8) { P(PR.tar[2], c0 + i + 7, ty - 21 + bob, 1, 16); P(PR.tar[5], c0 + i, ty - 21 + bob, 1, 14); }
+      for (const i of [4, 43, cw - 10]) { P(PR.iron[0], c0 + i - 1, ty - 24 + bob, 7, 19); P(PR.iron[2], c0 + i, ty - 24 + bob, 5, 19); P(PR.iron[3], c0 + i, ty - 24 + bob, 1, 19); for (const j of [20, 9]) P(PR.gold[3], c0 + i + 2, ty - j + bob, 2, 2); }
+    }
     wheel(c0 + 16, 6); wheel(c0 + cw - 16, 6);
     // the engine, ahead (to the right)
     const e0 = c0 + cw + 6; const ew = 70;
@@ -1873,6 +1909,11 @@ export class PhotoTrain {
     // the coupling rod, going round with the wheels
     const ox = Math.round(Math.cos(spin) * 4); const oy = Math.round(Math.sin(spin) * 4);
     P(INK, e0 + 11 + ox, wy + oy - 1, 25, 4); P('#adb5bd', e0 + 12 + ox, wy + oy, 23, 2);
+    if (this.theme.cart) { // the engine's planks, and the black flag over its roof
+      for (let i = 5; i < 30; i += 6) P(PR.tar[2], e0 + i, ty - 27 + bob, 1, 21); P(PR.tar[6], e0, ty - 44 + bob, 1, 38);
+      const fx = e0 + 5; const wv = (k) => Math.round(Math.sin(this.t * 6 - k / 3) * (1 + k / 12)); P(PR.ink, fx, ty - 74 + bob, 2, 27); P(PR.gold[3], fx - 1, ty - 76 + bob, 4, 2);
+      for (let k = 0; k < 20; k += 1) P(k % 6 === 4 ? PR.iron[1] : PR.ink, fx - 1 - k, ty - 73 + bob + wv(k), 1, 13); const m = wv(10); P(PR.bone[4], fx - 14, ty - 71 + bob + m, 7, 5); P(PR.bone[3], fx - 13, ty - 66 + bob + m, 5, 2); P(PR.ink, fx - 13, ty - 69 + bob + m, 2, 2); P(PR.ink, fx - 10, ty - 69 + bob + m, 2, 2);
+    }
     // a dome on the boiler, a headlamp, and a cowcatcher
     P(INK, e0 + 39, ty - 39 + bob, 12, 7); P(trim, e0 + 40, ty - 38 + bob, 10, 6); P(mix(trim, '#ffffff', 0.4), e0 + 41, ty - 38 + bob, 3, 2);
     P(INK, e0 + ew - 3, ty - 30 + bob, 8, 8); P('#fff3bf', e0 + ew - 2, ty - 29 + bob, 6, 6); P('#ffffff', e0 + ew - 1, ty - 28 + bob, 2, 2);
@@ -2361,10 +2402,12 @@ export class PhotoTrain {
         return;
       }
       // ---------- the Florida Keys (painted in js/trainart.js) ----------
-      case 'mangrove': case 'keyspalm': case 'conchhouse': case 'keylime': case 'piling': case 'seagrape': case 'reefrock': case 'seaoats': case 'driftwood': case 'conchshell': {
-        const tall = p.kind === 'mangrove' || p.kind === 'keyspalm' || p.kind === 'conchhouse' || p.kind === 'keylime' || p.kind === 'piling';
+      case 'mangrove': case 'keyspalm': case 'conchhouse': case 'keylime': case 'piling': case 'seagrape': case 'reefrock': case 'seaoats': case 'driftwood': case 'conchshell':
+      // ---------- Buccaneer Bay (painted there too) ----------
+      case 'trainpalm': case 'kegs': case 'skullrock': case 'wreck': case 'shipmast': case 'buriedchest': case 'oldanchor': case 'bananatree': case 'lookout': {
+        const tall = p.kind === 'mangrove' || p.kind === 'keyspalm' || p.kind === 'conchhouse' || p.kind === 'keylime' || p.kind === 'piling' || p.kind === 'trainpalm' || p.kind === 'bananatree' || p.kind === 'lookout' || p.kind === 'shipmast';
         if (front && tall) return;
-        const it = keysProp(p.kind === 'keyspalm' ? 'palm' : p.kind === 'conchshell' ? 'conch' : p.kind, Math.floor(r(1) * 4));
+        const it = keysProp(p.kind === 'keyspalm' || p.kind === 'trainpalm' ? 'palm' : p.kind === 'conchshell' ? 'conch' : p.kind, Math.floor(r(1) * 4));
         if (p.perch && p.hides) { // a piling as tall as the bird needs, with a crossbeam to land on
           p.beam ??= p.hides.y; const by = Math.round(p.beam * Z) + 1; // (the beam stays when the bird flies up)
           ctx.drawImage(it.pic, x + it.x + 8, by - 4); for (let j = by + it.pic.height - 14; j < y; j += 4) ctx.drawImage(it.pic, 0, it.pic.height - 14, it.pic.width, 4, x + it.x + 8, j, it.pic.width, 4);

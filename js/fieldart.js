@@ -432,7 +432,7 @@ const OWN = {
 };
 
 /** Skull Island far over the water: green jungle, palms, and Skull Rock staring out of it. w: about how wide. */
-const SKULLROCK = art([
+export const SKULLROCK = art([
   '......wwwwww......',
   '....wwWWWWWwww....',
   '...wWWWWWWWWwws...',
@@ -450,7 +450,7 @@ const SKULLROCK = art([
   '....wwWWwwwsss....',
 ], { W: '#e8e2da', w: '#cec8c8', s: '#948ca4', k: '#4a4464' });
 /** Another pirate ship, side on, small with distance: patched sails and a black flag. */
-const FARSHIP = art([
+export const FARSHIP = art([
   '.........m..............',
   '.........mkkkk..........',
   '.........mkwwk..........',
