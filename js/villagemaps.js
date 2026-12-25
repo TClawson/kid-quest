@@ -922,7 +922,7 @@ export const VILLAGE_MAPS = {
       left: { x: 52, y: 214, w: 80, h: 28 }, right: { x: 230, y: 692, w: 84, h: 36 },
       idle: [{ x: 250, y: 196 }, { x: 118, y: 200 }, { x: 180, y: 180 }, { x: 214, y: 520 }],
     },
-    landmark: { x: 26, y: 722, w: 84, h: 98, art: 'buoy', foot: [5, 78, 74, 18], stand: { x: 132, y: 800 } },
+    landmark: { x: 26, y: 722, w: 84, h: 98, art: 'bell', foot: [5, 78, 74, 18], stand: { x: 132, y: 800 } },
     coach: { x: 140, y: 200 },
     chest: { x: 200, y: 674 },
     start: { x: 358, y: 143 },

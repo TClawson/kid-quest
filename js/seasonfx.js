@@ -134,6 +134,8 @@ const MAPS = {
   'bg-zion': { snow: 0.8, pal: 'plain', autumn: 0.9, ground: 'grass', blossom: 0, leaves: 0.8, gold: true },
   // it is summer in the Florida Keys all year (nothing here is recoloured)
   'bg-keys': { summer: true, snow: 0, pal: 'sand', autumn: 0, ground: 'grass', blossom: 0, leaves: 0 },
+  // and in Buccaneer Bay
+  'bg-pirate': { summer: true, snow: 0, pal: 'sand', autumn: 0, ground: 'grass', blossom: 0, leaves: 0 },
   'bg-sunset': { snow: 0.6, pal: 'sand', autumn: 0.35, ground: 'sand', blossom: 0, leaves: 0.25, ice: true },
   'bg-volcano': { snow: 0.95, pal: 'ashy', autumn: 0.9, ground: 'ash', blossom: 0.8, leaves: 0.7, lava: true, band: 38 },
   'bg-rainbow': { snow: 1, pal: 'sugar', autumn: 1, ground: 'candy', blossom: 0.8, leaves: 1, candy: true, band: 30 },

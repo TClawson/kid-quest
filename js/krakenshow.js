@@ -165,11 +165,12 @@ function storm(ctx, t, V, S, frame) {
   if (lit > 0.3) { ctx.fillStyle = `rgba(190, 220, 255, ${(lit * 0.24).toFixed(2)})`; ctx.fillRect(0, V.top, V.aw, V.h); }
   heavy(ctx, V, hy, t, 0, 3);
   if (f2 > 0.3) { // for one flash the sea is clear as glass, and there it is, under her keel
-    const top = by + heave * 0.6 - 2; const h = Math.ceil(V.bottom - top) + 12; lay(ctx, shades(DEEP, Math.ceil(V.h * 0.6)), 0, top, V.aw, h);
+    const top = by + heave * 0.6 - 2; const h = Math.ceil(V.bottom - top) + 12; const edge = (q) => Math.round(top + Math.sin(q * 0.05 + t * 5) * 4 + Math.sin(q * 0.13) * 2);
+    heavy(ctx, V, hy, t, 4, 4); ctx.save(); ctx.beginPath(); ctx.moveTo(0, V.bottom); for (let q = 0; q <= V.aw + 2; q += 2) { ctx.lineTo(q, edge(q)); ctx.lineTo(q + 2, edge(q)); } ctx.lineTo(V.aw + 4, V.bottom); ctx.clip(); lay(ctx, shades(DEEP, Math.ceil(V.h * 0.6) + 10), 0, top - 7, V.aw, h); ctx.restore();
     const im = head(1, { flat: SHADOW }); const cx = V.aw / 2 + 8; const L = layerOf(S, V, 0); const dark = flatWord(SHADOW); const root = V.bottom + 26;
     for (const [a, len, bend, curl] of [[-2.9, 230, 0.5, 3.6], [-2.55, 190, 0.1, -4], [-0.24, 230, -0.5, -3.6], [-0.6, 190, -0.1, 4], [-2.2, 150, -0.3, -4.4], [-0.94, 150, 0.3, 4.4]]) arm(L, curve({ x: cx + Math.cos(a) * 60, y: root - 24, a, len: len * (V.aw / 427) ** 0.5, bend, curl, sway: 0.2, ph: t * 3 }), 14, 2, { flat: dark });
-    L.put(ctx); ctx.drawImage(im, Math.round(cx - im.width / 2), Math.round(by + 26)); const ey = Math.round(by + 26 + HEAD.eye); if (ey < V.bottom) { for (let i = -34; i <= 34; i += 1) { const w = Math.sqrt(1 - (i / 34) ** 2) * 9; const Y = ey - 28 + Math.round((i / 34) ** 2 * -5); ctx.fillStyle = Math.abs(i) < 3 ? SHADOW : Math.abs(i) < 14 ? '#4cbc9c' : '#f4f8c4'; ctx.fillRect(Math.round(cx + i), Math.round(Y - w), 1, Math.ceil(w * 2)); } }
-    ctx.fillStyle = '#e8fff8'; for (let q = 0; q < V.aw; q += 2) ctx.fillRect(q, Math.round(top + Math.sin(q * 0.05 + t * 5) * 4 + Math.sin(q * 0.13) * 2), 2, 2);
+    L.put(ctx); ctx.drawImage(im, Math.round(cx - im.width / 2), Math.round(by + 26)); const ey = Math.round(by + 26 + (tallView(V) ? HEAD.eye : 66)); { for (let i = -34; i <= 34; i += 1) { const w = Math.sqrt(1 - (i / 34) ** 2) * 9; const Y = ey - 28 + Math.round((i / 34) ** 2 * -5); ctx.fillStyle = Math.abs(i) < 3 ? SHADOW : Math.abs(i) < 14 ? '#4cbc9c' : '#f4f8c4'; ctx.fillRect(Math.round(cx + i), Math.round(Y - w), 1, Math.ceil(w * 2)); } }
+    ctx.fillStyle = '#e8fff8'; for (let q = 0; q < V.aw; q += 2) ctx.fillRect(q, edge(q), 2, 2);
   } else heavy(ctx, V, hy, t, 4, 4);
   // everybody holds on, or does not
   const slide = Math.sin(t * 2.5 + 0.2) * 21; const eek = t > 5.2;
@@ -209,7 +210,7 @@ function arms(ctx, t, V, S, frame) {
     if (leap >= 1) at(c, barrel(t > 9.45 ? 'hat' : 'tony'), X + 118 + (t > 9.45 ? shiver : 0), Y + 104); else { if (leap < 0.6) { at(c, barrel(), X + 118, Y + 104); } const k = leap; at(c, tony(k > 0 ? 'jump' : t > 7.6 ? 'eek' : 'stand'), X + 86 + 32 * k, Y + 104 - Math.sin(k * Math.PI) * 40 - (k > 0.5 ? (k - 0.5) * 30 : 0) - (k === 0 && t > 7.6 ? shiver : 0)); if (leap >= 0.6) at(c, barrel(), X + 118, Y + 104); }
   } });
   waves(ctx, V, hy, 'storm', t * 1.8, near, near);
-  const front = layerOf(S, V, 1); put([[0.09, -1.95, 280, 0.9, 5, 16, 0.15], [0.87, -1.2, 290, -0.95, -5, 16, 0.35], ...(tallView(V) ? [] : [[0.98, -1.5, 200, 0.1, -4.4, 13, 1.2]])], front, ARM, by + 32); front.put(ctx);
+  const front = layerOf(S, V, 1); put([[0.09, -1.95, 280, 0.9, 5, 16, 0.15], [0.87, -1.2, 290, -0.95, -5, 16, 0.35], ...(tallView(V) ? [] : [[0.98, -1.5, 200, 0.1, -4.4, 13, 1.2]])], front, ARM, by + 50); front.put(ctx);
   waves(ctx, V, hy, 'storm', t * 1.8, near + 1); rain(ctx, V, t, 0.7);
 }
 

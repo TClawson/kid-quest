@@ -21,6 +21,7 @@ const ART = {
   arch: ['archart', 'ARCH', 'startArch'],
   giant: ['giantart', 'GIANT', 'startGiant'],
   buoy: ['buoyart', 'BUOY', 'startBuoy'],
+  bell: ['bellart', 'BELL', 'startBell'],
 };
 // the landmarks' first frame, as the village draws it when it opens (no one has tapped it)
 const FIRST = 1000;

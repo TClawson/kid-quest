@@ -894,6 +894,20 @@ export const SECRETS = {
       return [[5, 1 + down, cat, pal], [2, 4 + down, buoy.slice(0, 11 - Math.max(0, down)), pal], [0, 14, ['.s............s.', 'sSqQqqqqqqQqqqSs', 'sSqqqQQqqqqqqqSs', '.sSSssSSssSSssS.'], pal]];
     },
   },
+  'bg-pirate': {
+    name: 'The kraken bell',
+    lines: ['Dong! Something under the sea woke up!', 'Three stone arms hold it. Who made them?', 'Ring it, and hold on to your hat!'],
+    w: 20, h: 20,
+    // the ship's bell between its stone arms: still, then swinging
+    frames: (i) => {
+      const pal = { k: '#241830', a: '#7c7a92', A: '#aeb0c0', e: i ? '#5cf0d0' : '#d0d0d8', b: '#d8963a', B: '#ffd878', d: '#9a5a30', w: '#f0e8dc', s: '#f2d5a2', S: '#cfa27e', y: '#fff0a0' };
+      const arms = ['....................', '....kkkkk..kkkkk....', '...kAAaaakkaaaaak...', '..kAaekkakkakkeaak..', '.kAaek.kk..kk.keaak.', '.kAak..........kaak.', 'kAaek..........keaak', 'kAak............kaak', 'kAek............keak', 'kAak............kaak', 'kAek............keak', 'kAak............kaak', 'kAaek..........keaak', '.kAak..........kaak.', '.kAaek........keaak.', '..kAak........kaak..', '..kAaak......kaaak..', 'ssskaakssssssskaakss', 'SsssSSssssSsssSSsssS', '.SSSssSSSSSSSSssSSS.'];
+      const bell = ['...kk...', '..kBbk..', '.kBbbdk.', '.kBbbdk.', '.kddddk.', '.kBbbdk.', '.kBbbdk.', 'kBbbwbdk', 'kkkkkkkk', '...dk...'];
+      const x = i === 1 ? 5 : i === 2 ? 7 : 6; const out = [[0, 0, arms, pal], [x, 4, bell, pal]];
+      if (i) out.push([i === 1 ? 14 : 4, 8, ['y', '.', 'y'], pal], [9, 0, ['yy'], pal]);
+      return out;
+    },
+  },
   'bg-west': {
     name: 'The red rock arch',
     lines: ['A coyote pops up and howls: AWOOO!', 'The sun sets right through the arch!', 'The lizard does push-ups. Can you?'],

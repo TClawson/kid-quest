@@ -21,6 +21,7 @@ import { nightColor, nightSprite } from './nightfx.js';
 import { VILLAGE_MAPS } from './villagemaps.js';
 
 import { OLD_MAN } from './oldman.js';
+import { KRAKEN } from './krakenshow.js';
 
 const FPS = 20;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1154,6 +1155,8 @@ SHOWS['bg-zion'] = {
 
 // The Florida Keys: the old man, the marlin and the sea (a story of its own: oldman.js)
 SHOWS['bg-keys'] = OLD_MAN;
+// the ship's bell of Buccaneer Bay: the kraken with the toothache (krakenshow.js)
+SHOWS['bg-pirate'] = KRAKEN;
 
 const running = new WeakMap();
 

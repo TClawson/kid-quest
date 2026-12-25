@@ -98,6 +98,8 @@ const MOTES = {
   'bg-sunset': { count: 18, cols: [['#f6ff7a', '#b6ee3c']], on: 12, span: [20, 30], drift: [8, 6], warm: true, near: true },
   // (always summer in the Keys: fireflies every night by the mangroves and the gardens)
   'bg-keys': { count: 34, cols: [['#f6ff7a', '#b6ee3c'], ['#fff6a8', '#f2c84c']], on: 12, span: [16, 28], drift: [9, 6], near: true },
+  // (and in Buccaneer Bay, where it is summer all year too)
+  'bg-pirate': { count: 34, cols: [['#f6ff7a', '#b6ee3c'], ['#fff6a8', '#f2c84c']], on: 12, span: [16, 28], drift: [9, 6], near: true },
   'bg-ocean': { count: 30, cols: [['#e8fffc', '#5cf0e0'], ['#e4f6ff', '#6cc4ff']], on: 16, span: [20, 36], drift: [3, 4], more: 2 },
   'bg-rainbow': { count: 22, cols: [['#ffe4f8', '#f490dc'], ['#e0fff4', '#7ee8c4'], ['#fffacc', '#f2d45c']], on: 12, span: [16, 26], drift: [4, 3], near: true, rise: true, more: 2 },
 };

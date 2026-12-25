@@ -20,7 +20,7 @@ export const keep = (key, make) => { let c = kept.get(key); if (c) { kept.delete
 
 /** Its skin, dark to light: plum in the shade, rose and peach in the light. */
 export const SKIN = ['#2c123c', '#4c1c58', '#722c74', '#9c4088', '#c65c94', '#e688a0', '#fbb8ae', '#ffe0c8'];
-const UNDER = ['#6e3068', '#a85c88', '#dc94a0', '#f8c8b4', '#fff0dc']; // its arms' inner side, and the suckers
+export const UNDER = ['#6e3068', '#a85c88', '#dc94a0', '#f8c8b4', '#fff0dc']; // its arms' inner side, and the suckers
 
 // ---------- painting arms ----------
 
