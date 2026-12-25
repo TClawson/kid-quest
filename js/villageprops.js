@@ -20,6 +20,7 @@ import { paintSunset, hammockB, rowboatB, gullB, tidepoolB, driftwoodB, tikiB, c
 import { paintWest, skyOfWest, nightSkyOfWest } from './westart.js';
 import { paintZion, skyOfZion, nightSkyOfZion, ZION_PROPS } from './zionart.js';
 import { paintKeys, KEYS_PROPS } from './keysart.js';
+import { paintPirate, PIRATE_PROPS } from './pirateart.js';
 import { isleDepth } from './isles.js';
 import { paintFjord, peakBlocks, spruceF, cratesF, barrelsF, ropecoilF, trawlerF, skiffF, boulderF, crabpotsF, fishrackF, netrackF, kayaksF, woodpileF, huskyF, firepitF, buoypostF, lampF, benchF, driftlogF, snowmanF, beachboatF, fjordSeason } from './fjordart.js';
 import { craftSign } from './craftart.js';
@@ -505,6 +506,7 @@ export function house(px, hs) {
 
 export const PROPS = {
   ...ZION_PROPS, // Zion Canyon's trees, tents, signs... (drawn by its own painter)
+  ...PIRATE_PROPS, // Buccaneer Bay's own things (pirateart.js paints them)
   ...KEYS_PROPS, // the Florida Keys' own things (keysart.js paints them)
   tree: { w: 32, h: 40, foot: [6, 14, 20, 24], base: 36, draw: (px, p) => bigTree(px, p.x, p.y, p.pal) },
   bush: { w: 18, h: 13, foot: [1, 2, 16, 10], base: 12, draw: (px, p) => bush(px, p.x, p.y, p.berries) },
@@ -948,6 +950,7 @@ export function paintVillage(canvas, L, opts = {}) {
   // ...and so does Zion Canyon (zionart.js)
   if (L.id === 'bg-zion') return paintZion(canvas, L, opts, { waterDepth, PROPS });
   // ...and so do the Florida Keys (keysart.js)
+  if (L.id === 'bg-pirate') return paintPirate(canvas, L, opts, { PROPS });
   if (L.id === 'bg-keys') return paintKeys(canvas, L, opts, { PROPS });
   canvas.width = L.W;
   canvas.height = L.H;

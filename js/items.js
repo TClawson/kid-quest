@@ -54,6 +54,7 @@ const BASE_ITEMS = [
   { id: 'bg-rainforest', slot: 'background', name: 'Rainforest', price: 300 },
   { id: 'bg-fjord', slot: 'background', name: 'Alaskan Fjord', price: 500 },
   { id: 'bg-west', slot: 'background', name: 'Wild West', price: 500 },
+  { id: 'bg-pirate', slot: 'background', name: 'Buccaneer Bay', price: 600 },
   { id: 'bg-rainbow', slot: 'background', name: 'Rainbow land', price: 500, wasStreak: 60 },
   { id: 'bg-galaxy', slot: 'background', name: 'Golden galaxy', need: { streak: 42 } },
   { id: 'bg-zion', slot: 'background', name: 'Zion Canyon', need: { streak: 70 } },
