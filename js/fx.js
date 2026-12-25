@@ -259,6 +259,7 @@ export const sounds = {
   bikeBonk: () => play([N.C4], 0, 0.1, 'square', 0.07),
   bikeCard: () => play([N.E5, N.G5, N.C6, N.E6], 0.08, 0.14, 'square', 0.07),
   bikeRing: () => slide(1046, 1568, 0.1, 'triangle', 0.07),
+  bikeRip: () => { hiss(3200, 500, 0.32, 0.12); slide(700, 180, 0.24, 'sawtooth', 0.04); }, // a ship's sail tears
   goal: () => play([N.C5, N.E5, N.G5, N.C6, N.G5, N.C6], 0.08, 0.16, 'square', 0.1),
   // the photo train: a shutter click, focus lock, an animal's pose, a bush rustling
   snap: () => { hiss(4000, 1200, 0.06, 0.12, 'highpass'); setTimeout(() => hiss(3000, 900, 0.05, 0.09, 'highpass'), 70); },

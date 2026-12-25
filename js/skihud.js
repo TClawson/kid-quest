@@ -4,6 +4,7 @@
 // 3-2-1, the start card and the result card with the shortcut book's news, where the visitor is
 // when it is behind you, and Super skis' arrow toward the next open way in. Icons (the snow kinds,
 // the medals) are drawn in pixels: never an emoji on a canvas.
+import { chaserWords } from './chasers.js';
 import { PACE } from './skirules.js';
 import { BADGE_NAMES } from './skibook.js';
 import { laneX } from './skichase.js';
@@ -348,7 +349,7 @@ export function drawHud(ctx, race, view, S) {
     }
     // the chase's lines, with the rule's true numbers: they add up to the time on the card
     const C = race.chase; const R = race.rule; const secs = (v) => String(Math.round(v * 10) / 10);
-    if (C) lines.push([C.hits ? `${C.c.name} bonk: +${secs(R.hit)} s${C.escaped ? `, got away -${secs(R.escape)} s` : ''}` : `Outran the ${C.c.name.toLowerCase()}! -${secs(R.escape)} s`, 1.3, C.hits ? '#ffc9c9' : '#b2f2bb']);
+    if (C) lines.push([C.hits ? `${C.c.name} bonk: +${secs(R.hit)} s${C.escaped ? `, got away -${secs(R.escape)} s` : ''}` : `Outran ${chaserWords(C.c)}! -${secs(R.escape)} s`, 1.3, C.hits ? '#ffc9c9' : '#b2f2bb']);
     if (race.tricks) lines.push([`Tricks landed: ${race.tricks}`, 1.3, '#ffe066']);
     if (C && race.chaseSaved() > 0) lines.push([`Chased ${secs(race.chasedT)} s: -${secs(race.chaseSaved())} s`, 1.3, '#b2f2bb']);
     if (!(r.news || []).length && !kid.runs.length) lines.push([`Look for clues at the edge of the ${sl.look.woods}!`, 1.3, '#e9ecef']);

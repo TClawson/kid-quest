@@ -98,7 +98,7 @@ const MAT = ['floor', 'floorDark', 'deep', 'piste', 'rung', 'edge', 'band', 'ban
   'pad', 'padRim', 'padHi', 'padHot', 'padDim', 'well', 'wellCore', 'wellArm', 'wellArmLo', 'wellRim',
   'tubeFloor', 'dishIce', 'metal', 'metalLo', 'tread', 'cometIce', 'cometHi', 'wormLane', 'syrup', 'candyDeck', 'candyHi', 'goldIce', 'sparkle', 'skyGap', 'rainbowDeck',
   'ringIce', 'goldLo', 'nebula', 'nebulaHi', 'void', 'flare', 'flareHi', 'goldLine',
-  'syrup0', 'syrup0Hi', 'syrup0Lo', 'syrup0Ice', 'syrup1', 'syrup1Hi', 'syrup1Lo', 'syrup1Ice', 'syrup2', 'syrup2Hi', 'syrup2Lo', 'syrup2Ice', 'silver', 'silverHi', 'silverLo', 'pie', 'pieHi', 'flash'];
+  'syrup0', 'syrup0Hi', 'syrup0Lo', 'syrup0Ice', 'syrup1', 'syrup1Hi', 'syrup1Lo', 'syrup1Ice', 'syrup2', 'syrup2Hi', 'syrup2Lo', 'syrup2Ice', 'pink', 'pinkHi', 'brine', 'brineHi', 'silver', 'silverHi', 'silverLo', 'pie', 'pieHi', 'flash'];
 const M = Object.fromEntries(MAT.map((m, i) => [m, i]));
 /** Shave Ice Mountain's syrup rivers (S.tide.flavor): each flavor's syrup, its shine, its dark edge, the ice it has soaked into. */
 const SYRUP = [0, 1, 2].map((n) => ({ m: M[`syrup${n}`], hi: M[`syrup${n}Hi`], lo: M[`syrup${n}Lo`], ice: M[`syrup${n}Ice`] }));

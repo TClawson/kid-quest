@@ -51,7 +51,7 @@ export const CRITTER_CHANCE = 0.33;
 export const TWISTS = {
   'bg-meadow': 'molehills', 'bg-castle': 'cellar', 'bg-sunset': 'tide', 'bg-ocean': 'current', 'bg-volcano': 'hot',
   'bg-rainforest': 'rain', 'bg-fjord': 'ice', 'bg-space': 'meteor', 'bg-rainbow': 'bands', 'bg-galaxy': 'stars',
-  'bg-west': 'dust', 'bg-zion': 'falls', 'bg-keys': 'sinkhole',
+  'bg-west': 'dust', 'bg-zion': 'falls', 'bg-keys': 'sinkhole', 'bg-pirate': 'xmarks',
 };
 const TIDE_OUT = 16; // pixels the sea goes out over a round
 const HOT_STROKES = 3; const HOT_COOL = 2;
@@ -61,6 +61,9 @@ const STEP = 4;
 const BUCKET = 8;
 const STAR_CHAIN = 5;
 const FALLS_AT = 40; // seconds in, the rain comes and waterfalls pour off Zion's cliffs
+/** Buccaneer Bay: how many X marks a round, how many of them are a pirate's joke, and what a joke is worth. */
+export const X_MARKS = 6; export const X_JOKES = 2; export const JOKE_POINTS = 5;
+const JOKES = [['duck', 'A rubber duck! Quack!'], ['sock', 'One smelly pirate sock!'], ['note', 'A note: "Nice try, matey!"']];
 const GOBLIN_SAYS = ['Boo! Just kidding.', 'That tickles.', 'Five more minutes...', 'Nice shovel!', 'I was here first.'];
 
 const tierOf = (gear) => clamp(gear?.shovel || 1, 1, 3);
@@ -369,7 +372,34 @@ export class Dig {
         }
       }
     }
+    this.marks = this.twist === 'xmarks' ? this.xMarks() : [];
     if (this.twist === 'ice') for (const it of this.items) it.minQ = 2; // ice keeps finds fine
+  }
+
+  /** Buccaneer Bay: X marks the spot, painted on the ground all over the site. One X in three is a joke. */
+  xMarks() {
+    const out = []; const far = (c) => out.every((m) => Math.hypot(c.x - this.cells[m.cell].x, c.y - this.cells[m.cell].y) > CELL * 2.5);
+    // (in plain sight: not behind the old ship or a tree, not half in the creek)
+    const seen = (c) => !this.layout.creek?.some(([x, y]) => Math.hypot(c.x - x, c.y - y) < 14)
+      && !this.layout.props.some((p) => p.y > c.y - 2 && p.y - c.y < (p.type === 'galleon' ? 40 : 24) && Math.abs(p.x - c.x) < (p.type === 'galleon' ? 30 : 11));
+    const pick = (list) => { const l = list.filter((c) => far(c) && seen(c)); return l[Math.floor(this.r() * l.length)]; };
+    const key = (it) => ['skull', 'special'].includes(findInfo(it.key).rarity); // (the big find stays a secret)
+    for (let k = 0; k < X_MARKS - X_JOKES; k += 1) {
+      const c = pick(this.items.filter((it) => !key(it)).map((it) => this.cells[it.cell]));
+      if (c) { out.push({ cell: c.idx, joke: false }); this.itemAt(c.idx).depth = 2; }
+    }
+    for (let k = 0; k < X_JOKES; k += 1) { const c = pick(this.cells.filter((q) => q.open && !this.itemAt(q.idx))); if (c) out.push({ cell: c.idx, joke: true, what: Math.floor(this.r() * JOKES.length) }); }
+    return out;
+  }
+
+  /** Dug up a pirate's joke. */
+  jokeFound(h, c, mark) {
+    h.done = true; h.found = true; h.flag = '#fbd04e'; this.lift = null;
+    const [id, words] = JOKES[(mark.what + this.rounds) % JOKES.length];
+    this.points.kid += JOKE_POINTS; this.score = this.points.kid;
+    this.critters.push({ id, x: c.x, y: c.y, dir: this.r() < 0.5 ? -1 : 1, at: this.t });
+    this.pop(words, c.x, c.y - 30, '#fff0a0', true); this.pop(`Yo ho ho! +${JOKE_POINTS}`, c.x, c.y - 16, '#fbd04e');
+    this.sound = 'critter'; this.buzz = 20;
   }
 
   // ---------- the clock ----------
@@ -523,6 +553,8 @@ export class Dig {
       h.flecks = this.twist === 'bands' ? BAND[info.rarity] : fleckOf(info);
       if (kid) this.pop(this.twist === 'bands' ? { common: 'Red dirt', uncommon: 'Yellow dirt', rare: 'Violet dirt!' }[info.rarity] || 'Violet dirt!' : FLECK_WORDS[h.flecks], c.x, c.y - 18, this.twist === 'bands' ? h.flecks : '#fff3bf');
     }
+    const mark = this.marks.find((m) => m.cell === c.idx);
+    if (mark?.joke && kid && h.d >= 2) return this.jokeFound(h, c, mark);
     if (it && h.d >= it.depth) return this.reached(h, c, p, who, Math.max(s.liftQ || 1, it.minQ || 1));
     if (it && !h.clinked && h.d >= it.depth - 1) {
       h.clinked = true;
@@ -697,6 +729,10 @@ export class Dig {
         if (!keyLeft) {} // eslint-disable-line no-empty
         this.sound = 'meteor';
       }
+    }
+    if (this.twist === 'xmarks' && this.toldX !== this.rounds && done > 0.4) {
+      this.toldX = this.rounds;
+      this.pop('X marks the spot!', this.kid.x, this.kid.y - 44, '#ffd43b', true); this.pop('But one X in three is a joke!', this.kid.x, this.kid.y - 30, '#fff0a0');
     }
     if (this.twist === 'falls') this.stepFalls(done);
     if (this.twist === 'dust' && !this.dusted && done >= 40) {

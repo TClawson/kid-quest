@@ -2,7 +2,7 @@
 // with its rock layers, scree, the creek, rocks, trees and landmarks), holes, the shovels,
 // and every find (bones, skulls, treasures). Sites are painted with Z fine pixels per game
 // pixel, like the fishing lake.
-import { pixelBuffer, Buf, ramp, mix, vnoise, h2, bayer, keptCanvas } from './pixelkit.js';
+import { pixelBuffer, Buf, ramp, mix, vnoise, h2, bayer, clamp, keptCanvas } from './pixelkit.js';
 import { findInfo, DINOS } from './digfinds.js';
 
 const INK = '#1b1430';
@@ -69,6 +69,11 @@ export const SITE_LOOKS = {
     ground: ['#d8c49c', '#eadab8', '#f8eed6'], lip: ['#3a9058', '#74c268'], cliff: ['#f2e4c6', '#dcc8a8', '#f8f0da', '#cbb29a', '#e8d6b4', '#a88e86'],
     dirt: ['#8a6a5a', '#b89a7a'], layers: ['#e0c89c', '#cbb088', '#b4987c', '#8e7a74', '#5e7f86'], rock: '#c8b6a0', creek: ['#4cc4d2', '#30aace', '#aceeda'],
     bits: ['#ffb4a8', '#ffffff', '#54aa5e', '#f0a02c'], reef: true, crystal: ['#f0b850', '#fff0b8', '#a8642a'], // (honey-gold calcite: real crystals from Florida's rock)
+  },
+  'bg-pirate': {
+    ground: ['#d9ba88', '#eacb98', '#f7e2b6'], lip: ['#357c50', '#74b454'], cliff: ['#cfa27e', '#a87c74', '#38242e', '#8c7480', '#bc9478', '#4a3a48'],
+    dirt: ['#7c5668', '#b08a70'], layers: ['#cfa27e', '#a87c74', '#7c6470', '#4a3a48', '#2e2438'], rock: '#a49eac', creek: ['#1f8eae', '#34aeb6', '#d8f8e4'],
+    bits: ['#ea6650', '#fff6dc', '#4f9850', '#fbd04e'], soft: true, crystal: ['#8cc8e0', '#e0f8fc', '#3e74a4'], // (dark seams of coal in the cliff: Titanoboa came out of a coal mine; sky-blue larimar in the rocks)
   },
   'bg-space': {
     ground: ['#8a8e94', '#9ea3a8', '#b6babe'], lip: ['#9ea3a8', '#c6cacd'], cliff: ['#7a7e84', '#6a6e74', '#8e9298', '#5a5e64', '#80848a', '#4e5258'],
@@ -388,7 +393,7 @@ function drawProp(look, p, Z) {
       }
     }
     b.outline((t) => (t === 'gem' ? look.crystal?.[2] || '#5f3dc4' : INK));
-  } else if (p.type === 'oak' || p.type === 'pine' || p.type === 'spruce' || p.type === 'palm' || p.type === 'kapok' || p.type === 'lolly' || p.type === 'crystal' || p.type === 'kelp' || p.type === 'saguaro' || p.type === 'cottonwood' || p.type === 'palmetto') {
+  } else if (p.type === 'oak' || p.type === 'pine' || p.type === 'spruce' || p.type === 'palm' || p.type === 'kapok' || p.type === 'lolly' || p.type === 'crystal' || p.type === 'kelp' || p.type === 'saguaro' || p.type === 'cottonwood' || p.type === 'palmetto' || p.type === 'seapalm') {
     drawTree(b, look, p, fx, fy, s, Z, ell);
   } else if (p.type === 'ruin') {
     // broken pillars and a bit of wall
@@ -453,6 +458,37 @@ function drawProp(look, p, Z) {
     }
     if (p.awake) { b.rect(fx - 2 * Z, fy - h + 6.5 * Z, 4 * Z, Z, '#43202e', 'eye'); b.rect(fx - 2.5 * Z, fy - h + 6 * Z, Z / 2, Z / 2, '#43202e', 'eye'); b.rect(fx + 2 * Z, fy - h + 6 * Z, Z / 2, Z / 2, '#43202e', 'eye'); } else b.rect(fx - Z, fy - h + 7 * Z, 2 * Z, Z / 2, '#692c36', 'eye');
     b.outline(() => INK);
+  } else if (p.type === 'galleon') {
+    // the front of an old ship, run aground long ago: broken planks, bare ribs, a gun port, a figurehead, a torn flag on what is left of the mast
+    const T = ['#22182c', '#38242e', '#543430', '#744a38', '#966444', '#b88458', '#d8a878']; const deck = (u) => fy - (11 + 7 * u * u + (u > 0.8 ? 3 : 0)) * Z; const X0 = -20; const X1 = 19;
+    for (let x = X0 * Z; x <= X1 * Z; x += 1) {
+      const u = (x / Z - X0) / (X1 - X0); const top = Math.round(deck(u)); const keel = fy - Math.round(Math.max(0, u - 0.72) * 34 * Z * 0.6); const gone = (1 - u) * 9 * Z + (h2(x >> 2, 3, 5) - 0.5) * 7 * Z; // (the back end has rotted away)
+      const rib = ((x + 400) % (6 * Z)) < 1.6 * Z;
+      for (let y = top; y <= keel; y += 1) {
+        const plank = y >= top + Math.max(0, gone) && !(Math.hypot((x / Z - 1) / 3.4, (y - fy + 5 * Z) / Z / 2.6) < 1);
+        if (!plank) { if (rib && y > top - 2) b.set(fx + x, y, (x + 400) % (6 * Z) < 0.6 * Z ? T[5] : T[3], 'wood'); else if (y > top + 5 * Z) b.set(fx + x, y, T[1], 'dark'); continue; }
+        const row = Math.floor((y - top) / (2.4 * Z)); const seam = (y - top) % Math.round(2.4 * Z) === 0; const end = (x + row * 13 + 400) % (15 * Z) === 0;
+        b.set(fx + x, y, seam || end ? T[2] : row === 0 ? T[6] : h2(x >> 2, row, 7) < 0.18 ? '#4f9850' : row === 2 ? (h2(x >> 3, 2, 9) < 0.3 ? T[4] : '#94283a') : u > 0.86 ? T[5] : y > fy - 3 * Z ? T[3] : T[4], 'wood');
+      }
+    }
+    b.rect(fx + 8 * Z, fy - 9 * Z, 4 * Z, 4 * Z, T[1], 'wood'); b.rect(fx + 8.5 * Z, fy - 8.5 * Z, 3 * Z, 3 * Z, T[0], 'wood'); b.rect(fx + 9 * Z, fy - 8 * Z, 3 * Z, 2 * Z, '#54526c', 'wood'); b.rect(fx + 9 * Z, fy - 8 * Z, 3 * Z, 1, '#b0aec0', 'wood'); // the gun port, its cannon still looking out
+    for (let q = 0; q < 9 * Z; q += 1) for (let w = 0; w < 1.6 * Z; w += 1) b.set(fx + 17 * Z + q, fy - 20 * Z - Math.round(q * 0.55) + w, w ? T[4] : T[6], 'wood'); // the bowsprit
+    ell(fx + 21 * Z, fy - 15 * Z, 1.7 * Z, 2 * Z, (x) => (x < fx + 21 * Z ? '#fff0a0' : '#e0a52c'), 'gold'); ell(fx + 20 * Z, fy - 11 * Z, 1.8 * Z, 3.2 * Z, (x) => (x < fx + 20 * Z ? '#fbd04e' : '#b0741e'), 'gold'); // a golden lady under it
+    const mx = fx - 1 * Z; b.rect(mx, fy - 36 * Z, 2.5 * Z, 25 * Z, T[4], 'wood'); b.rect(mx, fy - 36 * Z, Z, 25 * Z, T[6], 'wood'); b.set(mx + 1, fy - 37 * Z, T[5], 'wood'); b.rect(mx + 1.5 * Z, fy - 37 * Z, Z / 2, Z, T[5], 'wood');
+    b.rect(mx - 9 * Z, fy - 31 * Z, 21 * Z, 1.5 * Z, T[4], 'wood'); b.rect(mx - 9 * Z, fy - 31 * Z, 21 * Z, Z / 2, T[6], 'wood');
+    for (let x = -8 * Z; x < 11 * Z; x += 1) { const n = Math.round((8 + 3 * Math.sin(x / Z / 2.1) + (h2(x >> 2, 1, 3) - 0.5) * 7) * Z); for (let y = 0; y < n; y += 1) b.set(mx + x, fy - 29.5 * Z + y, y > n - 3 ? '#9a8492' : (x + 60) % (5 * Z) < 2 ? '#c4b0a8' : x < 2 * Z ? '#fffaea' : '#e4d4bc', 'cloth'); }
+    ell(fx - 6 * Z, fy, 17 * Z, 2.2 * Z, (x, y) => (y < fy - Z ? '#f7e2b6' : '#eacb98'), 'sand'); ell(fx + 9 * Z, fy + Z, 7 * Z, 1.8 * Z, () => '#eacb98', 'sand');
+    b.outline((t) => (t === 'sand' ? null : '#241a34'));
+  } else if (p.type === 'oldgun') {
+    // an old iron cannon on a broken carriage, half sunk in the sand, with a few cannonballs
+    const N = ['#1c1a2e', '#34324a', '#54526c', '#7e7c94', '#b0aec0']; const f = p.v === 1 ? -1 : 1;
+    for (let q = -8 * Z; q <= 9 * Z; q += 1) { const u = (q / Z + 8) / 17; const hw = (2.9 - u * 1.1 + (q > 7.6 * Z || Math.abs(q / Z + 3) < 0.7 || q < -7 * Z ? 0.7 : 0)) * Z; const cy = fy - (6 + u * 3.5) * Z; for (let w = -hw; w <= hw; w += 1) { const l = w / hw; b.set(fx + f * q, cy + w, l < -0.75 ? N[3] : l < -0.35 ? N[4] : l < 0.1 ? N[3] : l < 0.6 ? N[2] : N[1], 'iron'); } }
+    ell(fx + f * 9 * Z, fy - 9.5 * Z, 1.1 * Z, 1.6 * Z, () => N[0], 'iron'); ell(fx - f * 9 * Z, fy - 6 * Z, 1.4 * Z, 1.4 * Z, (x, y) => (y < fy - 6 * Z ? N[4] : N[2]), 'iron');
+    b.rect(fx - 6 * Z, fy - 4 * Z, 12 * Z, 3 * Z, '#966444', 'wood'); b.rect(fx - 6 * Z, fy - 4 * Z, 12 * Z, 1, '#d8a878', 'wood');
+    for (const dx of [-4, 4]) { ell(fx + dx * Z, fy - 2 * Z, 2.6 * Z, 2.6 * Z, (x, y) => (x + y < fx + dx * Z + fy - 3 * Z ? '#b88458' : '#744a38'), 'wood'); b.rect(fx + dx * Z - 1, fy - 2 * Z - 1, 2, 2, N[1], 'wood'); }
+    for (const [dx, dy] of [[11, 1.4], [14, 1.4], [12.5, 3.6]]) ell(fx - f * dx * Z, fy - dy * Z, 1.5 * Z, 1.5 * Z, (x, y) => (x + y < fx - f * dx * Z + fy - dy * Z - 1 ? N[4] : x + y > fx - f * dx * Z + fy - dy * Z + 2 ? N[1] : N[2]), 'iron');
+    ell(fx, fy + Z / 2, 9 * Z, 1.4 * Z, (x, y) => (y < fy ? '#f7e2b6' : '#eacb98'), 'sand');
+    b.outline((t) => (t === 'sand' ? null : '#241a34'));
   } else if (p.type === 'quarry') {
     // an old quarry in the coral rock: a square cut in the wall, sawn blocks full of fossil coral, and a wooden crane
     const K = ['#8e7a80', '#b8a296', '#dcc8a8', '#f0e2c4', '#fff8e6']; const W = ramp('#927062', 3, 2);
@@ -541,6 +577,16 @@ function drawTree(b, look, p, fx, fy, s, Z, ell) {
       }
     }
     b.rect(top[0] - Z, top[1] + Z, 2 * Z, 2 * Z, '#6a4024', 'nut');
+  } else if (t === 'seapalm') {
+    // a coconut palm leaning in the sea wind: a thin ringed trunk, long arching leaves, coconuts (v picks the lean)
+    const G = ['#1a5044', '#246c4a', '#388a4c', '#5cab50', '#90cc60', '#cdec90']; const hh = Math.round((19 + p.v * 3) * s); const lean = [7, -6, 4][p.v] * s; const at = (q) => fx + lean * q * q;
+    for (let y = -Z; y < hh; y += 1) { const q = Math.max(0, y) / hh; const hw = (1.7 - q * 0.8 + (y < 2 * Z ? 0.8 : 0)) * s; for (let x = -hw; x < hw; x += 1) b.set(at(q) + x, fy - y, Math.floor(y / Z) % 3 === 0 ? '#84606c' : x < -hw * 0.2 ? '#d8b890' : x < hw * 0.5 ? '#b0906e' : '#8c6c64', 'trunk'); }
+    const [tx, ty] = [at(1), fy - hh];
+    const leaf = (a, len, drop, lift) => { // one long leaf: a rib that arches over, leaflets hanging from it
+      for (let q = 0; q <= 1; q += 0.5 / len) { const x = tx + Math.cos(a) * len * q; const y = ty - lift * Math.sin(Math.min(1, q * 1.5) * 1.57) + drop * q * q; const n = Math.round((1 - Math.abs(q - 0.4) * 1.3) * 3.4 * s); for (let k = 0; k < n; k += 1) b.set(x - Math.cos(a) * k * 0.4, y + k, G[clamp(Math.round((Math.cos(a) < 0 ? 4 : 3) - (k / Math.max(1, n)) * 2.4 + (Math.round(x) % 3 === 0 ? -1 : 0)), 0, 5)], 'leaf'); b.set(x, y, G[Math.cos(a) < 0.3 ? 5 : 4], 'leaf'); }
+    };
+    for (const [a, len, drop, lift] of [[2.7, 10, 9, 4], [0.4, 10, 9, 4], [3.14, 13, 9, 5], [0, 13, 9, 5], [2.2, 9, 1, 7], [0.95, 9, 1, 7], [1.75, 11, 9, 2], [1.3, 11, 8, 2]]) leaf(a, len * s, drop * s, lift * s);
+    for (const dx of [-1.6, 0.6]) ell(tx + dx * s, ty + 2 * s, 1.5 * s, 1.5 * s, (x, y) => (x < tx + dx * s && y < ty + 2 * s ? '#b88458' : '#744a38'), 'nut');
   } else if (t === 'kapok') {
     // a giant rainforest tree with buttress roots
     trunk(6 * s, 16 * s, '#8a6a4a');
@@ -689,6 +735,18 @@ export function drawTwistDecals(ctx, g, Z, layer = 'ground') {
     }
     ctx.globalAlpha = 1;
   }
+  if (g.twist === 'xmarks') {
+    // X marks the spot: two rough strokes of red paint, worn thin here and there, with a trail of dashes leading up to it
+    for (const m of g.marks) {
+      if (g.holes.get(m.cell)) continue;
+      const c = g.cells[m.cell]; const v = m.cell % 7; const dir = v % 2 ? 1 : -1; const r2 = (q) => Math.round(q * Z) / Z;
+      for (let q = 0; q < 4; q += 1) { const x = r2(c.x + dir * (10 + q * 4)); const y = r2(c.y + 2 + Math.sin(q * 1.3 + v) * 2 + q * 0.8); ctx.fillStyle = '#94283a'; ctx.fillRect(x, y, 2, 1); ctx.fillStyle = 'rgba(124,86,104,0.45)'; ctx.fillRect(x, y + 1, 2, f); }
+      for (const s of [1, -1]) for (let q = -5.5; q <= 5.5; q += f) {
+        const w = 1.3 + 0.4 * Math.sin(q * 1.9 + v + s); const y = c.y + s * q * 0.72;
+        for (let e = -w; e <= w; e += f) { if (h2(Math.round(q * 2), Math.round(e * 2), m.cell + s) < 0.1) continue; ctx.fillStyle = e > w - f ? '#641c34' : e < -w + f ? '#ea6650' : '#c83e40'; ctx.fillRect(r2(c.x + q), r2(y + e), f, f); }
+      }
+    }
+  }
   if (g.twist === 'falls' && g.falls) {
     // after the rain: waterfalls pouring off the cliff, as they do in Zion (thinner as the round goes on)
     const T = g.t - g.falls.at; const thin = Math.max(0.45, 1 - Math.max(0, T - 9) / 14);
@@ -751,6 +809,9 @@ const CRIT = {
   crab: [['R.....R', '.RRRRR.', 'RRKRKRR', '.R.R.R.'], { R: '#fa5252', K: INK }],
   bluecrab: [['BB.....BB', 'B.B...B.B', '.BBLLLBB.', '..BKBKB..', '.BBBBBBB.', 'b.b...b.b'], { B: '#5a86d0', L: '#a8ccf4', b: '#3a5a9c', K: INK }],
   conch: [['...WW...', '..WPPW..', '.WPPPPW.', 'RRWPPWW.', 'KRRWW...', 'R.R.R...'], { W: '#fff0d8', P: '#f0a890', R: '#e8604e', K: INK }],
+  duck: [['...YYY...', '..YYYKY..', '..YYYYOO.', 'Y..YYY...', 'YYYYYYYY.', 'YWYYYYYY.', '.yyyyyy..'], { Y: '#ffd43b', y: '#e0a52c', W: '#fff0a0', O: '#f07a2c', K: INK }],
+  sock: [['.RRRR..', '.WWWW..', '.RRRR..', '.WWWW..', '.RRRRR.', '.WWWWWW', '..RRRRR'], { R: '#c83e40', W: '#f6ead0' }],
+  note: [['.PPPPPP.', 'PPPPPPPp', 'PkkPkkPp', 'PPPPPPPp', 'PkkkPkPp', 'PPPPPPp.', '.pppppp.'], { P: '#f6ead0', p: '#c4b0a8', k: '#744a38' }],
   bolt: [['.GGG.', 'GGGGG', '.GGG.', '..G..', '..G..'], { G: '#adb5bd' }],
   twinkle: [['..Y..', '.YWY.', 'YWWWY', '.YWY.', '..Y..'], { Y: '#ffd43b', W: '#ffffff' }],
 };
@@ -831,6 +892,10 @@ const BONE_SHAPES = {
   jaw: ['BBBBBBBBB.', 'BWbWbWbWBB', '.bbbbbbbbB', '.......bb.'],
   wish: ['B.......B', 'Bb.....bB', '.Bb...bB.', '..BbbbB..', '...BBB...'],
   egg: ['.BBB.', 'BBbBB', 'BbbbB', 'BbbbB', '.bbb.'],
+  // a snake's: the long jaw with teeth that lean back, pairs of ribs on their back bones, the tail tip
+  snakejaw: ['W..W..W..W....', 'WW.WW.WW.WW..B', 'BWWBWWBWWBWWBB', 'BBBBBBBBBBBBBb', '.bbbbbbbbbbbb.'],
+  snakeribs: ['.BB..BB..BB..', 'B...B...B....', 'B...B...B....', 'BB.BBB.BBB.BB', 'bBBbbBBbbBBbb', 'B...B...B....', 'B...B...B....', '.Bb..Bb..Bb..'],
+  snaketail: ['.B..B........', 'BBBBBB.B.....', 'BWbBWbBBB.B..', 'bbbbbbbBbBBBB', '.b..b..b.bbb.'],
 };
 
 function bonePic(info) {
@@ -860,6 +925,7 @@ const SKULLS = {
   compy: ['.BBBBB...', 'BKKKBBBB.', 'BKKKBBBBB', 'BKKKBBBBB', 'bWbWbWbW.', '.bbbbbb..'],
   allo: ['...B................', '..BBB...............', '.BBBBBBBBBBBBB......', 'BBKKBBKKKKBBBBBBB...', 'BBKKBBKKKKBBKKBBBBBB', 'BbBBBBBBBBBBBBBBBBBB', '.bdddddddddddddddddb', '..WWbWWbWWbWWbWWbWW.', '..bBBBBBBBBBBBBBBBb.', '...bbbbbbbbbbbbbbb..'],
   sloth: ['....BBBBBBB.........', '..BBBBBBBBBBBBB.....', '.BBBBBBBKKBBBBBBBB..', 'BBBBBKKBKKBBBBBBKKB.', 'BbBBBKKBBBBBBBBBKKBB', '.bBBBBBbWWbWWbBBBBB.', '..bBBBb.WWbWW..bbb..', '..BBBBbbBBBBBBBBBBBB', '..bBBBBBBBBBBBBBBBb.', '...bbBBBBBBBBbbbb...', '.....bbbbbbb........'],
+  titanoboa: ['...BBBBBBB............', '.BBBBBBBBBBBBB........', 'BBBBKKKBBBBBBBBBBB....', 'BBBBKKKBBddBBBBBBKBB..', 'BbBBBBBBBBBBBBBBBBBBB.', 'dbbdddbWWbWWbWWbWWbWWb', '.bBd...W..W..W..W..W..', '.bBd..................', '.BBb..W..W..W..W..W...', '.bBBBWWBWWBWWBWWBWWB..', '..bBBBBBBBBBBBBBBBBBb.', '....bbbbbbbbbbbbbbb...'],
   edmonto: ['...BBBBBB...........', '.BBBBBBBBBBBB.......', 'BBBKKBBBBBBBBBBB....', 'BBBKKBBBKKKKBBBBBBB.', 'BBBBBBBBBKKKBBBBBBBB', 'BbbWWWWWbbBBBBBBBBBB', '.bbbbbbbbbb...bBBBBd', '..bbbbbbb.......bdd.'],
 };
 
@@ -903,6 +969,11 @@ const T_SHAPES = {
   dune: ['...LLL....', '..LAAALL..', '.LAaaAAAL.', 'LAAAAaaAAa', 'LaaAAAAaaa', 'AAAaaAAAAa', '.aaaaaaaa.'],
   chain: ['.LLA.......', 'LA.Aa......', 'LA..aLLA...', '.AaaLA.Aa..', '...aLA..LLA', '....AaaLA.A', '.......LA.a', '........Aaa'],
   scale: ['...L...', '..LAa..', '.LALAa.', 'LAAAAaa', '.AAAaa.', '..Aaa..', '...a...'],
+  bolt: ['.LLLLL...', 'LAAAAAa..', 'DaaaaaD..', '..LAa....', '..LAa....', '..DaD....', '..LAa....', '..LAa.LL.', '..DaDLAAa', '..LAaLD.a', '..LAaaaa.', '...a.....'],
+  turtle: ['....LLLL....', '..LLADAAAa..', '.LAADAAADAa.', 'LADDDAAADDDa', 'LAAADDDDDAAa', 'LAAADAAADAAa', 'LDDDDAAADDDa', '.aAADDDDDAa.', '..aaADAAaa..', '....aaaa....'],
+  snout: ['LLLL...........', 'LAAALLLLLLL.LL.', 'LADAAAAAAAALAAa', 'aAAaaaaaaaaaaaa', '..L.L.L.L.L.L..', '..L.L.L.L.L.L..', 'LAAAAAAAAAAAAa.', '.aaaaaaaaaaaa..'],
+  drop: ['...DDDD...', '.DDLLAADD.', 'DLLLAAAAAD', 'DLAAAALAAD', 'DAAADDAAAD', 'DAADaDDAaD', '.DAAAAAaD.', '..DDaaDD..', '....DD....'],
+  shipbell: ['....DD....', '...D..D...', '...LAAa...', '..LAAAAa..', '..LAAAAa..', '..LADDAa..', '.LAAAAAAa.', '.LAAAAAAa.', 'LLAAAAAAaa', 'DDDDDDDDDD', '....AD....'],
   shoe: ['..LLLL..', '.LAAAAa.', 'LAa..aAa', 'LA....Aa', 'LA....Aa', 'LD....Da', 'aA....Aa', 'aa....aa'],
 };
 
@@ -934,6 +1005,8 @@ const POSES = {
     legs: [[[28, 14], [31, 26], [29, 37]]], arms: [[[44, 21], [43, 30], [45, 37]]], skull: [52, 21], sk: 1 },
   sail: { spine: [[2, 18], [12, 17], [22, 17], [30, 17], [38, 17], [46, 17], [52, 15], [56, 12]], hip: 3, sh: 5, ribs: [3, 5, 8],
     legs: [[[30, 18], [33, 27], [30, 33], [34, 37]]], arms: [[[46, 19], [48, 24], [51, 25]]], skull: [56, 8], sk: 1 },
+  // no arms, no legs: a snake winding across the sand (seen from above, its path worked out in snakeBones)
+  snake: { spine: [], skull: [0, 0], sk: 1 },
   // standing up, leaning back on its tail: the giant ground sloth
   standing: { spine: [[3, 37], [10, 35], [17, 31], [22, 25], [26, 18], [30, 11], [34, 7], [38, 5]], hip: 3, sh: 5, ribs: [3, 5, 11], rib: [0.9, 0.45],
     legs: [[[22, 25], [30, 28], [27, 35], [33, 37]]], arms: [[[31, 12], [39, 17], [46, 13]]], skull: [40, 5], sk: 1 },
@@ -954,9 +1027,41 @@ const REGIONS = {
   allo: { skull: ['skull', 'neck'], tooth: ['teeth'], claw: ['arm'], wish: ['ribs', 'back'], leg: ['leg'], tail: ['tail'] },
   kosmo: { skull: ['skull', 'neck'], horn: ['horns'], frill: ['frill'], arm: ['arm', 'leg'], ribs: ['ribs', 'back'], tail: ['tail'] },
   sloth: { skull: ['skull', 'neck'], claw: ['claw'], arm: ['arm'], ribs: ['ribs', 'back'], leg: ['leg'], tail: ['tail'] },
+  titanoboa: { skull: ['skull'], jaw: ['jaw'], neck: ['neck'], ribs: ['ribs'], back: ['back'], tail: ['tail'] },
   mosa: { skull: ['skull', 'neck'], jaw: ['jaw'], teeth: ['teeth'], flipper: ['arm', 'leg'], back: ['ribs', 'back'], tail: ['tail'] },
 };
-const SCALE = { psitta: 0.8, compy: 0.65, raptor: 0.75, edmonto: 1, trike: 1, trex: 1, stego: 1, spino: 1, pachy: 0.9, mosa: 1, allo: 0.95, kosmo: 0.85, sloth: 1 };
+const SCALE = { psitta: 0.8, compy: 0.65, raptor: 0.75, edmonto: 1, trike: 1, trex: 1, stego: 1, spino: 1, pachy: 0.9, mosa: 1, allo: 0.95, kosmo: 0.85, sloth: 1, titanoboa: 1 };
+
+/**
+ * Titanoboa, as a museum lays it out: winding back and forth, every back bone its own little bone with
+ * a pair of curved ribs, longest in the middle; no ribs right behind the head or on the thin tail.
+ * Paints into b and returns where the back of the skull goes.
+ */
+function snakeBones(b, lit, small) {
+  const ON = ['#fffaec', '#ecdcb4', '#c9a97a', '#8d6e63']; const OFF = ['#e6ebf1', '#d3dae3', '#c0cad6', '#aab6c4'];
+  // the path, from the tail tip to the head: straight runs joined by round bends, then over to the right
+  const f = small ? 0.64 : 1; const raw = []; const at = (x, y) => raw.push([x * f + 1, y * f + (small ? 0 : 1)]);
+  const run = (x0, y0, x1, y1) => { const d = Math.hypot(x1 - x0, y1 - y0); for (let q = 0; q < d; q += 0.1) at(x0 + ((x1 - x0) * q) / d, y0 + ((y1 - y0) * q) / d); };
+  const bend = (x, y, r, a0, a1) => { const len = Math.abs(a1 - a0) * r; for (let q = 0; q < len; q += 0.1) { const a = a0 + ((a1 - a0) * q) / len; at(x + Math.cos(a) * r, y + Math.sin(a) * r); } };
+  const pi = Math.PI;
+  run(1, 25, 5, 38); bend(15, 38, 10, pi, 0); run(25, 38, 25, 17); bend(35, 17, 10, pi, pi * 2); run(45, 17, 45, 38); bend(54.5, 38, 9.5, pi, 0); run(64, 38, 64, 25); bend(71, 25, 7, pi, pi * 1.5);
+  const step = (small ? 30 : 40); const pts = raw.filter((p, i) => i % step === 0);
+  const n = pts.length; const set = (x, y, c, on) => b.set(Math.round(x), Math.round(y), c, on ? 'on' : 'off');
+  const dir = (i) => { const [ax, ay] = pts[Math.max(0, i - 1)]; const [bx, by] = pts[Math.min(n - 1, i + 1)]; const d = Math.hypot(bx - ax, by - ay) || 1; return [(bx - ax) / d, (by - ay) / d]; };
+  for (let i = 0; i < n; i += 1) { // ribs first, under the back bones
+    const u = i / n; if (u < 0.17 || u > 0.93) continue;
+    const on = lit.has('ribs'); const c = on ? ON : OFF; const len = (small ? 3.2 : 6) * Math.sin(((u - 0.12) / 0.86) * Math.PI) ** 0.45; const [dx, dy] = dir(i);
+    for (const s of [-1, 1]) for (let q = 1; q <= len; q += 0.5) { const back = (q / len) ** 2 * (small ? 0.8 : 1.8); set(pts[i][0] - dy * s * q - dx * back, pts[i][1] + dx * s * q - dy * back, q > len - 1 ? c[2] : s * dx < 0 || (dx < 0.2 && s * dy > 0) ? c[0] : c[1], on); }
+  }
+  for (let i = 0; i < n; i += 1) {
+    const u = i / n; const on = lit.has(u < 0.17 ? 'tail' : u > 0.93 ? 'neck' : 'back'); const c = on ? ON : OFF; const [x, y] = pts[i];
+    // one back bone: a little block, a dark joint before the next one
+    const [dx, dy] = dir(i); const big = !small && u > 0.1;
+    for (let q = -(small ? 1 : 1.5); q <= (small ? 0.5 : 1); q += 0.5) for (let e = big ? -1 : 0; e <= (u < 0.05 ? 0 : 1); e += 0.5) set(x + dx * q - dy * e, y + dy * q + dx * e, e < 0.5 ? c[0] : c[1], on);
+    if (i < n - 1) for (let e = big ? -1 : 0; e <= (u < 0.05 ? 0 : 1); e += 0.5) set(x + dx * step * 0.05 - dy * e, y + dy * step * 0.05 + dx * e, e > 0.5 ? c[3] : c[2], on);
+  }
+  return pts[n - 1];
+}
 
 /** A skeleton picture (96 x 56): bones = the kid's bones ({ key: ... }); all: draw it complete. */
 export function skeletonPic(dinoId, bones = {}, all = false, small = false) {
@@ -980,6 +1085,7 @@ export function skeletonPic(dinoId, bones = {}, all = false, small = false) {
     }
   };
   const knob = (A, on) => { const [px, py] = T(A); b.rect(Math.round(px) - 1, Math.round(py) - 1, 3, 3, on ? ON[0] : OFF[0], on ? 'on' : 'off'); };
+  const winds = P === POSES.snake ? snakeBones(b, lit, small) : null;
   const S = P.spine;
   const region = (i) => (i < P.hip ? 'tail' : i >= P.sh ? 'neck' : 'back');
   const th = small ? 1 : 2;
@@ -1004,7 +1110,7 @@ export function skeletonPic(dinoId, bones = {}, all = false, small = false) {
   for (let i = 1; i < S.length - 1; i += 1) { const [px, py] = T(S[i]); b.set(Math.round(px), Math.round(py) - 1, lit.has(region(Math.min(i, S.length - 2))) ? ON[0] : OFF[0], lit.has(region(Math.min(i, S.length - 2))) ? 'on' : 'off'); }
   if (dinoId === 'stego') { const [a, c] = S[1]; for (const [dx, dy] of [[-4, -5], [-1, -6], [1, -6], [4, -5]]) bone([a + (dx > 0 ? 1 : -1), c], [a + dx, c + dy], lit.has('spikes'), 1); }
   // ribs hanging from the back
-  const [r0, r1, rl] = P.ribs;
+  const [r0, r1, rl] = P.ribs || [0, 0, 0];
   for (let i = r0; i < r1; i += 1) for (const f of [0, 0.34, 0.67]) {
     const a = S[i][0] + (S[i + 1][0] - S[i][0]) * f; const c = S[i][1] + (S[i + 1][1] - S[i][1]) * f;
     const mid = (r0 + r1) / 2; const len = rl * (1 - (Math.abs(i + f - mid) / ((r1 - r0) / 2 + 1)) ** 2);
@@ -1021,7 +1127,7 @@ export function skeletonPic(dinoId, bones = {}, all = false, small = false) {
     for (const far of [true, false]) { paddle(P.legs[0][0], far ? -2 : 0, lit.has('leg'), far); paddle(P.arms[0][0], far ? -2 : 0, lit.has('arm'), far); }
     // the tail kinks down into a fluke
     bone(S[0], [S[0][0] - 3, S[0][1] - 4], lit.has('tail'), 1); bone(S[0], [S[0][0] - 3, S[0][1] + 3], lit.has('tail'), 1);
-  } else {
+  } else if (!winds) {
     for (const L of P.legs) for (const back of [true, false]) {
       const on = lit.has('leg'); const dx = back ? -3 : 0;
       for (let i = 0; i < L.length - 1; i += 1) bone([L[i][0] + dx, L[i][1]], [L[i + 1][0] + dx, L[i + 1][1]], on, i < 2 ? th : 1, back);
@@ -1051,17 +1157,18 @@ export function skeletonPic(dinoId, bones = {}, all = false, small = false) {
   b.each((px, py) => { const col = b.get(px, py); if (col) { x.fillStyle = col; x.fillRect(px, py, 1, 1); } });
   // the skull, from its find picture (a dark silhouette when missing), and its brow horns
   const sk = findPic(`${dinoId}-skull`);
-  const [sx, sy] = T(H0);
+  const [sx, sy] = winds ? [winds[0] + (small ? 5 : 3), winds[1] + 1] : T(H0);
   const sc = (dinoId === 'stego' ? 0.7 : 1) * (small ? 0.6 : 1);
   const s2 = canvas(Math.round(sk.width * sc), Math.round(sk.height * sc)); const sx2 = s2.getContext('2d');
   sx2.imageSmoothingEnabled = false; sx2.drawImage(sk, 0, 0, s2.width, s2.height);
-  if (!lit.has('skull')) {
+  const hinge = winds ? Math.round(s2.height * 0.6) * s2.width * 4 : Infinity; // (a snake's jaw hangs loose under its skull: found or missing on its own)
+  if (!lit.has('skull') || (winds && !lit.has('jaw'))) {
     const im = sx2.getImageData(0, 0, s2.width, s2.height); const D = im.data;
-    for (let i = 0; i < D.length; i += 4) if (D[i + 3]) { const dark = D[i] + D[i + 1] + D[i + 2] < 200; D[i] = dark ? 0x9a : 0xdf; D[i + 1] = dark ? 0xa7 : 0xe5; D[i + 2] = dark ? 0xb8 : 0xec; }
+    for (let i = 0; i < D.length; i += 4) if (D[i + 3] && !lit.has(i < hinge ? 'skull' : 'jaw')) { const dark = D[i] + D[i + 1] + D[i + 2] < 200; D[i] = dark ? 0x9a : 0xdf; D[i + 1] = dark ? 0xa7 : 0xe5; D[i + 2] = dark ? 0xb8 : 0xec; }
     sx2.putImageData(im, 0, 0);
   }
   x.drawImage(s2, Math.round(sx - 4), Math.round(sy - s2.height / 2 + (dinoId === 'stego' ? 2 : 0)));
-  if (REGIONS[dinoId].jaw && !lit.has('jaw')) { x.fillStyle = '#9aa7b8'; x.fillRect(Math.round(sx - 1), Math.round(sy + sk.height / 2 - 2), Math.round(sk.width * 0.8), 2); }
+  if (REGIONS[dinoId].jaw && !lit.has('jaw') && !winds) { x.fillStyle = '#9aa7b8'; x.fillRect(Math.round(sx - 1), Math.round(sy + sk.height / 2 - 2), Math.round(sk.width * 0.8), 2); }
   if ((REGIONS[dinoId].tooth || REGIONS[dinoId].teeth) && !lit.has('teeth')) { x.fillStyle = '#9aa7b8'; for (let q = 1; q < sk.width - 3; q += 2) x.fillRect(Math.round(sx - 2 + q), Math.round(sy + sk.height / 2 - 3), 1, 1); }
   return c;
 }

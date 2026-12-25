@@ -19,9 +19,13 @@
 //   Shave Ice Mountain  (the Florida Keys) straws, paper umbrellas, rounds of key lime; giant spoons
 //                   and whole scoops far off. In the way: cherries (round), wedges of lime (low and
 //                   wide), ice cubes (tall)
+//   Salt Mountain   (Buccaneer Bay) heaps of sea salt, palms, dry scrub, flamingos; windmills far off, their
+//                   sails turning (two frames). In the way: blocks of salt (tall), wheelbarrows full
+//                   of it (low and wide), barrels (round); salt carts in a row under the big kickers
 import { Pic, pal, mixc, lit, C, bareTree, palmTree, pineTree, crownTree, crownSteps, saguaro } from './lakekit.js';
 import { PALM } from './lakelooks.js';
 import { h2, rng } from './pixelkit.js';
+import { PR } from './pirateart.js';
 
 const CLAMP = (v, a, b) => Math.max(a, Math.min(b, v));
 const WHITE = [255, 255, 255];
@@ -899,6 +903,144 @@ function hibiscusPic(w, h, seed) {
   return p;
 }
 /** The green flash: the sun's last sliver on the sea, its top edge gone green, a green ray up; the way in under a gate of ice. */
+// ---------- Salt Mountain (Buccaneer Bay) ----------
+const SALT = pal('#ffffff', '#f4eef0', '#dcd0dc', '#b8aac4', '#8c80a4');
+const TAR = PR.tar.map(C); const IRON = PR.iron.map(C); const PLEAF = pal(PR.leaf[6], PR.leaf[5], PR.leaf[4], PR.leaf[3], PR.leaf[2]);
+
+/** A heap of sea salt, raked up into a cone: grooves run down it, its shade is lilac. o.cart: how much of a cone (0 to 1: flatter). */
+function saltHeapPic(w, h, seed) {
+  const p = new Pic(w, h); const cx = w * (0.46 + 0.08 * h2(seed, 1, 2)); const two = w > 24;
+  const cone = (ox, top, hw) => {
+    for (let y = Math.round(top); y < h; y += 1) {
+      const t = (y - top) / Math.max(1, h - top); const half = hw * (1 - (1 - t) ** 1.25) + (h2(y >> 1, seed, 5) - 0.5) * (w > 16 ? 2 : 0) + 0.6;
+      for (let x = Math.ceil(ox - half); x <= ox + half; x += 1) {
+        const u = (x + 0.5 - ox) / Math.max(1, half); const g = w > 14 ? (h2(Math.round(u * 9), Math.round(t * 5), seed + 1) - 0.5) * 0.5 : 0; const L = -u * 0.95 - t * 0.25 + 0.3 + g;
+        p.set(x, y, L > 0.45 ? SALT[0] : L > -0.02 ? SALT[1] : L > -0.5 ? SALT[2] : SALT[3]);
+      }
+    }
+  };
+  if (two) cone(cx + w * 0.24, h * 0.34, w * 0.27);
+  cone(cx - (two ? w * 0.05 : 0), 0, w * (two ? 0.44 : 0.48));
+  if (w > 30) for (let k = 0; k < w / 4; k += 1) { const x = Math.floor(h2(k, 2, seed) * w); const y = Math.floor(h * 0.3 + h2(k, 3, seed) * h * 0.65); if (p.on(x, y) && p.on(x - 1, y - 1)) { p.set(x, y, WHITE); p.set(x + 1, y + 1, SALT[3]); } }
+  return p;
+}
+/** A block of rough sea salt: top, a lit side and a shaded one, chips out of its corners. */
+function saltBlockPic(w, h, seed) {
+  const p = new Pic(w, h); const mid = Math.round(w * 0.58); const bk = w * 0.42; const deep = Math.max(1, h * 0.15);
+  for (let x = 0; x < w; x += 1) {
+    const y0 = Math.round(deep * (x < bk ? 1 - x / bk : (x - bk) / (w - bk))); // the top's far edges, up to its far corner
+    const yF = Math.round(deep + deep * 1.1 * (x < mid ? x / mid : 1 - (x - mid) / (w - mid))); // and its near ones, a corner toward you
+    for (let y = y0; y < h - Math.round(deep * (x < mid ? 1 - x / mid : (x - mid) / (w - mid))); y += 1) {
+      const n = h2(x >> 1, y >> 1, seed);
+      p.set(x, y, y < yF ? (n < 0.12 ? SALT[1] : SALT[0]) : y === yF ? SALT[0] : x < mid ? (n < 0.14 ? SALT[2] : n > 0.92 ? SALT[0] : SALT[1]) : n < 0.16 ? SALT[4] : n > 0.86 ? SALT[2] : SALT[3]);
+    }
+  }
+  if (w > 12) { p.line(Math.round(w * 0.2), Math.round(h * 0.42), Math.round(w * 0.36), Math.round(h * 0.7), SALT[3]); p.line(Math.round(w * 0.36), Math.round(h * 0.7), Math.round(w * 0.3), Math.round(h * 0.86), SALT[3]); }
+  return p;
+}
+/** The salt in a cart or a barrow: a mound between x0 and x1 rising from row y. */
+const mound = (p, x0, x1, y, hh, seed) => { const m = (x0 + x1) / 2; const hw = (x1 - x0) / 2; for (let x = Math.round(x0); x <= x1; x += 1) { const u = (x + 0.5 - m) / hw; const n = hh * Math.sqrt(Math.max(0, 1 - u * u)); for (let k = 0; k < n; k += 1) { const L = -u * 0.7 + k / hh - 0.3 + (h2(x >> 1, k >> 1, seed) - 0.5) * 0.4; p.set(x, y - k, L > 0.35 ? SALT[0] : L > -0.15 ? SALT[1] : SALT[2]); } } };
+/** A wheelbarrow piled with salt, from the side: a wooden tray, its wheel at the left, its handles at the right. */
+function wheelbarrowPic(w, h, seed) {
+  const p = new Pic(w, h); const y0 = Math.round(h * 0.42); const y1 = Math.round(h * 0.78);
+  mound(p, w * 0.12, w * 0.74, y0, h * 0.42, seed);
+  for (let y = y0; y <= y1; y += 1) { const t = (y - y0) / Math.max(1, y1 - y0); for (let x = Math.round(w * (0.08 + t * 0.14)); x <= w * (0.78 - t * 0.12); x += 1) p.set(x, y, y === y0 ? TAR[7] : y === y1 ? TAR[2] : w > 14 && (y - y0) % Math.max(3, Math.round(h * 0.13)) === 0 ? TAR[3] : x < w * 0.4 ? TAR[6] : TAR[5]); }
+  const lw = Math.max(1, Math.round(h * 0.08)); p.line(w * 0.6, y0 + h * 0.18, w - 1, y0 - h * 0.02, TAR[4]); for (let k = 0; k < lw; k += 1) p.line(w * 0.6, y0 + h * 0.18 + k, w - 1, y0 - h * 0.02 + k, k ? TAR[3] : TAR[6]);
+  for (let y = y1; y < h; y += 1) for (let k = 0; k < lw + 1; k += 1) p.set(w * 0.66 + k + (y - y1) * 0.2, y, k ? TAR[2] : TAR[5]); // the leg
+  const R = h * 0.24; ell(p, w * 0.17, h - R, R, R, (dx, dy) => { const d = Math.hypot(dx, dy); return d > 0.7 ? IRON[dx + dy < -0.3 ? 3 : 1] : d < 0.28 ? IRON[3] : Math.abs(dx) < 0.18 || Math.abs(dy) < 0.18 ? TAR[6] : TAR[2]; });
+  return p;
+}
+/** A salt cart, low and wide: a plank bed heaped with salt on two wheels, seen from behind and above. */
+function saltCartPic(w, h, seed) {
+  const p = new Pic(w, h); const y0 = Math.round(h * 0.44); const y1 = Math.round(h * 0.76);
+  mound(p, w * 0.08, w * 0.92, y0, h * 0.44, seed);
+  p.rect(Math.round(w * 0.03), y0, Math.round(w * 0.94), Math.max(1, Math.round(h * 0.07)), TAR[7]);
+  for (let y = y0 + Math.max(1, Math.round(h * 0.07)); y <= y1; y += 1) for (let x = Math.round(w * 0.05); x < w * 0.95; x += 1) { const u = Math.floor((x / w) * 7); p.set(x, y, y === y1 ? TAR[1] : w > 20 && Math.floor(((x + 1) / w) * 7) !== u ? TAR[2] : [TAR[6], TAR[5], TAR[4]][(u + seed) % 3]); }
+  if (w > 20) for (const u of [0.13, 0.87]) p.rect(Math.round(w * u) - 1, y0, 2, y1 - y0 + 1, IRON[2]);
+  const R = h * 0.27; for (const u of [0.2, 0.8]) ell(p, w * u, h - R, R, R, (dx, dy) => { const d = Math.hypot(dx, dy); return d > 0.72 ? IRON[dx + dy < -0.3 ? 3 : 1] : d < 0.26 ? IRON[4] : Math.abs(dx - dy) < 0.24 || Math.abs(dx + dy) < 0.24 ? TAR[6] : TAR[1]; });
+  return p;
+}
+/** A windmill that pumps sea water into the salt ponds: a white stone tower, a thatched cap, four sails of canvas (f: its frame). */
+function windmillPic(w, h, seed, o = {}) {
+  const p = new Pic(w, h); const cx = w / 2; const hub = h * 0.36; const top = h * 0.3; const W1 = w * 0.13; const W2 = w * 0.22;
+  for (let y = Math.round(top); y < h; y += 1) { const t = (y - top) / (h - top); const hw = W1 + (W2 - W1) * t; for (let x = Math.ceil(cx - hw); x <= cx + hw; x += 1) { const u = (x + 0.5 - cx) / hw; const n = h2(Math.floor((x + (y >> 2 & 1) * 3) / 5), y >> 2, seed); const L = -u * 0.8 + (n - 0.5) * 0.4; p.set(x, y, w > 24 && y % 4 === 0 && n < 0.5 ? SALT[2] : L > 0.35 ? PR_SAIL[4] : L > -0.25 ? PR_SAIL[3] : L > -0.6 ? PR_SAIL[2] : PR_SAIL[1]); } }
+  for (let y = Math.round(h * 0.16); y <= top + 1; y += 1) { const t = (y - h * 0.16) / (top + 1 - h * 0.16); const hw = W1 * (0.2 + 1.05 * t); for (let x = Math.ceil(cx - hw); x <= cx + hw; x += 1) p.set(x, y, t > 0.9 ? TAR[2] : x < cx - hw * 0.2 ? TAR[6] : x < cx + hw * 0.4 ? TAR[5] : TAR[4]); }
+  if (w > 20) { p.rect(Math.round(cx - w * 0.05), Math.round(h * 0.86), Math.round(w * 0.1), h, TAR[2]); p.rect(Math.round(cx - w * 0.03), Math.round(h * 0.58), Math.max(2, Math.round(w * 0.06)), Math.max(2, Math.round(h * 0.05)), TAR[1]); }
+  const R = w * 0.48; for (let i = 0; i < 4; i += 1) {
+    const a = (i / 4) * Math.PI * 2 + (o.f ? Math.PI / 4 : 0) + 0.2; const ca = Math.cos(a); const sa = Math.sin(a);
+    for (let s = 0.16; s <= 1; s += 0.5 / R) { const x = cx + ca * R * s; const y = hub + sa * R * s; if (s > 0.28) for (let k = 0; k < w * 0.12; k += 0.6) p.set(x - sa * k, y + ca * k, Math.floor(s * 9) % 2 && w > 30 ? PR_SAIL[3] : k > w * 0.09 ? PR_SAIL[2] : PR_SAIL[4]); p.set(x, y, TAR[3]); if (w > 24) p.set(x + sa, y - ca, TAR[5]); }
+  }
+  ell(p, cx, hub, Math.max(1, w * 0.045), Math.max(1, w * 0.045), (dx, dy) => (dx + dy < 0 ? IRON[4] : IRON[1]));
+  return p;
+}
+const PR_SAIL = PR.sail.map(C);
+/** Dry scrub on the salt flats: a low grey-green bush with yellow flowers. */
+function scrubPic(w, h, seed) {
+  const p = crownTree(w, h, seed, { leaf: PLEAF.map((c) => mixc(c, SALT[2], 0.22)), trunk: [TAR[5], TAR[3]] }, { crown: 1, trunk: 0 });
+  for (let k = 0; k < w / 4; k += 1) { const x = Math.floor(w * (0.12 + 0.76 * h2(k, 1, seed))); const y = Math.floor(h * (0.15 + 0.6 * h2(k, 2, seed))); if (p.on(x, y)) p.set(x, y, C(k % 2 ? PR.gold[3] : PR.red[4])); }
+  return p;
+}
+/** A flamingo wading by the salt ponds, seen from the side. */
+function saltFlamingoPic(w, h, seed) {
+  const p = new Pic(w, h); const F = pal('#ffe0e4', '#ff9cac', '#f4708c', '#c84a78'); const th = Math.max(1, Math.round(w * 0.05));
+  for (const x of [0.5, 0.6]) for (let y = Math.round(h * 0.56); y < h; y += 1) p.set(w * x + (x > 0.55 && y > h * 0.76 ? 1 : 0), y, F[x > 0.55 ? 3 : 2]);
+  ell(p, w * 0.58, h * 0.47, w * 0.34, h * 0.13, (dx, dy) => { const L = -(dx * 0.4 + dy * 0.9); return L > 0.4 ? F[0] : L > -0.1 ? F[1] : L > -0.6 ? F[2] : F[3]; });
+  for (let k = 0; k < w * 0.12; k += 1) p.set(w * 0.86 + k * 0.6, h * 0.48 + k * 0.6, C(PR.ink));
+  const down = seed % 2; const pts = down ? [[0.3, 0.44], [0.16, 0.42], [0.12, 0.6], [0.16, 0.78]] : [[0.3, 0.44], [0.2, 0.32], [0.3, 0.2], [0.22, 0.09]];
+  for (let i = 0; i < 3; i += 1) for (let k = 0; k <= th; k += 1) p.line(w * pts[i][0] + k, h * pts[i][1], w * pts[i + 1][0] + k, h * pts[i + 1][1], k ? F[2] : F[1]);
+  const [hx, hy] = pts[3]; ell(p, w * hx, h * hy, w * 0.09, h * 0.045, () => F[1]); p.line(w * hx - w * 0.08, h * hy + h * 0.02, w * hx - w * 0.13, h * hy + h * 0.06, C('#fff0e0')); p.set(w * hx - w * 0.13, h * hy + h * 0.07, C(PR.ink)); if (w > 14) p.set(w * hx, h * hy - 1, C(PR.ink));
+  return p;
+}
+/** A chute's side: a bank of raked salt held up by old boards. */
+function saltWallPic(w, h, seed, o) {
+  const p = new Pic(w, h); const top = o.tall ? 0 : Math.round(h * 0.18);
+  for (let y = top; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const v = (y - top) / (h - top); const crest = 0.34 + 0.12 * Math.sin(x * 0.9 + seed + o.side); const s = o.side < 0 ? x / w : 1 - x / w; const lit1 = o.side > 0 ? 0 : 1;
+    let c; if (v < crest) c = y === top ? WHITE : SALT[Math.min(3, (s > 0.6 ? 0 : 1) + lit1 + (h2(x >> 1, y >> 1, seed) < 0.2 ? 1 : 0))];
+    else { const b = Math.floor((v - crest) * 5); const e = (v - crest) * 5 - b; c = e < 0.16 ? TAR[1] : TAR[Math.max(2, 5 - lit1 - (b % 2) + (s > 0.6 ? 1 : 0))]; if (w > 7 && x % Math.round(w * 0.8) < 2) c = TAR[2]; }
+    p.set(x, y, c);
+  }
+  return p;
+}
+/** An old post with a coil of rope and a lantern. */
+function saltPostPic(w, h) {
+  const p = new Pic(w, h); const x0 = Math.round(w * 0.36); const bw = Math.max(2, Math.round(w * 0.3));
+  for (let y = Math.round(h * 0.06); y < h; y += 1) for (let i = 0; i < bw; i += 1) p.set(x0 + i, y, y < h * 0.1 ? TAR[7] : i === 0 ? TAR[6] : i === bw - 1 ? TAR[2] : TAR[4 + (y >> 2) % 2]);
+  for (let y = Math.round(h * 0.4); y < h * 0.54; y += 1) for (let i = -1; i <= bw; i += 1) p.set(x0 + i, y, PR_SAIL[(i + y) % 3 ? 3 : 1]);
+  if (w > 7) { ell(p, w * 0.2, h * 0.24, w * 0.16, h * 0.08, (dx, dy) => C(PR.lit[Math.hypot(dx, dy) < 0.6 ? 2 : 1])); p.line(w * 0.2, h * 0.14, x0, h * 0.12, IRON[2]); }
+  return p;
+}
+/** The smugglers' tunnel: a mine mouth of old timbers in the foot of a heap of salt, a lantern lit inside. */
+function saltTunnelPic(w, h, seed) {
+  const p = new Pic(w, h); const q = saltHeapPic(w, h, seed); p.stamp(q, 0, 0); const cx = w / 2; const hw = w * 0.27; const top = h * 0.42; const th = Math.max(2, Math.round(w * 0.055));
+  for (let y = Math.round(top); y < h; y += 1) for (let x = Math.round(cx - hw); x <= cx + hw; x += 1) { const d = Math.hypot((x - cx) / hw, (y - h * 0.72) / (h * 0.4)); p.set(x, y, d < 0.34 ? C('#a86a34') : d < 0.62 ? C('#5e3a34') : C(PR.ink)); }
+  for (const sx of [-1, 1]) for (let y = Math.round(top); y < h; y += 1) for (let k = 0; k < th; k += 1) p.set(cx + sx * hw + (sx < 0 ? k : -k), y, TAR[k === 0 && sx < 0 ? 6 : k === th - 1 ? 2 : (y >> 2) % 3 ? 4 : 5]);
+  for (let x = Math.round(cx - hw - th); x <= cx + hw + th; x += 1) for (let k = 0; k < th + 1; k += 1) p.set(x, top - k, k === th ? TAR[7] : k ? TAR[5] : TAR[2]);
+  ell(p, cx, h * 0.6, w * 0.035, h * 0.055, (dx, dy) => C(PR.lit[Math.hypot(dx, dy) < 0.6 ? 2 : 1])); p.line(cx, top, cx, h * 0.55, IRON[2]);
+  return p;
+}
+/** A gangplank's gate: a tall post with a rope coming off it and a red flag. */
+function gangPostPic(w, h, seed) {
+  const p = new Pic(w, h); const x0 = Math.round(w * 0.4); const bw = Math.max(2, Math.round(w * 0.16)); const y0 = Math.round(h * 0.1);
+  for (let y = y0; y < h; y += 1) for (let i = 0; i < bw; i += 1) p.set(x0 + i, y, i === 0 ? TAR[6] : i === bw - 1 ? TAR[2] : TAR[(y >> 2) % 4 ? 5 : 4]);
+  ell(p, x0 + bw / 2, y0, bw * 0.8, bw * 0.8, (dx, dy) => C(PR.gold[dx + dy < -0.2 ? 4 : dx + dy < 0.5 ? 3 : 2]));
+  for (let k = 0; k < w * 0.42; k += 1) { const s = Math.round(Math.sin(k * 0.5 + seed) * 1); for (let q = 0; q < h * 0.2 * (1 - k / (w * 0.6)); q += 1) p.set(x0 + bw + k, y0 + 3 + q + s, C(PR.red[q < 2 ? 3 : k > w * 0.25 ? 1 : 2])); }
+  for (let k = 0; k < w; k += 1) { const y = h * 0.5 + Math.sin((k / w) * Math.PI) * h * 0.16; p.set(k, y, PR_SAIL[k % 3 ? 4 : 1]); p.set(k, y + 1, PR_SAIL[1]); }
+  return p;
+}
+/** The salt palace: an arch of carved salt with towers, a chandelier of crystals shining in it. */
+function saltPalacePic(w, h, seed) {
+  const p = new Pic(w, h); const cx = w / 2;
+  const wall = (x0, x1, top) => { for (let y = Math.round(top); y < h; y += 1) for (let x = Math.round(x0); x < x1; x += 1) { const u = (x - x0) / (x1 - x0); const n = h2((x + ((y >> 2) & 1) * 3) >> 2, y >> 2, seed); p.set(x, y, y < top + 1.5 ? WHITE : (w > 40 && y % 4 === 0) ? SALT[2] : u < 0.2 ? SALT[0] : u > 0.8 ? SALT[3] : n < 0.25 ? SALT[2] : SALT[1]); } };
+  const spire = (x, y, r, hh) => { for (let k = 0; k < hh; k += 1) { const q = r * (k / hh); for (let i = -q; i <= q; i += 1) p.set(x + i, y - hh + k, i < -q * 0.2 ? C('#fff4f6') : i < q * 0.5 ? C('#f6b4c4') : C('#cc7c9c')); } p.set(x, y - hh - 1, C(PR.gold[3])); };
+  wall(w * 0.16, w * 0.84, h * 0.3);
+  for (let k = 0; k < 7; k += 1) p.rect(Math.round(w * (0.2 + k * 0.09)), Math.round(h * 0.26), Math.max(1, Math.round(w * 0.045)), Math.round(h * 0.05), SALT[k > 4 ? 2 : 0]);
+  for (const [a, b] of [[0, 0.2], [0.8, 1]]) { wall(w * a, w * b, h * 0.24); spire(w * (a + b) / 2, h * 0.25, w * 0.12, h * 0.24); if (w > 30) p.rect(Math.round(w * (a + b) / 2) - 1, Math.round(h * 0.4), Math.max(2, Math.round(w * 0.035)), Math.round(h * 0.1), C(PR.lit[1])); }
+  spire(cx, h * 0.27, w * 0.1, h * 0.22);
+  const R = w * 0.25; const ay = h * 0.66; for (let y = Math.round(ay - R); y < h; y += 1) for (let x = Math.round(cx - R); x <= cx + R; x += 1) { const d = y < ay ? Math.hypot(x - cx, y - ay) : Math.abs(x - cx); if (d > R) continue; const g = Math.hypot((x - cx) / R, (y - ay + R * 0.3) / R); p.set(x, y, d > R * 0.86 ? (x < cx ? SALT[0] : SALT[3]) : g < 0.3 ? C('#fff6d8') : g < 0.55 ? C('#ffd9a0') : g < 0.85 ? C('#d890a4') : C('#84507c')); }
+  for (let k = -3; k <= 3; k += 1) { const x = cx + k * R * 0.16; const y = ay - R * 0.28 + Math.abs(k) * R * -0.06; p.set(x, y, WHITE); p.set(x, y + 1, C(PR.gold[4])); p.set(x, y + 2, C('#c8f0f8')); } p.line(cx, ay - R * 0.84, cx, ay - R * 0.3, C(PR.gold[2]));
+  return p;
+}
 function flashPic(w, h, seed) {
   const p = new Pic(w, h); const th = Math.max(2, Math.round(w * 0.12)); const sea = h * 0.66; const r = w * 0.24;
   for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
@@ -1035,6 +1177,35 @@ export const MORE_LOOKS = {
     floors: { slickrock: { ice: 'salt', bank: 'streakHi', bankLo: 'tex2' }, 'river-bridge': { under: 'river', deck: 'plank', hi: 'plankHi' }, 'emerald-pools': { ice: 'spring', line: 'riverHi' }, 'dino-tracks': { ice: 'crust', line: 'scorch' } },
     side: 'redwall',
   },
+  'bg-pirate': {
+    kinds() {
+      const trunk = [TAR[6], TAR[3]];
+      return {
+        palm: { life: (v) => [58 + v * 6, 94 + v * 12], paint: (w, h, s, o) => palmTree(w, h, s, { leaf: PLEAF, trunk }, [0.22, -0.2, 0.12][o.v], Math.max(1, Math.round(w / 22))), sink: 1, n: 3 },
+        saltheap: { life: (v) => [78 + v * 14, 50 + v * 9], paint: (w, h, s) => saltHeapPic(w, h, s), sink: 1, n: 3 },
+        scrub: { life: (v) => [34 + v * 5, 20 + v * 3], paint: (w, h, s) => scrubPic(w, h, s), sink: 1, n: 3 },
+        flamingo: { life: (v) => [30 + v * 2, 46 + v * 3], paint: (w, h, s, o) => saltFlamingoPic(w, h, o.v), sink: 0, n: 2 },
+        windmill: { life: (v) => [104 + v * 8, 128 + v * 10], paint: (w, h, s, o) => windmillPic(w, h, s, o), sink: 1, n: 2, frames: 2, fps: 2 },
+        // in the way: tall, low and wide, round
+        saltblock: { life: (v) => [28 + v * 2, 32 + v * 2], paint: (w, h, s) => saltBlockPic(w, h, s), ink: 4, sink: 1, n: 3 },
+        wheelbarrow: { life: (v) => [48 + v * 3, 28 + v * 2], paint: (w, h, s) => wheelbarrowPic(w, h, s), ink: 4, sink: 1, n: 3 },
+        barrel: { life: (v) => [28 + v * 2, 28 + v * 2], paint: (w, h, s) => barrelEndPic(w, h, s), ink: 4, sink: 1, n: 3 },
+        saltcart: { life: (v) => [54 + v * 4, 28 + v * 2], paint: (w, h, s, o) => saltCartPic(w, h, o.v), ink: 4, sink: 1, n: 3 },
+        post: { life: () => [16, 42], paint: (w, h) => saltPostPic(w, h), sink: 1 },
+        saltwall: { life: () => [16, 42], paint: (w, h, s, o) => saltWallPic(w, h, s, { side: o.v % 2 ? 1 : -1, tall: o.v >= 2 }), sink: 0, n: 4 },
+      };
+    },
+    wayins: {
+      'salt-tunnel': () => ({ life: [104, 76], paint: (w, h, s) => saltTunnelPic(w, h, s) }),
+      'windmill-hop': (o, T) => ({ life: [116, 92], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.42, paint: (a, b, q) => windmillPic(a, b, q) }), launch: { life: [64, 32], paint: (w, h, s) => T.kickerPic(w, h, s, { face: [TAR[7], TAR[6], TAR[5], TAR[3], TAR[2]], mark: '#ffffff', dark: PR.red[2] }) } }),
+      'salt-pan': (o, T) => ({ life: [96, 46], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.36, paint: (a, b, q) => saltHeapPic(a, b, q) }) }),
+      gangplank: (o, T) => ({ life: [96, 72], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.3, paint: (a, b, q) => gangPostPic(a, b, q) }) }),
+      'pink-pond': (o, T) => ({ life: [96, 62], paint: (w, h, s) => T.pairPic(w, h, s, { part: 0.36, paint: (a, b, q) => saltFlamingoPic(a, b, q) }) }),
+      'salt-palace': () => ({ life: [112, 98], paint: (w, h, s) => saltPalacePic(w, h, s) }),
+    },
+    floors: { 'salt-pan': { ice: 'brine', bank: 'plankHi', bankLo: 'plank' }, gangplank: { under: 'brine', deck: 'plank', hi: 'plankHi' }, 'pink-pond': { ice: 'pink', line: 'pinkHi' }, 'salt-palace': { ice: 'lane', line: 'gold' } },
+    side: 'saltwall',
+  },
   'bg-keys': {
     kinds(L, T) {
       return {
@@ -1069,6 +1240,8 @@ export const MORE_LOOKS = {
  * Cinder Cone: dark ash, embers (small, deep red: the lava's orange and yellow are its own).
  */
 export function moreGround(map, season, L, common) {
+  // Salt Mountain: white salt with a blush of pink in its shade, grains and raked lines in it, pale sand under the palms
+  if (map === 'bg-pirate') return { tones: { ...common, floor: '#e4d8dc', floorDark: '#ccc0d0', deep: '#fffdfb', piste: '#f8f2f2', rung: '#e8dfe6', edge: '#c4b6cc', shadow: '#cbbfd2', lane: '#fffaf6', track: '#d8ccd8', print: '#a498b4', bankLo: '#c8bad0', hazeTo: '#e0ecea', plank: PR.tar[5], plankHi: PR.tar[7], pink: '#f6a8bc', pinkHi: '#ffe4e8', brine: PR.sea[6], brineHi: '#ffffff', gold: PR.gold[3], tex0: '#d6cad8', tex1: '#ffffff', tex2: '#f0d4da' }, tex: { mats: ['tex0', 'tex1', 'tex2', 'tex0'], n: 7, cz: 3, len: [1, 4], piste: true, dz: 2 } };
   if (map === 'bg-volcano') return { tones: { ...common, lava: '#ff6b1a', lavaHi: '#ffd43b', lavaHot: '#fff3bf', crust: '#2b1a14', crustHi: '#6e4232', scorch: '#5a3a30', basalt: '#5e5866', basaltLo: '#2a2630', obsidian: '#2e283e', spring: '#22b8cf', lavaRiver: '#ff6b1a', tex0: '#57504c', tex1: '#8a8480', tex2: '#9c2a1a', hazeTo: '#6a4640' }, tex: { mats: ['tex0', 'tex1', 'tex0', 'tex1', 'tex2'], n: 7, cz: 3, len: [1, 3], piste: true, dz: 2 } };
   if (map === 'bg-rainforest') return { tones: { ...common, smear: '#5a3a1e', smearHi: '#8a5a30', river: '#3a8a8a', riverHi: '#d0ebff', bark: '#7a5a3a', barkHi: '#b08a5a', temple: '#a19e8e', tex0: '#6e4a28', tex1: '#e6fcf5', tex2: '#5a3a1e' }, tex: { mats: ['tex0', 'tex2', 'tex0', 'tex1'], n: 7, cz: 3, len: [1, 4], piste: true, dz: 2 } };
   if (map === 'bg-west') return { tones: { ...common, streak: '#fff0d8', streakHi: '#ffffff', canyon: '#5a2430', salt: '#f8f9fa', rail: '#6a5a50', gold: '#fcc419', tex0: '#d9805a', tex1: '#ffe0c0', tex2: '#d9805a' }, tex: { mats: ['tex0', 'tex1'], n: 8, cz: 4, len: [10, 24], piste: true, dz: 2.6, thin: 1.4 } };

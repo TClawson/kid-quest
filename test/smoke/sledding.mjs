@@ -98,7 +98,7 @@ try {
     await page.evaluate(() => document.getElementById('open-book').click());
     await page.click('#modal [data-book="finds"]');
     await page.waitForSelector('#modal .findsbook');
-    assert.match(await page.locator('#modal .findsbook').innerText(), /1 of 78 finds/);
+    assert.match(await page.locator('#modal .findsbook').innerText(), /1 of 84 finds/);
     await page.click('#modal [data-action="find-page"]');
     await page.waitForSelector('#modal .findpage');
     assert.match(await page.locator('#modal .findpage').innerText(), /Obsidian[\s\S]*natural black glass/);
