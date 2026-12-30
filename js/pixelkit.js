@@ -429,7 +429,41 @@ export function smokeAt(x, y, o = {}) {
  * things stayed). Pictures are now kept in memory (willReadFrequently) and redrawn if lost.
  */
 export function lostCanvas(c) {
-  try { return Boolean(c.getContext('2d')?.isContextLost?.()); } catch { return true; }
+  try { if (c.getContext('2d')?.isContextLost?.()) return true; } catch { return true; }
+  return Boolean(c.kqKept) && wipedKept(c);
+}
+
+/**
+ * A kept picture (marked kqKept: keptCanvas, keepMarked) wiped without Chrome saying so: 2026-12-29
+ * the village painted itself from kept pictures that had gone blank while isContextLost() said
+ * false. The first look notes one pixel that is painted; later looks (at most two a second, so a
+ * picture used each frame costs next to nothing) see whether it is still there.
+ */
+function wipedKept(c) {
+  const now = globalThis.performance?.now?.() ?? Date.now();
+  if (c.kqSeenAt !== undefined && now - c.kqSeenAt < 500) return false;
+  c.kqSeenAt = now;
+  if (!c.width || !c.height) return false;
+  let g;
+  try { g = c.getContext('2d'); } catch { return false; }
+  if (!g) return false;
+  try {
+    if (c.kqSpot === undefined) {
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      c.kqSpot = null;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 0) { c.kqSpot = (i - 3) / 4; break; }
+      return false;
+    }
+    if (c.kqSpot === null) return false;
+    return g.getImageData(c.kqSpot % c.width, Math.floor(c.kqSpot / c.width), 1, 1).data[3] === 0;
+  } catch { return false; }
+}
+/** Marks a painted canvas as a kept picture, checked by its pixels too (lostCanvas): one painted pixel is noted now. Returns it. */
+export function keepMarked(c) {
+  if (!c) return c;
+  c.kqKept = true; delete c.kqSpot; delete c.kqSeenAt;
+  wipedKept(c); // notes the pixel
+  return c;
 }
 
 /**
@@ -441,6 +475,7 @@ export function keptCanvas(w = 0, h = 0) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   c.getContext('2d', { willReadFrequently: true });
+  c.kqKept = true; // checked by its pixels too (lostCanvas)
   return c;
 }
 
@@ -456,7 +491,29 @@ export function keptCanvas(w = 0, h = 0) {
  * Returns { note(), check(), stop() }: note() after painting, check() to look now.
  * gone(): called once the watch has stopped, because the screen is gone.
  */
-export function watchPainted(canvases, paint, { every = 2000, alive = () => true, gone = null } = {}) {
+/**
+ * Is a picture that is solid all over (a village's land, a room, the garden yard) blank? Nine pixels
+ * on a grid across it, all clear, means it was wiped. 2026-12-29 the land came up blank on Esther's
+ * phone with every fix before in place: a kept picture can be wiped without Chrome saying it was
+ * lost (isContextLost() false), and then the village painted the blank one, photographed it and
+ * watched it, all blank. So a solid picture is checked by what it holds, not by what Chrome says.
+ */
+export function blankPicture(c) {
+  if (!c?.width || !c.height) return true;
+  let g;
+  try { g = c.getContext('2d'); } catch { return true; }
+  if (!g) return false; // not a 2D canvas (a WebGL one, an image): nothing to read
+  for (const fy of [0.17, 0.5, 0.83]) {
+    for (const fx of [0.17, 0.5, 0.83]) {
+      try { if (g.getImageData(Math.floor(c.width * fx), Math.floor(c.height * fy), 1, 1).data[3] > 0) return false; } catch { return false; }
+    }
+  }
+  return true;
+}
+/** A kept picture that is solid all over and was dropped: lost (lostCanvas), or wiped without a word (blankPicture). */
+export const lostPicture = (c) => lostCanvas(c) || blankPicture(c);
+
+export function watchPainted(canvases, paint, { every = 2000, alive = () => true, gone = null, solid = false } = {}) {
   const spots = new Map();
   const at = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]];
   const px = (c, x, y) => { try { return c.getContext('2d').getImageData(x, y, 1, 1).data[3]; } catch { return -1; } };
@@ -466,7 +523,8 @@ export function watchPainted(canvases, paint, { every = 2000, alive = () => true
       spots.set(c, at.map(([fx, fy]) => [Math.floor(c.width * fx), Math.floor(c.height * fy)]).filter(([x, y]) => px(c, x, y) > 0));
     }
   };
-  const wiped = (c) => { const s = spots.get(c); return Boolean(s?.length) && s.every(([x, y]) => px(c, x, y) === 0); };
+  // solid: the canvases are solid all over, so blank is wiped even if it was blank when noted
+  const wiped = (c) => { if (solid && blankPicture(c)) return true; const s = spots.get(c); return Boolean(s?.length) && s.every(([x, y]) => px(c, x, y) === 0); };
   let timer = null;
   const stop = () => {
     clearInterval(timer); timer = null;
@@ -496,6 +554,7 @@ export function watchPainted(canvases, paint, { every = 2000, alive = () => true
 // the photos' files (blob URLs), by the <img> showing each: let go once the img leaves the page
 const photoUrls = new Map();
 function photoOf(c, img) {
+  if (blankPicture(c)) return; // never a photo of a wiped picture over a good one
   c.toBlob?.((blob) => {
     for (const [el, url] of photoUrls) if (!el.isConnected) { URL.revokeObjectURL(url); photoUrls.delete(el); }
     if (!blob || !img.isConnected) return;
@@ -534,15 +593,16 @@ export function keepShown(items, paint, { alive = () => true, every = 2000 } = {
   // the listener below goes with the watch: left on the page, each one kept its whole old screen in
   // memory (the village: 11 MB of canvases for every redraw) until the app next went to the back
   const gone = () => document.removeEventListener('visibilitychange', onFront);
-  const watch = watchPainted(() => shots.map((s) => s.c), () => { paint(); snap(); }, { alive, every, gone });
+  const watch = watchPainted(() => shots.map((s) => s.c), () => { paint(); snap(); }, { alive, every, gone, solid: true });
   const again = () => { if (!alive()) return; paint(); watch.note(); snap(); };
   for (const s of shots) s.c.addEventListener('contextrestored', again);
   const onFront = () => {
     if (!alive()) gone();
-    else if (document.visibilityState === 'visible') { paint(); watch.note(); }
+    else if (document.visibilityState === 'visible') { paint(); watch.note(); snap(); }
   };
   document.addEventListener('visibilitychange', onFront);
   watch.note();
   snap();
+  watch.check(); // blank from the start (painted from a wiped kept picture): painted again now
   return { snap, again };
 }

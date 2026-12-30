@@ -31,7 +31,7 @@
 //   drawParticles(ctx, state)                    draws them (clears the canvas first)
 // Everything comes from fixed seeds: the same day looks the same each time.
 
-import { h2, vnoise, bayer, rng, lostCanvas } from './pixelkit.js';
+import { h2, vnoise, bayer, rng, lostCanvas, lostPicture, keepMarked } from './pixelkit.js';
 import { villageLayout } from './villagemaps.js';
 import { PROPS, waterDepth, skyline } from './villageprops.js';
 
@@ -1210,7 +1210,7 @@ export function seasonTint(canvas, season, mapId = 'bg-meadow', progress = 0.5, 
   if (!per) { per = new Map(); tintKept.set(canvas, per); }
   const key = `${mapId}|${season}|${b}|${top}`;
   const hit = per.get(key);
-  if (hit && !lostCanvas(hit)) return hit;
+  if (hit && !lostPicture(hit)) return hit; // the land is solid all over: blank means wiped (pixelkit.js lostPicture)
   const W = canvas.width; const H = canvas.height;
   const out = newCanvas(W, H, canvas);
   const ctx = out.getContext('2d');
@@ -1220,7 +1220,7 @@ export function seasonTint(canvas, season, mapId = 'bg-meadow', progress = 0.5, 
   recolour(img.data, W, H, season, mapId, b, planFor(mapId, W, H, top, marks, season === 'winter'), 0);
   ctx.putImageData(img, 0, 0);
   if (per.size > 10) per.delete(per.keys().next().value);
-  per.set(key, out);
+  per.set(key, keepMarked(out));
   return out;
 }
 
@@ -1258,7 +1258,7 @@ export function seasonSprite(canvas, season, progress = 0.5, mapId = 'bg-meadow'
   recolour(img.data, W, H, season, mapId, b, null, spriteSeed(img.data, W, H), canvas.leafy);
   ctx.putImageData(img, 0, 0);
   out.ax = canvas.ax; out.ay = canvas.ay;
-  if (per) { if (per.size > 8) per.delete(per.keys().next().value); per.set(key, out); }
+  if (per) { if (per.size > 8) per.delete(per.keys().next().value); per.set(key, keepMarked(out)); }
   return out;
 }
 

@@ -8,7 +8,7 @@
 
 import { CROOM, paintCraftRoom, paintBadges } from './craftart.js';
 import { walkRoom } from './roomwalk.js';
-import { pixelBuffer, keptCanvas, lostCanvas, keepShown } from './pixelkit.js';
+import { pixelBuffer, keptCanvas, lostCanvas, lostPicture, keepMarked, keepShown } from './pixelkit.js';
 import { keptTalk } from './village.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -77,9 +77,10 @@ export function mountCraftHouses(root, handlers) {
 let roomCache = null;
 function room(doc) {
   // kept in memory, and painted again if the phone dropped it (pixelkit.js keptCanvas, lostCanvas)
-  if (!roomCache || [roomCache.canvas, ...roomCache.res.pieces.map((p) => p.canvas)].some(lostCanvas)) {
+  if (!roomCache || lostPicture(roomCache.canvas) || roomCache.res.pieces.some((p) => lostCanvas(p.canvas))) {
     const canvas = keptCanvas();
     roomCache = { canvas, res: paintCraftRoom(canvas) };
+    for (const p of roomCache.res?.pieces || []) keepMarked(p.canvas); // noted, so a wipe is seen (pixelkit.js lostCanvas)
   }
   return roomCache;
 }

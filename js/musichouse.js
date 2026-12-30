@@ -7,7 +7,7 @@
 
 import { MROOM, paintMusicRoom } from './musicart.js';
 import { walkRoom } from './roomwalk.js';
-import { pixelBuffer, keptCanvas, lostCanvas, keepShown } from './pixelkit.js';
+import { pixelBuffer, keptCanvas, lostCanvas, lostPicture, keepMarked, keepShown } from './pixelkit.js';
 import { tierInfo } from './musicrules.js';
 import { keptTalk } from './village.js';
 
@@ -77,9 +77,10 @@ let roomCache = { key: '', res: null, canvas: null };
 function room(doc, data) {
   const key = `${data.tier}|${data.color}`;
   // kept in memory, and painted again if the phone dropped it (pixelkit.js keptCanvas, lostCanvas)
-  if (roomCache.key !== key || [roomCache.canvas, ...roomCache.res.pieces.map((p) => p.canvas)].some(lostCanvas)) {
+  if (roomCache.key !== key || lostPicture(roomCache.canvas) || roomCache.res.pieces.some((p) => lostCanvas(p.canvas))) {
     const canvas = keptCanvas();
     roomCache = { key, canvas, res: paintMusicRoom(canvas, data.tier, { color: data.color }) };
+    for (const p of roomCache.res?.pieces || []) keepMarked(p.canvas); // noted, so a wipe is seen (pixelkit.js lostCanvas)
   }
   return roomCache;
 }

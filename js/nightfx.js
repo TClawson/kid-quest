@@ -16,7 +16,7 @@
 // plum on the volcano), the same in nightLand, nightColor and the SVG filter, so a villager and the
 // ground under it agree.
 
-import { hexRgb, rgbHex, bayer, h2, Buf, lostCanvas, MARKS } from './pixelkit.js';
+import { hexRgb, rgbHex, bayer, h2, Buf, lostCanvas, lostPicture, keepMarked, MARKS } from './pixelkit.js';
 import { waterDepth, waterBody, openWater, skyline, nightSky } from './villageprops.js';
 import { BEYOND } from './villagemaps.js';
 
@@ -317,7 +317,7 @@ const nightCache = new WeakMap();
  */
 export function nightLand(land, L, probe, lights = [], key = '') {
   const kept = nightCache.get(land);
-  if (kept && kept.key === key && !lostCanvas(kept.canvas)) return kept.canvas;
+  if (kept && kept.key === key && !lostPicture(kept.canvas)) return kept.canvas; // (pixelkit.js lostPicture: dropped, or wiped without a word)
   const W = land.width; const H = land.height;
   const spec = nightSpec(L.id); const M = spec.m;
   const src = land.getContext('2d').getImageData(0, 0, W, H);
@@ -448,7 +448,7 @@ export function nightLand(land, L, probe, lights = [], key = '') {
   }
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   c.getContext('2d', { willReadFrequently: true }).putImageData(out, 0, 0); // kept in memory, not on the GPU (pixelkit.js lostCanvas)
-  nightCache.set(land, { key, canvas: c });
+  nightCache.set(land, { key, canvas: keepMarked(c) });
   return c;
 }
 
@@ -460,7 +460,7 @@ const beyondCache = new WeakMap();
  */
 export function nightBeyond(strip, L) {
   const kept = beyondCache.get(strip);
-  if (kept && !lostCanvas(kept)) return kept;
+  if (kept && !lostPicture(kept)) return kept;
   const W = strip.width; const H = strip.height;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d', { willReadFrequently: true }); // kept in memory, not on the GPU (pixelkit.js lostCanvas)
@@ -477,7 +477,7 @@ export function nightBeyond(strip, L) {
     }
     ctx.putImageData(img, 0, 0);
   }
-  beyondCache.set(strip, c);
+  beyondCache.set(strip, keepMarked(c));
   return c;
 }
 
@@ -652,7 +652,7 @@ export function folkSprite(canvas, mapId, lit = false) {
     c.getContext('2d', { willReadFrequently: true }); // kept in memory, not on the GPU (play.js lostCanvas)
     nightPixels(canvas, c, folkMatrix(mapId, lit));
     c.ax = canvas.ax; c.ay = canvas.ay;
-    kept.set(k, c);
+    kept.set(k, keepMarked(c));
   }
   return kept.get(k);
 }
@@ -671,6 +671,6 @@ export function nightSprite(canvas, mapId) {
     c.getContext('2d').putImageData(img, 0, 0);
   }
   c.ax = canvas.ax; c.ay = canvas.ay;
-  spriteCache.set(canvas, { mapId, c });
+  spriteCache.set(canvas, { mapId, c: keepMarked(c) });
   return c;
 }

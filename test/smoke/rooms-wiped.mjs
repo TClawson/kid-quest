@@ -64,9 +64,9 @@ try {
       Document.prototype.createElement = function createElement(tag, ...more) { const el = make.call(this, tag, ...more); if (String(tag).toLowerCase() === 'canvas') made.push(new WeakRef(el)); return el; };
       const lost = CanvasRenderingContext2D.prototype.isContextLost;
       CanvasRenderingContext2D.prototype.isContextLost = function isContextLost() { return Boolean(this.canvas.kqDropped) || (lost ? lost.call(this) : false); };
-      window.kqDropKept = () => {
+      window.kqDropKept = (silent = false) => {
         let n = 0;
-        for (const r of made) { const c = r.deref(); if (!c || c.isConnected || !c.width) continue; c.kqDropped = true; c.getContext('2d').clearRect(0, 0, c.width, c.height); n += 1; }
+        for (const r of made) { const c = r.deref(); if (!c || c.isConnected || !c.width) continue; if (!silent) c.kqDropped = true; c.getContext('2d').clearRect(0, 0, c.width, c.height); n += 1; }
         return n;
       };
     });
@@ -92,6 +92,15 @@ try {
     await wipe();
     await page.clock.runFor(2500);
     assert.deepEqual(await state(page, sc.screen, sc.pic), before, `${sc.name}: painted again after the phone wiped it`);
+
+    // the kept pictures wiped with no word from Chrome (2026-12-29), then the screen's
+    const wipedKept = await page.evaluate(() => window.kqDropKept(true));
+    assert.ok(wipedKept > 0, `${sc.name}: kept pictures were wiped`);
+    await wipe();
+    await page.clock.runFor(2500);
+    const silent = await state(page, sc.screen, sc.pic);
+    assert.equal(silent.hash, before.hash, `${sc.name}: painted afresh after the kept pictures were wiped without a word`);
+    assert.equal(silent.photo, 0, `${sc.name}: its photo taken again after that`);
 
     const dropped = await page.evaluate(() => window.kqDropKept());
     assert.ok(dropped > 0, `${sc.name}: kept pictures were dropped`);

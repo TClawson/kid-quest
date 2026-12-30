@@ -12,7 +12,7 @@
 // The painted layers are cached per (map, today, garden hash), so a redraw doesn't repaint them.
 
 import { nightSprite } from './nightfx.js';
-import { keptCanvas, lostCanvas } from './pixelkit.js';
+import { keptCanvas, lostCanvas, keepMarked } from './pixelkit.js';
 import { villageGarden, critterLevel, familyMark } from './familygarden.js';
 import { addDays } from './logic.js';
 
@@ -94,6 +94,7 @@ function layersFor(mapId, bloom, se) {
     const at = spots.trees[spot];
     return at && { at, c: treeArt(mapId, spot, stage, bloom.wilt) };
   }).filter(Boolean);
+  keepMarked(ground); // painted: one of its pixels noted (pixelkit.js lostCanvas)
   hit = { ground: spriteFor(ground, se, mapId), trees: trees.map((t) => ({ at: t.at, c: spriteFor(t.c, se, mapId) })), spots };
   if (layerCache.size > 6) layerCache.delete(layerCache.keys().next().value);
   layerCache.set(key, hit);
