@@ -8,7 +8,7 @@
 
 import { ROOM, TURNTABLE, DRESSER, GALLERY, paintRoom, xtreeAt } from './houseart.js';
 import { tankSpec } from './tankart.js';
-import { keptCanvas, lostCanvas, keepShown } from './pixelkit.js';
+import { keptCanvas, lostCanvas, lostPicture, keepMarked, keepShown } from './pixelkit.js';
 import { makeGrid, findPath, hudBands, camAxis, roomScale, keptTalk } from './village.js';
 import { furnitureById } from './furniture.js';
 import { fishSpecies } from './fishbook.js';
@@ -236,12 +236,13 @@ let roomCache = { key: '', canvas: null, res: null };
 function room(doc, data) {
   const key = JSON.stringify([data.layout, data.chores && Object.fromEntries(Object.entries(data.chores).map(([k, v]) => [k, v ? v.st : null])), data.mess, data.shelf, data.gear, data.color, data.dig, data.xmas, data.frame]);
   // kept in memory, and painted again if the phone dropped it (pixelkit.js keptCanvas, lostCanvas)
-  if (roomCache.key !== key || [roomCache.canvas, ...roomCache.res.pieces.map((p) => p.canvas)].some(lostCanvas)) {
+  if (roomCache.key !== key || lostPicture(roomCache.canvas) || roomCache.res.pieces.some((p) => lostCanvas(p.canvas))) {
     const canvas = keptCanvas();
     const done = (k) => !data.chores?.[k] || data.chores[k].st === 'done' || data.chores[k].st === 'pending';
     const layout = Object.fromEntries(Object.entries(data.layout).map(([k, id]) => [k, id ? furnitureById(id) : null]));
     const res = paintRoom(canvas, { layout, made: done('bed'), teeth: done('teeth'), dresser: done('dresser'), books: done('books'), mess: data.mess, shelf: data.shelf, gear: data.gear, color: data.color, dig: data.dig, xmas: data.xmas, frame: data.frame || undefined });
     roomCache = { key, canvas, res };
+    for (const p of roomCache.res?.pieces || []) keepMarked(p.canvas); // noted, so a wipe is seen (pixelkit.js lostCanvas)
   }
   return roomCache;
 }

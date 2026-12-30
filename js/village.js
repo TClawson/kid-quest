@@ -19,7 +19,7 @@ import { villageLayout, BEYOND } from './villagemaps.js';
 import { MAP_THEMES } from './maparts.js';
 import { startMapLife } from './maplife.js';
 import { startAmbient } from './ambient.js';
-import { liveSmoke, lostCanvas, keptCanvas, keepShown } from './pixelkit.js';
+import { liveSmoke, lostCanvas, lostPicture, keptCanvas, keepMarked, keepShown } from './pixelkit.js';
 import { mountBloom, bloomHint } from './villagebloom.js';
 import { OAK, startOak } from './oakart.js';
 import { WRECK, startWreck } from './wreckart.js';
@@ -835,7 +835,7 @@ export function cameOutOfMusic(kidId, theme) {
 // night on the tablet, a dropped picture here baked blank into their night sprites)
 function spriteUrl(kind, happy) {
   const key = `${kind}:${happy ? 1 : 0}`;
-  if (!spriteCache.has(key) || lostCanvas(spriteCache.get(key))) spriteCache.set(key, drawVillager(keptCanvas(), kind, happy));
+  if (!spriteCache.has(key) || lostCanvas(spriteCache.get(key))) spriteCache.set(key, keepMarked(drawVillager(keptCanvas(), kind, happy)));
   return spriteCache.get(key);
 }
 
@@ -861,7 +861,8 @@ function edgeColor(land, id) {
 function land(L, color, areas = [], se = null) {
   const key = `${L.id}|${color}|${areas.map((a) => `${a.side}:${a.kind}`).join(',')}|${se ? `${se.season}${Math.round(se.progress * 20)}` : ''}`;
   // a kept picture the tablet dropped (pixelkit.js lostCanvas) is painted again
-  if (landCache.key !== key || [landCache.canvas, landCache.base, landCache.beyond].some((c) => c && lostCanvas(c))) {
+  // (pixelkit.js lostPicture: dropped, or wiped without Chrome saying so, 2026-12-29)
+  if (landCache.key !== key || [landCache.canvas, landCache.base, landCache.beyond].some((c) => c && lostPicture(c))) {
     // a map that paints its own seasons (the fjord) is told the season; the others are tinted
     const own = L.ownSeasons && se;
     // noted as it is painted (nightfx.js): where the windows, roofs and doors went, for the night and December
@@ -959,7 +960,7 @@ function mount(section, handlers) {
   let bloomPaint = null; // the family's flowers on the land and their trees (villagebloom.js), once mounted
   const repaint = () => {
     if (!section.isConnected || lostCanvas(canvas)) return; // a lost canvas: painted on contextrestored
-    if ([dressed.land, dressed.beyond].some((c) => c && lostCanvas(c))) {
+    if ([dressed.land, dressed.beyond].some((c) => c && lostPicture(c))) {
       // the kept land itself was dropped: paint it afresh (land() above), and its night
       land(L, data.color || '#e03131', data.areas, se);
       const fresh = dressLand(L, landCache, { today: data.today, snow: se.season === 'winter' });

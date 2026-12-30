@@ -42,7 +42,7 @@ const wipe = (page) => page.evaluate(() => {
 });
 
 try {
-  for (const [map, hour] of [['bg-meadow', '19:30'], ['bg-fjord', '04:30']]) { // 12:30 in the day, 9:30 at night in Denver
+  for (const [map, hour] of [['bg-meadow', '19:30'], ['bg-fjord', '04:30'], ['bg-keys', '03:30'], ['bg-pirate', '03:30']]) { // 12:30 in the day, 9:30 at night in Denver
     const ctx = await browser.newContext({ viewport: { width: 412, height: 892 }, deviceScaleFactor: 1, timezoneId: 'America/Denver' });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(`${map}: ${e.message}`));
@@ -52,9 +52,9 @@ try {
       Document.prototype.createElement = function createElement(tag, ...more) { const el = make.call(this, tag, ...more); if (String(tag).toLowerCase() === 'canvas') made.push(new WeakRef(el)); return el; };
       const lost = CanvasRenderingContext2D.prototype.isContextLost;
       CanvasRenderingContext2D.prototype.isContextLost = function isContextLost() { return Boolean(this.canvas.kqDropped) || (lost ? lost.call(this) : false); };
-      window.kqDropKept = () => {
+      window.kqDropKept = (silent = false) => {
         let n = 0;
-        for (const r of made) { const c = r.deref(); if (!c || c.isConnected || !c.width) continue; c.kqDropped = true; c.getContext('2d').clearRect(0, 0, c.width, c.height); n += 1; }
+        for (const r of made) { const c = r.deref(); if (!c || c.isConnected || !c.width) continue; if (!silent) c.kqDropped = true; c.getContext('2d').clearRect(0, 0, c.width, c.height); n += 1; }
         return n;
       };
     });
@@ -96,6 +96,16 @@ try {
     const healed = await look(page);
     assert.deepEqual(healed, before, `${map}: the land, its flowers, the trees and the villagers are painted again, the same`);
 
+    // ...and the pictures kept for painting it again were wiped too, with no word from Chrome
+    // (isContextLost() still false: 2026-12-29 the village painted from those, all blank)
+    const wipedKept = await page.evaluate(() => window.kqDropKept(true));
+    assert.ok(wipedKept > 3, `${map}: kept pictures were wiped (${wipedKept})`);
+    await wipe(page);
+    await page.clock.runFor(2500);
+    assert.deepEqual(await look(page), before, `${map}: painted afresh after the kept pictures were wiped without a word, the same`);
+    await page.clock.runFor(300);
+    assert.deepEqual(await photoSame(), [0, 0], `${map}: the photos are taken again after that`);
+
     // ...and the pictures kept for painting it again were dropped as well
     const dropped = await page.evaluate(() => window.kqDropKept());
     assert.ok(dropped > 3, `${map}: kept pictures were dropped (${dropped})`);
@@ -105,6 +115,29 @@ try {
     assert.deepEqual(again, before, `${map}: painted afresh from nothing kept, the same`);
     await page.clock.runFor(300);
     assert.deepEqual(await photoSame(), [0, 0], `${map}: the photos are taken again after a repaint`);
+    await ctx.close();
+  }
+  // every map, by day and at night: its land and the strip over its top never read as blank
+  // (pixelkit.js blankPicture), or the village would paint them again and again
+  {
+    const ctx = await browser.newContext({ viewport: { width: 412, height: 892 }, deviceScaleFactor: 1, timezoneId: 'America/Denver' });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(`all maps: ${e.message}`));
+    await page.goto(`${site.url}manifest.webmanifest`);
+    const blank = await page.evaluate(async () => {
+      const { blankPicture } = await import('/js/pixelkit.js');
+      const { villageLayout } = await import('/js/villagemaps.js');
+      const { paintVillage } = await import('/js/villageprops.js');
+      const out = [];
+      for (const id of ['bg-meadow', 'bg-ocean', 'bg-castle', 'bg-space', 'bg-volcano', 'bg-rainforest', 'bg-sunset', 'bg-galaxy', 'bg-rainbow', 'bg-fjord', 'bg-west', 'bg-zion', 'bg-keys', 'bg-pirate']) {
+        const L = villageLayout(id);
+        if (L.id !== id) { out.push(`${id}: no such map`); continue; }
+        const c = paintVillage(document.createElement('canvas'), L, { homeRoof: '#e03131', areas: [], above: 0 });
+        if (blankPicture(c)) out.push(id);
+      }
+      return out;
+    });
+    assert.deepEqual(blank, [], 'no map\'s land reads as blank');
     await ctx.close();
   }
   assert.deepEqual(errors, []);

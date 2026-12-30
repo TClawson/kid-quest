@@ -16,7 +16,7 @@ import { seasonNow, tintLand, spriteFor, mountWeather } from './seasonlife.js';
 import { KINDS, seedById, sellPrice, SEEDS, decorById } from './gardenrules.js';
 import { readMs } from './logic.js';
 import { icon } from './iconart.js';
-import { keptCanvas, lostCanvas, keepShown } from './pixelkit.js';
+import { keptCanvas, lostCanvas, lostPicture, keepMarked, keepShown } from './pixelkit.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const Y = A.YARD;
@@ -118,10 +118,11 @@ let yardCache = { key: '', canvas: null, res: null };
 function yard(doc, layout, color) {
   const key = JSON.stringify([layout, color]);
   // kept in memory, and painted again if the phone dropped it (pixelkit.js keptCanvas, lostCanvas)
-  if (yardCache.key !== key || [yardCache.canvas, ...(yardCache.res?.pieces || []).map((p) => p.canvas)].some(lostCanvas)) {
+  if (yardCache.key !== key || lostPicture(yardCache.canvas) || (yardCache.res?.pieces || []).some((p) => lostCanvas(p.canvas))) {
     const canvas = keptCanvas();
     const res = A.paintYard(canvas, { layout: Object.fromEntries(Object.entries(layout).map(([k, id]) => [k, id ? decorById(id) : null])), color });
     yardCache = { key, canvas, res };
+    for (const p of yardCache.res?.pieces || []) keepMarked(p.canvas); // noted, so a wipe is seen (pixelkit.js lostCanvas)
   }
   return yardCache;
 }
